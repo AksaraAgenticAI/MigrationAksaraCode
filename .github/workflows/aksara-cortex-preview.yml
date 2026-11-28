@@ -140,12 +140,43 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash android-native/scripts/prepare-cortex-preview.sh
-      - name: Build isolated target SDK 35 Cortex APK and unit tests
+      - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
+        env:
+          CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
+          CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
+          CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
+          CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
+          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
         run: |
           set -euo pipefail
           tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
-          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraPreviewSuffix=.preview.p700.c"$tag" assembleDebug :app:testDebugUnitTest
+          mode=(-PaksaraPreviewSuffix=.preview.p700.c"$tag")
+          stable=false
+          if [[ -n "$CORTEX_KEYSTORE_B64" || -n "$CORTEX_KEYSTORE_PASSWORD" || -n "$CORTEX_KEY_ALIAS" || -n "$CORTEX_KEY_PASSWORD" || -n "$CORTEX_CERT_SHA256" ]]; then
+            : "${CORTEX_KEYSTORE_B64:?Missing signing secret}" "${CORTEX_KEYSTORE_PASSWORD:?Missing signing password}" "${CORTEX_KEY_ALIAS:?Missing key alias}" "${CORTEX_KEY_PASSWORD:?Missing key password}" "${CORTEX_CERT_SHA256:?Missing certificate fingerprint}"
+            stable=true
+            mode=(-PaksaraStableCortex=true)
+            export AKSARA_CORTEX_VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
+          fi
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" assembleDebug :app:testDebugUnitTest
+          if [[ "$stable" == true ]]; then
+            umask 077
+            ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
+            signed="$(mktemp "$RUNNER_TEMP/cortex-apk.XXXXXX")"
+            trap 'rm -f "$ks" "$signed"' EXIT
+            printf '%s' "$CORTEX_KEYSTORE_B64" | base64 --decode > "$ks"
+            apk=app/build/outputs/apk/debug/app-debug.apk
+            signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            "$signer" sign --ks "$ks" --ks-key-alias "$CORTEX_KEY_ALIAS" --ks-pass env:CORTEX_KEYSTORE_PASSWORD --key-pass env:CORTEX_KEY_PASSWORD --out "$signed" "$apk"
+            actual="$("$signer" verify --print-certs "$signed" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
+            expected="$(printf '%s' "$CORTEX_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            [[ "$actual" == "$expected" && -n "$actual" ]] || { echo "Cortex signing certificate mismatch"; exit 1; }
+            mv "$signed" "$apk"
+            echo "Cortex package: my.aksara.nativeapp.cortex (persistent signing verified)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Signing not configured: SHA-scoped QA APK only. See docs/android-rebuild/cortex-signing.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Verify APK contents
         run: |
           set -euo pipefail

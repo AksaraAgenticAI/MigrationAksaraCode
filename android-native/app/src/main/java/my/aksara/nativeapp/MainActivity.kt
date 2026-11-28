@@ -23,6 +23,24 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import my.aksara.nativeapp.feature.chat.AksaraApp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import my.aksara.nativeapp.core.design.*
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val launchRequest = MutableStateFlow<NativeLaunch?>(null)
@@ -42,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var permissionRecovery:android.app.AlertDialog?=null
     private var permissionRecoveryShown=false
     private var storagePermissionOffered=false
+    private val storagePrompt=MutableStateFlow(false)
     private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ _ ->
         permissionRequestInFlight=false
         currentPermissionGroup=emptyList()
@@ -74,7 +93,7 @@ class MainActivity : ComponentActivity() {
         my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=granted&&!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     }
     private fun schedulePermissionStep(){
-        if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||permissionRecovery!=null)return
+        if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||permissionRecovery!=null||storagePrompt.value)return
         window.decorView.removeCallbacks(permissionStep)
         window.decorView.postDelayed(permissionStep,350L)
     }
@@ -100,19 +119,22 @@ class MainActivity : ComponentActivity() {
     private fun offerCortexStorage():Boolean {
         if(!BuildConfig.CORTEX_PREVIEW || android.os.Environment.isExternalStorageManager() || storagePermissionOffered) return false
         storagePermissionOffered=true
-        val prefs=getSharedPreferences("aksara_storage_permission",MODE_PRIVATE)
-        if(prefs.getBoolean("offered",false))return false
-        prefs.edit().putBoolean("offered",true).apply()
-        permissionRecovery=android.app.AlertDialog.Builder(this)
-            .setTitle("Storage · Aksara Linux")
-            .setMessage("Benarkan akses fail storan bersama untuk Cortex. Android akan buka tetapan All files access. Main Chat dan file picker tetap berfungsi jika kau pilih kemudian.")
-            .setPositiveButton("Benarkan"){_,_->
-                runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,android.net.Uri.parse("package:"+packageName))) }
-                    .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
-            }
-            .setNegativeButton("Kemudian"){_,_->}
-            .create().also { dialog->dialog.setOnDismissListener {permissionRecovery=null; schedulePermissionStep()};dialog.show() }
+        storagePrompt.value=true
         return true
+    }
+    private fun closeStoragePrompt(openSettings:Boolean) {
+        storagePrompt.value=false
+        if(openSettings) {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,android.net.Uri.parse("package:"+packageName))) }
+                .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                .onFailure { android.widget.Toast.makeText(this,"Buka All files access melalui Tetapan Android.",android.widget.Toast.LENGTH_LONG).show() }
+        } else schedulePermissionStep()
+    }
+    private fun initializeStorage() {
+        if (!BuildConfig.CORTEX_PREVIEW || !android.os.Environment.isExternalStorageManager()) return
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { runCatching { AksaraSharedStorage.initialize(applicationContext) }.onFailure { android.util.Log.w("AksaraStorage","Initialization failed",it) } }
+        }
     }
     private val vaultLocked=MutableStateFlow(false)
     private val vaultEnabled=MutableStateFlow(false)
@@ -137,6 +159,7 @@ class MainActivity : ComponentActivity() {
     }
     internal fun lockVault(){if(vaultEnabled.value){
         chatReady=false
+        storagePrompt.value=false
         permissionRecovery?.dismiss()
         window.decorView.removeCallbacks(permissionStep)
         my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;vaultLocked.value=true;vaultStatus.value=""
@@ -218,9 +241,35 @@ class MainActivity : ComponentActivity() {
             val request by launchRequest.collectAsStateWithLifecycle()
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
+            val showStorage by storagePrompt.collectAsStateWithLifecycle()
+            val storageBackdrop=remember { HazeState() }
             if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{vaultLocked.value=false;refreshEntryPermissions()}}
             else {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().then(if(showStorage) Modifier.hazeSource(storageBackdrop) else Modifier)) {
                 AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null })
+                    }
+                    if(showStorage) {
+                        BackHandler { closeStoragePrompt(false) }
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f)).clickable(interactionSource=null,indication=null){},
+                            contentAlignment=Alignment.Center) {
+                            CompositionLocalProvider(LocalBackdrop provides storageBackdrop) {
+                                AksaraGlassSurface(Modifier.fillMaxWidth(.88f),radius=24.dp,blur=22.dp,
+                                    brush=Brush.verticalGradient(listOf(Color(0x703A3026),Color(0x80101826)))) {
+                                    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                                        AksaraText("Storage · Aksara Linux",size=18f,weight=700,color=AksaraColors.gold)
+                                        AksaraText("Sambungkan fail Android kepada Cortex secara automatik.",size=13f,line=19f)
+                                        AksaraText("Download, Pictures, Documents dan storan bersama tersedia selepas kau benarkan All files access dalam Tetapan Android. Main Chat dan file picker tetap berfungsi tanpa akses ini.",size=12f,line=18f)
+                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            AksaraButton("Kemudian",{closeStoragePrompt(false)},Modifier.weight(1f),height=42.dp)
+                                            AksaraButton("Benarkan",{closeStoragePrompt(true)},Modifier.weight(1f),height=42.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 LaunchedEffect(Unit){
                     // Let Chat and its wallpaper complete composition and first draw.
                     withFrameNanos{}
@@ -241,7 +290,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume(){super.onResume();refreshEntryPermissions();schedulePermissionStep();if(chatReady && !vaultLocked.value && BuildConfig.CORTEX_PREVIEW) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
+    override fun onResume(){super.onResume();initializeStorage();refreshEntryPermissions();schedulePermissionStep();if(chatReady && !vaultLocked.value && BuildConfig.CORTEX_PREVIEW) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus)schedulePermissionStep()}
     override fun onPause(){window.decorView.removeCallbacks(permissionStep);my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;super.onPause()}
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("aksara_permission_attempted",ArrayList(permissionAttempted));outState.putStringArrayList("aksara_permission_current",ArrayList(currentPermissionGroup));super.onSaveInstanceState(outState)}

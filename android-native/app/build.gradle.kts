@@ -17,7 +17,9 @@ require(!enableLinuxModernProbe || enableLinuxPreview) {
 // PR preview APKs use a SHA-scoped package ID to avoid colliding with an installed
 // Android app signed by a different, ephemeral CI debug keystore.
 // The normal merged/development app retains its original applicationId.
+val stableCortex = enableCortexPreview && providers.gradleProperty("aksaraStableCortex").orNull == "true"
 val aksaraPreviewSuffix = providers.gradleProperty("aksaraPreviewSuffix").orNull
+require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot use a preview suffix" }
 require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
     "Invalid AKSARA preview package suffix"
 }
@@ -38,7 +40,7 @@ android {
             enableLinuxPreview -> 28
             else -> 35
         }
-        versionCode = 5
+        versionCode = if (stableCortex) (providers.environmentVariable("AKSARA_CORTEX_VERSION_CODE").orNull?.toIntOrNull() ?: error("Stable Cortex version code required")) else 5
         versionName = if (enableCortexPreview) "Aksara-AI-Beta-Cortex-Engine" else "Aksara-AI-Beta-Kali-Linux"
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -65,7 +67,9 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         getByName("debug") {
-            if (aksaraPreviewSuffix != null) {
+            if (stableCortex) {
+                applicationIdSuffix = ".cortex"
+            } else if (aksaraPreviewSuffix != null) {
                 applicationIdSuffix = aksaraPreviewSuffix
                 versionNameSuffix = "-preview-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
             }

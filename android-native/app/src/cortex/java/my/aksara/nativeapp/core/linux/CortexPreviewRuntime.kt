@@ -88,6 +88,8 @@ internal object CortexPreviewRuntime {
         BootstrapManager.fixAbsoluteSymlinks(root)
         BootstrapManager.patchAllDynamicLinkers(root)
         installFoundationScripts(context)
+        runCatching { my.aksara.nativeapp.AksaraSharedStorage.initialize(context) }
+            .onFailure { android.util.Log.w("AksaraStorage", "Shortcut setup failed", it) }
         val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
         var child: Process? = null
         try {
