@@ -1,0 +1,87 @@
+package my.aksara.nativeapp.core.platform
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
+import android.os.ParcelFileDescriptor
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.util.concurrent.Executor
+
+/** Explicit local OCR. Only already-selected workspace files, no cloud inference or auto upload. */
+internal object NativeLocalOcr {
+    private const val MAX_BYTES=22*1024*1024
+    private const val MAX_EDGE=2000
+    fun supports(name:String)=name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","webp","bmp","pdf")
+    suspend fun read(context:Context,file:File):String=withContext(Dispatchers.IO){
+        require(supports(file.name)){"Format OCR tidak disokong."}
+        require(Files.isRegularFile(file.toPath(),NOFOLLOW_LINKS)&&file.length() in 1L..MAX_BYTES.toLong()){"Fail OCR mesti fail biasa, maksimum 22 MiB."}
+        val data=Files.newInputStream(file.toPath(),NOFOLLOW_LINKS).use{it.readNBytes(MAX_BYTES+1)}
+        require(data.size in 1..MAX_BYTES){"Had OCR 22 MiB."}
+        if(file.extension.equals("pdf",true)){
+            val tmp=File.createTempFile("native-ocr-",".pdf",context.cacheDir)
+            try{
+                tmp.writeBytes(data)
+                val descriptor=ParcelFileDescriptor.open(tmp,ParcelFileDescriptor.MODE_READ_ONLY)
+                val renderer=try{PdfRenderer(descriptor)}catch(e:Exception){descriptor.close();throw e}
+                renderer.use{pdf->
+                    val total=pdf.pageCount
+                    val count=minOf(total,3)
+                    val results=mutableListOf<String>()
+                    for(index in 0 until count){
+                        val bitmap=pdf.openPage(index).use{page->
+                            val scale=MAX_EDGE.toFloat()/maxOf(page.width,page.height).coerceAtLeast(1)
+                            val result=Bitmap.createBitmap((page.width*scale).toInt().coerceAtLeast(1),(page.height*scale).toInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888)
+                            try{result.eraseColor(Color.WHITE);page.render(result,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);result}
+                            catch(e:Exception){result.recycle();throw e}
+                        }
+                        results.add("Halaman "+(index+1)+":\n"+recognize(bitmap).take(4000).ifBlank{"Tiada teks dikesan."})
+                    }
+                    "OCR setempat (Latin) · $count/$total halaman\n\n"+results.joinToString("\n\n")+
+                        "\n\nSemak ejaan dan susun atur; jadual atau tulisan kabur mungkin tidak tepat."
+                }
+            }finally{tmp.delete()}
+        }else{
+            val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            BitmapFactory.decodeByteArray(data,0,data.size,bounds)
+            require(bounds.outWidth in 1..16000&&bounds.outHeight in 1..16000){"Dimensi imej tidak sah."}
+            var sample=1
+            while(maxOf(bounds.outWidth,bounds.outHeight)/sample>MAX_EDGE)sample*=2
+            val original=BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply{inSampleSize=sample})?:error("Imej tidak dapat dibaca.")
+            val rotation=runCatching{
+                when(ExifInterface(java.io.ByteArrayInputStream(data)).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL)){
+                    ExifInterface.ORIENTATION_ROTATE_90->90
+                    ExifInterface.ORIENTATION_ROTATE_180->180
+                    ExifInterface.ORIENTATION_ROTATE_270->270
+                    else->0
+                }
+            }.getOrDefault(0)
+            val bitmap=if(rotation==0)original else try{
+                Bitmap.createBitmap(original,0,0,original.width,original.height,Matrix().apply{postRotate(rotation.toFloat())},true).also{if(it!==original)original.recycle()}
+            }catch(e:Exception){original.recycle();throw e}
+            "OCR setempat (Latin)\n\n"+recognize(bitmap).take(12000).ifBlank{"Tiada teks dikesan."}+"\n\nSemak hasil secara visual."
+        }
+    }
+    private suspend fun recognize(bitmap:Bitmap):String=suspendCancellableCoroutine{continuation->
+        val recognizer=try{TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)}catch(e:Exception){bitmap.recycle();continuation.resumeWith(Result.failure(e));return@suspendCancellableCoroutine}
+        try{
+            recognizer.process(InputImage.fromBitmap(bitmap,0)).addOnCompleteListener(Executor{it.run()}){task->
+                // ML Kit owns the bitmap until its task finishes, even if the UI is closed.
+                val result=runCatching{if(task.isSuccessful)task.result.text else throw (task.exception?:IllegalStateException("OCR gagal."))}
+                try{recognizer.close()}finally{bitmap.recycle()}
+                if(continuation.isActive)continuation.resumeWith(result)
+            }
+        }catch(e:Exception){try{recognizer.close()}finally{bitmap.recycle()};if(continuation.isActive)continuation.resumeWith(Result.failure(e))}
+    }
+}

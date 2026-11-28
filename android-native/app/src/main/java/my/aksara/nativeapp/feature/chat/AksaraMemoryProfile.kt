@@ -1,0 +1,59 @@
+package my.aksara.nativeapp.feature.chat
+
+import java.util.Locale
+
+/** A view and conservative local capture over the same encrypted notes used by Chat. */
+internal object AksaraMemoryProfile {
+    private const val fact="[Pengetahuan pengguna] "
+    private const val preference="[Pilihan pengguna] "
+    private const val skill="[Kemahiran Aksara] "
+    private val headings=listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Puisi dan Penulisan","Projek dan Teknologi","Minat dan Pilihan","Pengetahuan Pengguna","Nota Pemilik","Kemahiran Aksara")
+    data class Section(val title:String,val entries:List<String>)
+    private data class Rule(val topic:String,val prefix:String,val pattern:Regex)
+    private fun rule(topic:String,prefix:String,pattern:String)=Rule(topic,prefix,Regex(pattern,RegexOption.IGNORE_CASE))
+    private val rules=listOf(
+        rule("Identiti",fact,"^(?:nama (?:aku|saya)|nama pena (?:aku|saya))\\s*(?:ialah|adalah|:)\\s*(.+)$"),
+        rule("Peranan",fact,"^(?:aku|saya)\\s+(?:ialah|adalah|bekerja sebagai)\\s+(.+)$"),
+        rule("Bahasa",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:bahasa|guna bahasa)\\s+.+)$"),
+        rule("Gaya jawapan",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:jawapan|gaya jawapan)\\s+.+)$"),
+        rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
+        rule("Projek utama",fact,"^projek (?:utama )?(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
+        rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat)\\s+(.+)$")
+    )
+    fun learn(notes:String,question:String):String {
+        val q=question.trim().trimEnd('.','!')
+        if(q.length !in 8..420||q.contains('?')||q.contains('\n')||q.contains('\r')||q.contains('"')||q.contains(96.toChar())||q.contains("=>")||
+            NativeSemanticRetrieval.isPrivate(q)||!NativeMemoryIntegrity.eligibleNote(q))return notes
+        val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:return notes
+        val (r,value)=match
+        if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
+        val entry=r.prefix+r.topic+" => "+value
+        val key=r.prefix+r.topic+" => "
+        val previous=notes.lines().lastOrNull{it.startsWith(key,true)}
+        if(previous==entry)return notes
+        val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
+        return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+    }
+    fun isProfileRecall(q:String)=Regex("^(?:siapa aku|who am i|apa (?:yang )?kau (?:ingat|tahu) (?:tentang|pasal) aku|ringkasan memori(?: aku)?)[?.! ]*$",RegexOption.IGNORE_CASE).matches(q.trim())
+    fun sections(notes:String):List<Section>{
+        val groups=headings.associateWith{mutableListOf<String>()}
+        for(line in NativeMemoryIntegrity.consolidate(notes).lines().map{it.trim()}.filter{it.isNotBlank()}){
+            val prefix=listOf(fact,preference,skill).firstOrNull{line.startsWith(it)}
+            val clean=if(prefix==null)line else line.removePrefix(prefix)
+            val topic=clean.substringBefore(" => ").lowercase(Locale.ROOT)
+            val value=clean.substringAfter(" => ","")
+            val category=when{
+                prefix==skill->"Kemahiran Aksara"
+                prefix==null->"Nota Pemilik"
+                topic in setOf("identiti","peranan","nama","pekerjaan")->"Gambaran Keseluruhan"
+                topic.contains("bahasa")||topic.contains("gaya jawapan")->"Bahasa dan Gaya"
+                topic.contains("penulisan")||topic.contains("puisi")||topic.contains("karya")->"Puisi dan Penulisan"
+                topic.contains("projek")||topic.contains("teknologi")->"Projek dan Teknologi"
+                prefix==preference->"Minat dan Pilihan"
+                else->"Pengetahuan Pengguna"
+            }
+            groups.getValue(category).add(if(value.isBlank())clean else clean.substringBefore(" => ")+": "+value)
+        }
+        return headings.mapNotNull{heading->groups.getValue(heading).takeIf{it.isNotEmpty()}?.let{Section(heading,it.toList())}}
+    }
+}

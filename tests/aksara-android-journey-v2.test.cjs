@@ -1,0 +1,81 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/journey.json");
+const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
+const chapterQuestions = [
+  "Siapa Aku?",
+  "The Coder Poet",
+  "Apa Matlamat Aksara?",
+  "Macam Mana Shaiful Mula Coding?",
+  "Apa Itu Kernel Android?",
+  "Apa Hubungan Kod dan Sastera?",
+  "Apa Itu Aksara Moden?",
+  "Apa Identiti Penulisan Shaiful?",
+  "Apa Peranan Falsafah dalam Aksara?",
+  "Apa Prinsip Pembangunan Aksara?",
+  "Apa Itu Bilik Antara?",
+  "Macam Mana Otak Aksara Berfungsi?",
+  "Apa Itu Adaptive AI Native?",
+  "Apa Jadi Bila Gemini Gagal?",
+  "Apa Beza Mod Cahaya dan Gelap?",
+  "Macam Mana Aksara Local Berfungsi?",
+  "Apa Itu Aksara Memory?",
+  "Macam Mana Memori Aksara Kekal?",
+  "Apa Itu Agentic AI?",
+  "Apa Beza OpenCode dan Hermes?",
+  "Apa Itu Aksara Kali Linux?",
+  "Apa Boleh Buat Dalam Terminal?",
+  "Macam Mana Native Bridge Berfungsi?",
+  "Apa Itu Aksara Intelligence V9?",
+  "Macam Mana Skill Dipilih?",
+  "Aksara Boleh Belajar Skill Baru?",
+  "Apa Beza Core Skill Dengan Learned Skill?",
+  "Macam Mana Nak Semak Otak Aksara?",
+  "Apa Fungsi Studio dan Deep Research?",
+  "Tentang Aksara A.I dan Shaiful Ridhwan"
+];
+const chapterFingerprint = "c4724eb9";
+const fingerprint = str => {
+  let hash = 0x811c9dc5;
+  for(let index=0;index<str.length;index++) {
+    hash = Math.imul((hash ^ str.charCodeAt(index)) >>> 0, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8,"0");
+};
+
+test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answers and ten native-only extras", () => {
+  const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
+  assert.equal(rows.length,40);
+  assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
+  assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),chapterFingerprint);
+  for(const row of rows) assert.ok(typeof row.answer === "string" && row.answer.length > 250, row.question);
+  assert.match(rows[0].answer,/Android/);
+  assert.match(rows[1].answer,/Kernel Android/);
+  assert.match(rows[23].answer,/100 core playbook/);
+  assert.match(rows[29].answer,/Tamat · Tentang Aksara A\.I dan Shaiful Ridhwan \(30\/30\)/);
+  assert.equal(rows[30].question,"Apa Itu Aksara Local?");
+  assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
+  assert.match(rows[16].answer,/Aksara Memory/);
+  assert.match(rows[17].answer,/ON secara lalai/);
+  assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
+  assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
+  assert.match(rows[6].answer,/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
+  assert.match(rows[14].answer,/Adaptive Thinking/);
+  assert.match(rows[14].answer,/bukan High Thinking/);
+  assert.match(rows[28].answer,/Web Reader/);
+  assert.match(rows[28].answer,/Crawler/);
+  assert.match(rows[28].answer,/AI Horde Queue Beta/);
+  for (const provider of ["Gemini","Groq","Cloudflare Workers AI","NVIDIA NIM","OpenRouter","Z.AI","Typhoon","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
+  assert.match(rows[0].answer,/10 AI, 1 otak/);
+  assert.equal(rows[39].question,"Macam Mana Aksara Ingat Pilihan Lama?");
+});
+
+test("The 30-chapter next button ends at chapter 30 without deleting additional Android local answers",() => {
+  const vm = fs.readFileSync(vmPath,"utf8");
+  assert.match(vm,/nextJourney=i\?\.takeIf \{ it < 29 \}/);
+  assert.match(vm,/assets\.open\("journey\.json"\)/);
+});

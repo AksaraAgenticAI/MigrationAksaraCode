@@ -1,0 +1,58 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot
+import java.io.File
+
+/** Typed metadata signals only. No cross-module mutable chat state or arbitrary task engine. */
+internal object NativeEcosystemBridge {
+    data class Activity(val chat:Int=0,val voice:Int=0,val research:Int=0)
+    private val activity=MutableStateFlow(Activity())
+    val events=activity.asStateFlow()
+    fun chatCompleted(){activity.update{it.copy(chat=it.chat+1)}}
+    fun voiceCompleted(count:Int){if(count>0){activity.update{it.copy(voice=it.voice+count)};NativeRuntimeBus.publish("voice","completed")}}
+    fun researchCompleted(){activity.update{it.copy(research=it.research+1)};NativeRuntimeBus.publish("research","completed")}
+    data class Proposal(val id:String,val command:String,val expires:Long)
+    private val choices=mapOf("kernel" to "uname -a","disk" to "df -h","python" to "python3 --version","gcc" to "gcc --version","packages" to "dpkg-query -W")
+    private val proposal=MutableStateFlow<Proposal?>(null)
+    val pending=proposal.asStateFlow()
+    @Synchronized fun prepare(id:String,now:Long=android.os.SystemClock.elapsedRealtime()):Proposal?{
+        val command=choices[id]?:return null
+        return Proposal(id,command,now+120000).also{proposal.value=it}
+    }
+    @Synchronized fun take(id:String,now:Long=android.os.SystemClock.elapsedRealtime()):String?{
+        val value=proposal.value?:return null
+        if(value.id!=id)return null
+        proposal.value=null
+        return value.command.takeIf{now<=value.expires}
+    }
+    @Synchronized fun clear(){proposal.value=null}
+    fun reset(){clear();activity.value=Activity();NativeRuntimeBus.reset()}
+    fun answer(context:Context,question:String):String?{
+        my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(question)?.let{return it}
+        val q=question.trim().lowercase(java.util.Locale.ROOT)
+        if(q.startsWith("diagnostik linux:")){
+            val id=q.substringAfter(':').trim()
+            val p=prepare(id)?:return "Pilihan diagnostik: kernel, disk, python, gcc, packages. Tiada arahan shell bebas diterima."
+            return "Cadangan diagnostik disediakan: `"+p.command+"`. Buka Aksara Kali Linux, salin cadangan dalam masa dua minit dan jalankan sendiri jika sesuai. Tiada arahan telah dilaksanakan."
+        }
+        if(q=="status linux"){
+            val rows=LinuxMonitorSnapshot.sessions.value
+            return "Sesi PTY dilaporkan: "+rows.size+"; berjalan: "+rows.count{it.running&&!it.ended}+". Ini snapshot aplikasi, bukan output arahan Linux."
+        }
+        if(q=="status peranti"){
+            val s=AksaraRuntimeSampler.sample(context)
+            return "RAM: "+s.memory+"\nStoran: "+s.storage+"\nHeap: "+s.heap+"\nBateri: "+s.battery+"\nThermal: "+s.thermal+"\nRangkaian: "+s.network+"\nSnapshot OS setempat; tiada data dihantar ke model."
+        }
+        if(q=="status workspace"){
+            val root=File(context.filesDir,"linux-workspace")
+            if(!root.isDirectory)return "Workspace Linux belum tersedia."
+            val rows=WorkspaceExplorerPolicy.list(root,emptyList())
+            return "Workspace: "+rows.count{it.directory}+" folder dan "+rows.count{!it.directory}+" fail pada aras utama yang disenaraikan. Tiada kandungan fail dibaca atau dihantar."
+        }
+        return null
+    }
+}

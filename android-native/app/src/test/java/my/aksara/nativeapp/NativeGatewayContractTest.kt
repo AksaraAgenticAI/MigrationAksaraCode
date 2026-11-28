@@ -1,0 +1,150 @@
+package my.aksara.nativeapp
+
+import my.aksara.nativeapp.core.network.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.toList
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.*
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class NativeGatewayContractTest {
+    @Test fun nativePlanUsesDedicatedRoutesAndDoesNotReplayWeb()=runBlocking{
+        MockWebServer().use{server->
+            server.enqueue(MockResponse().setResponseCode(404))
+            server.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody("""{"reply":"Native","provider":"gemini","nativeProtocol":1}"""))
+            server.start()
+            val origin=server.url("/").toString().removeSuffix("/")
+            val api=ChatApi(origin,OkHttpClient(),nativeCore=true)
+            api.chat(JSONObject().put("question","uji Kotlin")).toList()
+            val first=server.takeRequest()
+            assertEquals(BackendRoutes.NATIVE_STREAM,first.path)
+            val json=JSONObject(first.body.readUtf8())
+            assertEquals(1,json.getInt("nativeProtocol"))
+            assertEquals("technical",json.getJSONObject("nativePlan").getString("task"))
+            assertEquals(BackendRoutes.NATIVE_CHAT,server.takeRequest().path)
+            assertEquals(2,server.requestCount)
+        }
+    }
+    @Test fun dedicatedOriginKeepsOtherRoutesOnOriginalBackend()=runBlocking{
+        MockWebServer().use{web->MockWebServer().use{native->
+            web.start();native.start()
+            web.enqueue(MockResponse().setBody("""{"token":"mock"}"""))
+            native.enqueue(MockResponse().setBody("""{"reply":"native","provider":"gemini","nativeProtocol":1}"""))
+            val original=web.url("/").toString().removeSuffix("/")
+            val dedicated=native.url("/").toString().removeSuffix("/")
+            val api=ChatApi(original,OkHttpClient(),nativeCore=true,nativeOrigin=dedicated)
+            api.post(BackendRoutes.CHAT,JSONObject().put("question","hello"))
+            api.post(BackendRoutes.LIVE_TOKEN,JSONObject())
+            assertEquals(BackendRoutes.NATIVE_CHAT,native.takeRequest().path)
+            assertEquals(BackendRoutes.LIVE_TOKEN,web.takeRequest().path)
+            assertEquals(1,native.requestCount)
+            assertEquals(1,web.requestCount)
+        }}
+    }
+    @Test fun ordinaryHistoryFallbackRequiresConsent(){
+        val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Kotlin concurrency"))
+        val payload=JSONObject().put("question","Pendekkan kepada tiga ayat").put("history",history)
+        assertEquals(1,NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan").getJSONArray("providers").length())
+        payload.put("contextFallback",true)
+        val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        val providers=plan.getJSONArray("providers")
+        assertEquals(listOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm"),(0 until providers.length()).map{providers.getString(it)})
+        assertTrue(plan.getBoolean("private"))
+        assertFalse(plan.getBoolean("search"))
+        assertTrue(plan.getBoolean("contextFallback"))
+        assertFalse(plan.getBoolean("safeContextFallback"))
+        payload.put("history",org.json.JSONArray().put(JSONObject().put("role","user").put("content","OTP 123456")))
+        val fullHistoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        assertEquals(9,fullHistoryPlan.getJSONArray("providers").length())
+        assertTrue(fullHistoryPlan.getBoolean("contextFallback"))
+        assertFalse(fullHistoryPlan.getBoolean("safeContextFallback"))
+        payload.put("memoryNotes","nota pemilik").put("summary","ringkasan sesi").put("thoughtLedger",org.json.JSONArray().put(JSONObject().put("idea","idea pengguna")))
+        val fullMemoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        assertEquals(9,fullMemoryPlan.getJSONArray("providers").length())
+        assertTrue(fullMemoryPlan.getBoolean("contextFallback"))
+        assertFalse(fullMemoryPlan.getBoolean("safeContextFallback"))
+        payload.put("contextFallback",false)
+        val optOut=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        assertEquals(1,optOut.getJSONArray("providers").length())
+        assertFalse(optOut.getBoolean("safeContextFallback"))
+    }
+    @Test fun fullTextFallbackDoesNotPermitUnsupportedCurrentInput(){
+        val base=JSONObject().put("question","kontena").put("memoryNotes","nota pemilik").put("contextFallback",true)
+        val plan=NativeRequestPolicy.prepare(base).getJSONObject("nativePlan")
+        assertEquals(9,plan.getJSONArray("providers").length())
+        assertFalse(plan.getBoolean("safeContextFallback"))
+        assertTrue(plan.getBoolean("contextFallback"))
+        for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
+            val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
+            assertEquals(key,1,blocked.getJSONArray("providers").length())
+            assertFalse(key,blocked.getBoolean("safeContextFallback"))
+        }
+    }
+    @Test fun sensitiveAliasesBlockContextFallbackAndSearch(){
+        val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Kotlin"))
+        for(question in listOf("semak gaji aku","ubat aku","seed phrase","recovery code","kata sandi","nombor akaun")){
+            val payload=JSONObject().put("question",question).put("history",history).put("contextFallback",true)
+            val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+            assertTrue(question,plan.getBoolean("private"))
+            assertFalse(question,plan.getBoolean("search"))
+            assertEquals(question,1,plan.getJSONArray("providers").length())
+        }
+    }
+    @Test fun productionTransportDoesNotForwardPostAcrossRedirect()=runBlocking {
+        MockWebServer().use{source->MockWebServer().use{other->
+            source.start();other.start()
+            source.enqueue(MockResponse().setResponseCode(307).setHeader("Location",other.url("/unexpected")))
+            other.enqueue(MockResponse().setBody("{}"))
+            val origin=source.url("/").toString().removeSuffix("/")
+            val failure=runCatching{ChatApi(origin).post(BackendRoutes.CHAT,JSONObject().put("question","test"))}.exceptionOrNull()
+            assertTrue(failure is ApiFailure)
+            assertEquals(307,(failure as ApiFailure).status)
+            assertEquals(1,source.requestCount)
+            assertEquals(0,other.requestCount)
+        }}
+    }
+    @Test fun privateNotesOnlySelectGemini(){
+        val p=NativeRequestPolicy.prepare(JSONObject().put("question","cari sumber").put("memoryNotes","nota pemilik"))
+        val plan=p.getJSONObject("nativePlan")
+        assertTrue(plan.getBoolean("private"))
+        assertFalse(plan.getBoolean("search"))
+        assertEquals(1,plan.getJSONArray("providers").length())
+    }
+    @Test fun adaptiveEffortAndContextualUrl(){
+        val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","https://example.org/"))
+        for(question in listOf("hai","terangkan ringkas","masuk web tu","crawl pun tak boleh ke")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question).put("history",history).put("contextFallback",true)).getJSONObject("nativePlan")
+            assertEquals(if(question.contains("web")||question.contains("crawl"))"medium" else "low",plan.getString("effort"))
+            if(question.contains("web")||question.contains("crawl"))assertTrue(plan.getBoolean("url"))
+        }
+    }
+    @Test fun publicSearchAliasesKeepContextConsentAndAdaptiveEffort(){
+        val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Kotlin"))
+        for(question in listOf("cari di web Kotlin","google Kotlin","cari maklumat Kotlin")){
+            val input=JSONObject().put("question",question).put("history",history).put("contextFallback",true)
+            val plan=NativeRequestPolicy.prepare(input).getJSONObject("nativePlan")
+            assertEquals("research",plan.getString("task"))
+            assertTrue(plan.getBoolean("search"))
+            assertEquals("medium",plan.getString("effort"))
+            val blocked=NativeRequestPolicy.prepare(input.put("contextFallback",false)).getJSONObject("nativePlan")
+            assertFalse(blocked.getBoolean("search"))
+        }
+    }
+    @Test fun nativeWebEvidenceSurvivesNdjsonAndSourceRendering(){
+        for(tool in listOf("native_web_read","native_web_crawl")){
+            val frame=JSONObject().put("type","done").put("reply","Teks halaman").put("provider","gemini")
+                .put("sources",org.json.JSONArray().put(JSONObject().put("title","Example").put("url","https://example.org/")))
+                .put("toolsUsed",org.json.JSONArray().put(tool))
+                .put("evidenceProfile",JSONObject().put("level","page_text"))
+            val event=Ndjson.parse(frame.toString()) as ChatEvent.Done
+            assertEquals("page_text",event.evidenceLevel)
+            assertTrue(EvidenceIntegrity.formatSources(event.sources,event.evidenceLevel).contains("Teks halaman dirujuk"))
+            assertEquals("links_only",EvidenceIntegrity.normalizeLevel("page_text",emptyList(),1))
+            assertEquals("links_only",EvidenceIntegrity.normalizeLevel("links_only",listOf(tool),1))
+            assertEquals("no_external_evidence",EvidenceIntegrity.normalizeLevel("page_text",listOf(tool),0))
+        }
+        assertEquals("search_excerpt",EvidenceIntegrity.normalizeLevel("search_excerpt",listOf("brave_search"),1))
+    }
+}

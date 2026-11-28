@@ -1,0 +1,67 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.linux.AksaraMediaEngine
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+
+@Composable internal fun AksaraMediaPanel(){
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var input by remember{mutableStateOf<Uri?>(null)}
+    var seconds by remember{mutableStateOf("60")}
+    var status by remember{mutableStateOf("Pilih audio atau video.")}
+    var job by remember{mutableStateOf<Job?>(null)}
+    var result by remember{mutableStateOf<AksaraMediaEngine.Result?>(null)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->input=uri;result=null;status=if(uri==null)"Tiada media." else "Media dipilih."}
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
+        val file=result?.file
+        if(uri!=null&&file!=null)scope.launch{
+            try{withContext(Dispatchers.IO){
+                context.contentResolver.openOutputStream(uri,"wt")?.use{out->
+                    Files.newInputStream(file.toPath(),NOFOLLOW_LINKS).use{WorkspaceOperations.copyBounded(it,out)}
+                }?:error("Destinasi tidak boleh ditulis.")
+            };status="Media dieksport."}catch(e:CancellationException){throw e}catch(e:Exception){status="Eksport gagal."}
+        }
+    }
+    fun start(mode:AksaraMediaEngine.Mode){
+        val uri=input?:return
+        val duration=seconds.toIntOrNull()?.takeIf{it in 1..300}?:return
+        if(job!=null)return
+        result=null
+        job=scope.launch{
+            val started=android.os.SystemClock.elapsedRealtime()
+            NativeRuntimeBus.publish("media.process","running")
+            status="FFmpeg sedang berjalan…"
+            try{result=AksaraMediaEngine.process(context.applicationContext,uri,mode,duration);status="Selesai. Output di /workspace/"+result?.folder?.name;NativeRuntimeBus.publish("media.process","ok",android.os.SystemClock.elapsedRealtime()-started,true)}
+            catch(e:CancellationException){status="Dibatalkan.";NativeRuntimeBus.publish("media.process","cancelled");throw e}
+            catch(e:Exception){status=e.message?.take(180)?:"FFmpeg gagal.";NativeRuntimeBus.publish("media.process","unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
+            finally{job=null}
+        }
+    }
+    AksaraText("MEDIA ENGINE · FFmpeg",size=13f,weight=700,color=AksaraColors.gold)
+    AksaraButton("Pilih media",{picker.launch(arrayOf("audio/*","video/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=job==null)
+    AksaraText("Tempoh dari awal (1–300 saat)",size=10f,color=AksaraColors.muted)
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
+        BasicTextField(seconds,{seconds=it.filter(Char::isDigit).take(3)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.gold))
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        AksaraButton("Ekstrak WAV",{start(AksaraMediaEngine.Mode.AUDIO_WAV)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
+        AksaraButton("Klip MP4",{start(AksaraMediaEngine.Mode.VIDEO_CLIP)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
+    }
+    if(job!=null)AksaraButton("Stop",{job?.cancel()},Modifier.fillMaxWidth(),height=36.dp)
+    result?.let{saved->AksaraButton("Eksport "+saved.file.name,{exporter.launch(saved.file.name)},Modifier.fillMaxWidth(),height=36.dp)}
+    AksaraText(status,size=11f,line=16f)
+    AksaraText("Local sahaja · maksimum 256 MiB input/output · video stream-copy bergantung pada codec; tiada upload.",size=10f,color=AksaraColors.muted)
+}

@@ -1,0 +1,3521 @@
+[
+  {
+    "screen": "360-security",
+    "status": "BLOCKED_WEB_REFERENCE",
+    "similarity": null,
+    "reason": "page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at https://aksara-apps.mshaifulridhwan.workers.dev/security-lab.html\nCall log:\n  - navigating to \"https://aksara-apps.mshaifulridhwan.workers.dev/security-lab.html\", waiting until \"networkidle\"\n"
+  },
+  {
+    "screen": "390-security",
+    "status": "BLOCKED_WEB_REFERENCE",
+    "similarity": null,
+    "reason": "page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at https://aksara-apps.mshaifulridhwan.workers.dev/security-lab.html\nCall log:\n  - navigating to \"https://aksara-apps.mshaifulridhwan.workers.dev/security-lab.html\", waiting until \"networkidle\"\n"
+  },
+  {
+    "screen": "412-security",
+    "status": "BLOCKED_WEB_REFERENCE",
+    "similarity": null,
+    "reason": "page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at https://aksara-apps.mshaifulridhwan.workers.dev/security-lab.html\nCall log:\n  - navigating to \"https://aksara-apps.mshaifulridhwan.workers.dev/security-lab.html\", waiting until \"networkidle\"\n"
+  },
+  {
+    "screen": "360-keyboard",
+    "status": "MISSING_WEB_REFERENCE",
+    "similarity": null,
+    "reason": "Real Android IME captured; headless browser has no equivalent software keyboard."
+  },
+  {
+    "screen": "390-keyboard",
+    "status": "MISSING_WEB_REFERENCE",
+    "similarity": null,
+    "reason": "Real Android IME captured; headless browser has no equivalent software keyboard."
+  },
+  {
+    "screen": "412-keyboard",
+    "status": "MISSING_WEB_REFERENCE",
+    "similarity": null,
+    "reason": "Real Android IME captured; headless browser has no equivalent software keyboard."
+  },
+  {
+    "screen": "360-attachments",
+    "status": "MISMATCH",
+    "ssim_percent": 66.172,
+    "mae": 13.33646875,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.356
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 88.05
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 89.803
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 90.761
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 90.139
+      },
+      {
+        "component": "attachmentDialog",
+        "ssim_percent": 52.061
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 64.322
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 93.893
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.441
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.028
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-chat",
+    "status": "MISMATCH",
+    "ssim_percent": 73.063,
+    "mae": 10.637298611111111,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 76.614
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 51.918
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 59.301
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 60.39
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 71.466
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 47.851
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 41.526
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 41.204
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 92.779
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.68
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 89.955
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-code",
+    "status": "MISMATCH",
+    "ssim_percent": 70.26,
+    "mae": 13.69986574074074,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 84.598
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 55.599
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 40.501
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 30.925
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 59.932
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 64.107
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 93.703
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 96.777
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 95.441
+      },
+      {
+        "component": "codeEngineMenu",
+        "ssim_percent": 65.3
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-composer-focused",
+    "status": "MISMATCH",
+    "ssim_percent": 81.185,
+    "mae": 7.444313657407408,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 76.614
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 38.491
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 59.292
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 60.39
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 71.466
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 52.415
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 78.313
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.546
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 87.888
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-connection",
+    "status": "MISMATCH",
+    "ssim_percent": 78.268,
+    "mae": 11.804640046296296,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.356
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 91.276
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 92.538
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.579
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 92.644
+      },
+      {
+        "component": "multiAiDialog",
+        "ssim_percent": 59.855
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 74.782
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.555
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.742
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.51
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-knowledge",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "360-library",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "360-metrics",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "360-portal",
+    "status": "MISMATCH",
+    "ssim_percent": 65.493,
+    "mae": 19.050052083333334,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 90.621
+      },
+      {
+        "component": "portalCard",
+        "ssim_percent": 58.568
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 59.267
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 62.478
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 65.922
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 61.515
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 57.411
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 73.582
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 81.998
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 74.685
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-sessions",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "360-streaming",
+    "status": "MISMATCH",
+    "ssim_percent": 79.434,
+    "mae": 7.842958333333334,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 76.614
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 51.918
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 59.301
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 60.39
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 71.466
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 47.241
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 42.141
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 63.039
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 90.408
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.68
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 89.955
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6.312,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-studio",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "360-terminal",
+    "status": "MISMATCH",
+    "ssim_percent": 65.401,
+    "mae": 14.613082175925927,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.234
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 64.429
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 37.681
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 43.013
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 79.631
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 42.955
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 91.664
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 96.237
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 90.654
+      },
+      {
+        "component": "aksaraAITerminal",
+        "ssim_percent": 55.5
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-thinking",
+    "status": "MISMATCH",
+    "ssim_percent": 74.904,
+    "mae": 13.383050925925925,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.356
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 91.277
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 92.538
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.579
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 92.644
+      },
+      {
+        "component": "thoughtModeDialog",
+        "ssim_percent": 55.593
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 60.032
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.555
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.742
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.51
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-voice-permission",
+    "status": "MISMATCH",
+    "ssim_percent": 88.348,
+    "mae": 8.122069444444444,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 98.322
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 96.461
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 97.097
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 97.671
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 97.458
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 98.356
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 98.124
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 99.126
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 97.778
+      },
+      {
+        "component": "aksaraMicPermission",
+        "ssim_percent": 69.565
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-voice",
+    "status": "MISMATCH",
+    "ssim_percent": 73.024,
+    "mae": 14.242380787037037,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 61.035
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 97.319
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 98.488
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 98.818
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 97.207
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 68.043
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 85.311
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 55.663
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 96.694
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "360-welcome",
+    "status": "MISMATCH",
+    "ssim_percent": 82.706,
+    "mae": 6.821574074074074,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 76.614
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 51.918
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 59.301
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 60.39
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 71.466
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 52.415
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 92.644
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.678
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 89.948
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": -0.203
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": 0.203,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-attachments",
+    "status": "MISMATCH",
+    "ssim_percent": 68.441,
+    "mae": 12.727329161096934,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.293
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 91.04
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 91.789
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.179
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 92.492
+      },
+      {
+        "component": "attachmentDialog",
+        "ssim_percent": 53.619
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 65.445
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.51
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.718
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.596
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-chat",
+    "status": "MISMATCH",
+    "ssim_percent": 75.752,
+    "mae": 9.571022197917932,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 78.073
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 51.584
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 60.919
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 61.085
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 75.736
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 47.386
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 42.865
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 46.931
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 93.015
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.607
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 89.971
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-code",
+    "status": "MISMATCH",
+    "ssim_percent": 73.223,
+    "mae": 12.585606797099688,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 92.125
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 76.736
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 52.989
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 58.551
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 69.21
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 69.045
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 92.569
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 95.821
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 91.584
+      },
+      {
+        "component": "codeEngineMenu",
+        "ssim_percent": 67.785
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-composer-focused",
+    "status": "MISMATCH",
+    "ssim_percent": 82.703,
+    "mae": 6.9214596751326605,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 78.073
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 38.289
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 60.91
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 61.085
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 75.736
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 54.76
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 79.767
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.534
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 87.879
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-connection",
+    "status": "MISMATCH",
+    "ssim_percent": 79.597,
+    "mae": 11.393213027099282,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.293
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 91.243
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 91.982
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.412
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 92.8
+      },
+      {
+        "component": "multiAiDialog",
+        "ssim_percent": 61.228
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 84.573
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.51
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.718
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.596
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-knowledge",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "390-library",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "390-metrics",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "390-portal",
+    "status": "MISMATCH",
+    "ssim_percent": 66.378,
+    "mae": 18.877139790172965,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 90.551
+      },
+      {
+        "component": "portalCard",
+        "ssim_percent": 59.68
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 58.666
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 58.65
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 62.716
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 58.25
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 62.572
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 75.022
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 82.351
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 76.696
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-sessions",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "390-streaming",
+    "status": "MISMATCH",
+    "ssim_percent": 81.417,
+    "mae": 7.18596022197918,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 78.073
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 51.584
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 60.919
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 61.085
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 75.736
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 47.956
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 41.293
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 63.209
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 90.841
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.607
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 89.971
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6.312,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-studio",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "390-terminal",
+    "status": "MISMATCH",
+    "ssim_percent": 64.912,
+    "mae": 14.64520496617653,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.293
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 77.135
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 81.11
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 84.488
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 85.486
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 53.745
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 93.516
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.338
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 92.751
+      },
+      {
+        "component": "aksaraAITerminal",
+        "ssim_percent": 52.873
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-thinking",
+    "status": "MISMATCH",
+    "ssim_percent": 88.265,
+    "mae": 10.27993275813181,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.293
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 91.243
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 91.982
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.412
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 92.8
+      },
+      {
+        "component": "thoughtModeDialog",
+        "ssim_percent": 80.015
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 88.241
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.51
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.718
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.596
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-voice-permission",
+    "status": "MISMATCH",
+    "ssim_percent": 89.606,
+    "mae": 7.583216875278486,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 98.255
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 96.426
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 96.874
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 97.662
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 97.562
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 97.263
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 98.1
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 99.139
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 97.808
+      },
+      {
+        "component": "aksaraMicPermission",
+        "ssim_percent": 72.519
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-voice",
+    "status": "MISMATCH",
+    "ssim_percent": 78.096,
+    "mae": 14.74441406408231,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 72.566
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 96.806
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 97.762
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 98.448
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 96.717
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 75.587
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 86.454
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 84.461
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 96.839
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "390-welcome",
+    "status": "MISMATCH",
+    "ssim_percent": 84.067,
+    "mae": 6.364787134929315,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 78.073
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 51.584
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 60.919
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 61.085
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 75.736
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 54.76
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 92.915
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.626
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 89.977
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0.281
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.281,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-attachments",
+    "status": "MISMATCH",
+    "ssim_percent": 66.373,
+    "mae": 13.40336711054521,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.532
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 90.779
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 93.324
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.87
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 93.077
+      },
+      {
+        "component": "attachmentDialog",
+        "ssim_percent": 49.012
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 39.911
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.387
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.741
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.608
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-chat",
+    "status": "MISMATCH",
+    "ssim_percent": 77.552,
+    "mae": 8.747851344898933,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 67.543
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 38.398
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 49.052
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 44.589
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 72.428
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 47.254
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 43.012
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 37.058
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 93.28
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.558
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 90.013
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-code",
+    "status": "MISMATCH",
+    "ssim_percent": 70.056,
+    "mae": 12.798756786390083,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.532
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 83.063
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 78.571
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 78.329
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 85.622
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 59.815
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 92.613
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.032
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 92.069
+      },
+      {
+        "component": "codeEngineMenu",
+        "ssim_percent": 61.387
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-composer-focused",
+    "status": "MISMATCH",
+    "ssim_percent": 83.654,
+    "mae": 6.465694024439847,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 67.543
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 29.853
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 49.035
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 44.589
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 72.428
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 59.943
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 80.01
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.47
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 86.039
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-connection",
+    "status": "MISMATCH",
+    "ssim_percent": 79.266,
+    "mae": 11.36400604806621,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.532
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 90.779
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 93.324
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.87
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 93.077
+      },
+      {
+        "component": "multiAiDialog",
+        "ssim_percent": 59.331
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 93.538
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.387
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.741
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.608
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-knowledge",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "412-library",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "412-metrics",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "412-portal",
+    "status": "MISMATCH",
+    "ssim_percent": 67.361,
+    "mae": 18.733152068191064,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 91.121
+      },
+      {
+        "component": "portalCard",
+        "ssim_percent": 61.687
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 58.593
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 62.304
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 65.128
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 59.585
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 66.101
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 74.964
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 82.512
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 77.486
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-sessions",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "412-streaming",
+    "status": "MISMATCH",
+    "ssim_percent": 82.529,
+    "mae": 6.698314676286983,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 67.543
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 38.398
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 49.052
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 44.589
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 72.428
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 47.518
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 41.926
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 63.733
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 91.21
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.558
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 90.013
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6.312,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-studio",
+    "status": "MISSING_NATIVE",
+    "similarity": null
+  },
+  {
+    "screen": "412-terminal",
+    "status": "MISMATCH",
+    "ssim_percent": 67.574,
+    "mae": 14.26842980175783,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.532
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 90.765
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 93.309
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.848
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 93.047
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 60.239
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.387
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.741
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.608
+      },
+      {
+        "component": "aksaraAITerminal",
+        "ssim_percent": 53.554
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-thinking",
+    "status": "MISMATCH",
+    "ssim_percent": 84.916,
+    "mae": 10.917226378057192,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 94.532
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 90.779
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 93.324
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 93.87
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 93.077
+      },
+      {
+        "component": "thoughtModeDialog",
+        "ssim_percent": 72.368
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 93.495
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 94.387
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 97.741
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 93.608
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-voice-permission",
+    "status": "MISMATCH",
+    "ssim_percent": 92.144,
+    "mae": 6.782566714414558,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 98.122
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 96.292
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 97.724
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 97.87
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 97.586
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 98.504
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 98.047
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 99.088
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 97.736
+      },
+      {
+        "component": "aksaraMicPermission",
+        "ssim_percent": 76.298
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-voice",
+    "status": "MISMATCH",
+    "ssim_percent": 77.965,
+    "mae": 14.954909190584823,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 74.271
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 96.478
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 98.23
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 98.705
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 96.563
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 77.597
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 87.136
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 95.21
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 96.738
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  },
+  {
+    "screen": "412-welcome",
+    "status": "MISMATCH",
+    "ssim_percent": 84.906,
+    "mae": 5.965186482041488,
+    "components": [
+      {
+        "component": "topbar aksara-header",
+        "ssim_percent": 67.543
+      },
+      {
+        "component": "voiceLive",
+        "ssim_percent": 38.398
+      },
+      {
+        "component": "codeEngineStatus",
+        "ssim_percent": 49.052
+      },
+      {
+        "component": "codeAITerminalOpen",
+        "ssim_percent": 44.589
+      },
+      {
+        "component": "connection",
+        "ssim_percent": 72.428
+      },
+      {
+        "component": "bubble",
+        "ssim_percent": 59.943
+      },
+      {
+        "component": "composer",
+        "ssim_percent": 93.089
+      },
+      {
+        "component": "thoughtMode",
+        "ssim_percent": 69.558
+      },
+      {
+        "component": "sendBtn",
+        "ssim_percent": 90.003
+      }
+    ],
+    "geometry": [
+      {
+        "component": "topbar",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "conversation",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0.062
+        }
+      },
+      {
+        "component": "conversation-head",
+        "delta_px": {
+          "x": 0,
+          "y": -0.062,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "composer-form",
+        "delta_px": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "component": "input",
+        "delta_px": {
+          "x": 3,
+          "y": 10,
+          "width": -6,
+          "height": -20
+        }
+      }
+    ]
+  }
+]

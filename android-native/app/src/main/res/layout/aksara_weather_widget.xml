@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/aksara_widget_background" android:gravity="center_vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AKSARA · CUACA" android:textColor="#E5C388" android:textSize="12sp" android:textStyle="bold" android:maxLines="1"/>
+<TextView android:id="@+id/widget_weather_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="— °C" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" android:maxLines="2"/>
+<TextView android:id="@+id/widget_weather_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Buka Today untuk kemas kini" android:textColor="#D2DCEB" android:textSize="11sp" />
+</LinearLayout>

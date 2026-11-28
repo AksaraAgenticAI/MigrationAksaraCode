@@ -1,0 +1,40 @@
+package my.aksara.nativeapp.feature.chat
+import my.aksara.nativeapp.core.network.NativeCognitivePlan
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+class NativeV5ContractTest{
+ @Test fun nativeIdentityIsStableAndDoesNotGuessUser(){
+  val identity=NativeIdentity.answer("Siapa kau?")
+  assertNotNull("Exact identity question must resolve",identity)
+  requireNotNull(identity)
+  assertTrue(identity.contains("Shaiful Ridhwan"))
+  assertTrue(identity.contains("Native Gateway"))
+  for(q in listOf("Sape ko?","Kau siapa?","Apa itu Aksara A.I.?","Apa itu Aksara AI","Who are you?","Siapa pembangun Aksara A.I.?")){
+   assertNotNull(q,NativeIdentity.answer(q))
+  }
+  for(q in listOf("Siapa aku?","Siapa?","Siapa pembangun aku?","Siapa kau dalam cerita ini?","Siapa yang membangunkan aku?")){
+   assertNull(q,NativeIdentity.answer(q))
+  }
+  assertNull(NativeIdentity.answer("Model apa kau guna sekarang?"))
+ }
+ @Test fun slangAndBoundedFormatAreRecognized(){
+  assertEquals("sambung",NativeCognitivePlan.normalizeIntent("sambg"))
+  assertEquals("coding",NativeCognitivePlan.domain("Kotlin coroutines"))
+  assertEquals("three_sentences",NativeCognitivePlan.format("Jawab 3 ayat"))
+ }
+ @Test fun latestMemoryWins(){
+  val n="[Pengetahuan pengguna] projek => lama\n[Pengetahuan pengguna] projek => baharu"
+  assertFalse(NativeMemoryIntegrity.consolidate(n).contains("lama"))
+  assertTrue(ContextPolicy.selectMemory(n,"projek").contains("baharu"))
+ }
+ @Test fun plannerKeepsContinuityAndPrivateSearchBoundary(){
+  assertEquals("continuity",NativeCognitivePlan.plan("sambung tadi",JSONArray().put("turn"),"low").reasoning)
+  assertEquals("repair",NativeCognitivePlan.plan("maksud aku lain",null,"low").reasoning)
+  assertNull(NativeCognitivePlan.plan("cari sumber awam: kata laluan",null,"low").publicQuery)
+  assertEquals("sejarah komputer",NativeCognitivePlan.plan("cari sumber awam: sejarah komputer",null,"low").publicQuery)
+  assertEquals(1000,NativeCognitivePlan.plan("jawapan ringkas",null,"high").budget)
+  val short=NativeCognitivePlan.plan("Pendekkan penerangan tadi kepada tiga ayat.",JSONArray().put("turn"),"low")
+  assertEquals("continuity",short.reasoning);assertEquals(1000,short.budget)
+ }
+}

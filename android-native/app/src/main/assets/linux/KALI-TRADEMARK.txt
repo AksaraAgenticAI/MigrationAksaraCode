@@ -1,0 +1,1 @@
+Kali Linux is a trademark of OffSec. The original dragon logomark identifies the guest Linux distribution only. Aksara is an independent project, not an official Kali or OffSec product. Source: https://gitlab.com/kalilinux/documentation/press-pack ; policy: https://www.kali.org/docs/policy/trademark/ . Review permission before public/commercial distribution.

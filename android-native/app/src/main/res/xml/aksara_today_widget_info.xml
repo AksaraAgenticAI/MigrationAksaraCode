@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="100dp" android:targetCellWidth="3" android:targetCellHeight="2" android:initialLayout="@layout/aksara_today_widget" android:previewLayout="@layout/aksara_today_widget" android:previewImage="@drawable/aksara_widget_preview_today" android:updatePeriodMillis="1800000" android:resizeMode="horizontal" android:widgetCategory="home_screen"/>

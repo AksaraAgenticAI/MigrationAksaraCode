@@ -1,0 +1,124 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/** Import only explicit deliverables, never execute imported files. */
+internal object AutonomousAgentBundle {
+    private val textExtensions=setOf("txt","md","csv","html","htm","css","js","ts","tsx","jsx","py","kt","java","c","cpp","h","hpp","rs","go","sh","yaml","yml","toml","xml","svg","sql","obj","stl","ini","gradle","kts","r","ipynb")
+    private val mediaExtensions=setOf("mp4","webm","mov","mp3","wav","flac","aac","m4a","ogg")
+    private val imageExtensions=setOf("png","jpg","jpeg","webp","gif")
+    private val officeParts=mapOf("xlsx" to "xl/workbook.xml","pptx" to "ppt/presentation.xml","docx" to "word/document.xml","ods" to "content.xml")
+    private val forbidden=setOf(".env","node_modules","__pycache__","credentials","secrets","id_rsa","id_ed25519","keystore","local.properties","gradle.properties")
+    fun accepted(name:String):Boolean {
+        val lower=name.lowercase()
+        if(lower in forbidden||lower.startsWith(".")||lower.contains("credential")||lower.contains("secret")||lower.contains("token")||lower.contains("private_key"))return false
+        val ext=lower.substringAfterLast('.',"")
+        return ext in textExtensions||ext in mediaExtensions||ext in imageExtensions||ext in officeParts||ext in setOf("pdf","json","glb","sqlite","db")||lower in setOf("readme","license","makefile","dockerfile")
+    }
+    private fun verify(file:File):String {
+        val ext=file.extension.lowercase()
+        when {
+            ext in officeParts->{
+                ZipFile(file).use{z->require(z.getEntry(officeParts.getValue(ext))!=null){"Office package tidak lengkap."}}
+                return "package structure"
+            }
+            ext in mediaExtensions->{
+                val r=MediaMetadataRetriever()
+                try{
+                    r.setDataSource(file.absolutePath)
+                    require((r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0)>0){"Media tiada durasi sah."}
+                    if(ext in setOf("mp4","webm","mov")){
+                        val frame=r.getFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?:error("Video tidak boleh didekod.")
+                        frame.recycle()
+                    }
+                }finally{r.release()}
+                return "media metadata/decode"
+            }
+            ext in imageExtensions->{
+                val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                BitmapFactory.decodeFile(file.absolutePath,opts)
+                require(opts.outWidth>0&&opts.outHeight>0){"Imej tidak sah."}
+                return "image bounds"
+            }
+            ext=="pdf"->{require(file.inputStream().use{val b=ByteArray(5);it.read(b)==5&&String(b)=="%PDF-"});return "PDF signature"}
+            ext=="json"||ext=="ipynb"->{
+                require(file.length()<=16*1024*1024)
+                val p=JSONTokener(file.readText());val v=p.nextValue();require(v is JSONObject||v is JSONArray);require(p.nextClean()==0.toChar())
+                return "JSON parsed"
+            }
+            ext=="glb"->{require(file.inputStream().use{val b=ByteArray(4);it.read(b)==4&&String(b)=="glTF"});return "GLB signature"}
+            ext in setOf("sqlite","db")->{require(file.inputStream().use{val b=ByteArray(16);it.read(b)==16&&String(b)=="SQLite format 3\u0000"});return "SQLite signature"}
+            else->{
+                require(file.length()<=64L*1024*1024)
+                return "source/text present; not executed by importer"
+            }
+        }
+    }
+    suspend fun export(context:Context,id:String,workspace:File):File {
+        require(UUID.fromString(id).toString()==id)
+        val root=File(workspace,"deliverables")
+        require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"Agent belum menghasilkan folder deliverables."}
+        val files=mutableListOf<File>()
+        fun walk(dir:File,depth:Int){
+            require(depth<=16){"Struktur projek terlalu dalam."}
+            for(f in dir.listFiles().orEmpty().sortedBy{it.name}){
+                if(Files.isSymbolicLink(f.toPath())||f.name.startsWith(".")||f.name.lowercase() in forbidden)continue
+                require(f.canonicalFile.toPath().startsWith(root.canonicalFile.toPath()))
+                if(f.isDirectory)walk(f,depth+1)
+                else if(f.isFile&&accepted(f.name)&&f.length()>0){files+=f;require(files.size<=4096){"Terlalu banyak fail."}}
+            }
+        }
+        walk(root,0)
+        require(files.isNotEmpty()){"Tiada deliverable yang boleh diimport."}
+        val total=files.sumOf{it.length()}
+        require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){"Saiz projek melebihi kapasiti eksport."}
+        val base=File(context.filesDir,"autonomous-artifacts")
+        require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
+        require(base.usableSpace>total+4_000_000){"Storan tidak mencukupi."}
+        val dir=File(base,id);require(!Files.isSymbolicLink(dir.toPath())&&dir.mkdir())
+        val output=File(dir,"output.zip");var success=false
+        try{
+            val records=JSONArray()
+            ZipOutputStream(output.outputStream().buffered()).use{z->
+                for(f in files){
+                    currentCoroutineContext().ensureActive()
+                    val relative=f.relativeTo(root).invariantSeparatorsPath
+                    require(!relative.contains('\\')&&!relative.contains(':')&&relative.split('/').all{it.isNotBlank()&&it!=".."&&it!="."})
+                    val validation=verify(f)
+                    val expected=f.length()
+                    val md=MessageDigest.getInstance("SHA-256")
+                    z.putNextEntry(ZipEntry("deliverables/"+relative))
+                    var count=0L
+                    f.inputStream().buffered().use{input->val buffer=ByteArray(65536);while(true){
+                        currentCoroutineContext().ensureActive()
+                        val n=input.read(buffer);if(n<0)break
+                        count+=n;require(count<=expected);md.update(buffer,0,n);z.write(buffer,0,n)
+                    }}
+                    require(count==expected);z.closeEntry()
+                    val digest=md.digest().joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+                    records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
+                }
+                z.putNextEntry(ZipEntry("manifest.json"))
+                z.write(JSONObject().put("projectId",id).put("state","imported").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
+                z.closeEntry()
+            }
+            ZipFile(output).use{z->require(z.size()==files.size+1&&z.getEntry("manifest.json")!=null)}
+            AutonomousArtifacts.mark(context,id,AutonomousCore.Kind.ZIP,output)
+            success=true;return output
+        }finally{if(!success){output.delete();File(dir,"ready.json").delete();dir.delete()}}
+    }
+}

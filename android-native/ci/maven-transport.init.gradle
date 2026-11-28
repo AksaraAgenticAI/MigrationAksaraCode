@@ -1,0 +1,23 @@
+// CI-only Maven Central transport override. Preserve repository order, versions,
+// transitive metadata, Google/JitPack and the checksum-pinned compiler.
+def transport = System.getenv("AKSARA_CI_MAVEN_CENTRAL")
+if (transport) {
+    def permitted = [
+        "https://repo.maven.apache.org/maven2",
+        "https://maven-central.storage-download.googleapis.com/maven2",
+        "https://repo1.maven.org/maven2",
+        "https://cache-redirector.jetbrains.com/repo1.maven.org"
+    ]
+    if (!permitted.contains(transport)) {
+        throw new GradleException("Unapproved Maven Central transport")
+    }
+    settingsEvaluated { settings ->
+        settings.dependencyResolutionManagement.repositories.withType(
+            org.gradle.api.artifacts.repositories.MavenArtifactRepository
+        ).configureEach { repository ->
+            if (repository.url.toString().replaceAll('/+$', '') == "https://repo.maven.apache.org/maven2") {
+                repository.setUrl(transport)
+            }
+        }
+    }
+}

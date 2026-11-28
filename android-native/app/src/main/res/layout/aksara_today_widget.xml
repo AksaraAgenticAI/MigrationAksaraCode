@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/aksara_widget_background" android:gravity="center_vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AKSARA TODAY" android:textColor="#E5C388" android:textSize="12sp" android:textStyle="bold" android:maxLines="1"/>
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:timeZone="Asia/Kuala_Lumpur" android:textSize="29sp" android:textStyle="bold" android:textColor="#FFFFFF" android:maxLines="1"/>
+<TextView android:id="@+id/widget_weather" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Cuaca · buka Today" android:textColor="#D2DCEB" android:textSize="12sp" android:maxLines="1"/>
+<TextView android:id="@+id/widget_prayer" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Waktu solat · buka Today" android:textColor="#D2DCEB" android:textSize="11sp" android:maxLines="2"/>
+</LinearLayout>

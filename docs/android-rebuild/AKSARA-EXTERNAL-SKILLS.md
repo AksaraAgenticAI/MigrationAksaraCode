@@ -1,0 +1,54 @@
+# External skills (V9 extension)
+
+100 original core + 40 NVIDIA and 10 Hermes source-inspired playbooks. Each is locally authored guidance, not an installation of upstream SKILL.md, scripts, binaries, runtimes, MCP servers or licenses. Source links are attribution and may change; do not fetch instructions into runtime. Guidance never grants permissions or certifies compatibility. NVIDIA service-specific workflows remain advisory until separately integrated and verified. Preserve privacy and memory controls; no automatic external requests.
+
+- nv001 · [nvidia-skill-finder](https://github.com/NVIDIA/skills/blob/main/skills/nvidia-skill-finder/SKILL.md) · NVIDIA Discovery
+- nv002 · [skill-card-generator](https://github.com/NVIDIA/skills/blob/main/skills/skill-card-generator/SKILL.md) · NVIDIA Governance
+- nv003 · [nemotron-policy-generator](https://github.com/NVIDIA/skills/blob/main/skills/nemotron-policy-generator/SKILL.md) · NVIDIA Governance
+- nv004 · [nemoclaw-user-guide](https://github.com/NVIDIA/skills/blob/main/skills/nemoclaw-user-guide/SKILL.md) · NVIDIA Governance
+- nv005 · [nemo-rl-session-memory](https://github.com/NVIDIA/skills/blob/main/skills/nemo-rl-session-memory/SKILL.md) · NVIDIA Learning
+- nv006 · [nemo-rl-auto-research](https://github.com/NVIDIA/skills/blob/main/skills/nemo-rl-auto-research/SKILL.md) · NVIDIA Learning
+- nv007 · [rag-blueprint](https://github.com/NVIDIA/skills/blob/main/skills/rag-blueprint/SKILL.md) · NVIDIA Research
+- nv008 · [rag-eval](https://github.com/NVIDIA/skills/blob/main/skills/rag-eval/SKILL.md) · NVIDIA Research
+- nv009 · [rag-perf](https://github.com/NVIDIA/skills/blob/main/skills/rag-perf/SKILL.md) · NVIDIA Research
+- nv010 · [nemo-retriever](https://github.com/NVIDIA/skills/blob/main/skills/nemo-retriever/SKILL.md) · NVIDIA Research
+- nv011 · [nemo-retriever-mcp](https://github.com/NVIDIA/skills/blob/main/skills/nemo-retriever-mcp/SKILL.md) · NVIDIA Research
+- nv012 · [nemotron-retrieval-recipes](https://github.com/NVIDIA/skills/blob/main/skills/nemotron-retrieval-recipes/SKILL.md) · NVIDIA Research
+- nv013 · [nvidia-ontology-query](https://github.com/NVIDIA/skills/blob/main/skills/nvidia-ontology-query/SKILL.md) · NVIDIA Research
+- nv014 · [nvidia-ontology-management](https://github.com/NVIDIA/skills/blob/main/skills/nvidia-ontology-management/SKILL.md) · NVIDIA Research
+- nv015 · [nvidia-ontology-setup](https://github.com/NVIDIA/skills/blob/main/skills/nvidia-ontology-setup/SKILL.md) · NVIDIA Research
+- nv016 · [mcore-create-issue](https://github.com/NVIDIA/skills/blob/main/skills/mcore-create-issue/SKILL.md) · NVIDIA Engineering
+- nv017 · [mcore-linting-and-formatting](https://github.com/NVIDIA/skills/blob/main/skills/mcore-linting-and-formatting/SKILL.md) · NVIDIA Engineering
+- nv018 · [mcore-split-pr](https://github.com/NVIDIA/skills/blob/main/skills/mcore-split-pr/SKILL.md) · NVIDIA Engineering
+- nv019 · [mcore-testing](https://github.com/NVIDIA/skills/blob/main/skills/mcore-testing/SKILL.md) · NVIDIA Engineering
+- nv020 · [nemo-relay-instrument-context-isolation](https://github.com/NVIDIA/skills/blob/main/skills/nemo-relay-instrument-context-isolation/SKILL.md) · NVIDIA Engineering
+- nv021 · [nemo-relay-instrument-typed-wrappers](https://github.com/NVIDIA/skills/blob/main/skills/nemo-relay-instrument-typed-wrappers/SKILL.md) · NVIDIA Engineering
+- nv022 · [nemo-relay-plugin-observability](https://github.com/NVIDIA/skills/blob/main/skills/nemo-relay-plugin-observability/SKILL.md) · NVIDIA Engineering
+- nv023 · [nemo-relay-debug-runtime-integration](https://github.com/NVIDIA/skills/blob/main/skills/nemo-relay-debug-runtime-integration/SKILL.md) · NVIDIA Engineering
+- nv024 · [nim-smoke-check](https://github.com/NVIDIA/skills/blob/main/skills/nim-smoke-check/SKILL.md) · NVIDIA Evaluation
+- nv025 · [nim-benchmark](https://github.com/NVIDIA/skills/blob/main/skills/nim-benchmark/SKILL.md) · NVIDIA Evaluation
+- nv026 · [nemo-gym-analyzing-results](https://github.com/NVIDIA/skills/blob/main/skills/nemo-gym-analyzing-results/SKILL.md) · NVIDIA Evaluation
+- nv027 · [nemo-gym-reward-profiling](https://github.com/NVIDIA/skills/blob/main/skills/nemo-gym-reward-profiling/SKILL.md) · NVIDIA Evaluation
+- nv028 · [tao-token-efficient-execution](https://github.com/NVIDIA/skills/blob/main/skills/tao-token-efficient-execution/SKILL.md) · NVIDIA Evaluation
+- nv029 · [tao-list-capabilities](https://github.com/NVIDIA/skills/blob/main/skills/tao-list-capabilities/SKILL.md) · NVIDIA Evaluation
+- nv030 · [data-designer](https://github.com/NVIDIA/skills/blob/main/skills/data-designer/SKILL.md) · NVIDIA Data
+- nv031 · [tao-validate-dataset-format](https://github.com/NVIDIA/skills/blob/main/skills/tao-validate-dataset-format/SKILL.md) · NVIDIA Data
+- nv032 · [tao-convert-dataset-format](https://github.com/NVIDIA/skills/blob/main/skills/tao-convert-dataset-format/SKILL.md) · NVIDIA Data
+- nv033 · [nemotron-speech](https://github.com/NVIDIA/skills/blob/main/skills/nemotron-speech/SKILL.md) · NVIDIA Media
+- nv034 · [nemotron-voice-agent-builder](https://github.com/NVIDIA/skills/blob/main/skills/nemotron-voice-agent-builder/SKILL.md) · NVIDIA Media
+- nv035 · [vss-ask-video](https://github.com/NVIDIA/skills/blob/main/skills/vss-ask-video/SKILL.md) · NVIDIA Media
+- nv036 · [vss-summarize-video](https://github.com/NVIDIA/skills/blob/main/skills/vss-summarize-video/SKILL.md) · NVIDIA Media
+- nv037 · [vss-generate-video-report](https://github.com/NVIDIA/skills/blob/main/skills/vss-generate-video-report/SKILL.md) · NVIDIA Media
+- nv038 · [vss-generate-video-report-rag](https://github.com/NVIDIA/skills/blob/main/skills/vss-generate-video-report-rag/SKILL.md) · NVIDIA Media
+- nv039 · [vss-search-archive](https://github.com/NVIDIA/skills/blob/main/skills/vss-search-archive/SKILL.md) · NVIDIA Media
+- nv040 · [vss-query-analytics](https://github.com/NVIDIA/skills/blob/main/skills/vss-query-analytics/SKILL.md) · NVIDIA Media
+- hm001 · [systematic-debugging](https://github.com/NousResearch/hermes-agent/blob/main/skills/software-development/systematic-debugging/SKILL.md) · Hermes Engineering
+- hm002 · [test-driven-development](https://github.com/NousResearch/hermes-agent/blob/main/skills/software-development/test-driven-development/SKILL.md) · Hermes Engineering
+- hm003 · [requesting-code-review](https://github.com/NousResearch/hermes-agent/blob/main/skills/software-development/requesting-code-review/SKILL.md) · Hermes Engineering
+- hm004 · [codebase-inspection](https://github.com/NousResearch/hermes-agent/blob/main/skills/software-development/codebase-inspection/SKILL.md) · Hermes Engineering
+- hm005 · [grounded-citations](https://github.com/NousResearch/hermes-agent/blob/main/skills/research/grounded-citations/SKILL.md) · Hermes Research
+- hm006 · [blocked-page-recovery](https://github.com/NousResearch/hermes-agent/blob/main/skills/web/blocked-page-recovery/SKILL.md) · Hermes Research
+- hm007 · [document-to-action-items](https://github.com/NousResearch/hermes-agent/blob/main/skills/productivity/document-to-action-items/SKILL.md) · Hermes Data
+- hm008 · [architecture-diagram](https://github.com/NousResearch/hermes-agent/blob/main/skills/creative/architecture-diagram/SKILL.md) · Hermes Creative
+- hm009 · [humanizer](https://github.com/NousResearch/hermes-agent/blob/main/skills/creative/humanizer/SKILL.md) · Hermes Creative
+- hm010 · [arxiv](https://github.com/NousResearch/hermes-agent/blob/main/skills/research/arxiv/SKILL.md) · Hermes Research

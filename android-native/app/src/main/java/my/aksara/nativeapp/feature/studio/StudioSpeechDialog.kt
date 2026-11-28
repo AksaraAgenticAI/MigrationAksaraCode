@@ -1,0 +1,94 @@
+package my.aksara.nativeapp.feature.studio
+
+import android.media.MediaPlayer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.*
+import java.io.File
+
+/** Standalone synthesis, never connected to the live voice conversation. */
+@Composable internal fun StudioSpeechDialog(onClose:()->Unit){
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var text by remember{mutableStateOf("")}
+    var provider by remember{mutableStateOf("gemini")}
+    var language by remember{mutableStateOf("ms")}
+    var result by remember{mutableStateOf<StudioGateway.Speech?>(null)}
+    var message by remember{mutableStateOf("Teks sahaja dihantar kepada provider pilihan.")}
+    var job by remember{mutableStateOf<Job?>(null)}
+    var busy by remember{mutableStateOf(false)}
+    var playing by remember{mutableStateOf(false)}
+    var player by remember{mutableStateOf<MediaPlayer?>(null)}
+    var file by remember{mutableStateOf<File?>(null)}
+    fun stop(){
+        player?.let{runCatching{it.release()}}
+        player=null;playing=false;file?.delete();file=null
+    }
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")){uri->
+        val bytes=result?.bytes
+        if(uri!=null&&bytes!=null)scope.launch{
+            try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri)?.use{it.write(bytes)}?:error("Fail eksport tidak dapat dibuka.")};message="WAV disimpan."}
+            catch(e:CancellationException){throw e}catch(e:Exception){message=e.message?:"Eksport gagal."}
+        }
+    }
+    DisposableEffect(Unit){onDispose{job?.cancel();stop()}}
+    Dialog(onDismissRequest=onClose){
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,brush=DialogGradient){
+            Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraText("STUDIO AUDIO",size=16f,weight=700,color=AksaraColors.gold)
+                AksaraText("Text-to-Speech · WAV · 200 aksara",size=11f,color=AksaraColors.muted)
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    listOf("gemini" to "Gemini", "groq" to "Groq").forEach{(id,label)->
+                        AksaraButton(label,{provider=id;if(id=="groq"&&language=="ms")language="en";stop();result=null},Modifier.weight(1f),enabled=!busy,contentColor=if(provider==id)AksaraColors.gold else AksaraColors.muted)
+                    }
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    listOf("ms" to "Melayu", "en" to "English", "ar" to "Arab").forEach{(id,label)->
+                        AksaraButton(label,{language=id;stop();result=null},Modifier.weight(1f),size=10f,enabled=!busy&&(id!="ms"||provider=="gemini"),contentColor=if(language==id)AksaraColors.gold else AksaraColors.muted)
+                    }
+                }
+                AksaraText(if(provider=="groq")"Orpheus · English / Arab Saudi" else "Gemini Flash TTS · Aoede",size=10f,color=AksaraColors.muted)
+                AksaraGlassSurface(Modifier.fillMaxWidth().height(105.dp),radius=14.dp){
+                    BasicTextField(text,{if(it.length<=200&&!busy)text=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.gold))
+                }
+                AksaraText(text.length.toString()+"/200",size=10f,color=AksaraColors.muted)
+                AksaraButton(if(busy)"Batal" else "Jana audio",{if(busy)job?.cancel()else{
+                    stop();result=null;busy=true;message="Menjana audio…"
+                    job=scope.launch{
+                        try{result=StudioGateway.speech(text,provider,language);message="Audio siap · "+result!!.model}
+                        catch(e:CancellationException){message="Dibatalkan.";throw e}catch(e:Exception){message=e.message?:"Audio gagal."}
+                        finally{busy=false}
+                    }
+                }},Modifier.fillMaxWidth(),height=42.dp,enabled=busy||text.isNotBlank(),contentColor=AksaraColors.gold)
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    AksaraButton(if(playing)"Henti" else "Main",{if(playing)stop()else{
+                        try{
+                            val bytes=result?.bytes?:return@AksaraButton
+                            stop()
+                            val output=File.createTempFile("aksara-speech-",".wav",context.cacheDir);file=output;output.writeBytes(bytes)
+                            val p=MediaPlayer();player=p
+                            p.setDataSource(output.absolutePath)
+                            p.setOnCompletionListener{stop()}
+                            p.setOnErrorListener{_,_,_->stop();message="Audio gagal dimainkan.";true}
+                            p.prepare();p.start();playing=true
+                        }catch(e:Exception){stop();message=e.message?:"Audio gagal dimainkan."}
+                    }},Modifier.weight(1f),enabled=result!=null&&!busy)
+                    AksaraButton("Simpan WAV",{exporter.launch("aksara-audio.wav")},Modifier.weight(1f),enabled=result!=null&&!busy)
+                }
+                AksaraText(message,size=11f,color=AksaraColors.muted)
+                AksaraButton("Tutup",onClose,Modifier.fillMaxWidth(),height=36.dp)
+            }
+        }
+    }
+}

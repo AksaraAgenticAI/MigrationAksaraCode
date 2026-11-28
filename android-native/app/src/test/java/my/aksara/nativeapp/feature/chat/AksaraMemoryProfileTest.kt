@@ -1,0 +1,24 @@
+package my.aksara.nativeapp.feature.chat
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class AksaraMemoryProfileTest{
+    @Test fun profileLearnsExplicitStatementsAndUpdatesSameTopic(){
+        val first=AksaraMemoryProfile.learn("nota manual","Nama aku ialah Aksara")
+        val next=AksaraMemoryProfile.learn(first,"Nama aku ialah Ridhwan")
+        assertTrue(next.contains("nota manual"))
+        assertFalse(next.contains("=> Aksara"))
+        assertEquals(listOf("Identiti: Ridhwan"),AksaraMemoryProfile.sections(next).first().entries)
+        assertEquals(next,AksaraMemoryProfile.learn(next,"Nama aku ialah Ridhwan"))
+    }
+    @Test fun profileGroupsAndRetrievesActualNotes(){
+        val notes=listOf("Nama aku ialah Ridhwan","Aku lebih suka bahasa Melayu santai","Projek utama aku ialah Kotlin","Aku minat falsafah").fold(""){a,q->AksaraMemoryProfile.learn(a,q)}
+        assertEquals(listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Projek dan Teknologi","Minat dan Pilihan"),AksaraMemoryProfile.sections(notes).map{it.title})
+        val recall=ContextPolicy.selectMemory(notes,"siapa aku")
+        assertTrue(recall.contains("Ridhwan"));assertTrue(recall.contains("Kotlin"))
+    }
+    @Test fun avoidsQuestionsSecretsAndUnrelatedRequests(){
+        for(q in listOf("Nama aku ialah siapa?","Nama aku ialah password rahsia","buatkan projek Kotlin","Aku minat \"contoh\"","Aku minat https://example.com"))assertEquals(q,"nota",AksaraMemoryProfile.learn("nota",q))
+    }
+}

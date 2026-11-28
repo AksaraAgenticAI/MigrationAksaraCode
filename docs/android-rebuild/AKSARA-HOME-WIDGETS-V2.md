@@ -1,0 +1,2 @@
+# Home Widgets V2
+Five independent launcher widgets. Layout previews depend on launcher support; icon fallback remains. Quick Access opens existing destinations, not agent or mic execution. Weather and prayer reuse permission-gated Today snapshots; freshness checked on each update, Android periodic delivery is best effort. No new background network requests. Test picker, click targets, resize, stale data and permission revocation on device. No changes to Autonomous PR or main chat layout.

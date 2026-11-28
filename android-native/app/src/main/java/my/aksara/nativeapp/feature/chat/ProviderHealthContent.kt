@@ -1,0 +1,256 @@
+package my.aksara.nativeapp.feature.chat
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import java.io.File
+import my.aksara.nativeapp.core.design.*
+import java.text.DateFormat
+import java.util.Date
+
+/** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
+@Composable internal fun ProviderHealthContent(
+    state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
+    expandedId:String,onExpandedChange:(String)->Unit,onOpenLinux:()->Unit
+){
+    val context=LocalContext.current
+    val agentNames=listOf("OpenCode","Hermes Agent")
+    var installedAgents by remember(context){mutableStateOf(emptySet<String>())}
+    var hermesEvidence by remember(context){mutableStateOf("Unverified")}
+    var hermesPhase by remember(context){mutableStateOf("")}
+    LaunchedEffect(context){
+        while(true){
+            installedAgents=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                runCatching{
+                    val root=AksaraLinuxRuntime.rootfs(context)
+                    if(!AksaraLinuxRuntime.installed(context))emptySet<String>() else buildSet {
+                        if(File(root,"usr/local/bin/opencode").isFile || File(root,"root/.local/bin/opencode").isFile)add("OpenCode")
+                        if(listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())})add("Hermes Agent")
+                    }
+                }.getOrDefault(emptySet())
+            }
+            hermesEvidence=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                val root=AksaraLinuxRuntime.rootfs(context)
+                when{
+                    File(root,"root/.local/state/aksara-agents/install-pending-hermes").isFile->"Install pending"
+                    File(root,"root/.local/state/aksara-agents/setup-pending-hermes").isFile->"Setup required"
+                    File(root,"root/.local/state/aksara-agents/ready-hermes").isFile->"Test passed"
+                    !File(root,"root/.hermes/config.yaml").isFile->"Setup required"
+                    else->"Installed"
+                }
+            }
+            hermesPhase=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                runCatching{ val file=File(AksaraLinuxRuntime.rootfs(context),"root/.local/state/aksara-agents/hermes-phase"); if(file.isFile&&file.length() in 1L..256L)file.readText().trim().take(100) else "" }.getOrDefault("")
+            }
+            kotlinx.coroutines.delay(2000)
+        }
+    }
+    val liveSessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
+    val snapshot=state.providerHealth
+    val backend=state.providers.firstOrNull{it.first=="backend"}?.second
+    fun normalizedStatus(id:String):String {
+        val detail=snapshot?.providers?.firstOrNull{it.id==id}
+        return detail?.let{ProviderConnectionStatus.state(it.status,it.http?:0,it.reason)}
+            ?:state.providers.firstOrNull{it.first==id}?.second?:"Unverified"
+    }
+    val status=ProviderConnectionStatus.label(state.providers.filter{it.first=="backend"}+
+        ProviderConnectionStatus.expected.map{it to normalizedStatus(it)})
+    fun label(id:String)=snapshot?.providers?.firstOrNull{it.id==id}?.name?:when(id){
+        "gemini"->"Google Gemini";"groq"->"Groq";"workers_ai"->"Cloudflare Workers AI";"nvidia"->"NVIDIA NIM";else->ProviderIdentity.of(id)?.name?:id
+    }
+    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Spacer(Modifier.height(2.dp))
+        if(expandedId.isBlank()){
+            AdaptiveNeuralOverview(
+                state=state, statuses=ProviderConnectionStatus.expected.associateWith{normalizedStatus(it)},
+                gatewayLabel=backend?:("Gateway · "+(snapshot?.checkedAt?.let{DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))}?: "Belum disemak")),
+                connectionStatus=status
+            )
+            ProviderConnectionStatus.expected.chunked(2).forEach{pair->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    pair.forEach{id->
+                        val detail=snapshot?.providers?.firstOrNull{it.id==id}
+                        val normalized=normalizedStatus(id)
+                        AksaraGlassSurface(Modifier.weight(1f).height(47.dp).clickable{onExpandedChange(id)},radius=12.dp,blur=4.dp){
+                            Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                AdaptiveProviderGlyph(id, normalized, state.providerRefreshing, state.lastProvider, state.busy, Modifier.size(15.dp))
+                                Column(Modifier.weight(1f)){
+                                    AksaraText(label(id),size=10.5f,line=13f,weight=650)
+                                    AksaraText(healthLabel(normalized),size=9f,line=12f,color=ProviderStatusPalette.color(normalized))
+                                }
+                                AksaraText("›",size=14f,color=AksaraColors.gold)
+                            }
+                        }
+                    }
+                }
+            }
+            AksaraGlassSurface(Modifier.fillMaxWidth().height(47.dp).clickable{onExpandedChange("opencode")},radius=12.dp,blur=4.dp){
+                Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
+                    Column(Modifier.weight(1f)){
+                        AksaraText("Agentic AI",size=11.5f,line=15f,weight=650)
+                        AksaraText("OpenCode · Hermes Agent",size=9f,line=12f,color=AksaraColors.muted)
+                    }
+                    AksaraText("${installedAgents.size}/2 Installed",size=9.5f,color=if(installedAgents.size==2)ProviderStatusPalette.online else ProviderStatusPalette.ready,weight=600)
+                    AksaraText("›",size=16f,color=AksaraColors.gold)
+                }
+            }
+            if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText("Ujian langsung dihadkan oleh gateway.",size=9f,line=12f,color=AksaraColors.muted)
+        }else if(expandedId=="opencode"){
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+                Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        AksaraText("KALI · AGENT RUNTIME",Modifier.weight(1f),size=10f,weight=650,color=AksaraColors.gold)
+                        AksaraText("${installedAgents.size}/2 Installed",size=11f,weight=650,color=if(installedAgents.size==2)ProviderStatusPalette.online else ProviderStatusPalette.ready)
+                    }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        agentNames.forEach{name->
+                            Box(Modifier.weight(1f).height(4.dp).background(if(name in installedAgents)ProviderStatusPalette.online else AksaraColors.muted.copy(alpha=.25f),androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                        }
+                    }
+                }
+            }
+            agentNames.forEach{name->
+                val id=if(name=="OpenCode")"opencode" else "hermes"
+                val installed=name in installedAgents
+                val active=liveSessions.any{it.name==name && it.running && !it.ended}
+                val features=if(id=="opencode")listOf("Code generation","Debugging","Repository analysis","Terminal execution") else listOf("Persistent memory","Skill learning","Adaptive reasoning","Tool execution")
+                val accent=AksaraColors.gold
+                val pending=id=="hermes"&&hermesEvidence in setOf("Install pending","Setup required")
+                val pulse=if(active){
+                    val transition=rememberInfiniteTransition(label="agent-pulse")
+                    val opacity by transition.animateFloat(initialValue=.55f,targetValue=1f,animationSpec=infiniteRepeatable(tween(420),RepeatMode.Reverse),label="agent-icon")
+                    opacity
+                }else 1f
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
+                    Column(Modifier.fillMaxWidth().background(accent.copy(alpha=.055f)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                            Box(Modifier.size(36.dp).background(accent.copy(alpha=.12f+.13f*pulse),androidx.compose.foundation.shape.RoundedCornerShape(11.dp)).border(1.5.dp,accent.copy(alpha=.85f*pulse),androidx.compose.foundation.shape.RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center){
+                                AksaraIcon(if(id=="opencode")"code" else "brain",Modifier.size(24.dp),accent.copy(alpha=.75f+.25f*pulse))
+                            }
+                            Column(Modifier.weight(1f)){
+                                AksaraText(name,size=15f,line=19f,weight=700,color=accent)
+                                AksaraText(if(id=="opencode")"Agentic Software Engineering" else "Adaptive Agentic Intelligence",size=10f,line=13f,color=AksaraColors.muted)
+                            }
+                            AksaraText(if(pending)hermesEvidence else if(active)"Session active" else if(installed && id=="hermes")hermesEvidence else if(installed)"Installed" else "Not installed",size=9f,color=if(!pending&&(active||(installed&&id=="hermes"&&hermesEvidence=="Test passed")))ProviderStatusPalette.online else accent)
+                        }
+                        features.chunked(2).forEach{pair->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                pair.forEach{feature->
+                                    Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                        Box(Modifier.size(4.dp).background(accent,androidx.compose.foundation.shape.CircleShape))
+                                        AksaraText(feature,size=10f,line=13f)
+                                    }
+                                }
+                            }
+                        }
+                        if(id=="hermes"&&hermesEvidence=="Install pending"&&hermesPhase.isNotBlank()) AksaraText(when(hermesPhase){"Installing: python-deps"->"Installing Python dependencies";"Installing: venv"->"Preparing Python environment";"Installing: products"->"Installing Hermes runtime";"Installing: config"->"Preparing configuration";else->hermesPhase},size=9f,line=12f,color=accent)
+                        AksaraButton(if(id=="hermes")"Launch Hermes" else if(active)"Open "+name else if(installed && !pending)"Launch "+name else "First Setup · "+name,{
+                            AksaraLinuxRuntime.requestAgent(id)
+                            onOpenLinux()
+                        },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f)
+                    }
+                }
+            }
+        }else{
+            val detail=snapshot?.providers?.firstOrNull{it.id==expandedId}
+            val normalized=normalizedStatus(expandedId)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraButton("‹",{onExpandedChange("")},Modifier.width(36.dp),height=32.dp,size=17f)
+                AksaraIcon(ProviderIdentity.of(expandedId)?.icon?:"network",Modifier.size(19.dp))
+                AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
+                AksaraText(healthLabel(normalized),size=10f,color=ProviderStatusPalette.color(normalized))
+            }
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+                Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    AksaraText(healthSummary(detail,normalized),size=12f,line=16f,weight=650,color=ProviderStatusPalette.color(normalized))
+                    if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
+                    val reason=detail?.reason.orEmpty()
+                    AksaraText(when(reason){"native_gateway_configured"->"Dikonfigurasi · belum diuji";"synthetic_inference_verified"->"Ujian inferens berjaya";"model_metadata_verified"->"Sambungan API disahkan · inferens belum diuji";"metadata_rate_limit"->"Had API metadata Google";"recent_reply"->"Inferens sebenar berjaya";"cooldown"->"Cooldown provider";"not_configured"->"Belum dikonfigurasi";else->healthReason(reason).ifBlank{backend?:"Belum disahkan"}},size=10f,line=14f,color=AksaraColors.muted)
+                    detail?.connectionProbe?.let{probe->
+                        AksaraText("Probe: "+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)
+                    }
+                    detail?.lastInference?.let{inference->
+                        AksaraText("Inferens terakhir: "+(inference.http?.let{"HTTP $it"}?:"Tiada respons HTTP"),size=9f,line=12f,color=AksaraColors.muted)
+                    }
+                    detail?.retryAfterSeconds?.takeIf{it>0}?.let{
+                        AksaraText("Semak semula dalam $it s",size=9f,line=12f,color=AksaraColors.muted)
+                    }
+                    if(expandedId=="gemini"&&detail!=null&&detail.slots.isNotEmpty()){
+                        AksaraText("Slot Gemini · "+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=9f,line=13f,color=AksaraColors.muted)
+                    }
+                    if(expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText("Katalog: "+snapshot!!.catalogTotal+" model disenaraikan",size=9f,line=13f,color=AksaraColors.muted)
+                    snapshot?.potential?.firstOrNull{it.id==expandedId}?.let{group->
+                        group.catalogCount?.let{AksaraText("Model metadata: $it",size=9f,line=12f,color=AksaraColors.muted)}
+                        AksaraText("CAPABILITY · "+group.features.count{it.verified}+" verified · "+group.features.count{it.configured}+" configured",size=10f,weight=650,color=AksaraColors.gold)
+                        group.features.chunked(2).forEach{pair->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                pair.forEach{feature->
+                                    Column(Modifier.weight(1f)){
+                                        AksaraText(capabilityLabel(feature.id),size=10f,line=13f)
+                                        AksaraText(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"},size=8.5f,line=11f,color=if(feature.verified)ProviderStatusPalette.online else if(feature.configured)AksaraColors.gold else AksaraColors.muted)
+                                        if(feature.execution=="shared_gateway_function")AksaraText("Gateway tool",size=8f,line=10f,color=AksaraColors.muted)
+                                        if(feature.execution=="zero_price_model_conditional")AksaraText("Free model · conditional",size=8f,line=10f,color=AksaraColors.muted)
+                                        if(feature.execution=="gateway_json_validation")AksaraText("Gateway validation",size=8f,line=10f,color=AksaraColors.muted)
+                                    }
+                                }
+                                if(pair.size==1)Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+
+                }
+            }
+        }
+        // Refresh belongs to the overview; detail cards are read-only and content-sized.
+        if(expandedId.isBlank()) AksaraButton(if(state.providerRefreshing)"Refreshing…" else "Refresh",onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
+    }
+}
+internal fun capabilityLabel(id:String):String=when(id){
+    "textToSpeech"->"Text-to-Speech";"imageToImage"->"Image-to-Image";"inpainting"->"Inpainting";"speechToText"->"Speech-to-Text";"imageGeneration"->"Image Generation";"chat"->"Chat";"reasoning"->"Reasoning";"urlContext"->"URL Context";"googleSearch"->"Google Search";"codeExecution"->"Code Execution";"structuredOutput"->"Structured Output";"multimodal"->"Vision / Media";"embeddings"->"Embeddings";"functionCalling"->"Function Calling";"browserSearch"->"Browser Search";"rerank"->"Reranking";"webFetch"->"Web Fetch";"paidSearch"->"Paid Search";"nativeRead"->"Native Web Read";"nativeCrawl"->"Native Crawl";"calculator"->"Calculator";"tavily"->"Tavily";"brave"->"Brave";"workersRest"->"Workers REST";else->id
+}
+private fun healthLabel(value:String):String=when(value.lowercase()){
+    "online","connected"->"Online"
+    "ready"->"Ready"
+    "rate limited"->"Rate Limited"
+    "offline","off","unavailable"->"Unavailable"
+    "misconfigured"->"Misconfigured"
+    "auth error"->"Auth Error"
+    "cooldown"->"Cooldown"
+    "timeout"->"Timeout"
+    "degraded"->"Degraded"
+    else->"Unverified"
+}
+
+private fun healthReason(reason:String):String=when(reason){
+    "probe_timeout"->"Had masa probe dicapai"
+    "probe_not_attempted"->"Probe belum dijalankan"
+    "probe_inconclusive"->"Inferens probe belum disahkan"
+    "probe_transport_or_no_output","probe_timeout_or_transport"->"Sambungan atau output tidak disahkan"
+    "metadata_inconclusive"->"Metadata belum disahkan"
+    "probe_rate_limit","rate_limit"->"Had permintaan provider"
+    "recent_inference_failure"->"Inferens sebenar terakhir gagal"
+    "probe_auth_rejected"->"API key ditolak (401)"
+    "probe_access_denied"->"Akses model atau akaun ditolak (403)"
+    "probe_rejected","metadata_rejected"->"Permintaan pemeriksaan ditolak"
+    else->reason
+}
+private fun healthSummary(detail:ProviderHealthDetail?,status:String):String {
+    val evidence=listOfNotNull(detail?.http?.let{"HTTP $it"},detail?.latencyMs?.takeIf{detail?.http!=null}?.let{"$it ms"}).joinToString(" · ")
+    if(evidence.isNotBlank())return evidence
+    return when(status.lowercase()){
+        "ready"->"Dikonfigurasi · belum diuji"
+        "timeout"->"Probe tamat masa"
+        "cooldown"->"Cooldown · semakan ditangguh"
+        "unverified"->"Probe belum disahkan"
+        else->"HTTP belum disahkan"
+    }
+}

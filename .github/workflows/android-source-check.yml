@@ -1,0 +1,20 @@
+name: Android Source Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 android-native/tools/sync_local_knowledge.py --check
+      - run: python3 android-native/ci/performance-contracts.py
+      - run: node scripts/sync-android-voice-brain.cjs --check
+      - run: node --test tests/aksara-android-journey-v2.test.cjs android-native/game-tests/*.test.cjs

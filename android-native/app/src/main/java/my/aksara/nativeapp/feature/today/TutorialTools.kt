@@ -1,0 +1,206 @@
+package my.aksara.nativeapp.feature.today
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.chat.AutonomousRuntimeCatalog
+import my.aksara.nativeapp.feature.chat.AutonomousVideo
+import my.aksara.nativeapp.feature.chat.ProviderConnectionStatus
+
+internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to "Runtime Readiness","fix" to "Troubleshooting","tests" to "Capability Testing","changes" to "What's New")
+
+@Composable private fun ToolInput(value:String,onChange:(String)->Unit,placeholder:String,singleLine:Boolean=true){
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+        BasicTextField(value,onChange,Modifier.fillMaxWidth().padding(12.dp),singleLine=singleLine,
+            textStyle=AksaraTypography.style(12f,18f).copy(color=AksaraColors.text),cursorBrush=SolidColor(AksaraColors.gold),
+            decorationBox={inner->Box{if(value.isBlank())AksaraText(placeholder,size=12f,color=AksaraColors.muted);inner()}})
+    }
+}
+@Composable private fun ToolChoice(options:List<String>,selected:String,onSelect:(String)->Unit){
+    options.chunked(3).forEach{row->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            row.forEach{option->AksaraButton((if(option==selected)"✓ " else "")+option,{onSelect(option)},Modifier.weight(1f),size=10f,height=36.dp,contentColor=if(option==selected)AksaraColors.gold else AksaraColors.text)}
+            repeat(3-row.size){Spacer(Modifier.weight(1f))}
+        }
+    }
+}
+@Composable private fun CommandActions(command:String,onTry:(String)->Unit){
+    val context=LocalContext.current
+    var copied by remember(command){mutableStateOf(false)}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        AksaraButton(if(copied)"Disalin" else "Salin",{
+            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(TutorialRegistry.TITLE,command));copied=true
+        },Modifier.weight(1f),height=36.dp,size=10f)
+        AksaraButton("Cuba dalam Chat",{onTry(command)},Modifier.weight(1f),height=36.dp,size=10f)
+    }
+}
+@Composable internal fun TutorialToolPage(page:String,signals:Map<TutorialRegistry.Need,TutorialAvailability.Signal>,providers:List<Pair<String,String>>,
+    onRefresh:()->Unit,onTry:(String)->Unit,onLesson:(String)->Unit,modifier:Modifier=Modifier){
+    when(page){
+        "builder"->TutorialBuilder(onTry,modifier,signals,onRefresh)
+        "readiness"->{
+            val context=LocalContext.current
+            var tick by remember{mutableIntStateOf(0)}
+            val inventory by produceState("Memeriksa…",tick){value=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.inventory(context.applicationContext)}}
+            Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraText("Runtime Readiness",size=17f,weight=700,color=AksaraColors.gold)
+                AksaraText("Snapshot OS, binari dan status provider terakhir daripada chat. Tiada probe cloud automatik.",size=11f,line=16f,color=AksaraColors.muted)
+                AksaraButton("Refresh setempat",{tick++;onRefresh()},Modifier.fillMaxWidth(),height=36.dp)
+                signals.values.forEach{s->AksaraText(s.label+" · "+when(s.available){true->"Dikesan / diizinkan";false->"Belum tersedia";null->"Belum disahkan"},size=12f,line=17f)}
+                AksaraText("Adaptive AI · status terakhir",size=13f,weight=650,color=AksaraColors.gold)
+                ProviderConnectionStatus.expected.forEach{id->AksaraText(id+" · "+(providers.firstOrNull{it.first==id}?.second?:"Belum dilaporkan"),size=11f,line=16f)}
+                AksaraText("Skill inventory",size=13f,weight=650,color=AksaraColors.gold)
+                AksaraText(inventory,size=11f,line=16f,color=AksaraColors.muted)
+                CommandActions("status adaptive ai",onTry)
+                CommandActions("/agent diagnostics",onTry)
+                AksaraText("Pengesanan bukan pengesahan inference atau ujian tool.",size=10f,color=AksaraColors.muted)
+            }
+        }
+        "fix"->{
+            var query by rememberSaveable{mutableStateOf("")}
+            Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraText("Intelligent Troubleshooting",size=17f,weight=700,color=AksaraColors.gold)
+                ToolInput(query,{query=it.take(300)},"Contoh: 429, timeout, FFmpeg…")
+                if(signals.values.any{it.available==false})AksaraText("Snapshot setempat: "+signals.values.filter{it.available==false}.joinToString{it.label},size=10f,line=15f,color=AksaraColors.muted)
+                val fixes=remember(query){TutorialIntelligence.fixes(query)}
+                if(fixes.isEmpty())AksaraText("Tiada padanan. Semak diagnostik sebenar.",size=12f)
+                fixes.forEach{fix->
+                    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+                        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                            AksaraText(fix.title,size=13f,weight=650,color=AksaraColors.gold)
+                            AksaraText(fix.advice,size=11f,line=16f)
+                            AksaraButton("Buka panduan",{onLesson(fix.lesson)},Modifier.fillMaxWidth(),height=32.dp,size=10f)
+                            fix.command?.let{CommandActions(it,onTry)}
+                        }
+                    }
+                }
+                AksaraText("Cadangan berdasarkan simptom dan snapshot, bukan diagnosis automatik log penuh.",size=10f,color=AksaraColors.muted)
+            }
+        }
+        "tests"->{
+            var tick by remember{mutableIntStateOf(0)}
+            val checks by produceState<List<TutorialIntelligence.Check>>(emptyList(),tick){value=withContext(Dispatchers.Default){TutorialIntelligence.checks()}}
+            Column(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraText("Capability Testing",size=17f,weight=700,color=AksaraColors.gold)
+                AksaraText("Semakan parser setempat sahaja. Tiada API, shell, pemasangan atau render dijalankan. Semua ujian fungsi sebenar perlu dimulakan sendiri.",size=11f,line=16f,color=AksaraColors.muted)
+                AksaraText("PASS "+checks.count{it.result=="PASS"}+" · FAIL "+checks.count{it.result=="FAIL"}+" · MANUAL "+checks.count{it.result=="MANUAL"},size=12f,color=AksaraColors.gold)
+                AksaraButton("Ulang semakan parser",{tick++},Modifier.fillMaxWidth(),height=34.dp,size=10f)
+                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    items(checks){c->
+                        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+                            Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                AksaraText(c.result+" · "+c.lesson,size=11f,weight=650,color=AksaraColors.gold)
+                                AksaraText(c.command,size=11f,line=16f)
+                                AksaraText(c.detail,size=10f,color=AksaraColors.muted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        "changes"->Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+            AksaraText("Feature Changelog",size=17f,weight=700,color=AksaraColors.gold)
+            TutorialIntelligence.changelog.reversed().forEach{(version,description)->
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        AksaraText(version,size=13f,weight=650,color=AksaraColors.gold)
+                        AksaraText(description,size=12f,line=17f)
+                    }
+                }
+            }
+            AksaraText("Changelog terkandung dalam APK; tiada polling repo atau dakwaan QA automatik.",size=10f,color=AksaraColors.muted)
+        }
+    }
+}
+@Composable private fun TutorialBuilder(onTry:(String)->Unit,modifier:Modifier,signals:Map<TutorialRegistry.Need,TutorialAvailability.Signal>,onRefresh:()->Unit){
+    var selected by rememberSaveable{mutableStateOf("VIDEO")}
+    var subject by rememberSaveable{mutableStateOf("neuron")}
+    var seconds by rememberSaveable{mutableStateOf("10")}
+    var resolution by rememberSaveable{mutableStateOf("720p")}
+    var fps by rememberSaveable{mutableStateOf("24")}
+    var ratio by rememberSaveable{mutableStateOf("16:9")}
+    val type=TutorialIntelligence.Builder.valueOf(selected)
+    val result=remember(type,subject,seconds,resolution,fps,ratio){if(subject.isBlank())null else runCatching{
+        TutorialIntelligence.build(TutorialIntelligence.Request(type,subject,seconds.toIntOrNull()?:0,resolution,fps.toInt(),ratio))
+    }}
+    Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraText("Interactive Command Builder",size=17f,weight=700,color=AksaraColors.gold)
+        AksaraText("Pilih hasil, isi parameter dan semak draf. Tiada tugasan dihantar automatik.",size=11f,line=16f,color=AksaraColors.muted)
+        ToolChoice(TutorialIntelligence.Builder.entries.map{it.label},type.label){label->selected=TutorialIntelligence.Builder.entries.first{it.label==label}.name;subject=if(selected=="VIDEO")"neuron" else ""}
+        ToolInput(subject,{subject=it.take(2000)},if(type==TutorialIntelligence.Builder.PYTHON)"Kod Python literal" else "Topik atau objektif",type==TutorialIntelligence.Builder.VIDEO)
+        if(type==TutorialIntelligence.Builder.VIDEO){
+            AksaraText("Durasi (1–300 saat)",size=11f,color=AksaraColors.muted)
+            ToolInput(seconds,{seconds=it.filter(Char::isDigit).take(3)},"10")
+            AksaraText("Resolusi",size=11f,color=AksaraColors.muted)
+            ToolChoice(AutonomousVideo.resolutions,resolution){resolution=it}
+            AksaraText("FPS",size=11f,color=AksaraColors.muted)
+            ToolChoice(AutonomousVideo.frameRates.map{it.toString()},fps){fps=it}
+            AksaraText("Nisbah",size=11f,color=AksaraColors.muted)
+            ToolChoice(AutonomousVideo.ratios,ratio){ratio=it}
+        }
+        result?.getOrNull()?.let{command->
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){AksaraText(command,Modifier.padding(12.dp),size=12f,line=18f,color=AksaraColors.gold)}
+            CommandActions(command,onTry)
+        }?:AksaraText(if(subject.isBlank()) (if(type==TutorialIntelligence.Builder.PYTHON)"Masukkan kod Python dahulu." else "Masukkan topik atau objektif dahulu.") else result?.exceptionOrNull()?.message?.takeUnless{it=="Failed requirement."}?:"Semak parameter yang dipilih.",size=11f,line=16f,color=AksaraColors.muted)
+        BuilderSetup(type,signals,onRefresh)
+    }
+}
+@Composable private fun BuilderSetup(type:TutorialIntelligence.Builder,signals:Map<TutorialRegistry.Need,TutorialAvailability.Signal>,onRefresh:()->Unit){
+    val needs=TutorialIntelligence.builderNeeds(type)
+    val needsAgent=type==TutorialIntelligence.Builder.PROJECT || type==TutorialIntelligence.Builder.TEAM
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
+        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraText("Keperluan & Setup",size=13f,weight=650,color=AksaraColors.gold)
+            needs.forEach{need->
+                val label=when(need){
+                    TutorialRegistry.Need.KALI->"Kali Linux"
+                    TutorialRegistry.Need.HERMES->"Hermes Agent"
+                    TutorialRegistry.Need.OPENCODE->"OpenCode"
+                    TutorialRegistry.Need.FFMPEG->"FFmpeg"
+                    TutorialRegistry.Need.PYTHON->"Python"
+                    else->signals[need]?.label?:need.name
+                }
+                val status=when(signals[need]?.available){true->"Dikesan / diizinkan";false->"Belum tersedia";null->"Belum disahkan"}
+                AksaraText("$label · $status",size=11f,line=15f,color=AksaraColors.muted)
+            }
+            if(needsAgent){
+                val a=signals[TutorialRegistry.Need.OPENCODE]?.available
+                val h=signals[TutorialRegistry.Need.HERMES]?.available
+                if(type==TutorialIntelligence.Builder.PROJECT){
+                    val status=if(a==true||h==true)"Agent dikesan" else if(a==false&&h==false)"Belum dipasang" else "Belum disahkan"
+                    AksaraText("OpenCode / Hermes Agent (salah satu) · "+status,size=11f,line=15f)
+                }
+            }
+            if(TutorialRegistry.Need.KALI in needs){
+                AksaraText("1. Buka Aksara Kali Linux, taip setuju dan tunggu pemasangan selesai.",size=11f,line=16f)
+                if(needsAgent){
+                    AksaraText("2. Buka Agentic AI → Launch OpenCode atau Launch Hermes. Lengkapkan pemasangan dan konfigurasi provider. "+if(type==TutorialIntelligence.Builder.TEAM)"Team memerlukan kedua-duanya." else "Project memerlukan sekurang-kurangnya satu agent.",size=11f,line=16f)
+                }else if(TutorialRegistry.Need.FFMPEG in needs){
+                    AksaraText("2. Semak FFmpeg dalam Kali; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
+                }else if(TutorialRegistry.Need.PYTHON in needs){
+                    AksaraText("2. Semak Python dalam Kali; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
+                }
+            }else{
+                AksaraText("Gunakan laluan native / gateway untuk hasil ini. Kali, OpenCode dan Hermes tidak wajib kecuali memilih projek Linux atau Team.",size=11f,line=16f)
+            }
+            AksaraText("Pengesanan setempat sahaja; konfigurasi provider, kuota dan pelaksanaan sebenar belum diuji. Draf boleh disediakan tanpa memasang runtime.",size=10f,line=15f,color=AksaraColors.muted)
+            AksaraButton("Refresh status",{onRefresh()},Modifier.fillMaxWidth(),height=32.dp,size=10f)
+        }
+    }
+}

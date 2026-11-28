@@ -1,0 +1,230 @@
+package my.aksara.nativeapp
+
+import android.os.Bundle
+import android.content.Intent
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.os.Build
+import android.view.animation.DecelerateInterpolator
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.view.View
+import androidx.metrics.performance.JankStats
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import my.aksara.nativeapp.feature.chat.AksaraApp
+
+class MainActivity : ComponentActivity() {
+    private val launchRequest = MutableStateFlow<NativeLaunch?>(null)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        my.aksara.nativeapp.feature.chat.AutonomousMediaService.openFromIntent(intent)
+        launchRequest.value=runCatching{NativeEntry.parse(intent)}.getOrNull()
+    }
+    // Permission UI must never replace the initial Chat composition: its backdrop
+    // only exists after AksaraApp has rendered. Use platform dialogs independently.
+    private var chatReady=false
+    private var permissionRequestInFlight=false
+    private var currentPermissionGroup:List<String> = emptyList()
+    private val permissionAttempted=linkedSetOf<String>()
+    private val permissionStep=Runnable{advancePermissions()}
+    private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ result ->
+        permissionRequestInFlight=false
+        val requested=currentPermissionGroup.ifEmpty{result.keys.toList()}
+        currentPermissionGroup=emptyList()
+        refreshEntryPermissions()
+        val denied=AksaraEntryPermissions.deniedGroup(android.os.Build.VERSION.SDK_INT,requested){checkSelfPermission(it)==android.content.pm.PackageManager.PERMISSION_GRANTED}
+        if(denied || (requested.isEmpty()&&AksaraEntryPermissions.missing(this).isNotEmpty())){
+            closeForMissingPermissions()
+        }else schedulePermissionStep()
+    }
+    private fun closeForMissingPermissions(){
+        if(isFinishing||isDestroyed)return
+        window.decorView.removeCallbacks(permissionStep)
+        chatReady=false
+        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false
+        android.widget.Toast.makeText(this,"Permission wajib belum diberikan. Buka Aksara semula; jika dialog tidak muncul, benarkan melalui Tetapan Android.",android.widget.Toast.LENGTH_LONG).show()
+        finishAndRemoveTask()
+    }
+    private fun refreshEntryPermissions(){
+        val granted=AksaraEntryPermissions.missing(this).isEmpty()
+        if(granted)permissionAttempted.clear()
+        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=granted&&!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    }
+    private fun schedulePermissionStep(){
+        if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight)return
+        window.decorView.removeCallbacks(permissionStep)
+        window.decorView.postDelayed(permissionStep,350L)
+    }
+    private fun advancePermissions(){
+        if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||
+            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)||!hasWindowFocus())return
+        if(AksaraEntryPermissions.missing(this).isEmpty()){refreshEntryPermissions();return}
+        val next=AksaraEntryPermissions.nextGroup(this,permissionAttempted)
+        if(next.isEmpty()){closeForMissingPermissions();return}
+        permissionAttempted.addAll(next)
+        currentPermissionGroup=next
+        permissionRequestInFlight=true
+        try{permissionLauncher.launch(next.toTypedArray())}
+        catch(e:Exception){
+            permissionRequestInFlight=false
+            currentPermissionGroup=emptyList()
+            android.util.Log.w("AksaraPermissions","Permission request could not start",e)
+            closeForMissingPermissions()
+        }
+    }
+    private val vaultLocked=MutableStateFlow(false)
+    private val vaultEnabled=MutableStateFlow(false)
+    private val vaultStatus=MutableStateFlow("")
+    private var backgroundAt=0L
+    private var authentication:android.os.CancellationSignal?=null
+    private fun vaultPrefs()=getSharedPreferences("aksara_vault_gate",MODE_PRIVATE)
+    private fun applyVault(enabled:Boolean){
+        vaultPrefs().edit().putBoolean("enabled",enabled).apply()
+        vaultEnabled.value=enabled
+        if(enabled)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    internal fun vaultActive()=vaultEnabled.value
+    internal fun toggleVault(){
+        val next=!vaultEnabled.value
+        authenticateVault {
+            applyVault(next)
+            vaultLocked.value=false
+            vaultStatus.value=if(next)"Kunci akses aktif." else "Kunci akses dimatikan."
+        }
+    }
+    internal fun lockVault(){if(vaultEnabled.value){
+        chatReady=false
+        window.decorView.removeCallbacks(permissionStep)
+        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;vaultLocked.value=true;vaultStatus.value=""
+    }}
+    private fun authenticateVault(success:()->Unit){
+        if(authentication!=null)return
+        val manager=getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+        val methods=android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if(manager==null||manager.canAuthenticate(methods)!=android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS){
+            vaultStatus.value="Biometrik atau kunci skrin peranti tidak tersedia."
+            android.widget.Toast.makeText(this,vaultStatus.value,android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val signal=android.os.CancellationSignal()
+        authentication=signal
+        try{
+            android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Aksara · Sahkan identiti").setSubtitle("Biometrik atau kunci skrin")
+                .setAllowedAuthenticators(methods).build().authenticate(signal,mainExecutor,
+                    object:android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+                        override fun onAuthenticationSucceeded(result:android.hardware.biometrics.BiometricPrompt.AuthenticationResult){
+                            authentication=null;vaultStatus.value="";success()
+                        }
+                        override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
+                            authentication=null;vaultStatus.value=errString.toString().take(120)
+                        }
+                    })
+        }catch(e:Exception){authentication=null;vaultStatus.value="Pengesahan tidak tersedia."}
+    }
+    private var perfStats: JankStats? = null
+    // One-shot platform splash pulse; never hold the first application frame.
+    private var startupPulse: AnimatorSet? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        permissionAttempted.addAll(savedInstanceState?.getStringArrayList("aksara_permission_attempted").orEmpty())
+        currentPermissionGroup=savedInstanceState?.getStringArrayList("aksara_permission_current").orEmpty()
+        permissionRequestInFlight=currentPermissionGroup.isNotEmpty()
+        my.aksara.nativeapp.feature.chat.AutonomousMediaService.openFromIntent(intent)
+        // The platform splash remains visible until the first app frame is ready.
+        // Animate its exit, not a second artificial loading screen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { provider ->
+                val splash = provider
+                val icon = provider.iconView
+                if (icon != null) {
+                    val pulseX = ObjectAnimator.ofFloat(icon, View.SCALE_X, 0.97f, 1.055f, 1.0f)
+                    val pulseY = ObjectAnimator.ofFloat(icon, View.SCALE_Y, 0.94f, 1.10f, 1.0f)
+                    val pulseAlpha = ObjectAnimator.ofFloat(icon, View.ALPHA, 0.86f, 1.0f, 1.0f)
+                    startupPulse = AnimatorSet().apply {
+                        playTogether(pulseX, pulseY, pulseAlpha)
+                        duration = 410L
+                        interpolator = DecelerateInterpolator()
+                        start()
+                    }
+                }
+                splash.animate().alpha(0f).setStartDelay(170L).setDuration(390L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .withEndAction {
+                        startupPulse?.cancel()
+                        startupPulse = null
+                        provider.remove()
+                    }.start()
+            }
+        }
+        setTheme(R.style.Theme_Aksara)
+        enableEdgeToEdge()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        val enabled=vaultPrefs().getBoolean("enabled",false)
+        applyVault(enabled)
+        vaultLocked.value=enabled
+        if(savedInstanceState==null) launchRequest.value=runCatching{NativeEntry.parse(intent)}.getOrNull()
+        runCatching { NativeEntry.shortcuts(this) }
+        refreshEntryPermissions()
+        setContent {
+            val request by launchRequest.collectAsStateWithLifecycle()
+            val locked by vaultLocked.collectAsStateWithLifecycle()
+            val notice by vaultStatus.collectAsStateWithLifecycle()
+            if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{vaultLocked.value=false;refreshEntryPermissions()}}
+            else {
+                AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null })
+                LaunchedEffect(Unit){
+                    // Let Chat and its wallpaper complete composition and first draw.
+                    withFrameNanos{}
+                    withFrameNanos{}
+                    delay(650L)
+                    chatReady=true
+                    refreshEntryPermissions()
+                    schedulePermissionStep()
+                }
+            }
+        }
+        // Debug-only, explicit opt-in. Never record personal content or location.
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("aksara_perf_trace", false) == true) {
+            perfStats = JankStats.createAndTrack(window) { frame ->
+                AksaraPerfFrames.accept(frame.isJank, frame.frameDurationUiNanos)
+            }
+        }
+    }
+
+    override fun onResume(){super.onResume();refreshEntryPermissions();schedulePermissionStep()}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus)schedulePermissionStep()}
+    override fun onPause(){window.decorView.removeCallbacks(permissionStep);my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;super.onPause()}
+    override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("aksara_permission_attempted",ArrayList(permissionAttempted));outState.putStringArrayList("aksara_permission_current",ArrayList(currentPermissionGroup));super.onSaveInstanceState(outState)}
+    override fun onStop() {
+        backgroundAt=android.os.SystemClock.elapsedRealtime()
+        perfStats?.isTrackingEnabled = false
+        super.onStop()
+    }
+
+    override fun onDestroy(){window.decorView.removeCallbacks(permissionStep);authentication?.cancel();authentication=null;super.onDestroy()}
+
+    override fun onStart() {
+        super.onStart()
+        if(vaultEnabled.value && backgroundAt>0L && android.os.SystemClock.elapsedRealtime()-backgroundAt>=60_000L)lockVault()
+        backgroundAt=0L
+        perfStats?.isTrackingEnabled = true
+    }
+}

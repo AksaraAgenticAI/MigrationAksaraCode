@@ -1,0 +1,37 @@
+{
+  "logo": {
+    "type": "none"
+  },
+  "display": {
+    "separator": "  ›  ",
+    "color": {
+      "keys": "#E6C58B",
+      "title": "#76C2F8"
+    },
+    "key": {
+      "width": 8
+    }
+  },
+  "modules": [
+    {
+      "type": "os",
+      "key": "KALI"
+    },
+    {
+      "type": "kernel",
+      "key": "KERNEL"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU"
+    },
+    {
+      "type": "memory",
+      "key": "RAM"
+    },
+    {
+      "type": "packages",
+      "key": "PKGS"
+    }
+  ]
+}

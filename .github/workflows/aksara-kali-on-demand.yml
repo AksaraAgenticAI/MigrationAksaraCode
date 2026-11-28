@@ -1,0 +1,342 @@
+name: Aksara AI Beta Kali Linux ARM64
+on:
+  workflow_dispatch:
+    inputs:
+      refresh_kali:
+        description: Rebuild Kali payload with current signed rolling packages
+        type: boolean
+        default: false
+      sdk36_probe:
+        description: Also compile the separate experimental SDK36 compatibility APK
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: aksara-kali-on-demand
+  cancel-in-progress: true
+jobs:
+  build-kali:
+    # Release QA is deliberately manual until the migration is device-tested.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      AKSARA_CI_COMPILER_REPOSITORY: /tmp/aksara-compiler-repository
+      AKSARA_PREVIEW_HEAD_SHA: ${{ github.sha }}
+      AKSARA_KALI_RELEASE_TAG: kali-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify Android source contracts
+        run: node --test tests/aksara-android-journey-v2.test.cjs android-native/game-tests/*.test.cjs
+      - name: Check deployed Native V6 readiness
+        id: gateway
+        continue-on-error: true
+        env:
+          AKSARA_REQUIRE_NATIVE_REVISION: "5"
+        run: node scripts/verify-native-gateway.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bootstrap checksum-pinned Gradle with official mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/aksara-gradle.zip"
+          expected="20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"
+          downloaded=false
+          for url in "https://downloads.gradle.org/distributions/gradle-8.13-bin.zip" "https://services.gradle.org/distributions/gradle-8.13-bin.zip"; do
+            rm -f "$archive"
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 300 "$url" -o "$archive" \
+              && printf '%s  %s\n' "$expected" "$archive" | sha256sum --check; then
+              downloaded=true
+              break
+            fi
+          done
+          if [ "$downloaded" != true ]; then
+            rm -f "$archive"
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 300 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              'https://api.github.com/repos/gradle/gradle-distributions/releases/assets/232373824' -o "$archive"
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum --check
+          fi
+          unzip -q "$archive" -d "$RUNNER_TEMP/aksara-gradle"
+          echo "$RUNNER_TEMP/aksara-gradle/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Prepare verified compiler repository with checksum-pinned mirrors
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          compiler_dir="$AKSARA_CI_COMPILER_REPOSITORY/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21"
+          mkdir -p "$compiler_dir"
+          jar="$compiler_dir/kotlin-compiler-embeddable-2.1.21.jar"
+          expected="67a2e3673765f097725608cc7c843b0d8fdd94bd9af41327211361614aa57d49"
+          found=false
+          for url in "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.jar" "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.jar"; do
+            rm -f "$jar"
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 "$url" -o "$jar" \
+              && printf '%s  %s\n' "$expected" "$jar" | sha256sum --check; then
+              found=true
+              break
+            fi
+          done
+          if [ "$found" != true ]; then
+            rm -f "$jar"
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              'https://api.github.com/repos/JetBrains/kotlin/releases/assets/598630357' -o "$jar"
+            printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
+          fi
+          # Public Maven endpoints may transiently return HTTP 429 on shared CI runners.
+          # Verify exactly the official POM checksum when available; use the already
+          # verified compiler JAR with Gradle artifact metadata as a rate-limit fallback.
+          pom="$compiler_dir/kotlin-compiler-embeddable-2.1.21.pom"
+          expected_pom="dbbf8ac2550d5b1ae2a627f204f28b16f9271e36c44d8994aa3b139cbf70e45a"
+          relative="org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.pom"
+          verified_pom=false
+          for base in \
+            "https://repo.maven.apache.org/maven2" \
+            "https://maven-central.storage-download.googleapis.com/maven2" \
+            "https://repo.huaweicloud.com/repository/maven" \
+            "https://maven.aliyun.com/repository/central" \
+            "https://cache-redirector.jetbrains.com/repo1.maven.org"; do
+            rm -f "$pom"
+            if curl --fail --location --retry 1 --connect-timeout 12 --max-time 50 \
+              "$base/$relative" -o "$pom" && \
+              printf '%s  %s\n' "$expected_pom" "$pom" | sha256sum --check; then
+              verified_pom=true
+              break
+            fi
+            echo "::notice::Verified Kotlin POM not available from $base; trying another official/mirror source"
+          done
+          if [ "$verified_pom" != true ]; then
+            rm -f "$pom"
+            echo "::warning::Kotlin POM mirrors rate-limited; using SHA-256 verified compiler JAR via Gradle artifact() metadata. Full Kotlin/Android tests remain mandatory."
+          fi
+          printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
+      - name: Verify shared Web/Android Brain contracts
+        run: node scripts/sync-android-voice-brain.cjs --check
+      - name: Restore existing Stockfish build
+        id: stockfish-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            android-native/app/src/main/jniLibs/arm64-v8a/libstockfish.so
+            android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          key: neural-stockfish19-arm64-${{ hashFiles('android-native/chess-native/build.sh', 'android-native/chess-native/stockfish/**') }}
+      - name: Preserve Stockfish and corresponding source
+        if: steps.stockfish-cache.outputs.cache-hit != 'true'
+        env:
+          AKSARA_CHESS_ABIS: arm64-v8a
+        run: bash android-native/chess-native/build.sh
+      - name: Check offline knowledge and preservation contracts
+        run: |
+          python3 android-native/tools/sync_local_knowledge.py --check
+          python3 android-native/ci/performance-contracts.py
+      - name: Audit remaining distro-specific source references
+        run: |
+          set -euo pipefail
+          git grep -nIiE 'alpine|musl|apk (add|info|update|upgrade)|lib/apk/db' -- android-native/app/src/main android-native/scripts/linux || true
+          python3 - <<'PY'
+          from pathlib import Path
+          base = Path("android-native/app/src/main")
+          targets = [base / "assets/journey.json", base / "assets/aksara_local_knowledge_v2.json", base / "assets/linux/first-setup.sh", base / "assets/linux/terminal-theme.sh", base / "java/my/aksara/nativeapp/core/linux/AksaraLinuxScreen.kt", base / "java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"]
+          for path in targets:
+              text = path.read_text().lower()
+              assert "alpine" not in text, str(path) + ": stale active distro reference"
+          print("Active identity and installer contracts passed; see full residual audit above.")
+          PY
+      - name: Fast failure gate (same preview flags)
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          echo "AKSARA_CI_START=$(date +%s)" >> "$GITHUB_ENV"
+          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableLinuxPreview=true -PaksaraNativeCore=true -PaksaraPreviewSuffix=.preview.p342.c"$tag" :app:testDebugUnitTest
+      - name: Calculate exact Linux cache inputs
+        id: linux-keys
+        env:
+          FORCE_REFRESH: ${{ inputs.refresh_kali || false }}
+        run: |
+          set -euo pipefail
+          epoch="$(date -u +%G-W%V)"
+          if [ "$FORCE_REFRESH" = true ]; then epoch="$epoch-refresh-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"; fi
+          echo "epoch=$epoch" >> "$GITHUB_OUTPUT"
+          echo "LINUX_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Restore pinned PRoot binary cache
+        id: proot-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            android-native/app/src/main/jniLibs/arm64-v8a/libaksara_proot.so
+            android-native/app/src/main/jniLibs/arm64-v8a/libaksara_proot_loader.so
+            ${{ runner.temp }}/aksara-proot.sha256
+          key: aksara-proot-arm64-ndk27.2-api28-v2-${{ hashFiles('android-native/scripts/build-aksara-proot.sh', 'android-native/scripts/verify-aksara-proot.sh') }}
+      - name: Build PRoot on exact cache miss
+        if: steps.proot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          bash -n android-native/scripts/build-aksara-proot.sh
+          bash android-native/scripts/build-aksara-proot.sh
+          sha256sum android-native/app/src/main/jniLibs/arm64-v8a/libaksara_proot{,_loader}.so > "$RUNNER_TEMP/aksara-proot.sha256"
+      - name: Verify PRoot even on cache hit
+        run: |
+          set -euo pipefail
+          sha256sum -c "$RUNNER_TEMP/aksara-proot.sha256"
+          bash android-native/scripts/verify-aksara-proot.sh
+      - name: Save verified PRoot immediately
+        if: steps.proot-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            android-native/app/src/main/jniLibs/arm64-v8a/libaksara_proot.so
+            android-native/app/src/main/jniLibs/arm64-v8a/libaksara_proot_loader.so
+            ${{ runner.temp }}/aksara-proot.sha256
+          key: ${{ steps.proot-cache.outputs.cache-primary-key }}
+      - name: Restore verified weekly Kali payload
+        id: kali-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/kali-delivery/kali-arm64.bundle
+            ${{ runner.temp }}/kali-delivery/kali-base-image.txt
+            ${{ runner.temp }}/kali-delivery/kali-cache.sha256
+          key: aksara-kali-arm64-v2-${{ steps.linux-keys.outputs.epoch }}-${{ hashFiles('android-native/scripts/build-aksara-kali-payload.sh', 'android-native/scripts/verify-aksara-kali-payload.py', 'android-native/scripts/linux/**') }}
+      - name: Enable ARM64 emulation only on Kali cache miss
+        if: steps.kali-cache.outputs.cache-hit != 'true'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build fresh Kali payload on exact cache miss
+        if: steps.kali-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          if ! command -v pigz >/dev/null; then sudo apt-get update && sudo apt-get install -y pigz || echo "::notice::pigz unavailable; using gzip fallback"; fi
+          bash -n android-native/scripts/build-aksara-kali-payload.sh
+          bash android-native/scripts/build-aksara-kali-payload.sh "$RUNNER_TEMP/kali-delivery"
+          (cd "$RUNNER_TEMP/kali-delivery" && sha256sum kali-arm64.bundle kali-base-image.txt > kali-cache.sha256)
+      - name: Verify cached payload and bind manifest to this immutable release
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/kali-delivery" && sha256sum -c kali-cache.sha256)
+          if [ "${{ steps.kali-cache.outputs.cache-hit }}" = true ]; then
+            python3 android-native/scripts/verify-aksara-kali-payload.py "$RUNNER_TEMP/kali-delivery/kali-arm64.bundle" android-native/app/src/main/assets/linux/kali-payload.properties "$GITHUB_REPOSITORY" "$AKSARA_KALI_RELEASE_TAG"
+            cp android-native/app/src/main/assets/linux/kali-payload.properties "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
+          fi
+          test -s android-native/app/src/main/assets/linux/kali-payload.properties
+          ! find android-native/app/src/main/assets/linux -name '*.bundle' | grep .
+          echo "LINUX_FINISHED=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Save verified Kali payload immediately
+        if: steps.kali-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/kali-delivery/kali-arm64.bundle
+            ${{ runner.temp }}/kali-delivery/kali-base-image.txt
+            ${{ runner.temp }}/kali-delivery/kali-cache.sha256
+          key: ${{ steps.kali-cache.outputs.cache-primary-key }}
+      - name: Prepare official Kali identification watermark
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --max-time 90 'https://gitlab.com/kalilinux/documentation/press-pack/-/raw/360c018b5cf65179ad3883d393b8ccbdfa674bc7/Kali/Logomark/kali-dragon-white.svg' -o "$RUNNER_TEMP/kali-dragon.svg"
+          python3 -m pip install --quiet --disable-pip-version-check cairosvg==2.7.1
+          python3 -m cairosvg "$RUNNER_TEMP/kali-dragon.svg" -o android-native/app/src/main/assets/linux/kali-dragon.png --output-width 512
+          test -s android-native/app/src/main/assets/linux/kali-dragon.png
+      - name: Compile ARM64 APK and run unit tests
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableLinuxPreview=true -PaksaraNativeCore=true -PaksaraPreviewSuffix=.preview.p342.c"$tag" assembleDebug :app:testDebugUnitTest
+      - name: Verify APK contents, signature and payload manifest
+        run: |
+          set -euo pipefail
+          mkdir -p delivery
+          apk=delivery/Aksara-AI-Beta-Kali-Linux.apk
+          cp android-native/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          unzip -tq "$apk"
+          entries="$(unzip -Z1 "$apk")"
+          grep -Fxq 'lib/arm64-v8a/libaksara_proot.so' <<< "$entries"
+          grep -Fxq 'lib/arm64-v8a/libaksara_proot_loader.so' <<< "$entries"
+          grep -Fxq 'lib/arm64-v8a/libstockfish.so' <<< "$entries"
+          grep -Fxq 'assets/linux/kali-payload.properties' <<< "$entries"
+          grep -Fxq 'assets/linux/kali-dragon.png' <<< "$entries"
+          grep -Fxq 'assets/linux/first-setup.sh' <<< "$entries"
+          unzip -p "$apk" assets/linux/first-setup.sh | grep -F 'Taip SETUJU untuk meneruskan.'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "targetSdkVersion:'28'"
+          grep -Fxq 'assets/linux/KALI-TRADEMARK.txt' <<< "$entries"
+          ! grep -E 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)$' <<< "$entries"
+          unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
+          echo "APK bytes: $(stat -c %s "$apk")"
+      - name: Publish immutable QA release with matching payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          gh release create "$AKSARA_KALI_RELEASE_TAG" \
+            android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz \
+            delivery/Aksara-AI-Beta-Kali-Linux.apk delivery/SHA256SUMS \
+            "$RUNNER_TEMP/kali-delivery/kali-arm64.bundle" \
+            "$RUNNER_TEMP/kali-delivery/kali-payload.properties" \
+            "$RUNNER_TEMP/kali-delivery/kali-base-image.txt" \
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title 'Aksara AI Beta Kali Linux ARM64 (QA)' \
+            --notes "APK and checksum-pinned payload from $GITHUB_SHA. ARM64 CI only; device QA pending."
+          curl --fail --location --head --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$AKSARA_KALI_RELEASE_TAG/kali-arm64.bundle"
+          mkdir -p verified-kali-release
+          gh release download "$AKSARA_KALI_RELEASE_TAG" -R "$GITHUB_REPOSITORY" --pattern 'Aksara-AI-Beta-Kali-Linux.apk' --dir verified-kali-release
+          cmp delivery/Aksara-AI-Beta-Kali-Linux.apk verified-kali-release/Aksara-AI-Beta-Kali-Linux.apk
+          if [ "$GITHUB_REF" = 'refs/heads/main' ]; then
+            gh release edit "$AKSARA_KALI_RELEASE_TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
+          fi
+          echo "Verified Kali APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$AKSARA_KALI_RELEASE_TAG/Aksara-AI-Beta-Kali-Linux.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize actual build phases
+        if: always()
+        run: |
+          {
+            echo '### Aksara Linux CI'
+            echo '| Phase | Observed |'
+            echo '|---|---|'
+            echo "| PRoot cache | ${{ steps.proot-cache.outputs.cache-hit || 'miss/not reached' }} |"
+            echo "| Kali cache | ${{ steps.kali-cache.outputs.cache-hit || 'miss/not reached' }} |"
+            if [ -n "${LINUX_STARTED:-}" ] && [ -n "${LINUX_FINISHED:-}" ]; then echo "| Linux build/restore/verify | $((LINUX_FINISHED-LINUX_STARTED)) s |"; fi
+            if [ -n "${AKSARA_CI_START:-}" ]; then echo "| From early tests to summary | $(($(date +%s)-AKSARA_CI_START)) s |"; fi
+            echo '| Kali refresh | Weekly key on next build; manual refresh available |'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aksara-AI-Beta-Kali-Linux
+          path: delivery/
+          if-no-files-found: error
+
+      - name: Compile isolated Android SDK36 compatibility probe (not a supported Linux release)
+        if: github.event_name == 'workflow_dispatch' && inputs.sdk36_probe == true
+        id: modern_probe
+        continue-on-error: true
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableLinuxPreview=true -PenableLinuxModernProbe=true -PaksaraNativeCore=true -PaksaraPreviewSuffix=.preview.p36.c"$tag" assembleDebug
+          mkdir -p ../modern-probe
+          cp app/build/outputs/apk/debug/app-debug.apk ../modern-probe/Aksara-Kali-SDK36-Compatibility-Probe.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ../modern-probe/Aksara-Kali-SDK36-Compatibility-Probe.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../modern-probe/Aksara-Kali-SDK36-Compatibility-Probe.apk | grep -F "targetSdkVersion:'36'"
+      - uses: actions/upload-artifact@v4
+        if: steps.modern_probe.outcome == 'success'
+        with:
+          name: Aksara-Kali-SDK36-Compatibility-Probe
+          path: modern-probe/
+          if-no-files-found: error

@@ -1,0 +1,177 @@
+package my.aksara.nativeapp.feature.chat
+
+import my.aksara.nativeapp.core.storage.*
+import java.util.Locale
+
+/** Learning records describe observed events, never invented accuracy.
+ * Drafts remain quarantined; approval and feedback are explicit local commands. */
+internal object AksaraContinuousLearning {
+    private const val marker="[Kemahiran Aksara] "
+    private const val staleMs=90L*24*60*60*1000
+    private fun key(s:String)=s.trim().lowercase(Locale.ROOT)
+    private fun notesSkills(notes:String):List<Pair<String,String>> = notes.lineSequence()
+        .filter{it.startsWith(marker)}.map{it.removePrefix(marker)}
+        .mapNotNull{val t=it.substringBefore(" => ").trim();val l=it.substringAfter(" => ","").trim()
+            if(t.length in 2..80&&l.length in 3..500)t to l else null}
+        .distinctBy{key(it.first)}.take(40).toList()
+    private fun event(l:LearningLedger,kind:String):LearningLedger =
+        l.copy(events=(l.events+kind.take(180)).takeLast(60))
+    fun sync(s:SavedConversationContext,origin:String="owner",now:Long=System.currentTimeMillis()):SavedConversationContext{
+        if(!s.memoryEnabled)return s
+        var changes=0
+        var created=0
+        val old=s.learning.skills.associateBy{key(it.topic)}
+        val skills=notesSkills(NativeMemoryIntegrity.consolidate(s.memoryNotes)).map{(topic,lesson)->
+            val prior=old[key(topic)]
+            when{
+                prior==null->{created++;SkillRecord(topic,lesson,updatedAt=now,origin=origin)}
+                prior.lesson==lesson->prior
+                else->{changes++;prior.copy(topic=topic,lesson=lesson,revision=prior.revision+1,
+                    uses=0,positive=0,negative=0,updatedAt=now,previous=(prior.previous+prior.lesson).takeLast(3),origin=origin)}
+            }
+        }
+        val factKeys=NativeMemoryIntegrity.factKeys(s.memoryNotes)
+        var l=s.learning.copy(skills=skills,evolutions=s.learning.evolutions+changes,factStamps=s.learning.factStamps.filter{key(it.topic) in factKeys})
+        if(created>0)l=event(l,"skill-created: $created · $origin")
+        if(changes>0)l=event(l,"skill-evolved: $changes · $origin")
+        if(skills.size<old.size)l=event(l,"skill-removed: "+(old.size-skills.size))
+        return s.copy(memoryNotes=NativeMemoryIntegrity.consolidate(s.memoryNotes),learning=l)
+    }
+    fun snapshot(s:SavedConversationContext,now:Long=System.currentTimeMillis()):LearningSnapshot{
+        if(!s.memoryEnabled)return LearningSnapshot()
+        val l=s.learning
+        return LearningSnapshot(l.skills.count{!it.retired},s.adaptiveDrafts.size,l.reviews,l.failures,l.attempts,l.proposals,
+            l.evolutions,l.rollbacks,l.skills.sumOf{it.uses},l.skills.sumOf{it.positive},l.skills.sumOf{it.negative},
+            l.skills.count{it.updatedAt>0&&now-it.updatedAt>staleMs},s.memoryNotes.length,l.events.takeLast(8).reversed(),
+            l.skills.map{SkillMetric(it.topic,it.revision,it.uses,it.positive,it.negative,it.updatedAt>0&&now-it.updatedAt>staleMs,it.retired)},
+            l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps.takeLast(40))
+    }
+    fun canReview(s:SavedConversationContext,now:Long=System.currentTimeMillis()):Boolean =
+        s.memoryEnabled && s.adaptiveDrafts.size<12 && (s.learning.lastAttemptAt==0L||now-s.learning.lastAttemptAt>=60_000L) &&
+            (s.learning.reviewDay!=now/86_400_000L||s.learning.dailyReviews<12)
+    fun attempted(s:SavedConversationContext,now:Long=System.currentTimeMillis()):SavedConversationContext =
+        if(!s.memoryEnabled)s else s.copy(learning=event(s.learning.copy(attempts=s.learning.attempts+1,lastAttemptAt=now,reviewDay=now/86_400_000L,dailyReviews=if(s.learning.reviewDay==now/86_400_000L)s.learning.dailyReviews+1 else 1),"model-review-attempt"))
+    fun reviewed(s:SavedConversationContext,usedNotes:String,proposal:Boolean,hasIssue:Boolean,latencyMs:Long=0,contextChars:Int=0,reviewedByModel:Boolean=false,sources:List<Pair<String,String>> = emptyList(),evidenceLevel:String="no_external_evidence"):SavedConversationContext{
+        if(!s.memoryEnabled)return s
+        val used=notesSkills(usedNotes).associate{key(it.first) to it.second}
+        val l=s.learning
+        val at=System.currentTimeMillis()
+        val sample=LearningSample(at,latencyMs.coerceIn(0,180000),used.size.coerceAtMost(2),contextChars.coerceIn(0,28000),hasIssue,reviewed=reviewedByModel)
+        val safeSources=if(evidenceLevel in setOf("page_text","search_excerpt","grounded_search"))sources.take(6).mapNotNull{(title,url)->
+            runCatching{java.net.URI(url)}.getOrNull()?.takeIf{it.scheme=="https"&&it.host!=null&&it.userInfo==null&&it.query==null&&it.fragment==null}?.let{EvidenceLink(at,title.take(120),url.take(1800),evidenceLevel,at.toString())}
+        }else emptyList()
+        return s.copy(learning=event(l.copy(evidenceLinks=(l.evidenceLinks+safeSources).takeLast(48),samples=(l.samples+sample).takeLast(96),reviews=l.reviews+1,proposals=l.proposals+if(proposal)1 else 0,
+            skills=l.skills.map{if(used[key(it.topic)]==it.lesson)it.copy(uses=it.uses+1) else it}),
+            if(hasIssue)"reflection: evidence gap" else "reflection: response complete"))
+    }
+    fun failed(s:SavedConversationContext,kind:String):SavedConversationContext =
+        if(!s.memoryEnabled)s else s.copy(learning=event(s.learning.copy(failures=s.learning.failures+1,samples=(s.learning.samples+LearningSample(System.currentTimeMillis(),0,0,0,false,failed=true)).takeLast(96)),"request-failed: $kind"))
+    fun localChecks():List<Pair<String,Boolean>>{
+        val testNotes="$marker debugging => uji secara terasing"
+        val baseline=sync(SavedConversationContext(memoryNotes=testNotes),now=1L)
+        val rejected=baseline.copy(learning=baseline.learning.copy(skills=baseline.learning.skills.map{it.copy(negative=2)}))
+        return listOf(
+            "Retrieval sinonim" to ContextPolicy.selectMemory(testNotes,"ralat",baseline.learning).contains("uji secara terasing"),
+            "Tolak konteks tidak relevan" to ContextPolicy.selectMemory(testNotes,"cuaca",baseline.learning).isBlank(),
+            "Kemahiran negatif dikuarantin" to ContextPolicy.selectMemory(testNotes,"debugging",rejected.learning).isBlank(),
+            "Opt-out tidak merekod kegagalan" to (failed(SavedConversationContext(memoryEnabled=false),"test").learning.failures==0)
+        )
+    }
+    fun command(q:String,state:SavedConversationContext):AksaraReflection.Command?{
+        val text=q.trim()
+        NativeLearningQuality.preference(text,state)?.let{return it}
+        NativeLearningQuality.evaluate(text,state)?.let{return it}
+        val name=key(text)
+        if(name=="kurikulum pembelajaran"){
+            if(!state.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
+            val rows=state.learning.skills.filter{!it.retired}.sortedWith(compareByDescending<SkillRecord>{it.negative>it.positive}.thenBy{it.uses}.thenBy{it.updatedAt}).take(8)
+            return AksaraReflection.Command(if(rows.isEmpty())"Belum ada kemahiran untuk kurikulum." else rows.mapIndexed{i,s->"${i+1}. "+s.topic+" · "+when{ s.negative>s.positive->"semak pembetulan";s.uses==0->"uji kontrak awal";s.positive==0->"dapatkan maklum balas";else->"nilai pemindahan kemahiran"}}.joinToString("\n")+"\nSusunan berdasarkan penggunaan dan maklum balas, bukan kebolehan model yang disahkan.")
+        }
+        if(name=="masa fakta"){
+            if(!state.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
+            val rows=state.learning.factStamps.sortedByDescending{it.at}.take(12)
+            val formatter=java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT).apply{timeZone=java.util.TimeZone.getTimeZone("Asia/Kuala_Lumpur")}
+            return AksaraReflection.Command(if(rows.isEmpty())"Belum ada cap masa fakta eksplisit." else rows.joinToString("\n"){it.topic+" · revisi "+it.revision+" · "+formatter.format(java.util.Date(it.at))}+"\nMasa kemas kini pengguna, bukan tarikh fakta itu benar.")
+        }
+        if(name=="graf bukti"){
+            if(!state.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
+            val rows=state.learning.evidenceLinks.groupBy{it.batch}.values.toList().takeLast(6)
+            return AksaraReflection.Command(if(rows.isEmpty())"Belum ada hubungan sumber daripada penyelidikan yang dilaporkan." else rows.joinToString("\n\n"){batch->"Sumber dalam satu respons · "+batch.first().level+"\n"+batch.joinToString("\n"){it.title+" — "+it.url}}+"\nHubungan ialah sumber yang dilaporkan bersama, bukan dakwaan fakta disahkan.")
+        }
+        if(name=="padam graf bukti"){
+            if(!state.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
+            return AksaraReflection.Command("Graf sumber dikosongkan.",state.copy(learning=state.learning.copy(evidenceLinks=emptyList())))
+        }
+        if(name in setOf("semantik on","semantik off")){
+            if(!state.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
+            val enabled=name=="semantik on"
+            if(enabled&&!my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)return AksaraReflection.Command("Native Gateway belum aktif. Semantik awan tidak tersedia.")
+            return AksaraReflection.Command(if(enabled)"Semantik aktif: soalan bukan sensitif dan topik kemahiran yang diluluskan boleh dihantar ke Gemini Embedding, tanpa nota penuh atau sejarah." else "Semantik awan dimatikan.",state.copy(learning=state.learning.copy(semanticEnabled=enabled)))
+        }
+        val modes=listOf("maklum balas baik:","maklum balas buruk:","undur kemahiran:","ingat fakta:","lupakan fakta:","nyahaktif kemahiran:","aktifkan kemahiran:")
+        val mode=modes.firstOrNull{name.startsWith(it)}
+        if(mode==null&&name !in setOf("analitik pembelajaran","replay pengalaman","konsolidasi memori","peta pengetahuan","fakta tersimpan","uji pembelajaran"))return null
+        if(!state.memoryEnabled)return AksaraReflection.Command("Memori dimatikan.")
+        val s=sync(state)
+        val l=s.learning
+        if(name=="analitik pembelajaran")return AksaraReflection.Command("Refleksi: ${l.reviews}; cubaan model: ${l.attempts}; draf dijana: ${l.proposals}; kegagalan: ${l.failures}; versi baharu: ${l.evolutions}. Ini ukuran aktiviti, bukan skor IQ.")
+        if(name=="replay pengalaman")return AksaraReflection.Command(l.events.takeLast(20).joinToString("\n").ifBlank{"Belum ada rekod pengalaman."})
+        val factMarker="[Pengetahuan pengguna] "
+        if(name=="fakta tersimpan")return AksaraReflection.Command(s.memoryNotes.lines().filter{it.startsWith(factMarker)}.joinToString("\n").ifBlank{"Tiada fakta pengguna."})
+        if(mode=="ingat fakta:"||mode=="lupakan fakta:"){
+            val body=text.substringAfter(':').trim()
+            val topic=body.substringBefore("=>").trim()
+            val value=body.substringAfter("=>","").trim()
+            if(topic.length !in 2..80||topic.any{it.isISOControl()})return AksaraReflection.Command("Topik tidak sah.")
+            val lines=s.memoryNotes.lines().filterNot{it.startsWith(factMarker)&&key(it.removePrefix(factMarker).substringBefore(" => "))==key(topic)}
+            val next=if(mode=="lupakan fakta:")lines.joinToString("\n") else{
+                if(value.length !in 3..300||value.any{it.isISOControl()}||value.contains("=>")||!NativeMemoryIntegrity.eligibleNote("$topic $value")||NativeSemanticRetrieval.isPrivate("$topic $value"))return AksaraReflection.Command("Format: ingat fakta: topik => maklumat. Jangan simpan rahsia.")
+                (lines.filter{it.isNotBlank()}+("$factMarker$topic => $value")).joinToString("\n")
+            }
+            if(next.length>8000)return AksaraReflection.Command("Memori penuh.")
+            val previous=l.factStamps.firstOrNull{key(it.topic)==key(topic)}
+            val stamps=l.factStamps.filterNot{key(it.topic)==key(topic)}
+            val updated=if(mode=="lupakan fakta:")stamps else (stamps+FactStamp(topic,(previous?.revision?:0)+1,System.currentTimeMillis())).takeLast(40)
+            return AksaraReflection.Command(if(mode=="lupakan fakta:")"Fakta pengguna dan cap masa dibuang." else "Fakta pengguna disimpan sebagai revisi terbaru, bukan bukti disahkan.",s.copy(memoryNotes=next,learning=event(l.copy(factStamps=updated),"user-knowledge-updated")))
+        }
+        if(name=="peta pengetahuan"){
+            val nodes=MaturityKnowledgeGraph.nodes(s.memoryNotes,snapshot(s).detail)
+            val edges=MaturityKnowledgeGraph.edges(nodes)
+            return AksaraReflection.Command("Hubungan konsep berdasarkan istilah dan sinonim setempat, bukan fakta yang disahkan:\n"+edges.joinToString("\n"){edge->edge.first.topic+" ("+edge.first.kind+") ↔ "+edge.second.topic+" ("+edge.second.kind+") · "+edge.overlap+" istilah berkaitan"}.ifBlank{"Tiada hubungan dikesan."})
+        }
+        if(name=="uji pembelajaran"){
+            val checks=localChecks()
+            return AksaraReflection.Command(checks.joinToString("\n"){(label,ok)->(if(ok)"LULUS · " else "GAGAL · ")+label}+"\nUjian deterministik tempatan, bukan benchmark kualiti model.")
+        }
+        if(name=="konsolidasi memori"){
+            val notes=NativeMemoryIntegrity.consolidate(s.memoryNotes)
+            return AksaraReflection.Command("Entri kemahiran, fakta dan pilihan bertindih dikonsolidasikan; nilai terakhir menang. Nota lain dikekalkan.",sync(s.copy(memoryNotes=notes)))
+        }
+        val topic=text.substringAfter(':').trim()
+        val skill=l.skills.firstOrNull{key(it.topic)==key(topic)}?:return AksaraReflection.Command("Topik kemahiran tidak ditemui.")
+        if(mode in setOf("nyahaktif kemahiran:","aktifkan kemahiran:")){
+            val retire=mode=="nyahaktif kemahiran:"
+            if(!retire&&(!NativeLearningQuality.safeLesson(skill.topic,skill.lesson)||skill.negative>=2&&skill.negative>skill.positive))return AksaraReflection.Command("Kemahiran masih gagal penapis keselamatan atau maklum balas; betulkan dahulu.")
+            return AksaraReflection.Command(if(retire)"Kemahiran dinyahaktifkan; sejarah versi dikekalkan." else "Kemahiran diaktifkan semula.",s.copy(learning=event(l.copy(skills=l.skills.map{if(key(it.topic)==key(topic))it.copy(retired=retire)else it}),if(retire)"skill-retired" else "skill-reactivated")))
+        }
+        if(mode=="undur kemahiran:"){
+            val previous=skill.previous.lastOrNull()?:return AksaraReflection.Command("Tiada versi lama.")
+            val notes=AksaraAdaptiveLearning.command("belajar: ${skill.topic} => $previous",true,s.memoryNotes)?.notes
+                ?:return AksaraReflection.Command("Gagal mengundur kemahiran.")
+            val next=sync(s.copy(memoryNotes=notes),"rollback")
+            val nextLedger=next.learning.copy(rollbacks=l.rollbacks+1)
+            return AksaraReflection.Command("Versi lama dipulihkan sebagai revisi baharu.",next.copy(learning=event(nextLedger,"skill-rollback")))
+        }
+        val good=mode=="maklum balas baik:"
+        val next=l.skills.map{if(key(it.topic)==key(topic))it.copy(positive=it.positive+if(good)1 else 0,negative=it.negative+if(good)0 else 1)else it}
+        return AksaraReflection.Command("Maklum balas direkodkan untuk versi semasa.",s.copy(learning=event(l.copy(skills=next),if(good)"feedback-positive" else "feedback-negative")))
+    }
+}
+data class SkillMetric(val topic:String,val revision:Int,val uses:Int,val positive:Int,val negative:Int,val stale:Boolean,val retired:Boolean=false)
+data class LearningSnapshot(
+    val skills:Int=0,val drafts:Int=0,val reviews:Int=0,val failures:Int=0,val attempts:Int=0,val proposals:Int=0,
+    val evolutions:Int=0,val rollbacks:Int=0,val uses:Int=0,val positive:Int=0,val negative:Int=0,
+    val stale:Int=0,val memoryChars:Int=0,val events:List<String> = emptyList(),val detail:List<SkillMetric> = emptyList(),
+    val samples:List<LearningSample> = emptyList(),val skillChecks:Int=0,val skillPasses:Int=0,val dailyReviews:Int=0,
+    val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList()
+)

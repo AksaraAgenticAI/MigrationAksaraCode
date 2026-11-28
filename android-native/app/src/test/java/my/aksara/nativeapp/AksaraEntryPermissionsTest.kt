@@ -1,0 +1,54 @@
+package my.aksara.nativeapp
+
+import android.Manifest
+import org.junit.Assert.*
+import org.junit.Test
+
+class AksaraEntryPermissionsTest {
+    @Test fun modernAndroidRequiresAllFiveRuntimeGroups(){
+        val all=AksaraEntryPermissions.requirements(35)
+        assertEquals(5,all.size)
+        assertEquals(setOf(Manifest.permission.POST_NOTIFICATIONS,Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.READ_CALENDAR,Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.BLUETOOTH_CONNECT),AksaraEntryPermissions.missing(35){false}.toSet())
+        val granted=setOf(Manifest.permission.POST_NOTIFICATIONS,Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.READ_CALENDAR,Manifest.permission.RECORD_AUDIO,Manifest.permission.BLUETOOTH_CONNECT)
+        assertTrue(AksaraEntryPermissions.missing(35){it in granted}.isEmpty())
+        assertEquals(listOf(Manifest.permission.READ_CALENDAR),AksaraEntryPermissions.missing(35){it in granted&&it!=Manifest.permission.READ_CALENDAR})
+    }
+    @Test fun requestsGroupsSequentiallyAndDoesNotLoopDeniedPermissions(){
+        val attempted=linkedSetOf<String>()
+        val granted=setOf(Manifest.permission.RECORD_AUDIO)
+        val expected=listOf(
+            listOf(Manifest.permission.POST_NOTIFICATIONS),
+            listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION),
+            listOf(Manifest.permission.READ_CALENDAR),
+            listOf(Manifest.permission.BLUETOOTH_CONNECT)
+        )
+        expected.forEach{group->
+            val next=AksaraEntryPermissions.nextGroup(35,attempted){it in granted}
+            assertEquals(group,next)
+            attempted.addAll(next)
+        }
+        assertTrue(AksaraEntryPermissions.nextGroup(35,attempted){it in granted}.isEmpty())
+        assertFalse(AksaraEntryPermissions.missing(35){it in granted}.isEmpty())
+        attempted.clear()
+        assertEquals(expected.first(),AksaraEntryPermissions.nextGroup(35,attempted){it in granted})
+    }
+    @Test fun denialClosesOnlyWhenRequestedGroupIsNotGranted(){
+        val location=listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)
+        assertFalse(AksaraEntryPermissions.deniedGroup(35,location){it==Manifest.permission.ACCESS_COARSE_LOCATION})
+        assertFalse(AksaraEntryPermissions.deniedGroup(35,location){it==Manifest.permission.ACCESS_FINE_LOCATION})
+        assertTrue(AksaraEntryPermissions.deniedGroup(35,location){false})
+        assertTrue(AksaraEntryPermissions.deniedGroup(35,listOf(Manifest.permission.READ_CALENDAR)){false})
+        assertFalse(AksaraEntryPermissions.deniedGroup(35,listOf(Manifest.permission.READ_CALENDAR)){it==Manifest.permission.READ_CALENDAR})
+        assertFalse(AksaraEntryPermissions.deniedGroup(30,listOf(Manifest.permission.POST_NOTIFICATIONS)){false})
+    }
+    @Test fun olderAndroidDoesNotRequestUnsupportedPermissions(){
+        val missing=AksaraEntryPermissions.missing(30){false}
+        assertFalse(Manifest.permission.POST_NOTIFICATIONS in missing)
+        assertFalse(Manifest.permission.BLUETOOTH_CONNECT in missing)
+        assertTrue(Manifest.permission.READ_CALENDAR in missing)
+        assertTrue(Manifest.permission.RECORD_AUDIO in missing)
+    }
+}

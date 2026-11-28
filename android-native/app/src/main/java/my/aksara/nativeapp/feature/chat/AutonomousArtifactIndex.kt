@@ -1,0 +1,94 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import java.io.File
+import java.nio.file.Files
+import java.util.UUID
+import java.util.zip.ZipFile
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+internal object AutonomousArtifactIndex {
+    fun list(context:Context):String {
+        val root=File(context.filesDir,"autonomous-artifacts")
+        if(Files.isSymbolicLink(root.toPath()))return "Artifact root tidak sah."
+        return root.listFiles().orEmpty().sortedByDescending{it.lastModified()}.take(100).mapNotNull{folder->
+            val a=AutonomousArtifacts.lookup(context,folder.name)?:return@mapNotNull null
+            folder.name+" · "+a.kind.name+" · "+a.file.length()+" bytes"
+        }.joinToString("\n").ifBlank{"Tiada artifak tersedia."}+"\n\n/agent artifact: ID untuk akses fail."
+    }
+    suspend fun copyToMessage(context:Context,sourceId:String,targetId:String):File {
+        require(UUID.fromString(sourceId).toString()==sourceId&&UUID.fromString(targetId).toString()==targetId)
+        val a=requireNotNull(AutonomousArtifacts.lookup(context,sourceId)){"Artifak tidak tersedia."}
+        val base=File(context.filesDir,"autonomous-artifacts")
+        require(!Files.isSymbolicLink(base.toPath())&&base.usableSpace>a.file.length()+16L*1024*1024)
+        val dir=File(base,targetId);require(dir.mkdir())
+        val out=File(dir,a.kind.nameOnDisk);var ok=false
+        try{
+            a.file.inputStream().buffered().use{input->out.outputStream().buffered().use{output->
+                val buffer=ByteArray(65536)
+                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;output.write(buffer,0,n)}
+            }}
+            require(out.length()==a.file.length())
+            AutonomousArtifacts.mark(context,targetId,a.kind,out);ok=true;return out
+        }finally{if(!ok){out.delete();File(dir,"ready.json").delete();dir.delete()}}
+    }
+    fun cleanInterrupted(context:Context,id:String,filename:String){
+        require(UUID.fromString(id).toString()==id&&filename in setOf("output.zip","output.txt"))
+        val base=File(context.filesDir,"autonomous-artifacts");require(!Files.isSymbolicLink(base.toPath()))
+        val dir=File(base,id);if(!dir.exists())return
+        require(dir.isDirectory&&!Files.isSymbolicLink(dir.toPath())&&AutonomousArtifacts.lookup(context,id)==null)
+        val children=dir.listFiles().orEmpty()
+        require(children.all{it.name==filename&&it.isFile&&!Files.isSymbolicLink(it.toPath())}){"Fail pemulihan tidak dikenali; gunakan ID baharu."}
+        children.forEach{require(it.delete())};require(dir.delete())
+    }
+    fun members(file:File):List<String> = ZipFile(file).use{z->
+        z.entries().asSequence().filter{!it.isDirectory&&safeMember(it.name)&&it.size in 1..AutonomousVideo.MAX_BYTES}.take(4096).map{it.name}.toList()
+    }
+    fun safeMember(name:String)=name.length in 1..512&&!name.startsWith("/")&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all{it.isNotBlank()&&it!="."&&it!=".."&&!it.startsWith(".")}
+    suspend fun exportMember(file:File,name:String,output:java.io.OutputStream){
+        require(safeMember(name))
+        ZipFile(file).use{z->
+            val e=requireNotNull(z.getEntry(name));require(!e.isDirectory&&e.size in 1..AutonomousVideo.MAX_BYTES)
+            z.getInputStream(e).use{input->val buffer=ByteArray(65536);var total=0L
+                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;total+=n;require(total<=e.size);output.write(buffer,0,n)}
+                require(total==e.size)
+            }
+        }
+    }
+}
+internal object AutonomousExecutionDiagnostics {
+    fun report(context:Context):String{
+        val runtime=AksaraRuntimeSampler.sample(context)
+        val n=context.getSystemService(android.app.NotificationManager::class.java)
+        val active=AutonomousMediaService.updates.value
+        return buildString{
+            append("Aksara Unified Runtime V25\n")
+            append("Active: ").append(AutonomousMediaService.activeId()?:"none").append('\n')
+            append("Runtime: ").append(active?.state?:"idle").append('\n')
+            append("Notifications: ").append(if(n.areNotificationsEnabled())"enabled" else "disabled").append('\n')
+            append("RAM: ").append(runtime.memory).append("\nHeap: ").append(runtime.heap)
+            append("\nStorage: ").append(runtime.storage).append("\nBattery: ").append(runtime.battery)
+            append("\nThermal: ").append(runtime.thermal).append("\nNetwork: ").append(runtime.network)
+            append("\n\n").append(AutonomousProcessSupervisor.report())
+            append("\n\n").append(AutonomousRuntimeCatalog.metrics())
+        }
+    }
+}
+internal object AutonomousProcessSupervisor {
+    data class Record(val label:String,val process:Process,val started:Long)
+    private val processes=java.util.concurrent.ConcurrentHashMap<Process,Record>()
+    fun track(process:Process,label:String):Process{
+        processes[process]=Record(label,process,android.os.SystemClock.elapsedRealtime());return process
+    }
+    fun release(process:Process?){
+        if(process==null)return
+        if(process.isAlive)process.destroyForcibly()
+        processes.remove(process)
+    }
+    fun report():String{
+        val active=processes.values.filter{it.process.isAlive}
+        return "Managed Linux processes: "+active.size+"\n"+active.joinToString("\n"){it.label+" · "+(android.os.SystemClock.elapsedRealtime()-it.started)+" ms"}
+    }
+    fun stopAll(){processes.keys.toList().forEach(::release)}
+}
