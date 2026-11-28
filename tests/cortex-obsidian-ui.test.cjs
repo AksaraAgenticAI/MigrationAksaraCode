@@ -21,3 +21,18 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/android\.os\.StatFs/);
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
+
+test('Cortex dialogs have one dismiss affordance and session close remains explicit',()=>{
+ assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
+ assert.match(s,/CortexModalAction\("Tamatkan sesi","close"\)/);
+ assert.match(s,/private fun CortexSessionChip\(/);
+ assert.match(s,/selectable\(selected=selected,role=Role.Tab/);
+ assert.match(s,/key\(tab.id\)/);
+});
+test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
+ assert.match(s,/CortexRuntimeStrip\(status=vm.status,activeCount=vm.activeCount/);
+ assert.match(s,/val live=activeCount>0 && status=="Ready"/);
+ assert.match(s,/repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
+ assert.match(s,/animate=dialog.isEmpty\(\) && browserRequest==null/);
+ assert.doesNotMatch(s,/Text\(vm.detail,color=muted,fontSize=10.sp/);
+});

@@ -15,6 +15,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.sin
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.BasicTextField
@@ -66,6 +77,8 @@ private val glassTint = Brush.verticalGradient(listOf(Color(0x293F252B), Color(0
 private val terminalTint = Brush.verticalGradient(listOf(Color(0x96101014), Color(0x80101014)))
 private val modalTint = Brush.verticalGradient(listOf(Color(0xB3322027), Color(0xC4101014)))
 private val shape = RoundedCornerShape(16.dp)
+private val selectedTabTint = Brush.verticalGradient(listOf(Color(0x699B7137), Color(0x363B291B)))
+private val inactiveTabTint = Brush.verticalGradient(listOf(Color(0x301F191B), Color(0x48101014)))
 private const val MAX_CORTEX_SESSIONS = 4
 internal data class CortexTab(val id: Int, val terminal: TerminalSession)
 
@@ -345,25 +358,20 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 vm.tabs.forEach { tab ->
-                    val selected = tab.id == vm.selectedId
-                    AksaraGlassSurface(radius=12.dp,blur=8.dp,brush=glassTint,border=if(selected) gold.copy(alpha=.8f) else glassEdge) {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Row(Modifier.clickable { vm.selectTab(tab.id) }.padding(start=9.dp,end=5.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                                AksaraIcon("terminal",Modifier.size(13.dp),if(selected) gold else muted)
-                                Text("Session "+tab.id.toString().padStart(2,'0'),color=if(selected) gold else pale,fontSize=10.sp)
-                            }
-                            Box(Modifier.size(32.dp).clickable { dialog="Close:${tab.id}" },contentAlignment=Alignment.Center) {
-                                AksaraIcon("close",Modifier.size(12.dp),muted)
-                            }
-                        }
+                    key(tab.id) {
+                        CortexSessionChip(
+                            id=tab.id, selected=tab.id==vm.selectedId,
+                            onSelect={vm.selectTab(tab.id)},
+                            onClose={dialog="Close:${tab.id}"}
+                        )
                     }
                 }
             }
-            CortexAction("+",null,Modifier.size(38.dp),enabled=!vm.busy && vm.tabs.size<MAX_CORTEX_SESSIONS) { vm.newTab() }
-            CortexAction("","settings",Modifier.size(38.dp)) { dialog="Runtime" }
+            CortexAction("+",null,Modifier.size(44.dp),enabled=!vm.busy && vm.tabs.size<MAX_CORTEX_SESSIONS) { vm.newTab() }
+            CortexAction("","settings",Modifier.size(44.dp)) { dialog="Runtime" }
         }
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=20.dp,blur=28.dp,brush=terminalTint,border=glassEdge) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
@@ -390,15 +398,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text("Terminal berkongsi sandbox Aksara. Jalankan hanya arahan dan pakej yang kau percayai.",color=Color(0xFFD6AAA8),fontSize=12.sp)
                 }
             }
-            if (vm.session != null) {
-                HorizontalDivider(color=glassEdge.copy(alpha=.4f))
-                Row(Modifier.padding(top=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    AksaraIcon("activity",Modifier.size(13.dp),stateColor)
-                    Text(vm.detail,color=muted,fontSize=10.sp,maxLines=2,modifier=Modifier.weight(1f))
-                }
-            }
         }
         }
+        CortexRuntimeStrip(status=vm.status,activeCount=vm.activeCount,detail=vm.detail,
+            animate=dialog.isEmpty() && browserRequest==null)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Storage" to "file-text","GitHub" to "code","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
@@ -478,7 +481,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 else -> if(dialog.startsWith("Close:")) {
                     val id = dialog.substringAfter(':').toIntOrNull()
                     Text("Tamatkan sesi ini? Proses yang berjalan dalam sesi mungkin berhenti.",color=pale,fontSize=13.sp)
-                    CortexModalAction("Close session","close") { dialog="";id?.let(vm::closeTab) }
+                    CortexModalAction("Tamatkan sesi","close") { dialog="";id?.let(vm::closeTab) }
                 }
             }
     }
@@ -551,6 +554,92 @@ private fun CortexStorageBrowser(
 }
 
 @Composable
+private fun CortexSessionChip(id:Int,selected:Boolean,onSelect:()->Unit,onClose:()->Unit) {
+    val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
+    val foreground=if(selected) pale else muted
+    AksaraGlassSurface(Modifier.height(44.dp),radius=16.dp,blur=8.dp,
+        brush=if(selected) selectedTabTint else inactiveTabTint,border=outline) {
+        Row(Modifier.height(44.dp).padding(start=3.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.height(44.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect)
+                .padding(start=9.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                AksaraIcon("terminal",Modifier.size(15.dp),if(selected) gold else muted)
+                Text("Session "+id.toString().padStart(2,'0'),color=foreground,fontSize=11.sp,
+                    fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                    maxLines=1)
+            }
+            Box(Modifier.size(40.dp,44.dp).semantics { contentDescription="Close session "+id }
+                .clickable(onClick=onClose),contentAlignment=Alignment.Center) {
+                AksaraIcon("close",Modifier.size(14.dp),if(selected) gold else muted)
+            }
+        }
+        if(selected) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.60f).height(2.dp)) {
+            drawLine(Brush.horizontalGradient(listOf(Color.Transparent,gold,Color.Transparent)),
+                start=Offset(0f,size.height/2),end=Offset(size.width,size.height/2),strokeWidth=2.dp.toPx(),cap=StrokeCap.Round)
+        }
+    }
+}
+
+/** Decorative heartbeat: session presence only, never a synthetic CPU measurement. */
+@Composable
+private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,animate:Boolean) {
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val live=activeCount>0 && status=="Ready"
+    val moving=live || status=="Checking" || status=="Installing"
+    val phase=remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(lifecycle,moving,animate) {
+        if(moving && animate) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while(true) {
+                phase.floatValue=(phase.floatValue+.14f)%(2f*Math.PI.toFloat())
+                delay(33)
+            }
+        }
+    }
+    val transfer=detail.startsWith("Export") || detail.startsWith("Import")
+    val label=when {
+        transfer -> detail
+        live -> "Cortex Runtime · Live"
+        status=="Checking" -> "Cortex Runtime · Checking"
+        status=="Installing" -> "Cortex Runtime · Installing"
+        status=="Error" -> "Cortex Runtime · Error"
+        status=="Setup" -> "Cortex Runtime · Setup"
+        activeCount>0 -> "Cortex Runtime · $activeCount aktif"
+        else -> "Cortex Runtime · Standby"
+    }
+    val accent=when { status=="Error" -> Color(0xFFE07A88); moving || activeCount>0 -> gold; else -> muted }
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp),radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
+        Row(Modifier.fillMaxSize().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            Canvas(Modifier.size(23.dp,16.dp)) {
+                val p=phase.floatValue
+                for(i in 0..4) {
+                    val level=if(moving) .32f+.55f*(.5f+.5f*sin(p+i*.9f)) else .25f
+                    val x=size.width*(i+1)/6f
+                    val half=size.height*level/2
+                    drawLine(accent.copy(alpha=if(moving) .92f else .5f),Offset(x,size.height/2-half),
+                        Offset(x,size.height/2+half),strokeWidth=2.dp.toPx(),cap=StrokeCap.Round)
+                }
+            }
+            Text(label,color=if(status=="Error") accent else pale,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
+                modifier=Modifier.weight(if(transfer) 2f else 1.35f))
+            Canvas(Modifier.weight(1f).height(18.dp)) {
+                val p=phase.floatValue
+                val line=Path()
+                val mid=size.height/2
+                for(i in 0..48) {
+                    val fraction=i/48f
+                    val envelope=sin(fraction*Math.PI.toFloat())
+                    val y=mid+if(moving) sin(fraction*12f-p)*mid*.58f*envelope else 0f
+                    val x=size.width*fraction
+                    if(i==0) line.moveTo(x,y) else line.lineTo(x,y)
+                }
+                drawPath(line,accent.copy(alpha=.12f),style=Stroke(width=5.dp.toPx(),cap=StrokeCap.Round))
+                drawPath(line,Brush.horizontalGradient(listOf(accent.copy(alpha=.1f),accent,accent.copy(alpha=.2f))),
+                    style=Stroke(width=1.3.dp.toPx(),cap=StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
 private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier, enabled:Boolean=true, highlight:Boolean=false, onClick:()->Unit) {
     AksaraGlassSurface(modifier.clickable(enabled=enabled,onClick=onClick),radius=14.dp,blur=9.dp,brush=glassTint,
         border=if(highlight) gold.copy(alpha=.8f) else glassEdge) {
@@ -569,11 +658,10 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
                     Text(title,color=gold,fontSize=18.sp,modifier=Modifier.weight(1f).padding(start=8.dp))
-                    Box(Modifier.size(40.dp).clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
+                    Box(Modifier.size(44.dp).semantics { contentDescription="Close dialog" }.clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
                 }
                 HorizontalDivider(color=glassEdge)
                 Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
-                CortexModalAction("Close","close",onClose)
             }
         }
     }
