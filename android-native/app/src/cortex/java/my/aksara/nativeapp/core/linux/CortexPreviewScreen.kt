@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -79,8 +80,12 @@ private val modalTint = Brush.verticalGradient(listOf(Color(0xB3322027), Color(0
 private val shape = RoundedCornerShape(16.dp)
 private val selectedTabTint = Brush.verticalGradient(listOf(Color(0x699B7137), Color(0x363B291B)))
 private val inactiveTabTint = Brush.verticalGradient(listOf(Color(0x301F191B), Color(0x48101014)))
-private const val MAX_CORTEX_SESSIONS = 4
-internal data class CortexTab(val id: Int, val terminal: TerminalSession)
+private const val MAX_CORTEX_SESSIONS = 3
+internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
+    MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
+    OPENCODE("OpenCode","code","Agentic coding · Debugging · Project development"),
+    HERMES("Hermes Agent","brain","Autonomous tasks · Tools · Workflow")
+}
 
 private object CortexSessionOwner {
     private val store = ViewModelStore()
@@ -95,15 +100,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     var detail by mutableStateOf("Menyemak Cortex ARM64…")
         private set
-    private val sessionTabs = mutableStateListOf<CortexTab>()
-    internal val tabs: List<CortexTab> get() = sessionTabs
-    var selectedId by mutableIntStateOf(-1)
+    // Fixed identities; only Main owns a PTY until the V8 agent runtime is integrated.
+    private val sessions = mutableStateMapOf<CortexSlot,TerminalSession>()
+    internal var selectedSlot by mutableStateOf(CortexSlot.MAIN)
         private set
-    val session: TerminalSession? get() = sessionTabs.firstOrNull { it.id == selectedId }?.terminal
+    val session: TerminalSession? get() = sessions[selectedSlot]
     var activeCount by mutableIntStateOf(0)
         private set
-    private var nextId = 1
-    private var developerOverlayReady = false
+    internal fun slotStatus(slot:CortexSlot):String = when {
+        sessions[slot]?.isRunning==true -> "Active"
+        slot!=CortexSlot.MAIN -> "Not Installed"
+        status=="Ready" -> "Standby"
+        else -> status
+    }
     private var runtimeJob: Job? = null
     var busy by mutableStateOf(false)
         private set
@@ -115,7 +124,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private fun publishSessions() {
-        activeCount = sessionTabs.count { it.terminal.isRunning }
+        activeCount = sessions.values.count { it.isRunning }
         AksaraRuntimeService.updateTerminalCount(activeCount)
     }
 
@@ -123,56 +132,26 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         runtimeJob?.cancel()
         runtimeJob = null
         busy = false
-        val closing = sessionTabs.toList()
-        sessionTabs.clear()
-        selectedId = -1
-        closing.forEach { it.terminal.finishIfRunning() }
+        val closing = sessions.values.toList()
+        sessions.clear()
+        closing.forEach { it.finishIfRunning() }
         terminal = null
         status = "Stopped"
-        detail = "Runtime dihentikan. Tekan Enter untuk buka sesi baharu."
+        detail = "Runtime dihentikan. Tekan Enter di Main Session untuk memulakan semula."
         publishSessions()
     }
 
-    fun selectTab(id: Int) {
-        val tab = sessionTabs.firstOrNull { it.id == id } ?: return
-        selectedId = id
-        status = if(tab.terminal.isRunning) "Ready" else "Stopped"
-        terminal?.let { if(it.currentSession !== tab.terminal) it.attachSession(tab.terminal) }
-        publishSessions()
-    }
-
-    fun closeTab(id: Int) {
-        val index = sessionTabs.indexOfFirst { it.id == id }
-        if(index < 0) return
-        val closing = sessionTabs.removeAt(index)
-        if(selectedId == id) {
-            val replacement = sessionTabs.getOrNull(index.coerceAtMost(sessionTabs.lastIndex))
-            if(replacement != null) selectTab(replacement.id)
-            else {
-                selectedId = -1
-                terminal = null
-                status = "Stopped"
-                detail = "Tiada sesi terminal. Tekan Enter untuk buka sesi baharu."
-            }
+    internal fun selectSlot(slot:CortexSlot) {
+        selectedSlot = slot
+        sessions[slot]?.let { next ->
+            terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         }
-        closing.terminal.finishIfRunning()
         publishSessions()
-    }
-
-    fun newTab() {
-        if(busy || sessionTabs.size >= MAX_CORTEX_SESSIONS) return
-        if(sessionTabs.isEmpty()) { checkRuntime(); return }
-        runCatching { startSession(developerOverlayReady) }.onFailure {
-            detail = "Sesi baharu gagal: " + it.message.orEmpty().take(180)
-        }
     }
 
     fun checkRuntime() {
-        if (busy || sessionTabs.any { it.terminal.isRunning }) return
-        if (sessionTabs.size >= MAX_CORTEX_SESSIONS) {
-            val ended = sessionTabs.firstOrNull { !it.terminal.isRunning }
-            if (ended != null) closeTab(ended.id)
-        }
+        if (busy || sessions[CortexSlot.MAIN]?.isRunning==true) return
+        sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
         busy = true
         status = "Checking"
         runtimeJob = viewModelScope.launch {
@@ -195,11 +174,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     fun submit(text: String) {
-        if (busy) return
+        if (busy || selectedSlot!=CortexSlot.MAIN) return
         if (session?.isRunning == true) {
             AksaraRuntimeService.start(getApplication<Application>())
             session?.write(text + "\r")
-        } else if (text.trim().equals("setuju", true)) {
+        } else if (status=="Setup" && text.trim().equals("setuju", true)) {
             busy = true
             status = "Installing"
             detail = "Memasang Ubuntu…"
@@ -215,25 +194,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
                 finally { busy = false }
             }
-        } else if(sessionTabs.any { it.terminal.isRunning }) {
-            val ended = sessionTabs.firstOrNull { it.id == selectedId && !it.terminal.isRunning }
-            if (ended != null) closeTab(ended.id)
-            if(sessionTabs.size < MAX_CORTEX_SESSIONS) newTab()
-            else detail = "Tutup sesi yang tamat sebelum membuka sesi baharu."
         } else checkRuntime()
     }
 
     private fun startSession(developerReady: Boolean) {
         val app = getApplication<Application>()
         AksaraRuntimeService.start(app)
-        if (sessionTabs.size >= MAX_CORTEX_SESSIONS) return
-        developerOverlayReady = developerReady
+        if (sessions[CortexSlot.MAIN]?.isRunning==true) return
+        sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
             CortexPreviewRuntime.home(app).absolutePath,
             CortexPreviewRuntime.argv(app, "-l", "-i"), CortexPreviewRuntime.env(app), 3000, this)
-        val tab = CortexTab(nextId++, next)
-        sessionTabs.add(tab)
-        selectTab(tab.id)
+        sessions[CortexSlot.MAIN] = next
+        if(selectedSlot==CortexSlot.MAIN) terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         status = "Ready"
         publishSessions()
         detail = if (developerReady) "Ubuntu & glibc development overlay lulus. Packages tersedia untuk setup." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
@@ -261,10 +234,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun onTextChanged(changedSession: TerminalSession) { if (session === changedSession) terminal?.onScreenUpdated() }
     override fun onTitleChanged(changedSession: TerminalSession) { terminal?.invalidate() }
     override fun onSessionFinished(finishedSession: TerminalSession) {
-        if (session === finishedSession) {
+        if (sessions[CortexSlot.MAIN] === finishedSession) {
             status = "Stopped"
             detail = "Sesi tamat (exit " + runCatching { finishedSession.exitStatus }.getOrDefault(-1) + "). Tekan Enter untuk memulakan semula."
-            terminal?.onScreenUpdated()
+            if(session===finishedSession) terminal?.onScreenUpdated()
         }
         publishSessions()
     }
@@ -294,7 +267,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun readShiftKey() = false
     override fun readFnKey() = false
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false
-    override fun onEmulatorSet() { terminal?.onScreenUpdated() }
+    override fun onEmulatorSet() { terminal?.onScreenUpdated(); publishSessions() }
     override fun logError(tag: String, message: String) { android.util.Log.e(tag,message) }
     override fun logWarn(tag: String, message: String) { android.util.Log.w(tag,message) }
     override fun logInfo(tag: String, message: String) { android.util.Log.i(tag,message) }
@@ -308,7 +281,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
-    var input by remember(vm.selectedId) { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf("") }
+    val selectedSlot=vm.selectedSlot
+    val mainSelected=selectedSlot==CortexSlot.MAIN
     var dialog by remember { mutableStateOf("") }
     var exportPath by rememberSaveable { mutableStateOf("") }
     var storageFolder by rememberSaveable { mutableStateOf("") }
@@ -327,7 +302,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     LaunchedEffect(dialog,browserRequest) { onDialogVisibilityChange(dialog.isNotEmpty() || browserRequest!=null) }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     BackHandler { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) dialog="" else onBack() }
-    fun command(value: String) { input = value; dialog="" }
+    fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); input = value; dialog="" }
     val backdrop = remember { HazeState() }
     val scene = remember { HazeState() }
     val margins = aksaraDeviceMargins()
@@ -358,30 +333,26 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                vm.tabs.forEach { tab ->
-                    key(tab.id) {
-                        CortexSessionChip(
-                            id=tab.id, selected=tab.id==vm.selectedId,
-                            onSelect={vm.selectTab(tab.id)},
-                            onClose={dialog="Close:${tab.id}"}
-                        )
-                    }
+        Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            CortexSlot.entries.forEach { slot ->
+                key(slot) {
+                    CortexSessionChip(slot=slot,selected=slot==selectedSlot,
+                        status=vm.slotStatus(slot),modifier=Modifier.weight(1f),
+                        onSelect={vm.selectSlot(slot)})
                 }
             }
-            CortexAction("+",null,Modifier.size(44.dp),enabled=!vm.busy && vm.tabs.size<MAX_CORTEX_SESSIONS) { vm.newTab() }
-            CortexAction("","settings",Modifier.size(44.dp)) { dialog="Runtime" }
         }
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=20.dp,blur=28.dp,brush=terminalTint,border=glassEdge) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                AksaraIcon("terminal",Modifier.size(16.dp),gold)
-                Text("CORTEX TERMINAL",color=gold,fontSize=11.sp,modifier=Modifier.weight(1f))
-                Text("Ctrl+C",color=gold,fontSize=11.sp,modifier=Modifier.clip(shape).clickable { vm.interrupt() }.padding(8.dp))
+                AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
+                Text(selectedSlot.label.uppercase(java.util.Locale.ROOT),color=gold,fontSize=11.sp,modifier=Modifier.weight(1f))
+                if(mainSelected) Text("Ctrl+C",color=gold,fontSize=11.sp,modifier=Modifier.clip(shape).clickable { vm.interrupt() }.padding(8.dp))
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
-            if (vm.session != null) {
+            if (!mainSelected) {
+                CortexAgentSlotPreview(selectedSlot,Modifier.weight(1f).fillMaxWidth())
+            } else if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
@@ -400,7 +371,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
         }
-        CortexRuntimeStrip(status=vm.status,activeCount=vm.activeCount,detail=vm.detail,
+        CortexRuntimeStrip(status=if(mainSelected) vm.status else vm.slotStatus(selectedSlot),
+            activeCount=if(vm.session?.isRunning==true) 1 else 0,
+            detail=if(mainSelected) vm.detail else "",slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
             animate=dialog.isEmpty() && browserRequest==null)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Storage" to "file-text","GitHub" to "code","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
@@ -408,19 +381,20 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            CortexAction("Paste","attach",Modifier.size(54.dp,48.dp)) { input=vm.clipboard() }
+            CortexAction("Paste","attach",Modifier.size(54.dp,48.dp),enabled=mainSelected && !vm.busy) { input=vm.clipboard() }
             AksaraGlassSurface(Modifier.weight(1f).height(48.dp),radius=22.dp,blur=10.dp,brush=glassTint,border=glassEdge) {
-                BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxSize(),
+                BasicTextField(value=if(mainSelected) input else "",onValueChange={if(mainSelected) input=it},modifier=Modifier.fillMaxSize(),
+                    enabled=mainSelected && !vm.busy,
                     singleLine=true, textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=FontFamily.Monospace),
                     cursorBrush=SolidColor(gold),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                     keyboardActions=KeyboardActions(onSend={if(!vm.busy){val value=input;input="";vm.submit(value)}}),
                     decorationBox={inner -> Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
-                        if(input.isEmpty()) Text("Type a command…",fontSize=11.sp,color=muted)
+                        if(!mainSelected || input.isEmpty()) Text(if(mainSelected) "Type a command…" else "Agent belum tersedia",fontSize=11.sp,color=muted)
                         inner()
                     }})
             }
-            CortexAction("Enter","send",Modifier.size(58.dp,48.dp),enabled=!vm.busy,highlight=true) { val value=input;input="";vm.submit(value) }
+            CortexAction("Enter","send",Modifier.size(58.dp,48.dp),enabled=mainSelected && !vm.busy,highlight=true) { val value=input;input="";vm.submit(value) }
         }
     }
     }
@@ -432,15 +406,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
     }
     if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
-        title=if(dialog.startsWith("Close:")) "Close session" else dialog,
+        title=dialog,
         onClose={dialog=""}
     ) {
             when(dialog) {
-                "Runtime" -> CortexMonitor(vm.activeCount,vm.tabs.size)
+                "Runtime" -> CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS)
                 "Doctor" -> {
                     Text(vm.detail,color=pale,fontSize=12.sp)
                     CortexModalAction("Run execution diagnostics","activity") { command(CortexPreviewRuntime.doctorCommand) }
-                    CortexModalAction("Recheck runtime","terminal") { dialog="";vm.checkRuntime() }
+                    CortexModalAction("Recheck runtime","terminal") { dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime() }
                 }
                 "Storage" -> {
                     Text(if(android.os.Environment.isExternalStorageManager()) "Shared storage: Granted · /storage/emulated/0" else "Shared storage: Belum diberikan. Import/export picker masih tersedia.",color=pale,fontSize=12.sp)
@@ -478,11 +452,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     CortexModalAction("Remove unused Go (review APT plan)","terminal") { command("sudo apt-get remove golang-go golang-1.26-go golang-1.26-src") }
                     CortexModalAction("List installed packages","terminal") { command("apt list --installed") }
                 }
-                else -> if(dialog.startsWith("Close:")) {
-                    val id = dialog.substringAfter(':').toIntOrNull()
-                    Text("Tamatkan sesi ini? Proses yang berjalan dalam sesi mungkin berhenti.",color=pale,fontSize=13.sp)
-                    CortexModalAction("Tamatkan sesi","close") { dialog="";id?.let(vm::closeTab) }
-                }
+                else -> Unit
             }
     }
     }
@@ -554,22 +524,21 @@ private fun CortexStorageBrowser(
 }
 
 @Composable
-private fun CortexSessionChip(id:Int,selected:Boolean,onSelect:()->Unit,onClose:()->Unit) {
+private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=if(selected) pale else muted
-    AksaraGlassSurface(Modifier.height(44.dp),radius=16.dp,blur=8.dp,
-        brush=if(selected) selectedTabTint else inactiveTabTint,border=outline) {
-        Row(Modifier.height(44.dp).padding(start=3.dp),verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.height(44.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect)
-                .padding(start=9.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                AksaraIcon("terminal",Modifier.size(15.dp),if(selected) gold else muted)
-                Text("Session "+id.toString().padStart(2,'0'),color=foreground,fontSize=11.sp,
-                    fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-                    maxLines=1)
-            }
-            Box(Modifier.size(40.dp,44.dp).semantics { contentDescription="Close session "+id }
-                .clickable(onClick=onClose),contentAlignment=Alignment.Center) {
-                AksaraIcon("close",Modifier.size(14.dp),if(selected) gold else muted)
+    val statusColor=when(status) { "Active" -> green; "Error" -> Color(0xFFE07A88); "Checking","Installing","Setup" -> gold; else -> muted }
+    AksaraGlassSurface(modifier.height(65.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
+        radius=16.dp,blur=8.dp,brush=if(selected) selectedTabTint else inactiveTabTint,border=outline) {
+        Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
+            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+            AksaraIcon(slot.icon,Modifier.size(18.dp),if(selected) gold else muted)
+            Text(slot.label,color=foreground,fontSize=10.sp,
+                fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                maxLines=1,overflow=TextOverflow.Ellipsis)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(5.dp).background(statusColor,RoundedCornerShape(50)))
+                Text(status,color=statusColor,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
         if(selected) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.60f).height(2.dp)) {
@@ -579,9 +548,23 @@ private fun CortexSessionChip(id:Int,selected:Boolean,onSelect:()->Unit,onClose:
     }
 }
 
+@Composable
+private fun CortexAgentSlotPreview(slot:CortexSlot,modifier:Modifier=Modifier) {
+    Box(modifier,contentAlignment=Alignment.Center) {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            AksaraIcon(slot.icon,Modifier.size(42.dp),gold)
+            Text(slot.label,color=gold,fontSize=18.sp)
+            Text("Not Installed",color=muted,fontSize=12.sp)
+            Text(slot.purpose,color=pale,fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Text("Slot khusus Agentic AI V8. Runtime belum diintegrasikan; pemasangan manual tidak disemak.",
+                color=muted,fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
+
 /** Decorative heartbeat: session presence only, never a synthetic CPU measurement. */
 @Composable
-private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,animate:Boolean) {
+private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean) {
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val live=activeCount>0 && status=="Ready"
     val moving=live || status=="Checking" || status=="Installing"
@@ -597,13 +580,14 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,anima
     val transfer=detail.startsWith("Export") || detail.startsWith("Import")
     val label=when {
         transfer -> detail
-        live -> "Cortex Runtime · Live"
-        status=="Checking" -> "Cortex Runtime · Checking"
-        status=="Installing" -> "Cortex Runtime · Installing"
-        status=="Error" -> "Cortex Runtime · Error"
-        status=="Setup" -> "Cortex Runtime · Setup"
-        activeCount>0 -> "Cortex Runtime · $activeCount aktif"
-        else -> "Cortex Runtime · Standby"
+        live -> "$slotLabel · Live"
+        status=="Checking" -> "$slotLabel · Checking"
+        status=="Installing" -> "$slotLabel · Installing"
+        status=="Error" -> "$slotLabel · Error"
+        status=="Setup" -> "$slotLabel · Setup"
+        status=="Not Installed" -> "$slotLabel · Not Installed"
+        activeCount>0 -> "$slotLabel · $activeCount aktif"
+        else -> "$slotLabel · Standby"
     }
     val accent=when { status=="Error" -> Color(0xFFE07A88); moving || activeCount>0 -> gold; else -> muted }
     AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp),radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
@@ -720,7 +704,7 @@ private fun CortexMonitor(active:Int,total:Int) {
         Text("Storan tersedia: "+android.text.format.Formatter.formatFileSize(context,m.availableStorage),color=pale,fontSize=11.sp)
     }
     HorizontalDivider(color=glassEdge)
-    Text("Sesi aktif: $active / $total · Had $MAX_CORTEX_SESSIONS",color=gold,fontSize=12.sp)
+    Text("Sesi aktif: $active / $total · Slot tetap",color=gold,fontSize=12.sp)
 }
 
 @Composable
