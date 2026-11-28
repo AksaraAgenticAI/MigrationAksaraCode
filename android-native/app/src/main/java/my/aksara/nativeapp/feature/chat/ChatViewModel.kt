@@ -681,7 +681,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Explicit module facts are authoritative and do not depend on stale cloud identity.
                 val localAnswer=if(!publicOnly&&effective==null&&documentText.isBlank())withContext(Dispatchers.IO){
                     runCatching{
-                        (if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(question)?:NativeIdentity.answer(question) else null)?:AksaraIntelligenceV8.clockAnswer(question)?:run {
+                        (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEcosystemBridge.answer(getApplication<Application>(),question)?:my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(question)?:NativeIdentity.answer(question) else null)?:AksaraIntelligenceV8.clockAnswer(question)?:run {
                             val facts=getApplication<Application>().assets.open("aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
                             val priorAnswer=previous.lastOrNull()
                             val priorQuestion=previous.lastOrNull{it.role=="user"}?.text.orEmpty()

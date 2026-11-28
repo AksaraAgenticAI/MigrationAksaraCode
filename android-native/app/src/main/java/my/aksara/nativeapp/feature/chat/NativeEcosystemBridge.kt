@@ -37,9 +37,11 @@ internal object NativeEcosystemBridge {
         if(q.startsWith("diagnostik linux:")){
             val id=q.substringAfter(':').trim()
             val p=prepare(id)?:return "Pilihan diagnostik: kernel, disk, python, gcc, packages. Tiada arahan shell bebas diterima."
-            return "Cadangan diagnostik disediakan: `"+p.command+"`. Buka Aksara Kali Linux, salin cadangan dalam masa dua minit dan jalankan sendiri jika sesuai. Tiada arahan telah dilaksanakan."
+            return "Cadangan diagnostik disediakan: `"+p.command+"`. Buka Aksara Linux, salin cadangan dalam masa dua minit dan jalankan sendiri jika sesuai. Tiada arahan telah dilaksanakan."
         }
+        if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW && q.trimEnd('?','!','.') in setOf("apa itu cortex engine","apa itu cortex","cortex engine","apa itu aksara linux","apa itu native elf loader")) return LinuxMigrationContext.runtimeInstruction(context)
         if(q=="status linux"){
+            if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) return LinuxMigrationContext.runtimeInstruction(context)+" Semak Runtime dan Doctor untuk bacaan sebenar."
             val rows=LinuxMonitorSnapshot.sessions.value
             return "Sesi PTY dilaporkan: "+rows.size+"; berjalan: "+rows.count{it.running&&!it.ended}+". Ini snapshot aplikasi, bukan output arahan Linux."
         }
