@@ -39,31 +39,41 @@ class MainActivity : ComponentActivity() {
     private var currentPermissionGroup:List<String> = emptyList()
     private val permissionAttempted=linkedSetOf<String>()
     private val permissionStep=Runnable{advancePermissions()}
-    private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ result ->
+    private var permissionRecovery:android.app.AlertDialog?=null
+    private var permissionRecoveryShown=false
+    private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ _ ->
         permissionRequestInFlight=false
-        val requested=currentPermissionGroup.ifEmpty{result.keys.toList()}
         currentPermissionGroup=emptyList()
         refreshEntryPermissions()
-        val denied=AksaraEntryPermissions.deniedGroup(android.os.Build.VERSION.SDK_INT,requested){checkSelfPermission(it)==android.content.pm.PackageManager.PERMISSION_GRANTED}
-        if(denied || (requested.isEmpty()&&AksaraEntryPermissions.missing(this).isNotEmpty())){
-            closeForMissingPermissions()
-        }else schedulePermissionStep()
+        // Denied or empty results must never terminate Main Chat.
+        schedulePermissionStep()
     }
-    private fun closeForMissingPermissions(){
-        if(isFinishing||isDestroyed)return
-        window.decorView.removeCallbacks(permissionStep)
-        chatReady=false
-        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false
-        android.widget.Toast.makeText(this,"Permission wajib belum diberikan. Buka Aksara semula; jika dialog tidak muncul, benarkan melalui Tetapan Android.",android.widget.Toast.LENGTH_LONG).show()
-        finishAndRemoveTask()
+    private fun showPermissionRecovery(){
+        if(isFinishing||isDestroyed||vaultLocked.value||!hasWindowFocus()||permissionRecoveryShown)return
+        val missing=AksaraEntryPermissions.missingLabels(this)
+        if(missing.isEmpty())return
+        permissionRecoveryShown=true
+        permissionRecovery=android.app.AlertDialog.Builder(this)
+            .setTitle("Permission Aksara")
+            .setMessage("Permission berikut belum diberikan:\n\n"+missing.joinToString("\n")+"\n\nMain Chat masih boleh digunakan. Fungsi yang memerlukan permission kekal terhad.")
+            .setPositiveButton("Tetapan Android"){_,_->
+                runCatching{startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+packageName)))}
+            }
+            .setNeutralButton("Cuba lagi"){_,_->
+                permissionAttempted.clear()
+                permissionRecoveryShown=false
+                window.decorView.post{schedulePermissionStep()}
+            }
+            .setNegativeButton("Teruskan"){_,_->}
+            .create().also{dialog->dialog.setOnDismissListener{permissionRecovery=null};dialog.show()}
     }
     private fun refreshEntryPermissions(){
         val granted=AksaraEntryPermissions.missing(this).isEmpty()
-        if(granted)permissionAttempted.clear()
+        if(granted){permissionAttempted.clear();permissionRecoveryShown=false;permissionRecovery?.dismiss()}
         my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=granted&&!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     }
     private fun schedulePermissionStep(){
-        if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight)return
+        if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||permissionRecovery!=null)return
         window.decorView.removeCallbacks(permissionStep)
         window.decorView.postDelayed(permissionStep,350L)
     }
@@ -72,7 +82,7 @@ class MainActivity : ComponentActivity() {
             !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)||!hasWindowFocus())return
         if(AksaraEntryPermissions.missing(this).isEmpty()){refreshEntryPermissions();return}
         val next=AksaraEntryPermissions.nextGroup(this,permissionAttempted)
-        if(next.isEmpty()){closeForMissingPermissions();return}
+        if(next.isEmpty()){showPermissionRecovery();return}
         permissionAttempted.addAll(next)
         currentPermissionGroup=next
         permissionRequestInFlight=true
@@ -81,7 +91,7 @@ class MainActivity : ComponentActivity() {
             permissionRequestInFlight=false
             currentPermissionGroup=emptyList()
             android.util.Log.w("AksaraPermissions","Permission request could not start",e)
-            closeForMissingPermissions()
+            schedulePermissionStep()
         }
     }
     private val vaultLocked=MutableStateFlow(false)
@@ -107,6 +117,7 @@ class MainActivity : ComponentActivity() {
     }
     internal fun lockVault(){if(vaultEnabled.value){
         chatReady=false
+        permissionRecovery?.dismiss()
         window.decorView.removeCallbacks(permissionStep)
         my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;vaultLocked.value=true;vaultStatus.value=""
     }}
@@ -219,7 +230,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    override fun onDestroy(){window.decorView.removeCallbacks(permissionStep);authentication?.cancel();authentication=null;super.onDestroy()}
+    override fun onDestroy(){permissionRecovery?.dismiss();window.decorView.removeCallbacks(permissionStep);authentication?.cancel();authentication=null;super.onDestroy()}
 
     override fun onStart() {
         super.onStart()
