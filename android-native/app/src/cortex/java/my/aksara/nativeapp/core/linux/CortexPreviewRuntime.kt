@@ -134,8 +134,9 @@ internal object CortexPreviewRuntime {
             !request.canonicalPath.startsWith(root.path + "/") || request.length()>4096L) return null
         val value = runCatching { Files.newInputStream(request.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use { it.readNBytes(4096).toString(Charsets.UTF_8).trim() } }.getOrNull()
         request.delete()
-        val uri = value?.let { Uri.parse(it) } ?: return null
-        return value.takeIf { uri.scheme in setOf("https","http") && !uri.host.isNullOrBlank() && uri.userInfo==null && value.none { it.isISOControl() } }
+        val url = value ?: return null
+        val uri = Uri.parse(url)
+        return url.takeIf { uri.scheme in setOf("https","http") && !uri.host.isNullOrBlank() && uri.userInfo==null && url.none { it.isISOControl() } }
     }
 
     /** SAF import: private home, sanitized name, bounded copy; no broad storage grant. */
