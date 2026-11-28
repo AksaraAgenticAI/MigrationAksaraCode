@@ -138,17 +138,72 @@ internal object CortexPreviewRuntime {
         } finally { temp.delete() }
     }
 
+    private const val maxExportBytes = 256L * 1024 * 1024
+    private const val maxDirectoryEntries = 500
+    data class StorageEntry(val name: String, val relative: String, val directory: Boolean, val bytes: Long)
+    data class StorageListing(val entries: List<StorageEntry>, val truncated: Boolean)
+
+    // Keep the browser and the export action on the same policy. Never follow symlinks
+    // or expose hidden application state / Git credentials through this convenience UI.
+    private fun storagePath(context: Context, relative: String): File {
+        check(installed(context)) { "Ubuntu belum dipasang." }
+        val base = home(context).canonicalFile
+        val clean = relative.removePrefix("/home/")
+        if (clean.isEmpty()) return base
+        val parts = clean.split('/')
+        check(parts.all { it.isNotBlank() && !it.startsWith(".") && it != ".." }) { "Path storan tidak dibenarkan." }
+        var current = base
+        for (part in parts) {
+            current = File(current, part)
+            check(!Files.isSymbolicLink(current.toPath())) { "Symbolic link tidak boleh diakses melalui Storage." }
+        }
+        val canonical = current.canonicalFile
+        check(canonical.path.startsWith(base.path + "/")) { "Fail di luar home Ubuntu." }
+        return canonical
+    }
+
+    suspend fun listStorage(context: Context, relative: String): StorageListing = withContext(Dispatchers.IO) {
+        val dir = storagePath(context, relative)
+        check(dir.isDirectory) { "Folder tidak ditemui." }
+        val entries = mutableListOf<StorageEntry>()
+        var truncated = false
+        Files.newDirectoryStream(dir.toPath()).use { stream ->
+            for (path in stream) {
+                val name = path.fileName.toString()
+                if (name.startsWith(".") || Files.isSymbolicLink(path)) continue
+                val directory = Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                if (!directory && !Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue
+                if (entries.size >= maxDirectoryEntries) { truncated = true; break }
+                val file = path.toFile()
+                val child = if (relative.isEmpty()) name else "$relative/$name"
+                entries.add(StorageEntry(name, child, directory, if (directory) 0L else file.length()))
+            }
+        }
+        StorageListing(entries.sortedWith(compareBy<StorageEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) }), truncated)
+    }
+
     fun exportSource(context: Context, relative: String): File {
-        val home = home(context).canonicalFile
-        val file = File(home, relative.removePrefix("/home/")).canonicalFile
-        check(file.path.startsWith(home.path + "/") && file.isFile && file.length() <= 256L * 1024 * 1024) { "Fail home tidak sah." }
-        val parts = file.relativeTo(home).invariantSeparatorsPath.split("/")
-        check(parts.none { it in setOf(".ssh", ".gnupg", ".git", ".config", ".netrc", ".git-credentials") }) { "Folder credential tidak boleh dieksport melalui bridge." }
+        val file = storagePath(context, relative)
+        check(file.isFile && file.length() <= maxExportBytes) { "Fail tidak sah atau melebihi had export 256 MiB." }
         return file
     }
 
     suspend fun exportFile(context: Context, relative: String, uri: Uri) = withContext(Dispatchers.IO) {
         val file = exportSource(context, relative)
-        context.contentResolver.openOutputStream(uri, "w")!!.use { output -> file.inputStream().use { it.copyTo(output) } }
+        // NOFOLLOW_LINKS also rejects a last-component symlink swapped in after listing.
+        Files.newInputStream(file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use { input ->
+            val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destinasi tidak boleh dibuka.")
+            output.use {
+                val buffer = ByteArray(65536)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    check(total <= maxExportBytes) { "Fail melebihi had export 256 MiB." }
+                    it.write(buffer, 0, n)
+                }
+            }
+        }
     }
 }

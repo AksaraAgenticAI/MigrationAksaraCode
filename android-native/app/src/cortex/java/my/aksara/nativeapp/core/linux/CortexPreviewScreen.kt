@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -193,7 +196,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val context = LocalContext.current
     var input by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf("") }
-    var exportPath by remember { mutableStateOf("") }
+    var exportPath by rememberSaveable { mutableStateOf("") }
+    var storageFolder by rememberSaveable { mutableStateOf("") }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importDocument) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportDocument(exportPath,it) } }
     LaunchedEffect(dialog) { onDialogVisibilityChange(dialog.isNotEmpty()) }
@@ -275,13 +279,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             when(dialog) {
                 "Storage" -> {
-                    Text("Import melalui Android File Picker → /home/aksara-imports. Export hanya fail home yang dipilih. Tiada akses storan menyeluruh.",color=pale)
-                    TextButton(onClick={dialog="";importer.launch(arrayOf("*/*"))}) {Text("Import file",color=gold)}
-                    OutlinedTextField(exportPath,{exportPath=it},label={Text("Path relatif home")},singleLine=true)
-                    TextButton(onClick={
-                        val name=runCatching{CortexPreviewRuntime.exportSource(context,exportPath).name}.getOrNull()
-                        if(name!=null){dialog="";exporter.launch(name)}
-                    }) { Text("Export file",color=gold) }
+                    CortexStorageBrowser(
+                        folder=storageFolder,
+                        onFolder={storageFolder=it},
+                        onImport={dialog="";importer.launch(arrayOf("*/*"))},
+                        onExport={entry->
+                            exportPath=entry.relative
+                            dialog=""
+                            exporter.launch(entry.name)
+                        }
+                    )
                 }
                 "GitHub" -> {
                     Text("Pasang gh melalui Packages dahulu. Login device flow; token kekal di dalam home Cortex. Jangan kongsi token dalam chat.",color=pale)
@@ -303,4 +310,67 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }},
         confirmButton={TextButton(onClick={dialog=""}){Text("Close",color=gold)}})
+}
+
+@Composable
+private fun CortexStorageBrowser(
+    folder: String,
+    onFolder: (String) -> Unit,
+    onImport: () -> Unit,
+    onExport: (CortexPreviewRuntime.StorageEntry) -> Unit
+) {
+    val context = LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    var listing by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageListing?>(null) }
+    var error by remember(folder) { mutableStateOf<String?>(null) }
+    var loading by remember(folder) { mutableStateOf(true) }
+    var selected by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageEntry?>(null) }
+    LaunchedEffect(folder, refresh) {
+        loading=true
+        error=null
+        selected=null
+        try {
+            listing=CortexPreviewRuntime.listStorage(context,folder)
+        } catch(e: CancellationException) { throw e }
+        catch(e: Exception) { listing=null; error=e.message.orEmpty().ifBlank { "Storage tidak tersedia." } }
+        finally { loading=false }
+    }
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Text(if(folder.isEmpty()) "/home" else "/home/$folder",color=gold,fontFamily=FontFamily.Monospace,fontSize=12.sp)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            TextButton(onClick=onImport) { Text("Import",color=gold) }
+            TextButton(onClick={refresh++},enabled=!loading) { Text("Refresh",color=gold) }
+            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=gold) }
+        }
+        when {
+            loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
+            error!=null -> Text(error.orEmpty(),color=pale,fontSize=13.sp)
+            listing?.entries.isNullOrEmpty() -> Text("Folder kosong. Fail daripada terminal akan muncul di sini.",color=pale,fontSize=13.sp)
+            else -> {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    items(listing?.entries.orEmpty(),key={it.relative}) { entry ->
+                        val active = selected?.relative == entry.relative
+                        Row(Modifier.fillMaxWidth().clip(shape)
+                            .background(if(active) Color(0x345E4240) else Color(0x181F2936))
+                            .border(1.dp,if(active) gold else red.copy(alpha=.32f),shape)
+                            .clickable { if(entry.directory) onFolder(entry.relative) else selected=entry }
+                            .padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.name,color=pale,fontSize=13.sp,maxLines=2)
+                                Text(if(entry.directory) "Folder" else android.text.format.Formatter.formatFileSize(context,entry.bytes),color=gold,fontSize=11.sp)
+                            }
+                            Text(if(entry.directory) "›" else if(active) "✓" else "·",color=gold)
+                        }
+                    }
+                }
+                if(listing?.truncated==true) Text("500 entri pertama. Buka subfolder untuk melihat fail lain.",color=gold,fontSize=11.sp)
+            }
+        }
+        val file = selected
+        if(file!=null && !loading) {
+            Text("Dipilih: " + file.name,color=pale,fontSize=12.sp,maxLines=2)
+            if(file.bytes > 256L*1024*1024) Text("Melebihi had export 256 MiB.",color=gold,fontSize=12.sp)
+            TextButton(onClick={onExport(file)},enabled=file.bytes<=256L*1024*1024) { Text("Export file",color=gold) }
+        }
+    }
 }
