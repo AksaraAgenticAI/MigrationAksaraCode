@@ -241,7 +241,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             pagerState.targetPage == 2 ||
             (pagerState.currentPage == 1 && pagerState.currentPageOffsetFraction > 0f)
         if (linuxEntering) {
-            AksaraLinuxScreen(onBack={ scope.launch { pagerState.animateScrollToPage(1) } },
+            if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+                my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ scope.launch { pagerState.animateScrollToPage(1) } }, onDialogVisibilityChange={ linuxDialogVisible=it })
+            } else AksaraLinuxScreen(onBack={ scope.launch { pagerState.animateScrollToPage(1) } },
                 onDialogVisibilityChange={ linuxDialogVisible=it })
         }
       } else {

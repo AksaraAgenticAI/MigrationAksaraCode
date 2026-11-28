@@ -1,0 +1,272 @@
+package my.aksara.nativeapp.core.linux
+
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
+import com.termux.view.TerminalViewClient
+import kotlinx.coroutines.*
+import java.io.File
+
+private val red = Color(0xFFCB303C)
+private val gold = Color(0xFFF0C27C)
+private val pale = Color(0xFFF7EDE4)
+private val panel = Color(0xFF1D1012)
+private val shape = RoundedCornerShape(15.dp)
+
+class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {
+    var status by mutableStateOf("Checking")
+        private set
+    var progress by mutableIntStateOf(0)
+        private set
+    var detail by mutableStateOf("Menyemak Cortex ARM64…")
+        private set
+    var session by mutableStateOf<TerminalSession?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    private var terminal: TerminalView? = null
+    private var ctrl = false
+    init { checkRuntime() }
+
+    fun checkRuntime() {
+        if (busy || session?.isRunning == true) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                val installed = withContext(Dispatchers.IO) {
+                    check(CortexPreviewRuntime.available(getApplication())) { "Cortex payload / ABI tidak tersedia." }
+                    CortexPreviewRuntime.installed(getApplication())
+                }
+                if (installed) {
+                    withContext(Dispatchers.IO) { CortexPreviewRuntime.verifyShell(getApplication()) }
+                    startSession()
+                } else {
+                    status = "Setup"
+                    detail = "Taip setuju untuk memasang Ubuntu 26.04 ARM64. Arkib base dibundel dalam APK."
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(220) }
+            finally { busy = false }
+        }
+    }
+
+    fun submit(text: String) {
+        if (busy) return
+        if (session?.isRunning == true) {
+            session?.write(text + "\r")
+        } else if (text.trim().equals("setuju", true)) {
+            busy = true
+            status = "Installing"
+            detail = "Memasang Ubuntu…"
+            viewModelScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        CortexPreviewRuntime.install(getApplication()) { percent ->
+                            viewModelScope.launch { progress = percent.coerceIn(0,100) }
+                        }
+                    }
+                    startSession()
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(220) }
+                finally { busy = false }
+            }
+        } else checkRuntime()
+    }
+
+    private fun startSession() {
+        val app = getApplication<Application>()
+        val shell = CortexPreviewRuntime.shell(app).absolutePath
+        session?.finishIfRunning()
+        val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
+            CortexPreviewRuntime.home(app).absolutePath,
+            arrayOf(shell, "-l", "-i"), CortexPreviewRuntime.env(app), 3000, this)
+        session = next
+        terminal?.attachSession(next)
+        status = "Ready"
+        detail = "Ubuntu probe lulus. Developer tools boleh dipasang melalui Packages."
+    }
+
+    fun attach(view: TerminalView) {
+        terminal = view
+        view.setTerminalViewClient(this)
+        session?.let { if (view.currentSession !== it) view.attachSession(it) }
+    }
+    fun detach(view: TerminalView) { if (terminal === view) terminal = null }
+    fun interrupt() { session?.takeIf { it.isRunning }?.write("\u0003") }
+    fun clipboard(): String = (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+        .primaryClip?.getItemAt(0)?.coerceToText(getApplication())?.toString().orEmpty().take(8192)
+    fun importDocument(uri: Uri) {
+        viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { "Import gagal: " + e.message.orEmpty().take(150) } }
+    }
+    fun exportDocument(relative: String, uri: Uri) {
+        viewModelScope.launch { detail = try { CortexPreviewRuntime.exportFile(getApplication(), relative, uri); "Export selesai." }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { "Export gagal: " + e.message.orEmpty().take(150) } }
+    }
+    override fun onCleared() { session?.finishIfRunning(); terminal = null; super.onCleared() }
+    override fun onTextChanged(changedSession: TerminalSession) { if (session === changedSession) terminal?.onScreenUpdated() }
+    override fun onTitleChanged(changedSession: TerminalSession) { terminal?.invalidate() }
+    override fun onSessionFinished(finishedSession: TerminalSession) {
+        if (session === finishedSession) {
+            status = "Stopped"
+            detail = "Sesi tamat (exit " + runCatching { finishedSession.exitStatus }.getOrDefault(-1) + "). Tekan Enter untuk memulakan semula."
+            terminal?.onScreenUpdated()
+        }
+    }
+    override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
+        (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+            .setPrimaryClip(ClipData.newPlainText("Aksara Cortex", text))
+    }
+    override fun onPasteTextFromClipboard(session: TerminalSession?) { session?.write(clipboard()) }
+    override fun onBell(session: TerminalSession) {}
+    override fun onColorsChanged(session: TerminalSession) { terminal?.invalidate() }
+    override fun onTerminalCursorStateChange(state: Boolean) {}
+    override fun getTerminalCursorStyle(): Int? = null
+    override fun onScale(scale: Float) = 1f
+    override fun onSingleTapUp(e: MotionEvent) {
+        terminal?.let { view -> view.requestFocus(); (getApplication<Application>().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, InputMethodManager.SHOW_IMPLICIT) }
+    }
+    override fun shouldBackButtonBeMappedToEscape() = false
+    override fun shouldEnforceCharBasedInput() = true
+    override fun shouldUseCtrlSpaceWorkaround() = false
+    override fun isTerminalViewSelected() = true
+    override fun copyModeChanged(copyMode: Boolean) {}
+    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession) = false
+    override fun onKeyUp(keyCode: Int, e: KeyEvent) = false
+    override fun onLongPress(event: MotionEvent) = false
+    override fun readControlKey() = ctrl
+    override fun readAltKey() = false
+    override fun readShiftKey() = false
+    override fun readFnKey() = false
+    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false
+    override fun onEmulatorSet() { terminal?.onScreenUpdated() }
+    override fun logError(tag: String, message: String) { android.util.Log.e(tag,message) }
+    override fun logWarn(tag: String, message: String) { android.util.Log.w(tag,message) }
+    override fun logInfo(tag: String, message: String) { android.util.Log.i(tag,message) }
+    override fun logDebug(tag: String, message: String) { android.util.Log.d(tag,message) }
+    override fun logVerbose(tag: String, message: String) { android.util.Log.v(tag,message) }
+    override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) { android.util.Log.e(tag,message,e) }
+    override fun logStackTrace(tag: String, e: Exception) { android.util.Log.e(tag,"Terminal",e) }
+}
+
+@Composable
+fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit) {
+    val vm: CortexPreviewViewModel = viewModel()
+    val context = LocalContext.current
+    var input by remember { mutableStateOf("") }
+    var dialog by remember { mutableStateOf("") }
+    var exportPath by remember { mutableStateOf("") }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importDocument) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportDocument(exportPath,it) } }
+    LaunchedEffect(dialog) { onDialogVisibilityChange(dialog.isNotEmpty()) }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
+    BackHandler { if (dialog.isNotEmpty()) dialog="" else onBack() }
+    fun command(value: String) { input = value; dialog="" }
+    Column(Modifier.fillMaxSize().background(Color(0xFF090809)).safeDrawingPadding().padding(12.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF401519),panel,Color(0xFF24100E))),shape).border(1.dp,red.copy(alpha=.7f),shape).padding(12.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("A",color=gold,fontSize=31.sp,modifier=Modifier.padding(end=12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Aksara Linux",color=pale,fontSize=22.sp)
+                    Text("Cortex Engine",color=gold,fontSize=13.sp)
+                }
+                Text(vm.status,color=if(vm.status=="Ready") Color(0xFF77D3A0) else gold,fontSize=12.sp)
+            }
+            Text("Ubuntu 26.04 ARM64 · Rootless · QA",color=gold,fontSize=11.sp)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().border(1.dp,red,shape).background(Color.Black,shape).padding(6.dp)) {
+            Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(9.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(">_  Aksara Linux Terminal",color=gold,fontSize=13.sp,modifier=Modifier.weight(1f))
+                Text("Ctrl+C",color=gold,fontSize=12.sp,modifier=Modifier.clickable { vm.interrupt() }.padding(4.dp))
+            }
+            if (vm.session != null) {
+                AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setTextSize(14)
+                    setTypeface(android.graphics.Typeface.MONOSPACE)
+                    isFocusable=true; isFocusableInTouchMode=true
+                    vm.attach(this)
+                } }, update={ vm.attach(it) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
+            } else {
+                Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("Cortex Engine · " + vm.status,color=gold,fontFamily=FontFamily.Monospace,fontSize=14.sp)
+                    Text(vm.detail,color=pale,fontSize=13.sp)
+                    if (vm.status=="Installing") LinearProgressIndicator(progress={vm.progress/100f},modifier=Modifier.fillMaxWidth(),color=red)
+                    Text("Terminal berkongsi sandbox Aksara. Jalankan hanya arahan dan pakej yang kau percayai.",color=Color(0xFFD6AAA8),fontSize=12.sp)
+                }
+            }
+            if (vm.session != null) Text(vm.detail,color=gold,fontSize=10.sp,maxLines=2)
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("Storage","GitHub","Packages","Doctor").forEach { item ->
+                Box(Modifier.weight(1f).background(panel,shape).border(1.dp,red.copy(alpha=.65f),shape).clickable {
+                    if(item=="Doctor" && vm.session?.isRunning==true) command(CortexPreviewRuntime.doctorCommand) else dialog=item
+                }.padding(vertical=11.dp),contentAlignment=Alignment.Center) { Text(item,color=gold,fontSize=11.sp) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Text("Paste",color=gold,fontSize=12.sp,modifier=Modifier.border(1.dp,red,shape).clickable { input=vm.clipboard() }.padding(10.dp))
+            OutlinedTextField(value=input,onValueChange={input=it},modifier=Modifier.weight(1f),singleLine=true,
+                placeholder={Text("Type a command…",fontSize=11.sp)},textStyle=LocalTextStyle.current.copy(fontSize=13.sp,color=pale),
+                colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=gold,unfocusedBorderColor=red,focusedTextColor=pale,unfocusedTextColor=pale,cursorColor=gold))
+            Text("Enter",color=Color.Black,fontSize=12.sp,modifier=Modifier.background(gold,shape).clickable { val value=input; input=""; vm.submit(value) }.padding(12.dp))
+        }
+    }
+    if(dialog.isNotEmpty()) AlertDialog(onDismissRequest={dialog=""},title={Text(dialog,color=gold)},containerColor=panel,
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            when(dialog) {
+                "Storage" -> {
+                    Text("Import melalui Android File Picker → /home/aksara-imports. Export hanya fail home yang dipilih. Tiada akses storan menyeluruh.",color=pale)
+                    TextButton(onClick={dialog="";importer.launch(arrayOf("*/*"))}) {Text("Import file",color=gold)}
+                    OutlinedTextField(exportPath,{exportPath=it},label={Text("Path relatif home")},singleLine=true)
+                    TextButton(onClick={
+                        val name=runCatching{CortexPreviewRuntime.exportSource(context,exportPath).name}.getOrNull()
+                        if(name!=null){dialog="";exporter.launch(name)}
+                    }) { Text("Export file",color=gold) }
+                }
+                "GitHub" -> {
+                    Text("Pasang gh melalui Packages dahulu. Login device flow; token kekal di dalam home Cortex. Jangan kongsi token dalam chat.",color=pale)
+                    TextButton(onClick={command("gh auth login --hostname github.com --web --git-protocol https")}) { Text("Login command",color=gold) }
+                    TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/login/device")))}) { Text("Open device login",color=gold) }
+                    TextButton(onClick={command("gh auth setup-git")}) { Text("Setup Git credentials",color=gold) }
+                }
+                "Packages" -> {
+                    Text("Developer toolkit dipasang dari Ubuntu APT melalui arahan yang kau sahkan. Perlu internet dan storan mencukupi.",color=pale)
+                    TextButton(onClick={command(CortexPreviewRuntime.packageCommand)}) { Text("Install developer toolkit",color=gold) }
+                    TextButton(onClick={command("apt list --installed")}) { Text("List installed packages",color=gold) }
+                }
+                else -> { Text(vm.detail,color=pale); TextButton(onClick={dialog="";vm.checkRuntime()}) {Text("Recheck runtime",color=gold)} }
+            }
+        }},
+        confirmButton={TextButton(onClick={dialog=""}){Text("Close",color=gold)}})
+}
