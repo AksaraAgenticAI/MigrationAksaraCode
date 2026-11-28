@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -329,7 +330,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         Box(Modifier.size(6.dp).background(stateColor,RoundedCornerShape(50)))
                         Text(vm.status,color=stateColor,fontSize=11.sp)
                     }
-                    Text("${vm.activeCount} sesi · QA",color=muted,fontSize=10.sp)
                 }
             }
         }
@@ -347,7 +347,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
                 Text(selectedSlot.label.uppercase(java.util.Locale.ROOT),color=gold,fontSize=11.sp,modifier=Modifier.weight(1f))
-                if(mainSelected) Text("Ctrl+C",color=gold,fontSize=11.sp,modifier=Modifier.clip(shape).clickable { vm.interrupt() }.padding(8.dp))
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
             if (!mainSelected) {
@@ -380,22 +379,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
             }
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            CortexAction("Paste","attach",Modifier.size(54.dp,48.dp),enabled=mainSelected && !vm.busy) { input=vm.clipboard() }
-            AksaraGlassSurface(Modifier.weight(1f).height(48.dp),radius=22.dp,blur=10.dp,brush=glassTint,border=glassEdge) {
-                BasicTextField(value=if(mainSelected) input else "",onValueChange={if(mainSelected) input=it},modifier=Modifier.fillMaxSize(),
-                    enabled=mainSelected && !vm.busy,
-                    singleLine=true, textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=FontFamily.Monospace),
-                    cursorBrush=SolidColor(gold),
-                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
-                    keyboardActions=KeyboardActions(onSend={if(!vm.busy){val value=input;input="";vm.submit(value)}}),
-                    decorationBox={inner -> Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
-                        if(!mainSelected || input.isEmpty()) Text(if(mainSelected) "Type a command…" else "Agent belum tersedia",fontSize=11.sp,color=muted)
-                        inner()
-                    }})
-            }
-            CortexAction("Enter","send",Modifier.size(58.dp,48.dp),enabled=mainSelected && !vm.busy,highlight=true) { val value=input;input="";vm.submit(value) }
-        }
+        CortexCommandBar(
+            value=if(mainSelected) input else "",
+            enabled=mainSelected && !vm.busy,
+            placeholder=if(mainSelected) "Type a command…" else "Agent belum tersedia",
+            onValueChange={if(mainSelected) input=it},
+            onPaste={input=vm.clipboard()},
+            onEnter={val value=input;input="";vm.submit(value)},
+            onInterrupt={vm.interrupt()},
+            canInterrupt=mainSelected && vm.session?.isRunning==true
+        )
     }
     }
     CompositionLocalProvider(LocalBackdrop provides scene) {
@@ -618,6 +611,56 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
                 drawPath(line,accent.copy(alpha=.12f),style=Stroke(width=5.dp.toPx(),cap=StrokeCap.Round))
                 drawPath(line,Brush.horizontalGradient(listOf(accent.copy(alpha=.1f),accent,accent.copy(alpha=.2f))),
                     style=Stroke(width=1.3.dp.toPx(),cap=StrokeCap.Round))
+            }
+        }
+    }
+}
+
+/** One glass command dock; Enter remains valid with an empty command (interactive shells).
+ * Long-press Enter sends the existing PTY interrupt without a permanent header button. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CortexCommandBar(
+    value:String,enabled:Boolean,placeholder:String,onValueChange:(String)->Unit,
+    onPaste:()->Unit,onEnter:()->Unit,onInterrupt:()->Unit,canInterrupt:Boolean
+) {
+    var focused by remember { mutableStateOf(false) }
+    val edge by animateColorAsState(if(focused && enabled) gold.copy(alpha=.88f) else glassEdge,
+        animationSpec=tween(140),label="Command focus")
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=12.dp,
+        brush=glassTint,border=edge) {
+        Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+                .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
+                contentAlignment=Alignment.Center) {
+                Icon(painterResource(R.drawable.aksara_cortex_paste),contentDescription=null,
+                    tint=if(enabled) gold else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
+            }
+            Box(Modifier.width(1.dp).height(21.dp).background(glassEdge.copy(alpha=.55f)))
+            BasicTextField(value=value,onValueChange=onValueChange,
+                modifier=Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused=it.isFocused },
+                enabled=enabled,singleLine=true,
+                textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=FontFamily.Monospace),
+                cursorBrush=SolidColor(gold),
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
+                keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),
+                decorationBox={inner ->
+                    Box(Modifier.fillMaxSize().padding(horizontal=11.dp),contentAlignment=Alignment.CenterStart) {
+                        if(value.isEmpty()) Text(placeholder,fontSize=11.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        inner()
+                    }
+                })
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+                .background(if(enabled) Brush.verticalGradient(listOf(Color(0x65B48A4F),Color(0x483F2B20)))
+                    else Brush.verticalGradient(listOf(Color(0x20101014),Color(0x20101014))))
+                .border(1.dp,if(enabled) gold.copy(alpha=.65f) else glassEdge.copy(alpha=.45f),RoundedCornerShape(22.dp))
+                .semantics { contentDescription=if(canInterrupt) "Enter; long press to interrupt session" else "Enter" }
+                .combinedClickable(enabled=enabled || canInterrupt,onClickLabel="Enter",
+                    onLongClickLabel=if(canInterrupt) "Interrupt session" else null,
+                    onLongClick=if(canInterrupt) onInterrupt else null,
+                    onClick={if(enabled) onEnter()}),contentAlignment=Alignment.Center) {
+                Icon(painterResource(R.drawable.aksara_cortex_enter),contentDescription=null,
+                    tint=if(enabled || canInterrupt) gold else muted.copy(alpha=.45f),modifier=Modifier.size(23.dp))
             }
         }
     }

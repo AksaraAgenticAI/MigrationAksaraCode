@@ -49,3 +49,16 @@ test('Fixed agent slots are reserved for V8 and do not launch fake shells',()=>{
  assert.doesNotMatch(s,/horizontalScroll\(/);
  assert.equal((s.match(/val next = TerminalSession\(/g)||[]).length,1);
 });
+
+test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
+ assert.match(s,/private fun CortexCommandBar\(/);
+ assert.match(s,/R.drawable.aksara_cortex_paste/);
+ assert.match(s,/R.drawable.aksara_cortex_enter/);
+ assert.match(s,/onInterrupt=\{vm.interrupt\(\)\}/);
+ assert.match(s,/onLongClick=if\(canInterrupt\) onInterrupt else null/);
+ assert.match(s,/onSend=\{if\(enabled\) onEnter\(\)\}/);
+ assert.doesNotMatch(s,/Text\("\$\{vm.activeCount\} sesi · QA"/);
+ assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
+ assert.doesNotMatch(s,/CortexAction\("Paste"/);
+ assert.doesNotMatch(s,/CortexAction\("Enter"/);
+});
