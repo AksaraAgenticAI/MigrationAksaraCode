@@ -83,7 +83,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     var detail by mutableStateOf("Menyemak Cortex ARM64…")
         private set
     private val sessionTabs = mutableStateListOf<CortexTab>()
-    val tabs: List<CortexTab> get() = sessionTabs
+    internal val tabs: List<CortexTab> get() = sessionTabs
     var selectedId by mutableIntStateOf(-1)
         private set
     val session: TerminalSession? get() = sessionTabs.firstOrNull { it.id == selectedId }?.terminal
@@ -91,6 +91,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     private var nextId = 1
     private var developerOverlayReady = false
+    private var runtimeJob: Job? = null
     var busy by mutableStateOf(false)
         private set
     private var terminal: TerminalView? = null
@@ -106,6 +107,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private fun stopSession() {
+        runtimeJob?.cancel()
+        runtimeJob = null
+        busy = false
         val closing = sessionTabs.toList()
         sessionTabs.clear()
         selectedId = -1
@@ -152,8 +156,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     fun checkRuntime() {
         if (busy || sessionTabs.any { it.terminal.isRunning }) return
+        if (sessionTabs.size >= MAX_CORTEX_SESSIONS) {
+            val ended = sessionTabs.firstOrNull { !it.terminal.isRunning }
+            if (ended != null) closeTab(ended.id)
+        }
         busy = true
-        viewModelScope.launch {
+        status = "Checking"
+        runtimeJob = viewModelScope.launch {
             try {
                 val installed = withContext(Dispatchers.IO) {
                     check(CortexPreviewRuntime.available(getApplication())) { "Cortex payload / ABI tidak tersedia." }
@@ -181,7 +190,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             busy = true
             status = "Installing"
             detail = "Memasang Ubuntu…"
-            viewModelScope.launch {
+            runtimeJob = viewModelScope.launch {
                 try {
                     val developerReady = withContext(Dispatchers.IO) {
                         CortexPreviewRuntime.install(getApplication()) { percent ->
@@ -194,6 +203,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 finally { busy = false }
             }
         } else if(sessionTabs.any { it.terminal.isRunning }) {
+            val ended = sessionTabs.firstOrNull { it.id == selectedId && !it.terminal.isRunning }
+            if (ended != null) closeTab(ended.id)
             if(sessionTabs.size < MAX_CORTEX_SESSIONS) newTab()
             else detail = "Tutup sesi yang tamat sebelum membuka sesi baharu."
         } else checkRuntime()
@@ -430,7 +441,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Storage" -> {
                     Text(if(android.os.Environment.isExternalStorageManager()) "Shared storage: Granted · /storage/emulated/0" else "Shared storage: Belum diberikan. Import/export picker masih tersedia.",color=pale,fontSize=12.sp)
-                    TextButton(onClick={runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.packageName))) }}) {Text("Storage permission",color=gold)}
+                    CortexModalAction("Storage permission","shield") {
+                        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.packageName))) }
+                            .recoverCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                    }
                     CortexStorageBrowser(
                         folder=storageFolder,
                         onFolder={storageFolder=it},
@@ -445,7 +459,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "GitHub" -> {
                     Text("Pasang gh melalui Packages dahulu. Login device flow; token kekal di dalam home Cortex. Jangan kongsi token dalam chat.",color=pale)
                     CortexModalAction("Login command","terminal") { command("gh auth login --hostname github.com --web --git-protocol https") }
-                    TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/login/device")))}) { Text("Open device login",color=gold) }
+                    CortexModalAction("Open device login","external") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/login/device"))) } }
                     CortexModalAction("Setup Git credentials (shell helper)","terminal") { command(CortexPreviewRuntime.credentialCommand) }
                     CortexModalAction("Trust current repo only","terminal") { command(CortexPreviewRuntime.trustCommand) }
                     CortexModalAction("Verify GitHub account","terminal") { command("gh api user --jq .login") }
