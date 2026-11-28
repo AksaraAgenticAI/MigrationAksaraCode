@@ -35,7 +35,7 @@ class AksaraEntryPermissionsTest {
         attempted.clear()
         assertEquals(expected.first(),AksaraEntryPermissions.nextGroup(35,attempted){it in granted})
     }
-    @Test fun denialClosesOnlyWhenRequestedGroupIsNotGranted(){
+    @Test fun denialDetectionAllowsApproximateLocation(){
         val location=listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)
         assertFalse(AksaraEntryPermissions.deniedGroup(35,location){it==Manifest.permission.ACCESS_COARSE_LOCATION})
         assertFalse(AksaraEntryPermissions.deniedGroup(35,location){it==Manifest.permission.ACCESS_FINE_LOCATION})
@@ -43,6 +43,15 @@ class AksaraEntryPermissionsTest {
         assertTrue(AksaraEntryPermissions.deniedGroup(35,listOf(Manifest.permission.READ_CALENDAR)){false})
         assertFalse(AksaraEntryPermissions.deniedGroup(35,listOf(Manifest.permission.READ_CALENDAR)){it==Manifest.permission.READ_CALENDAR})
         assertFalse(AksaraEntryPermissions.deniedGroup(30,listOf(Manifest.permission.POST_NOTIFICATIONS)){false})
+    }
+    @Test fun legacyKaliTargetDoesNotRequestModernRuntimeGroups(){
+        val missing=AksaraEntryPermissions.missing(35,28){false}
+        assertFalse(Manifest.permission.POST_NOTIFICATIONS in missing)
+        assertFalse(Manifest.permission.BLUETOOTH_CONNECT in missing)
+        assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION),
+            AksaraEntryPermissions.nextGroup(35,emptySet(),28){false})
+        assertTrue(Manifest.permission.POST_NOTIFICATIONS in AksaraEntryPermissions.missing(35,35){false})
+        assertTrue(Manifest.permission.BLUETOOTH_CONNECT in AksaraEntryPermissions.missing(35,31){false})
     }
     @Test fun olderAndroidDoesNotRequestUnsupportedPermissions(){
         val missing=AksaraEntryPermissions.missing(30){false}
