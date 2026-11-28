@@ -10,9 +10,9 @@ class AutonomousSetupPreflightTest {
     @Test fun benchmarkRequiresFullSetupByProductPolicy(){
         val missing=warning("/agent benchmark providers")
         assertNotNull(missing)
-        assertTrue(missing!!.contains("Kali Linux"))
-        assertTrue(missing.contains("Launch Hermes"))
-        assertTrue(missing.contains("Launch OpenCode"))
+        assertTrue(missing!!.contains("Aksara Linux"))
+        assertTrue(missing.contains("Hermes"))
+        assertTrue(missing.contains("OpenCode"))
         assertNotNull(warning("/agent benchmark providers",linux=true,hermes=true))
         assertNull(warning("/agent benchmark providers",linux=true,hermes=true,opencode=true))
     }

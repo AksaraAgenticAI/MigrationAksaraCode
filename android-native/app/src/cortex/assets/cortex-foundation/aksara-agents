@@ -198,9 +198,9 @@ case "${1:-status}" in
     done
     [ ! -f "$state/ready-hermes" ] || printf '%s\n' 'Hermes: last explicit inference test passed'
     ;;
-  run|restart) agent="${2:?agent required}"; valid "$agent"; exec flock -n "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents interactive "$agent" ;;
+  run|restart) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents interactive "$agent" ;;
   interactive) run_agent "${2:?agent required}" ;;
-  headless) agent="${2:?agent required}"; valid "$agent"; shift 2; command -v "$agent" >/dev/null; exec flock -n "$state/session-$agent.lock" "$agent" "$@" ;;
+  headless) agent="${2:?agent required}"; valid "$agent"; shift 2; command -v "$agent" >/dev/null; exec flock -n -E 75 "$state/session-$agent.lock" "$agent" "$@" ;;
   install)
     agent="${2:?agent required}"; valid "$agent"
     "install_$agent"

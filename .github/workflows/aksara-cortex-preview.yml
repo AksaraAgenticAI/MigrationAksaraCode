@@ -134,6 +134,7 @@ jobs:
         run: bash android-native/chess-native/build.sh
       - name: Check offline knowledge and preservation contracts
         run: |
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents
           python3 android-native/tools/sync_local_knowledge.py --check
           python3 android-native/ci/performance-contracts.py
       - name: Prepare pinned Cortex source and attested Ubuntu bootstrap

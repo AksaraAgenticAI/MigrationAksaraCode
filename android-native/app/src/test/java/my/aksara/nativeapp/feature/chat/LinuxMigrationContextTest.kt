@@ -17,12 +17,14 @@ class LinuxMigrationContextTest {
         val result = LinuxMigrationContext.historyForInference(text)
         assertTrue(result.contains("Rekod sejarah"))
         assertTrue(result.endsWith(text))
-        assertEquals("Kali Linux", LinuxMigrationContext.historyForInference("Kali Linux"))
+        if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) assertTrue(LinuxMigrationContext.historyForInference("Kali Linux").startsWith("[Rekod sejarah"))
+        else assertEquals("Kali Linux", LinuxMigrationContext.historyForInference("Kali Linux"))
     }
 
     @Test fun detectsRelevantQuestion() {
         assertTrue(LinuxMigrationContext.concernsLinux("gcc dah dipasang?"))
         assertTrue(LinuxMigrationContext.concernsLinux("apa distro kita"))
+        assertTrue(LinuxMigrationContext.concernsLinux("Apa itu Cortex Engine?"))
         assertFalse(LinuxMigrationContext.concernsLinux("apa waktu solat"))
     }
 }

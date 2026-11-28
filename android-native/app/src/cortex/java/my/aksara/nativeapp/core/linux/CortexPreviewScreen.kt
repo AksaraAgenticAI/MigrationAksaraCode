@@ -110,6 +110,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     private val installedAgents=mutableStateMapOf<CortexSlot,Boolean>()
     private val agentExit=mutableStateMapOf<CortexSlot,Int>()
+    private val agentErrors=mutableStateMapOf<CortexSlot,String>()
     internal fun slotStatus(slot:CortexSlot):String = when {
         sessions[slot]?.isRunning==true -> "Active"
         slot!=CortexSlot.MAIN -> if(installedAgents[slot]==true) "Installed" else "Not Installed"
@@ -173,14 +174,15 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 sessions.remove(slot)?.finishIfRunning()
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.env(app),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
+                agentErrors.remove(slot)
                 sessions[slot]=next
                 if(selectedSlot==slot) terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
                 publishSessions()
             } catch(e:CancellationException){throw e}
-            catch(e:Exception){detail="Agent launch gagal: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
+            catch(e:Exception){agentErrors[slot]="Agent launch gagal: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
         }
     }
-    internal fun agentMessage(slot:CortexSlot):String=agentExit[slot]?.let{"Sesi tamat (exit $it). Launch semula jika perlu."} ?: "Konfigurasi provider dibuat dalam CLI agent. Status Installed bukan bukti inference."
+    internal fun agentMessage(slot:CortexSlot):String=agentErrors[slot] ?: agentExit[slot]?.let{"Sesi tamat (exit $it). Launch semula jika perlu."} ?: "Konfigurasi provider dibuat dalam CLI agent. Status Installed bukan bukti inference."
 
     fun checkRuntime() {
         if (busy || sessions[CortexSlot.MAIN]?.isRunning==true) return
@@ -390,9 +392,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
                 Text(selectedSlot.label.uppercase(java.util.Locale.ROOT),color=gold,fontSize=11.sp,modifier=Modifier.weight(1f))
+                if(!mainSelected && vm.session!=null && vm.slotStatus(selectedSlot)!="Active") Text("Relaunch",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(8.dp))
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
-            if (!mainSelected && vm.session?.isRunning!=true) {
+            if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
