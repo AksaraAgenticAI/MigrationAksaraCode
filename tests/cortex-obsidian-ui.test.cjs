@@ -31,23 +31,23 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
 });
 test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
  assert.match(s,/CortexRuntimeStrip\(status=if\(mainSelected\) vm.status/);
- assert.match(s,/val live=activeCount>0 && status=="Ready"/);
+ assert.match(s,/val live=activeCount>0 && status in setOf\("Ready","Active"\)/);
  assert.match(s,/repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
  assert.match(s,/animate=dialog.isEmpty\(\) && browserRequest==null/);
  assert.doesNotMatch(s,/Text\(vm.detail,color=muted,fontSize=10.sp/);
 });
 
-test('Fixed agent slots are reserved for V8 and do not launch fake shells',()=>{
+test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/OPENCODE\("OpenCode","code"/);
  assert.match(s,/HERMES\("Hermes Agent","brain"/);
  assert.match(s,/CortexSlot.entries.forEach/);
- assert.match(s,/slot!=CortexSlot.MAIN -> "Not Installed"/);
- assert.match(s,/if \(busy \|\| selectedSlot!=CortexSlot.MAIN\) return/);
+ assert.match(s,/slot!=CortexSlot.MAIN -> if\(installedAgents\[slot\]==true\) "Installed" else "Not Installed"/);
+ assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
  assert.doesNotMatch(s,/horizontalScroll\(/);
- assert.equal((s.match(/val next = TerminalSession\(/g)||[]).length,1);
+ assert.equal((s.match(/val next\s*=\s*TerminalSession\(/g)||[]).length,2);
 });
 
 test('Cortex command dock is integrated and preserves explicit interrupt',()=>{

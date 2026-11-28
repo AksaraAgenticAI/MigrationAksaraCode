@@ -101,20 +101,25 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     var detail by mutableStateOf("Menyemak Cortex ARM64…")
         private set
-    // Fixed identities; only Main owns a PTY until the V8 agent runtime is integrated.
+    // Fixed identities: each slot owns its own lazily launched PTY.
     private val sessions = mutableStateMapOf<CortexSlot,TerminalSession>()
     internal var selectedSlot by mutableStateOf(CortexSlot.MAIN)
         private set
     val session: TerminalSession? get() = sessions[selectedSlot]
     var activeCount by mutableIntStateOf(0)
         private set
+    private val installedAgents=mutableStateMapOf<CortexSlot,Boolean>()
+    private val agentExit=mutableStateMapOf<CortexSlot,Int>()
     internal fun slotStatus(slot:CortexSlot):String = when {
         sessions[slot]?.isRunning==true -> "Active"
-        slot!=CortexSlot.MAIN -> "Not Installed"
+        slot!=CortexSlot.MAIN -> if(installedAgents[slot]==true) "Installed" else "Not Installed"
         status=="Ready" -> "Standby"
         else -> status
     }
     private var runtimeJob: Job? = null
+    private var agentLaunchJob: Job? = null
+    private fun agentId(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE) "opencode" else "hermes"
+    private fun refreshAgents() { viewModelScope.launch { val app=getApplication<Application>(); val found=withContext(Dispatchers.IO){CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{CortexAgentRuntime.detected(app,agentId(it))}}; installedAgents.putAll(found) } }
     var busy by mutableStateOf(false)
         private set
     private var terminal: TerminalView? = null
@@ -131,6 +136,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     private fun stopSession() {
         runtimeJob?.cancel()
+        agentLaunchJob?.cancel()
+        agentLaunchJob=null
         runtimeJob = null
         busy = false
         val closing = sessions.values.toList()
@@ -144,11 +151,36 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     internal fun selectSlot(slot:CortexSlot) {
         selectedSlot = slot
+        if(slot!=CortexSlot.MAIN) refreshAgents()
         sessions[slot]?.let { next ->
             terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         }
         publishSessions()
     }
+
+    internal fun launchAgent(slot:CortexSlot) {
+        if(slot==CortexSlot.MAIN || busy || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        val app=getApplication<Application>()
+        AksaraRuntimeService.start(app)
+        agentLaunchJob=viewModelScope.launch {
+            try {
+                val prepared=withContext(Dispatchers.IO) {
+                    check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
+                    CortexPreviewRuntime.prepareAgentScripts(app)
+                    Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.home(app).absolutePath,
+                        CortexPreviewRuntime.argv(app,"-c","exec bash /usr/local/bin/aksara-agents run "+agentId(slot)))
+                }
+                sessions.remove(slot)?.finishIfRunning()
+                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.env(app),3000,this@CortexPreviewViewModel)
+                agentExit.remove(slot)
+                sessions[slot]=next
+                if(selectedSlot==slot) terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
+                publishSessions()
+            } catch(e:CancellationException){throw e}
+            catch(e:Exception){detail="Agent launch gagal: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
+        }
+    }
+    internal fun agentMessage(slot:CortexSlot):String=agentExit[slot]?.let{"Sesi tamat (exit $it). Launch semula jika perlu."} ?: "Konfigurasi provider dibuat dalam CLI agent. Status Installed bukan bukti inference."
 
     fun checkRuntime() {
         if (busy || sessions[CortexSlot.MAIN]?.isRunning==true) return
@@ -175,7 +207,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     fun submit(text: String) {
-        if (busy || selectedSlot!=CortexSlot.MAIN) return
+        if (busy) return
+        if(selectedSlot!=CortexSlot.MAIN && session?.isRunning!=true) return
         if (session?.isRunning == true) {
             AksaraRuntimeService.start(getApplication<Application>())
             session?.write(text + "\r")
@@ -209,6 +242,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         sessions[CortexSlot.MAIN] = next
         if(selectedSlot==CortexSlot.MAIN) terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         status = "Ready"
+        refreshAgents()
         publishSessions()
         detail = if (developerReady) "Ubuntu & glibc development overlay lulus. Packages tersedia untuk setup." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
     }
@@ -239,6 +273,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             status = "Stopped"
             detail = "Sesi tamat (exit " + runCatching { finishedSession.exitStatus }.getOrDefault(-1) + "). Tekan Enter untuk memulakan semula."
             if(session===finishedSession) terminal?.onScreenUpdated()
+        }
+        sessions.entries.firstOrNull{it.key!=CortexSlot.MAIN && it.value===finishedSession}?.let{ entry->
+            agentExit[entry.key]=runCatching{finishedSession.exitStatus}.getOrDefault(-1)
+            if(session===finishedSession) terminal?.onScreenUpdated()
+            refreshAgents()
         }
         publishSessions()
     }
@@ -282,9 +321,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
-    var input by rememberSaveable { mutableStateOf("") }
+    var mainDraft by rememberSaveable { mutableStateOf("") }
+    var openDraft by rememberSaveable { mutableStateOf("") }
+    var hermesDraft by rememberSaveable { mutableStateOf("") }
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
+    val input=when(selectedSlot){CortexSlot.MAIN->mainDraft;CortexSlot.OPENCODE->openDraft;CortexSlot.HERMES->hermesDraft}
+    fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->mainDraft=value;CortexSlot.OPENCODE->openDraft=value;CortexSlot.HERMES->hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
     var exportPath by rememberSaveable { mutableStateOf("") }
     var storageFolder by rememberSaveable { mutableStateOf("") }
@@ -303,7 +346,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     LaunchedEffect(dialog,browserRequest) { onDialogVisibilityChange(dialog.isNotEmpty() || browserRequest!=null) }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     BackHandler { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) dialog="" else onBack() }
-    fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); input = value; dialog="" }
+    fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); mainDraft = value; dialog="" }
     val backdrop = remember { HazeState() }
     val scene = remember { HazeState() }
     val margins = aksaraDeviceMargins()
@@ -349,8 +392,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 Text(selectedSlot.label.uppercase(java.util.Locale.ROOT),color=gold,fontSize=11.sp,modifier=Modifier.weight(1f))
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
-            if (!mainSelected) {
-                CortexAgentSlotPreview(selectedSlot,Modifier.weight(1f).fillMaxWidth())
+            if (!mainSelected && vm.session?.isRunning!=true) {
+                CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -380,14 +423,14 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
         CortexCommandBar(
-            value=if(mainSelected) input else "",
-            enabled=mainSelected && !vm.busy,
-            placeholder=if(mainSelected) "Type a command…" else "Agent belum tersedia",
-            onValueChange={if(mainSelected) input=it},
-            onPaste={input=vm.clipboard()},
-            onEnter={val value=input;input="";vm.submit(value)},
+            value=input,
+            enabled=(mainSelected || vm.session?.isRunning==true) && !vm.busy,
+            placeholder=if(mainSelected) "Type a command…" else "Agent command…",
+            onValueChange={setInput(it)},
+            onPaste={setInput(vm.clipboard())},
+            onEnter={val value=input;setInput("");vm.submit(value)},
             onInterrupt={vm.interrupt()},
-            canInterrupt=mainSelected && vm.session?.isRunning==true
+            canInterrupt=vm.session?.isRunning==true
         )
     }
     }
@@ -542,15 +585,15 @@ private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,mod
 }
 
 @Composable
-private fun CortexAgentSlotPreview(slot:CortexSlot,modifier:Modifier=Modifier) {
+private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,modifier:Modifier=Modifier,onLaunch:()->Unit) {
     Box(modifier,contentAlignment=Alignment.Center) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(42.dp),gold)
             Text(slot.label,color=gold,fontSize=18.sp)
-            Text("Not Installed",color=muted,fontSize=12.sp)
+            Text(status,color=muted,fontSize=12.sp)
             Text(slot.purpose,color=pale,fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-            Text("Slot khusus Agentic AI V8. Runtime belum diintegrasikan; pemasangan manual tidak disemak.",
-                color=muted,fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Text(message,color=muted,fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)
         }
     }
 }
@@ -559,7 +602,7 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,modifier:Modifier=Modifier) {
 @Composable
 private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean) {
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val live=activeCount>0 && status=="Ready"
+    val live=activeCount>0 && status in setOf("Ready","Active")
     val moving=live || status=="Checking" || status=="Installing"
     val phase=remember { mutableFloatStateOf(0f) }
     LaunchedEffect(lifecycle,moving,animate) {

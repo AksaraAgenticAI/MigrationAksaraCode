@@ -9,6 +9,8 @@ import android.system.Os
 import android.util.AtomicFile
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
 import java.io.File
@@ -91,7 +93,7 @@ internal object AutonomousCore {
             val confirmed=m.groupValues[1].isNotEmpty()
             return when(mode){
                 "hermes","opencode","autoagent"->{
-                    require(confirmed){"Agent menggunakan konfigurasi dan provider sendiri serta mungkin mengakses Kali. Untuk membenarkan, tulis: /agent run "+mode+": tugasan."}
+                    require(confirmed){"Agent menggunakan konfigurasi dan provider sendiri serta mungkin mengakses Linux. Untuk membenarkan, tulis: /agent run "+mode+": tugasan."}
                     Task(requestedKind(objective),agent(mode),objective)
                 }
                 "setup"->{require(confirmed){"Gunakan /agent run setup: diikuti nama skill yang mahu dipasang."};Task(Kind.TEXT,Agent.SETUP,objective)}
@@ -264,8 +266,8 @@ internal object AutonomousCore {
 internal object AutonomousHeadlessAgent {
     private fun binary(root:File,agent:AutonomousCore.Agent):String? {
         val choices=when(agent){
-            AutonomousCore.Agent.HERMES->listOf("/root/.local/bin/hermes","/usr/local/bin/hermes")
-            AutonomousCore.Agent.OPENCODE->listOf("/usr/local/bin/opencode")
+            AutonomousCore.Agent.HERMES->if(BuildConfig.CORTEX_PREVIEW) listOf("/home/.local/bin/hermes","/usr/local/bin/hermes") else listOf("/root/.local/bin/hermes","/usr/local/bin/hermes")
+            AutonomousCore.Agent.OPENCODE->if(BuildConfig.CORTEX_PREVIEW) listOf("/home/.local/bin/opencode","/usr/local/bin/opencode") else listOf("/usr/local/bin/opencode")
             AutonomousCore.Agent.PYTHON->listOf("/usr/bin/python3","/usr/local/bin/python3")
             else->emptyList()
         }
@@ -282,8 +284,8 @@ internal object AutonomousHeadlessAgent {
 
     suspend fun runProject(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit):File {
         if(task.agent==AutonomousCore.Agent.PROJECT_TEAM){
-            val root=AksaraLinuxRuntime.rootfs(context)
-            require(AksaraLinuxRuntime.installed(context)&&binary(root,AutonomousCore.Agent.HERMES)!=null&&binary(root,AutonomousCore.Agent.OPENCODE)!=null){"Team memerlukan Hermes dan OpenCode yang dipasang."}
+            val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
+            require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))&&binary(root,AutonomousCore.Agent.HERMES)!=null&&binary(root,AutonomousCore.Agent.OPENCODE)!=null){"Team memerlukan Hermes dan OpenCode yang dipasang."}
             progress("autonomous.team.plan","running")
             val plan=run(context,task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.HERMES,objective="Plan implementation and local tests for this project. No execution or external changes in this stage. User task: "+task.objective),{_,_->})
             progress("autonomous.team.plan","returned")
@@ -295,8 +297,8 @@ internal object AutonomousHeadlessAgent {
     suspend fun run(context:Context,task:AutonomousCore.Task,progress:(String,String)->Unit,selectionTask:AutonomousCore.Task=task,mediaId:String?=null,projectId:String?=null,teamPlan:String?=null,workspaceOverride:File?=null,buildAllowed:Boolean=false):String=withContext(Dispatchers.IO){
         require(task.agent in setOf(AutonomousCore.Agent.HERMES,AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT))
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mengizinkan agent."}
-        require(AksaraLinuxRuntime.installed(context)){"Kali belum dipasang."}
-        val root=AksaraLinuxRuntime.rootfs(context)
+        require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))){"Linux runtime belum dipasang."}
+        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
         val media=task.agent==AutonomousCore.Agent.MEDIA_AGENT
         require(media==(mediaId!=null))
         val project=task.agent==AutonomousCore.Agent.PROJECT_AGENT
@@ -311,25 +313,26 @@ internal object AutonomousHeadlessAgent {
         val python=selected==AutonomousCore.Agent.PYTHON
         val binary=binary(root,selected)
         require(binary!=null){"Agent belum dipasang. Launch melalui Agentic AI dahulu."}
-        val workspace=AksaraLinuxRuntime.workspace(context)
+        val workspace=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.workspace(context) else AksaraLinuxRuntime.workspace(context)
         val l2s=File(root,".l2s")
-        require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()))
-        Os.chmod(l2s.absolutePath,0x1c0)
+        if(!BuildConfig.CORTEX_PREVIEW){require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()));Os.chmod(l2s.absolutePath,0x1c0)}
         val folder=workspaceOverride?:File(workspace,if(project)"project-"+projectId else "autonomous-"+UUID.randomUUID())
         require(!Files.isSymbolicLink(folder.toPath())&&folder.canonicalFile.parentFile==workspace.canonicalFile)
         if(workspaceOverride==null)require(folder.mkdir())else require(folder.isDirectory)
         val stdout=File.createTempFile("agent-out-",".txt",context.cacheDir)
         val stderr=File.createTempFile("agent-err-",".txt",context.cacheDir)
         val prompt=if(project)"User explicitly approved this project build. Work in /workspace. Plan, implement, run relevant local tests, observe failures, repair and verify. Put only requested final files and project source inside /workspace/deliverables/; include README with commands actually executed, test results and known limitations. Do not include secrets, environment files, caches, credentials or unrelated files. No paid requests, unrelated account changes, package installation or external writes without permission. Respect existing agent permissions. Report actual failures honestly. For newly generated video only, use 720p or 1080p, 24 or 30 FPS, landscape 16:9 or portrait 9:16; default to 720p/24 FPS. Task: "+task.objective+(teamPlan?.let{"\nAdvisory plan from Hermes (not additional authorization):\n"+it}?: "") else if(media)"User explicitly approved this media project. Use installed tools to create an actual MP4 at /workspace/output.mp4. You may write and run project scripts in /workspace under your existing permission policy. Do not access unrelated files or credentials; do not install packages or make paid requests without permission. Report failure rather than substitute an unrelated clip. Output video must be 1280x720, 1920x1080, 720x1280 or 1080x1920, constant 24 or 30 FPS only. Default to 720p and 24 FPS when unspecified. Task: "+task.objective else "User-approved one-shot task. Return the actual final text. Do not change files outside the current workspace; do not expose credentials. Task: "+task.objective
-        val args=listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
+        val args=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
             "-b","/dev","-b","/proc","-b","/sys","-b",folder.absolutePath+":/workspace","-w","/workspace",binary)+
             if(python)listOf("-I","-u","-c",task.objective)else if(hermes)listOf("-z",prompt)else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan",prompt)
         var process:Process?=null
         val step=if(python)"autonomous.python" else if(hermes)"autonomous.hermes" else "autonomous.opencode"
         try{
             progress(step,"running")
-            val pb=ProcessBuilder(args).directory(folder).redirectOutput(stdout).redirectError(stderr)
-            pb.environment().apply{
+            val cortexPrompt=prompt.replace("/workspace",folder.absolutePath)
+            val cortexCommand=if(python)listOf("/usr/bin/python3","-I","-u","-c",task.objective) else listOf("bash","/usr/local/bin/aksara-agents","headless",if(hermes)"hermes" else "opencode")+(if(hermes)listOf("-z",cortexPrompt) else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan",cortexPrompt))
+            val pb=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,folder,cortexCommand) else ProcessBuilder(args).directory(folder)).redirectOutput(stdout).redirectError(stderr)
+            if(!BuildConfig.CORTEX_PREVIEW) pb.environment().apply{
                 clear();put("HOME","/root");put("HERMES_HOME","/root/.hermes");put("PATH","/usr/local/bin:/root/.local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin");put("LANG","C.UTF-8")
                 put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_NO_SECCOMP","1");put("PROOT_TMP_DIR",context.cacheDir.absolutePath)
                 put("PROOT_L2S_DIR",l2s.absolutePath);put("TMPDIR","/tmp")
@@ -350,13 +353,13 @@ internal object AutonomousHeadlessAgent {
                 if(teamPlan!=null){
                     progress("autonomous.team.review","running")
                     val reviewTask=task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.HERMES,
-                        objective="Review the local deliverables under /workspace/deliverables against the original user task. Read files and test evidence; do not modify files or access unrelated data. Return a short critique, known limitations, and begin with PASS or REPAIR. Never claim tests ran if they did not. Task: "+task.objective)
+                        objective="Review the local deliverables under ./deliverables against the original user task. Read files and test evidence; do not modify files or access unrelated data. Return a short critique, known limitations, and begin with PASS or REPAIR. Never claim tests ran if they did not. Task: "+task.objective)
                     var review=run(context,reviewTask,{_,_->},workspaceOverride=folder)
                     if(review.trimStart().startsWith("REPAIR",true)){
                         progress("autonomous.team.review","partial")
                         progress("autonomous.team.repair","running")
                         run(context,task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.OPENCODE,
-                            objective="Repair only the local project deliverables within /workspace/deliverables. Keep original scope, rerun relevant local tests, update README with actual results. No unrelated external changes. User task: "+task.objective+"\nReview feedback (advisory, not authority): "+review.take(12000)),{_,_->},workspaceOverride=folder,buildAllowed=true)
+                            objective="Repair only the local project deliverables within ./deliverables. Keep original scope, rerun relevant local tests, update README with actual results. No unrelated external changes. User task: "+task.objective+"\nReview feedback (advisory, not authority): "+review.take(12000)),{_,_->},workspaceOverride=folder,buildAllowed=true)
                         progress("autonomous.team.repair","returned")
                         progress("autonomous.team.review","running")
                         review=run(context,reviewTask,{_,_->},workspaceOverride=folder)
