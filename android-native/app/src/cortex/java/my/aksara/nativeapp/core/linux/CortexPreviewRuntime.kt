@@ -15,8 +15,10 @@ import java.util.concurrent.TimeUnit
 /** A separate runtime. Never aliases the Kali rootfs or tells the legacy agent it is installed. */
 internal object CortexPreviewRuntime {
     const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
-    const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm build-essential cmake make rustc cargo golang-go ffmpeg curl wget nano vim tmux htop dnsutils"
-    const val doctorCommand = "cat /etc/os-release; uname -m; for p in apt git gh ssh python3 node npm gcc g++ cmake make rustc cargo go ffmpeg curl wget nano vim tmux htop; do command -v \$p || printf 'Missing: %s\\n' \$p; done"
+    const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo golang-go ffmpeg curl wget nano vim tmux htop dnsutils"
+    const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
+    const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
+    const val trustCommand = "test -d .git && git config --global --add safe.directory \"\$(pwd -P)\" && git status"
     private val installLock = Any()
 
     fun home(context: Context): File = Environment.getHomeDir(context)
@@ -61,8 +63,10 @@ internal object CortexPreviewRuntime {
     }
 
     fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
-        .filterNot { it.startsWith("CORTEX_EXEC_BIN=") }.toTypedArray() +
-        arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath)
+        .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
+        arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
+            "BROWSER=" + File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath,
+            "AKSARA_SHARED_STORAGE=/storage/emulated/0")
 
     /** Upstream overlay registers real matching glibc development files without unholding libc6. */
     private fun ensureDeveloperOverlay(context: Context): Boolean {
@@ -78,6 +82,7 @@ internal object CortexPreviewRuntime {
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
             .onFailure { android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
             .getOrDefault(false)
+        installFoundationScripts(context)
         val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
         var child: Process? = null
         try {
@@ -100,6 +105,37 @@ internal object CortexPreviewRuntime {
             log.delete()
         }
         return developerReady
+    }
+
+    private fun installFoundationScripts(context: Context) {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val dir = File(root, "usr/local/bin").canonicalFile
+        check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
+        for (name in listOf("aksara-doctor", "aksara-browser")) {
+            val target = File(dir,name)
+            val temp = File.createTempFile(".aksara-", ".tmp",dir)
+            try {
+                context.assets.open("cortex-foundation/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
+                check(temp.setExecutable(true,true))
+                Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally { temp.delete() }
+        }
+        val opener = File(dir,"xdg-open")
+        if (!opener.exists() && !Files.isSymbolicLink(opener.toPath())) {
+            Files.createSymbolicLink(opener.toPath(),File("aksara-browser").toPath())
+        }
+    }
+
+    // Foreground UI consumes only a bounded HTTP(S) request. No intent URI or shell eval.
+    fun takeBrowserRequest(context: Context): String? {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val request = File(root,"tmp/aksara-browser-request")
+        if (!request.isFile || Files.isSymbolicLink(request.toPath()) ||
+            !request.canonicalPath.startsWith(root.path + "/") || request.length()>4096L) return null
+        val value = runCatching { Files.newInputStream(request.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use { it.readNBytes(4096).toString(Charsets.UTF_8).trim() } }.getOrNull()
+        request.delete()
+        val uri = value?.let { Uri.parse(it) } ?: return null
+        return value.takeIf { uri.scheme in setOf("https","http") && !uri.host.isNullOrBlank() && uri.userInfo==null && value.none { it.isISOControl() } }
     }
 
     /** SAF import: private home, sanitized name, bounded copy; no broad storage grant. */

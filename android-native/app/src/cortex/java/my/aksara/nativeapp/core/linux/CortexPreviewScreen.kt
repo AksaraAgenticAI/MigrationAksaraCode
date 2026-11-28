@@ -198,11 +198,21 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     var dialog by remember { mutableStateOf("") }
     var exportPath by rememberSaveable { mutableStateOf("") }
     var storageFolder by rememberSaveable { mutableStateOf("") }
+    var browserRequest by remember { mutableStateOf<String?>(null) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm.session, lifecycle) {
+        while (vm.session != null) {
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && browserRequest==null) {
+                browserRequest=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+            }
+            delay(750)
+        }
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importDocument) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportDocument(exportPath,it) } }
-    LaunchedEffect(dialog) { onDialogVisibilityChange(dialog.isNotEmpty()) }
+    LaunchedEffect(dialog,browserRequest) { onDialogVisibilityChange(dialog.isNotEmpty() || browserRequest!=null) }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
-    BackHandler { if (dialog.isNotEmpty()) dialog="" else onBack() }
+    BackHandler { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) dialog="" else onBack() }
     fun command(value: String) { input = value; dialog="" }
     val backdrop = remember { HazeState() }
     val margins = aksaraDeviceMargins()
@@ -234,7 +244,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setTextSize(14)
+                    setTextSize((14 * ctx.resources.displayMetrics.scaledDensity).toInt().coerceAtLeast(14))
                     setTypeface(android.graphics.Typeface.MONOSPACE)
                     isFocusable=true; isFocusableInTouchMode=true
                     vm.attach(this)
@@ -275,10 +285,18 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     }
     }
     }
+    browserRequest?.let { url ->
+        AlertDialog(onDismissRequest={browserRequest=null},title={Text("Open Android browser",color=gold)},containerColor=panel,
+            text={Text(url,color=pale,maxLines=6)},
+            confirmButton={TextButton(onClick={browserRequest=null;runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) }}) { Text("Open",color=gold) }},
+            dismissButton={TextButton(onClick={browserRequest=null}) {Text("Cancel",color=gold)}})
+    }
     if(dialog.isNotEmpty()) AlertDialog(onDismissRequest={dialog=""},title={Text(dialog,color=gold)},containerColor=panel,
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             when(dialog) {
                 "Storage" -> {
+                    Text(if(android.os.Environment.isExternalStorageManager()) "Shared storage: Granted · /storage/emulated/0" else "Shared storage: Belum diberikan. Import/export picker masih tersedia.",color=pale,fontSize=12.sp)
+                    TextButton(onClick={runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.packageName))) }}) {Text("Storage permission",color=gold)}
                     CortexStorageBrowser(
                         folder=storageFolder,
                         onFolder={storageFolder=it},
@@ -294,14 +312,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text("Pasang gh melalui Packages dahulu. Login device flow; token kekal di dalam home Cortex. Jangan kongsi token dalam chat.",color=pale)
                     TextButton(onClick={command("gh auth login --hostname github.com --web --git-protocol https")}) { Text("Login command",color=gold) }
                     TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/login/device")))}) { Text("Open device login",color=gold) }
-                    TextButton(onClick={command("gh auth setup-git")}) { Text("Setup Git credentials",color=gold) }
+                    TextButton(onClick={command(CortexPreviewRuntime.credentialCommand)}) { Text("Setup Git credentials (shell helper)",color=gold) }
+                    TextButton(onClick={command(CortexPreviewRuntime.trustCommand)}) { Text("Trust current repo only",color=gold) }
+                    TextButton(onClick={command("gh api user --jq .login")}) { Text("Verify GitHub account",color=gold) }
                 }
                 "Packages" -> {
                     Text("Developer toolkit dipasang dari Ubuntu APT melalui arahan yang kau sahkan. Perlu internet dan storan mencukupi.",color=pale)
                     TextButton(onClick={command("sudo apt-get check; apt-mark showhold; apt-cache policy libc6 libc6-dev libc-dev-bin")}) { Text("Check APT dependencies",color=gold) }
                     TextButton(onClick={command("sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client curl wget nano tmux")}) { Text("Install Git & essentials",color=gold) }
                     TextButton(onClick={command("sudo apt-get install --no-remove -y python3 python3-venv python3-pip nodejs npm")}) { Text("Install Python & Node.js",color=gold) }
-                    TextButton(onClick={command("sudo apt-get install --no-remove -y build-essential cmake make rustc cargo golang-go")}) { Text("Install compilers",color=gold) }
+                    TextButton(onClick={command("sudo apt-get install --no-remove -y gcc g++ dpkg-dev cmake make rustc cargo golang-go")}) { Text("Install compilers",color=gold) }
                     TextButton(onClick={command("sudo apt-get install --no-remove -y ffmpeg vim htop dnsutils")}) { Text("Install media & utilities",color=gold) }
                     TextButton(onClick={command(CortexPreviewRuntime.packageCommand)}) { Text("Install all developer tools",color=gold) }
                     TextButton(onClick={command("apt list --installed")}) { Text("List installed packages",color=gold) }

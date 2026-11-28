@@ -80,6 +80,8 @@ android {
         }
     }
     if (enableCortexPreview) {
+        sourceSets.getByName("debug").manifest.srcFile("src/cortex/AndroidManifest.xml")
+        sourceSets.getByName("main").assets.srcDir("src/cortex/assets")
         require(file("build/generated/cortex/assets/bootstrap-arm64.tar.zst").isFile) { "Run scripts/prepare-cortex-preview.sh before building Cortex" }
         androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     }

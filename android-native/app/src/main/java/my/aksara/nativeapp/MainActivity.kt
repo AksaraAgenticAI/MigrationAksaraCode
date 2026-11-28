@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private val permissionStep=Runnable{advancePermissions()}
     private var permissionRecovery:android.app.AlertDialog?=null
     private var permissionRecoveryShown=false
+    private var storagePermissionOffered=false
     private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){ _ ->
         permissionRequestInFlight=false
         currentPermissionGroup=emptyList()
@@ -80,9 +81,9 @@ class MainActivity : ComponentActivity() {
     private fun advancePermissions(){
         if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||
             !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)||!hasWindowFocus())return
-        if(AksaraEntryPermissions.missing(this).isEmpty()){refreshEntryPermissions();return}
+        if(AksaraEntryPermissions.missing(this).isEmpty()){refreshEntryPermissions();offerCortexStorage();return}
         val next=AksaraEntryPermissions.nextGroup(this,permissionAttempted)
-        if(next.isEmpty()){showPermissionRecovery();return}
+        if(next.isEmpty()){if(!offerCortexStorage())showPermissionRecovery();return}
         permissionAttempted.addAll(next)
         currentPermissionGroup=next
         permissionRequestInFlight=true
@@ -93,6 +94,25 @@ class MainActivity : ComponentActivity() {
             android.util.Log.w("AksaraPermissions","Permission request could not start",e)
             schedulePermissionStep()
         }
+    }
+    // Special access is an Android Settings grant, not a runtime permission dialog.
+    // Never block Main Chat if the user declines or a vendor omits the settings page.
+    private fun offerCortexStorage():Boolean {
+        if(!BuildConfig.CORTEX_PREVIEW || android.os.Environment.isExternalStorageManager() || storagePermissionOffered) return false
+        storagePermissionOffered=true
+        val prefs=getSharedPreferences("aksara_storage_permission",MODE_PRIVATE)
+        if(prefs.getBoolean("offered",false))return false
+        prefs.edit().putBoolean("offered",true).apply()
+        permissionRecovery=android.app.AlertDialog.Builder(this)
+            .setTitle("Storage · Aksara Linux")
+            .setMessage("Benarkan akses fail storan bersama untuk Cortex. Android akan buka tetapan All files access. Main Chat dan file picker tetap berfungsi jika kau pilih kemudian.")
+            .setPositiveButton("Benarkan"){_,_->
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,android.net.Uri.parse("package:"+packageName))) }
+                    .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+            }
+            .setNegativeButton("Kemudian"){_,_->}
+            .create().also { dialog->dialog.setOnDismissListener {permissionRecovery=null; schedulePermissionStep()};dialog.show() }
+        return true
     }
     private val vaultLocked=MutableStateFlow(false)
     private val vaultEnabled=MutableStateFlow(false)
