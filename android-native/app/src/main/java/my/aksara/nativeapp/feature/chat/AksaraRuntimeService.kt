@@ -19,15 +19,16 @@ class AksaraRuntimeService : Service() {
         private const val ID = 6112
         private const val STOP = "my.aksara.nativeapp.RUNTIME_STOP"
         @Volatile private var instance: AksaraRuntimeService? = null
-        @Volatile private var terminalActive = false
+        @Volatile private var terminalCount = 0
         internal var stopTerminal: (() -> Unit)? = null
         internal fun start(context: Context) {
             if (!BuildConfig.CORTEX_PREVIEW || instance != null) return
             runCatching { context.startForegroundService(Intent(context, AksaraRuntimeService::class.java)) }
                 .onFailure { android.util.Log.w("AksaraRuntime", "Foreground start unavailable", it) }
         }
-        internal fun updateTerminal(active: Boolean) {
-            terminalActive = active
+        internal fun updateTerminal(active: Boolean) = updateTerminalCount(if(active) 1 else 0)
+        internal fun updateTerminalCount(count: Int) {
+            terminalCount = count.coerceAtLeast(0)
             instance?.let { service -> Handler(Looper.getMainLooper()).post { service.refresh() } }
         }
     }
@@ -35,7 +36,7 @@ class AksaraRuntimeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) {
             stopTerminal?.invoke()
-            terminalActive = false
+            terminalCount = 0
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -60,7 +61,7 @@ class AksaraRuntimeService : Service() {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, AksaraRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val state = if (terminalActive) "Cortex Engine · 1 sesi aktif" else "Adaptive AI · Cortex standby"
+        val state = if (terminalCount > 0) "Cortex Engine · $terminalCount sesi aktif" else "Adaptive AI · Cortex standby"
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.aksara_runtime_status)
             .setColor(0xFFD9B579.toInt())
