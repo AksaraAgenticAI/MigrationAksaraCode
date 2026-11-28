@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 /** A separate runtime. Never aliases the Kali rootfs or tells the legacy agent it is installed. */
 internal object CortexPreviewRuntime {
     const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
-    const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo golang-go ffmpeg curl wget nano vim tmux htop dnsutils"
+    const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
     const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
     const val trustCommand = "test -d .git && git config --global --add safe.directory \"\$(pwd -P)\" && git status"
@@ -82,6 +82,11 @@ internal object CortexPreviewRuntime {
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
             .onFailure { android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
             .getOrDefault(false)
+        // Restore upstream runtime links after APT has populated the compiler and linker.
+        val root = Environment.getCortexRoot(context)
+        BootstrapManager.ensureDynamicLinkerSymlinks(root)
+        BootstrapManager.fixAbsoluteSymlinks(root)
+        BootstrapManager.patchAllDynamicLinkers(root)
         installFoundationScripts(context)
         val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
         var child: Process? = null

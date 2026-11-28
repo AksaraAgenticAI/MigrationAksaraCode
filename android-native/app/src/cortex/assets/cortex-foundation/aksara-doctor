@@ -20,15 +20,30 @@ check GCC gcc --version
 check G++ g++ --version
 check Rust rustc --version
 check Cargo cargo --version
-check Go go version
 check FFmpeg ffmpeg -version
 check BrowserBridge test -x /usr/local/bin/aksara-browser
-work=$(mktemp -d "${HOME}/.aksara-doctor.XXXXXX") || exit 1
+# Use a writable rootfs temp directory rather than a home directory with synthetic ownership.
+work=$(mktemp -d "${CORTEX_ROOT}/tmp/aksara-doctor.XXXXXX") || { printf '[FAIL] C temp directory\n'; exit 1; }
 trap 'rm -rf -- "$work"' EXIT
-printf 'int main(void){return 0;}\n' > "$work/main.c"
-if command -v gcc >/dev/null && timeout 30 gcc "$work/main.c" -o "$work/test" && timeout 10 "$work/test"; then
-  printf '[PASS] C compile and execute\n'
-else printf '[FAIL] C compile or execution\n'; fi
+export TMPDIR="$work"
+printf '#include <stdio.h>\nint main(void){puts("AKSARA_C_OK");return 0;}\n' > "$work/main.c"
+if command -v gcc >/dev/null; then
+  printf '\n=== C toolchain ===\n'
+  printf 'cc1: '; gcc -print-prog-name=cc1
+  printf 'crt1: '; gcc -print-file-name=crt1.o
+  if timeout 45 gcc -c "$work/main.c" -o "$work/main.o"; then
+    printf '[PASS] C compile\n'
+    if timeout 45 gcc "$work/main.o" -o "$work/test"; then
+      printf '[PASS] C link\n'
+      if timeout 15 "$work/test" > "$work/result" 2>&1; then
+        if grep -qx AKSARA_C_OK "$work/result"; then printf '[PASS] C execute\n'; else printf '[FAIL] C output\n'; cat "$work/result"; fi
+      else
+        rc=$?; printf '[FAIL %s] C execute\n' "$rc"; cat "$work/result"
+        printf 'ELF interpreter: '; readelf -l "$work/test" | grep interpreter
+      fi
+    else rc=$?; printf '[FAIL %s] C link\n' "$rc"; fi
+  else rc=$?; printf '[FAIL %s] C compile\n' "$rc"; fi
+else printf '[MISSING] GCC\n'; fi
 if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi

@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application>
+        <service android:name=".feature.chat.AksaraRuntimeService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible interactive Linux terminal session continuity with explicit Stop action" />
+        </service>
         <!-- Fixtures are installed by ComposeTestRule, not onCreate. A pending
              rotation from a preceding test must not recreate this empty host
              and discard the installed composition. Match the launcher posture. -->

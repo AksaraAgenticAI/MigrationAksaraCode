@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
+import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
@@ -55,6 +57,12 @@ private val glassTint = Brush.verticalGradient(listOf(Color(0x246F2833), Color(0
 private val terminalTint = Brush.verticalGradient(listOf(Color(0x73101218), Color(0x73101218)))
 private val shape = RoundedCornerShape(15.dp)
 
+private object CortexSessionOwner {
+    private val store = ViewModelStore()
+    fun model(app: Application): CortexPreviewViewModel =
+        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[CortexPreviewViewModel::class.java]
+}
+
 class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {
     var status by mutableStateOf("Checking")
         private set
@@ -68,7 +76,15 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     private var terminal: TerminalView? = null
     private var ctrl = false
-    init { checkRuntime() }
+    init {
+        AksaraRuntimeService.stopTerminal = { stopSession() }
+        checkRuntime()
+    }
+
+    private fun stopSession() {
+        session?.finishIfRunning()
+        AksaraRuntimeService.updateTerminal(false)
+    }
 
     fun checkRuntime() {
         if (busy || session?.isRunning == true) return
@@ -95,6 +111,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     fun submit(text: String) {
         if (busy) return
         if (session?.isRunning == true) {
+            AksaraRuntimeService.start(getApplication<Application>())
             session?.write(text + "\r")
         } else if (text.trim().equals("setuju", true)) {
             busy = true
@@ -117,6 +134,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     private fun startSession(developerReady: Boolean) {
         val app = getApplication<Application>()
+        AksaraRuntimeService.start(app)
         session?.finishIfRunning()
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
             CortexPreviewRuntime.home(app).absolutePath,
@@ -124,6 +142,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         session = next
         terminal?.attachSession(next)
         status = "Ready"
+        AksaraRuntimeService.updateTerminal(true)
         detail = if (developerReady) "Ubuntu & glibc development overlay lulus. Packages tersedia untuk setup." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
     }
 
@@ -150,6 +169,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun onSessionFinished(finishedSession: TerminalSession) {
         if (session === finishedSession) {
             status = "Stopped"
+            AksaraRuntimeService.updateTerminal(false)
             detail = "Sesi tamat (exit " + runCatching { finishedSession.exitStatus }.getOrDefault(-1) + "). Tekan Enter untuk memulakan semula."
             terminal?.onScreenUpdated()
         }
@@ -192,8 +212,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
 @Composable
 fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit) {
-    val vm: CortexPreviewViewModel = viewModel()
     val context = LocalContext.current
+    val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
     var input by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf("") }
     var exportPath by rememberSaveable { mutableStateOf("") }
@@ -244,7 +264,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setTextSize((14 * ctx.resources.displayMetrics.scaledDensity).toInt().coerceAtLeast(14))
+                    setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
                     setTypeface(android.graphics.Typeface.MONOSPACE)
                     isFocusable=true; isFocusableInTouchMode=true
                     vm.attach(this)
@@ -321,9 +341,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     TextButton(onClick={command("sudo apt-get check; apt-mark showhold; apt-cache policy libc6 libc6-dev libc-dev-bin")}) { Text("Check APT dependencies",color=gold) }
                     TextButton(onClick={command("sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client curl wget nano tmux")}) { Text("Install Git & essentials",color=gold) }
                     TextButton(onClick={command("sudo apt-get install --no-remove -y python3 python3-venv python3-pip nodejs npm")}) { Text("Install Python & Node.js",color=gold) }
-                    TextButton(onClick={command("sudo apt-get install --no-remove -y gcc g++ dpkg-dev cmake make rustc cargo golang-go")}) { Text("Install compilers",color=gold) }
+                    TextButton(onClick={command("sudo apt-get install --no-remove -y gcc g++ dpkg-dev cmake make rustc cargo")}) { Text("Install compilers",color=gold) }
                     TextButton(onClick={command("sudo apt-get install --no-remove -y ffmpeg vim htop dnsutils")}) { Text("Install media & utilities",color=gold) }
                     TextButton(onClick={command(CortexPreviewRuntime.packageCommand)}) { Text("Install all developer tools",color=gold) }
+                    TextButton(onClick={command("sudo apt-get remove golang-go golang-1.26-go golang-1.26-src")}) { Text("Remove unused Go (review APT plan)",color=gold) }
                     TextButton(onClick={command("apt list --installed")}) { Text("List installed packages",color=gold) }
                 }
                 else -> { Text(vm.detail,color=pale); TextButton(onClick={dialog="";vm.checkRuntime()}) {Text("Recheck runtime",color=gold)} }
