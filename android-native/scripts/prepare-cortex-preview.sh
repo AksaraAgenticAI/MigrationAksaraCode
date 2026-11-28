@@ -27,6 +27,10 @@ mkdir -p "$OUT/java/org/cortex/terminal" "$OUT/assets/cortex-licenses" "$OUT/jni
 for part in runtime pty; do
   cp -a "$TEMP/source/app/src/main/java/org/cortex/terminal/$part" "$OUT/java/org/cortex/terminal/"
 done
+# BootstrapManager uses DocumentPaths.deleteTree for symlink-safe rootfs cleanup.
+# Import only the pure helper, not the upstream exported DocumentsProvider.
+mkdir -p "$OUT/java/org/cortex/terminal/documents"
+cp "$TEMP/source/app/src/main/java/org/cortex/terminal/documents/DocumentPaths.kt" "$OUT/java/org/cortex/terminal/documents/DocumentPaths.kt"
 cp "$TEMP/source/LICENSE" "$OUT/assets/cortex-licenses/LICENSE"
 if [ -f "$TEMP/source/NOTICE" ]; then cp "$TEMP/source/NOTICE" "$OUT/assets/cortex-licenses/NOTICE"; fi
 python3 - "$TEMP/$APK" "$OUT" <<'PY'
