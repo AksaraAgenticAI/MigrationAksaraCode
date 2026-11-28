@@ -77,8 +77,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     CortexPreviewRuntime.installed(getApplication())
                 }
                 if (installed) {
-                    withContext(Dispatchers.IO) { CortexPreviewRuntime.verifyShell(getApplication()) }
-                    startSession()
+                    val developerReady = withContext(Dispatchers.IO) { CortexPreviewRuntime.verifyShell(getApplication()) }
+                    startSession(developerReady)
                 } else {
                     status = "Setup"
                     detail = "Taip setuju untuk memasang Ubuntu 26.04 ARM64. Arkib base dibundel dalam APK."
@@ -99,12 +99,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             detail = "Memasang Ubuntu…"
             viewModelScope.launch {
                 try {
-                    withContext(Dispatchers.IO) {
+                    val developerReady = withContext(Dispatchers.IO) {
                         CortexPreviewRuntime.install(getApplication()) { percent ->
                             viewModelScope.launch { progress = percent.coerceIn(0,100) }
                         }
                     }
-                    startSession()
+                    startSession(developerReady)
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
                 finally { busy = false }
@@ -112,7 +112,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         } else checkRuntime()
     }
 
-    private fun startSession() {
+    private fun startSession(developerReady: Boolean) {
         val app = getApplication<Application>()
         session?.finishIfRunning()
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
@@ -121,7 +121,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         session = next
         terminal?.attachSession(next)
         status = "Ready"
-        detail = "Ubuntu probe lulus. Developer tools boleh dipasang melalui Packages."
+        detail = if (developerReady) "Ubuntu & glibc development overlay lulus. Packages tersedia untuk setup." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
     }
 
     fun attach(view: TerminalView) {
@@ -291,7 +291,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Packages" -> {
                     Text("Developer toolkit dipasang dari Ubuntu APT melalui arahan yang kau sahkan. Perlu internet dan storan mencukupi.",color=pale)
-                    TextButton(onClick={command(CortexPreviewRuntime.packageCommand)}) { Text("Install developer toolkit",color=gold) }
+                    TextButton(onClick={command("sudo apt-get check; apt-mark showhold; apt-cache policy libc6 libc6-dev libc-dev-bin")}) { Text("Check APT dependencies",color=gold) }
+                    TextButton(onClick={command("sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client curl wget nano tmux")}) { Text("Install Git & essentials",color=gold) }
+                    TextButton(onClick={command("sudo apt-get install --no-remove -y python3 python3-venv python3-pip nodejs npm")}) { Text("Install Python & Node.js",color=gold) }
+                    TextButton(onClick={command("sudo apt-get install --no-remove -y build-essential cmake make rustc cargo golang-go")}) { Text("Install compilers",color=gold) }
+                    TextButton(onClick={command("sudo apt-get install --no-remove -y ffmpeg vim htop dnsutils")}) { Text("Install media & utilities",color=gold) }
+                    TextButton(onClick={command(CortexPreviewRuntime.packageCommand)}) { Text("Install all developer tools",color=gold) }
                     TextButton(onClick={command("apt list --installed")}) { Text("List installed packages",color=gold) }
                 }
                 else -> { Text(vm.detail,color=pale); TextButton(onClick={dialog="";vm.checkRuntime()}) {Text("Recheck runtime",color=gold)} }

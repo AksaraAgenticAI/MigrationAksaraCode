@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.cortex.terminal.runtime.BootstrapManager
 import org.cortex.terminal.runtime.Environment
+import org.cortex.terminal.runtime.DevPackages
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
@@ -14,7 +15,7 @@ import java.util.concurrent.TimeUnit
 /** A separate runtime. Never aliases the Kali rootfs or tells the legacy agent it is installed. */
 internal object CortexPreviewRuntime {
     const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
-    const val packageCommand = "sudo apt update && sudo apt install -y git gh openssh-client python3 python3-venv python3-pip nodejs npm build-essential cmake make rustc cargo golang-go ffmpeg curl wget nano vim tmux htop dnsutils"
+    const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm build-essential cmake make rustc cargo golang-go ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "cat /etc/os-release; uname -m; for p in apt git gh ssh python3 node npm gcc g++ cmake make rustc cargo go ffmpeg curl wget nano vim tmux htop; do command -v \$p || printf 'Missing: %s\\n' \$p; done"
     private val installLock = Any()
 
@@ -63,8 +64,20 @@ internal object CortexPreviewRuntime {
         .filterNot { it.startsWith("CORTEX_EXEC_BIN=") }.toTypedArray() +
         arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath)
 
+    /** Upstream overlay registers real matching glibc development files without unholding libc6. */
+    private fun ensureDeveloperOverlay(context: Context): Boolean {
+        val root = Environment.getCortexRoot(context)
+        BootstrapManager.ensureDevPackages(context, root)
+        val status = File(root, "var/lib/dpkg/status").readText()
+        return DevPackages.PACKAGES.all { DevPackages.isInstalled(status, it) }
+    }
+
     /** A bounded actual native process, never a static Ready flag. */
-    fun verifyShell(context: Context) {
+    fun verifyShell(context: Context): Boolean {
+        // Repair both fresh and existing Ubuntu installations before the shell opens.
+        val developerReady = runCatching { ensureDeveloperOverlay(context) }
+            .onFailure { android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
+            .getOrDefault(false)
         val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
         var child: Process? = null
         try {
@@ -86,6 +99,7 @@ internal object CortexPreviewRuntime {
             child?.takeIf { it.isAlive }?.destroyForcibly()
             log.delete()
         }
+        return developerReady
     }
 
     /** SAF import: private home, sanitized name, bounded copy; no broad storage grant. */

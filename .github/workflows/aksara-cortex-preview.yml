@@ -157,6 +157,7 @@ jobs:
               names=set(z.namelist())
               for p in ['assets/bootstrap-arm64.tar.zst','lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE']:
                   assert p in names,p
+              assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
               assert not any('libaksara_proot' in n for n in names)
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"

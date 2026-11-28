@@ -42,6 +42,7 @@ with zipfile.ZipFile(apk) as z:
                 'lib/arm64-v8a/libcortex-exec.so', 'lib/arm64-v8a/libcortex-pty.so']
     for name in required:
         assert name in names, f'Missing upstream component: {name}'
+    assert names.intersection({"assets/devpkgs-arm64.tar", "assets/devpkgs-arm64.tar.gz"}), "Missing Cortex glibc development overlay"
     for item in z.infolist():
         name = item.filename
         p = pathlib.PurePosixPath(name)
