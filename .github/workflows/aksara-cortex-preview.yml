@@ -162,9 +162,39 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
           cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
-          (cd delivery && sha256sum *.apk > SHA256SUMS)
+          test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
+          (cd delivery && sha256sum *.apk *.tar.gz > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: Aksara-Cortex-Foundation-QA
           path: delivery/
           if-no-files-found: error
+
+  publish-cortex-qa:
+    needs: cortex
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Aksara-Cortex-Foundation-QA
+          path: delivery
+      - name: Publish verified Cortex APK as a separate QA pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd delivery && sha256sum -c SHA256SUMS)
+          tag="cortex-qa-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" \
+            delivery/Aksara-AI-Beta-Cortex-Engine.apk \
+            delivery/SHA256SUMS \
+            delivery/stockfish-19-corresponding-source.tar.gz \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "Aksara AI Beta Cortex Engine ARM64 (QA)" \
+            --notes "Experimental SDK 35 Cortex V1–V7 build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+          echo "Cortex QA APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Aksara-AI-Beta-Cortex-Engine.apk" >> "$GITHUB_STEP_SUMMARY"
