@@ -53,7 +53,7 @@ test('Fixed agent slots are reserved for V8 and do not launch fake shells',()=>{
 test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.match(s,/private fun CortexCommandBar\(/);
  assert.match(s,/R.drawable.aksara_cortex_paste/);
- assert.match(s,/R.drawable.aksara_cortex_enter/);
+ assert.match(s,/AksaraIcon\("send",Modifier.size\(23.dp\)/);
  assert.match(s,/onInterrupt=\{vm.interrupt\(\)\}/);
  assert.match(s,/onLongClick=if\(canInterrupt\) onInterrupt else null/);
  assert.match(s,/onSend=\{if\(enabled\) onEnter\(\)\}/);
@@ -61,4 +61,6 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
+ assert.match(s,/Text\("Ubuntu 26\.04 · ARM64"/);
+ assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
 });

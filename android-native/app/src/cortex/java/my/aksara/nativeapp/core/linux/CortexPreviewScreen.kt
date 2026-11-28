@@ -323,7 +323,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     Text("Aksara Linux",color=pale,fontSize=19.sp,maxLines=1)
                     Text("Cortex Engine",color=gold,fontSize=12.sp)
-                    Text("Ubuntu 26.04 · ARM64 · Rootless",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text("Ubuntu 26.04 · ARM64",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.clip(RoundedCornerShape(50)).background(stateColor.copy(alpha=.10f)).padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -659,8 +659,7 @@ private fun CortexCommandBar(
                     onLongClickLabel=if(canInterrupt) "Interrupt session" else null,
                     onLongClick=if(canInterrupt) onInterrupt else null,
                     onClick={if(enabled) onEnter()}),contentAlignment=Alignment.Center) {
-                Icon(painterResource(R.drawable.aksara_cortex_enter),contentDescription=null,
-                    tint=if(enabled || canInterrupt) gold else muted.copy(alpha=.45f),modifier=Modifier.size(23.dp))
+                AksaraIcon("send",Modifier.size(23.dp),if(enabled || canInterrupt) gold else muted.copy(alpha=.45f))
             }
         }
     }
