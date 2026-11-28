@@ -42,27 +42,50 @@ internal object CortexPreviewRuntime {
         return shell
     }
 
-    fun env(context: Context): Array<String> = Environment.buildEnvironment(context) +
-        arrayOf("CORTEX_EXEC_BIN=" + shell(context).absolutePath)
+    // Use the same ld.so --argv0 <name> <program> launch contract as upstream cortex-pty.
+    // The runner maps the loader itself, avoiding direct exec from writable app data.
+    private fun loader(context: Context): File {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val candidates = listOf("usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+            "usr/lib/aarch64-linux-gnu/ld-2.43.so", "lib/ld-linux-aarch64.so.1",
+            "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1", "usr/lib/ld-linux-aarch64.so.1")
+        return candidates.asSequence().map { File(root, it).canonicalFile }
+            .firstOrNull { it.isFile && it.path.startsWith(root.path + "/") }
+            ?: error("Cortex doctor: Ubuntu glibc loader tidak ditemui.")
+    }
+
+    fun argv(context: Context, vararg args: String): Array<String> {
+        val target = shell(context)
+        return arrayOf(loader(context).absolutePath, "--argv0", target.name, target.absolutePath, *args)
+    }
+
+    fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
+        .filterNot { it.startsWith("CORTEX_EXEC_BIN=") }.toTypedArray() +
+        arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath)
 
     /** A bounded actual native process, never a static Ready flag. */
     fun verifyShell(context: Context) {
-        val executable = shell(context)
         val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
+        var child: Process? = null
         try {
-            val process = ProcessBuilder(runner(context).absolutePath, "-c",
-                "test -x /usr/bin/apt && test -n \"\$CORTEX_ROOT\" && grep -q '^ID=ubuntu' /etc/os-release && test \"\$(uname -m)\" = aarch64")
+            val args = argv(context, "-c",
+                "test -n \"\$CORTEX_ROOT\" && test -x /usr/bin/apt && grep -q '^ID=ubuntu' /etc/os-release && test \"\$(uname -m)\" = aarch64 && /usr/bin/apt --version && printf 'CORTEX_PROBE_OK\\n'")
+            val process = ProcessBuilder(listOf(runner(context).absolutePath) + args.drop(1))
                 .directory(home(context)).redirectErrorStream(true).redirectOutput(log).apply {
                     environment().clear()
                     env(context).forEach { value -> environment()[value.substringBefore('=')] = value.substringAfter('=') }
-                    environment()["CORTEX_EXEC_BIN"] = executable.absolutePath
                 }.start()
-            if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                error("Cortex doctor: shell probe timeout.")
+            child = process
+            if (!process.waitFor(30, TimeUnit.SECONDS)) error("Cortex doctor: shell probe timeout.")
+            val output = log.inputStream().use { it.readNBytes(8192).toString(Charsets.UTF_8) }
+            check(process.exitValue() == 0 && output.contains("CORTEX_PROBE_OK")) {
+                "Cortex doctor: exit " + process.exitValue() + "\n" +
+                    output.replace(context.filesDir.absolutePath, "<app-data>").take(650).ifBlank { "Tiada output loader." }
             }
-            check(process.exitValue() == 0) { "Cortex doctor: Ubuntu/ARM64/APT probe gagal (exit " + process.exitValue() + ")." }
-        } finally { log.delete() }
+        } finally {
+            child?.takeIf { it.isAlive }?.destroyForcibly()
+            log.delete()
+        }
     }
 
     /** SAF import: private home, sanitized name, bounded copy; no broad storage grant. */

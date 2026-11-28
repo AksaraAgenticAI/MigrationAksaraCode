@@ -20,6 +20,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -39,7 +47,9 @@ import java.io.File
 private val red = Color(0xFFCB303C)
 private val gold = Color(0xFFF0C27C)
 private val pale = Color(0xFFF7EDE4)
-private val panel = Color(0xFF1D1012)
+private val panel = Color(0xCC19141A)
+private val glassTint = Brush.verticalGradient(listOf(Color(0x246F2833), Color(0x25101722)))
+private val terminalTint = Brush.verticalGradient(listOf(Color(0x73101218), Color(0x73101218)))
 private val shape = RoundedCornerShape(15.dp)
 
 class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {
@@ -74,7 +84,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     detail = "Taip setuju untuk memasang Ubuntu 26.04 ARM64. Arkib base dibundel dalam APK."
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(220) }
+            catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
             finally { busy = false }
         }
     }
@@ -96,7 +106,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     }
                     startSession()
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(220) }
+                catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
                 finally { busy = false }
             }
         } else checkRuntime()
@@ -104,11 +114,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     private fun startSession() {
         val app = getApplication<Application>()
-        val shell = CortexPreviewRuntime.shell(app).absolutePath
         session?.finishIfRunning()
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
             CortexPreviewRuntime.home(app).absolutePath,
-            arrayOf(shell, "-l", "-i"), CortexPreviewRuntime.env(app), 3000, this)
+            CortexPreviewRuntime.argv(app, "-l", "-i"), CortexPreviewRuntime.env(app), 3000, this)
         session = next
         terminal?.attachSession(next)
         status = "Ready"
@@ -148,7 +157,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     override fun onPasteTextFromClipboard(session: TerminalSession?) { session?.write(clipboard()) }
     override fun onBell(session: TerminalSession) {}
-    override fun onColorsChanged(session: TerminalSession) { terminal?.invalidate() }
+    override fun onColorsChanged(session: TerminalSession) { terminal?.setBackgroundColor(android.graphics.Color.TRANSPARENT); terminal?.invalidate() }
     override fun onTerminalCursorStateChange(state: Boolean) {}
     override fun getTerminalCursorStyle(): Int? = null
     override fun onScale(scale: Float) = 1f
@@ -191,9 +200,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     BackHandler { if (dialog.isNotEmpty()) dialog="" else onBack() }
     fun command(value: String) { input = value; dialog="" }
-    Column(Modifier.fillMaxSize().background(Color(0xFF090809)).safeDrawingPadding().padding(12.dp),
+    val backdrop = remember { HazeState() }
+    val margins = aksaraDeviceMargins()
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides red) {
+    Box(Modifier.fillMaxSize()) {
+    ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=margins.horizontal)
+        .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF401519),panel,Color(0xFF24100E))),shape).border(1.dp,red.copy(alpha=.7f),shape).padding(12.dp)) {
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=19.dp,blur=9.dp,brush=glassTint) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("A",color=gold,fontSize=31.sp,modifier=Modifier.padding(end=12.dp))
                 Column(Modifier.weight(1f)) {
@@ -204,14 +220,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
             Text("Ubuntu 26.04 ARM64 · Rootless · QA",color=gold,fontSize=11.sp)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().border(1.dp,red,shape).background(Color.Black,shape).padding(6.dp)) {
-            Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(9.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+        }
+        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=19.dp,blur=22.dp,brush=terminalTint) {
+        Column(Modifier.fillMaxSize().padding(6.dp)) {
+            Row(Modifier.fillMaxWidth().background(Color(0x203F1B22), RoundedCornerShape(12.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text(">_  Aksara Linux Terminal",color=gold,fontSize=13.sp,modifier=Modifier.weight(1f))
                 Text("Ctrl+C",color=gold,fontSize=12.sp,modifier=Modifier.clickable { vm.interrupt() }.padding(4.dp))
             }
             if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
-                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setTextSize(14)
                     setTypeface(android.graphics.Typeface.MONOSPACE)
                     isFocusable=true; isFocusableInTouchMode=true
@@ -220,27 +238,38 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text("Cortex Engine · " + vm.status,color=gold,fontFamily=FontFamily.Monospace,fontSize=14.sp)
-                    Text(vm.detail,color=pale,fontSize=13.sp)
+                    Text(vm.detail,color=pale,fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
+                    if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text("Cuba lagi",color=gold) }
                     if (vm.status=="Installing") LinearProgressIndicator(progress={vm.progress/100f},modifier=Modifier.fillMaxWidth(),color=red)
                     Text("Terminal berkongsi sandbox Aksara. Jalankan hanya arahan dan pakej yang kau percayai.",color=Color(0xFFD6AAA8),fontSize=12.sp)
                 }
             }
             if (vm.session != null) Text(vm.detail,color=gold,fontSize=10.sp,maxLines=2)
         }
+        }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Storage","GitHub","Packages","Doctor").forEach { item ->
-                Box(Modifier.weight(1f).background(panel,shape).border(1.dp,red.copy(alpha=.65f),shape).clickable {
+                AksaraGlassSurface(Modifier.weight(1f).clickable {
                     if(item=="Doctor" && vm.session?.isRunning==true) command(CortexPreviewRuntime.doctorCommand) else dialog=item
-                }.padding(vertical=11.dp),contentAlignment=Alignment.Center) { Text(item,color=gold,fontSize=11.sp) }
+                },radius=15.dp,blur=9.dp,brush=glassTint) {
+                    Box(Modifier.fillMaxWidth().padding(vertical=11.dp),contentAlignment=Alignment.Center) { Text(item,color=gold,fontSize=11.sp) }
+                }
             }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Text("Paste",color=gold,fontSize=12.sp,modifier=Modifier.border(1.dp,red,shape).clickable { input=vm.clipboard() }.padding(10.dp))
+            AksaraGlassSurface(Modifier.clickable { input=vm.clipboard() },radius=15.dp,blur=9.dp,brush=glassTint) {
+                Text("Paste",color=gold,fontSize=12.sp,modifier=Modifier.padding(10.dp))
+            }
             OutlinedTextField(value=input,onValueChange={input=it},modifier=Modifier.weight(1f),singleLine=true,
-                placeholder={Text("Type a command…",fontSize=11.sp)},textStyle=LocalTextStyle.current.copy(fontSize=13.sp,color=pale),
+                shape=shape, keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send), keyboardActions=KeyboardActions(onSend={if(!vm.busy){val value=input;input="";vm.submit(value)}}),
+                placeholder={Text("Type a command…",fontSize=11.sp,color=pale.copy(alpha=.6f))},textStyle=LocalTextStyle.current.copy(fontSize=13.sp,color=pale),
                 colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=gold,unfocusedBorderColor=red,focusedTextColor=pale,unfocusedTextColor=pale,cursorColor=gold))
-            Text("Enter",color=Color.Black,fontSize=12.sp,modifier=Modifier.background(gold,shape).clickable { val value=input; input=""; vm.submit(value) }.padding(12.dp))
+            AksaraGlassSurface(Modifier.clickable(enabled=!vm.busy) { val value=input; input=""; vm.submit(value) },radius=15.dp,blur=9.dp,brush=glassTint) {
+                Text("Enter",color=gold,fontSize=12.sp,modifier=Modifier.padding(12.dp))
+            }
         }
+    }
+    }
     }
     if(dialog.isNotEmpty()) AlertDialog(onDismissRequest={dialog=""},title={Text(dialog,color=gold)},containerColor=panel,
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
