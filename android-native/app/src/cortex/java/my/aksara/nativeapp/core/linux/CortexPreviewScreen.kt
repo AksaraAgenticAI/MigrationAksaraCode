@@ -323,7 +323,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     Text("Aksara Linux",color=pale,fontSize=19.sp,maxLines=1)
                     Text("Cortex Engine",color=gold,fontSize=12.sp)
-                    Text("Ubuntu 26.04 · ARM64",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text("Ubuntu 26.04 · ARM64 · Native ELF Loader",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.clip(RoundedCornerShape(50)).background(stateColor.copy(alpha=.10f)).padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -650,10 +650,7 @@ private fun CortexCommandBar(
                         inner()
                     }
                 })
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
-                .background(if(enabled) Brush.verticalGradient(listOf(Color(0x65B48A4F),Color(0x483F2B20)))
-                    else Brush.verticalGradient(listOf(Color(0x20101014),Color(0x20101014))))
-                .border(1.dp,if(enabled) gold.copy(alpha=.65f) else glassEdge.copy(alpha=.45f),RoundedCornerShape(22.dp))
+            Box(Modifier.size(44.dp)
                 .semantics { contentDescription=if(canInterrupt) "Enter; long press to interrupt session" else "Enter" }
                 .combinedClickable(enabled=enabled || canInterrupt,onClickLabel="Enter",
                     onLongClickLabel=if(canInterrupt) "Interrupt session" else null,

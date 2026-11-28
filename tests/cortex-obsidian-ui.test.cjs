@@ -61,6 +61,14 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
- assert.match(s,/Text\("Ubuntu 26\.04 · ARM64"/);
+ assert.match(s,/Text\("Ubuntu 26\.04 · ARM64 · Native ELF Loader"/);
  assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
+});
+
+test('Enter icon has no separate circle, border or background',()=>{
+ const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ const enter=dock.slice(dock.lastIndexOf('Box(Modifier.size(44.dp)'));
+ assert.match(enter,/AksaraIcon\("send"/);
+ assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
+ assert.match(enter,/\.combinedClickable\(/);
 });
