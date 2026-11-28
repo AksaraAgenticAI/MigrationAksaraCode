@@ -22,6 +22,7 @@ internal object CortexAgentRuntime {
     }
     fun builder(context:Context,folder:File,command:List<String>):ProcessBuilder {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)
+        if(command.contains("/usr/local/bin/aksara-agents")) CortexPreviewRuntime.prepareAgentScripts(context)
         val argv=CortexPreviewRuntime.argv(context,"-c","cd -- \"\$1\" || exit 1; shift; exec \"\$@\"", "aksara",folder.absolutePath,*command.toTypedArray())
         return ProcessBuilder(listOf(CortexPreviewRuntime.runner(context).absolutePath)+argv.drop(1)).directory(folder).apply{
             environment().clear()

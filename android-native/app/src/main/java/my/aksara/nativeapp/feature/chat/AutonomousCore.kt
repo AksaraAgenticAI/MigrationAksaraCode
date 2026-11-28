@@ -329,7 +329,7 @@ internal object AutonomousHeadlessAgent {
         val step=if(python)"autonomous.python" else if(hermes)"autonomous.hermes" else "autonomous.opencode"
         try{
             progress(step,"running")
-            val cortexPrompt=prompt.replace("/workspace",folder.absolutePath)
+            val cortexPrompt=prompt.substringBefore("Task: "+task.objective).replace("/workspace",folder.absolutePath)+"Task: "+task.objective+prompt.substringAfter("Task: "+task.objective,"")
             val cortexCommand=if(python)listOf("/usr/bin/python3","-I","-u","-c",task.objective) else listOf("bash","/usr/local/bin/aksara-agents","headless",if(hermes)"hermes" else "opencode")+(if(hermes)listOf("-z",cortexPrompt) else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan",cortexPrompt))
             val pb=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,folder,cortexCommand) else ProcessBuilder(args).directory(folder)).redirectOutput(stdout).redirectError(stderr)
             if(!BuildConfig.CORTEX_PREVIEW) pb.environment().apply{

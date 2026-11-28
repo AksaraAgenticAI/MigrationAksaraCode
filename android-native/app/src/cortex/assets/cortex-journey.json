@@ -45,7 +45,7 @@
   },
   {
     "question": "Macam Mana Otak Aksara Berfungsi?",
-    "answer": "Otak aku ialah gabungan Native Intelligence, retrieval memori, core dan learned skills, semantic intent, context manager dan Native System Bridge. Native Gateway menyuntik pengetahuan Aksara yang sama kepada setiap model teks, termasuk provider baru. Model menilai tugasan, bukan menentukan identiti aplikasi.\n\nAdaptive Thinking mengawal bajet; scheduler menilai latency, kegagalan, cooldown dan kemampuan. /agent memilih laluan Autonomous Core secara eksplisit; OpenCode dan Hermes berjalan Aksara Linux Cortex dengan konfigurasi sendiri. 🧠⚙️"
+    "answer": "Otak aku ialah gabungan Native Intelligence, retrieval memori, core dan learned skills, semantic intent, context manager dan Native System Bridge. Android menyertakan konteks Cortex pada soalan Linux kepada Native Gateway; provider perlu mematuhi konteks build semasa. Model menilai tugasan, bukan menentukan identiti aplikasi.\n\nAdaptive Thinking mengawal bajet; scheduler menilai latency, kegagalan, cooldown dan kemampuan. /agent memilih laluan Autonomous Core secara eksplisit; OpenCode dan Hermes berjalan Aksara Linux Cortex dengan konfigurasi sendiri. 🧠⚙️"
   },
   {
     "question": "Apa Itu Adaptive AI Native?",
@@ -73,7 +73,7 @@
   },
   {
     "question": "Apa Itu Agentic AI?",
-    "answer": "**Agentic AI** ialah ruang OpenCode dan Hermes Agent dalam Aksara Linux Cortex. OpenCode fokus coding; Hermes menggunakan tools, memory dan skills tersendiri. Launcher yang ada belum membuktikan agent boleh berjalan.\n\nArahan /agent memilih Autonomous Core untuk menyusun tugas, menjalankan tindakan yang disokong dan melaporkan artifak. Ia bukan kebenaran automatik untuk semua command atau akses telefon. Hasil mesti berdasarkan bukti runtime. 🤖🐧"
+    "answer": "**Agentic AI** ialah integrasi OpenCode untuk coding dan Hermes Agent untuk tugas menggunakan tools. Kedua-duanya mempunyai slot PTY tersendiri dalam Cortex. Kau perlu memasang agent, menyediakan provider sendiri dan menguji inference terlebih dahulu.\n\nArahan `/agent run` menggunakan Native ELF Loader melalui runtime Autonomous; kerja berterusan bergantung kepada Android, had sumber dan izin tool agent. Jangan anggap launcher terpasang bermakna inference berjaya. 🤖⚙️"
   },
   {
     "question": "Apa Beza OpenCode dan Hermes?",
@@ -141,7 +141,7 @@
   },
   {
     "question": "Boleh Guna Aksara Tanpa Internet?",
-    "answer": "Sebahagiannya boleh. Aksara Local boleh menjawab pengetahuan yang dibekalkan bersama APK, dan fungsi tempatan yang dah tersedia boleh digunakan offline. Selepas Aksara Linux Cortex siap dipasang, command yang tak perlukan network boleh dijalankan tanpa internet.\n\nChat model cloud, carian web, image generation dan data live tetap memerlukan sambungan. Pemasangan pertama Kali juga memerlukan internet untuk mendapatkan payload. Jangan kelirukan jawapan Local dengan LLM generatif penuh yang berjalan offline. 📱🐧"
+    "answer": "Sebahagiannya boleh. Aksara Local boleh menjawab pengetahuan yang dibekalkan bersama APK, dan fungsi tempatan yang dah tersedia boleh digunakan offline. Selepas Aksara Linux Cortex siap dipasang, command yang tak perlukan network boleh dijalankan tanpa internet.\n\nChat model cloud, carian web, image generation dan data live tetap memerlukan sambungan. Bootstrap Ubuntu dibundel dalam APK; pemasangan developer toolkit dan agent memerlukan internet. Jangan kelirukan jawapan Local dengan LLM generatif penuh yang berjalan offline. 📱🐧"
   },
   {
     "question": "Siapa Bina Aksara Android?",

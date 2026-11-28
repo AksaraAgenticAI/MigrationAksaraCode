@@ -1,0 +1,6 @@
+# Cortex V7.5–V15 integration acceptance
+
+V7.5: build-specific 40-question journey and 19-entry knowledge asset, native identity and Linux-related cloud context, Tutorial and Native System Bridge.
+V8–V10: pinned OpenCode and Hermes installer port with explicit consent, independent lazy PTY slots, shared per-agent lock, provider setup in CLI. Launcher detection is not proof of inference.
+V11–V14: native ProcessBuilder adapter using the tested Cortex loader contract; legacy PRoot selected only outside Cortex build; Autonomous headless agent/Python/APT/FFmpeg, existing artifact validators and cancellation. Workspace lives in home/aksara-agent-workspace; not a security boundary. Existing CLI provider config is used, no new secret injection. No unattended install on startup.
+V15: source regression contracts and device acceptance gates. Verify both agent installations, inference, parallel slot switching, explicit /agent run tasks, cancellation and artifact open/export. Verify Python, FFmpeg, doctor, and main chat regressions; do not mark integration production ready until build and phone QA pass. Legacy UI/status paths may still need review. V7 baseline 11d6309 is unchanged on its commit; main not merged.

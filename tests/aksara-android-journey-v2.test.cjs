@@ -77,5 +77,14 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answ
 test("The 30-chapter next button ends at chapter 30 without deleting additional Android local answers",() => {
   const vm = fs.readFileSync(vmPath,"utf8");
   assert.match(vm,/nextJourney=i\?\.takeIf \{ it < 29 \}/);
-  assert.match(vm,/assets\.open\("journey\.json"\)/);
+  assert.match(vm,/assets\.open\(if\(BuildConfig.CORTEX_PREVIEW\) "cortex-journey.json" else "journey.json"\)/);
+});
+
+test("Cortex has 40 build-specific journey answers and no stale active Kali claim",()=>{
+ const rows=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
+ assert.equal(rows.length,40);
+ assert.equal(rows[20].question,"Apa Itu Cortex Engine?");
+ assert.match(rows[20].answer,/Native ELF Loader/);
+ assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
+ assert.doesNotMatch(JSON.stringify(rows),/Pemasangan pertama Kali|dalam Kali|Aksara Kali Linux/i);
 });
