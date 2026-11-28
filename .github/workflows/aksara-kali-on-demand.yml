@@ -1,5 +1,8 @@
 name: Aksara AI Beta Kali Linux ARM64
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       refresh_kali:
@@ -18,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build-kali:
-    # Release QA is deliberately manual until the migration is device-tested.
+    # Build release QA automatically on main pushes; manual dispatch remains available.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 150
