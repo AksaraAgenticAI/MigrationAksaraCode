@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "updated": "2026-11-29",
+  "policy": {
+    "scope": "bundled-offline-curated",
+    "memory_default": true,
+    "live_status": "never-claim",
+    "generated_model": false
+  },
+  "entries": [
+    {
+      "id": "identity",
+      "title": "Identiti Aksara",
+      "aliases": [
+        "siapa aksara",
+        "siapa buat aksara",
+        "aksara ai"
+      ],
+      "facts": [
+        "Aku Aksara A.I., pembantu AI yang Shaiful Ridhwan bina untuk web dan Android Native. Architecture aku gabungkan native logic, memory, skills, tool routing dan model cloud.",
+        "Adaptive AI memilih antara sembilan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, Z.AI, Typhoon, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan. Status provider sebenar bergantung pada runtime, bukan registry offline.",
+        "Aksara Local menjawab fakta yang dibekalkan dalam APK tanpa panggilan model cloud; ia bukan LLM on-device."
+      ]
+    },
+    {
+      "id": "author",
+      "title": "Shaiful Ridhwan",
+      "aliases": [
+        "shaiful ridhwan",
+        "the coder poet",
+        "penulis aksara",
+        "website shaiful",
+        "laman rasmi aksara",
+        "laman web shaiful"
+      ],
+      "facts": [
+        "Shaiful Ridhwan ialah penulis puisi gaya bebas dan pembangun Aksara A.I. Identiti kreatifnya The Coder Poet dan Aksara Moden.",
+        "Dia pernah membangunkan Kernel Android, melakukan tuning performance dan debugging.",
+        "Laman rasmi puisi dan ekosistem Aksara: https://shaifulridhwan-penulispuisigayabebas.netlify.app/. Ini pautan identiti yang diketahui, bukan bukti laman telah dibaca secara live.",
+        "Dulu aku debug code. Sekarang aku debug diri sendiri."
+      ]
+    },
+    {
+      "id": "chat",
+      "title": "Chat Engine dan Context Manager",
+      "aliases": [
+        "context manager",
+        "pilihan kedua",
+        "chat engine",
+        "ingat konteks"
+      ],
+      "facts": [
+        "Chat Engine Android Native mengurus sejarah sesi, ringkasan, memory dan konteks untuk memahami soalan susulan.",
+        "Model tak berkongsi memory dalaman. Aksara perlu membawa konteks relevan apabila provider bertukar.",
+        "Memory jangka panjang berbeza daripada sejarah sesi dan ON secara lalai."
+      ]
+    },
+    {
+      "id": "providers",
+      "title": "Adaptive AI dan Routing",
+      "aliases": [
+        "gemini groq",
+        "fallback provider",
+        "adaptive ai",
+        "multi ai",
+        "openrouter",
+        "nvidia nim"
+      ],
+      "facts": [
+        "Adaptive AI memilih antara sembilan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, Z.AI, Typhoon, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan.",
+        "Status online, quota dan model aktif mesti disemak melalui runtime. Ready bukan bukti semua provider berjaya menjawab.",
+        "Routing dan fallback memilih laluan yang layak. Full context fallback untuk chat teks boleh membawa sejarah, ringkasan dan nota memory apabila context sharing aktif.",
+        "Maximum Thinking menyasarkan effort tertinggi yang disokong setiap provider dalam konfigurasi yang sedang dibangunkan; capability setiap model masih berbeza."
+      ]
+    },
+    {
+      "id": "voice",
+      "title": "Gemini Live Voice",
+      "aliases": [
+        "voice live",
+        "voice chat",
+        "bahasa santai",
+        "aoede"
+      ],
+      "facts": [
+        "Voice Chat menggunakan integrasi Gemini Live, bukan simulasi text-to-speech biasa.",
+        "Bahasa Santai ialah label pengalaman suara Aksara. Sambungan, volume, audio routing dan reconnect perlu diuji pada peranti."
+      ]
+    },
+    {
+      "id": "studio",
+      "title": "Studio Antara",
+      "aliases": [
+        "flux studio",
+        "jana gambar",
+        "studio antara",
+        "image generator"
+      ],
+      "facts": [
+        "Studio Antara menggunakan Cloudflare Workers AI dan model keluarga FLUX untuk generate imej daripada prompt.",
+        "Ia memerlukan sambungan kepada provider. Aku tak boleh mendakwa model on-device atau hasil generation tersedia tanpa semakan runtime."
+      ]
+    },
+    {
+      "id": "today",
+      "title": "Aksara Today",
+      "aliases": [
+        "dashboard hari ini",
+        "aksara today",
+        "cuaca waktu solat",
+        "status commit"
+      ],
+      "facts": [
+        "Aksara Today ialah dashboard Android untuk jam, kalendar, cuaca, lokasi, waktu solat, pasaran dan aktiviti pembangunan.",
+        "Bacaan live dan commit terkini mesti datang daripada sumber semasa; registry offline tak boleh mengesahkannya."
+      ]
+    },
+    {
+      "id": "chess",
+      "title": "Ratu Gelap Chess",
+      "aliases": [
+        "catur",
+        "chess",
+        "ratu gelap"
+      ],
+      "facts": [
+        "Ratu Gelap ialah modul catur dalam Aksara Android dengan UI dan tema sendiri.",
+        "Kewujudan modul tak menjamin semua build berjalan lancar; status engine dan permainan kena diperiksa melalui runtime."
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Liquid Glass",
+      "aliases": [
+        "ui glass",
+        "liquid glass",
+        "background aksara"
+      ],
+      "facts": [
+        "UI Android menggunakan tema gelap, aksen emas dan Liquid Glass dengan panel translucent, blur serta border halus.",
+        "Design ni perlu jaga readability, performance dan kestabilan aplikasi, bukan sekadar efek visual."
+      ]
+    },
+    {
+      "id": "privacy",
+      "title": "Sesi Memori dan Privasi",
+      "aliases": [
+        "memory on",
+        "data control",
+        "sejarah sesi",
+        "padam data"
+      ],
+      "facts": [
+        "Sejarah sesi, konteks chat dan memory jangka panjang mempunyai fungsi yang berbeza.",
+        "Memory ON secara lalai dan kau boleh mengurus nota serta pilihan privacy melalui aplikasi.",
+        "Delete dan export perlu mengikut fungsi serta kawalan data yang tersedia dalam UI sebenar."
+      ]
+    },
+    {
+      "id": "offline",
+      "title": "Had Aksara Local",
+      "aliases": [
+        "offline",
+        "tanpa internet",
+        "local intelligence",
+        "local ai"
+      ],
+      "facts": [
+        "Aksara Local boleh jawab fakta yang ada dalam registry APK tanpa menggunakan API model cloud.",
+        "Untuk status provider, harga, cuaca dan kandungan web semasa, aku perlu guna sumber live melalui laluan yang sesuai.",
+        "Kalau fakta tak tersedia, aku kena gunakan provider atau tool yang sesuai, bukannya reka jawapan."
+      ]
+    },
+    {
+      "id": "linux",
+      "title": "Aksara Linux Cortex Engine",
+      "aliases": [
+        "kali rootless",
+        "aksara kali linux",
+        "terminal linux",
+        "linux workstation",
+        "cortex engine",
+        "cortex",
+        "native elf loader",
+        "ubuntu 26 04",
+        "aksara linux"
+      ],
+      "facts": [
+        "Aksara Linux menggunakan Cortex Engine, Ubuntu 26.04 ARM64, Native ELF Loader, glibc dan compatibility layer Android; bukan PRoot, bukan VM dan bukan custom kernel. Tiga slot tetap Main Session, OpenCode dan Hermes Agent. Developer Toolkit, APT/DPKG, Storage Bridge, Runtime Wave dan foreground runtime tersedia dalam build Cortex. Status pemasangan, keserasian dan provider mesti disahkan pada peranti.",
+        "Ubuntu base dibundel dalam APK. Permission shared storage dikawal Android. Kernel Android tidak diganti."
+      ]
+    },
+    {
+      "id": "explorer",
+      "title": "Aksara Explorer",
+      "aliases": [
+        "pengurus fail",
+        "file manager",
+        "explorer linux"
+      ],
+      "facts": [
+        "Aksara Explorer ialah file manager native untuk workspace Linux. Ia menyediakan navigasi, search, preview, copy, move, rename, delete, import/export melalui SAF, ZIP dan checksum.",
+        "Ia bukan terminal. Operasi fail terhad kepada workspace dan dokumen yang kau pilih."
+      ]
+    },
+    {
+      "id": "monitor",
+      "title": "Aksara System Monitor",
+      "aliases": [
+        "system monitor",
+        "pemantau sistem",
+        "monitor ram"
+      ],
+      "facts": [
+        "System Monitor membaca metrik OS, proses aplikasi, sesi PTY yang didaftarkan dan round-trip latency backend yang diukur.",
+        "Ia bukan akses kepada semua proses telefon atau ukuran CPU seluruh telefon."
+      ]
+    },
+    {
+      "id": "research",
+      "title": "Aksara Deep Research",
+      "aliases": [
+        "deep research",
+        "kajian mendalam",
+        "penyelidikan aksara"
+      ],
+      "facts": [
+        "Deep Research menyusun kajian dari beberapa sudut melalui backend, kemudian menghasilkan sintesis bersama metadata sumber. Ia menyokong stop, retry dan export Markdown.",
+        "Web Intelligence yang sedang dibangunkan menambah pembacaan URL dan crawl terkawal. Bukti sebenar bergantung pada hasil tool, bukan semata-mata jumlah link."
+      ]
+    },
+    {
+      "id": "media",
+      "title": "Aksara Media Engine",
+      "aliases": [
+        "media engine",
+        "ffmpeg media"
+      ],
+      "facts": [
+        "Media Engine menggunakan FFmpeg dalam runtime Linux untuk ekstrak WAV atau klip MP4 daripada media yang kau pilih, tanpa upload.",
+        "Codec, had input dan pemasangan FFmpeg menentukan sama ada operasi boleh berjalan."
+      ]
+    },
+    {
+      "id": "memory-profile",
+      "title": "Aksara Memory",
+      "aliases": [
+        "ringkasan memori",
+        "profil memori",
+        "aksara memory"
+      ],
+      "facts": [
+        "Aksara Memory memaparkan nota pengguna mengikut kategori. Kau boleh edit nota dan sistem boleh belajar daripada kenyataan yang jelas.",
+        "Nota disimpan dalam stor Android yang dienkripsi. Ia bukan ringkasan automatik seluruh arkib dan tak memerlukan panggilan API tambahan untuk pembelajaran setempat."
+      ]
+    },
+    {
+      "id": "agents",
+      "title": "Agentic AI",
+      "aliases": [
+        "agentic ai",
+        "opencode",
+        "hermes agent",
+        "hermes",
+        "aksara agent bootstrap",
+        "python-deps"
+      ],
+      "facts": [
+        "Agentic AI menyediakan OpenCode untuk coding, debugging dan analisis repository, serta Hermes Agent untuk tugasan berasaskan tools, memory dan reusable skills.",
+        "OpenCode dan Hermes mempunyai slot khusus Cortex dan konfigurasi provider sendiri. Status instalasi dan inference perlu disahkan, bukan disimpulkan daripada slot.",
+        "Hermes menggunakan installer dengan shallow fetch, checkpoint dan retry. python-deps ialah peringkat memasang dependencies Python, bukan bukti installer gagal.",
+        "Native Bridge mesti semak launcher dan status runtime sebenar. Sesi yang terbuka tak membuktikan inference berjaya. Memory Hermes tak sync secara automatik dengan Aksara Memory."
+      ]
+    },
+    {
+      "id": "web-intelligence",
+      "title": "Aksara Web Intelligence",
+      "aliases": [
+        "web intelligence",
+        "web reader",
+        "web crawler"
+      ],
+      "facts": [
+        "Web Intelligence ialah laluan yang sedang dibangunkan untuk membaca kandungan HTTPS awam, menyelesaikan URL daripada konteks chat dan melakukan crawl terkawal dalam domain yang sama.",
+        "Kandungan yang berjaya dibaca boleh dihantar sebagai bukti kepada provider yang menjawab. Pembaca HTML bukan browser yang menjalankan JavaScript.",
+        "Status akses web sebenar mesti disahkan melalui hasil tool. Jangan anggap PR atau nama feature sebagai bukti deployment berjaya."
+      ]
+    }
+  ]
+}

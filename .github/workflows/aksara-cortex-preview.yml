@@ -1,0 +1,233 @@
+name: Aksara Cortex Foundation QA
+on:
+  push:
+    branches: [development]
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/aksara-cortex-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  attestations: read
+concurrency:
+  group: cortex-foundation-qa
+  cancel-in-progress: true
+jobs:
+  cortex:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      AKSARA_CI_COMPILER_REPOSITORY: /tmp/aksara-compiler-repository
+      AKSARA_PREVIEW_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify Android source contracts
+        run: node --test tests/aksara-android-journey-v2.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs android-native/game-tests/*.test.cjs
+      - name: Check deployed Native V6 readiness
+        id: gateway
+        continue-on-error: true
+        env:
+          AKSARA_REQUIRE_NATIVE_REVISION: "5"
+        run: node scripts/verify-native-gateway.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bootstrap checksum-pinned Gradle with official mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/aksara-gradle.zip"
+          expected="20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"
+          downloaded=false
+          for url in "https://downloads.gradle.org/distributions/gradle-8.13-bin.zip" "https://services.gradle.org/distributions/gradle-8.13-bin.zip"; do
+            rm -f "$archive"
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 300 "$url" -o "$archive" \
+              && printf '%s  %s\n' "$expected" "$archive" | sha256sum --check; then
+              downloaded=true
+              break
+            fi
+          done
+          if [ "$downloaded" != true ]; then
+            rm -f "$archive"
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 300 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              'https://api.github.com/repos/gradle/gradle-distributions/releases/assets/232373824' -o "$archive"
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum --check
+          fi
+          unzip -q "$archive" -d "$RUNNER_TEMP/aksara-gradle"
+          echo "$RUNNER_TEMP/aksara-gradle/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Prepare verified compiler repository with checksum-pinned mirrors
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          compiler_dir="$AKSARA_CI_COMPILER_REPOSITORY/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21"
+          mkdir -p "$compiler_dir"
+          jar="$compiler_dir/kotlin-compiler-embeddable-2.1.21.jar"
+          expected="67a2e3673765f097725608cc7c843b0d8fdd94bd9af41327211361614aa57d49"
+          found=false
+          for url in "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.jar" "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.jar"; do
+            rm -f "$jar"
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 "$url" -o "$jar" \
+              && printf '%s  %s\n' "$expected" "$jar" | sha256sum --check; then
+              found=true
+              break
+            fi
+          done
+          if [ "$found" != true ]; then
+            rm -f "$jar"
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              'https://api.github.com/repos/JetBrains/kotlin/releases/assets/598630357' -o "$jar"
+            printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
+          fi
+          # Public Maven endpoints may transiently return HTTP 429 on shared CI runners.
+          # Verify exactly the official POM checksum when available; use the already
+          # verified compiler JAR with Gradle artifact metadata as a rate-limit fallback.
+          pom="$compiler_dir/kotlin-compiler-embeddable-2.1.21.pom"
+          expected_pom="dbbf8ac2550d5b1ae2a627f204f28b16f9271e36c44d8994aa3b139cbf70e45a"
+          relative="org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.pom"
+          verified_pom=false
+          for base in \
+            "https://repo.maven.apache.org/maven2" \
+            "https://maven-central.storage-download.googleapis.com/maven2" \
+            "https://repo.huaweicloud.com/repository/maven" \
+            "https://maven.aliyun.com/repository/central" \
+            "https://cache-redirector.jetbrains.com/repo1.maven.org"; do
+            rm -f "$pom"
+            if curl --fail --location --retry 1 --connect-timeout 12 --max-time 50 \
+              "$base/$relative" -o "$pom" && \
+              printf '%s  %s\n' "$expected_pom" "$pom" | sha256sum --check; then
+              verified_pom=true
+              break
+            fi
+            echo "::notice::Verified Kotlin POM not available from $base; trying another official/mirror source"
+          done
+          if [ "$verified_pom" != true ]; then
+            rm -f "$pom"
+            echo "::warning::Kotlin POM mirrors rate-limited; using SHA-256 verified compiler JAR via Gradle artifact() metadata. Full Kotlin/Android tests remain mandatory."
+          fi
+          printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
+      - name: Verify shared Web/Android Brain contracts
+        run: node scripts/sync-android-voice-brain.cjs --check
+      - name: Restore existing Stockfish build
+        id: stockfish-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            android-native/app/src/main/jniLibs/arm64-v8a/libstockfish.so
+            android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          key: neural-stockfish19-arm64-${{ hashFiles('android-native/chess-native/build.sh', 'android-native/chess-native/stockfish/**') }}
+      - name: Preserve Stockfish and corresponding source
+        if: steps.stockfish-cache.outputs.cache-hit != 'true'
+        env:
+          AKSARA_CHESS_ABIS: arm64-v8a
+        run: bash android-native/chess-native/build.sh
+      - name: Check offline knowledge and preservation contracts
+        run: |
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents
+          python3 android-native/tools/sync_local_knowledge.py --check
+          python3 android-native/ci/performance-contracts.py
+      - name: Prepare pinned Cortex source and attested Ubuntu bootstrap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash android-native/scripts/prepare-cortex-preview.sh
+      - name: Build target SDK 35 Cortex APK and unit tests
+        working-directory: android-native
+        env:
+          CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
+          CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
+          CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
+          CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
+          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          mode=(-PaksaraPreviewSuffix=.preview.p700.c"$tag")
+          stable=false
+          if [[ -n "$CORTEX_KEYSTORE_B64" || -n "$CORTEX_KEYSTORE_PASSWORD" || -n "$CORTEX_KEY_ALIAS" || -n "$CORTEX_KEY_PASSWORD" || -n "$CORTEX_CERT_SHA256" ]]; then
+            : "${CORTEX_KEYSTORE_B64:?Missing signing secret}" "${CORTEX_KEYSTORE_PASSWORD:?Missing signing password}" "${CORTEX_KEY_ALIAS:?Missing key alias}" "${CORTEX_KEY_PASSWORD:?Missing key password}" "${CORTEX_CERT_SHA256:?Missing certificate fingerprint}"
+            stable=true
+            mode=(-PaksaraStableCortex=true)
+            export AKSARA_CORTEX_VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
+          fi
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" assembleDebug :app:testDebugUnitTest
+          if [[ "$stable" == true ]]; then
+            umask 077
+            ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
+            signed="$(mktemp "$RUNNER_TEMP/cortex-apk.XXXXXX")"
+            trap 'rm -f "$ks" "$signed"' EXIT
+            printf '%s' "$CORTEX_KEYSTORE_B64" | base64 --decode > "$ks"
+            apk=app/build/outputs/apk/debug/app-debug.apk
+            signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            "$signer" sign --ks "$ks" --ks-key-alias "$CORTEX_KEY_ALIAS" --ks-pass env:CORTEX_KEYSTORE_PASSWORD --key-pass env:CORTEX_KEY_PASSWORD --out "$signed" "$apk"
+            actual="$("$signer" verify --print-certs "$signed" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
+            expected="$(printf '%s' "$CORTEX_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            [[ "$actual" == "$expected" && -n "$actual" ]] || { echo "Cortex signing certificate mismatch"; exit 1; }
+            mv "$signed" "$apk"
+            echo "Cortex package: my.aksara.nativeapp.cortex (persistent signing verified)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Signing not configured: SHA-scoped QA APK only. See docs/android-rebuild/cortex-signing.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Verify APK contents
+        run: |
+          set -euo pipefail
+          apk=android-native/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          python3 - "$apk" <<'PY'
+          import zipfile,sys
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=set(z.namelist())
+              for p in ['assets/bootstrap-arm64.tar.zst','lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE']:
+                  assert p in names,p
+              assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
+              assert not any('libaksara_proot' in n for n in names)
+          PY
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          mkdir -p delivery
+          cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
+          test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
+          (cd delivery && sha256sum *.apk *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aksara-Cortex-Foundation-QA
+          path: delivery/
+          if-no-files-found: error
+
+  publish-cortex-qa:
+    needs: cortex
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Aksara-Cortex-Foundation-QA
+          path: delivery
+      - name: Publish verified Cortex APK as a separate QA pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd delivery && sha256sum -c SHA256SUMS)
+          tag="cortex-qa-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" \
+            delivery/Aksara-AI-Beta-Cortex-Engine.apk \
+            delivery/SHA256SUMS \
+            delivery/stockfish-19-corresponding-source.tar.gz \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "Aksara AI Beta Cortex Engine ARM64 (QA)" \
+            --notes "Experimental SDK 35 Cortex V1–V7 build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+          echo "Cortex QA APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Aksara-AI-Beta-Cortex-Engine.apk" >> "$GITHUB_STEP_SUMMARY"

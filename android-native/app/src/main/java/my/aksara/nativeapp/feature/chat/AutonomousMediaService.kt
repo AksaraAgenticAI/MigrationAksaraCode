@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.MainActivity
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.BuildConfig
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID
@@ -69,8 +71,8 @@ internal object AutonomousVideo {
         require(UUID.fromString(id).toString()==id)
         require(valid(spec)){"Spesifikasi video tidak sah."}
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mencukupi atau bateri/thermal tidak sesuai."}
-        require(AksaraLinuxRuntime.installed(context)){"Kali Linux belum dipasang."}
-        val root=AksaraLinuxRuntime.rootfs(context)
+        require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))){"Linux runtime belum dipasang."}
+        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
         require(File(root,"usr/bin/ffmpeg").exists()){"FFmpeg belum dipasang."}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
@@ -95,17 +97,16 @@ internal object AutonomousVideo {
             val frames=spec.seconds*fps
             progress("autonomous.prepare","returned")
             val l2s=File(root,".l2s")
-            require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()))
-            Os.chmod(l2s.absolutePath,0x1c0)
-            val args=listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
-                "-b","/dev","-b","/proc","-b","/sys","-b",folder.absolutePath+":/workspace","-w","/workspace",
-                "/usr/bin/ffmpeg","-nostdin","-hide_banner","-loglevel","error","-protocol_whitelist","file,pipe",
+            if(!BuildConfig.CORTEX_PREVIEW){require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()));Os.chmod(l2s.absolutePath,0x1c0)}
+            val prefix=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
+                "-b","/dev","-b","/proc","-b","/sys","-b",folder.absolutePath+":/workspace","-w","/workspace")
+            val command=listOf("/usr/bin/ffmpeg","-nostdin","-hide_banner","-loglevel","error","-protocol_whitelist","file,pipe",
                 "-f","rawvideo","-pixel_format","rgba","-video_size","${spec.width}x${spec.height}","-framerate",fps.toString(),"-i","pipe:0",
                 "-vf","format=yuv420p","-an","-c:v","libx264","-preset","ultrafast","-crf","23","-threads","2",
                 "-movflags","+faststart","-frames:v",frames.toString(),"-fs",MAX_BYTES.toString(),"output.mp4")
             progress("autonomous.render","running")
-            val builder=ProcessBuilder(args).directory(folder).redirectErrorStream(true).redirectOutput(log)
-            builder.environment().apply{
+            val builder=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,folder,command) else ProcessBuilder(prefix+command).directory(folder)).redirectErrorStream(true).redirectOutput(log)
+            if(!BuildConfig.CORTEX_PREVIEW) builder.environment().apply{
                 clear();put("HOME","/root");put("PATH","/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");put("LANG","C.UTF-8")
                 put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_NO_SECCOMP","1");put("PROOT_TMP_DIR",context.cacheDir.absolutePath)
                 put("PROOT_L2S_DIR",l2s.absolutePath);put("TMPDIR","/tmp")
@@ -305,13 +306,13 @@ class AutonomousMediaService:Service(){
         "autonomous.team.repair"->"OpenCode · pembaikan"
         "autonomous.research"->"Deep Research"
         "autonomous.scene"->"Merancang scene"
-        "autonomous.render"->"Kali Linux · FFmpeg"
+        "autonomous.render"->"Linux · FFmpeg"
         "autonomous.verify"->"Mengesahkan artifak"
         "autonomous.hermes"->"Hermes Agent"
         "autonomous.opencode"->"OpenCode"
         "autonomous.python"->"Python Runtime"
         "autonomous.export"->"Menjana fail"
-        "autonomous.setup"->"Kali Linux · pemasangan dependency"
+        "autonomous.setup"->"Linux · pemasangan dependency"
         "autonomous.provider.probe"->"Adaptive AI · semakan provider"
         "studio.generate"->"Studio Antara · penjanaan imej"
         else->if(step.startsWith("autonomous.project.step."))"Projek · "+step.substringAfterLast('.') else "Menjalankan tugasan"

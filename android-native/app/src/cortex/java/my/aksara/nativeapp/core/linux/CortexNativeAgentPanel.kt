@@ -1,0 +1,261 @@
+package my.aksara.nativeapp.core.linux
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import my.aksara.nativeapp.core.design.*
+
+private val agentGold=Color(0xFFDFC18B)
+private val agentText=Color(0xFFE8E5DF)
+private val agentMuted=Color(0xFFB5A9A0)
+private val agentGreen=Color(0xFF77D3A0)
+private val agentRed=Color(0xFFE07A88)
+private val agentEdge=Color(0x669B7761)
+
+@Composable
+private fun AgentButton(label:String,enabled:Boolean=true,action:()->Unit) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=action),radius=13.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
+        Text(label,color=if(enabled)agentGold else agentMuted,fontSize=12.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=11.dp))
+    }
+}
+
+@Composable
+private fun AgentLine(label:String,value:String,color:Color=agentMuted) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+        Text(label,color=agentText,fontSize=12.sp,modifier=Modifier.weight(1f))
+        Text(value,color=color,fontSize=11.sp)
+    }
+}
+
+@Composable
+private fun AgentField(label:String,value:String,onValue:(String)->Unit) {
+    Text(label,color=agentMuted,fontSize=11.sp)
+    BasicTextField(value=value,onValueChange={onValue(it.take(160))},singleLine=true,
+        textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
+        modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
+        decorationBox={inner->Box{if(value.isEmpty())Text("Default / Empty",color=agentMuted,fontSize=12.sp);inner()}})
+}
+
+@Composable
+internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:()->Unit) {
+    val controller=vm.nativeAgents
+    val s=controller.state(slot)
+    val health=vm.slotStatus(slot)
+    val busy=controller.isBusy(slot)
+    val raw=vm.rawActive(slot)
+    val usable=health in setOf("Installed","Verified","Setup Required")
+    var settings by remember(slot){mutableStateOf(false)}
+    var showHistory by remember(slot){mutableStateOf(false)}
+    var showLogs by remember(slot){mutableStateOf(false)}
+    var showToolEvidence by remember(slot){mutableStateOf(false)}
+    var showControls by remember(slot){mutableStateOf(false)}
+    val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
+        else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Runtime Products","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
+    val completed=stages.count{s.stages[it.first]=="completed"}
+    val scroll=rememberScrollState()
+    LaunchedEffect(s.answer.length,s.activity.size,busy) {
+        if(busy&&scroll.maxValue-scroll.value<160)scroll.scrollTo(scroll.maxValue)
+    }
+    Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(58.dp))
+            Column(Modifier.weight(1f)){
+                Text(slot.label,color=agentGold,fontSize=19.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
+                Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Engine" else "Autonomous Intelligence Engine",color=agentMuted,fontSize=11.sp)
+            }
+            Text(health,color=if(health in setOf("Verified","Active"))agentGreen else agentGold,fontSize=11.sp)
+        }
+        AgentLine("Workspace",s.workspace)
+        AgentLine("Execution Mode",if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous")
+        AgentLine("Model",s.model.ifEmpty{"Engine Default"})
+        if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
+        if(vm.status!="Ready"){
+            Text("Initialize Ubuntu dalam Main Session dahulu.",color=agentMuted,fontSize=12.sp);return@Column
+        }
+        if(raw){
+            Text("Raw Terminal sedang ditamatkan. Native UI menggunakan bridge headless tanpa TUI.",color=agentGold,fontSize=12.sp)
+            AgentButton("Open Raw Terminal"){vm.showRaw(slot)}
+            AgentButton("Stop Raw Terminal"){vm.stopRaw(slot)}
+            return@Column
+        }
+        s.pending?.let{request->
+            HorizontalDivider(color=agentEdge)
+            Text(when(request.operation){"install"->"Install / Repair Agent";"test"->"Verify Provider Inference";else->"Approve Agent Execution"},color=agentGold,fontFamily=AksaraTypography.heading,fontSize=15.sp)
+            Text(when(request.operation){
+                "install"->"Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan."
+                "test"->"Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan."
+                else->"Agent menggunakan provider dan permission polisi asal. Ia boleh menjalankan tools atau mengubah fail; workspace bukan sandbox tambahan. Caj provider mungkin berlaku. Tiada auto-approval atau bypass ditambah."
+            },color=agentText,fontSize=12.sp)
+            if(request.prompt.isNotEmpty())Text(request.prompt.take(1800),color=agentText,fontSize=12.sp)
+            AgentButton("Confirm"){vm.confirmNative(slot)}
+            AgentButton("Cancel"){controller.dismiss(slot)}
+            if(s.status=="Resource Restricted") Text("RAM atau suhu peranti tidak mengizinkan kerja berat.",color=agentRed,fontSize=11.sp)
+            return@Column
+        }
+        if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
+            Text("Native Installation Progress",color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
+            LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=agentGold)
+            for((key,label)in stages.filterNot{it.first in setOf("compatibility","dependencies")}){
+                val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
+                AgentLine(label,value,if(value in setOf("Verified","Completed"))agentGreen else if(value=="Running")agentGold else agentMuted)
+            }
+            Text("Stage count, bukan peratus download. Checkpoint atau pemasangan sedia ada boleh melangkau stage.",color=agentMuted,fontSize=10.sp)
+        }
+        if(s.status!="Idle") AgentLine("Last Operation",s.status,if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold)
+        s.exit?.let{AgentLine("Exit Code",it.toString())}
+        if(s.diagnostic.isNotEmpty()){
+            Text(s.diagnostic,color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text("Semak Provider Status atau Configure Provider sebelum cuba semula.",color=agentMuted,fontSize=11.sp)
+            if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text("Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan.",color=agentMuted,fontSize=11.sp)
+        }
+        if(busy){
+            LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=agentGold)
+            AgentButton("Cancel Operation"){controller.cancel(slot)}
+        }
+        if(s.prompt.isNotEmpty()) {
+            Text("Objective",color=agentGold,fontSize=12.sp)
+            Text(s.prompt.take(2000),color=agentText,fontSize=12.sp)
+        }
+        if(s.answer.isNotEmpty()) {
+            Text("Agent Response",color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
+            SelectionContainer{Text(s.answer.take(100000),color=agentText,fontSize=13.sp)}
+        }
+        if(s.logs.isNotEmpty()){
+            TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
+            if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
+        }
+        if(s.toolEvidence.isNotEmpty()){
+            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Tool Results" else "Tool Results & Test Evidence",color=agentGold)}
+            if(showToolEvidence){Text("Output sebenar yang dilaporkan engine; tidak semua tool melaporkan exit code. Tiada keputusan ujian disimpulkan daripada animasi.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.toolEvidence.joinToString("\n\n"),color=agentText,fontSize=11.sp)}}
+        }
+        if(s.inspection.isNotEmpty()){
+            Text(s.inspection.replaceFirstChar{it.uppercase()},color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
+            if(s.inspection=="workspaces"&&!busy){s.results.forEach{name->AgentButton("Use "+name){controller.selectWorkspace(slot,name)}}}
+            else if(s.inspection=="history"&&slot==CortexSlot.OPENCODE&&!busy){
+                s.results.forEach{row->val id=row.substringBefore(" · ");if(id.startsWith("ses_")&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(id))AgentButton("Resume "+row){controller.resumeSession(slot,id)}else Text(row,color=agentText,fontSize=11.sp)}
+            }else if(s.inspection=="models"&&slot==CortexSlot.OPENCODE&&!busy){
+                s.results.forEach{row->if(Regex("[A-Za-z0-9._:@+-]+/[A-Za-z0-9._:/@+-]+").matches(row))AgentButton("Use "+row){controller.settings(slot,s.workspace,s.mode,row,s.provider,s.session)}else Text(row,color=agentText,fontSize=11.sp)}
+            }else SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=agentText,fontSize=11.sp)}}}
+            if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
+        }
+        if(busy)return@Column
+        if(!usable){
+            if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@Column}
+            AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair Agent" else "Install Agent"){vm.requestNative(slot,"install")}
+            AgentButton("Refresh Health"){vm.refreshNative()}
+            AgentButton("Raw Terminal"){vm.showRaw(slot)}
+            Text("Pemasangan native memerlukan pengesahan; raw terminal kekal sebagai fallback.",color=agentMuted,fontSize=11.sp)
+            return@Column
+        }
+        HorizontalDivider(color=agentEdge)
+        if(settings) {
+            var workspace by remember(slot,s.workspace){mutableStateOf(s.workspace)}
+            var model by remember(slot,s.model){mutableStateOf(s.model)}
+            var provider by remember(slot,s.provider){mutableStateOf(s.provider)}
+            var session by remember(slot,s.session){mutableStateOf(s.session)}
+            var mode by remember(slot,s.mode){mutableStateOf(s.mode)}
+            var error by remember{mutableStateOf(false)}
+            AgentField("Workspace Name",workspace){workspace=it}
+            if(slot==CortexSlot.OPENCODE)Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                TextButton(onClick={mode="plan"}){Text(if(mode=="plan")"✓ Plan" else "Plan",color=agentGold)}
+                TextButton(onClick={mode="build"}){Text(if(mode=="build")"✓ Build" else "Build",color=agentGold)}
+            }
+            AgentField("Model Override (Not API Key)",model){model=it}
+            if(slot==CortexSlot.HERMES)AgentField("Provider Override",provider){provider=it}
+            AgentField("Resume Session ID",session){session=it}
+            Text("Kosongkan session untuk sesi baharu. Tukar workspace memulakan sesi baharu.",color=agentMuted,fontSize=10.sp)
+            AgentButton("Apply Settings"){if(controller.settings(slot,workspace,mode,model,provider,session))settings=false else error=true}
+            if(error)Text("Workspace atau format ID/model tidak sah.",color=agentRed,fontSize=11.sp)
+            TextButton(onClick={settings=false}){Text("Cancel",color=agentGold)}
+        }else{
+            AgentButton("Workspace, Model & Session"){settings=true}
+            AgentButton("Select Existing Workspace"){controller.inspect(slot,"workspaces")}
+            AgentButton("Configure Provider"){vm.showRaw(slot,"provider")}
+            AgentButton("Provider Status"){controller.inspect(slot,"provider")}
+            AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
+            AgentButton("Engine Session History"){controller.inspect(slot,"history")}
+            TextButton(onClick={showControls=!showControls}){Text(if(showControls)"Hide Agent Tools" else "Agent Tools & Diagnostics",color=agentGold)}
+            if(showControls){
+            if(slot==CortexSlot.OPENCODE){
+                AgentButton("Available Models"){controller.inspect(slot,"models")}
+                AgentButton("Files Changed"){controller.inspect(slot,"changes")}
+                AgentButton("Git Diff"){controller.inspect(slot,"diff")}
+            }else{
+                AgentButton("Memory Explorer"){controller.inspect(slot,"memory")}
+                AgentButton("Local Skills"){controller.inspect(slot,"skills")}
+                AgentButton("Tool Configuration Summary"){controller.inspect(slot,"tools")}
+            }
+            AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
+            AgentButton("Open Storage Manager",action=onArtifacts)
+            }
+            if(s.turns.isNotEmpty()){
+                TextButton(onClick={showHistory=!showHistory}){Text(if(showHistory)"Hide Local Turns" else "Local Turns (${s.turns.size})",color=agentGold)}
+                if(showHistory)s.turns.asReversed().forEach{turn->
+                    Text("${turn.workspace} · ${turn.status}",color=agentGold,fontSize=11.sp)
+                    Text(turn.prompt.take(500),color=agentMuted,fontSize=11.sp)
+                    Text(turn.answer.take(2000),color=agentText,fontSize=12.sp)
+                }
+            }
+            AgentButton("New Session"){controller.resumeSession(slot,"")}
+            AgentButton("Raw Terminal"){vm.showRaw(slot)}
+            AgentButton("Refresh Health"){vm.refreshNative()}
+        }
+        Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Provider credential menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
+    }
+}
+
+
+/** Visual activity only; arc uses actual completed installer stages when available. */
+@Composable
+private fun CortexAgentOrbit(slot:CortexSlot,busy:Boolean,health:String,progress:Float?,modifier:Modifier=Modifier) {
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val context=LocalContext.current
+    var phase by remember { mutableFloatStateOf(0f) }
+    var allowed by remember { mutableStateOf(false) }
+    LaunchedEffect(lifecycle,busy) {
+        if(busy&&aksaraAnimationsEnabled())lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var sample=0
+            while(true) {
+                if(sample++%50==0)allowed=withContext(Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
+                if(allowed)phase=(phase+8f)%360f
+                delay(40)
+            }
+        }
+    }
+    val accent=when(health){"Verified","Active"->agentGreen;"Degraded","Interrupted"->agentRed;else->agentGold}
+    Box(modifier,contentAlignment=Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()){
+            val r=size.minDimension*.43f
+            drawCircle(accent.copy(alpha=.18f),r,style=Stroke(1.dp.toPx()))
+            drawCircle(accent.copy(alpha=.08f),r,style=Stroke(5.dp.toPx()))
+            if(progress!=null)drawArc(accent,-90f,360f*progress.coerceIn(0f,1f),false,Offset(center.x-r,center.y-r),Size(r*2,r*2),style=Stroke(2.dp.toPx()))
+            for(angle in listOf(45f,-45f)) rotate(angle+if(busy&&allowed)phase else 0f,center){
+                drawOval(accent.copy(alpha=.65f),Offset(center.x-r,center.y-r*.48f),Size(r*2,r*.96f),style=Stroke(1.dp.toPx()))
+                drawCircle(accent,2.dp.toPx(),Offset(center.x+r,center.y))
+            }
+        }
+        AksaraIcon(slot.icon,Modifier.size(25.dp),agentGold)
+    }
+}

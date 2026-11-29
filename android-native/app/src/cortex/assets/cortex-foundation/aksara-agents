@@ -1,0 +1,505 @@
+#!/bin/bash
+# Aksara Agent Bootstrap V1: two explicitly launched agents.
+set -euo pipefail
+umask 077
+source /usr/local/bin/aksara-resilience
+export PATH="$HOME/.local/bin:$PATH"
+export HERMES_HOME="$HOME/.hermes"
+state="$HOME/.local/state/aksara-agents"
+mkdir -p "$state" "$HOME/.local/bin" "$HOME/agents/opencode" "$HOME/agents/hermes"
+hermes_commit=8fc0374447313e276f6b9a2764bfc750190c966a
+step(){ printf '\n[AKSARA] %s\n' "$*"; }
+# Fixed identifiers only; no prompts, command output or credentials in progress events.
+native_event(){
+  if [ "${AKSARA_NATIVE_INSTALL:-0}" = 1 ]; then printf '\n@AKSARA_STAGE\t%s\t%s\n' "$1" "$2"; fi
+}
+valid(){ case "$1" in opencode|hermes) return 0;; *) return 2;; esac; }
+consent(){
+  printf '%s [SETUJU/BATAL]: ' "$1"
+  local reply
+  IFS= read -r reply || return 1
+  [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]]
+}
+# Install only missing bootstrap dependencies after explicit consent, under the
+# existing installer lock. Never allow APT to remove existing packages.
+ensure_agent_prerequisites() {
+  local agent="$1" cmd pkg
+  local -a missing=() packages=() specs=(curl:curl tar:tar sha256sum:coreutils timeout:coreutils flock:util-linux awk:mawk)
+  specs+=(python3:python3)
+  if [ "$agent" = hermes ]; then
+    specs+=(git:git)
+  fi
+  for spec in "${specs[@]}"; do
+    cmd="${spec%%:*}"; pkg="${spec#*:}"
+    if ! command -v "$cmd" >/dev/null; then
+      missing+=("$cmd")
+      case " ${packages[*]} " in *" $pkg "*) ;; *) packages+=("$pkg");; esac
+    fi
+  done
+  if [ "${#missing[@]}" -eq 0 ]; then return 0; fi
+  step "Missing bootstrap commands: ${missing[*]}"
+  if [ "${AKSARA_NATIVE_INSTALL:-0}" != 1 ]; then consent "Install missing Ubuntu packages (${packages[*]})?" || return 1; fi
+  sudo apt-get update || return 1
+  sudo apt-get install --no-remove -y "${packages[@]}" || return 1
+  for cmd in "${missing[@]}"; do
+    command -v "$cmd" >/dev/null || { step "Dependency still unavailable: $cmd"; return 1; }
+  done
+}
+
+# Match the exact pinned Hermes tool store, not arbitrary uv on PATH.
+# Cortex tar can fail opening archive members for filesystem extraction.
+# Stream only the two known executable members to shell-opened files.
+prepare_pinned_uv() (
+  set -e
+  local version=0.13.5 digest=4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403
+  local url="https://github.com/astral-sh/uv/releases/download/$version/uv-aarch64-unknown-linux-gnu.tar.gz"
+  local store="${HERMES_RUNTIME_DIR:-$HERMES_HOME/tools}"
+  local entry="$store/uv-$version-linux-arm64"
+  local archive="$state/cache/uv-$version-linux-arm64.tar.gz" tmp member listing name
+  if [ -x "$entry/uv" ] && [ -x "$entry/uvx" ] && timeout 45 "$entry/uv" --version && timeout 45 "$entry/uvx" --version; then
+    step "Pinned UV already executable"; exit 0
+  fi
+  mkdir -p "$state/cache" "$store"
+  step "Checking pinned UV $version archive"
+  cortex_download_verified "$url" "$digest" "$archive"
+  tmp=$(mktemp -d "$store/.aksara-uv.XXXXXX")
+  trap 'rm -rf -- "$tmp"' EXIT
+  listing=$(tar -tzf "$archive")
+  for name in uv uvx; do
+    member=$(printf '%s\n' "$listing" | awk -v n="$name" '$0 == "uv-aarch64-unknown-linux-gnu/" n || $0 == "./uv-aarch64-unknown-linux-gnu/" n {print}')
+    if [ -z "$member" ] || [ "$(printf '%s\n' "$member" | wc -l)" -ne 1 ]; then
+      step "Unexpected UV archive member: $name"; exit 1
+    fi
+    tar -xOzf "$archive" "$member" > "$tmp/$name"
+    test -s "$tmp/$name"
+    chmod 755 "$tmp/$name"
+  done
+  mkdir -p "$entry"
+  mv -f "$tmp/uv" "$entry/uv"
+  mv -f "$tmp/uvx" "$entry/uvx"
+  if ! timeout 45 "$entry/uv" --version || ! timeout 45 "$entry/uvx" --version; then
+    step "UV extracted but binary execution failed on Cortex; inspect runtime compatibility."
+    exit 1
+  fi
+  step "Pinned UV ready (SHA256 and execution verified)"
+)
+
+install_opencode() (
+  if cortex_probe opencode; then native_event launcher completed; exit 0; fi
+  native_event download running
+  local target="$HOME/.local/bin/opencode" candidate
+  cortex_space_guard "$HOME" 262144
+  mkdir -p "$state/cache"
+  tmp=$(mktemp -d "$HOME/.local/bin/.opencode-install.XXXXXX"); trap 'rm -rf -- "$tmp"' EXIT
+  candidate="$tmp/opencode"
+  local archive="$state/cache/opencode-v2.4.0-arm64.tar.gz"
+  cortex_download_verified https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$archive"
+  native_event download completed
+  native_event extract running
+  member=$(tar -tzf "$archive" | awk '/(^|\/)opencode$/ {print}')
+  test -n "$member"; test "$(printf '%s\n' "$member" | wc -l)" -eq 1
+  case "$member" in /*|*..*) exit 1;; esac
+  tar -xOzf "$archive" "$member" > "$tmp/opencode"
+  chmod 755 "$candidate"
+  native_event extract completed
+  native_event launcher running
+  timeout --kill-after=5s 45 "$candidate" --version
+  # Publish only a proven executable; retain previous launcher until this point.
+  mv -f -- "$candidate" "$target"
+  hash -r
+  cortex_probe opencode 45
+  native_event launcher completed
+)
+
+# Persist only non-secret stage names; atomic publication for the Android UI.
+phase(){
+  printf '%s\n' "$1" > "$state/hermes-phase.tmp"
+  mv "$state/hermes-phase.tmp" "$state/hermes-phase"
+  step "$1"
+}
+install_hermes() (
+  local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
+  local source="$HERMES_HOME/hermes-agent"
+  local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
+  if cortex_probe hermes 30 && [ ! -f "$state/install-pending-hermes" ]; then
+    native_event launcher completed
+    step "Existing Hermes detected; preserving configuration, memory and skills."
+    timeout 90 hermes --version
+    exit
+  fi
+  cortex_space_guard "$HOME" 1048576
+  mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
+  if [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
+    cortex_invalidate_stages "$checkpoints" python-deps
+  fi
+  # An interrupted products stage is not proof that the verified Python dependency stage failed.
+  touch "$state/install-pending-hermes"
+  trap 'rc=$?; if [ "$rc" -ne 0 ]; then phase "Install interrupted or failed; retry available"; fi' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  phase "Checking ARM64 prerequisites"
+  test "$(uname -m)" = aarch64
+  for cmd in git curl python3 timeout flock; do command -v "$cmd" >/dev/null || { step "Missing prerequisite: $cmd"; exit 1; }; done
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.version GIT_CONFIG_VALUE_0=HTTP/1.1
+  export GIT_TERMINAL_PROMPT=0 UV_CACHE_DIR="$cache/uv" PIP_CACHE_DIR="$cache/pip"
+  export PYTHONUNBUFFERED=1 UV_NO_PROGRESS=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+  native_event source running
+  phase "Downloading pinned installer"
+  if [ ! -s "$installer" ]; then
+    curl -fL --retry 4 --retry-delay 3 --connect-timeout 20 --max-time 180 \
+      "https://raw.githubusercontent.com/NousResearch/hermes-agent/$hermes_commit/scripts/install.sh" -o "$installer.part"
+    bash -n "$installer.part"
+    mv "$installer.part" "$installer"
+  fi
+  local -a args=(--commit "$hermes_commit" --dir "$source" --hermes-home "$HERMES_HOME" --non-interactive --skip-browser --skip-computer-use --verbose)
+  official_stage(){
+    local stage="$1" limit="$2" rc=0 heartbeat
+    phase "Installing: $stage"
+    if [ "$(cat "$checkpoints/$stage.ok" 2>/dev/null || :)" = "$hermes_commit" ]; then
+      step "Checkpoint restored: $stage"
+      return 0
+    fi
+    # The installer runs in the foreground. Only the progress heartbeat is backgrounded.
+    (while sleep 15; do step "$stage still active (Ctrl+C to cancel)"; done) &
+    heartbeat=$!
+    trap 'kill "$heartbeat" 2>/dev/null || :; exit 130' INT
+    trap 'kill "$heartbeat" 2>/dev/null || :; exit 143' TERM
+    trap 'kill "$heartbeat" 2>/dev/null || :; exit 129' HUP
+    if [ "$stage" = products ]; then
+      # Keep the actual product failure (stdout and stderr), not only the final banner.
+      local product_log="$state/hermes-products.log"
+      : > "$product_log"
+      local -a product_status
+      if timeout --kill-after=15s "$limit" bash "$installer" "${args[@]}" --stage "$stage" 2>&1 | tee "$product_log"; then
+        product_status=("${PIPESTATUS[@]}")
+      else
+        product_status=("${PIPESTATUS[@]}")
+      fi
+      rc=${product_status[0]}
+      if [ "$rc" -eq 0 ] && [ "${product_status[1]}" -ne 0 ]; then rc=${product_status[1]}; fi
+    else
+      timeout --kill-after=15s "$limit" bash "$installer" "${args[@]}" --stage "$stage" || rc=$?
+    fi
+    kill "$heartbeat" 2>/dev/null || :
+    wait "$heartbeat" 2>/dev/null || :
+    trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
+    if [ "$rc" -ne 0 ]; then
+      step "Hermes stage $stage failed (exit $rc). Previous verified stages retained."
+      rm -f "$checkpoints/$stage.ok"
+      if [ "$stage" = python-deps ]; then cortex_invalidate_stages "$checkpoints" python-deps; fi
+      if [ "$stage" = products ]; then
+        cortex_invalidate_stages "$checkpoints" products
+        step "Hermes product failure details (private log; inspect before sharing):"
+        grep -Ei "failed|error|exception|traceback|sqlite|permission denied|not supported|not found" "$state/hermes-products.log" | tail -n 60 || :
+        step "Launcher diagnostic (not an installation receipt):"
+        command -v hermes || :
+        if command -v hermes >/dev/null; then timeout --kill-after=3s 30 hermes --version || :; fi
+      fi
+      return "$rc"
+    fi
+    cortex_receipt "$checkpoints/$stage.ok" "$hermes_commit"
+  }
+  # The upstream stage API is pinned. Run prerequisite checks again on each retry.
+  rm -f "$checkpoints/prerequisites.ok"
+  official_stage prerequisites 300
+  phase "Preparing shallow pinned source"
+  if [ -e "$source" ] || [ -L "$source" ]; then
+    # Never replace an existing user checkout. Resume only our own exact pin.
+    if [ ! -f "$checkpoints/source-owned" ] || [ -L "$source" ] ||
+       [ "$(git -C "$source" rev-parse HEAD 2>/dev/null)" != "$hermes_commit" ]; then
+      step "Existing Hermes source is not a managed partial install. Retained untouched. Run the official installer/repair manually."
+      exit 1
+    fi
+  else
+    mkdir -p "$staging"
+    if [ ! -d "$staging/.git" ]; then
+      git init -q "$staging"
+      git -C "$staging" remote add origin https://github.com/NousResearch/hermes-agent.git
+    fi
+    if ! git -C "$staging" cat-file -e "$hermes_commit^{commit}" 2>/dev/null; then
+      local attempt fetched=0
+      for attempt in 1 2 3 4; do
+        step "Fetching exact commit, attempt $attempt/4 (depth 1)"
+        if timeout --kill-after=15s 300 git -C "$staging" fetch --progress --depth=1 --no-tags origin "$hermes_commit"; then
+          fetched=1; break
+        fi
+        sleep "$((attempt*3))"
+      done
+      [ "$fetched" = 1 ] || exit 1
+    fi
+    git -C "$staging" checkout --detach "$hermes_commit"
+    test "$(git -C "$staging" rev-parse HEAD)" = "$hermes_commit"
+    cmp "$installer" "$staging/scripts/install.sh"
+    # Reset only our checkpoint receipts if the source had to be fetched again.
+    rm -f "$checkpoints/"*.ok
+    touch "$checkpoints/prerequisites.ok" "$checkpoints/source-owned"
+    mv -T "$staging" "$source"
+  fi
+  test "$(git -C "$source" rev-parse HEAD)" = "$hermes_commit"
+  cmp "$installer" "$source/scripts/install.sh"
+  native_event source completed
+  native_event environment running
+  phase "Preparing pinned UV for Cortex"
+  # A receipt cannot prove that a virtual environment survived a crash.
+  # Upstream venv stage bootstraps Python; PM owns the actual environment.
+  # A missing legacy .venv directory is not evidence of a broken PM install.
+  rm -f "$checkpoints/venv.ok"
+  prepare_pinned_uv
+  official_stage venv 1200
+  native_event environment completed
+  native_event compatibility running
+  phase "Checking Cortex agent child execution"
+  # A real execution probe, not a fabricated PM receipt. Use the exact Python
+  # path resolution pattern which previously failed in PM staging.
+  python3 - <<'AKSARA_PROBE'
+import os, subprocess, shutil, sys
+root = os.environ.get("CORTEX_ROOT", "")
+physical = os.path.realpath(root)
+print("[AKSARA] Rootfs:", root)
+print("[AKSARA] Physical rootfs:", physical)
+for tool in ("python3", "git", "curl", "ffmpeg", "node", "npm", "pnpm", "rg"):
+    binary = shutil.which(tool)
+    required = tool in ("python3", "git", "curl")
+    if not binary:
+        if required: sys.exit("Missing " + tool)
+        print("[AKSARA] Optional system tool not present; PM will manage:", tool)
+        continue
+    real = os.path.realpath(binary)
+    try:
+        result = subprocess.run([real, "--version"], capture_output=True, text=True, timeout=45)
+    except (OSError, subprocess.TimeoutExpired):
+        if required: raise
+        print("[AKSARA] Optional system tool could not execute:", tool)
+        continue
+    if result.returncode:
+        if required: sys.exit("Cortex child execution failed: " + tool + " exit " + str(result.returncode) + " " + result.stderr[-300:])
+        print("[AKSARA] Optional system tool failed:", tool, "exit", result.returncode)
+        continue
+    print("[AKSARA] Child execution verified:", tool)
+AKSARA_PROBE
+  native_event compatibility completed
+  native_event dependencies running
+  official_stage python-deps 3600
+  native_event dependencies completed
+  native_event products running
+  official_stage config 120
+  if ! cortex_probe hermes 20; then cortex_invalidate_stages "$checkpoints" products; fi
+  official_stage products 1800
+  official_stage complete 120
+  native_event products completed
+  native_event launcher running
+  phase "Verifying Hermes launcher"
+  command -v hermes >/dev/null
+  timeout 90 hermes --version
+  rm -f "$state/install-pending-hermes"
+  native_event launcher completed
+  phase "Installation complete"
+  trap - EXIT
+)
+install_agent(){
+  valid "$1"
+  step "Installing/verifying $1"
+  local rc=0
+  flock -w 30 -E 75 -o "$state/install.lock" bash /usr/local/bin/aksara-agents install-locked "$1" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    step "Installation failed (exit $rc). Cache and existing profile retained."
+    return "$rc"
+  fi
+}
+configure_hermes(){
+  step "Recommended provider: NVIDIA NIM"
+  printf '%s\n' 'Base URL: https://integrate.api.nvidia.com/v1' \
+    'Recommended model: nvidia/nemotron-3.5-lightning-30b-a3b (subject to availability)' \
+    'Enter your own API key in the official Hermes model wizard. No key is stored by Aksara.'
+  hermes model || return 1
+  step "For preferred Malay tone, tell Hermes to use aku/kau; existing personal memory is not altered."
+  step "Diagnostic check (optional tool API keys may be reported)"
+  timeout 120 hermes doctor || step "Doctor returned warnings; inspect output."
+}
+test_hermes(){
+  step "Testing inference (one short request, timeout 120s)"
+  rm -f "$state/ready-hermes"
+  local result
+  if result=$(timeout --kill-after=10s 120 hermes -z "Reply only with AKSARA_OK. Do not use tools." </dev/null) &&
+      [[ "$(printf '%s' "$result" | tr -d '\r\n ')" = AKSARA_OK ]]; then
+    touch "$state/ready-hermes"
+    step "HERMES AGENT READY · inference verified"
+  else
+    step "Inference not verified. Check provider/API quota or run aksara-agents setup hermes."
+    return 1
+  fi
+}
+run_agent(){
+  local agent="$1" fresh=0
+  valid "$agent"
+  if ! cortex_probe "$agent" || [ -f "$state/install-pending-$agent" ]; then
+    consent "Install or repair $agent now? Existing profile is retained." || return 0
+    if [ "$agent" = hermes ] && [ ! -f "$HERMES_HOME/config.yaml" ]; then touch "$state/setup-pending-hermes"; fi
+    install_agent "$agent" || return 1
+    fresh=1
+  else
+    step "$agent already installed; no reinstall."
+  fi
+  cd "$HOME/agents/$agent"
+  if [ "$agent" = hermes ]; then
+    if [ -f "$state/setup-pending-hermes" ] || [ ! -f "$HERMES_HOME/config.yaml" ]; then
+      configure_hermes || return 1
+      rm -f "$state/setup-pending-hermes"
+      if consent "Run one inference test now?"; then test_hermes || :; fi
+    fi
+    step "Starting Hermes. Initial startup can take time; Ctrl+C cancels."
+    exec hermes
+  else
+    step "Starting OpenCode. Mouse capture disabled for Android touch. Configure provider in CLI if required."
+    export OPENCODE_CLI_CONFIG_CONTENT='{"mouse":false}'
+    exec opencode
+  fi
+}
+case "${1:-status}" in
+  auto) : ;;
+  start|attach) printf '%s\n' 'Launch one agent: aksara-agents run opencode | hermes' ;;
+  status)
+    for agent in opencode hermes; do
+      printf '%s: %s\n' "$agent" "$(cortex_agent_state "$agent" "$state")"
+    done
+    [ ! -f "$state/ready-hermes" ] || printf '%s\n' 'Hermes: last explicit inference test passed'
+    ;;
+  run|restart) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents interactive "$agent" ;;
+  interactive) run_agent "${2:?agent required}" ;;
+  headless) agent="${2:?agent required}"; valid "$agent"; shift 2; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents headless-locked "$agent" "$@" ;;
+  headless-locked) agent="${2:?agent required}"; valid "$agent"; shift 2
+    [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" || { step "$agent not executable; use interactive repair"; exit 69; }
+    if [ "$agent" = opencode ] && [ "${1:-}" = run ]; then
+      # V2 may otherwise route through a persistent background server.
+      # Only select the officially supported flag after probing the actual binary.
+      if help=$(timeout --kill-after=3s 15 opencode run --help 2>/dev/null) && printf '%s\n' "$help" | grep -q -- '--standalone'; then
+        shift
+        exec python3 /usr/local/bin/aksara-supervisor.py opencode run --standalone "$@"
+      fi
+    fi
+    exec python3 /usr/local/bin/aksara-supervisor.py "$agent" "$@" ;;
+  probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
+  health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;
+  native-install)
+    agent="${2:?agent required}"; valid "$agent"
+    # The native UI must obtain explicit consent for agent and missing APT dependencies.
+    export AKSARA_NATIVE_INSTALL=1
+    if command -v python3 >/dev/null; then
+      exec python3 /usr/local/bin/aksara-supervisor.py bash /usr/local/bin/aksara-agents install "$agent"
+    fi
+    exec bash /usr/local/bin/aksara-agents install "$agent"
+    ;;
+  install)
+    agent="${2:?agent required}"; valid "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents install-session-locked "$agent"
+    ;;
+  install-session-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    install_agent "$agent"
+    ;;
+  install-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    native_event preflight running
+    ensure_agent_prerequisites "$agent"
+    native_event preflight completed
+    rm -f "$state/ready-$agent"
+    if [ "$agent" = opencode ]; then touch "$state/install-pending-opencode"; fi
+    "install_$agent"
+    timeout 90 "$agent" --version
+    cortex_receipt "$state/installed-$agent" verified
+    rm -f "$state/install-pending-$agent"
+    native_event receipt completed
+    ;;
+  setup)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents setup-locked hermes ;;
+  setup-locked)
+    [ "${2:-}" = hermes ] || exit 2
+    command -v hermes >/dev/null
+    rm -f "$state/ready-hermes"
+    touch "$state/setup-pending-hermes"
+    configure_hermes
+    rm -f "$state/setup-pending-hermes"
+    if consent "Run one inference test now?"; then test_hermes; fi
+    ;;
+  native-test)
+    agent="${2:?agent required}"; valid "$agent"
+    exec python3 /usr/local/bin/aksara-supervisor.py bash /usr/local/bin/aksara-agents test "$agent" ;;
+  test) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents test-locked "$agent" ;;
+  test-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    cortex_probe "$agent" || exit 69
+    if [ "$agent" = hermes ]; then
+      test_hermes
+    else
+      rm -f "$state/ready-opencode"
+      if result=$(timeout --kill-after=10s 120 opencode run "Reply only with AKSARA_OK. Do not use tools." </dev/null) &&
+          printf '%s\n' "$result" | tr -d '\r' | grep -Eq '^[[:space:]]*AKSARA_OK[[:space:]]*$'; then
+        touch "$state/ready-opencode"
+        step "OPENCODE · last explicit inference passed"
+      else
+        step "Inference not verified. Check provider configuration and quota."
+        exit 1
+      fi
+    fi
+    ;;
+  provider)
+    agent="${2:?agent required}"; valid "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents provider-locked "$agent" ;;
+  provider-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    cortex_probe "$agent" || exit 69
+    rm -f "$state/ready-$agent"
+    if [ "$agent" = hermes ]; then
+      hermes model
+      rm -f "$state/setup-pending-hermes"
+    else
+      exec opencode auth login
+    fi
+    ;;
+  doctor) timeout 120 hermes doctor ;;
+  repair)
+    agent="${2:?agent required}"; valid "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents repair-locked "$agent"
+    ;;
+  repair-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    if [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
+      step "Launcher executable; no reinstall needed."
+      if [ "$agent" = hermes ]; then timeout 120 hermes doctor; fi
+    else
+      consent "Repair $agent without deleting your profile?" && install_agent "$agent"
+    fi
+    ;;
+  update)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents update-locked hermes ;;
+  update-locked)
+    [ "${2:-}" = hermes ] || exit 2
+    consent "Update Hermes using its official updater?" || exit 0
+    rm -f "$state/ready-hermes"
+    hermes update
+    ;;
+  backup)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents backup-locked hermes ;;
+  backup-locked)
+    [ "${2:-}" = hermes ] || exit 2
+    step "Close Hermes sessions before backup. Archive contains private API keys and memory."
+    consent "Create private profile backup?" || exit 0
+    python3 /usr/local/bin/aksara-profile.py backup
+    ;;
+  restore)
+    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents restore-locked hermes "$3"
+    ;;
+  restore-locked)
+    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
+    consent "Restore private Hermes profile? Existing replaced entries are retained for rollback." || exit 0
+    python3 /usr/local/bin/aksara-profile.py restore "$3"
+    rm -f "$state/ready-hermes"
+    ;;
+  stop) tmux -L aksara-agents kill-session -t '=agents' 2>/dev/null || : ;;
+  *) printf '%s\n' 'aksara-agents {run AGENT|native-install AGENT|provider AGENT|status|setup hermes|test AGENT|doctor|repair AGENT|update hermes|backup hermes|restore hermes FILE|stop}'; exit 2 ;;
+esac

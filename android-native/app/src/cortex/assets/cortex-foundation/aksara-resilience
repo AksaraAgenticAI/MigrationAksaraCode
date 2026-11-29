@@ -1,0 +1,114 @@
+#!/bin/bash
+# Cortex resilience helpers. No provider calls, package mutation or secret logs.
+cortex_probe() {
+  local binary="$1" limit="${2:-15}" path
+  path=$(command -v "$binary") || return 127
+  timeout --kill-after=3s "$limit" "$path" --version >/dev/null 2>&1
+}
+cortex_space_guard() {
+  local dir="$1" minimum_kib="$2" free
+  free=$(df -Pk "$dir" | awk 'END {print $4}')
+  [[ "$free" =~ ^[0-9]+$ ]] || { printf '%s\n' '[AKSARA] Cannot measure available storage' >&2; return 1; }
+  if (( free < minimum_kib )); then
+    printf '[AKSARA] Insufficient storage: %s KiB free; need at least %s KiB\n' "$free" "$minimum_kib" >&2
+    return 1
+  fi
+}
+cortex_receipt() {
+  local target="$1" value="$2" temp
+  temp=$(mktemp "$target.XXXXXX") || return 1
+  if ! printf '%s\n' "$value" > "$temp" || ! mv -f -- "$temp" "$target"; then
+    rm -f -- "$temp"
+    return 1
+  fi
+}
+cortex_invalidate_stages() {
+  local dir="$1" start="$2" found=0 stage
+  for stage in venv python-deps config products complete; do
+    if [[ "$stage" == "$start" ]]; then found=1; fi
+    if (( found )); then rm -f -- "$dir/$stage.ok"; fi
+  done
+}
+cortex_agent_state() {
+  local id="$1" state_dir="$2"
+  if [[ -f "$state_dir/install-pending-$id" ]]; then printf '%s\n' Interrupted
+  elif ! command -v "$id" >/dev/null 2>&1; then printf '%s\n' 'Not Installed'
+  elif ! cortex_probe "$id"; then printf '%s\n' Degraded
+  elif [[ -f "$state_dir/setup-pending-$id" ]] || { [[ "$id" == hermes ]] && [[ ! -f "$HOME/.hermes/config.yaml" ]]; }; then printf '%s\n' 'Setup Required'
+  elif [[ -f "$state_dir/ready-$id" ]] &&
+      { [[ "$id" != hermes ]] || [[ ! "$HOME/.hermes/config.yaml" -nt "$state_dir/ready-$id" ]]; }; then printf '%s\n' 'Installed (last inference passed)'
+  else printf '%s\n' Installed
+  fi
+}
+
+# Only pinned public downloads: partial bytes remain private; checksum gates publication.
+cortex_download_verified() {
+  local url="$1" digest="$2" target="$3" attempt rc=0
+  if printf '%s  %s\n' "$digest" "$target" | sha256sum -c - >/dev/null 2>&1; then return 0; fi
+  for attempt in 1 2 3; do
+    rc=0
+    curl -fL --retry 2 --retry-delay 3 --connect-timeout 20 --max-time 600 -C - "$url" -o "$target.part" || rc=$?
+    if (( rc == 33 || rc == 36 )); then
+      # Server does not support resuming this range.
+      rm -f -- "$target.part"
+      continue
+    fi
+    if printf '%s  %s\n' "$digest" "$target.part" | sha256sum -c - >/dev/null 2>&1; then
+      mv -f -- "$target.part" "$target"
+      return $?
+    fi
+    if (( rc == 0 )); then
+      printf '%s\n' '[AKSARA] Download checksum mismatch; restarting clean' >&2
+      rm -f -- "$target.part"
+    else
+      printf '[AKSARA] Download interrupted (curl %s); partial retained\n' "$rc" >&2
+    fi
+    sleep "$((attempt*2))"
+  done
+  return 1
+}
+
+# A bounded dependency inventory: required execution probes and actual dpkg versions.
+cortex_dependency_report() {
+  local row capability command package installed rc=0
+  while IFS='|' read -r capability command package; do
+    installed=$(dpkg-query -W -f='${db:Status-Abbrev} ${Version}' "$package" 2>/dev/null || :)
+    if cortex_probe "$command" 10; then
+      printf '[PASS] %s -> %s -> %s (%s)\n' "$capability" "$command" "$package" "${installed:-external}"
+    else
+      printf '[MISSING/DEGRADED] %s -> %s -> %s (%s)\n' "$capability" "$command" "$package" "${installed:-not registered}"
+      rc=1
+    fi
+  done <<'DEPENDENCIES'
+OpenCode|curl|curl
+OpenCode|python3|python3
+Hermes|git|git
+Hermes|python3|python3
+Hermes|node|nodejs
+Hermes|npm|npm
+Hermes|rg|ripgrep
+Media|ffmpeg|ffmpeg
+C toolchain|gcc|gcc
+C toolchain|readelf|binutils
+DEPENDENCIES
+  return "$rc"
+}
+
+# Safe recovery is deliberately metadata-only; never repair packages or replay prompts.
+cortex_recover_receipts() {
+  local state_dir="$1" agent
+  mkdir -p "$state_dir" || return 1
+  for agent in opencode hermes; do
+    if ! flock -n -E 75 "$state_dir/session-$agent.lock" bash -c '
+      source /usr/local/bin/aksara-resilience
+      if ! cortex_probe "$1" || [ -f "$2/install-pending-$1" ]; then
+        rm -f -- "$2/ready-$1" "$2/installed-$1"
+        printf "[RECOVERY] %s: stale readiness cleared; interactive repair if needed\n" "$1"
+      else
+        printf "[RECOVERY] %s: executable verified; unchanged\n" "$1"
+      fi
+    ' cortex "$agent" "$state_dir"; then
+      printf '[SKIP] %s: session busy or recovery unavailable\n' "$agent"
+    fi
+  done
+}

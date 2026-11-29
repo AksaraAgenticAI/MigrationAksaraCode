@@ -20,7 +20,7 @@ internal object TutorialRegistry {
     private val agent=native+Need.INTERNET
     private val kali=native+Need.KALI
     private val media=kali+Need.FFMPEG
-    val categories=listOf(
+    private val legacyCategories=listOf(
         Category("start","Getting Started","start",listOf(
             l("navigation","Navigasi Aksara","Tiga ruang utama tanpa menu berlebihan.","Swipe dari Bilik Antara ke Aksara Today atau Kali Linux. Gunakan Back untuk kembali. Tutorial dibuka daripada kad paling atas Today.","Native UI",trouble="Jika dialog terbuka, tutup sebelum swipe.",keywords="home dashboard gesture"),
             l("first-chat","Mula berbual","Tanya dalam bahasa santai atau teknikal.","Tulis soalan dan tekan Send. Chat memilih laluan mengikut tugasan.","Adaptive AI",cloud,listOf(e("Terangkan relativiti dalam bahasa santai",Route.CHAT)),"Semak sambungan dan status provider."),
@@ -127,6 +127,21 @@ internal object TutorialRegistry {
             l("library","Novel & Perpustakaan","Baca karya dan novel Antara Cahaya dan Gelap.","Buka Portal atau Perpustakaan; gunakan navigasi Sebelum/Seterusnya dalam novel. Tiada ubah suai pada UI asal.","Literary workspace")
         ))
     )
+    private fun cortexText(value:String):String = value
+        .replace("Swipe dari Bilik Antara ke Aksara Today atau Kali Linux. Gunakan Back untuk kembali. Tutorial dibuka daripada kad paling atas Today.","Swipe dari Bilik Antara ke Cortex. Akses swipe Today ditangguhkan dalam build ini.")
+        .replace("Agentic AI → Launch Hermes","Cortex → Hermes Agent → Launch")
+        .replace("Agentic AI → Launch OpenCode","Cortex → OpenCode → Launch")
+        .replace("Buka Agentic AI dan Launch Hermes","Buka slot Hermes Agent dan tekan Launch")
+        .replace("Launch OpenCode untuk setup","Buka slot OpenCode dan tekan Launch")
+        .replace("Kali Linux ARM64","Ubuntu 26.04 ARM64")
+        .replace("Kali Linux","Aksara Linux Cortex")
+        .replace("Kali","Cortex")
+        .replace("PRoot","Native ELF Loader")
+    val categories get()=if(!my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) legacyCategories else legacyCategories.map { category ->
+        category.copy(title=cortexText(category.title),lessons=category.lessons.map { lesson ->
+            lesson.copy(title=cortexText(lesson.title),purpose=cortexText(lesson.purpose),steps=cortexText(lesson.steps),engine=cortexText(lesson.engine),trouble=cortexText(lesson.trouble))
+        })
+    }
     val lessons get()=categories.flatMap{it.lessons}
     data class Hit(val category:Category,val lesson:Lesson)
     fun search(query:String):List<Hit> = TutorialIntelligence.search(query)

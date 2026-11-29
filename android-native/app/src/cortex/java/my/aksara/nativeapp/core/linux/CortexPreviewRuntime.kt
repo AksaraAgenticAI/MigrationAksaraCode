@@ -1,0 +1,296 @@
+package my.aksara.nativeapp.core.linux
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.cortex.terminal.runtime.BootstrapManager
+import org.cortex.terminal.runtime.Environment
+import org.cortex.terminal.runtime.DevPackages
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
+
+/** A separate runtime. Never aliases the Kali rootfs or tells the legacy agent it is installed. */
+internal object CortexPreviewRuntime {
+    const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
+    const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
+    const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
+    const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
+    const val trustCommand = "test -d .git && git config --global --add safe.directory \"\$(pwd -P)\" && git status"
+    private val installLock = Any()
+
+    fun home(context: Context): File = Environment.getHomeDir(context)
+    fun runner(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcortex-exec.so")
+    fun available(context: Context) = android.os.Process.is64Bit() &&
+        android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a") &&
+        runner(context).isFile && BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst"
+    fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context)
+
+    fun install(context: Context, stage: (Int) -> Unit = {}, progress: (Int) -> Unit) = synchronized(installLock) {
+        check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
+        stage(1)
+        if (!installed(context)) {
+            check(BootstrapManager.installBootstrapFromAssets(context, progress)) { "Bootstrap Ubuntu gagal." }
+        }
+        stage(2)
+        BootstrapManager.initializeFileSystem(context)
+        stage(3)
+        verifyShell(context).also { stage(4) }
+    }
+
+    fun shell(context: Context): File {
+        check(installed(context)) { "Ubuntu belum dipasang." }
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val shell = File(BootstrapManager.getInitialShellCommand(context)).canonicalFile
+        check(shell.isFile && shell.path.startsWith(root.path + "/")) { "Ubuntu shell tidak sah; Android fallback disekat." }
+        return shell
+    }
+
+    // Use the same ld.so --argv0 <name> <program> launch contract as upstream cortex-pty.
+    // The runner maps the loader itself, avoiding direct exec from writable app data.
+    private fun loader(context: Context): File {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val candidates = listOf("usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+            "usr/lib/aarch64-linux-gnu/ld-2.43.so", "lib/ld-linux-aarch64.so.1",
+            "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1", "usr/lib/ld-linux-aarch64.so.1")
+        return candidates.asSequence().map { File(root, it).canonicalFile }
+            .firstOrNull { it.isFile && it.path.startsWith(root.path + "/") }
+            ?: error("Cortex doctor: Ubuntu glibc loader tidak ditemui.")
+    }
+
+    fun argv(context: Context, vararg args: String): Array<String> {
+        val target = shell(context)
+        return arrayOf(loader(context).absolutePath, "--argv0", target.name, target.absolutePath, *args)
+    }
+
+    fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
+        .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
+        arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
+            "BROWSER=" + File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath,
+            "AKSARA_SHARED_STORAGE=/storage/emulated/0")
+
+    // Python's realpath can return /data/data on user 0 while Android Context
+    // exposes /data/user/0. The upstream hook classifies paths by root prefix.
+    // Keep the agent environment consistent with the physical rootfs spelling.
+    private fun agentRoot(context: Context): File {
+        val root = Environment.getCortexRoot(context)
+        val physical = root.canonicalFile
+        val alias = if (root.absolutePath.startsWith("/data/user/0/"))
+            File("/data/data/" + root.absolutePath.removePrefix("/data/user/0/")) else physical
+        return if (runCatching { Files.isSameFile(root.toPath(), alias.toPath()) }.getOrDefault(false)) alias else physical
+    }
+
+    fun agentPath(context: Context, value: String): String {
+        val root = Environment.getCortexRoot(context)
+        val target = agentRoot(context).absolutePath
+        // Replace only complete root prefixes in root-derived environment/argv values.
+        val aliases = listOf(root.absolutePath, root.canonicalPath).distinct().sortedByDescending { it.length }
+        val pattern = Regex(aliases.joinToString("|", "(?:", ")(?=/|:|$)") { Regex.escape(it) })
+        return pattern.replace(value) { target }
+    }
+
+    fun agentEnv(context: Context): Array<String> = env(context).map { agentPath(context,it) }.toTypedArray()
+
+    fun agentArgv(context: Context, vararg args: String): Array<String> =
+        argv(context,*args).map { agentPath(context,it) }.toTypedArray()
+
+    /** Upstream overlay registers real matching glibc development files without unholding libc6. */
+    private fun ensureDeveloperOverlay(context: Context): Boolean {
+        val root = Environment.getCortexRoot(context)
+        BootstrapManager.ensureDevPackages(context, root)
+        val status = File(root, "var/lib/dpkg/status").readText()
+        return DevPackages.PACKAGES.all { DevPackages.isInstalled(status, it) }
+    }
+
+    /** A bounded actual native process, never a static Ready flag. */
+    @Synchronized
+    fun verifyShell(context: Context): Boolean {
+        // Repair both fresh and existing Ubuntu installations before the shell opens.
+        val developerReady = runCatching { ensureDeveloperOverlay(context) }
+            .onFailure { android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
+            .getOrDefault(false)
+        // Restore upstream runtime links after APT has populated the compiler and linker.
+        val root = Environment.getCortexRoot(context)
+        BootstrapManager.ensureDynamicLinkerSymlinks(root)
+        BootstrapManager.fixAbsoluteSymlinks(root)
+        BootstrapManager.patchAllDynamicLinkers(root)
+        installFoundationScripts(context)
+        runCatching { my.aksara.nativeapp.AksaraSharedStorage.initialize(context) }
+            .onFailure { android.util.Log.w("AksaraStorage", "Shortcut setup failed", it) }
+        val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
+        var child: Process? = null
+        try {
+            val args = argv(context, "-c",
+                "test -n \"\$CORTEX_ROOT\" && test -x /usr/bin/apt && grep -q '^ID=ubuntu' /etc/os-release && test \"\$(uname -m)\" = aarch64 && /usr/bin/apt --version && printf 'CORTEX_PROBE_OK\\n'")
+            val process = ProcessBuilder(listOf(runner(context).absolutePath) + args.drop(1))
+                .directory(home(context)).redirectErrorStream(true).redirectOutput(log).apply {
+                    environment().clear()
+                    env(context).forEach { value -> environment()[value.substringBefore('=')] = value.substringAfter('=') }
+                }.start()
+            child = process
+            if (!process.waitFor(30, TimeUnit.SECONDS)) error("Cortex doctor: shell probe timeout.")
+            val output = log.inputStream().use { it.readNBytes(8192).toString(Charsets.UTF_8) }
+            check(process.exitValue() == 0 && output.contains("CORTEX_PROBE_OK")) {
+                "Cortex doctor: exit " + process.exitValue() + "\n" +
+                    output.replace(context.filesDir.absolutePath, "<app-data>").take(650).ifBlank { "Tiada output loader." }
+            }
+        } finally {
+            child?.takeIf { it.isAlive }?.destroyForcibly()
+            log.delete()
+        }
+        return developerReady
+    }
+
+    fun prepareAgentScripts(context:Context) { check(installed(context)); installFoundationScripts(context) }
+
+    @Synchronized
+    private fun installFoundationScripts(context: Context) {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val dir = File(root, "usr/local/bin").canonicalFile
+        check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
+        for (name in listOf("aksara-resilience", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents")) {
+            val target = File(dir,name)
+            val temp = File.createTempFile(".aksara-", ".tmp",dir)
+            try {
+                context.assets.open("cortex-foundation/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
+                check(temp.setExecutable(true,true))
+                try {
+                    Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally { temp.delete() }
+        }
+        val opener = File(dir,"xdg-open")
+        if (!opener.exists() && !Files.isSymbolicLink(opener.toPath())) {
+            Files.createSymbolicLink(opener.toPath(),File("aksara-browser").toPath())
+        }
+    }
+
+    // Foreground UI consumes only a bounded HTTP(S) request. No intent URI or shell eval.
+    fun takeBrowserRequest(context: Context): String? {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val request = File(root,"tmp/aksara-browser-request")
+        if (!request.isFile || Files.isSymbolicLink(request.toPath()) ||
+            !request.canonicalPath.startsWith(root.path + "/") || request.length()>4096L) return null
+        val value = runCatching { Files.newInputStream(request.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use { it.readNBytes(4096).toString(Charsets.UTF_8).trim() } }.getOrNull()
+        request.delete()
+        val url = value ?: return null
+        val uri = Uri.parse(url)
+        return url.takeIf { uri.scheme in setOf("https","http") && !uri.host.isNullOrBlank() && uri.userInfo==null && url.none { it.isISOControl() } }
+    }
+
+    /** SAF import: private home, sanitized name, bounded copy; no broad storage grant. */
+    suspend fun importFile(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+        check(installed(context))
+        val base = home(context).canonicalFile
+        val dir = File(base, "aksara-imports")
+        check(!Files.isSymbolicLink(dir.toPath()) && (dir.isDirectory || dir.mkdirs()))
+        check(dir.canonicalFile.parentFile == base)
+        val display = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val name = LinuxFileNames.safeName(display)
+        val temp = File.createTempFile(".import-", ".part", dir)
+        try {
+            var total = 0L
+            context.contentResolver.openInputStream(uri)!!.use { input ->
+                temp.outputStream().use { out ->
+                    val bytes = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(bytes)
+                        if (n < 0) break
+                        total += n
+                        check(total <= 256L * 1024 * 1024) { "Had import 256 MiB." }
+                        out.write(bytes, 0, n)
+                    }
+                }
+            }
+            var i = 0
+            var dest = File(dir, name)
+            while (Files.exists(dest.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                check(++i <= 999)
+                dest = File(dir, LinuxFileNames.numbered(name, i))
+            }
+            Files.move(temp.toPath(), dest.toPath())
+            "Import: /home/aksara-imports/" + dest.name
+        } finally { temp.delete() }
+    }
+
+    private const val maxExportBytes = 256L * 1024 * 1024
+    private const val maxDirectoryEntries = 500
+    data class StorageEntry(val name: String, val relative: String, val directory: Boolean, val bytes: Long, val modified: Long)
+    data class StorageListing(val entries: List<StorageEntry>, val truncated: Boolean)
+
+    // Keep the browser and the export action on the same policy. Never follow symlinks
+    // or expose hidden application state / Git credentials through this convenience UI.
+    private fun privateStorageName(name: String): Boolean {
+        val n = name.lowercase(java.util.Locale.ROOT)
+        return n.startsWith(".") || n in setOf("credentials","credentials.json","hosts.yml","auth.json","id_rsa","id_ed25519","secrets","secrets.json","config.yaml","config.yml","backups") ||
+            n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx") ||
+            (n.startsWith("hermes-") && n.endsWith(".tar.gz"))
+    }
+
+    private fun storagePath(context: Context, relative: String): File {
+        check(installed(context)) { "Ubuntu belum dipasang." }
+        val base = home(context).canonicalFile
+        val clean = relative.removePrefix("/home/")
+        if (clean.isEmpty()) return base
+        val parts = clean.split('/')
+        check(parts.all { it.isNotBlank() && !privateStorageName(it) && it != ".." }) { "Path storan tidak dibenarkan." }
+        var current = base
+        for (part in parts) {
+            current = File(current, part)
+            check(!Files.isSymbolicLink(current.toPath())) { "Symbolic link tidak boleh diakses melalui Storage." }
+        }
+        val canonical = current.canonicalFile
+        check(canonical.path.startsWith(base.path + "/")) { "Fail di luar home Ubuntu." }
+        return canonical
+    }
+
+    suspend fun listStorage(context: Context, relative: String): StorageListing = withContext(Dispatchers.IO) {
+        val dir = storagePath(context, relative)
+        check(dir.isDirectory) { "Folder tidak ditemui." }
+        val entries = mutableListOf<StorageEntry>()
+        var truncated = false
+        Files.newDirectoryStream(dir.toPath()).use { stream ->
+            for (path in stream) {
+                val name = path.fileName.toString()
+                if (privateStorageName(name) || Files.isSymbolicLink(path)) continue
+                val directory = Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                if (!directory && !Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue
+                if (entries.size >= maxDirectoryEntries) { truncated = true; break }
+                val file = path.toFile()
+                val child = if (relative.isEmpty()) name else "$relative/$name"
+                entries.add(StorageEntry(name, child, directory, if (directory) 0L else file.length(), file.lastModified()))
+            }
+        }
+        StorageListing(entries.sortedWith(compareBy<StorageEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) }), truncated)
+    }
+
+    fun exportSource(context: Context, relative: String): File {
+        val file = storagePath(context, relative)
+        check(file.isFile && file.length() <= maxExportBytes) { "Fail tidak sah atau melebihi had export 256 MiB." }
+        return file
+    }
+
+    suspend fun exportFile(context: Context, relative: String, uri: Uri) = withContext(Dispatchers.IO) {
+        val file = exportSource(context, relative)
+        // NOFOLLOW_LINKS also rejects a last-component symlink swapped in after listing.
+        Files.newInputStream(file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use { input ->
+            val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destinasi tidak boleh dibuka.")
+            output.use {
+                val buffer = ByteArray(65536)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    check(total <= maxExportBytes) { "Fail melebihi had export 256 MiB." }
+                    it.write(buffer, 0, n)
+                }
+            }
+        }
+    }
+}

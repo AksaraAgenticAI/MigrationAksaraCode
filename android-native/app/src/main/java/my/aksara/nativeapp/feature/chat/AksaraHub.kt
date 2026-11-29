@@ -18,7 +18,7 @@ private val tools=listOf(
     HubTool("System Monitor","Runtime & resources","network","monitor"),
     HubTool("Deep Research","Kajian & sumber","research","research"),
     HubTool("Media Engine","FFmpeg","video","media"),
-    HubTool("Aksara Kali Linux","Rootless · on-demand","terminal","linux-observe"),
+    HubTool(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Aksara Linux Cortex" else "Aksara Kali Linux",if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Native ELF Loader · Ubuntu ARM64" else "Rootless · on-demand","terminal","linux-observe"),
     HubTool("Game","Chess & Cahaya vs Gelap","crossed-swords","game-hub")
 )
 /** Hub is a launcher only; technical tools live in Settings. */

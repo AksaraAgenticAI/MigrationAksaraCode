@@ -183,16 +183,21 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             else beginAttachmentRead(uris)
         }
     }
-    val pagerState = rememberPagerState(initialPage=1,pageCount={3})
+    // Temporary Cortex QA focus: keep Today source intact, but remove its pager slot.
+    // Re-enable by setting todayEnabled=true when the runtime QA phase is complete.
+    val todayEnabled = !my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
+    val chatPage = if (todayEnabled) 1 else 0
+    val linuxPage = chatPage + 1
+    val pagerState = rememberPagerState(initialPage=chatPage,pageCount={linuxPage + 1})
     var chatLaunch by remember { mutableStateOf<NativeLaunch?>(null) }
     var tutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(nativeRequest?.id) {
         val request=nativeRequest?:return@LaunchedEffect
         when(request.target){
-            "today"->{pagerState.scrollToPage(0);onNativeConsumed(request.id)}
-            "linux"->{pagerState.scrollToPage(2);onNativeConsumed(request.id)}
+            "today"->{pagerState.scrollToPage(if (todayEnabled) 0 else chatPage);onNativeConsumed(request.id)}
+            "linux"->{pagerState.scrollToPage(linuxPage);onNativeConsumed(request.id)}
             else -> {
-                pagerState.scrollToPage(1)
+                pagerState.scrollToPage(chatPage)
                 if(request.uris.isNotEmpty()){
                     if(!attachmentLoading && pendingRemoteSelection.isEmpty() && attachments.size+request.uris.size<=4) pendingRemoteSelection=request.uris
                     else attachmentError="Lampiran kongsi tidak dimuatkan; selesaikan pilihan semasa dahulu."
@@ -218,11 +223,11 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         beyondViewportPageCount=1,
         userScrollEnabled=!overlayVisible && !todayDialogVisible && !linuxDialogVisible && !keyboardOpen
     ) { page ->
-      if(page==0) {
+      if(todayEnabled && page==0) {
         TodayScreen(active=pagerState.currentPage==0,onBack={
             scope.launch {
                 pagerState.animateScrollToPage(
-                    1,animationSpec=androidx.compose.animation.core.spring(
+                    chatPage,animationSpec=androidx.compose.animation.core.spring(
                         dampingRatio=.85f,
                         stiffness=androidx.compose.animation.core.Spring.StiffnessMedium
                     )
@@ -230,18 +235,20 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             }
         },onDialogVisibilityChange={todayDialogVisible=it},memoryEnabled=state.memoryEnabled,tutorialProviders=state.providers,onTutorialTry={text->
             tutorialDraft=text
-            scope.launch{pagerState.animateScrollToPage(1)}
+            scope.launch{pagerState.animateScrollToPage(chatPage)}
         })
-      } else if (page == 2) {
+      } else if (page == linuxPage) {
         // HorizontalPager precomposes adjacent pages. Never start a native Linux
         // PTY (or run Linux first-setup checks) during the initial Chat launch.
         // Mount Linux as soon as a swipe towards it begins, or it is targeted.
         // The activity-scoped ViewModel retains live PTYs when this page unmounts.
-        val linuxEntering = pagerState.currentPage == 2 ||
-            pagerState.targetPage == 2 ||
-            (pagerState.currentPage == 1 && pagerState.currentPageOffsetFraction > 0f)
+        val linuxEntering = pagerState.currentPage == linuxPage ||
+            pagerState.targetPage == linuxPage ||
+            (pagerState.currentPage == chatPage && pagerState.currentPageOffsetFraction > 0f)
         if (linuxEntering) {
-            AksaraLinuxScreen(onBack={ scope.launch { pagerState.animateScrollToPage(1) } },
+            if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+                my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ scope.launch { pagerState.animateScrollToPage(chatPage) } }, onDialogVisibilityChange={ linuxDialogVisible=it })
+            } else AksaraLinuxScreen(onBack={ scope.launch { pagerState.animateScrollToPage(chatPage) } },
                 onDialogVisibilityChange={ linuxDialogVisible=it })
         }
       } else {
@@ -291,9 +298,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onPickAttachment = { category -> picker.launch(AttachmentSendPolicy.mimeTypes(category)) },
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
-        onOpenLinux={scope.launch{pagerState.animateScrollToPage(2)}},
-        tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==1},onTutorialDraftConsumed={tutorialDraft=null},
-        externalRequest=chatLaunch?.takeIf{pagerState.currentPage==1},
+        onOpenLinux={scope.launch{pagerState.animateScrollToPage(linuxPage)}},
+        tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
+        externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
       }
     }

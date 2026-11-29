@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.chat
 import android.content.Context
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
@@ -128,9 +129,9 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         val any=results.any{it.researchStatus!="native_unavailable"}
         val summary=if(plan.readiness)withContext(Dispatchers.IO){
             val resources=NativeResourceGovernor.allowExtraWork(context)
-            val installed=AksaraLinuxRuntime.installed(context)
-            val gcc=File(AksaraLinuxRuntime.rootfs(context),"usr/bin/gcc").exists()
-            val cpp=File(AksaraLinuxRuntime.rootfs(context),"usr/bin/g++").exists()
+            val installed=(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))
+            val gcc=File((if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)),"usr/bin/gcc").exists()
+            val cpp=File((if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)),"usr/bin/g++").exists()
             val assessment=when{!installed||!gcc||!cpp->"Belum sedia: Linux/GCC/G++ belum disahkan.";NativeResourceGovernor.heavyWorkBatteryWarning(context)->"Tangguh kompilasi berat: bateri di bawah 20% dan tidak dicas.";!resources->"Tangguh kompilasi berat: sumber peranti di bawah ambang kerja tambahan.";else->"Sedia untuk ujian kompilasi kecil; saiz projek besar masih perlu diukur."}
             "## Penilaian kesiapsiagaan\n"+assessment+"\nIni saringan sumber, bukan benchmark."
         }else "## Semakan rentas modul"
@@ -255,14 +256,14 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         answer(r,"**Aksara System Monitor**\n\n- **RAM:** "+s.memory+"\n- **Storan:** "+s.storage+"\n- **Heap aplikasi:** "+s.heap+"\n- **Thermal:** "+s.thermal+"\n- **Bateri:** "+s.battery+"\n- **Rangkaian:** "+s.network+"\n\nUkuran Android pada "+stamp(System.currentTimeMillis())+".")
     }
     private suspend fun linux(r:NativeToolRouter.Request)=withContext(Dispatchers.IO){
-        if(!AksaraLinuxRuntime.installed(context))return@withContext unavailable(r,"Kali Linux ARM64 ialah distro sasaran APK ini, tetapi runtime aktif belum disahkan. Buka Aksara Kali Linux dan taip setuju jika installer tersedia.")
+        if(!(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context)))return@withContext unavailable(r,"Runtime Linux untuk build ini belum disahkan. Buka Aksara Linux dan taip setuju jika installer tersedia.")
         if(r.argument.startsWith("agents:"))return@withContext answer(r,agentObservation(r.argument.substringAfter(':')))
         if(r.argument=="identity"){
-            val identity=my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect(AksaraLinuxRuntime.rootfs(context))
+            val identity=my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect((if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)))
                 ?:return@withContext unavailable(r,"identiti distro belum disahkan")
-            return@withContext answer(r,"**Distro Linux aktif:** "+identity.label+" · ARM64\n\nPackage manager: "+identity.packageManager+". PRoot rootless; bukan root Android. Identiti dibaca daripada fail os-release guest.")
+            return@withContext answer(r,"**Distro Linux aktif:** "+identity.label+" · ARM64\n\nPackage manager: "+identity.packageManager+(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) ". Native ELF Loader; bukan root Android." else ". PRoot rootless; bukan root Android.")+" Identiti dibaca daripada fail os-release guest.")
         }
-        val root=AksaraLinuxRuntime.rootfs(context)
+        val root=(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context))
         val identity=my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect(root)
             ?:return@withContext unavailable(r,"identiti distro Linux belum disahkan")
         val packages=my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.packages(root,identity)
@@ -278,11 +279,12 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
             return if(packages[key]==null)"tiada rekod pakej sepadan" else (if(key!=n)"$key · " else "")+packages[key]
         }
         val pageInfo=if(all)"\n\nHalaman "+page+"/"+pages+" · "+names.size+" daripada "+packages.size+" pakej. "+(if(page<pages)"Taip: pakej Linux halaman "+(page+1) else "Halaman terakhir.") else ""
-        answer(r,"**Aksara Kali Linux · inventori setempat**\n\n"+names.joinToString("\n"){ "- **"+it+"**: "+pkg(it)}+pageInfo+"\n\n"+identity.label+" · "+packages.size+" rekod pakej. Sesi PTY: "+my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.value.size+". Status daripada pangkalan data "+identity.packageManager+"; bukan ujian menjalankan binari.")
+        answer(r,"**Aksara Linux · inventori setempat**\n\n"+names.joinToString("\n"){ "- **"+it+"**: "+pkg(it)}+pageInfo+"\n\n"+identity.label+" · "+packages.size+" rekod pakej. Status daripada pangkalan data "+identity.packageManager+"; bukan ujian menjalankan binari.")
     }
     /** Inspect fixed local paths and owned PTY state only; never read API keys or agent memories. */
     private fun agentObservation(subject:String="all"):String {
-        val root=AksaraLinuxRuntime.rootfs(context)
+        if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) return listOf("**Agentic AI · Cortex**","OpenCode: "+(if(CortexAgentRuntime.detected(context,"opencode")) "launcher detected" else "not detected"),"Hermes Agent: "+(if(CortexAgentRuntime.detected(context,"hermes")) "launcher detected" else "not detected"),"Launcher detection bukan bukti inference. Buka slot Cortex untuk launch dan konfigurasi provider.").joinToString("\n\n")
+        val root=(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context))
         val state=File(root,"root/.local/state/aksara-agents")
         val sessions=my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.value
         fun launcher(vararg paths:String)=paths.any{relative->val f=File(root,relative);f.isFile||java.nio.file.Files.isSymbolicLink(f.toPath())}
@@ -314,9 +316,9 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         answer(r,"**Aksara Explorer · direktori utama workspace**\n\n"+(visible.joinToString("\n"){(if(it.directory)"[Folder] " else "[Fail] ")+it.name.replace(Regex("[\\r\\n\\t]")," ")}.ifBlank{"Tiada entri sepadan."})+"\n\n"+visible.size+" daripada "+rows.size+" entri dipaparkan (maksimum 200 entri disemak).")
     }
     private suspend fun registry(r:NativeToolRouter.Request)=withContext(Dispatchers.IO){
-        val installed=AksaraLinuxRuntime.installed(context)
+        val installed=(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))
         val state=NativeRuntimeBus.state.value
-        answer(r,"**Native System Bridge V6.6**\n\nLinux: "+(if(installed) my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect(AksaraLinuxRuntime.rootfs(context))?.label ?: "identiti belum disahkan" else "belum disahkan")+"\n\nLokasi: "+(if(hasTodayLocationPermission(context))"diizinkan" else "belum diizinkan")+"\n\nWorkspace: "+(if(File(context.filesDir,"linux-workspace").isDirectory)"tersedia" else "belum tersedia")+"\n\n"+(if(installed)agentObservation() else "Agentic AI: OpenCode dan Hermes Agent; Kali belum disahkan.")+"\n\n"+NativeToolRouter.Tool.entries.joinToString("\n"){tool->"- **"+tool.id+"**"+": "+(state.latest[tool.id]?.status?:"belum diuji dalam proses ini")})
+        answer(r,"**Native System Bridge V6.6**\n\nLinux: "+(if(installed) my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect((if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)))?.label ?: "identiti belum disahkan" else "belum disahkan")+"\n\nLokasi: "+(if(hasTodayLocationPermission(context))"diizinkan" else "belum diizinkan")+"\n\nWorkspace: "+(if(File(context.filesDir,"linux-workspace").isDirectory)"tersedia" else "belum tersedia")+"\n\n"+(if(installed)agentObservation() else "Agentic AI: OpenCode dan Hermes Agent; Linux belum disahkan.")+"\n\n"+NativeToolRouter.Tool.entries.joinToString("\n"){tool->"- **"+tool.id+"**"+": "+(state.latest[tool.id]?.status?:"belum diuji dalam proses ini")})
     }
     private suspend fun studio(r:NativeToolRouter.Request):ChatEvent.Done{
         val rows=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list()

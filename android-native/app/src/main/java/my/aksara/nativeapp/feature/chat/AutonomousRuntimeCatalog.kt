@@ -3,6 +3,8 @@ package my.aksara.nativeapp.feature.chat
 import android.content.Context
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
@@ -30,8 +32,9 @@ internal object AutonomousRuntimeCatalog {
         Skill("opencode","OpenCode Agent",listOf("usr/local/bin/opencode"),emptyList())
     )
     fun available(context:Context,skill:Skill):Boolean {
-        if(!AksaraLinuxRuntime.installed(context))return false
-        val root=AksaraLinuxRuntime.rootfs(context)
+        if(!(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context)))return false
+        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
+        if(BuildConfig.CORTEX_PREVIEW && skill.id in setOf("hermes","opencode")) return CortexAgentRuntime.detected(context,skill.id)
         return skill.paths.any{File(root,it).exists()}
     }
     fun inventory(context:Context):String = skills.joinToString("\n"){s->
@@ -69,24 +72,24 @@ internal object AutonomousRuntimeCatalog {
         if(!needs&&(!nativeVideo||(linux&&ffmpeg)))return null
         return buildString{
             append("Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada kerja atau panggilan provider dimulakan.\n\n")
-            if(!linux)append("1. Buka Aksara Kali Linux dan taip setuju untuk memasang distro.\n")
+            if(!linux)append("1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n")
             when(task.agent){
                 AutonomousCore.Agent.BENCHMARK,AutonomousCore.Agent.PROJECT_TEAM->{
-                    if(!hermes)append("• Buka Agentic AI → Launch Hermes, pasang Hermes Agent dan konfigurasi provider.\n")
-                    if(!opencode)append("• Buka Agentic AI → Launch OpenCode, pasang OpenCode dan konfigurasi provider.\n")
+                    if(!hermes)append("• Buka Cortex → Hermes Agent → Launch, pasang Hermes Agent dan konfigurasi provider.\n")
+                    if(!opencode)append("• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider.\n")
                 }
-                AutonomousCore.Agent.HERMES->if(!hermes)append("• Agentic AI → Launch Hermes; pasang dan konfigurasi provider.\n")
-                AutonomousCore.Agent.OPENCODE->if(!opencode)append("• Agentic AI → Launch OpenCode; pasang dan konfigurasi provider.\n")
-                AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT->if(!hermes&&!opencode)append("• Agentic AI → Launch OpenCode atau Launch Hermes; pasang sekurang-kurangnya satu dan konfigurasi provider.\n")
-                AutonomousCore.Agent.PYTHON->if(!python)append("• Pasang Python dalam Kali menggunakan skill setup.\n")
+                AutonomousCore.Agent.HERMES->if(!hermes)append("• Cortex → Hermes Agent → Launch; pasang dan konfigurasi provider.\n")
+                AutonomousCore.Agent.OPENCODE->if(!opencode)append("• Cortex → OpenCode → Launch; pasang dan konfigurasi provider.\n")
+                AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT->if(!hermes&&!opencode)append("• Cortex → OpenCode → Launch atau Launch Hermes; pasang sekurang-kurangnya satu dan konfigurasi provider.\n")
+                AutonomousCore.Agent.PYTHON->if(!python)append("• Pasang Python dalam Linux menggunakan skill setup.\n")
                 else->Unit
             }
-            if(nativeVideo&&!ffmpeg)append("• Pasang FFmpeg dalam Kali menggunakan skill setup.\n")
+            if(nativeVideo&&!ffmpeg)append("• Pasang FFmpeg dalam Linux menggunakan skill setup.\n")
             append("\nSemak Runtime Readiness dan cuba semula selepas setup. Pengesanan binari bukan bukti konfigurasi provider berjaya.")
         }
     }
     fun setupWarning(context:Context,task:AutonomousCore.Task):String? {
-        val linux=AksaraLinuxRuntime.installed(context)
+        val linux=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))
         fun detected(id:String)=linux&&skills.firstOrNull{it.id==id}?.let{available(context,it)}==true
         return setupWarning(task,linux,detected("hermes"),detected("opencode"),detected("python"),detected("ffmpeg"))
     }
@@ -147,18 +150,17 @@ internal object AutonomousRuntimeCatalog {
     }
     suspend fun setup(context:Context,requested:String,emit:(String,String)->Unit):String=withContext(Dispatchers.IO){
         val packages=packages(requested)
-        require(AksaraLinuxRuntime.installed(context)){"Kali belum dipasang."}
+        require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))){"Linux belum dipasang."}
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mencukupi."}
-        val root=AksaraLinuxRuntime.rootfs(context)
+        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
         val l2s=File(root,".l2s")
-        require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()))
-        android.system.Os.chmod(l2s.absolutePath,0x1c0)
+        if(!BuildConfig.CORTEX_PREVIEW){require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()));android.system.Os.chmod(l2s.absolutePath,0x1c0)}
         val log=File.createTempFile("autonomous-setup-",".log",context.cacheDir)
         var process:Process?=null
         suspend fun apt(args:List<String>){
-            val prefix=listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,"-b","/dev","-b","/proc","-b","/sys","-w","/root","/usr/bin/apt-get")
-            val builder=ProcessBuilder(prefix+args).redirectErrorStream(true).redirectOutput(log)
-            builder.environment().apply{
+            val prefix=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,"-b","/dev","-b","/proc","-b","/sys","-w","/root","/usr/bin/apt-get")
+            val builder=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),listOf("sudo","apt-get")+args) else ProcessBuilder(prefix+args)).redirectErrorStream(true).redirectOutput(log)
+            if(!BuildConfig.CORTEX_PREVIEW) builder.environment().apply{
                 clear();put("HOME","/root");put("PATH","/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
                 put("LANG","C.UTF-8");put("DEBIAN_FRONTEND","noninteractive")
                 put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_NO_SECCOMP","1")
@@ -178,7 +180,7 @@ internal object AutonomousRuntimeCatalog {
         try{
             emit("autonomous.setup","running")
             apt(listOf("update"))
-            apt(listOf("install","-y","--no-install-recommends")+packages)
+            apt(listOf("install","-y","--no-install-recommends")+(if(BuildConfig.CORTEX_PREVIEW) listOf("--no-remove") else emptyList())+packages)
             emit("autonomous.setup","returned")
             "APT exit 0. Pakej diminta: "+packages.joinToString()+"\n\n"+inventory(context)
         }finally{

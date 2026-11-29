@@ -1,0 +1,60 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {spawnSync}=require('node:child_process');
+const root='android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/';
+const assets='android-native/app/src/cortex/assets/cortex-foundation/';
+const engine=fs.readFileSync(root+'CortexNativeAgentEngine.kt','utf8');
+const controller=fs.readFileSync(root+'CortexNativeAgentController.kt','utf8');
+const screen=fs.readFileSync(root+'CortexPreviewScreen.kt','utf8');
+const panel=fs.readFileSync(root+'CortexNativeAgentPanel.kt','utf8');
+const shell=fs.readFileSync(assets+'aksara-agents','utf8');
+test('native UI default, existing raw PTY remains explicit',()=>{
+ assert.match(screen,/val nativeSelected=!mainSelected && !vm.raw/);
+ assert.match(screen,/CortexNativeAgentPanel\(selectedSlot/);
+ assert.match(screen,/TerminalView\(ctx,null\)/);
+ assert.match(screen,/nativeAgents.cancelAll\(\)/);
+ assert.match(screen,/nativeAgents.activeSlots\(\)/);
+});
+test('native install uses existing locking and fixed progress IDs',()=>{
+ assert.equal(spawnSync('bash',['-n',assets+'aksara-agents']).status,0);
+ assert.match(shell,/native-install\)/);
+ assert.match(shell,/native_event preflight running/);
+ assert.match(shell,/native_event receipt completed/);
+ assert.match(shell,/session-\$agent\.lock/);
+ assert.match(engine,/stageIds/);
+});
+test('official structured streams and literal prompt transport',()=>{
+ assert.match(engine,/"run","--format","json","--agent",mode/);
+ assert.match(engine,/"--",prompt/);
+ assert.match(engine,/"chat","--oneshot","--format","stream-json","--query-file","-"/);
+ assert.match(engine,/outputStream.use\{if\(id=="hermes"/);
+ assert.match(engine,/terminal&&finalCode==0/);
+ assert.match(engine,/step&&finalCode==null/);
+ assert.match(engine,/answer.isNotBlank\(\)/);
+ assert.match(engine,/"test","run"->taskArgs/);
+ assert.match(shell,/opencode run --standalone/);
+ assert.match(engine,/No Engine Event \/ Startup Timeout/);
+ assert.match(engine,/withContext\(NonCancellable\)/);
+});
+test('execution requires confirmation; native config does not accept API key field',()=>{
+ assert.match(controller,/pending=CortexNativeRequest/);
+ assert.match(controller,/val req=old.pending\?:return/);
+ assert.match(panel,/Approve Agent Execution/);
+ assert.match(panel,/vm.confirmNative\(slot\)/);
+ assert.match(panel,/Configure Provider/);
+ assert.match(panel,/vm.showRaw\(slot,"provider"\)/);
+ assert.doesNotMatch(panel,/AgentField\("API Key"/);
+});
+test('workspace and private files are checked, no fabricated agent stages',()=>{
+ assert.match(engine,/dir.canonicalFile.parentFile==base/);
+ assert.match(engine,/Files.isSymbolicLink/);
+ assert.match(panel,/Stage count, bukan peratus download/);
+ assert.match(panel,/Tiada fasa planning, tool atau test yang direka/);
+});
+
+test('Hermes bootstrap retries do not invalidate verified dependency receipts merely for absent legacy venv',()=>{
+ assert.match(shell,/rm -f "\$checkpoints\/venv.ok"\s+prepare_pinned_uv\s+official_stage venv 1200/);
+ assert.doesNotMatch(shell,/\$source\/\.venv\/bin\/python/);
+ assert.match(shell,/return "\$rc"/);
+});

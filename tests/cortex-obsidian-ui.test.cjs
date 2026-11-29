@@ -1,0 +1,101 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const s=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+const n=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt','utf8');
+test('Cortex fixed slots use real session count',()=>{
+ assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
+ assert.match(s,/val next = TerminalSession\(/);
+ assert.match(s,/sessions\[CortexSlot.MAIN\] = next/);
+ assert.match(s,/closing\.forEach \{ it\.finishIfRunning\(\) \}/);
+ assert.match(s,/updateTerminalCount\(activeCount\)/);
+ assert.match(n,/\$terminalCount sesi aktif/);
+});
+test('Cortex retains native terminal and glass modal, samples real metrics',()=>{
+ assert.match(s,/TerminalView\(ctx,null\)/);
+ assert.match(s,/COMPLEX_UNIT_SP, 10f/);
+ assert.match(s,/private fun CortexModal\(/);
+ assert.doesNotMatch(s,/AlertDialog\(/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred\)/);
+ assert.match(s,/getElapsedCpuTime\(\)/);
+ assert.match(s,/getMemoryInfo\(it\)/);
+ assert.match(s,/android\.os\.StatFs/);
+ assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
+});
+
+test('Cortex dialogs have one dismiss affordance and fixed slots cannot be closed',()=>{
+ assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
+ assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
+ assert.match(s,/private fun CortexSessionChip\(/);
+ assert.match(s,/selectable\(selected=selected,role=Role.Tab/);
+ assert.match(s,/key\(slot\)/);
+});
+test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
+ assert.match(s,/CortexRuntimeStrip\(status=if\(mainSelected\) vm.status/);
+ assert.match(s,/val live=activeCount>0 && status in setOf\("Ready","Active"\)/);
+ assert.match(s,/repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
+ assert.match(s,/animate=dialog.isEmpty\(\) && browserRequest==null/);
+ assert.doesNotMatch(s,/Text\(vm.detail,color=muted,fontSize=10.sp/);
+});
+
+test('Fixed agent slots launch native sessions only on request',()=>{
+ assert.match(s,/MAIN\("Main Session","terminal"/);
+ assert.match(s,/OPENCODE\("OpenCode","code"/);
+ assert.match(s,/HERMES\("Hermes Agent","brain"/);
+ assert.match(s,/CortexSlot.entries.forEach/);
+ assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\] \?: "Checking"/);
+ assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
+ assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
+ assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
+ assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
+ assert.match(s,/CortexNativeAgentPanel\(selectedSlot/);
+ assert.doesNotMatch(s,/horizontalScroll\(/);
+ assert.equal((s.match(/val next\s*=\s*TerminalSession\(/g)||[]).length,2);
+});
+
+test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
+ assert.match(s,/private fun CortexCommandBar\(/);
+ assert.match(s,/R.drawable.aksara_cortex_paste/);
+ assert.match(s,/AksaraIcon\("send",Modifier.size\(23.dp\)/);
+ assert.match(s,/onInterrupt=\{vm.interrupt\(\)\}/);
+ assert.match(s,/onLongClick=if\(canInterrupt\) onInterrupt else null/);
+ assert.match(s,/onSend=\{if\(enabled\) onEnter\(\)\}/);
+ assert.doesNotMatch(s,/Text\("\$\{vm.activeCount\} sesi · QA"/);
+ assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
+ assert.doesNotMatch(s,/CortexAction\("Paste"/);
+ assert.doesNotMatch(s,/CortexAction\("Enter"/);
+ assert.match(s,/Text\("Ubuntu 26\.04 · ARM64 · Native ELF Loader"/);
+ assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
+});
+
+test('Enter icon has no separate circle, border or background',()=>{
+ const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ const enter=dock.slice(dock.lastIndexOf('Box(Modifier.size(44.dp)'));
+ assert.match(enter,/AksaraIcon\("send"/);
+ assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
+ assert.match(enter,/\.combinedClickable\(/);
+});
+
+test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
+ const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
+ assert.match(script,/curl:curl/);
+ assert.match(script,/sudo apt-get install --no-remove -y/);
+ assert.match(script,/ensure_agent_prerequisites "\$agent"[\s\S]*?"install_\$agent"/);
+ assert.match(script,/cortex_receipt "\$state\/installed-\$agent" verified/);
+ assert.match(script,/4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403/);
+ assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/\$name"/);
+ assert.match(script,/prepare_pinned_uv\s+official_stage venv 1200/);
+ assert.match(script,/timeout 45 "\$entry\/uv" --version/);
+});
+
+test('Cortex agents use a consistent root path and OpenCode disables mouse capture',()=>{
+ const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+ const bridge=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexAgentRuntime.kt','utf8');
+ const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
+ assert.match(runtime,/Files.isSameFile\(root.toPath\(\), alias.toPath\(\)\)/);
+ assert.match(runtime,/fun agentEnv\(/);
+ assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app\)/);
+ assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context\)/);
+ assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
+ assert.match(script,/subprocess.run\(\[real, "--version"\]/);
+});

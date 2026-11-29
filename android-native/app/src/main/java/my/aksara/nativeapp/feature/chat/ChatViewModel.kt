@@ -265,7 +265,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val original=state.value.messages.map{it.id}
         val epoch=eraseEpoch
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { JSONArray(getApplication<Application>().assets.open("journey.json").bufferedReader().use {it.readText()}) }
+            val rows = withContext(Dispatchers.IO) { JSONArray(getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-journey.json" else "journey.json").bufferedReader().use {it.readText()}) }
             val questions = (0 until rows.length()).map { rows.getJSONObject(it).getString("question") }
             val corrected = LocalReasoningEngine.correctionQuery(question)
             val previousUser = state.value.messages.lastOrNull { it.role == "user" }?.text
@@ -276,7 +276,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val selectedOption = if (direct == null) LocalJourneyMatcher.followUpChoice(question, priorAssistant) else null
             val i = direct ?: selectedOption?.let { LocalJourneyMatcher.match(it, questions) }
             val knowledge = if (i == null) runCatching {
-                val json = getApplication<Application>().assets.open("aksara_local_knowledge_v2.json")
+                val json = getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json")
                     .bufferedReader().use { it.readText() }
                 LocalKnowledgeEngine.retrieve(lookupQuestion, json)
             }.getOrNull() else null
@@ -681,8 +681,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Explicit module facts are authoritative and do not depend on stale cloud identity.
                 val localAnswer=if(!publicOnly&&effective==null&&documentText.isBlank())withContext(Dispatchers.IO){
                     runCatching{
-                        (if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(question)?:NativeIdentity.answer(question) else null)?:AksaraIntelligenceV8.clockAnswer(question)?:run {
-                            val facts=getApplication<Application>().assets.open("aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
+                        (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEcosystemBridge.answer(getApplication<Application>(),question)?:my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(question)?:NativeIdentity.answer(question) else null)?:AksaraIntelligenceV8.clockAnswer(question)?:run {
+                            val facts=getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
                             val priorAnswer=previous.lastOrNull()
                             val priorQuestion=previous.lastOrNull{it.role=="user"}?.text.orEmpty()
                             AksaraIntelligenceV8.answer(question,facts)?:

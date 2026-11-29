@@ -5,17 +5,21 @@ plugins {
 }
 // Studio V3 is Cloud-only; obsolete SD-Turbo flags no longer package JNI.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
+val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
 // Compatibility research only; Android target 36 enforces W^X app-data execution.
 // This probe is NOT a supported Linux delivery until on-device PRoot exec is solved.
 val enableLinuxModernProbe = providers.gradleProperty("enableLinuxModernProbe").orNull == "true"
+require(!enableCortexPreview || !enableLinuxPreview) { "Cortex and legacy PRoot preview are mutually exclusive" }
 require(!enableLinuxModernProbe || enableLinuxPreview) {
     "Modern Linux compatibility probe must be isolated from production build"
 }
 // PR preview APKs use a SHA-scoped package ID to avoid colliding with an installed
 // Android app signed by a different, ephemeral CI debug keystore.
 // The normal merged/development app retains its original applicationId.
+val stableCortex = enableCortexPreview && providers.gradleProperty("aksaraStableCortex").orNull == "true"
 val aksaraPreviewSuffix = providers.gradleProperty("aksaraPreviewSuffix").orNull
+require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot use a preview suffix" }
 require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
     "Invalid AKSARA preview package suffix"
 }
@@ -23,7 +27,7 @@ android {
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
     defaultConfig {
-        if (enableLinuxPreview) {
+        if (enableLinuxPreview || enableCortexPreview) {
             ndk { abiFilters.add("arm64-v8a") }
         }
         applicationId = "my.aksara.nativeapp"
@@ -36,8 +40,9 @@ android {
             enableLinuxPreview -> 28
             else -> 35
         }
-        versionCode = 5
-        versionName = "Aksara-AI-Beta-Kali-Linux"
+        versionCode = if (stableCortex) (providers.environmentVariable("AKSARA_CORTEX_VERSION_CODE").orNull?.toIntOrNull() ?: error("Stable Cortex version code required")) else 5
+        versionName = if (enableCortexPreview) "Aksara-AI-Beta-Cortex-Engine" else "Aksara-AI-Beta-Kali-Linux"
+        buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", "\"https://shaifulridhwan-penulispuisigayabebas.netlify.app\"")
         buildConfigField("String", "NATIVE_API_ORIGIN", "\"https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app\"")
@@ -62,11 +67,28 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         getByName("debug") {
-            if (aksaraPreviewSuffix != null) {
+            if (stableCortex) {
+                applicationIdSuffix = ".cortex"
+            } else if (aksaraPreviewSuffix != null) {
                 applicationIdSuffix = aksaraPreviewSuffix
                 versionNameSuffix = "-preview-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
             }
         }
+    }
+    sourceSets.getByName("main").apply {
+        java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
+        if (enableCortexPreview) {
+            java.srcDir("build/generated/cortex/java")
+            assets.srcDir("build/generated/cortex/assets")
+            jniLibs.srcDir("build/generated/cortex/jniLibs")
+        }
+    }
+    if (enableCortexPreview) {
+        sourceSets.getByName("debug").manifest.srcFile("src/cortex/AndroidManifest.xml")
+        sourceSets.getByName("main").assets.srcDir("src/cortex/assets")
+        sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
+        require(file("build/generated/cortex/assets/bootstrap-arm64.tar.zst").isFile) { "Run scripts/prepare-cortex-preview.sh before building Cortex" }
+        androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { isCoreLibraryDesugaringEnabled = true; sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -74,7 +96,7 @@ android {
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
-        jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so")
+        jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
