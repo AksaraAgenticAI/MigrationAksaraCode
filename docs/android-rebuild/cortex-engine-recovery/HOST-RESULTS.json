@@ -1,0 +1,86 @@
+{
+  "environment": "x86_64 host; not Android acceptance",
+  "gradle": "8.13",
+  "jdk": "Temurin 17.0.21.1+2",
+  "jvm_tests": {
+    "app": {
+      "totals": {
+        "tests": 347,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "cortex_suites": [
+        {
+          "suite": "my.aksara.nativeapp.core.linux.CortexSessionCheckpointTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "my.aksara.nativeapp.core.linux.CortexPanelProbeTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "my.aksara.nativeapp.core.linux.CortexNativeAgentEngineTest",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "my.aksara.nativeapp.core.linux.CortexDiagnosticJournalTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "runtime": {
+      "totals": {
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "cortex_suites": []
+    },
+    "voice": {
+      "totals": {
+        "tests": 23,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "cortex_suites": []
+    },
+    "chess": {
+      "totals": {
+        "tests": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      },
+      "cortex_suites": []
+    }
+  },
+  "host_workflow_tests": {
+    "tests": 82,
+    "failures": 0
+  },
+  "pinned_hermes_upstream_tests": {
+    "tests": 21,
+    "failures": 0,
+    "revision": "8fc0374447313e276f6b9a2764bfc750190c966a"
+  },
+  "device_acceptance": {
+    "BLOCKED": 46,
+    "PASS": 0
+  },
+  "note": "JVM run passed on the reviewed code; final CI source snapshot and XML are authoritative in VALIDATION.md."
+}

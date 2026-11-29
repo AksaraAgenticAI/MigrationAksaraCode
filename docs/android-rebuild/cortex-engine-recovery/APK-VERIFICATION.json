@@ -1,0 +1,50 @@
+{
+  "apk_sha256": "dc90d3e3a5895f178031510955fba573144ff6d13e6c472447efcf8d22a9ae5a",
+  "apk_bytes": 188529968,
+  "source_commit": "ece462984e549f58a44518396f8b4a01294edceb",
+  "CI_unit_tests": {
+    "engine-voice": {
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 347,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "engine-chess": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "engine-runtime": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "skipped": [
+    "my.aksara.engine.chess.UciEngineTest.realStockfishSearchCancelAndRestart"
+  ],
+  "verified": [
+    "CI ZIP digest",
+    "delivery SHA256SUMS",
+    "APK ZIP CRC",
+    "APK signature",
+    "ELF64 AArch64 payload",
+    "ARM64-only JNI",
+    "exact foundation script bytes",
+    "initialization wording in DEX",
+    "licenses/development overlay",
+    "no PRoot or bytecode cache",
+    "bootstrap bytes match statically inspected upstream payload",
+    "upstream release APK digest matches attested pin"
+  ],
+  "artifact_id": 15301103047,
+  "artifact_zip_sha256": "0911a7d0226a8313e0425a53874d0e6ef2ff3c01d4de534b5ed5cf940c3edd05"
+}
