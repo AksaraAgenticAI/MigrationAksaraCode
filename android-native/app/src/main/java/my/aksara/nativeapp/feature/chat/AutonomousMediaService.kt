@@ -45,6 +45,20 @@ internal object AutonomousVideo {
         require(!Regex("""\b(?:square|1:1|4:3|3:4|21:9|9:21)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)){"Nisbah video: pilih 16:9 atau 9:16."}
         require(!(Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)&&Regex("""\b(?:landscape|horizontal|16:9)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text))){"Pilih satu nisbah video."}
     }
+    data class MediaProfile(val seconds:Int?,val width:Int,val height:Int,val fps:Int)
+    fun mediaProfile(text:String):MediaProfile {
+        requireSupportedProfile(text)
+        val durations=Regex("""(\d{1,4})\s*(?:saat|seconds?|sec)\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
+        val heights=Regex("""\b(720|1080)p\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
+        val rates=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toDouble().toInt()}.distinct().toList()
+        require(durations.size<=1&&heights.size<=1&&rates.size<=1){"Parameter video bercanggah."}
+        val seconds=durations.firstOrNull()
+        require(seconds==null||seconds in 1..300){"Pilih durasi 1 hingga 300 saat."}
+        val short=heights.firstOrNull()?:720
+        val long=if(short==1080)1920 else 1280
+        val portrait=Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)
+        return MediaProfile(seconds,if(portrait)short else long,if(portrait)long else short,rates.firstOrNull()?:24)
+    }
     fun spec(text:String):Spec {
         require(matches(text)){"Nyatakan subjek video atau animasi."}
         requireSupportedProfile(text)

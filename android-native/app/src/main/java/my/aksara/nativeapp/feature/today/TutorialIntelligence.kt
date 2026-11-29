@@ -68,11 +68,11 @@ internal object TutorialIntelligence {
                 require(r.seconds in 1..300&&r.resolution in AutonomousVideo.resolutions&&r.fps in AutonomousVideo.frameRates&&r.ratio in AutonomousVideo.ratios){"Pilih durasi 1–300 saat, 720p/1080p, 24/30 FPS dan nisbah 16:9/9:16."}
                 require(!topic.contains('\n')&&!topic.contains('\r')){"Subjek video mesti satu baris."}
                 val objective="buat video animasi "+topic+" "+r.seconds+" saat "+r.resolution+" "+r.fps+" FPS "+r.ratio
-                val spec=AutonomousVideo.spec(objective)
+                val profile=AutonomousVideo.mediaProfile(objective)
                 val short=if(r.resolution=="720p")720 else 1080
                 val long=if(short==720)1280 else 1920
-                require(spec.seconds==r.seconds&&spec.fps==r.fps&&spec.width==(if(r.ratio=="16:9")long else short)&&spec.height==(if(r.ratio=="9:16")long else short)){"Subjek mengandungi parameter bercanggah; masukkan subjek sahaja."}
-                "/agent video: "+objective
+                require(profile.seconds==r.seconds&&profile.fps==r.fps&&profile.width==(if(r.ratio=="16:9")long else short)&&profile.height==(if(r.ratio=="9:16")long else short)){"Subjek mengandungi parameter bercanggah; masukkan subjek sahaja."}
+                if(AutonomousCore.parse("/agent "+objective).agent==AutonomousCore.Agent.MEDIA_AGENT)"/agent run media: "+objective else {AutonomousVideo.spec(objective);"/agent video: "+objective}
             }
             Builder.RESEARCH->"/agent project: kaji "+topic+" dan hasilkan PDF serta PPTX"
             Builder.PROJECT->"/agent run project: "+topic

@@ -109,3 +109,26 @@ test('Hermes provider uses pinned official profile writer and stdin instead of t
  assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
  assert.match(shell,/configure-provider/);
 });
+
+
+test('ecosystem live status and artifact discovery use actual runtime events and filesystem observations',()=>{
+ const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
+ assert.match(controller,/val operation=when\(event.type\)/);
+ assert.match(panel,/s.liveOperation.ifBlank/);
+ assert.match(panel,/Modifier.size\(40.dp\)/);
+ assert.match(art,/CortexPreviewRuntime.listStorage/);
+ assert.match(art,/LinkOption.NOFOLLOW_LINKS/);
+ assert.match(art,/TerminalSession\(/);
+ assert.match(art,/Run in Terminal/);
+ assert.match(controller,/CortexArtifacts.changes\(before,after\)/);
+ assert.match(screen,/Open \/ Preview/);
+});
+test('Hermes uses upstream real app IDs without suppressing ownership verification',()=>{
+ const rt=fs.readFileSync(root+'CortexAgentRuntime.kt','utf8');
+ const pr=fs.readFileSync(root+'CortexPreviewRuntime.kt','utf8');
+ const diag=fs.readFileSync(assets+'aksara-hermes-diagnose.py','utf8');
+ assert.match(rt,/hermesAppIdentity=scriptIndex>=0/);
+ assert.match(pr,/android.os.Process.myUid\(\)/);
+ assert.match(pr,/CORTEX_IDS=\$uid,\$uid,\$uid/);
+ assert.match(diag,/root.lstat\(\).st_uid!=os.geteuid\(\)/);
+});

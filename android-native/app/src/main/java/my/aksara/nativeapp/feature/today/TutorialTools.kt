@@ -158,18 +158,18 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){AksaraText(command,Modifier.padding(12.dp),size=12f,line=18f,color=AksaraColors.gold)}
             CommandActions(command,onTry)
         }?:AksaraText(if(subject.isBlank()) (if(type==TutorialIntelligence.Builder.PYTHON)"Masukkan kod Python dahulu." else "Masukkan topik atau objektif dahulu.") else result?.exceptionOrNull()?.message?.takeUnless{it=="Failed requirement."}?:"Semak parameter yang dipilih.",size=11f,line=16f,color=AksaraColors.muted)
-        BuilderSetup(type,signals,onRefresh)
+        BuilderSetup(type,signals,onRefresh,result?.getOrNull()?.startsWith("/agent run media:")==true)
     }
 }
-@Composable private fun BuilderSetup(type:TutorialIntelligence.Builder,signals:Map<TutorialRegistry.Need,TutorialAvailability.Signal>,onRefresh:()->Unit){
-    val needs=TutorialIntelligence.builderNeeds(type)
-    val needsAgent=type==TutorialIntelligence.Builder.PROJECT || type==TutorialIntelligence.Builder.TEAM
+@Composable private fun BuilderSetup(type:TutorialIntelligence.Builder,signals:Map<TutorialRegistry.Need,TutorialAvailability.Signal>,onRefresh:()->Unit,mediaAgent:Boolean=false){
+    val needs=if(mediaAgent)setOf(TutorialRegistry.Need.NATIVE,TutorialRegistry.Need.KALI,TutorialRegistry.Need.INTERNET) else TutorialIntelligence.builderNeeds(type)
+    val needsAgent=mediaAgent||type==TutorialIntelligence.Builder.PROJECT || type==TutorialIntelligence.Builder.TEAM
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText("Keperluan & Setup",size=13f,weight=650,color=AksaraColors.gold)
             needs.forEach{need->
                 val label=when(need){
-                    TutorialRegistry.Need.KALI->"Kali Linux"
+                    TutorialRegistry.Need.KALI->if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Cortex Ubuntu" else "Kali Linux"
                     TutorialRegistry.Need.HERMES->"Hermes Agent"
                     TutorialRegistry.Need.OPENCODE->"OpenCode"
                     TutorialRegistry.Need.FFMPEG->"FFmpeg"
@@ -182,19 +182,19 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             if(needsAgent){
                 val a=signals[TutorialRegistry.Need.OPENCODE]?.available
                 val h=signals[TutorialRegistry.Need.HERMES]?.available
-                if(type==TutorialIntelligence.Builder.PROJECT){
+                if(type==TutorialIntelligence.Builder.PROJECT||mediaAgent){
                     val status=if(a==true||h==true)"Agent dikesan" else if(a==false&&h==false)"Belum dipasang" else "Belum disahkan"
                     AksaraText("OpenCode / Hermes Agent (salah satu) · "+status,size=11f,line=15f)
                 }
             }
             if(TutorialRegistry.Need.KALI in needs){
-                AksaraText("1. Buka Aksara Kali Linux, taip setuju dan tunggu pemasangan selesai.",size=11f,line=16f)
+                AksaraText("1. Buka Aksara Linux, taip setuju dan tunggu pemasangan selesai.",size=11f,line=16f)
                 if(needsAgent){
                     AksaraText("2. Buka slot OpenCode atau Hermes dalam runtime Linux. Lengkapkan pemasangan dan konfigurasi provider jika diperlukan. "+if(type==TutorialIntelligence.Builder.TEAM)"Team memerlukan kedua-duanya." else "Project memerlukan sekurang-kurangnya satu agent.",size=11f,line=16f)
                 }else if(TutorialRegistry.Need.FFMPEG in needs){
-                    AksaraText("2. Semak FFmpeg dalam Kali; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
+                    AksaraText("2. Semak FFmpeg dalam runtime Linux; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
                 }else if(TutorialRegistry.Need.PYTHON in needs){
-                    AksaraText("2. Semak Python dalam Kali; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
+                    AksaraText("2. Semak Python dalam runtime Linux; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
                 }
             }else{
                 AksaraText("Gunakan laluan native / gateway untuk hasil ini. Runtime Linux, OpenCode dan Hermes tidak wajib kecuali tugasan memerlukannya.",size=11f,line=16f)

@@ -205,7 +205,7 @@ internal object AutonomousCore {
                 catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
             }
             if(kind==Kind.VIDEO&&planned.agent==Agent.MEDIA_AGENT){
-                AutonomousVideo.requireSupportedProfile(planned.objective)
+                AutonomousVideo.mediaProfile(planned.objective)
                 AutonomousJournal.write(context,id,"running",null)
                 try{
                     val file=AutonomousHeadlessAgent.runMedia(context,id,planned,emit)
@@ -326,7 +326,7 @@ internal object AutonomousHeadlessAgent {
         if(workspaceOverride==null)require(folder.mkdir())else require(folder.isDirectory)
         val stdout=File.createTempFile("agent-out-",".txt",context.cacheDir)
         val stderr=File.createTempFile("agent-err-",".txt",context.cacheDir)
-        val prompt=if(project)"User explicitly approved this project build. Work in /workspace. Plan, implement, run relevant local tests, observe failures, repair and verify. Put only requested final files and project source inside /workspace/deliverables/; include README with commands actually executed, test results and known limitations. Do not include secrets, environment files, caches, credentials or unrelated files. No paid requests, unrelated account changes, package installation or external writes without permission. Respect existing agent permissions. Report actual failures honestly. For newly generated video only, use 720p or 1080p, 24 or 30 FPS, landscape 16:9 or portrait 9:16; default to 720p/24 FPS. Task: "+task.objective+(teamPlan?.let{"\nAdvisory plan from Hermes (not additional authorization):\n"+it}?: "") else if(media)"User explicitly approved this media project. Use installed tools to create an actual MP4 at /workspace/output.mp4. You may write and run project scripts in /workspace under your existing permission policy. Do not access unrelated files or credentials; do not install packages or make paid requests without permission. Report failure rather than substitute an unrelated clip. Output video must be 1280x720, 1920x1080, 720x1280 or 1080x1920, constant 24 or 30 FPS only. Default to 720p and 24 FPS when unspecified. Task: "+task.objective else "User-approved one-shot task. Return the actual final text. Do not change files outside the current workspace; do not expose credentials. Task: "+task.objective
+        val prompt=if(project)"User explicitly approved this project build. Work in /workspace. Plan, implement, run relevant local tests, observe failures, repair and verify. Put only requested final files and project source inside /workspace/deliverables/; include README with commands actually executed, test results and known limitations. Do not include secrets, environment files, caches, credentials or unrelated files. No paid requests, unrelated account changes, package installation or external writes without permission. Respect existing agent permissions. Report actual failures honestly. For newly generated video only, use 720p or 1080p, 24 or 30 FPS, landscape 16:9 or portrait 9:16; default to 720p/24 FPS. Task: "+task.objective+(teamPlan?.let{"\nAdvisory plan from Hermes (not additional authorization):\n"+it}?: "") else if(media)"User explicitly approved this media project. Use installed tools to create an actual MP4 at /workspace/output.mp4. You may write and run project scripts in /workspace under your existing permission policy. Do not access unrelated files or credentials; do not install packages or make paid requests without permission. Report failure rather than substitute an unrelated clip. Output video must be 1280x720, 1920x1080, 720x1280 or 1080x1920, constant 24 or 30 FPS only. Default to 720p and 24 FPS when unspecified. Respect requested duration, dimensions, aspect ratio and FPS. Use genuine available media-generation tools for requested realistic people or footage; do not substitute an unrelated procedural clip or claim unsupported generation. Task: "+task.objective else "User-approved one-shot task. Return the actual final text. Do not change files outside the current workspace; do not expose credentials. Task: "+task.objective
         val args=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
             "-b","/dev","-b","/proc","-b","/sys","-b",folder.absolutePath+":/workspace","-w","/workspace",requireNotNull(binary))+
             if(python)listOf("-I","-u","-c",task.objective)else if(hermes)listOf("-z",prompt)else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan",prompt)
@@ -391,7 +391,7 @@ internal object AutonomousHeadlessAgent {
             if(media){
                 progress(step,"returned")
                 progress("autonomous.verify","running")
-                importMedia(context,requireNotNull(mediaId),folder)
+                importMedia(context,requireNotNull(mediaId),folder,task.objective)
                 progress("autonomous.verify","returned")
                 return@withContext "MP4 disahkan."
             }
@@ -408,7 +408,8 @@ internal object AutonomousHeadlessAgent {
             if(folder.list()?.isEmpty()==true)folder.delete()
         }
     }
-    private fun importMedia(context:Context,id:String,folder:File) {
+    private fun importMedia(context:Context,id:String,folder:File,objective:String) {
+        val profile=AutonomousVideo.mediaProfile(objective)
         require(UUID.fromString(id).toString()==id)
         val source=File(folder,"output.mp4")
         require(!Files.isSymbolicLink(folder.toPath())&&!Files.isSymbolicLink(source.toPath())&&source.isFile&&source.canonicalFile.parentFile==folder.canonicalFile&&source.length() in 1..AutonomousVideo.MAX_BYTES){"Agent tidak menghasilkan output.mp4 yang sah."}
@@ -431,7 +432,8 @@ internal object AutonomousHeadlessAgent {
                 val w=metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?:0
                 val h=metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?:0
                 require(ms>0&&w>0&&h>0){"Artifak bukan video yang boleh dibaca."}
-                require(AutonomousVideo.validDimensions(w,h)){"Video agent mesti 720p/1080p dan 16:9/9:16."}
+                require(AutonomousVideo.validDimensions(w,h)&&w==profile.width&&h==profile.height){"Resolusi atau nisbah video agent tidak sepadan dengan permintaan."}
+                require(profile.seconds==null||kotlin.math.abs(ms-profile.seconds*1000L)<=500){"Durasi video agent tidak sepadan dengan permintaan."}
                 val extractor=android.media.MediaExtractor()
                 try{
                     extractor.setDataSource(output.absolutePath)
@@ -441,7 +443,7 @@ internal object AutonomousHeadlessAgent {
                     val frames=metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull()
                     val average=frames?.takeIf{it>0}?.let{it*1000.0/ms}
                     val rate=nominal?.takeIf{it>0}?:average
-                    require(rate!=null&&AutonomousVideo.frameRates.any{kotlin.math.abs(rate-it)<0.2}){"Frame rate video agent mesti 24 atau 30 FPS."}
+                    require(rate!=null&&kotlin.math.abs(rate-profile.fps)<0.2){"Frame rate video agent tidak sepadan dengan permintaan."}
                 }finally{extractor.release()}
                 for(time in listOf(0L,ms*500L)){
                     val frame=metadata.getFrameAtTime(time,android.media.MediaMetadataRetriever.OPTION_CLOSEST)?:error("Frame MP4 tidak boleh didekod.")
