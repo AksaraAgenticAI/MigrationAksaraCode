@@ -96,3 +96,28 @@ test('Hermes bytecode coverage uses isolated staged Python and still rejects mis
     ].join('\n'),tmp]);
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('workstation detaches pseudo-filesystems before symlink normalization and never walks them',()=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os'), path=require('node:path');
+  const detach=build.indexOf('while (($'+'{#mounted[@]})); do');
+  const normalize=build.indexOf('# Normalize absolute Linux symlinks');
+  assert.ok(detach>=0 && detach<normalize);
+  assert.ok(build.indexOf('sudo unshare --net -- chroot')<detach);
+  assert.ok(build.slice(detach,normalize).includes('sudo umount "$'+'{mounted[i]}"'));
+  const script=build.slice(normalize).match(/sudo python3 - "\$root" <<'PY'\n([\s\S]*?)\nPY\n/);
+  assert.ok(script);
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-symlinks-'));
+  try {
+    for(const name of ['proc','dev','sys','run','usr/bin','etc']) {
+      fs.mkdirSync(path.join(tmp,name),{recursive:true});
+      fs.symlinkSync('/etc/target',path.join(tmp,name,'link'));
+    }
+    const p=spawnSync('python3',['-c',script[1],tmp],{encoding:'utf8'});
+    assert.equal(p.status,0,p.stderr||p.error?.message);
+    for(const name of ['proc','dev','sys','run'])
+      assert.equal(fs.readlinkSync(path.join(tmp,name,'link')),'/etc/target');
+    assert.equal(fs.readlinkSync(path.join(tmp,'usr/bin/link')),'../../etc/target');
+    assert.equal(fs.readlinkSync(path.join(tmp,'etc/link')),'target');
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});
