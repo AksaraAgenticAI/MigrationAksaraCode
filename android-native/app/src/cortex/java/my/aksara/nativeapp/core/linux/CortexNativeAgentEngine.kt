@@ -38,7 +38,7 @@ internal object CortexNativeAgentEngine {
         }
     }
     internal fun successfulTurn(id:String,exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
-        exit==0&&answer.isNotBlank()&&if(id=="hermes")terminal&&finalCode==0 else step&&finalCode==null
+        exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&finalCode==0 else step&&finalCode==null)
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
     fun workspace(context:Context,name:String):File {
         require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(name)){"Workspace name: letters, numbers, underscore or hyphen."}
@@ -151,7 +151,7 @@ internal object CortexNativeAgentEngine {
                     if(e.type in setOf("result","error")&&e.detail.isNotEmpty())diagnostic=e.detail
                     when(e.type) {
                         "text"->answer=(answer+e.text).take(100000)
-                        "result"->{terminal=true;finalCode=e.code;answer=e.text}
+                        "result"->{terminal=true;if(finalCode==null||finalCode==0)finalCode=e.code;answer=e.text}
                         "error"->finalCode=1
                         "step_finish"->{step=true;if(e.label in setOf("error","length","content-filter"))finalCode=1}
                     }

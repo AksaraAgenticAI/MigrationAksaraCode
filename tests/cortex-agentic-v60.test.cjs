@@ -52,3 +52,9 @@ test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(panel,/Stage count, bukan peratus download/);
  assert.match(panel,/Tiada fasa planning, tool atau test yang direka/);
 });
+
+test('Hermes bootstrap retries do not invalidate verified dependency receipts merely for absent legacy venv',()=>{
+ assert.match(shell,/rm -f "\$checkpoints\/venv.ok"\s+prepare_pinned_uv\s+official_stage venv 1200/);
+ assert.doesNotMatch(shell,/\$source\/\.venv\/bin\/python/);
+ assert.match(shell,/return "\$rc"/);
+});
