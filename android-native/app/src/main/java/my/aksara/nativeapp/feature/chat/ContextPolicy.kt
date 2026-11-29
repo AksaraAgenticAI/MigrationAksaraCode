@@ -41,13 +41,15 @@ object ContextPolicy {
         if(rows.isEmpty())return emptyList()
         val chosen=mutableSetOf<Int>()
         val compressed=mutableMapOf<Int,Message>()
-        var remaining=maxChars.coerceIn(1000,60_000)
-        fun include(i:Int):Boolean {
+        val budget=maxChars.coerceIn(1000,60_000)
+        var remaining=budget
+        fun include(i:Int, cap:Int=remaining):Boolean {
             if(chosen.contains(i) || chosen.size>=24 || remaining<256)return false
             val original=rows[i]
-            if(original.text.length>remaining){
-                if(i<rows.size-2)return false
-                val limit=minOf(remaining,16000)
+            val available=minOf(remaining,cap)
+            if(original.text.length>available){
+                if(i<rows.size-2 || available<256)return false
+                val limit=minOf(available,16000)
                 val marker="\n[... konteks dipendekkan ...]\n"
                 val head=(limit-marker.length)*2/3
                 compressed[i]=original.copy(text=original.text.take(head)+marker+original.text.takeLast(limit-marker.length-head))
@@ -57,7 +59,8 @@ object ContextPolicy {
         }
         val recentStart=(rows.size-7).coerceAtLeast(0)
         // Deep retrieval remains inside the active conversation; transport caps are unchanged.
-        for(i in rows.lastIndex downTo recentStart)include(i)
+        // Reserve half the total for the preceding turn and older relevant decisions.
+        for(i in rows.lastIndex downTo recentStart)include(i,if(i>=rows.size-2) budget/2 else remaining)
         // The backend resolves URL follow-ups from recent user turns. Preserve the
         // referenced turn when relevance scoring would otherwise drop it.
         val followUpUrl=Regex("(?:\\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\\b.{0,55}\\b(?:web|website|laman|link|pautan|url)\\b|\\b(?:web|website|laman|link|pautan|url)\\b.{0,35}\\b(?:tadi|itu|tu|tersebut)\\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\\s+(?:yang\\s+)?(?:tadi|tu|itu)\\b)",RegexOption.IGNORE_CASE)

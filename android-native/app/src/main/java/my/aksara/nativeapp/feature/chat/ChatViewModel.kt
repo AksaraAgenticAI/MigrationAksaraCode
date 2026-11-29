@@ -141,9 +141,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
     private suspend fun persistArchive() = archiveMutex.withLock {
         check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
-        val combined = mergeSessionArchive(state.value.archive, state.value.messages)
+        val combined = mergeActiveSessionArchive(state.value.archive, state.value.messages, state.value.sessionStarts)
         store.save(combined, state.value.sessionStarts)
-        mutable.update { it.copy(archive = mergeSessionArchive(it.archive, combined)) }
+        mutable.update { it.copy(archive = combined) }
     }
     fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
         // Gemini callbacks arrive off the main thread. Never store raw audio or
@@ -159,7 +159,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if(epoch!=eraseEpoch)return@launch
             if(BuildConfig.NATIVE_CORE_ENABLED)NativeEcosystemBridge.voiceCompleted(messages.size)
             mutable.update { it.copy(messages = it.messages + messages,
-                sessionStarts = if (it.messages.isEmpty() || it.resumedFromHistory) (it.sessionStarts + messages.first().id).distinct() else it.sessionStarts,
+                sessionStarts = if (it.messages.isEmpty()) (it.sessionStarts + messages.first().id).distinct() else it.sessionStarts,
                 resumedFromHistory = false) }
             try { withContext(NonCancellable) { persistArchive() } }
             catch (_: Exception) { mutable.update { it.copy(error = "Transkrip suara belum berjaya disimpan. Teks kekal di skrin.") } }
@@ -229,7 +229,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val providerHealth = ProviderHealthParser.parse(response)
             val rows = response.optJSONArray("providers")
                 ?: throw java.io.IOException("Provider health returned invalid JSON.")
-            val entries = (0 until rows.length()).map { rows.getJSONObject(it) }
+            val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                .filter { it.optString("id") in ProviderConnectionStatus.expected }.distinctBy { it.optString("id") }
             val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
                 it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
             val details = entries.associate { provider ->
@@ -291,7 +292,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val user=Message(UUID.randomUUID().toString(),"user",row?.getString("question") ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
             mutable.update {it.copy(messages=messages,
-                sessionStarts=if(prior.isEmpty() || it.resumedFromHistory) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
+                sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
                 resumedFromHistory=false,
                 nextJourney=i?.takeIf { it < 29 }?.let { rows.optJSONObject(it+1)?.optString("question") })}
             if(storageReadable)try{persistArchive()}catch(_:Exception){mutable.update{it.copy(error="Sesi belum berjaya disimpan.")}}
@@ -359,7 +360,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         activeRequestId = requestId
         if (newAttachment) activeAttachment=effective
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
-            sessionStarts = if (previous.isEmpty() || it.resumedFromHistory) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
+            sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", executionTools=emptyMap(),
             error = null, nextJourney = null)) }
         val backgroundChat=!AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)

@@ -25,6 +25,7 @@ internal object AttachmentContinuity {
     fun references(question: String, names: List<String>): Boolean {
         val text = question.trim()
         if (text.isBlank()) return false
+        if (names.any { name -> name.isNotBlank() && text.contains(name, ignoreCase = true) }) return true
         if (generic.containsMatchIn(text)) return true
         val extensions = names.map { it.substringAfterLast('.', "").lowercase(Locale.ROOT) }
         return (extensions.any { it in setOf("mp3","m4a","wav","ogg","flac","aac") } &&
