@@ -1,0 +1,48 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const assets = path.resolve('android-native/app/src/cortex/assets/cortex-foundation');
+function run(code, args = [], env = {}) {
+  return spawnSync('bash', ['-c', 'source "$1"; shift; '+code, 'test', path.join(assets,'aksara-resilience'), ...args], {encoding:'utf8',timeout:12000,env:{...process.env,...env}});
+}
+test('all scripts have valid shell syntax', () => {
+  for(const f of ['aksara-resilience','aksara-agents','aksara-doctor']) {
+    const r=spawnSync('bash',['-n',path.join(assets,f)],{encoding:'utf8'});
+    assert.equal(r.status,0,r.stderr);
+  }
+});
+test('missing or broken binary is not installed', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  let r=run('cortex_agent_state cortex_fake_missing "$1"',[tmp]);
+  assert.equal(r.stdout.trim(),'Not Installed');
+  const bin=path.join(tmp,'cortex_fake_missing');
+  fs.writeFileSync(bin,'#!/bin/bash\nexit 127\n',{mode:0o755});
+  const env={PATH:tmp+':'+process.env.PATH};
+  r=run('cortex_agent_state cortex_fake_missing "$1"',[tmp],env);
+  assert.equal(r.stdout.trim(),'Degraded');
+  fs.writeFileSync(bin,'#!/bin/bash\nexit 0\n',{mode:0o755});
+  r=run('cortex_agent_state cortex_fake_missing "$1"',[tmp],env);
+  assert.equal(r.stdout.trim(),'Installed');
+  fs.writeFileSync(path.join(tmp,'install-pending-cortex_fake_missing'),'');
+  r=run('cortex_agent_state cortex_fake_missing "$1"',[tmp],env);
+  assert.equal(r.stdout.trim(),'Interrupted');
+});
+test('invalidating failed stage preserves earlier receipt', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  for (const s of ['venv','python-deps','config','products','complete']) fs.writeFileSync(path.join(tmp,s+'.ok'),'pin');
+  assert.equal(run('cortex_invalidate_stages "$1" python-deps',[tmp]).status,0);
+  assert.deepEqual(fs.readdirSync(tmp),['venv.ok']);
+});
+test('atomic receipt and low storage guard', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  assert.equal(run('cortex_receipt "$1/receipt" verified',[tmp]).status,0);
+  assert.equal(fs.readFileSync(path.join(tmp,'receipt'),'utf8'),'verified\n');
+  assert.notEqual(run('cortex_space_guard "$1" 9999999999999',[tmp]).status,0);
+  assert.equal(run('cortex_space_guard "$1" 0',[tmp]).status,0);
+});

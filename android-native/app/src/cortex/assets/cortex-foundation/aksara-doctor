@@ -1,14 +1,16 @@
 #!/bin/bash
 # Actual commands, bounded execution, explicit failures; no credential output.
 set +e
-printf '\n=== Aksara Cortex Doctor ===\n'
+printf '\n=== Aksara Cortex Doctor 2.0 ===\n'
+failed=0
+source /usr/local/bin/aksara-resilience
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
 check() {
   label="$1"; shift
   if ! command -v "$1" >/dev/null 2>&1; then printf '[MISSING] %s\n' "$label"; return; fi
   if timeout 15 "$@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
-  else rc=$?; printf '[FAIL %s] %s\n' "$rc" "$label"; fi
+  else rc=$?; failed=1; printf '[FAIL %s] %s\n' "$rc" "$label"; fi
 }
 check APT apt-get check
 check Git git --version
@@ -22,6 +24,22 @@ check Rust rustc --version
 check Cargo cargo --version
 check FFmpeg ffmpeg -version
 check BrowserBridge test -x /usr/local/bin/aksara-browser
+printf '\n=== Runtime health (read-only) ===\n'
+check ARM64 bash -c 'test "$(uname -m)" = aarch64'
+check Glibc getconf GNU_LIBC_VERSION
+check RootFS bash -c 'test -n "$CORTEX_ROOT" && test -d "$CORTEX_ROOT/usr"'
+check Dpkg dpkg --audit
+check TLS curl --version
+check UV uv --version
+check Ripgrep rg --version
+check Disk df -Pk "$HOME"
+printf 'Memory (KiB): '; awk '/MemAvailable:/ {print $2}' /proc/meminfo
+printf 'Storage (KiB): '; df -Pk "$HOME" | awk 'END {print $4}'
+for agent in opencode hermes; do
+  result=$(cortex_agent_state "$agent" "$HOME/.local/state/aksara-agents")
+  printf '[AGENT] %s: %s\n' "$agent" "$result"
+  case "$result" in Degraded|Interrupted) failed=1;; esac
+done
 # Use a writable rootfs temp directory rather than a home directory with synthetic ownership.
 work=$(mktemp -d "${CORTEX_ROOT}/tmp/aksara-doctor.XXXXXX") || { printf '[FAIL] C temp directory\n'; exit 1; }
 trap 'rm -rf -- "$work"' EXIT
@@ -36,15 +54,16 @@ if command -v gcc >/dev/null; then
     if timeout 45 gcc "$work/main.o" -o "$work/test"; then
       printf '[PASS] C link\n'
       if timeout 15 "$work/test" > "$work/result" 2>&1; then
-        if grep -qx AKSARA_C_OK "$work/result"; then printf '[PASS] C execute\n'; else printf '[FAIL] C output\n'; cat "$work/result"; fi
+        if grep -qx AKSARA_C_OK "$work/result"; then printf '[PASS] C execute\n'; else failed=1; printf '[FAIL] C output\n'; cat "$work/result"; fi
       else
-        rc=$?; printf '[FAIL %s] C execute\n' "$rc"; cat "$work/result"
+        rc=$?; failed=1; printf '[FAIL %s] C execute\n' "$rc"; cat "$work/result"
         printf 'ELF interpreter: '; readelf -l "$work/test" | grep interpreter
       fi
-    else rc=$?; printf '[FAIL %s] C link\n' "$rc"; fi
-  else rc=$?; printf '[FAIL %s] C compile\n' "$rc"; fi
+    else rc=$?; failed=1; printf '[FAIL %s] C link\n' "$rc"; fi
+  else rc=$?; failed=1; printf '[FAIL %s] C compile\n' "$rc"; fi
 else printf '[MISSING] GCC\n'; fi
 if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi
 printf 'Doctor completed. FAIL means installed does not imply runtime compatibility.\n'
+exit "$failed"

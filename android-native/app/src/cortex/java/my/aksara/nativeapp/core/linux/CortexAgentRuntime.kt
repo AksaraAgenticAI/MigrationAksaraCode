@@ -3,6 +3,7 @@ package my.aksara.nativeapp.core.linux
 import android.content.Context
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 
 /** Cortex native execution adapter. Compatibility layer, not a security sandbox. */
 internal object CortexAgentRuntime {
@@ -17,8 +18,16 @@ internal object CortexAgentRuntime {
     }
     fun detected(context:Context,id:String):Boolean {
         if(!installed(context))return false
-        val names=when(id){"opencode"->listOf("opencode");"hermes"->listOf("hermes");else->return false}
-        return names.any { name -> listOf(File(home(context),".local/bin/$name"),File(root(context),"usr/local/bin/$name")).any{it.isFile} }
+        if (id !in setOf("opencode","hermes")) return false
+        var process: Process? = null
+        return try {
+            val running = builder(context, home(context), listOf("bash","/usr/local/bin/aksara-agents","probe",id))
+                .redirectErrorStream(true).redirectOutput(File("/dev/null")).start()
+            process = running
+            running.outputStream.close()
+            running.waitFor(22, TimeUnit.SECONDS) && running.exitValue() == 0
+        } catch (_: Exception) { false }
+        finally { process?.takeIf { it.isAlive }?.destroyForcibly() }
     }
     fun builder(context:Context,folder:File,command:List<String>):ProcessBuilder {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)

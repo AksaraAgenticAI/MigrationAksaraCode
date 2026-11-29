@@ -119,8 +119,16 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     private var runtimeJob: Job? = null
     private var agentLaunchJob: Job? = null
+    private var agentRefreshJob: Job? = null
     private fun agentId(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE) "opencode" else "hermes"
-    private fun refreshAgents() { viewModelScope.launch { val app=getApplication<Application>(); val found=withContext(Dispatchers.IO){CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{CortexAgentRuntime.detected(app,agentId(it))}}; installedAgents.putAll(found) } }
+    private fun refreshAgents() {
+        if (agentRefreshJob?.isActive == true) return
+        agentRefreshJob = viewModelScope.launch {
+            val app=getApplication<Application>()
+            val found=withContext(Dispatchers.IO){CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{CortexAgentRuntime.detected(app,agentId(it))}}
+            installedAgents.putAll(found)
+        }
+    }
     var busy by mutableStateOf(false)
         private set
     private var terminal: TerminalView? = null
@@ -138,6 +146,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     private fun stopSession() {
         runtimeJob?.cancel()
         agentLaunchJob?.cancel()
+        agentRefreshJob?.cancel()
+        agentRefreshJob=null
         agentLaunchJob=null
         runtimeJob = null
         busy = false
@@ -269,7 +279,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     override fun onCleared() { stopSession(); AksaraRuntimeService.stopTerminal=null; super.onCleared() }
     override fun onTextChanged(changedSession: TerminalSession) { if (session === changedSession) terminal?.onScreenUpdated() }
-    override fun onTitleChanged(changedSession: TerminalSession) { terminal?.invalidate() }
+    override fun onTitleChanged(changedSession: TerminalSession) { if (session === changedSession) terminal?.invalidate() }
     override fun onSessionFinished(finishedSession: TerminalSession) {
         if (sessions[CortexSlot.MAIN] === finishedSession) {
             status = "Stopped"
@@ -289,7 +299,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     override fun onPasteTextFromClipboard(session: TerminalSession?) { session?.write(clipboard()) }
     override fun onBell(session: TerminalSession) {}
-    override fun onColorsChanged(session: TerminalSession) { terminal?.setBackgroundColor(android.graphics.Color.TRANSPARENT); terminal?.invalidate() }
+    override fun onColorsChanged(session: TerminalSession) { if (this.session === session) { terminal?.setBackgroundColor(android.graphics.Color.TRANSPARENT); terminal?.invalidate() } }
     override fun onTerminalCursorStateChange(state: Boolean) {}
     override fun getTerminalCursorStyle(): Int? = null
     override fun onScale(scale: Float) = 1f

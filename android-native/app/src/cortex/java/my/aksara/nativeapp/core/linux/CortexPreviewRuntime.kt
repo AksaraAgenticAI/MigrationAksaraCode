@@ -141,17 +141,22 @@ internal object CortexPreviewRuntime {
 
     fun prepareAgentScripts(context:Context) { check(installed(context)); installFoundationScripts(context) }
 
+    @Synchronized
     private fun installFoundationScripts(context: Context) {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara-doctor", "aksara-browser", "aksara-agents")) {
+        for (name in listOf("aksara-resilience", "aksara-doctor", "aksara-browser", "aksara-agents")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {
                 context.assets.open("cortex-foundation/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
                 check(temp.setExecutable(true,true))
-                Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                try {
+                    Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
             } finally { temp.delete() }
         }
         val opener = File(dir,"xdg-open")

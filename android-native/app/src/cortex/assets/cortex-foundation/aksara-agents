@@ -2,6 +2,7 @@
 # Aksara Agent Bootstrap V1: two explicitly launched agents.
 set -euo pipefail
 umask 077
+source /usr/local/bin/aksara-resilience
 export PATH="$HOME/.local/bin:$PATH"
 export HERMES_HOME="$HOME/.hermes"
 state="$HOME/.local/state/aksara-agents"
@@ -84,16 +85,24 @@ prepare_pinned_uv() (
 )
 
 install_opencode() (
-  command -v opencode >/dev/null && exit 0
-  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+  if cortex_probe opencode; then exit 0; fi
+  local target="$HOME/.local/bin/opencode" candidate
+  cortex_space_guard "$HOME" 262144
+  mkdir -p "$state/cache"
+  tmp=$(mktemp -d "$HOME/.local/bin/.opencode-install.XXXXXX"); trap 'rm -rf -- "$tmp"' EXIT
+  candidate="$tmp/opencode"
   curl -fL --retry 3 --connect-timeout 20 --max-time 600 https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz -o "$tmp/opencode.tar.gz"
   printf '%s  %s\n' fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$tmp/opencode.tar.gz" | sha256sum -c -
   member=$(tar -tzf "$tmp/opencode.tar.gz" | awk '/(^|\/)opencode$/ {print}')
   test -n "$member"; test "$(printf '%s\n' "$member" | wc -l)" -eq 1
   case "$member" in /*|*..*) exit 1;; esac
   tar -xOzf "$tmp/opencode.tar.gz" "$member" > "$tmp/opencode"
-  install -m 755 "$tmp/opencode" "$HOME/.local/bin/opencode"
-  timeout 45 opencode --version
+  chmod 755 "$candidate"
+  timeout --kill-after=5s 45 "$candidate" --version
+  # Publish only a proven executable; retain previous launcher until this point.
+  mv -f -- "$candidate" "$target"
+  hash -r
+  cortex_probe opencode 45
 )
 
 # Persist only non-secret stage names; atomic publication for the Android UI.
@@ -106,12 +115,16 @@ install_hermes() (
   local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
-  if command -v hermes >/dev/null && [ ! -f "$state/install-pending-hermes" ]; then
+  if cortex_probe hermes 30 && [ ! -f "$state/install-pending-hermes" ]; then
     step "Existing Hermes detected; preserving configuration, memory and skills."
     timeout 90 hermes --version
     exit
   fi
+  cortex_space_guard "$HOME" 1048576
   mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
+  if command -v hermes >/dev/null && ! cortex_probe hermes 20; then
+    cortex_invalidate_stages "$checkpoints" python-deps
+  fi
   touch "$state/install-pending-hermes"
   trap 'rc=$?; if [ "$rc" -ne 0 ]; then phase "Install interrupted or failed; retry available"; fi' EXIT
   trap 'exit 130' INT
@@ -133,7 +146,7 @@ install_hermes() (
   official_stage(){
     local stage="$1" limit="$2" rc=0 heartbeat
     phase "Installing: $stage"
-    if [ -f "$checkpoints/$stage.ok" ]; then
+    if [ "$(cat "$checkpoints/$stage.ok" 2>/dev/null || :)" = "$hermes_commit" ]; then
       step "Checkpoint restored: $stage"
       return 0
     fi
@@ -148,7 +161,7 @@ install_hermes() (
     wait "$heartbeat" 2>/dev/null || :
     trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
     if [ "$rc" -ne 0 ]; then return "$rc"; fi
-    touch "$checkpoints/$stage.ok"
+    cortex_receipt "$checkpoints/$stage.ok" "$hermes_commit"
   }
   # The upstream stage API is pinned. Run prerequisite checks again on each retry.
   rm -f "$checkpoints/prerequisites.ok"
@@ -189,6 +202,10 @@ install_hermes() (
   test "$(git -C "$source" rev-parse HEAD)" = "$hermes_commit"
   cmp "$installer" "$source/scripts/install.sh"
   phase "Preparing pinned UV for Cortex"
+  # A receipt cannot prove that a virtual environment survived a crash.
+  if [ -f "$checkpoints/venv.ok" ] && ! { [ -x "$source/.venv/bin/python" ] && timeout 20 "$source/.venv/bin/python" --version >/dev/null 2>&1; }; then
+    cortex_invalidate_stages "$checkpoints" venv
+  fi
   prepare_pinned_uv
   official_stage venv 1200
   phase "Checking Cortex agent child execution"
@@ -212,7 +229,7 @@ for tool in ("python3", "git"):
 AKSARA_PROBE
   official_stage python-deps 3600
   official_stage config 120
-  if ! command -v hermes >/dev/null; then rm -f "$checkpoints/products.ok" "$checkpoints/complete.ok"; fi
+  if ! cortex_probe hermes 20; then cortex_invalidate_stages "$checkpoints" products; fi
   official_stage products 1800
   official_stage complete 120
   phase "Verifying Hermes launcher"
@@ -256,8 +273,8 @@ test_hermes(){
 run_agent(){
   local agent="$1" fresh=0
   valid "$agent"
-  if ! command -v "$agent" >/dev/null || { [ "$agent" = hermes ] && [ -f "$state/install-pending-hermes" ]; }; then
-    consent "Install $agent now?" || return 0
+  if ! cortex_probe "$agent" || [ -f "$state/install-pending-$agent" ]; then
+    consent "Install or repair $agent now? Existing profile is retained." || return 0
     if [ "$agent" = hermes ]; then touch "$state/setup-pending-hermes"; fi
     install_agent "$agent" || return 1
     fresh=1
@@ -284,19 +301,26 @@ case "${1:-status}" in
   start|attach) printf '%s\n' 'Launch one agent: aksara-agents run opencode | hermes' ;;
   status)
     for agent in opencode hermes; do
-      if command -v "$agent" >/dev/null; then printf '%s: installed (provider not implied)\n' "$agent"; else printf '%s: not installed\n' "$agent"; fi
+      printf '%s: %s\n' "$agent" "$(cortex_agent_state "$agent" "$state")"
     done
     [ ! -f "$state/ready-hermes" ] || printf '%s\n' 'Hermes: last explicit inference test passed'
     ;;
   run|restart) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents interactive "$agent" ;;
   interactive) run_agent "${2:?agent required}" ;;
-  headless) agent="${2:?agent required}"; valid "$agent"; shift 2; command -v "$agent" >/dev/null; exec flock -n -E 75 "$state/session-$agent.lock" "$agent" "$@" ;;
+  headless) agent="${2:?agent required}"; valid "$agent"; shift 2; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents headless-locked "$agent" "$@" ;;
+  headless-locked) agent="${2:?agent required}"; valid "$agent"; shift 2
+    [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" || { step "$agent not executable; use interactive repair"; exit 69; }
+    exec "$agent" "$@" ;;
+  probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
   install)
     agent="${2:?agent required}"; valid "$agent"
     ensure_agent_prerequisites "$agent"
+    rm -f "$state/ready-$agent"
+    if [ "$agent" = opencode ]; then touch "$state/install-pending-opencode"; fi
     "install_$agent"
     timeout 90 "$agent" --version
-    touch "$state/installed-$agent"
+    cortex_receipt "$state/installed-$agent" verified
+    rm -f "$state/install-pending-$agent"
     ;;
   setup)
     [ "${2:-}" = hermes ] || exit 2
@@ -310,12 +334,16 @@ case "${1:-status}" in
   test) [ "${2:-}" = hermes ] || exit 2; test_hermes ;;
   doctor) timeout 120 hermes doctor ;;
   repair)
-    [ "${2:-}" = hermes ] || exit 2
-    if command -v hermes >/dev/null && [ ! -f "$state/install-pending-hermes" ]; then
-      step "Existing launcher retained; checking runtime without reinstall."
-      timeout 90 hermes --version && timeout 120 hermes doctor
+    agent="${2:?agent required}"; valid "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents repair-locked "$agent"
+    ;;
+  repair-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    if [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
+      step "Launcher executable; no reinstall needed."
+      if [ "$agent" = hermes ]; then timeout 120 hermes doctor; fi
     else
-      consent "Retry Hermes installation without deleting your profile?" && install_agent hermes
+      consent "Repair $agent without deleting your profile?" && install_agent "$agent"
     fi
     ;;
   update)
@@ -336,5 +364,5 @@ case "${1:-status}" in
     step "Backup saved: $out"
     ;;
   stop) tmux -L aksara-agents kill-session -t '=agents' 2>/dev/null || : ;;
-  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test hermes|doctor|repair hermes|update hermes|backup hermes|stop}'; exit 2 ;;
+  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test hermes|doctor|repair AGENT|update hermes|backup hermes|stop}'; exit 2 ;;
 esac
