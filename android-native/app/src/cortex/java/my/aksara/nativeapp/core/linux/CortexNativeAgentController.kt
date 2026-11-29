@@ -12,6 +12,7 @@ internal data class CortexNativeState(
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
     val liveOperation:String="",val liveDetail:String="",
+    val artifacts:List<CortexPreviewRuntime.StorageEntry> = emptyList(),val artifactNotice:Boolean=false,val artifactPartial:Boolean=false,
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
     val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String=""
 ) {
@@ -20,6 +21,7 @@ internal data class CortexNativeState(
         return copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=this.workspace)"" else session,
             status=if(changed)"Idle" else status,operation=if(changed)"" else operation,
             answer=if(changed)"" else answer,prompt=if(changed)"" else prompt,
+            artifacts=if(changed)emptyList() else artifacts,artifactNotice=if(changed)false else artifactNotice,artifactPartial=if(changed)false else artifactPartial,
             toolEvidence=if(changed)emptyList() else toolEvidence,exit=if(changed)null else exit,
             diagnostic=if(changed)"" else diagnostic,results=emptyList(),inspection="")
     }
@@ -107,6 +109,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         return true
     }
     fun dismiss(slot:CortexSlot){update(slot){it.copy(pending=null)}}
+    fun dismissArtifactNotice(slot:CortexSlot){update(slot){it.copy(artifactNotice=false)}}
     fun invalidateVerification(slot:CortexSlot){
         if(!isBusy(slot)&&state(slot).status=="Verified")update(slot){it.copy(status="Idle",answer="",exit=null,diagnostic="")}
     }
@@ -133,10 +136,11 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         val warning=resourceWarning()
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
+                val before=if(req.operation=="run")try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
                 val resolvedModel=if(slot==CortexSlot.OPENCODE&&req.operation in setOf("run","test")&&old.model.isBlank()&&old.session.isBlank()){
                     val models=CortexNativeAgentEngine.inspect(app,id(slot),folder,"models")
                     models.firstOrNull{it=="opencode/big-pickle"} ?: ""
@@ -174,7 +178,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     }
                 }
                 val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
-                update(slot){s->s.copy(status=status,liveOperation="",liveDetail="",exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
+                val after=if(req.operation=="run"&&result.exit==0&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
+                val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
+                val partial=req.operation=="run"&&result.exit==0&&(before==null||after==null||before.partial||after.partial||artifacts.size>30)
+                update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session})).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){

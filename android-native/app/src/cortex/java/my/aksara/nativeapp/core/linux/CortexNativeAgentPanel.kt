@@ -89,6 +89,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var showToolEvidence by remember(slot){mutableStateOf(false)}
     var showControls by remember(slot){mutableStateOf(false)}
     var clearHistory by remember(slot){mutableStateOf(false)}
+    var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
+    if(s.artifactNotice&&!busy){
+        AlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},containerColor=Color(0xFF182027),title={Text("Task Artifacts",color=agentGold)},text={
+            Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
+                Text("Fail baharu atau berubah yang dikesan dalam workspace.",color=agentMuted,fontSize=11.sp)
+                s.artifacts.forEach{entry->TextButton(onClick={controller.dismissArtifactNotice(slot);previewArtifact=entry.relative}){Text(entry.name+" · "+entry.bytes+" bytes",color=agentGold)}}
+                if(s.artifactPartial)Text("Imbasan terhad; semak Storage untuk fail lain.",color=agentMuted,fontSize=11.sp)
+            }
+        },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text("Close",color=agentGold)}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts()}){Text("Storage",color=agentGold)}})
+    }
+    previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null},onExport={previewArtifact=null;onArtifacts()})}
     val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
         else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Native Core & Maintenance","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
     val completed=stages.count{s.stages[it.first]=="completed"}
@@ -180,6 +191,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentMarkdown(s.answer.take(100000))
         }
         if(usable&&!busy&&s.prompt.isEmpty()&&previous.isEmpty()&&!showSettings)Text("Hantar objektif menggunakan command bar. Respons dan hasil tool datang daripada engine sebenar.",color=agentMuted,fontSize=12.sp)
+        if(!busy&&s.artifacts.isNotEmpty())TextButton(onClick={previewArtifact=s.artifacts.first().relative}){Text("Task Artifacts · "+s.artifacts.size,color=agentGold)}
+        if(!busy&&s.artifactPartial)Text("Artifact scan limited; verify files in Storage.",color=agentMuted,fontSize=10.sp)
         if(s.logs.isNotEmpty()){
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
