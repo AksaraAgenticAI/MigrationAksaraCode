@@ -96,8 +96,13 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
     payload.optInt("retryAfterSeconds", 0).takeIf { it > 0 }?.toString()
         ?: response.header("Retry-After")
 
+/** Keep the caller watchdog aligned with the bounded HTTP call. */
+internal object ChatTransportBudget {
+    const val CALL_TIMEOUT_SECONDS = 170L
+    const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+}
 private val sharedChatClient = OkHttpClient.Builder()
-    .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(170, TimeUnit.SECONDS)
+    .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,

@@ -190,7 +190,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
         activeAttachment=null
-        mutable.update { clearAnswerDiagnostics(it.copy(messages = it.archive, resumedFromHistory = false)) }
+        mutable.update { current ->
+            val latest = groupSessions(current.archive, current.sessionStarts).lastOrNull()
+            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), resumedFromHistory = false))
+        }
     } }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
@@ -876,7 +879,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Release the shared inference scheduler before the native bridge makes any further network calls.
                 var handoffEvent:ChatEvent.Done?=null
-                withTimeout(120_000L){
+                withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
                     events.collect { incoming ->
                         if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
                         else consumeEvent(incoming)
