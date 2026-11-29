@@ -21,8 +21,9 @@ consent(){
 ensure_agent_prerequisites() {
   local agent="$1" cmd pkg
   local -a missing=() packages=() specs=(curl:curl tar:tar sha256sum:coreutils timeout:coreutils flock:util-linux awk:mawk)
+  specs+=(python3:python3)
   if [ "$agent" = hermes ]; then
-    specs+=(git:git python3:python3)
+    specs+=(git:git)
   fi
   for spec in "${specs[@]}"; do
     cmd="${spec%%:*}"; pkg="${spec#*:}"
@@ -305,7 +306,7 @@ case "${1:-status}" in
   headless) agent="${2:?agent required}"; valid "$agent"; shift 2; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents headless-locked "$agent" "$@" ;;
   headless-locked) agent="${2:?agent required}"; valid "$agent"; shift 2
     [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" || { step "$agent not executable; use interactive repair"; exit 69; }
-    exec "$agent" "$@" ;;
+    exec python3 /usr/local/bin/aksara-supervisor.py "$agent" "$@" ;;
   probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
   health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;
   install)
@@ -366,13 +367,18 @@ case "${1:-status}" in
     [ "${2:-}" = hermes ] || exit 2
     step "Close Hermes sessions before backup. Archive contains private API keys and memory."
     consent "Create private profile backup?" || exit 0
-    mkdir -p "$state/backups"
-    out="$state/backups/hermes-$(date +%Y%m%d-%H%M%S).tar.gz"
-    tar -czf "$out.part" --exclude=./hermes-agent --exclude=./logs -C "$HERMES_HOME" .
-    mv "$out.part" "$out"
-    chmod 600 "$out"
-    step "Backup saved: $out"
+    python3 /usr/local/bin/aksara-profile.py backup
+    ;;
+  restore)
+    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents restore-locked hermes "$3"
+    ;;
+  restore-locked)
+    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
+    consent "Restore private Hermes profile? Existing replaced entries are retained for rollback." || exit 0
+    python3 /usr/local/bin/aksara-profile.py restore "$3"
+    rm -f "$state/ready-hermes"
     ;;
   stop) tmux -L aksara-agents kill-session -t '=agents' 2>/dev/null || : ;;
-  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test hermes|doctor|repair AGENT|update hermes|backup hermes|stop}'; exit 2 ;;
+  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test hermes|doctor|repair AGENT|update hermes|backup hermes|restore hermes FILE|stop}'; exit 2 ;;
 esac

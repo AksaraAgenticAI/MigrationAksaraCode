@@ -147,7 +147,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara-resilience", "aksara-doctor", "aksara-browser", "aksara-agents")) {
+        for (name in listOf("aksara-resilience", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {

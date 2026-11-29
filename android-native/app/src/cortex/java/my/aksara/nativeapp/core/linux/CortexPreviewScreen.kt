@@ -197,7 +197,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
         val thermal = app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
-        if (info.lowMemory || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+        val available = info.availMem
+        val otherAgent = sessions.any { (key,value) -> key != CortexSlot.MAIN && key != slot && value.isRunning }
+        val minimum = if(otherAgent) 768L*1024*1024 else 384L*1024*1024
+        if (info.lowMemory || available < minimum || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
             agentErrors[slot] = "Sumber Android terhad (RAM atau suhu). Cuba semula selepas peranti stabil."
             return
         }
@@ -327,7 +330,14 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("Aksara Cortex", text))
     }
-    override fun onPasteTextFromClipboard(session: TerminalSession?) { session?.write(clipboard()) }
+    override fun onPasteTextFromClipboard(session: TerminalSession?) {
+        if (session != null && session === this.session && session.isRunning) {
+            // Reject control sequences from clipboard; preserve tabs, Unicode and newlines.
+            val text = clipboard().replace("\r\n","\n").replace('\r','\n')
+                .filter { it == '\n' || it == '\t' || !Character.isISOControl(it) }
+            session.emulator?.paste(text)
+        }
+    }
     override fun onBell(session: TerminalSession) {}
     override fun onColorsChanged(session: TerminalSession) { if (this.session === session) { terminal?.setBackgroundColor(android.graphics.Color.TRANSPARENT); terminal?.invalidate() } }
     override fun onTerminalCursorStateChange(state: Boolean) {}
@@ -363,9 +373,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
-    var mainDraft by rememberSaveable { mutableStateOf("") }
-    var openDraft by rememberSaveable { mutableStateOf("") }
-    var hermesDraft by rememberSaveable { mutableStateOf("") }
+    // Drafts may contain secrets: retain across tabs, not saved-instance-state/process death.
+    var mainDraft by remember { mutableStateOf("") }
+    var openDraft by remember { mutableStateOf("") }
+    var hermesDraft by remember { mutableStateOf("") }
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
     val input=when(selectedSlot){CortexSlot.MAIN->mainDraft;CortexSlot.OPENCODE->openDraft;CortexSlot.HERMES->hermesDraft}
@@ -470,7 +481,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             enabled=(mainSelected || vm.session?.isRunning==true) && !vm.busy,
             placeholder=if(mainSelected) "Type a command…" else "Agent command…",
             onValueChange={setInput(it)},
-            onPaste={setInput(vm.clipboard())},
+            onPaste={setInput(vm.clipboard().filter { it == '\n' || it == '\t' || !Character.isISOControl(it) })},
             onEnter={val value=input;setInput("");vm.submit(value)},
             onInterrupt={vm.interrupt()},
             canInterrupt=vm.session?.isRunning==true

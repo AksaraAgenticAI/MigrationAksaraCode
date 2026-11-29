@@ -66,3 +66,29 @@ cortex_download_verified() {
   done
   return 1
 }
+
+# A bounded dependency inventory: required execution probes and actual dpkg versions.
+cortex_dependency_report() {
+  local row capability command package installed rc=0
+  while IFS='|' read -r capability command package; do
+    installed=$(dpkg-query -W -f='${db:Status-Abbrev} ${Version}' "$package" 2>/dev/null || :)
+    if cortex_probe "$command" 10; then
+      printf '[PASS] %s -> %s -> %s (%s)\n' "$capability" "$command" "$package" "${installed:-external}"
+    else
+      printf '[MISSING/DEGRADED] %s -> %s -> %s (%s)\n' "$capability" "$command" "$package" "${installed:-not registered}"
+      rc=1
+    fi
+  done <<'DEPENDENCIES'
+OpenCode|curl|curl
+OpenCode|python3|python3
+Hermes|git|git
+Hermes|python3|python3
+Hermes|node|nodejs
+Hermes|npm|npm
+Hermes|rg|ripgrep
+Media|ffmpeg|ffmpeg
+C toolchain|gcc|gcc
+C toolchain|readelf|binutils
+DEPENDENCIES
+  return "$rc"
+}

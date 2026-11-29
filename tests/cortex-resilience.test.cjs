@@ -81,3 +81,45 @@ test('resilience contract never replays interrupted agent commands',()=>{
   assert.match(d,/--no-remove -f install/);
   assert.doesNotMatch(d,/rm[^\n]*\/var\/lib\/dpkg\/lock/);
 });
+
+test('profile restore rejects traversal and keeps old profile on invalid backup', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-profile-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  const py=path.join(assets,'aksara-profile.py');
+  const home=path.join(tmp,'home'), profile=path.join(home,'.hermes');
+  fs.mkdirSync(profile,{recursive:true});
+  fs.writeFileSync(path.join(profile,'config.yaml'),'old');
+  const env={...process.env,HOME:home,HERMES_HOME:profile};
+  const call=(...args)=>spawnSync('python3',[py,...args],{env,encoding:'utf8'});
+  const b=call('backup'); assert.equal(b.status,0,b.stderr);
+  const filename=b.stdout.trim().split(': ')[1];
+  fs.writeFileSync(path.join(profile,'config.yaml'),'new');
+  const restore=call('restore',filename); assert.equal(restore.status,0,restore.stderr);
+  assert.equal(fs.readFileSync(path.join(profile,'config.yaml'),'utf8'),'old');
+  assert.ok(fs.readdirSync(profile).some(x=>x.startsWith('.aksara-rollback-')));
+  const store=path.join(home,'.local/state/aksara-agents/backups');
+  const bad=path.join(store,'bad.tar.gz');
+  const make=spawnSync('python3',['-c','import sys,tarfile,io; t=tarfile.open(sys.argv[1],"w:gz"); i=tarfile.TarInfo("../escape"); i.size=1; t.addfile(i,io.BytesIO(b"x")); t.close()',bad]);
+  assert.equal(make.status,0); fs.chmodSync(bad,0o600);
+  assert.notEqual(call('restore','bad.tar.gz').status,0);
+  assert.equal(fs.readFileSync(path.join(profile,'config.yaml'),'utf8'),'old');
+  assert.equal(fs.existsSync(path.join(home,'escape')),false);
+});
+test('headless supervisor preserves exit status',()=>{
+  const r=spawnSync('python3',[path.join(assets,'aksara-supervisor.py'),'bash','-c','exit 23'],{timeout:5000});
+  assert.equal(r.status,23);
+});
+test('supervisor forwards termination to its own group',async t=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-proc-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  const marker=path.join(tmp,'started');
+  const {spawn}=require('node:child_process');
+  const child=spawn('python3',[path.join(assets,'aksara-supervisor.py'),'bash','-c','echo ready > "$1"; sleep 30','test',marker],{stdio:'ignore'});
+  t.after(()=>{try{child.kill('SIGKILL')}catch{}});
+  const result=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));
+  for(let i=0;i<50&&!fs.existsSync(marker);i++) await new Promise(r=>setTimeout(r,50));
+  assert.ok(fs.existsSync(marker));
+  child.kill('SIGTERM');
+  const done=await result;
+  assert.equal(done.code,143);
+});
