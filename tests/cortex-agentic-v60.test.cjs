@@ -31,6 +31,10 @@ test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/outputStream.use\{if\(id=="hermes"/);
  assert.match(engine,/terminal&&finalCode==0/);
  assert.match(engine,/step&&finalCode==null/);
+ assert.match(engine,/answer.isNotBlank\(\)/);
+ assert.match(engine,/"test","run"->taskArgs/);
+ assert.match(shell,/opencode run --standalone/);
+ assert.match(engine,/No Engine Event \/ Startup Timeout/);
  assert.match(engine,/withContext\(NonCancellable\)/);
 });
 test('execution requires confirmation; native config does not accept API key field',()=>{

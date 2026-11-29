@@ -131,6 +131,8 @@ install_hermes() (
   mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
   if command -v hermes >/dev/null && ! cortex_probe hermes 20; then
     cortex_invalidate_stages "$checkpoints" python-deps
+  elif [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
+    cortex_invalidate_stages "$checkpoints" python-deps
   fi
   touch "$state/install-pending-hermes"
   trap 'rc=$?; if [ "$rc" -ne 0 ]; then phase "Install interrupted or failed; retry available"; fi' EXIT
@@ -142,6 +144,7 @@ install_hermes() (
   for cmd in git curl python3 timeout flock; do command -v "$cmd" >/dev/null || { step "Missing prerequisite: $cmd"; exit 1; }; done
   export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.version GIT_CONFIG_VALUE_0=HTTP/1.1
   export GIT_TERMINAL_PROMPT=0 UV_CACHE_DIR="$cache/uv" PIP_CACHE_DIR="$cache/pip"
+  export PYTHONUNBUFFERED=1 UV_NO_PROGRESS=1 PIP_DISABLE_PIP_VERSION_CHECK=1
   native_event source running
   phase "Downloading pinned installer"
   if [ ! -s "$installer" ]; then
@@ -168,7 +171,13 @@ install_hermes() (
     kill "$heartbeat" 2>/dev/null || :
     wait "$heartbeat" 2>/dev/null || :
     trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
-    if [ "$rc" -ne 0 ]; then return "$rc"; fi
+    if [ "$rc" -ne 0 ]; then
+      step "Hermes stage $stage failed (exit $rc). Previous verified stages retained."
+      rm -f "$checkpoints/$stage.ok"
+      if [ "$stage" = python-deps ]; then cortex_invalidate_stages "$checkpoints" python-deps; fi
+      if [ "$stage" = products ]; then cortex_invalidate_stages "$checkpoints" products; fi
+      return "$rc"
+    fi
     cortex_receipt "$checkpoints/$stage.ok" "$hermes_commit"
   }
   # The upstream stage API is pinned. Run prerequisite checks again on each retry.
@@ -213,10 +222,10 @@ install_hermes() (
   native_event environment running
   phase "Preparing pinned UV for Cortex"
   # A receipt cannot prove that a virtual environment survived a crash.
-  if [ -f "$checkpoints/venv.ok" ] && ! { [ -x "$source/.venv/bin/python" ] && timeout 20 "$source/.venv/bin/python" --version >/dev/null 2>&1; }; then
-    cortex_invalidate_stages "$checkpoints" venv
-  fi
+  # Upstream venv stage bootstraps Python; PM owns the actual environment.
+  # A missing legacy .venv directory is not evidence of a broken PM install.
   prepare_pinned_uv
+  rm -f "$checkpoints/venv.ok"
   official_stage venv 1200
   native_event environment completed
   native_event compatibility running
@@ -229,14 +238,24 @@ root = os.environ.get("CORTEX_ROOT", "")
 physical = os.path.realpath(root)
 print("[AKSARA] Rootfs:", root)
 print("[AKSARA] Physical rootfs:", physical)
-for tool in ("python3", "git"):
+for tool in ("python3", "git", "curl", "ffmpeg", "node", "npm", "pnpm", "rg"):
     binary = shutil.which(tool)
+    required = tool in ("python3", "git", "curl")
     if not binary:
-        sys.exit("Missing " + tool)
+        if required: sys.exit("Missing " + tool)
+        print("[AKSARA] Optional system tool not present; PM will manage:", tool)
+        continue
     real = os.path.realpath(binary)
-    result = subprocess.run([real, "--version"], capture_output=True, text=True, timeout=45)
+    try:
+        result = subprocess.run([real, "--version"], capture_output=True, text=True, timeout=45)
+    except (OSError, subprocess.TimeoutExpired):
+        if required: raise
+        print("[AKSARA] Optional system tool could not execute:", tool)
+        continue
     if result.returncode:
-        sys.exit("Cortex child execution failed: " + tool + " exit " + str(result.returncode) + " " + result.stderr[-300:])
+        if required: sys.exit("Cortex child execution failed: " + tool + " exit " + str(result.returncode) + " " + result.stderr[-300:])
+        print("[AKSARA] Optional system tool failed:", tool, "exit", result.returncode)
+        continue
     print("[AKSARA] Child execution verified:", tool)
 AKSARA_PROBE
   native_event compatibility completed
@@ -261,9 +280,11 @@ AKSARA_PROBE
 install_agent(){
   valid "$1"
   step "Installing/verifying $1"
-  if ! flock -w 30 -E 75 -o "$state/install.lock" bash /usr/local/bin/aksara-agents install-locked "$1"; then
-    step "Installation failed. Retry with aksara-agents run $1; cache and existing profile retained."
-    return 1
+  local rc=0
+  flock -w 30 -E 75 -o "$state/install.lock" bash /usr/local/bin/aksara-agents install-locked "$1" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    step "Installation failed (exit $rc). Cache and existing profile retained."
+    return "$rc"
   fi
 }
 configure_hermes(){
@@ -329,6 +350,14 @@ case "${1:-status}" in
   headless) agent="${2:?agent required}"; valid "$agent"; shift 2; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents headless-locked "$agent" "$@" ;;
   headless-locked) agent="${2:?agent required}"; valid "$agent"; shift 2
     [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" || { step "$agent not executable; use interactive repair"; exit 69; }
+    if [ "$agent" = opencode ] && [ "${1:-}" = run ]; then
+      # V2 may otherwise route through a persistent background server.
+      # Only select the officially supported flag after probing the actual binary.
+      if help=$(timeout --kill-after=3s 15 opencode run --help 2>/dev/null) && printf '%s\n' "$help" | grep -q -- '--standalone'; then
+        shift
+        exec python3 /usr/local/bin/aksara-supervisor.py opencode run --standalone "$@"
+      fi
+    fi
     exec python3 /usr/local/bin/aksara-supervisor.py "$agent" "$@" ;;
   probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
   health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;

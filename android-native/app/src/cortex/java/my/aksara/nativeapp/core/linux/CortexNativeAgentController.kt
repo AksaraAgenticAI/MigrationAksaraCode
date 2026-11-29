@@ -12,7 +12,7 @@ internal data class CortexNativeState(
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
-    val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null
+    val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String=""
 )
 
 /** Main-thread state owner; does not replay prompts after process death or write credentials. */
@@ -54,7 +54,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         if(!resources(slot)){update(slot){it.copy(status="Resource Restricted",activity=listOf("Android RAM or thermal pressure; retry after recovery."))};return}
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=emptyList(),toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,inspection="",results=emptyList())}
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=emptyList(),toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -62,7 +62,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
-                            "start","step_finish","tool","tool_result","error","result"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
+                            "start","step_finish","tool","tool_result","error","result","waiting"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
                             else->s.activity
                         }
                         s.copy(stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
@@ -72,7 +72,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     }
                 }
                 val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
-                update(slot){s->s.copy(status=status,exit=result.exit,answer=if(req.operation=="run")result.answer else s.answer,
+                update(slot){s->s.copy(status=status,exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session)).takeLast(12) else s.turns)}
             }catch(e:CancellationException){update(slot){it.copy(status="Cancelled")};throw e}
             catch(_:Exception){update(slot){it.copy(status="Failed",activity=(it.activity+"Native execution could not start. Inspect Raw Terminal or repair.").takeLast(100))}}

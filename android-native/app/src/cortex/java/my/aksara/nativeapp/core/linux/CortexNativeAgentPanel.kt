@@ -106,7 +106,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text(when(request.operation){"install"->"Install / Repair Agent";"test"->"Verify Provider Inference";else->"Approve Agent Execution"},color=agentGold,fontFamily=AksaraTypography.heading,fontSize=15.sp)
             Text(when(request.operation){
                 "install"->"Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan."
-                "test"->"Satu inference sebenar menggunakan provider yang dikonfigurasi. Kuota atau caj provider mungkin digunakan."
+                "test"->"Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan."
                 else->"Agent menggunakan provider dan permission polisi asal. Ia boleh menjalankan tools atau mengubah fail; workspace bukan sandbox tambahan. Caj provider mungkin berlaku. Tiada auto-approval atau bypass ditambah."
             },color=agentText,fontSize=12.sp)
             if(request.prompt.isNotEmpty())Text(request.prompt.take(1800),color=agentText,fontSize=12.sp)
@@ -126,6 +126,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.status!="Idle") AgentLine("Last Operation",s.status,if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold)
         s.exit?.let{AgentLine("Exit Code",it.toString())}
+        if(s.diagnostic.isNotEmpty()){
+            Text(s.diagnostic,color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text("Semak Provider Status atau Configure Provider sebelum cuba semula.",color=agentMuted,fontSize=11.sp)
+            if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text("Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan.",color=agentMuted,fontSize=11.sp)
+        }
         if(busy){
             LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=agentGold)
             AgentButton("Cancel Operation"){controller.cancel(slot)}
@@ -195,7 +200,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Select Existing Workspace"){controller.inspect(slot,"workspaces")}
             AgentButton("Configure Provider"){vm.showRaw(slot,"provider")}
             AgentButton("Provider Status"){controller.inspect(slot,"provider")}
-            AgentButton("Verify Default Provider Inference"){vm.requestNative(slot,"test")}
+            AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}
             TextButton(onClick={showControls=!showControls}){Text(if(showControls)"Hide Agent Tools" else "Agent Tools & Diagnostics",color=agentGold)}
             if(showControls){

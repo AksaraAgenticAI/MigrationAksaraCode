@@ -43,4 +43,20 @@ class CortexNativeAgentEngineTest {
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("hermes","hi","plan","","","../bad/")}
     }
+    @Test fun emptyTurnNeverPassesAndTestMustMatch() {
+        assertFalse(CortexNativeAgentEngine.successfulTurn("opencode",0,false,null,true,""))
+        assertFalse(CortexNativeAgentEngine.successfulTurn("hermes",0,true,0,false," "))
+        assertTrue(CortexNativeAgentEngine.successfulTurn("opencode",0,false,null,true,"Hi"))
+        assertTrue(CortexNativeAgentEngine.successfulTurn("hermes",0,true,0,false,"Hi"))
+        assertFalse(CortexNativeAgentEngine.successfulTurn("hermes",1,true,0,false,"Hi"))
+        assertFalse(CortexNativeAgentEngine.verifiedReply("not AKSARA_OK"))
+        assertTrue(CortexNativeAgentEngine.verifiedReply("AKSARA_OK\n"))
+    }
+    @Test fun engineFailuresAreClassifiedWithoutReturningSecrets() {
+        assertEquals("Provider Authentication Failed",CortexNativeAgentEngine.classifyFailure("HTTP 401 invalid api key secret-value"))
+        assertEquals("Provider Quota / Rate Limit",CortexNativeAgentEngine.classifyFailure("HTTP 429"))
+        assertEquals("Native Runtime / Dependency Failure",CortexNativeAgentEngine.classifyFailure("node --version exited 127"))
+        assertEquals("Network / TLS Failure",CortexNativeAgentEngine.classifyFailure("getaddrinfo ENOTFOUND"))
+        assertEquals("",CortexNativeAgentEngine.classifyFailure("normal output"))
+    }
 }
