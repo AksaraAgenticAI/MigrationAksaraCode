@@ -76,6 +76,8 @@ The pinned source's tests verify failed product completion, unsafe SQLite verdic
 
 OpenCode's native bridge uses documented JSON events and feature-detected standalone execution. Hermes uses `--in`, `chat --oneshot --format stream-json --query-file -`, with literal stdin and official resume IDs. No TUI scraping, synthetic answers, provider key injection, `--auto` permission bypass, simulated tools or successful empty turns were added. Real provider responses and upstream interactive approvals remain device/provider acceptance gates. No credentials were available to reproduce the reported no-response turn here.
 
+Additional existing capability gaps remain open. The Hermes installer still passes its pre-existing `--skip-browser` and `--skip-computer-use` bootstrap options; this work did not prove those optional runtimes compatible with Android or enable them. Their later upstream installation/operation must be tested before claiming maximum agent capability. The OpenCode v2.4.0 checksum pin governs new downloads; the existing fast path preserves a working detected executable rather than silently upgrading every existing version. The native JSON verification path is stricter than the legacy raw CLI inference test/ready-marker path, which still requires consolidation and freshness testing. These limitations are not closed by the host parser tests or the successful APK build.
+
 ## All 40 engineering domains — disposition
 
 “Reviewed” means source/contract inspection; it does not imply device PASS. “Implemented” refers only to the named changes. Remaining device work is not closed by documentation.
