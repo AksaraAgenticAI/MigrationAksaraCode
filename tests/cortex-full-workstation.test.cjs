@@ -121,3 +121,17 @@ test('workstation detaches pseudo-filesystems before symlink normalization and n
     assert.equal(fs.readlinkSync(path.join(tmp,'etc/link')),'target');
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('Cortex configures requested toolsets once and verifies the real CLI list',()=>{
+  assert.match(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
+  assert.match(build,/config set stt\.enabled true/);
+  assert.match(build,/\.aksara-full-toolsets-v1/);
+  assert.match(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
+  assert.match(build,/Hermes toolset not enabled/);
+});
+test('Android excludes only incompatible CUDA accelerator before sealing and retains APK budget',()=>{
+  assert.match(build,/name != "llamacpp-cuda"/);
+  assert.match(build,/zstd -T2 -19/);
+  assert.match(build,/rootfs-size\.txt/);
+  assert.match(build,/1800000000/);
+});
