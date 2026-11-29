@@ -20,6 +20,9 @@ internal object CortexPreviewRuntime {
     const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
     const val trustCommand = "test -d .git && git config --global --add safe.directory \"\$(pwd -P)\" && git status"
     private val installLock = Any()
+    @Volatile var workstationWarning: String? = null
+        private set
+    private const val repairWheel = "python_pptx-1.0.2-py3-none-any.whl"
 
     fun home(context: Context): File = Environment.getHomeDir(context)
     fun runner(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcortex-exec.so")
@@ -49,11 +52,29 @@ internal object CortexPreviewRuntime {
     fun hasWorkstation(context:Context):Boolean =
         File(Environment.getCortexRoot(context),"opt/aksara/workstation.revision").isFile
 
+    private fun stageRepairWheel(context:Context) {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val dir = File(root,"opt/aksara").canonicalFile
+        check(dir.path.startsWith(root.path + "/") && dir.isDirectory)
+        val temp = File.createTempFile(".pptx-repair-", ".whl", dir)
+        try {
+            context.assets.open(repairWheel).use { input -> temp.outputStream().use { input.copyTo(it) } }
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(temp.readBytes())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            check(digest == "160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba") { "PPTX repair asset checksum mismatch." }
+            Files.move(temp.toPath(),File(dir,repairWheel).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally { temp.delete() }
+    }
+
     private fun verifyWorkstation(context:Context) {
+        // An updated APK can repair an already extracted rootfs without wiping user data.
+        runCatching { stageRepairWheel(context) }.onFailure {
+            android.util.Log.w("AksaraCortex", "Offline PPTX repair asset unavailable", it)
+        }
         val log=File.createTempFile("cortex-workstation-", ".log",context.cacheDir)
         var child:Process?=null
         try {
-            val args=agentArgv(context,"-c","exec bash /usr/local/bin/aksara-workstation")
+            val args=agentArgv(context,"-c","exec bash /usr/local/bin/aksara-workstation --runtime")
             val p=ProcessBuilder(listOf(runner(context).absolutePath)+args.drop(1)).directory(home(context))
                 .redirectErrorStream(true).redirectOutput(log).apply {
                     environment().clear()
@@ -61,7 +82,7 @@ internal object CortexPreviewRuntime {
                 }.start()
             child=p
             p.outputStream.close()
-            check(p.waitFor(360,TimeUnit.SECONDS)){"Full Workstation verification timeout."}
+            check(p.waitFor(720,TimeUnit.SECONDS)){"Full Workstation verification timeout."}
             val output=log.inputStream().use{it.readNBytes(16384).toString(Charsets.UTF_8)}
             check(p.exitValue()==0&&output.lineSequence().any{it=="WORKSTATION_LOCAL_OK"}) {
                 "Full Workstation local verification gagal (exit "+p.exitValue()+"): "+output.takeLast(1000)
@@ -178,7 +199,15 @@ internal object CortexPreviewRuntime {
             child?.takeIf { it.isAlive }?.destroyForcibly()
             log.delete()
         }
-        if(hasWorkstation(context))verifyWorkstationIfNeeded(context)
+        workstationWarning = null
+        if(hasWorkstation(context)) {
+            // The core native shell has already passed. Optional workstation failures
+            // must remain visible but never lock the user out of the repair terminal.
+            runCatching { verifyWorkstationIfNeeded(context) }.onFailure {
+                workstationWarning = (it.message ?: "Full Workstation verification gagal").takeLast(650)
+                android.util.Log.e("AksaraCortex", "Workstation degraded; native shell remains usable", it)
+            }
+        }
         return developerReady
     }
 
@@ -187,7 +216,7 @@ internal object CortexPreviewRuntime {
         val revision=File(root,"opt/aksara/workstation.revision").readText().trim()
         require(Regex("[a-f0-9]{40}").matches(revision))
         val stamp=File(root,".aksara-workstation-verified")
-        val expected=revision+":"+sourceRevision
+        val expected=revision+":"+sourceRevision+":workstation-repair-v2"
         if(stamp.isFile&&!Files.isSymbolicLink(stamp.toPath())&&stamp.readText().trim()==expected)return
         verifyWorkstation(context)
         val marker=android.util.AtomicFile(stamp)
