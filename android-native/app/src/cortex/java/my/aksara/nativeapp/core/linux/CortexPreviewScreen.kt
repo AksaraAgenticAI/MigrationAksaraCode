@@ -393,7 +393,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         sessions.entries.firstOrNull{it.key!=CortexSlot.MAIN && it.value===finishedSession}?.let{ entry->
             val code=runCatching{finishedSession.exitStatus}.getOrDefault(-1)
             agentExit[entry.key]=code
-            if(rawOperations.remove(entry.key)=="antigravity"&&entry.key==CortexSlot.HERMES&&code==0){
+            val finishedOperation=rawOperations.remove(entry.key)
+            if(finishedOperation=="provider"&&code==0)rawSlots[entry.key]=false
+            if(finishedOperation=="antigravity"&&entry.key==CortexSlot.HERMES&&code==0){
                 val app=getApplication<Application>()
                 val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
                 val model=runCatching{

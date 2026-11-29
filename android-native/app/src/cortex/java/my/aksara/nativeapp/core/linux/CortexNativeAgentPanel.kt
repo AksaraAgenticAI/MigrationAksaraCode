@@ -226,7 +226,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text("Pemasangan native memerlukan pengesahan; semak View Logs jika gagal.",color=agentMuted,fontSize=11.sp)
             return@content
         }
-        if(health=="Setup Required"&&!showSettings&&!controller.hasNativeProvider(slot)){
+        if(!showSettings&&!controller.hasNativeProvider(slot)&&(health=="Setup Required"||(slot==CortexSlot.HERMES&&health=="Installed"&&s.provider.isBlank()&&s.model.isBlank()))){
             Text("Provider diperlukan sekali sahaja. Pilih provider atau login melalui wizard.",color=agentMuted,fontSize=12.sp)
             AgentButton("Configure Provider"){showSettings=true;providerSetup=true}
             AgentButton("Official Provider Wizard"){vm.showRaw(slot,"provider")}
@@ -238,7 +238,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
         if(providerSetup){
             val choices=CortexAgentProviders.ids(slot)
-            var selected by remember(slot){mutableStateOf(choices.first())}
+            var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:choices.first())}
             var model by remember(slot){mutableStateOf(s.model)}
             var key by remember(slot){mutableStateOf("")}
             var error by remember{mutableStateOf(false)}

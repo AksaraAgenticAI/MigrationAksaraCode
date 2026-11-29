@@ -175,3 +175,11 @@ test('integrated install and OAuth use explicit owner actions and preserve runti
  assert.match(screen,/previous\.workspace,previous\.mode,model,"antigravity-oauth",""/);
  assert.match(shell,/execution-policy-locked/);
 });
+
+
+test('workstation preflight is separate from core update and fails on broken executable',()=>{
+ assert.match(shell,/ensure_agent_prerequisites "\$agent" workstation/);
+ assert.match(shell,/ensure_agent_prerequisites "\$agent" core/);
+ assert.match(shell,/Runtime dependency failed: \$cmd/);
+ assert.match(shell,/ensure_agent_prerequisites opencode/);
+});
