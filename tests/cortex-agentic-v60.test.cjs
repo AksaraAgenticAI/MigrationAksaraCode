@@ -37,7 +37,7 @@ test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/No Engine Event \/ Startup Timeout/);
  assert.match(engine,/withContext\(NonCancellable\)/);
 });
-test('execution requires confirmation; native config does not accept API key field',()=>{
+test('execution requires confirmation; native credentials are not regular model fields',()=>{
  assert.match(controller,/pending=CortexNativeRequest/);
  assert.match(controller,/val req=old.pending\?:return/);
  assert.match(panel,/Approve Agent Execution/);
@@ -88,4 +88,14 @@ test('display history is separately encrypted, bounded and never replayed',()=>{
  assert.match(h,/AES\/GCM\/NoPadding/);assert.match(h,/noBackupFilesDir/);assert.match(h,/takeLast\(12\)/);
  assert.match(h,/updateAAD\(slot.name/);assert.match(controller,/persistHistory\(slot\)/);
  assert.match(panel,/Clear Local History/);
+});
+
+
+test('session provider configuration does not place keys in prompts, argv or checkpoints',()=>{
+ const c=fs.readFileSync(root+'CortexAgentCredential.kt','utf8');
+ assert.match(c,/env\[variable\]=secret/);assert.match(c,/OPENROUTER_API_KEY/);
+ assert.match(panel,/PasswordVisualTransformation/);assert.match(engine,/credential\?\.applyTo\(builder.environment\(\)\)/);
+ assert.match(shell,/session credential requires standalone OpenCode/);
+ assert.match(controller,/credentials.remove\(slot\)/);
+ assert.match(engine,/val line=scrub\(rawLine\)/);
 });

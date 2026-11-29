@@ -398,6 +398,10 @@ case "${1:-status}" in
         shift
         exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- opencode run --standalone "$@"
       fi
+      if [ "${AKSARA_NATIVE_PROVIDER_ENV:-0}" = 1 ]; then
+        step "CLI Compatibility Failure: session credential requires standalone OpenCode."
+        exit 69
+      fi
     fi
     if [ "$agent" = hermes ] && [[ " $* " = *" stream-json "* ]]; then
       exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py run "$@"

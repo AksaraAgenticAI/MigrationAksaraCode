@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
@@ -82,6 +83,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var settings by remember(slot){mutableStateOf(false)}
     var showHistory by remember(slot){mutableStateOf(false)}
     var showSettings by remember(slot){mutableStateOf(false)}
+    var providerSetup by remember(slot){mutableStateOf(false)}
     var showLogs by remember(slot){mutableStateOf(false)}
     var showToolEvidence by remember(slot){mutableStateOf(false)}
     var showControls by remember(slot){mutableStateOf(false)}
@@ -105,7 +107,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f))
             Text(if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous",color=agentMuted,fontSize=11.sp)
-            if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
+            if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
         }
         if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@Column}
         if(vm.status!="Ready"){
@@ -203,7 +205,28 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         HorizontalDivider(color=agentEdge)
         AgentLine("Workspace",s.workspace)
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
-        if(settings) {
+        if(providerSetup){
+            val choices=CortexAgentProviders.ids(slot)
+            var selected by remember(slot){mutableStateOf(choices.first())}
+            var model by remember(slot){mutableStateOf(s.model)}
+            var key by remember(slot){mutableStateOf("")}
+            var error by remember{mutableStateOf(false)}
+            Text("Native Provider · Session Only",color=agentGold,fontSize=13.sp)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                choices.forEach{id->TextButton(onClick={selected=id;model=""},modifier=Modifier.weight(1f)){Text(if(selected==id)"✓ "+id else id,color=agentGold,fontSize=10.sp)}}
+            }
+            AgentField("Exact Model ID",model){model=it}
+            Text("API key (tidak disimpan)",color=agentMuted,fontSize=11.sp)
+            BasicTextField(value=key,onValueChange={key=it.take(2048)},singleLine=true,visualTransformation=PasswordVisualTransformation(),
+                textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
+                modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp))
+            Text("Key hanya untuk proses agent yang dipilih, bukan prompt atau arkib. Agent dan proses tool yang dibenarkan mungkin mewarisi environment tersebut. Verify inference sebelum tugas sebenar. Tiada pengesahan OAuth automatik.",color=agentMuted,fontSize=11.sp)
+            AgentButton("Apply Session Credential",key.isNotBlank()&&model.isNotBlank()){
+                if(controller.setSessionCredential(slot,selected,model.trim(),key.trim())){key="";providerSetup=false}else error=true
+            }
+            if(error)Text("Semak format key dan model ID. OpenCode memerlukan prefix provider/model.",color=agentRed,fontSize=11.sp)
+            AgentButton("Cancel"){key="";providerSetup=false}
+        }else if(settings) {
             var workspace by remember(slot,s.workspace){mutableStateOf(s.workspace)}
             var model by remember(slot,s.model){mutableStateOf(s.model)}
             var provider by remember(slot,s.provider){mutableStateOf(s.provider)}
@@ -226,7 +249,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Workspace, Model & Session"){settings=true}
             AgentButton("Select Existing Workspace"){controller.inspect(slot,"workspaces")}
             if(slot==CortexSlot.OPENCODE)AgentButton("Available Models"){controller.inspect(slot,"models")}
-            AgentButton("Configure Provider (CLI fallback)"){vm.showRaw(slot,"provider")}
+            AgentButton("Configure Provider"){providerSetup=true}
+            if(controller.hasSessionCredential(slot)){
+                Text("Session credential supplied · inference belum semestinya verified",color=agentMuted,fontSize=10.sp)
+                AgentButton("Clear Session Credential"){controller.clearSessionCredential(slot)}
+            }
+            AgentButton("Official Provider Wizard (CLI fallback)"){vm.showRaw(slot,"provider")}
             AgentButton("Provider Status"){controller.inspect(slot,"provider")}
             AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}
@@ -259,7 +287,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }else AgentButton("Clear Local History"){clearHistory=true}
             AgentButton("Refresh Health"){vm.refreshNative()}
         }
-        Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Provider credential menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
+        Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Credential native bersifat session-only; OAuth dan provider lain menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
     }
 }
 

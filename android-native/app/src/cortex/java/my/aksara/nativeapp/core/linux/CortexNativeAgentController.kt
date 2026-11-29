@@ -30,6 +30,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val jobs=mutableStateMapOf<CortexSlot,Job>()
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
     private val history=CortexAgentHistory(app)
+    private val credentials=mutableStateMapOf<CortexSlot,CortexAgentCredential>()
     private val historyReady=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReadable=mutableStateMapOf<CortexSlot,Boolean>()
     init {
@@ -58,6 +59,19 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
     fun historyReady(slot:CortexSlot)=historyReady[slot]==true
+    fun hasSessionCredential(slot:CortexSlot)=credentials.containsKey(slot)
+    fun setSessionCredential(slot:CortexSlot,provider:String,model:String,key:String):Boolean {
+        val current=state(slot)
+        val variable=CortexAgentProviders.variable(slot,provider)?:return false
+        if(model.isBlank()||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
+        val credential=runCatching{CortexAgentCredential(variable,key)}.getOrNull()?:return false
+        val sameRoute=if(slot==CortexSlot.OPENCODE)current.model==model else current.model==model&&current.provider==provider
+        if(!settings(slot,current.workspace,current.mode,model,if(slot==CortexSlot.HERMES)provider else "",if(sameRoute)current.session else ""))return false
+        credentials[slot]=credential
+        update(slot){it.copy(status="Idle",diagnostic="",exit=null)}
+        return true
+    }
+    fun clearSessionCredential(slot:CortexSlot){if(!isBusy(slot)&&state(slot).pending==null){credentials.remove(slot);invalidateVerification(slot)}}
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
     private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){
@@ -86,6 +100,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
+        val old=state(slot)
+        if(old.model!=model||old.provider!=provider)credentials.remove(slot)
         update(slot){it.configured(workspace,mode,model,provider,session)}
         return true
     }
@@ -109,7 +125,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     models.firstOrNull{it=="opencode/big-pickle"} ?: ""
                 }else old.model
                 if(resolvedModel!=old.model)update(slot){it.copy(model=resolvedModel)}
-                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,old.provider,old.session){event->
+                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,old.provider,old.session,credentials[slot]){event->
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")

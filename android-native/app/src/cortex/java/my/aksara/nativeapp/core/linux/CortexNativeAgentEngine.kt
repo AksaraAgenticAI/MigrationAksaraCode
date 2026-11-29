@@ -118,9 +118,10 @@ internal object CortexNativeAgentEngine {
         return args
     }
 
-    suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="build",model:String="",provider:String="",session:String="",onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
+    suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="build",model:String="",provider:String="",session:String="",credential:CortexAgentCredential?=null,onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
         require(id in setOf("opencode","hermes"))
         val install=operation=="install"
+        fun scrub(value:String)=credential?.redact(value)?:value
         val jobId=UUID.randomUUID().toString().replace("-", "")
         val test=operation=="test"
         val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else if(install) "" else localizedObjective(prompt)
@@ -154,7 +155,8 @@ internal object CortexNativeAgentEngine {
                 if(end<=0){if(bytes.size==chunk)error("Oversized engine event");return}
                 offset+=end
                 val logBatch=ArrayDeque<String>()
-                for(line in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
+                for(rawLine in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
+                    val line=scrub(rawLine)
                     if(line.isBlank())continue
                     val e=parse(id,line.trim())
                     if(e==null){
@@ -180,6 +182,7 @@ internal object CortexNativeAgentEngine {
         }
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
+            if(!install)credential?.applyTo(builder.environment())
             if(id=="hermes"&&!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
@@ -210,14 +213,14 @@ internal object CortexNativeAgentEngine {
                 if(!install&&count==0&&now-start>=30000&&!reportedWait){reportedWait=true;emit(CortexAgentEvent("waiting","Waiting for first engine event"))}
                 if(!install&&count==0&&now-start>=120000){
                     val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
-                    return@withContext CortexAgentResult(124,count,false,sid,answer,classifyFailure(String(tail,Charsets.UTF_8)).ifEmpty{"No Engine Event / Startup Timeout"})
+                    return@withContext CortexAgentResult(124,count,false,sid,answer,classifyFailure(scrub(String(tail,Charsets.UTF_8))).ifEmpty{"No Engine Event / Startup Timeout"})
                 }
                 delay(250)
             }
             drain(true)
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
-                val stderr=String(tail,Charsets.UTF_8)
+                val stderr=scrub(String(tail,Charsets.UTF_8))
                 if(diagnostic.isEmpty())diagnostic=classifyFailure(stderr)
                 stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
