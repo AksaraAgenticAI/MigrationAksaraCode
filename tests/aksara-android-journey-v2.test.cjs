@@ -93,7 +93,7 @@ test("Cortex has 40 build-specific journey answers and no stale active Kali clai
 test("Main Chat restore keeps inference scoped to one session and watchdog covers the HTTP budget",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");
- assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.lastOrNull\(\)/);
+ assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  assert.match(vm,/withTimeout\(ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)/);
  assert.match(api,/callTimeout\(ChatTransportBudget\.CALL_TIMEOUT_SECONDS, TimeUnit\.SECONDS\)/);

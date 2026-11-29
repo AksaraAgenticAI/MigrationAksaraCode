@@ -26,6 +26,7 @@ internal object DeepResearchEngine {
         var done:ChatEvent.Done?=null
         api.chat(payload).collect { if(it is ChatEvent.Done) done=it }
         val result=checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
+        check(result.nativeAction==null){"Gateway memulangkan arahan modul, bukan dapatan kajian."}
         return if(BuildConfig.NATIVE_CORE_ENABLED)result else result.copy(reply=AksaraIntelligenceV8.repairLegacyGuard(result.reply,result.sources))
     }
     fun prompt(topic:String,angle:String)=

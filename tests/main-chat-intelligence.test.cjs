@@ -7,7 +7,7 @@ const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/na
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Resumed Main Chat remains one indexed session",()=>{
  const vm=read("feature/chat/ChatViewModel.kt"), merge=read("feature/chat/SessionMerge.kt");
- assert.ok(vm.includes("mergeActiveSessionArchive(state.value.archive"));
+ assert.ok(vm.includes("mergeActiveSessionArchive(snapshot.archive"));
  assert.ok(!vm.includes("|| it.resumedFromHistory"));
  assert.ok(merge.includes("return updated.take(insertAt)+additions+updated.drop(insertAt)"));
 });
@@ -33,4 +33,17 @@ test("Complete response is bounded explicitly and evidence deduplicated",()=>{
 });
 test("Explicit attachment filename retains the active attachment",()=>{
  assert.ok(read("feature/chat/AttachmentContinuity.kt").includes("text.contains(name, ignoreCase = true)"));
+});
+
+test("Research budgets and evidence handoff remain bounded",()=>{
+ const b=read("feature/chat/AksaraNativeSystemBridge.kt"),d=read("feature/chat/AksaraDeepResearch.kt");
+ assert.ok(b.includes("NativeToolRouter.Tool.RESEARCH->240_000L"));
+ assert.ok(b.includes("withTimeoutOrNull(60_000L){DeepResearchEngine.query"));
+ assert.ok(b.includes("withTimeoutOrNull(45_000L){DeepResearchEngine.query"));
+ assert.ok(d.includes("check(result.nativeAction==null)"));
+});
+test("Capability registry covers all known provider IDs",()=>{
+ const p=read("feature/chat/P3Intelligence.kt");
+ assert.ok(p.includes("if(provider !in ProviderConnectionStatus.expected)continue"));
+ assert.ok(p.includes("count<24&&rows.size<240"));
 });
