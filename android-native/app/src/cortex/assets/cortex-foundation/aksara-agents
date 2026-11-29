@@ -191,6 +191,25 @@ install_hermes() (
   phase "Preparing pinned UV for Cortex"
   prepare_pinned_uv
   official_stage venv 1200
+  phase "Checking Cortex agent child execution"
+  # A real execution probe, not a fabricated PM receipt. Use the exact Python
+  # path resolution pattern which previously failed in PM staging.
+  python3 - <<'AKSARA_PROBE'
+import os, subprocess, shutil, sys
+root = os.environ.get("CORTEX_ROOT", "")
+physical = os.path.realpath(root)
+print("[AKSARA] Rootfs:", root)
+print("[AKSARA] Physical rootfs:", physical)
+for tool in ("python3", "git"):
+    binary = shutil.which(tool)
+    if not binary:
+        sys.exit("Missing " + tool)
+    real = os.path.realpath(binary)
+    result = subprocess.run([real, "--version"], capture_output=True, text=True, timeout=45)
+    if result.returncode:
+        sys.exit("Cortex child execution failed: " + tool + " exit " + str(result.returncode) + " " + result.stderr[-300:])
+    print("[AKSARA] Child execution verified:", tool)
+AKSARA_PROBE
   official_stage python-deps 3600
   official_stage config 120
   if ! command -v hermes >/dev/null; then rm -f "$checkpoints/products.ok" "$checkpoints/complete.ok"; fi
@@ -255,7 +274,8 @@ run_agent(){
     step "Starting Hermes. Initial startup can take time; Ctrl+C cancels."
     exec hermes
   else
-    step "Starting OpenCode. Configure its provider in the CLI if required."
+    step "Starting OpenCode. Mouse capture disabled for Android touch. Configure provider in CLI if required."
+    export OPENCODE_CLI_CONFIG_CONTENT='{"mouse":false}'
     exec opencode
   fi
 }

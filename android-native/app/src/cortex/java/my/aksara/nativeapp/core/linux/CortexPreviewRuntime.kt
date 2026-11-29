@@ -68,6 +68,31 @@ internal object CortexPreviewRuntime {
             "BROWSER=" + File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath,
             "AKSARA_SHARED_STORAGE=/storage/emulated/0")
 
+    // Python's realpath can return /data/data on user 0 while Android Context
+    // exposes /data/user/0. The upstream hook classifies paths by root prefix.
+    // Keep the agent environment consistent with the physical rootfs spelling.
+    private fun agentRoot(context: Context): File {
+        val root = Environment.getCortexRoot(context)
+        val physical = root.canonicalFile
+        val alias = if (root.absolutePath.startsWith("/data/user/0/"))
+            File("/data/data/" + root.absolutePath.removePrefix("/data/user/0/")) else physical
+        return if (runCatching { Files.isSameFile(root.toPath(), alias.toPath()) }.getOrDefault(false)) alias else physical
+    }
+
+    fun agentPath(context: Context, value: String): String {
+        val root = Environment.getCortexRoot(context)
+        val target = agentRoot(context).absolutePath
+        // Replace only complete root prefixes in root-derived environment/argv values.
+        val aliases = listOf(root.absolutePath, root.canonicalPath).distinct().sortedByDescending { it.length }
+        val pattern = Regex(aliases.joinToString("|", "(?:", ")(?=/|:|$)") { Regex.escape(it) })
+        return pattern.replace(value) { target }
+    }
+
+    fun agentEnv(context: Context): Array<String> = env(context).map { agentPath(context,it) }.toTypedArray()
+
+    fun agentArgv(context: Context, vararg args: String): Array<String> =
+        argv(context,*args).map { agentPath(context,it) }.toTypedArray()
+
     /** Upstream overlay registers real matching glibc development files without unholding libc6. */
     private fun ensureDeveloperOverlay(context: Context): Boolean {
         val root = Environment.getCortexRoot(context)

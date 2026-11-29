@@ -23,11 +23,11 @@ internal object CortexAgentRuntime {
     fun builder(context:Context,folder:File,command:List<String>):ProcessBuilder {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)
         if(command.contains("/usr/local/bin/aksara-agents")) CortexPreviewRuntime.prepareAgentScripts(context)
-        val argv=CortexPreviewRuntime.argv(context,"-c","cd -- \"\$1\" || exit 1; shift; exec \"\$@\"", "aksara",folder.absolutePath,*command.toTypedArray())
+        val argv=CortexPreviewRuntime.agentArgv(context,"-c","cd -- \"\$1\" || exit 1; shift; exec \"\$@\"", "aksara",folder.absolutePath,*command.toTypedArray())
         return ProcessBuilder(listOf(CortexPreviewRuntime.runner(context).absolutePath)+argv.drop(1)).directory(folder).apply{
             environment().clear()
-            CortexPreviewRuntime.env(context).forEach { value->environment()[value.substringBefore('=')]=value.substringAfter('=') }
-            environment()["HERMES_HOME"]=File(home(context),".hermes").absolutePath
+            CortexPreviewRuntime.agentEnv(context).forEach { value->environment()[value.substringBefore('=')]=value.substringAfter('=') }
+            environment()["HERMES_HOME"]=CortexPreviewRuntime.agentPath(context,File(home(context),".hermes").absolutePath)
         }
     }
 }

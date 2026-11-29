@@ -83,3 +83,15 @@ test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
  assert.match(script,/prepare_pinned_uv\s+official_stage venv 1200/);
  assert.match(script,/timeout 45 "\$entry\/uv" --version/);
 });
+
+test('Cortex agents use a consistent root path and OpenCode disables mouse capture',()=>{
+ const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+ const bridge=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexAgentRuntime.kt','utf8');
+ const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
+ assert.match(runtime,/Files.isSameFile\(root.toPath\(\), alias.toPath\(\)\)/);
+ assert.match(runtime,/fun agentEnv\(/);
+ assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app\)/);
+ assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context\)/);
+ assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
+ assert.match(script,/subprocess.run\(\[real, "--version"\]/);
+});

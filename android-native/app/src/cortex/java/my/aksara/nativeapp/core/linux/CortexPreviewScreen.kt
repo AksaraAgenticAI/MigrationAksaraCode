@@ -168,11 +168,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 val prepared=withContext(Dispatchers.IO) {
                     check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
-                    Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.home(app).absolutePath,
-                        CortexPreviewRuntime.argv(app,"-c","exec bash /usr/local/bin/aksara-agents run "+agentId(slot)))
+                    Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
+                        CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents run "+agentId(slot)))
                 }
                 sessions.remove(slot)?.finishIfRunning()
-                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.env(app),3000,this@CortexPreviewViewModel)
+                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
                 agentErrors.remove(slot)
                 sessions[slot]=next
