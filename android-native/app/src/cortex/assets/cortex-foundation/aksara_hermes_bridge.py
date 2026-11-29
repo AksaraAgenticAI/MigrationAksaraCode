@@ -27,7 +27,8 @@ def profile_home():return Path(os.environ.get('HERMES_HOME') or Path.home()/'.he
 
 def source_root():
     profile=profile_home();owner=profile.parent.parent if profile.parent.name=='profiles' else profile
-    for root in [profile/'hermes-agent',owner/'hermes-agent']:
+    bundled=Path(os.environ.get('CORTEX_ROOT') or '/')/'opt/aksara/hermes/hermes-agent'
+    for root in [profile/'hermes-agent',owner/'hermes-agent',bundled]:
         if (root/'hermes_cli/_launchers.py').is_file():return root
     raise RuntimeError('Managed Hermes source is unavailable; repair the actual installation')
 
