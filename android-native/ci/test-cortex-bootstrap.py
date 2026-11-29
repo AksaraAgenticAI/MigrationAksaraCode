@@ -54,7 +54,21 @@ echo 'curl fixture version'
     for p in tools.iterdir():
         p.chmod(0o755)
     diagnostic = tmp / 'diagnose.py'
-    diagnostic.write_text('print("fixture runtime verification")\n')
+    diagnostic.write_text('''import os,sys,pathlib
+if '--complete-native' in sys.argv:
+    with open(os.environ['TEST_TRACE'],'a') as f: f.write('products\\n')
+    failed=pathlib.Path(os.environ['TEST_FAILED'])
+    if not failed.exists():
+        failed.touch()
+        print('Install complete!')
+        raise SystemExit(17)
+    bin=pathlib.Path.home()/'.local/bin'
+    bin.mkdir(parents=True,exist_ok=True)
+    launcher=bin/'hermes'
+    launcher.write_text('#!/bin/sh\\necho "Hermes fixture version"\\n')
+    launcher.chmod(0o755)
+print("fixture runtime verification")
+''')
     script = tmp / 'aksara-agents'
     source = (ASSETS / 'aksara-agents').read_text()
     source = source.replace('8fc0374447313e276f6b9a2764bfc750190c966a', pin)

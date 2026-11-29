@@ -26,6 +26,9 @@ print('[PASS] Upstream SQLite runtime verification',flush=True)
 if sys.argv[2]=='sqlite': raise SystemExit(0)
 import hermes_cli.main
 print('[PASS] Selected Hermes Python CLI import',flush=True)
+if sys.argv[2]=='native':
+    print('[INFO] Native core profile: desktop TUI and web products not required or verified',flush=True)
+    raise SystemExit(0)
 from hermes_cli.source_build import source_frontends, source_product_current
 for workspace in source_frontends(root):
     kind,path=('tui',root/'ui-tui/dist') if workspace=='ui-tui' else ('web',root/'hermes_cli/web_dist')
@@ -35,29 +38,63 @@ for workspace in source_frontends(root):
     print('[PASS] Hermes '+kind+' build receipt matches source',flush=True)
 '''
 
+COMPLETE_NATIVE = r'''
+import sys
+from pathlib import Path
+root=Path(sys.argv[1]).resolve()
+sys.path.insert(0,str(root))
+from pm.environments import activate_dependencies
+activate_dependencies(root)
+from hermes_cli import source_build
+from hermes_cli.source_completion import complete_source_checkout
+# Upstream supports Python-only source slices. Select that product set for
+# this process without deleting files or editing the managed checkout.
+# Configured Webapp/feature dependencies and maintenance still run upstream.
+original=source_build.source_frontends
+def native_frontends(project_root):
+    return () if Path(project_root).resolve()==root else original(project_root)
+source_build.source_frontends=native_frontends
+print('[AKSARA] Native core completion: optional TUI/Web UI omitted; no frontend PASS claimed',flush=True)
+ok=complete_source_checkout(root,desktop=False,assume_yes=True,completion_message='Native core completion',lock_wait=60)
+raise SystemExit(0 if ok else 1)
+'''
+
 
 def main():
-    if sys.argv[1:] not in ([], ['--sqlite-only']):
+    if sys.argv[1:] not in ([], ['--sqlite-only'], ['--native-core'], ['--complete-native']):
         return 2
     sqlite_only = sys.argv[1:] == ['--sqlite-only']
+    native = sys.argv[1:] in (['--native-core'], ['--complete-native'])
+    complete = sys.argv[1:] == ['--complete-native']
     root = Path(os.environ.get('HERMES_HOME', str(Path.home() / '.hermes'))) / 'hermes-agent'
     if not (root / 'pm/environments.py').is_file():
         print('[BLOCKED] Managed Hermes source unavailable')
         return 69
     sys.path.insert(0, str(root))
     try:
-        from pm.environments import project_python
+        from pm.environments import project_python, activation_environment
         python = project_python(root)
         print('[INFO] Selected Hermes interpreter: '+str(python), flush=True)
-        result = subprocess.run([str(python), '-I', '-B', '-u', '-c', PROBE, str(root), 'sqlite' if sqlite_only else 'full'], timeout=120)
+        mode = 'sqlite' if sqlite_only else 'native' if native else 'full'
+        result = subprocess.run([str(python), '-I', '-B', '-u', '-c', PROBE, str(root), mode], timeout=120, cwd=root, env=activation_environment(root))
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode
         if sqlite_only:
             return 0
+        if complete:
+            result = subprocess.run([str(python), '-I', '-B', '-u', '-c', COMPLETE_NATIVE, str(root)], cwd=root, env=activation_environment(root), timeout=1500)
+            if result.returncode:
+                return result.returncode if result.returncode > 0 else 128 - result.returncode
         launcher = root / '.hermes/bin/hermes'
         result = subprocess.run([str(launcher), '--version'], timeout=90)
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode
+        if native:
+            result = subprocess.run([str(launcher), 'chat', '--help'], timeout=90, capture_output=True, text=True)
+            if result.returncode or not all(flag in result.stdout for flag in ('--oneshot', '--format', '--query-file')):
+                print('[FAIL] Native chat CLI contract unavailable',flush=True)
+                return 1
+            print('[PASS] Native chat CLI arguments present; frontend products not verified',flush=True)
         print('[PASS] Source launcher executes; provider inference remains unverified')
         return 0
     except (OSError, subprocess.TimeoutExpired, ImportError, RuntimeError, ValueError) as exc:
