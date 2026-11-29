@@ -325,6 +325,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
     fun detach(view: TerminalView) { if (terminal === view) terminal = null }
+    fun dismissTerminalKeyboard() {
+        terminal?.let { view ->
+            (getApplication<Application>().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(view.windowToken,0)
+            view.clearFocus()
+        }
+    }
     fun interrupt() { session?.takeIf { it.isRunning }?.write("\u0003") }
     fun clipboard(): String = (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
         .primaryClip?.getItemAt(0)?.coerceToText(getApplication())?.toString().orEmpty().take(8192)
@@ -428,7 +434,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(dialog,browserRequest) {
         val open = dialog.isNotEmpty() || browserRequest != null
-        if (open) { focus.clearFocus(force=true); keyboard?.hide() }
+        if (open) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
         onDialogVisibilityChange(open)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
@@ -543,13 +549,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Runtime" -> CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady)
                 "Doctor" -> CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
                 "Storage" -> {
-                    val granted = android.os.Environment.isExternalStorageManager()
-                    CortexStatusLine("Shared Storage",if(granted) "Granted" else "Not Granted",if(granted) green else gold)
-                    val free = remember { android.os.StatFs(context.filesDir.absolutePath) }
-                    val used = if(free.totalBytes>0) (1f-free.availableBytes.toFloat()/free.totalBytes).coerceIn(0f,1f) else null
+                    val storage = CortexStorageStatus()
+                    val granted = storage?.granted == true
+                    CortexStatusLine("Shared Storage",storage?.let{if(it.granted) "Granted" else "Not Granted"} ?: "Checking",if(granted) green else gold)
+                    val used = storage?.let{if(it.total>0) (1f-it.free.toFloat()/it.total).coerceIn(0f,1f) else null}
                     CortexMeter("Storage Usage",used)
-                    CortexStatusLine("Available Storage",android.text.format.Formatter.formatFileSize(context,free.availableBytes))
-                    if(!granted) CortexModalAction("Storage Permission","shield") {
+                    CortexStatusLine("Available Storage",storage?.let{android.text.format.Formatter.formatFileSize(context,it.free)} ?: "Checking")
+                    if(storage!=null && !granted) CortexModalAction("Storage Permission","shield") {
                         runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.packageName))) }
                             .recoverCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
                     }
@@ -589,7 +595,8 @@ private fun CortexStorageBrowser(
     var loading by remember(folder) { mutableStateOf(true) }
     var selected by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageEntry?>(null) }
     var query by remember(folder) { mutableStateOf("") }
-    LaunchedEffect(folder, refresh) {
+    val resume = CortexResumeTick()
+    LaunchedEffect(folder, refresh,resume) {
         loading=true
         error=null
         selected=null
@@ -1011,9 +1018,13 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var versions by remember { mutableStateOf<Map<String,String>?>(null) }
     var selected by remember { mutableStateOf<CortexPackageGroup?>(null) }
+    var showAll by remember { mutableStateOf(false) }
+    var allVersions by remember { mutableStateOf<Map<String,String>?>(null) }
+    var allIssue by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var issue by remember { mutableStateOf(false) }
-    LaunchedEffect(refresh,runtime) {
+    val resume = CortexResumeTick()
+    LaunchedEffect(refresh,runtime,resume) {
         versions=null
         issue=false
         if(runtime=="Ready") {
@@ -1027,12 +1038,33 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }
     }
+    LaunchedEffect(showAll,refresh,runtime,resume) {
+        if(showAll && runtime=="Ready") {
+            allVersions=null; allIssue=false
+            try {
+                val result=CortexPanelProbe.fullInventory(context)
+                allVersions=result.lines.mapNotNull{line->val c=line.split('\t');if(c.size==3 && c[1].trim()=="ii") c[0] to c[2] else null}.toMap()
+                allIssue=result.exit!=0
+            }catch(e:CancellationException){throw e}catch(_:Exception){allIssue=true}
+        }
+    }
     if(runtime!="Ready") {Text("Initialize Ubuntu sebelum mengurus packages.",color=muted,fontSize=12.sp);return}
     val inventory=versions
     Text("Developer Environment",color=gold,fontSize=13.sp,fontFamily=AksaraTypography.heading)
     if(issue) Text("Inventory tidak tersedia. Cuba Refresh.",color=gold,fontSize=11.sp)
     if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=gold)
-    if(selected==null) {
+    if(showAll) {
+        TextButton(onClick={showAll=false;query=""}) { Text("Back to Packages",color=gold) }
+        CortexSearchField(query,{query=it},"Search Installed Packages…")
+        if(allVersions==null && !allIssue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=gold)
+        if(allIssue) Text("Inventory mungkin tidak lengkap. Cuba Refresh.",color=gold,fontSize=11.sp)
+        val visible=allVersions.orEmpty().entries.filter{it.key.contains(query,true)}.sortedBy{it.key}
+        CortexStatusLine("Installed Packages",allVersions?.size?.toString() ?: "Checking")
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max=235.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            items(visible,key={it.key}){entry->CortexStatusLine(entry.key,entry.value)}
+        }
+        TextButton(onClick={refresh++}){Text("Refresh",color=gold)}
+    } else if(selected==null) {
         for(group in cortexPackageGroups) {
             val count=inventory?.let{m->group.packages.count{it in m}}
             AksaraGlassSurface(Modifier.fillMaxWidth().clickable {selected=group;query=""},radius=13.dp,blur=4.dp,brush=GlassGradient,border=glassEdge) {
@@ -1050,7 +1082,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         if(inventory==null || cortexPackageGroups.any{g->g.packages.any{inventory?.containsKey(it)!=true}}) CortexModalAction("Install All Developer Tools","terminal"){command(CortexPreviewRuntime.packageCommand)}
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick={refresh++}){Text("Refresh",color=gold)}
-            TextButton(onClick={command("apt list --installed")}){Text("Full Inventory",color=gold)}
+            TextButton(onClick={showAll=true;query=""}){Text("Full Inventory",color=gold)}
         }
     } else {
         val group=selected!!
@@ -1061,7 +1093,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             CortexStatusLine(pkg,inventory?.get(pkg) ?: if(inventory==null) "Checking" else "Missing",if(inventory?.containsKey(pkg)==true) green else muted)
         }
         val missing=group.packages.filter{inventory?.containsKey(it)!=true}
-        if(missing.isNotEmpty()) CortexModalAction("Install Missing Packages","terminal"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
+        if(inventory!=null && missing.isNotEmpty()) CortexModalAction("Install Missing Packages","terminal"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
     }
     Text("Status berdasarkan rekod dpkg, bukan bukti semua binary boleh dijalankan. Arahan pemasangan menunggu Enter.",color=muted,fontSize=10.sp)
 }
@@ -1074,7 +1106,8 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     var account by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var verify by remember { mutableIntStateOf(0) }
-    LaunchedEffect(runtime,refresh) {
+    val resume = CortexResumeTick()
+    LaunchedEffect(runtime,refresh,resume) {
         local=emptyMap()
         if(runtime=="Ready") try {
             local=CortexPanelProbe.github(context,false).lines.mapNotNull{line->line.split('\t',limit=2).takeIf{it.size==2}?.let{it[0] to it[1]}}.toMap()
@@ -1095,7 +1128,7 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     }
     account?.let{CortexStatusLine("GitHub Account",it,if(it=="Verification Failed") gold else green)}
     if(local["gh"]=="Missing") CortexModalAction("Install GitHub CLI","terminal"){command("sudo apt-get update && sudo apt-get install --no-remove -y gh git")}
-    if(local["gh"]=="Detected"&&local["auth"]!="Configured") CortexModalAction("Connect GitHub","terminal"){command("gh auth login --hostname github.com --web --git-protocol https")}
+    if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","terminal"){command("gh auth login --hostname github.com --web --git-protocol https")}
     if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","terminal"){command(CortexPreviewRuntime.credentialCommand)}
     if(local["git"]=="Detected") CortexModalAction("Trust Current Repository","terminal"){command(CortexPreviewRuntime.trustCommand)}
     if(local["auth"]=="Configured") {
@@ -1148,4 +1181,43 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         CortexModalAction("Dependency Inventory","terminal"){command("aksara-doctor --dependencies")}
     }
     Text("Diagnostik lokal tidak menjalankan inference. Network Diagnostics hanya berjalan apabila kau pilih.",color=muted,fontSize=10.sp)
+}
+
+
+/** Refresh local inventory on foreground return, including Android permission screens. */
+@Composable
+private fun CortexResumeTick():Int {
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var tick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycle) {
+        val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if(event==Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return tick
+}
+
+private data class CortexStorageSnapshot(val granted:Boolean,val total:Long,val free:Long)
+
+@Composable
+private fun CortexStorageStatus():CortexStorageSnapshot? {
+    val context=LocalContext.current
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var status by remember { mutableStateOf<CortexStorageSnapshot?>(null) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while(true) {
+                status=withContext(Dispatchers.IO) {
+                    runCatching {
+                        val stat=android.os.StatFs(context.filesDir.absolutePath)
+                        CortexStorageSnapshot(android.os.Environment.isExternalStorageManager(),stat.totalBytes,stat.availableBytes)
+                    }.getOrNull()
+                }
+                delay(3000)
+            }
+        }
+    }
+    return status
 }
