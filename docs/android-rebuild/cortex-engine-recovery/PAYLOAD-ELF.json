@@ -1,0 +1,17 @@
+{
+  "jniLibs/arm64-v8a/libcortex-exec.so": {
+    "ELF": true,
+    "class_bits": 64,
+    "machine": 183
+  },
+  "jniLibs/arm64-v8a/libcortex-pty.so": {
+    "ELF": true,
+    "class_bits": 64,
+    "machine": 183
+  },
+  "assets/libcortex-hook-arm64.so": {
+    "ELF": true,
+    "class_bits": 64,
+    "machine": 183
+  }
+}

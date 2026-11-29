@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "created_utc": "2026-11-29T09:08:29.203781+00:00",
+  "machine": "x86_64",
+  "tests": {
+    "U01": {
+      "name": "Ubuntu initialization",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U02": {
+      "name": "Native ARM64 execution",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U03": {
+      "name": "APT update",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U04": {
+      "name": "Package installation and detection",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U05": {
+      "name": "C compilation/link/execution",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U06": {
+      "name": "C++ compilation/execution",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U07": {
+      "name": "Python packages/subprocesses",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U08": {
+      "name": "Node/npm/child processes",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U09": {
+      "name": "Rust compilation/execution",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U10": {
+      "name": "DNS/HTTPS/local networking",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U11": {
+      "name": "Interactive terminal applications",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "U12": {
+      "name": "Git and authorized storage",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O01": {
+      "name": "Installation",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O02": {
+      "name": "Official TUI",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O03": {
+      "name": "Keyboard/Enter",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O04": {
+      "name": "Actual assistant response",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O05": {
+      "name": "Streaming",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O06": {
+      "name": "Native interface",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O07": {
+      "name": "Provider/model selection",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O08": {
+      "name": "Project modification",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O09": {
+      "name": "Authorized command",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "O10": {
+      "name": "Continuation/cancellation",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H01": {
+      "name": "Required installation stages",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H02": {
+      "name": "Runtime products/launcher",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H03": {
+      "name": "Truthful receipt",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H04": {
+      "name": "Dependencies/native extensions",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H05": {
+      "name": "Upstream SQLite verification",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H06": {
+      "name": "Provider configuration",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H07": {
+      "name": "Actual assistant response",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H08": {
+      "name": "Native streaming",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H09": {
+      "name": "Autonomous task",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H10": {
+      "name": "Project artifacts",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H11": {
+      "name": "Skills/memory persistence",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "H12": {
+      "name": "Continuation/cancellation",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I01": {
+      "name": "Three concurrent sessions",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I02": {
+      "name": "Shared workspace",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I03": {
+      "name": "OpenCode project",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I04": {
+      "name": "Ubuntu project execution",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I05": {
+      "name": "Hermes project review",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I06": {
+      "name": "Local server",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I07": {
+      "name": "Artifact export",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I08": {
+      "name": "Background execution",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I09": {
+      "name": "Interrupted recovery",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I10": {
+      "name": "Upgrade preservation",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I11": {
+      "name": "Sustained stability",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    },
+    "I12": {
+      "name": "Unrelated features",
+      "status": "BLOCKED",
+      "reason": "Requires actual Android ARM64 Cortex environment; this host is not a device",
+      "evidence": []
+    }
+  },
+  "workloads": {}
+}

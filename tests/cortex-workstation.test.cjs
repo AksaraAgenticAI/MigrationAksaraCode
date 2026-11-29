@@ -1,0 +1,85 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {spawn,spawnSync}=require('node:child_process');
+const supervisor=path.resolve('android-native/app/src/cortex/assets/cortex-foundation/aksara-supervisor.py');
+async function until(predicate) {
+ for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,30));}
+ assert.ok(predicate(),'process did not reach checkpoint');
+}
+test('shared workspace excludes concurrent agents; independent projects and cancellation remain independent',async t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-workspace-'));
+ t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const first=path.join(tmp,'project-a'), second=path.join(tmp,'project-b');
+ fs.mkdirSync(first);fs.mkdirSync(second);
+ const alias=path.join(tmp,'alias');fs.symlinkSync(first,alias);
+ const env={...process.env,HOME:tmp};
+ const workers=[];
+ t.after(()=>workers.forEach(w=>{if(w.exitCode===null)w.kill('SIGTERM')}));
+ function start(dir,name){
+  const marker=path.join(tmp,name);
+  const proc=spawn('python3',[supervisor,'--workspace',dir,'--','bash','-c','echo ready > "$1"; sleep 30','fixture',marker],{env,stdio:'ignore'});
+  workers.push(proc);
+  const done=new Promise(resolve=>proc.once('exit',code=>resolve(code)));
+  return {proc,marker,done};
+ }
+ const a=start(first,'a');await until(()=>fs.existsSync(a.marker));
+ const busy=spawnSync('python3',[supervisor,'--workspace',alias,'--','bash','-c','exit 0'],{env,encoding:'utf8',timeout:5000});
+ assert.equal(busy.status,75,busy.stderr);assert.match(busy.stderr,/Workspace busy/);
+ const b=start(second,'b');await until(()=>fs.existsSync(b.marker));
+ a.proc.kill('SIGTERM');assert.equal(await a.done,143);
+ assert.equal(b.proc.exitCode,null,'stopping one project stopped the other');
+ const retry=spawnSync('python3',[supervisor,'--workspace',first,'--','bash','-c','exit 23'],{env,timeout:5000});
+ assert.equal(retry.status,23,'lock was not released or exit code changed');
+ b.proc.kill('SIGTERM');assert.equal(await b.done,143);
+});
+test('Hermes products failure and retry preserve actual exit status, earlier stages and user memory',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-bootstrap.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('host cannot generate passing Android acceptance evidence',t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-acceptance-'));
+ t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const output=path.join(tmp,'evidence.json');
+ const r=spawnSync('python3',['android-native/app/src/cortex/assets/cortex-foundation/aksara-acceptance.py','--output',output],{encoding:'utf8',env:{...process.env,CORTEX_ROOT:''},timeout:5000});
+ assert.equal(r.status,2,r.stderr);
+ const evidence=JSON.parse(fs.readFileSync(output));
+ assert.equal(Object.keys(evidence.tests).length,46);
+ assert.deepEqual([...new Set(Object.values(evidence.tests).map(x=>x.status))],['BLOCKED']);
+ assert.deepEqual(evidence.workloads,{});
+});
+test('supervisor preserves executable failures and forwards the requested interrupt',async t=>{
+ const missing=spawnSync('python3',[supervisor,'/does-not-exist/cortex-fixture'],{timeout:5000});
+ assert.equal(missing.status,127);
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-signal-'));
+ t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const marker=path.join(tmp,'ready'), received=path.join(tmp,'received');
+ const code='import signal,sys,time,pathlib\ndef caught(sig,frame):\n pathlib.Path(sys.argv[2]).write_text(str(sig));sys.exit(0)\nsignal.signal(signal.SIGINT,caught)\npathlib.Path(sys.argv[1]).write_text("ready")\ntime.sleep(30)';
+ const child=spawn('python3',[supervisor,'python3','-c',code,marker,received],{stdio:'ignore'});
+ t.after(()=>{if(child.exitCode===null)child.kill('SIGTERM')});
+ const done=new Promise(resolve=>child.once('exit',resolve));
+ await until(()=>fs.existsSync(marker));child.kill('SIGINT');
+ assert.equal(await done,130);assert.equal(fs.readFileSync(received,'utf8'),'2');
+});
+test('CLI inference verification rejects banners and stale context receipts',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-agent-verification.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('managed binary update retains a verified rollback path without replacing independent changes',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-binary-transaction.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('coordinated workload evidence guards reject simulated success claims (fixtures)',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-agent-workloads.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('acceptance deadlines terminate supervised process trees and retain complete output',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-process-capture.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('Hermes bridge cancels only its admitted task and preserves truthful unknown outcomes (fixtures)',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-hermes-bridge.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});

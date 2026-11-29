@@ -20,6 +20,16 @@ case "${1:-}" in
     cortex_recover_receipts "$HOME/.local/state/aksara-agents"
     exit $?
     ;;
+  --updates)
+    exec python3 /usr/local/bin/aksara_binary_transaction.py status opencode
+    ;;
+  --acceptance)
+    shift
+    exec python3 /usr/local/bin/aksara-acceptance.py "$@"
+    ;;
+  --hermes)
+    exec python3 /usr/local/bin/aksara-hermes-diagnose.py
+    ;;
   --dependencies)
     cortex_dependency_report
     exit $?
@@ -35,7 +45,7 @@ case "${1:-}" in
     case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--dependencies|--recover|--repair-apt]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m

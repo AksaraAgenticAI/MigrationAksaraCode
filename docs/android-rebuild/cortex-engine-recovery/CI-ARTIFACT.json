@@ -1,0 +1,20 @@
+{
+  "id": 15303304023,
+  "node_id": "MDg6QXJ0aWZhY3QxNTMwMzMwNDAyMw==",
+  "name": "Aksara-Cortex-Foundation-QA",
+  "size_in_bytes": 237390944,
+  "url": "https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode/actions/artifacts/15303304023",
+  "archive_download_url": "https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode/actions/artifacts/15303304023/zip",
+  "expired": false,
+  "digest": "sha256:715f0a5f707b59cc07d356106a1a40d5a5b42e2876904d4a0b6eca7c6304d14f",
+  "created_at": "2026-11-29T09:10:29Z",
+  "updated_at": "2026-11-29T09:10:29Z",
+  "expires_at": "2027-02-27T09:06:40Z",
+  "workflow_run": {
+    "id": 46245768662,
+    "repository_id": 1475781195,
+    "head_repository_id": 1475781195,
+    "head_branch": "fix/cortex-engine-recovery",
+    "head_sha": "5abd86fba64414a571ca097fe2b20762f5287eb5"
+  }
+}

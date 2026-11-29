@@ -52,6 +52,13 @@ class CortexNativeAgentEngineTest {
         assertFalse(CortexNativeAgentEngine.verifiedReply("not AKSARA_OK"))
         assertTrue(CortexNativeAgentEngine.verifiedReply("AKSARA_OK\n"))
     }
+    @Test fun onlyACompletedAssistantStepProvesOpenCodeCompletion() {
+        assertTrue(CortexNativeAgentEngine.completedOpenCodeStep("stop"))
+        for(reason in listOf("tool-calls","length","content-filter","error","unknown","")) {
+            assertFalse(CortexNativeAgentEngine.completedOpenCodeStep(reason))
+        }
+        assertEquals("stop",CortexNativeAgentEngine.parse("opencode","""{"type":"step_finish","part":{"reason":"stop"}}""")?.label)
+    }
     @Test fun engineFailuresAreClassifiedWithoutReturningSecrets() {
         assertEquals("Provider Authentication Failed",CortexNativeAgentEngine.classifyFailure("HTTP 401 invalid api key secret-value"))
         assertEquals("Provider Quota / Rate Limit",CortexNativeAgentEngine.classifyFailure("HTTP 429"))
@@ -59,4 +66,14 @@ class CortexNativeAgentEngineTest {
         assertEquals("Network / TLS Failure",CortexNativeAgentEngine.classifyFailure("getaddrinfo ENOTFOUND"))
         assertEquals("",CortexNativeAgentEngine.classifyFailure("normal output"))
     }
+    @Test fun cancellationUsesOnlyMatchingJobAndExplicitTerminalEvidence() {
+        val job="a".repeat(32)
+        assertNull(CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"wrong","confirmed":true}""",job))
+        assertEquals("unknown",CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"$job","confirmed":"true"}""",job)?.label)
+        assertEquals("cancelled",CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"$job","confirmed":true,"session_id":"s"}""",job)?.label)
+        assertEquals("completed",CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"$job","terminal":true,"outcome":"completed"}""",job)?.label)
+        assertEquals("cancel",CortexNativeAgentEngine.parse("hermes","""{"type":"system","subtype":"cortex_cancel","confirmed":true}""")?.type)
+        assertEquals(-1,CortexNativeAgentEngine.parse("hermes","""{"type":"result","exit_code":"0"}""")?.code)
+    }
+
 }

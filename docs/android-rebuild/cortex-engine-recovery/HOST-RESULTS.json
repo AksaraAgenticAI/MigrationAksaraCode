@@ -1,0 +1,74 @@
+{
+  "environment": "x86_64 host; not Android acceptance",
+  "gradle": "8.13",
+  "jdk": "Temurin 17.0.21.1+2",
+  "code_snapshot": "5abd86fba64414a571ca097fe2b20762f5287eb5",
+  "CI_jvm_tests": {
+    "engine-voice": {
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 349,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "engine-chess": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "engine-runtime": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "host_workflow_tests": {
+    "tests": 87,
+    "passed": 87,
+    "failures": 0
+  },
+  "embedded_host_fixture_suites": {
+    "verification": 13,
+    "binary_transaction": 10,
+    "workload_evidence": 6,
+    "process_capture": 7,
+    "hermes_control": 8,
+    "note": "Executed within the 87 host checks; do not add these to device acceptance counts"
+  },
+  "pinned_hermes_upstream_tests": {
+    "tests": 48,
+    "passed": 48,
+    "failures": 0,
+    "revision": "8fc0374447313e276f6b9a2764bfc750190c966a",
+    "suites": [
+      "test_source_completion_stamp.py",
+      "test_stream_json.py",
+      "test_chat_query_file.py",
+      "test_cli_queue_gateway_fifo.py",
+      "test_canonical_wire_contract.py"
+    ]
+  },
+  "pinned_bridge_contract_probe": "PASS: actual pinned GatewayChatView constructor/submit/emitter/runtime_command; fake RPC, no provider or live gateway",
+  "device_acceptance": {
+    "PASS": 0,
+    "FAIL": 0,
+    "BLOCKED": 46,
+    "NOT TESTED": 0,
+    "reason": "No Android device connection available; owner explicitly confirmed"
+  },
+  "optional_existing_CI_external_readiness": {
+    "status": "FAIL (continue-on-error)",
+    "reason": "Deployed unrelated native gateway advertises adaptive-mesh-v1-v5, expected context-routing-v5.7; no backend deployment or unrelated changes authorized"
+  },
+  "skipped_JVM_tests": [
+    "my.aksara.engine.chess.UciEngineTest.realStockfishSearchCancelAndRestart"
+  ],
+  "avatar_tests": "NO-SOURCE"
+}
