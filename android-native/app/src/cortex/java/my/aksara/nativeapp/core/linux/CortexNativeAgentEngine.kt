@@ -261,7 +261,7 @@ internal object CortexNativeAgentEngine {
     suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential):Boolean=withContext(Dispatchers.IO){
         var p:Process?=null
         try{
-            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(File("/dev/null")).start()
             p=running
             running.outputStream.use{credential.writeHermesPayload(it)}
             val started=SystemClock.elapsedRealtime()
