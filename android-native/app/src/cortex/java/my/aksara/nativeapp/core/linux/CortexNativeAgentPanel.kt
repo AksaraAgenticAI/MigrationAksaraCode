@@ -85,6 +85,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var showLogs by remember(slot){mutableStateOf(false)}
     var showToolEvidence by remember(slot){mutableStateOf(false)}
     var showControls by remember(slot){mutableStateOf(false)}
+    var clearHistory by remember(slot){mutableStateOf(false)}
     val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
         else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Native Core & Maintenance","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
     val completed=stages.count{s.stages[it.first]=="completed"}
@@ -106,6 +107,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text(if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous",color=agentMuted,fontSize=11.sp)
             if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
         }
+        if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@Column}
         if(vm.status!="Ready"){
             Text("Initialize Ubuntu dalam Main Session dahulu.",color=agentMuted,fontSize=12.sp);return@Column
         }
@@ -250,6 +252,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 }
             }
             AgentButton("New Session"){controller.resumeSession(slot,"")}
+            if(clearHistory){
+                Text("Padam salinan sejarah dalam Aksara sahaja. Memori dan sejarah rasmi engine kekal.",color=agentMuted,fontSize=11.sp)
+                AgentButton("Confirm Clear Local History"){controller.clearHistory(slot);clearHistory=false}
+                AgentButton("Cancel"){clearHistory=false}
+            }else AgentButton("Clear Local History"){clearHistory=true}
             AgentButton("Refresh Health"){vm.refreshNative()}
         }
         Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Provider credential menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)

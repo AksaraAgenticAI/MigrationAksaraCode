@@ -123,7 +123,7 @@ internal object CortexNativeAgentEngine {
         val install=operation=="install"
         val jobId=UUID.randomUUID().toString().replace("-", "")
         val test=operation=="test"
-        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else localizedObjective(prompt)
+        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else if(install) "" else localizedObjective(prompt)
         val args=when(operation) {
             "install"->listOf("bash",script,"native-install",id)
             "test","run"->taskArgs(id,actualPrompt,mode,model,provider,if(test) "" else session,folder.absolutePath)

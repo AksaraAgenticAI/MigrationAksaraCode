@@ -73,11 +73,19 @@ test('native terminal keeps daily operations in shared conversation UI',()=>{
 
 test('both native agents default to execution and use Malaysian Malay guidance without changing the original UI objective',()=>{
  assert.match(controller,/val mode:String="build"/);
- assert.match(engine,/else localizedObjective\(prompt\)/);
+ assert.match(engine,/else if\(install\) "" else localizedObjective\(prompt\)/);
  assert.match(engine,/Bahasa Melayu Malaysia/);
  assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
  assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);
  assert.match(panel,/Markwon.builder/);
  assert.match(panel,/AgentMarkdown\(s.answer/);
  assert.match(panel,/Retry Task/);
+});
+
+
+test('display history is separately encrypted, bounded and never replayed',()=>{
+ const h=fs.readFileSync(root+'CortexAgentHistory.kt','utf8');
+ assert.match(h,/AES\/GCM\/NoPadding/);assert.match(h,/noBackupFilesDir/);assert.match(h,/takeLast\(12\)/);
+ assert.match(h,/updateAAD\(slot.name/);assert.match(controller,/persistHistory\(slot\)/);
+ assert.match(panel,/Clear Local History/);
 });
