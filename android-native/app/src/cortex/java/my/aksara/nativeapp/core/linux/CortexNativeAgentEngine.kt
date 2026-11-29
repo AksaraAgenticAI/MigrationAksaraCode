@@ -93,8 +93,11 @@ internal object CortexNativeAgentEngine {
         return if(j.optString("type")=="cortex_cancel"&&j.optString("job_id")==job)cancellationEvent(j) else null
     }
 
+    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal, bukan Bahasa Indonesia. Kekalkan kod, command, identifier dan nama fail. Jika pengguna meminta bahasa lain, ikut permintaan itu. Laksanakan objektif jika mod membenarkan; jangan berhenti pada rancangan jika kerja diminta.\n\nObjektif pengguna:\n"
+    internal fun localizedObjective(prompt:String):String { require(prompt.isNotBlank()&&prompt.length<=16000);return LANGUAGE_GUIDANCE+prompt }
+
     fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
-        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000)
+        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000+LANGUAGE_GUIDANCE.length)
         require(model.isEmpty()||Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model))
         require(provider.isEmpty()||Regex("[a-zA-Z0-9_-]{1,60}").matches(provider))
         require(session.isEmpty()||safeSession(session).isNotEmpty())
@@ -115,12 +118,12 @@ internal object CortexNativeAgentEngine {
         return args
     }
 
-    suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="plan",model:String="",provider:String="",session:String="",onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
+    suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="build",model:String="",provider:String="",session:String="",onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
         require(id in setOf("opencode","hermes"))
         val install=operation=="install"
         val jobId=UUID.randomUUID().toString().replace("-", "")
         val test=operation=="test"
-        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else prompt
+        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else localizedObjective(prompt)
         val args=when(operation) {
             "install"->listOf("bash",script,"native-install",id)
             "test","run"->taskArgs(id,actualPrompt,mode,model,provider,if(test) "" else session,folder.absolutePath)

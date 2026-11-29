@@ -69,3 +69,15 @@ test('native terminal keeps daily operations in shared conversation UI',()=>{
  assert.match(shell,/native-core-v1/);
  assert.match(shell,/--native-core/);
 });
+
+
+test('both native agents default to execution and use Malaysian Malay guidance without changing the original UI objective',()=>{
+ assert.match(controller,/val mode:String="build"/);
+ assert.match(engine,/else localizedObjective\(prompt\)/);
+ assert.match(engine,/Bahasa Melayu Malaysia/);
+ assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
+ assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);
+ assert.match(panel,/Markwon.builder/);
+ assert.match(panel,/AgentMarkdown\(s.answer/);
+ assert.match(panel,/Retry Task/);
+});

@@ -16,6 +16,11 @@ class CortexSessionCheckpointTest {
         assertNull(restored.pending)
         assertEquals("Idle",CortexSessionCheckpoint.decode(CortexSessionCheckpoint.encode(old,false))!!.status)
     }
+    @Test fun oldPlanDefaultsMigrateOnceButNewExplicitPlanSurvives() {
+        assertEquals("build",CortexSessionCheckpoint.decode("""{"mode":"plan","session":"ses_abc"}""")!!.mode)
+        val explicit=CortexNativeState(mode="plan")
+        assertEquals("plan",CortexSessionCheckpoint.decode(CortexSessionCheckpoint.encode(explicit,false))!!.mode)
+    }
     @Test fun changingExecutionContextInvalidatesOldVerification() {
         val state=CortexNativeState(workspace="project",mode="plan",model="provider/model",provider="provider",session="session",
             status="Verified",operation="test",answer="AKSARA_OK",exit=0)

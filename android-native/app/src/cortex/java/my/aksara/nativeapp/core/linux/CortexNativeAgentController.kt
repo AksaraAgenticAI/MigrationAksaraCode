@@ -8,7 +8,7 @@ import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
 internal data class CortexNativeRequest(val operation:String,val prompt:String="")
 internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String)
 internal data class CortexNativeState(
-    val workspace:String="default",val mode:String="plan",val model:String="",val provider:String="",val session:String="",
+    val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
@@ -31,7 +31,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
     init {
         for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
-            checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{states[slot]=it}
+            checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{restored->
+                states[slot]=restored
+                checkpoints.edit().putString(slot.name,CortexSessionCheckpoint.encode(restored,restored.status=="Interrupted")).apply()
+            }
         }
     }
     init {
@@ -105,7 +108,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                         }
                         s.copy(cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
                             activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
-                            toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(event.session.isNotEmpty())event.session else s.session,
+                            toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(req.operation=="run"&&event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
@@ -117,7 +120,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
                 throw e
             }
-            catch(_:Exception){update(slot){it.copy(status="Failed",activity=(it.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100))}}
+            catch(_:Exception){update(slot){it.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(it.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100))}}
             finally{jobs.remove(slot);changed();finished()}
         }
         jobs[slot]=job
@@ -132,7 +135,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
                 val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind)
                 update(slot){it.copy(results=list)}
-            }catch(e:CancellationException){update(slot){it.copy(results=listOf("Cancelled"))};throw e}
+            }catch(e:CancellationException){update(slot){it.copy(results=listOf("Cancelled"),status=old.status)};throw e}
             catch(_:Exception){update(slot){it.copy(results=listOf("Inspector unavailable. Check runtime or use Raw Terminal."))}}
             finally{jobs.remove(slot);changed()}
         }

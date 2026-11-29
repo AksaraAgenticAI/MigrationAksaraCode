@@ -13,6 +13,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import io.noties.markwon.Markwon
+import io.noties.markwon.ext.tables.TablePlugin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +36,16 @@ private val agentMuted=Color(0xFFB5A9A0)
 private val agentGreen=Color(0xFF77D3A0)
 private val agentRed=Color(0xFFE07A88)
 private val agentEdge=Color(0x669B7761)
+
+@Composable
+private fun AgentMarkdown(value:String) {
+    val context=LocalContext.current
+    val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
+    AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply {
+        setTextColor(android.graphics.Color.rgb(232,229,223));textSize=13f
+        includeFontPadding=false;setPadding(0,0,0,0);setTextIsSelectable(true)
+    }},update={view->if(view.tag!=value){renderer.setMarkdown(view,value);view.tag=value}})
+}
 
 @Composable
 private fun AgentButton(label:String,enabled:Boolean=true,action:()->Unit) {
@@ -142,7 +155,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text("❯ User",color=agentGold,fontSize=11.sp)
             SelectionContainer{Text(turn.prompt,color=agentText,fontSize=13.sp)}
             Text(slot.label+" · "+turn.status,color=if(turn.status=="Completed")agentGreen else agentMuted,fontSize=11.sp)
-            SelectionContainer{Text(turn.answer,color=agentText,fontSize=13.sp)}
+            AgentMarkdown(turn.answer)
             HorizontalDivider(color=agentEdge)
         }
         if(s.prompt.isNotEmpty()&&s.operation=="run") {
@@ -151,7 +164,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.answer.isNotEmpty()&&s.operation in setOf("run","test")) {
             Text(if(s.operation=="test")"Verification Response" else slot.label,color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
-            SelectionContainer{Text(s.answer.take(100000),color=agentText,fontSize=13.sp)}
+            AgentMarkdown(s.answer.take(100000))
         }
         if(usable&&!busy&&s.prompt.isEmpty()&&previous.isEmpty()&&!showSettings)Text("Hantar objektif menggunakan command bar. Respons dan hasil tool datang daripada engine sebenar.",color=agentMuted,fontSize=12.sp)
         if(s.logs.isNotEmpty()){
@@ -173,6 +186,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
         if(busy)return@Column
+        if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream")) {
+            Text("Retry boleh mengulang tindakan atau perubahan fail. Semak workspace dahulu.",color=agentMuted,fontSize=10.sp)
+            AgentButton("Retry Task"){vm.requestNative(slot,"run",s.prompt)}
+        }
         if(!usable){
             if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@Column}
             AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair Agent" else "Install Agent"){vm.requestNative(slot,"install")}
@@ -229,7 +246,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 if(showHistory)s.turns.asReversed().forEach{turn->
                     Text("${turn.workspace} · ${turn.status}",color=agentGold,fontSize=11.sp)
                     Text(turn.prompt.take(500),color=agentMuted,fontSize=11.sp)
-                    Text(turn.answer.take(2000),color=agentText,fontSize=12.sp)
+                    AgentMarkdown(turn.answer.take(2000))
                 }
             }
             AgentButton("New Session"){controller.resumeSession(slot,"")}
