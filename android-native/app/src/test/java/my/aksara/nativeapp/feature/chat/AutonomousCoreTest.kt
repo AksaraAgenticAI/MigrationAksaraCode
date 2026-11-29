@@ -21,6 +21,10 @@ class AutonomousCoreTest{
         assertNull(NativeRuntimePlanner.autonomousObservation("/agent buat PDF tentang RAM"))
         assertNull(NativeRuntimePlanner.autonomousObservation("/agent status"))
         assertNull(NativeRuntimePlanner.autonomousObservation("/agent run project: bina aplikasi"))
+        assertEquals(NativeToolRouter.Tool.MONITOR,NativeRuntimePlanner.autonomousObservation("/agent status peranti")?.requests?.singleOrNull()?.tool)
+        assertEquals(NativeToolRouter.Tool.WEATHER,NativeRuntimePlanner.autonomousObservation("/agent semak cuaca hari ini")?.requests?.singleOrNull()?.tool)
+        assertEquals(NativeToolRouter.Tool.RESEARCH,NativeRuntimePlanner.autonomousObservation("/agent deep research tentang relativiti")?.requests?.singleOrNull()?.tool)
+        assertEquals(NativeToolRouter.Tool.EXPLORER,NativeRuntimePlanner.autonomousObservation("/agent senarai fail python")?.requests?.singleOrNull()?.tool)
     }
     @Test fun characterVideoUsesExistingMediaExecutionRoute(){
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video wanita bergaun ayu 10 saat").agent)
