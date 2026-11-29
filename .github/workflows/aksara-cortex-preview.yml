@@ -5,6 +5,7 @@ on:
     branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70]
     paths:
       - 'android-native/**'
+      - 'tests/**'
       - '.github/workflows/aksara-cortex-preview.yml'
   workflow_dispatch:
 permissions:
