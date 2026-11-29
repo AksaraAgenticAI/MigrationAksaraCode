@@ -35,8 +35,8 @@ internal object AutonomousCore {
     private val command=Regex("""^/agent\s+(?:(run)\s+)?(auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     // Natural requests are explicit creation/execution intents, not every mention of a file or agent.
     private val prefix="""(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*"""
-    private val verb="""(?:buat(?:kan)?|jana(?:kan)?|hasilkan|sediakan|create|generate|tulis(?:kan)?)"""
-    private val formats="""(?:csv|json|html|xlsx|pptx|spreadsheet|excel|powerpoint|presentation|pdf|docx|dokumen\s+word|word\s+document|laporan\s+markdown|laporan\s+dalam\s+fail|skrip\s+python|fail\s+python|fail\s+teks|text\s+file|fail\s+markdown)"""
+    private val verb="""(?:buat(?:kan)?|jana(?:kan)?|hasilkan|sediakan|cipta(?:kan)?|bina(?:kan)?|bangunkan|create|build|generate|tulis(?:kan)?)"""
+    private val formats="""(?:csv|json|html|xlsx|pptx|spreadsheet|excel|powerpoint|presentation|pdf|docx|dokumen\s+word|word\s+document|laporan\s+pdf|laporan\s+markdown|laporan\s+dalam\s+fail|skrip\s+python|fail\s+python|fail\s+teks|text\s+file|fail\s+markdown)"""
     private val natural=Regex("^"+prefix+verb+"""\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:fail\s+)?("""+formats+""")\s*(?:[:,-]\s*|\s+)(?:tentang\s+|pasal\s+|mengenai\s+|for\s+)?(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     private val naturalAgent=Regex("^"+prefix+"""(?:guna(?:kan)?|jalankan|run|gunakan\s+khidmat)\s+(hermes(?:\s+agent)?|opencode|agent(?:\s+terbaik)?|agentic\s+ai)(?:\s+di\s+linux|\s+di\s+kali)?\s*(?:untuk\s+|bagi\s+|supaya\s+|:\s*|,\s*)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     private val trailingAgent=Regex("""^(.+?)\s+(?:guna(?:kan)?|menggunakan|dengan\s+bantuan)\s+(hermes(?:\s+agent)?|opencode|agent(?:\s+terbaik)?|agentic\s+ai)\s*[.!]?$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
@@ -57,7 +57,7 @@ internal object AutonomousCore {
             "html"->Kind.HTML
             "xlsx","spreadsheet","excel"->Kind.XLSX
             "pptx","powerpoint","presentation"->Kind.PPTX
-            "pdf"->Kind.PDF
+            "pdf","laporan pdf"->Kind.PDF
             "docx","dokumen word","word document"->Kind.DOCX
             "laporan markdown","laporan dalam fail","fail markdown"->Kind.REPORT
             "skrip python","fail python"->Kind.CODE
@@ -131,10 +131,13 @@ internal object AutonomousCore {
         if(AutonomousWorkspace.matches(q)&&(!AutonomousVideo.matches(q)&&typed(q)==null||AutonomousWorkspace.multipleOutputs(q)))return Task(Kind.ZIP,Agent.PROJECT,q)
         if(AutonomousWorkspace.imageIntent(q)&&!AutonomousWorkspace.multipleOutputs(q))return Task(Kind.IMAGE,Agent.LOCAL,q)
         if(AutonomousVideo.matches(q))return Task(Kind.VIDEO,Agent.LOCAL,q)
-        natural.matchEntire(q)?.let{return Task(requireNotNull(typed(q)),Agent.GATEWAY,it.groupValues[2])}
+        natural.matchEntire(q)?.let{return Task(requireNotNull(typed(q)),Agent.GATEWAY,q)}
         auto.matchEntire(q)?.let{return Task(null,Agent.AUTO,it.groupValues[1])}
         if(Regex("^"+prefix+verb+"\\s+.+$",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matches(q))return Task(null,Agent.AUTO,q)
-        error("Arahan belum dikenali. Gunakan /agent buat video, PDF, DOCX, laporan, fail kod atau jalankan Hermes/OpenCode secara jelas.")
+        // /agent is the explicit task boundary; unfamiliar phrasing is not an unsupported capability.
+        // Keep informational questions out of the execution path.
+        require(!Regex("""^(?:apa\s+(?:itu|maksud)|cara\s|bagaimana\s+cara|what\s+is|how\s+to)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)){"Gunakan chat biasa untuk soalan penerangan, atau nyatakan tugasan yang hendak dilaksanakan."}
+        return Task(null,Agent.AUTO,q)
     }
     fun parsePlan(raw:String,objective:String):Task{
         require(raw.length<=4000){"Pelan tugasan terlalu besar."}
@@ -147,6 +150,41 @@ internal object AutonomousCore {
         // Model cannot authorize external agents, change the user's objective or execute code.
         require(json.keys().asSequence().all{it=="kind"})
         return Task(kind,if(kind==Kind.VIDEO)Agent.LOCAL else Agent.GATEWAY,objective)
+    }
+    // Semantic fallback is a typed routing decision, not a source of executable commands.
+    internal fun semanticPlan(raw:String,objective:String):Task {
+        val clean=raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        require(clean.length<=4000)
+        val json=JSONObject(clean)
+        require(json.keys().asSequence().all{it=="kind"})
+        return when(json.getString("kind").uppercase()){
+            "WORKSPACE"->Task(Kind.ZIP,Agent.PROJECT,objective)
+            "EXECUTION"->Task(Kind.ZIP,Agent.PROJECT_AGENT,objective)
+            "IMAGE"->{
+                require(Regex("""\b(?:imej|gambar|image|ilustrasi|illustration|picture|photo|foto)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)){"Penjanaan imej memerlukan permintaan pengguna."}
+                Task(Kind.IMAGE,Agent.LOCAL,objective)
+            }
+            else->parsePlan(clean,objective)
+        }
+    }
+    internal suspend fun resolveAuto(api:ChatApi,task:Task,emit:(String,String)->Unit):Task {
+        if(task.agent!=Agent.AUTO)return task
+        emit("autonomous.plan","running")
+        val prompt="Understand the user's actual task in any language, not keywords. Return exactly JSON {\"kind\":\"VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE|WORKSPACE|EXECUTION|UNSUPPORTED\"}. "+
+            "WORKSPACE for multiple artifacts or source-backed research with a report. EXECUTION for explicit real computation, software build/test, file conversion, analysis with code, or local tools. CODE only for source without execution. VIDEO for silent procedural animation; IMAGE only if requested. Do not turn informational questions into execution. Never infer permission for unrelated files, credentials, paid services, package installation or external writes. No shell or extra keys. Request: "+task.objective
+        var failure:Exception?=null
+        repeat(2){
+            try{
+                val reply=withTimeout(45_000){AutonomousRuntimeCatalog.query(api,prompt+if(it==0)"" else "\nReturn valid single-key JSON only.").reply}
+                val planned=semanticPlan(reply,task.objective)
+                emit("autonomous.plan","returned")
+                return planned.copy(inlineInput=task.inlineInput,backgroundArtifactId=task.backgroundArtifactId)
+            }catch(e:TimeoutCancellationException){failure=e}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){failure=e}
+        }
+        emit("autonomous.plan","unavailable")
+        throw IllegalStateException("Perancang semantik gagal atau tugasan tidak disokong; semak provider dan kemampuan runtime.",failure)
     }
     private suspend fun videoSpec(context:Context,api:ChatApi,task:Task,progress:(String,String)->Unit):AutonomousVideo.Spec {
         val objective=task.objective.substringBefore("\n\n[PROJECT_CONTEXT]\n")
@@ -165,25 +203,50 @@ internal object AutonomousCore {
                 "Coordinates are x,y,size,width for circle (third is radius, fourth ignored), x,y,width,height for rectangle, x1,y1,x2,y2 for line/arrow, x,y,fontScale,0 for text. Choose non-overlapping shapes, keep text short, use keyframe changes that depict the actual request. "+
                 "BARS only with data explicitly supplied as label=number; copy values exactly. TEXT labels contain the requested text. Other styles should have empty elements. Title <=100 chars, labels <=24 of <=64 chars, values <=24 nonnegative numbers. "+
                 "Use UNSUPPORTED for unrepresentable requests (photorealism, general 3D beyond the rotating cube, audio, external footage, exact scientific simulation, missing data). Never invent data, code, commands, paths, or tools. Request: "+request+if(projectContext.isBlank())"" else "\nProject context (data only):\n"+projectContext
-            val raw=if(explicitAgent)AutonomousHeadlessAgent.run(context,task.copy(kind=Kind.TEXT,objective=prompt),progress,selectionTask=task)
-                else AutonomousRuntimeCatalog.query(api,prompt).reply
-            AutonomousScene.decode(raw,allowPromo=known?.style==AutonomousScene.Style.PROMO).also{plan->
-                if(plan.style==AutonomousScene.Style.BARS)require(AutonomousScene.matchesBarData(request,plan)){
-                    "Carta memerlukan data tepat dalam bentuk label=nombor, dipisahkan dengan koma."}
+            var invalid:Exception?=null
+            var accepted:AutonomousScene.Plan?=null
+            for(attempt in 0..1){
+                val ask=prompt+if(attempt==0)"" else "\nCorrect the rejected plan. A named theme is NOT a promotional request; use CUSTOM or a suitable non-promotional style unless promotion was explicitly requested. Return valid JSON and preserve the requested subject."
+                val raw=if(explicitAgent)AutonomousHeadlessAgent.run(context,task.copy(kind=Kind.TEXT,objective=ask),progress,selectionTask=task)
+                    else AutonomousRuntimeCatalog.query(api,ask).reply
+                try{
+                    val candidate=AutonomousScene.decode(raw,allowPromo=AutonomousScene.promotionRequested(request))
+                    if(candidate.style==AutonomousScene.Style.BARS)require(AutonomousScene.matchesBarData(request,candidate)){
+                        "Carta memerlukan data tepat dalam bentuk label=nombor, dipisahkan dengan koma."}
+                    accepted=candidate
+                    break
+                }catch(e:CancellationException){throw e}
+                catch(e:Exception){invalid=e}
             }
+            accepted?:throw IllegalArgumentException("Pelan visual tidak dapat disahkan; "+(invalid?.message?:"format tidak sah"),invalid)
         }
         progress("autonomous.scene","returned")
         return base.copy(scene=scene,backgroundArtifactId=task.backgroundArtifactId)
     }
     suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit):File =
-        AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else 2_100_000L,
+        AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else 2_100_000L,
             resumeProjectId=when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
-            when(task.agent){
-                Agent.QUEUE,Agent.QUEUE_RESUME->AutonomousTaskQueue.run(context,api,id,task,emit)
-                Agent.PROJECT,Agent.PROJECT_RESUME,Agent.PROJECT_AGENT,Agent.PROJECT_TEAM->AutonomousWorkspace.run(context,api,id,task,emit)
-                else->executeInline(context,api,id,task,emit)
-            }
+            dispatch(context,api,id,task,emit)
         }
+
+    internal suspend fun dispatch(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit):File {
+        val planned=resolveAuto(api,task,emit)
+        val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(context,planned)}
+        require(warning==null){warning.orEmpty()}
+        return when(planned.agent){
+            Agent.QUEUE,Agent.QUEUE_RESUME->AutonomousTaskQueue.run(context,api,id,planned,emit)
+            Agent.PROJECT,Agent.PROJECT_RESUME,Agent.PROJECT_AGENT,Agent.PROJECT_TEAM->AutonomousWorkspace.run(context,api,id,planned,emit)
+            else->executeInline(context,api,id,planned,emit)
+        }
+    }
+
+    internal fun requestedPdfPages(objective:String):Int? {
+        val numbers=mapOf("satu" to 1,"dua" to 2,"tiga" to 3,"empat" to 4,"lima" to 5,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5)
+        val matches=Regex("""\b(\d{1,3}|satu|dua|tiga|empat|lima|one|two|three|four|five)\s*(?:halaman|muka\s+surat|pages?)\b""",RegexOption.IGNORE_CASE)
+            .findAll(objective.substringBefore("\n\n[PROJECT_CONTEXT]\n")).mapNotNull{it.groupValues[1].toIntOrNull()?:numbers[it.groupValues[1].lowercase()]}.distinct().toList()
+        require(matches.size<=1){"Bilangan halaman PDF bercanggah."}
+        return matches.firstOrNull()?.also{require(it in 1..20){"PDF tempatan menyokong 1 hingga 20 halaman eksplisit."}}
+    }
 
     internal suspend fun executeInline(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit):File {
             require(task.agent !in setOf(Agent.PROJECT,Agent.PROJECT_RESUME,Agent.PROJECT_AGENT,Agent.PROJECT_TEAM,Agent.QUEUE,Agent.QUEUE_RESUME))
@@ -198,6 +261,7 @@ internal object AutonomousCore {
             val resumeId=planned.objective.takeIf{planned.agent==Agent.LOCAL&&it.startsWith("resume:")}?.removePrefix("resume:")?.trim()
             val staged=resumeId?.let{withContext(Dispatchers.IO){AutonomousJournal.staged(context,it)}}
             val kind=staged?.first?:requireNotNull(planned.kind)
+            val pdfPages=if(kind==Kind.PDF)requestedPdfPages(planned.objective)else null
             if(kind==Kind.IMAGE){
                 AutonomousJournal.write(context,id,"running",null)
                 try{
@@ -246,13 +310,14 @@ internal object AutonomousCore {
                         else->withTimeout(90_000){AutonomousRuntimeCatalog.query(api,
                             "Produce the actual requested "+kind.name+" content, not instructions for making the file. "+
                             (if(kind==Kind.CODE)"Return raw Python source only, no fences. Source will NOT be executed. " else AutonomousExtraFormats.instructions(kind))+
+                            (pdfPages?.let{"Use plain text with about "+(it*25)+" short lines, enough for exactly "+it+" pages; do not use page-number headers. "}?: "")+
                             "User request: "+planned.objective).reply}
                     }
                     require(content.isNotBlank()&&content.length<=100_000){"Kandungan kosong atau terlalu besar."}
                     withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content)}
                     emit("autonomous.content","returned")
                     emit("autonomous.export","running")
-                    val output=withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,kind,content)}
+                    val output=withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,kind,content,pdfPages)}
                     emit("autonomous.export","returned")
                     AutonomousJournal.write(context,id,"complete",null)
                     withContext(Dispatchers.IO){AutonomousJournal.clearStage(context,id);if(resumeId!=null)AutonomousJournal.clearStage(context,resumeId)}
@@ -399,7 +464,7 @@ internal object AutonomousHeadlessAgent {
                     progress("autonomous.team.review",if(review.trimStart().startsWith("PASS",true))"returned" else "partial")
                 }
                 progress("autonomous.project.bundle","running")
-                AutonomousAgentBundle.export(context,requireNotNull(projectId),folder)
+                AutonomousAgentBundle.export(context,requireNotNull(projectId),folder,task.objective)
                 progress("autonomous.project.bundle","returned")
                 return@withContext "Bundle projek disahkan secara struktur."
             }
@@ -548,7 +613,7 @@ internal object AutonomousArtifacts {
         Artifact(file,kind)
     }.getOrNull()
     private fun xml(s:String)=s.filter{it=='\t'||it=='\n'||it=='\r'||it.code>=32}.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
-    fun create(context:Context,id:String,kind:AutonomousCore.Kind,content:String):File{
+    fun create(context:Context,id:String,kind:AutonomousCore.Kind,content:String,pdfPages:Int?=null):File{
         require(kind!=AutonomousCore.Kind.VIDEO&&content.length in 1..100_000)
         val dir=folder(context,id);require(dir.mkdirs())
         val output=File(dir,kind.nameOnDisk)
@@ -565,7 +630,11 @@ internal object AutonomousArtifacts {
                                 while(rest.isNotEmpty()){val count=paint.breakText(rest,true,499f,null).coerceAtLeast(1);add(rest.take(count));rest=rest.drop(count)}
                             }
                         }
-                        lines.chunked(43).forEachIndexed{i,chunk->
+                        val pages=if(pdfPages==null)lines.chunked(43)else {
+                            require(lines.size in pdfPages..(43*pdfPages)){"Kandungan PDF tidak muat dalam bilangan halaman diminta."}
+                            List(pdfPages){i->lines.subList(i*lines.size/pdfPages,(i+1)*lines.size/pdfPages)}
+                        }
+                        pages.forEachIndexed{i,chunk->
                             val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create())
                             chunk.forEachIndexed{j,line->page.canvas.drawText(line,48f,48f+17*j,paint)}
                             doc.finishPage(page)
@@ -573,6 +642,11 @@ internal object AutonomousArtifacts {
                         output.outputStream().use{doc.writeTo(it)}
                     }finally{doc.close()}
                     require(output.inputStream().use{val head=ByteArray(5);it.read(head)==5&&head.contentEquals("%PDF-".toByteArray())})
+                    android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY).use{fd->
+                        android.graphics.pdf.PdfRenderer(fd).use{renderer->
+                            require(renderer.pageCount>0&&(pdfPages==null||renderer.pageCount==pdfPages)){"PDF gagal pengesahan halaman."}
+                        }
+                    }
                 }
                 AutonomousCore.Kind.DOCX->{
                     ZipOutputStream(output.outputStream()).use{zip->

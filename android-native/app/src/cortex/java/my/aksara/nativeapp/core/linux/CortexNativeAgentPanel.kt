@@ -220,10 +220,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(!usable){
             if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@content}
-            AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair Agent" else "Install Agent"){vm.requestNative(slot,"install")}
+            Text("Install includes missing Ubuntu tools, runtime checks and recovery of verified stages. Existing profiles are retained.",color=agentMuted,fontSize=11.sp)
+            AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair & Verify Agent" else "Install & Verify Agent"){vm.installNative(slot)}
             AgentButton("Refresh Health"){vm.refreshNative()}
             Text("Pemasangan native memerlukan pengesahan; semak View Logs jika gagal.",color=agentMuted,fontSize=11.sp)
             return@content
+        }
+        if(health=="Setup Required"&&!showSettings&&!controller.hasNativeProvider(slot)){
+            Text("Provider diperlukan sekali sahaja. Pilih provider atau login melalui wizard.",color=agentMuted,fontSize=12.sp)
+            AgentButton("Configure Provider"){showSettings=true;providerSetup=true}
+            AgentButton("Official Provider Wizard"){vm.showRaw(slot,"provider")}
+            if(slot==CortexSlot.HERMES)AgentButton("Setup Antigravity OAuth · Experimental"){vm.showRaw(slot,"antigravity")}
         }
         if(!showSettings)return@content
         HorizontalDivider(color=agentEdge)
@@ -279,6 +286,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Clear Session Credential"){controller.clearSessionCredential(slot)}
             }
             AgentButton("Official Provider Wizard (CLI fallback)"){vm.showRaw(slot,"provider")}
+            if(slot==CortexSlot.HERMES)AgentButton("Setup Antigravity OAuth · Experimental"){vm.showRaw(slot,"antigravity")}
             AgentButton("Provider Status"){controller.inspect(slot,"provider")}
             AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}

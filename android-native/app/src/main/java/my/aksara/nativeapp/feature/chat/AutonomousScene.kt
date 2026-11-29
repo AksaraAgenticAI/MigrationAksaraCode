@@ -53,6 +53,12 @@ internal object AutonomousScene {
             a.first.equals(b.first,true)&&a.second==b.second
         }
     }
+    internal fun promotionRequested(text:String):Boolean {
+        val q=text.lowercase()
+        return Regex("""\b(?:promosi|promo|iklan|advertisement|promotional)\b""").containsMatchIn(q)&&
+            Regex("""\baksara\s+a\.?i\.?\b""").containsMatchIn(q)&&
+            !Regex("""\b(?:bukan|tanpa|jangan|not|no|without)\s+(?:video\s+)?(?:promosi|promo|iklan|advertisement|promotional)\b""").containsMatchIn(q)
+    }
     fun known(text:String):Plan? {
         val q=text.lowercase()
         fun has(pattern:String)=Regex(pattern).containsMatchIn(q)
@@ -71,12 +77,13 @@ internal object AutonomousScene {
             has("""\b(gelombang sinus|sine wave|gelombang fizik|wave animation)\b""")->Style.WAVE
             has("""\b(particle animation|animasi partikel|animasi zarah)\b""")->Style.PARTICLES
             has("""\b(network animation|animasi rangkaian|network topology)\b""")->Style.NETWORK
-            has("""\b(?:video\s+(?:(?:promosi|promo)\s+)?(?:tentang\s+|pasal\s+|mengenai\s+|untuk\s+)?aksara\s+a\.?i\.?|promosi\s+aksara\s+a\.?i\.?)\b""")->Style.PROMO
+            promotionRequested(text)->Style.PROMO
+            has("""\b(?:abstrak|abstract)\b""")->Style.PARTICLES
             else->return null
         }
         return Plan(style,when(style){
             Style.NEURON->"Neural signals";Style.SOLAR->"Sistem suria";Style.WAVE->"Gelombang sinus"
-            Style.PARTICLES->"Particle motion";Style.NETWORK->"Network motion";Style.PROJECTILE->"Gerakan projektil";Style.PENDULUM->"Bandul";Style.GEOMETRY3D->"Kubus 3D";else->"Aksara A.I."
+            Style.PARTICLES->if(has("""\baksara\s+a\.?i\.?\b"""))"Aksara A.I. · Abstract motion" else "Particle motion";Style.NETWORK->"Network motion";Style.PROJECTILE->"Gerakan projektil";Style.PENDULUM->"Bandul";Style.GEOMETRY3D->"Kubus 3D";else->"Aksara A.I."
         })
     }
     fun decode(raw:String,allowPromo:Boolean=false):Plan {

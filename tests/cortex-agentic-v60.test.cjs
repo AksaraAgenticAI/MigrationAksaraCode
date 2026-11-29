@@ -164,3 +164,14 @@ test('project Python uses isolated workspace environment and gateway recovery is
  assert.match(shell,/hermes gateway ensure --timeout 60/);
  assert.match(engine,/Markdown sah/);
 });
+
+
+test('integrated install and OAuth use explicit owner actions and preserve runtime policy',()=>{
+ assert.match(screen,/fun installNative\(slot:CortexSlot\)/);
+ assert.match(panel,/Install & Verify Agent/);
+ assert.match(shell,/ffprobe:ffmpeg sqlite3:sqlite3/);
+ assert.match(shell,/setup_antigravity\(\)/);
+ assert.match(panel,/Setup Antigravity OAuth/);
+ assert.match(screen,/previous\.workspace,previous\.mode,model,"antigravity-oauth",""/);
+ assert.match(shell,/execution-policy-locked/);
+});

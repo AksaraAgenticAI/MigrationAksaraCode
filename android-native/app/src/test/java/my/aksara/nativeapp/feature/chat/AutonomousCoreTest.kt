@@ -80,6 +80,32 @@ class AutonomousCoreTest{
         assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"UNSUPPORTED"}""","unknown")}.isFailure)
         assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"VIDEO","command":"run"}""","unknown")}.isFailure)
     }
+    @Test fun deviceAcceptanceNaturalLanguage(){
+        val video="/agent Cipta video animasi abstrak bertemakan Aksara AI selama 10 saat menggunakan FFmpeg, 720p, 24fps, 16:9. Simpan dalam Download."
+        assertEquals(AutonomousCore.Kind.VIDEO,AutonomousCore.parse(video).kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(video).agent)
+        val data="/agent Cipta dataset CSV jualan rekaan selama 12 bulan, analisis menggunakan Python dan hasilkan graf PNG."
+        assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse(data).agent)
+        val research="/agent Buka https://www.python.org, baca kandungan halaman dan hasilkan laporan Markdown berserta sumber."
+        assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.parse(research).agent)
+        val pdf="/agent Cipta laporan PDF dua halaman tentang seni bina sistem Linux dan simpan dalam Download."
+        assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parse(pdf).kind)
+        assertTrue(AutonomousCore.parse(pdf).objective.contains("dua halaman"))
+        assertEquals(2,AutonomousCore.requestedPdfPages(AutonomousCore.parse(pdf).objective))
+        assertTrue(AutonomousDownload.requested(pdf))
+        assertFalse(AutonomousDownload.requested("/agent terangkan Download dalam laporan"))
+        assertFalse(AutonomousDownload.requested("/agent jangan simpan dalam Download"))
+        assertFalse(AutonomousWorkspace.multipleOutputs("Cipta laporan PDF dua halaman dan simpan dalam Download"))
+        assertTrue(AutonomousWorkspace.multipleOutputs("Buat PDF dan PPTX"))
+        assertTrue(AutonomousWorkspace.directWebReport(research.removePrefix("/agent ")))
+        assertEquals(setOf("csv","png"),AutonomousAgentBundle.requiredFormats(data))
+        assertEquals(AutonomousCore.Agent.AUTO,AutonomousCore.parse("/agent Susun maklumat inventori dalam jadual").agent)
+        assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.semanticPlan("""{"kind":"WORKSPACE"}""","research").agent)
+        assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.semanticPlan("""{"kind":"EXECUTION"}""","compute").agent)
+        assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"EXECUTION","command":"rm"}""","x")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"IMAGE"}""","buat laporan")}.isFailure)
+        assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat PDF tentang analisis data").agent)
+    }
     @Test fun developerExecutionRequiresExplicitRun(){
         val python=AutonomousCore.parse("/agent run python: print(2+2)")
         assertEquals(AutonomousCore.Agent.PYTHON,python.agent)
