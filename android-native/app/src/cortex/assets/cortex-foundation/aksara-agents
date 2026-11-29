@@ -15,6 +15,74 @@ consent(){
   IFS= read -r reply || return 1
   [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]]
 }
+# Install only missing bootstrap dependencies after explicit consent, under the
+# existing installer lock. Never allow APT to remove existing packages.
+ensure_agent_prerequisites() {
+  local agent="$1" cmd pkg
+  local -a missing=() packages=() specs=(curl:curl tar:tar sha256sum:coreutils timeout:coreutils flock:util-linux awk:mawk)
+  if [ "$agent" = hermes ]; then
+    specs+=(git:git python3:python3)
+  fi
+  for spec in "${specs[@]}"; do
+    cmd="${spec%%:*}"; pkg="${spec#*:}"
+    if ! command -v "$cmd" >/dev/null; then
+      missing+=("$cmd")
+      case " ${packages[*]} " in *" $pkg "*) ;; *) packages+=("$pkg");; esac
+    fi
+  done
+  if [ "${#missing[@]}" -eq 0 ]; then return 0; fi
+  step "Missing bootstrap commands: ${missing[*]}"
+  consent "Install missing Ubuntu packages (${packages[*]})?" || return 1
+  sudo apt-get update || return 1
+  sudo apt-get install --no-remove -y "${packages[@]}" || return 1
+  for cmd in "${missing[@]}"; do
+    command -v "$cmd" >/dev/null || { step "Dependency still unavailable: $cmd"; return 1; }
+  done
+}
+
+# Match the exact pinned Hermes tool store, not arbitrary uv on PATH.
+# Cortex tar can fail opening archive members for filesystem extraction.
+# Stream only the two known executable members to shell-opened files.
+prepare_pinned_uv() (
+  set -e
+  local version=0.13.5 digest=4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403
+  local url="https://github.com/astral-sh/uv/releases/download/$version/uv-aarch64-unknown-linux-gnu.tar.gz"
+  local store="${HERMES_RUNTIME_DIR:-$HERMES_HOME/tools}"
+  local entry="$store/uv-$version-linux-arm64"
+  local archive="$state/cache/uv-$version-linux-arm64.tar.gz" tmp member listing name
+  if [ -x "$entry/uv" ] && [ -x "$entry/uvx" ] && timeout 45 "$entry/uv" --version && timeout 45 "$entry/uvx" --version; then
+    step "Pinned UV already executable"; exit 0
+  fi
+  mkdir -p "$state/cache" "$store"
+  if ! printf '%s  %s\n' "$digest" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+    step "Downloading pinned UV $version (Cortex streaming extraction)"
+    curl -fL --retry 4 --connect-timeout 20 --max-time 600 "$url" -o "$archive.part"
+    printf '%s  %s\n' "$digest" "$archive.part" | sha256sum -c -
+    mv -f "$archive.part" "$archive"
+  fi
+  printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+  tmp=$(mktemp -d "$store/.aksara-uv.XXXXXX")
+  trap 'rm -rf -- "$tmp"' EXIT
+  listing=$(tar -tzf "$archive")
+  for name in uv uvx; do
+    member=$(printf '%s\n' "$listing" | awk -v n="$name" '$0 == "uv-aarch64-unknown-linux-gnu/" n || $0 == "./uv-aarch64-unknown-linux-gnu/" n {print}')
+    if [ -z "$member" ] || [ "$(printf '%s\n' "$member" | wc -l)" -ne 1 ]; then
+      step "Unexpected UV archive member: $name"; exit 1
+    fi
+    tar -xOzf "$archive" "$member" > "$tmp/$name"
+    test -s "$tmp/$name"
+    chmod 755 "$tmp/$name"
+  done
+  mkdir -p "$entry"
+  mv -f "$tmp/uv" "$entry/uv"
+  mv -f "$tmp/uvx" "$entry/uvx"
+  if ! timeout 45 "$entry/uv" --version || ! timeout 45 "$entry/uvx" --version; then
+    step "UV extracted but binary execution failed on Cortex; inspect runtime compatibility."
+    exit 1
+  fi
+  step "Pinned UV ready (SHA256 and execution verified)"
+)
+
 install_opencode() (
   command -v opencode >/dev/null && exit 0
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -51,7 +119,7 @@ install_hermes() (
   trap 'exit 129' HUP
   phase "Checking ARM64 prerequisites"
   test "$(uname -m)" = aarch64
-  for cmd in git curl python3 timeout flock; do command -v "$cmd" >/dev/null; done
+  for cmd in git curl python3 timeout flock; do command -v "$cmd" >/dev/null || { step "Missing prerequisite: $cmd"; exit 1; }; done
   export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.version GIT_CONFIG_VALUE_0=HTTP/1.1
   export GIT_TERMINAL_PROMPT=0 UV_CACHE_DIR="$cache/uv" PIP_CACHE_DIR="$cache/pip"
   phase "Downloading pinned installer"
@@ -120,6 +188,8 @@ install_hermes() (
   fi
   test "$(git -C "$source" rev-parse HEAD)" = "$hermes_commit"
   cmp "$installer" "$source/scripts/install.sh"
+  phase "Preparing pinned UV for Cortex"
+  prepare_pinned_uv
   official_stage venv 1200
   official_stage python-deps 3600
   official_stage config 120
@@ -203,6 +273,7 @@ case "${1:-status}" in
   headless) agent="${2:?agent required}"; valid "$agent"; shift 2; command -v "$agent" >/dev/null; exec flock -n -E 75 "$state/session-$agent.lock" "$agent" "$@" ;;
   install)
     agent="${2:?agent required}"; valid "$agent"
+    ensure_agent_prerequisites "$agent"
     "install_$agent"
     timeout 90 "$agent" --version
     touch "$state/installed-$agent"

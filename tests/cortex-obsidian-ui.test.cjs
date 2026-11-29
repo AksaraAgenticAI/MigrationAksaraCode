@@ -72,3 +72,14 @@ test('Enter icon has no separate circle, border or background',()=>{
  assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
  assert.match(enter,/\.combinedClickable\(/);
 });
+
+test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
+ const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
+ assert.match(script,/curl:curl/);
+ assert.match(script,/sudo apt-get install --no-remove -y/);
+ assert.match(script,/ensure_agent_prerequisites "\$agent"\s+"install_\$agent"/);
+ assert.match(script,/4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403/);
+ assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/\$name"/);
+ assert.match(script,/prepare_pinned_uv\s+official_stage venv 1200/);
+ assert.match(script,/timeout 45 "\$entry\/uv" --version/);
+});
