@@ -1,0 +1,26 @@
+package my.aksara.nativeapp.core.linux
+
+import org.json.JSONObject
+
+/** Recovery metadata only. Never persists/replays prompts, transcripts, tools or credentials. */
+internal object CortexSessionCheckpoint {
+    fun encode(s:CortexNativeState, active:Boolean):String = JSONObject().apply {
+        put("workspace",s.workspace);put("mode",s.mode);put("model",s.model)
+        put("provider",s.provider);put("session",s.session);put("interrupted",active)
+    }.toString()
+    fun decode(value:String):CortexNativeState? = runCatching {
+        val j=JSONObject(value)
+        val workspace=j.optString("workspace","default")
+        val mode=j.optString("mode","plan")
+        val model=j.optString("model")
+        val provider=j.optString("provider")
+        val session=j.optString("session")
+        require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))
+        require(mode in setOf("plan","build"))
+        require(model.isEmpty()||Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model))
+        require(provider.isEmpty()||Regex("[A-Za-z0-9_-]{1,60}").matches(provider))
+        require(session.isEmpty()||Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))
+        CortexNativeState(workspace=workspace,mode=mode,model=model,provider=provider,session=session,
+            status=if(j.optBoolean("interrupted"))"Interrupted" else "Idle")
+    }.getOrNull()
+}

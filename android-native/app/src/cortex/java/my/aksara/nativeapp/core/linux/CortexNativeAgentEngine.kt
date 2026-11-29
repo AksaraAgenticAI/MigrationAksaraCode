@@ -14,8 +14,6 @@ internal data class CortexAgentEvent(val type:String,val label:String="",val tex
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
-    private const val limit=768*1024
-    private const val installLimit=16*1024*1024
     private const val chunk=256*1024
     private val stageIds=setOf("preflight","download","extract","source","environment","compatibility","dependencies","products","launcher","receipt")
     private val sessionPattern=Regex("[A-Za-z0-9_.:-]{1,160}")
@@ -39,6 +37,7 @@ internal object CortexNativeAgentEngine {
     }
     internal fun successfulTurn(id:String,exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
         exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&finalCode==0 else step&&finalCode==null)
+    internal fun completedOpenCodeStep(reason:String):Boolean = reason=="stop"
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
     fun workspace(context:Context,name:String):File {
         require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(name)){"Workspace name: letters, numbers, underscore or hyphen."}
@@ -122,8 +121,13 @@ internal object CortexNativeAgentEngine {
         var p:Process?=null
         var count=0;var terminal=false;var finalCode:Int?=null;var sid="";var answer="";var step=false;var diagnostic=""
         var offset=0L
-        val maximum=if(install) installLimit else limit
-        suspend fun emit(e:CortexAgentEvent){withContext(Dispatchers.Main.immediate){onEvent(e)}}
+        val journal=CortexDiagnosticJournal(File(context.filesDir,"cortex-diagnostics"),id)
+        journal.append("BEGIN $operation")
+        suspend fun emit(e:CortexAgentEvent){
+            if(e.type=="log")e.text.lineSequence().forEach{journal.append(redactLog(it))}
+            else if(e.type in setOf("stage","error","waiting"))journal.append(e.type+" "+e.label+" "+e.text.takeIf{e.type=="stage"}.orEmpty())
+            withContext(Dispatchers.Main.immediate){onEvent(e)}
+        }
         suspend fun drain(final:Boolean) {
             // Read bounded chunks and advance only after a complete newline (UTF-8 safe).
             while(offset<out.length()) {
@@ -153,7 +157,7 @@ internal object CortexNativeAgentEngine {
                         "text"->answer=(answer+e.text).take(100000)
                         "result"->{terminal=true;if(finalCode==null||finalCode==0)finalCode=e.code;answer=e.text}
                         "error"->finalCode=1
-                        "step_finish"->{step=true;if(e.label in setOf("error","length","content-filter"))finalCode=1}
+                        "step_finish"->{step=completedOpenCodeStep(e.label);if(e.label in setOf("error","length","content-filter"))finalCode=1}
                     }
                     emit(if(test)e.copy(session="") else e)
                 }
@@ -170,18 +174,23 @@ internal object CortexNativeAgentEngine {
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
             var lastResourceCheck=start
-            val deadline=if(install) 3L*60*60*1000 else if(test) 180000L else 1800000L
+            val deadline=if(install) 3L*60*60*1000 else if(test) 180000L else Long.MAX_VALUE
             var reportedWait=false
+            var resourcePressure=false
             while(running.isAlive) {
                 ensureActive()
                 val now=SystemClock.elapsedRealtime()
-                if(out.length()>maximum||err.length()>maximum||now-start>deadline) return@withContext CortexAgentResult(124,count,false,sid,answer)
-                if(!install&&now-lastResourceCheck>=5000){
+                if(now-start>deadline) return@withContext CortexAgentResult(124,count,false,sid,answer)
+                if(now-lastResourceCheck>=5000){
                     lastResourceCheck=now
+                    if(context.cacheDir.usableSpace in 1 until 16L*1024*1024)
+                        return@withContext CortexAgentResult(76,count,false,sid,answer,"Android cache storage exhausted; View Logs")
                     val memory=android.app.ActivityManager.MemoryInfo()
                     context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
                     val thermal=context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus?:0
-                    if(memory.lowMemory||thermal>=android.os.PowerManager.THERMAL_STATUS_SEVERE)return@withContext CortexAgentResult(76,count,false,sid,answer)
+                    val pressure=memory.lowMemory||thermal>=android.os.PowerManager.THERMAL_STATUS_SEVERE
+                    if(pressure&&!resourcePressure)emit(CortexAgentEvent("log",text="Android reports resource pressure; execution continues. Cancel the operation if needed."))
+                    resourcePressure=pressure
                 }
                 drain(false)
                 if(!install&&count==0&&now-start>=30000&&!reportedWait){reportedWait=true;emit(CortexAgentEvent("waiting","Waiting for first engine event"))}
@@ -191,7 +200,6 @@ internal object CortexNativeAgentEngine {
                 }
                 delay(250)
             }
-            if(out.length()>maximum||err.length()>maximum)return@withContext CortexAgentResult(124,count,false,sid,answer)
             drain(true)
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
@@ -202,9 +210,11 @@ internal object CortexNativeAgentEngine {
             val rc=running.exitValue()
             val complete=if(install)rc==0 else successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
             if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";install->"Installer Failed (exit $rc) · View Logs";else->"Engine Did Not Complete"}
+            journal.append("EXIT $rc; completed=$complete; $diagnostic")
             CortexAgentResult(if(rc!=0)rc else if(!complete)70 else 0,count,complete,if(test)"" else sid,answer,if(complete)"" else diagnostic)
         } finally {
             withContext(NonCancellable) {
+                journal.append("END $operation")
                 p?.takeIf{it.isAlive}?.let{it.destroy();if(!it.waitFor(5,TimeUnit.SECONDS))it.destroyForcibly()}
                 out.delete();err.delete()
             }

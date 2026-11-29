@@ -19,11 +19,33 @@ internal data class CortexNativeState(
 internal class CortexNativeAgentController(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit) {
     private val states=mutableStateMapOf<CortexSlot,CortexNativeState>()
     private val jobs=mutableStateMapOf<CortexSlot,Job>()
-    init { val cutoff=System.currentTimeMillis();scope.launch(Dispatchers.IO) { app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")&&it.lastModified()<cutoff}.forEach{it.delete()} } }
+    private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
+    init {
+        for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
+            checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{states[slot]=it}
+        }
+    }
+    init {
+        val cutoff=System.currentTimeMillis()
+        scope.launch(Dispatchers.IO) {
+            app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")&&it.lastModified()<cutoff}.forEach{it.delete()}
+            for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
+                val logs=CortexDiagnosticJournal(java.io.File(app.filesDir,"cortex-diagnostics"),id(slot)).tail()
+                withContext(Dispatchers.Main) { if(!isBusy(slot)&&state(slot).logs.isEmpty())update(slot){it.copy(logs=logs)} }
+            }
+        }
+    }
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
-    private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){states[slot]=f(state(slot))}
+    private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){
+        val old=state(slot)
+        val next=f(old)
+        states[slot]=next
+        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,s.status in setOf("Running","Installing"))
+        val encoded=checkpoint(next)
+        if(encoded!=checkpoint(old))checkpoints.edit().putString(slot.name,encoded).apply()
+    }
     private fun id(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
     fun request(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
         if(slot==CortexSlot.MAIN||isBusy(slot)||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
@@ -43,18 +65,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
             results=emptyList(),inspection="",answer=if(workspace!=old.workspace)"" else old.answer)}
         return true
     }
-    private fun resources(slot:CortexSlot):Boolean {
-        val manager=app.getSystemService(android.app.ActivityManager::class.java)?:return false
+    private fun resourceWarning():String? {
+        val manager=app.getSystemService(android.app.ActivityManager::class.java)?:return null
         val memory=android.app.ActivityManager.MemoryInfo().also{manager.getMemoryInfo(it)}
         val thermal=app.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus?:0
-        val minimum=if(activeSlots().any{it!=slot})768L*1024*1024 else 384L*1024*1024
-        return !memory.lowMemory&&memory.availMem>=minimum&&thermal<android.os.PowerManager.THERMAL_STATUS_SEVERE
+        return if(memory.lowMemory||thermal>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
+            "Android reports memory or thermal pressure; execution remains cancellable. Performance may be reduced." else null
     }
     fun confirm(slot:CortexSlot,finished:()->Unit) {
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
-        if(!resources(slot)){update(slot){it.copy(status="Resource Restricted",activity=listOf("Android RAM or thermal pressure; retry after recovery."))};return}
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=emptyList(),toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        val warning=resourceWarning()
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=listOfNotNull(warning),toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}

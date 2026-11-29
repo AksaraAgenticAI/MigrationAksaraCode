@@ -150,7 +150,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara-resilience", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents")) {
+        for (name in listOf("aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {
@@ -194,15 +194,12 @@ internal object CortexPreviewRuntime {
         val name = LinuxFileNames.safeName(display)
         val temp = File.createTempFile(".import-", ".part", dir)
         try {
-            var total = 0L
             context.contentResolver.openInputStream(uri)!!.use { input ->
                 temp.outputStream().use { out ->
                     val bytes = ByteArray(65536)
                     while (true) {
                         val n = input.read(bytes)
                         if (n < 0) break
-                        total += n
-                        check(total <= 256L * 1024 * 1024) { "Had import 256 MiB." }
                         out.write(bytes, 0, n)
                     }
                 }
@@ -218,7 +215,6 @@ internal object CortexPreviewRuntime {
         } finally { temp.delete() }
     }
 
-    private const val maxExportBytes = 256L * 1024 * 1024
     private const val maxDirectoryEntries = 500
     data class StorageEntry(val name: String, val relative: String, val directory: Boolean, val bytes: Long, val modified: Long)
     data class StorageListing(val entries: List<StorageEntry>, val truncated: Boolean)
@@ -271,7 +267,7 @@ internal object CortexPreviewRuntime {
 
     fun exportSource(context: Context, relative: String): File {
         val file = storagePath(context, relative)
-        check(file.isFile && file.length() <= maxExportBytes) { "Fail tidak sah atau melebihi had export 256 MiB." }
+        check(file.isFile) { "Fail tidak sah." }
         return file
     }
 
@@ -282,12 +278,9 @@ internal object CortexPreviewRuntime {
             val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destinasi tidak boleh dibuka.")
             output.use {
                 val buffer = ByteArray(65536)
-                var total = 0L
                 while (true) {
                     val n = input.read(buffer)
                     if (n < 0) break
-                    total += n
-                    check(total <= maxExportBytes) { "Fail melebihi had export 256 MiB." }
                     it.write(buffer, 0, n)
                 }
             }

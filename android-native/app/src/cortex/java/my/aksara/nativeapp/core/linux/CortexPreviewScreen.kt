@@ -240,13 +240,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
         val thermal = app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
-        val available = info.availMem
-        val otherAgent = sessions.any { (key,value) -> key != CortexSlot.MAIN && key != slot && value.isRunning } || nativeAgents.activeSlots().any{it!=slot}
-        val minimum = if(otherAgent) 768L*1024*1024 else 384L*1024*1024
-        if (info.lowMemory || available < minimum || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
-            agentErrors[slot] = "Sumber Android terhad (RAM atau suhu). Cuba semula selepas peranti stabil."
-            return
-        }
+        val resourceWarning = if(info.lowMemory || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE)
+            "Android melaporkan tekanan RAM atau suhu; prestasi mungkin berkurang." else null
         AksaraRuntimeService.start(app)
         agentLaunchJob=viewModelScope.launch {
             try {
@@ -259,7 +254,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 sessions.remove(slot)?.finishIfRunning()
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
-                agentErrors.remove(slot)
+                if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
                 sessions[slot]=next
                 if(selectedSlot==slot) terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
                 publishSessions()

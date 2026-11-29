@@ -52,6 +52,13 @@ class CortexNativeAgentEngineTest {
         assertFalse(CortexNativeAgentEngine.verifiedReply("not AKSARA_OK"))
         assertTrue(CortexNativeAgentEngine.verifiedReply("AKSARA_OK\n"))
     }
+    @Test fun onlyACompletedAssistantStepProvesOpenCodeCompletion() {
+        assertTrue(CortexNativeAgentEngine.completedOpenCodeStep("stop"))
+        for(reason in listOf("tool-calls","length","content-filter","error","unknown","")) {
+            assertFalse(CortexNativeAgentEngine.completedOpenCodeStep(reason))
+        }
+        assertEquals("stop",CortexNativeAgentEngine.parse("opencode","""{"type":"step_finish","part":{"reason":"stop"}}""")?.label)
+    }
     @Test fun engineFailuresAreClassifiedWithoutReturningSecrets() {
         assertEquals("Provider Authentication Failed",CortexNativeAgentEngine.classifyFailure("HTTP 401 invalid api key secret-value"))
         assertEquals("Provider Quota / Rate Limit",CortexNativeAgentEngine.classifyFailure("HTTP 429"))

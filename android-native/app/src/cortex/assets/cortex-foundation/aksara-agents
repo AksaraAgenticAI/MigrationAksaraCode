@@ -121,7 +121,8 @@ install_hermes() (
   local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
-  if cortex_probe hermes 30 && [ ! -f "$state/install-pending-hermes" ]; then
+  if cortex_probe hermes 30 && [ ! -f "$state/install-pending-hermes" ] &&
+      python3 /usr/local/bin/aksara-hermes-diagnose.py; then
     native_event launcher completed
     step "Existing Hermes detected; preserving configuration, memory and skills."
     timeout 90 hermes --version
@@ -130,7 +131,7 @@ install_hermes() (
   cortex_space_guard "$HOME" 1048576
   mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
   if [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
-    cortex_invalidate_stages "$checkpoints" python-deps
+    cortex_invalidate_stages "$checkpoints" products
   fi
   # An interrupted products stage is not proof that the verified Python dependency stage failed.
   touch "$state/install-pending-hermes"
@@ -161,7 +162,16 @@ install_hermes() (
       return 0
     fi
     # The installer runs in the foreground. Only the progress heartbeat is backgrounded.
-    (while sleep 15; do step "$stage still active (Ctrl+C to cancel)"; done) &
+    (
+      waiter=""
+      trap 'if [ -n "$waiter" ]; then kill "$waiter" 2>/dev/null || :; wait "$waiter" 2>/dev/null || :; fi; exit 0' TERM INT HUP
+      while :; do
+        sleep 15 & waiter=$!
+        wait "$waiter" || exit
+        waiter=""
+        step "$stage still active (Ctrl+C to cancel)"
+      done
+    ) &
     heartbeat=$!
     trap 'kill "$heartbeat" 2>/dev/null || :; exit 130' INT
     trap 'kill "$heartbeat" 2>/dev/null || :; exit 143' TERM
@@ -202,7 +212,6 @@ install_hermes() (
   }
   # The upstream stage API is pinned. Run prerequisite checks again on each retry.
   rm -f "$checkpoints/prerequisites.ok"
-  official_stage prerequisites 300
   phase "Preparing shallow pinned source"
   if [ -e "$source" ] || [ -L "$source" ]; then
     # Never replace an existing user checkout. Resume only our own exact pin.
@@ -233,11 +242,13 @@ install_hermes() (
     cmp "$installer" "$staging/scripts/install.sh"
     # Reset only our checkpoint receipts if the source had to be fetched again.
     rm -f "$checkpoints/"*.ok
-    touch "$checkpoints/prerequisites.ok" "$checkpoints/source-owned"
+    touch "$checkpoints/source-owned"
     mv -T "$staging" "$source"
   fi
   test "$(git -C "$source" rev-parse HEAD)" = "$hermes_commit"
   cmp "$installer" "$source/scripts/install.sh"
+  # Execute downloaded code only after it matches the exact Git source pin.
+  official_stage prerequisites 300
   native_event source completed
   native_event environment running
   phase "Preparing pinned UV for Cortex"
@@ -286,12 +297,19 @@ AKSARA_PROBE
   official_stage config 120
   if ! cortex_probe hermes 20; then cortex_invalidate_stages "$checkpoints" products; fi
   official_stage products 1800
-  official_stage complete 120
   native_event products completed
   native_event launcher running
   phase "Verifying Hermes launcher"
   command -v hermes >/dev/null
   timeout 90 hermes --version
+  local verify_rc=0
+  python3 /usr/local/bin/aksara-hermes-diagnose.py || verify_rc=$?
+  if [ "$verify_rc" -ne 0 ]; then
+    cortex_invalidate_stages "$checkpoints" products
+    step "Hermes selected runtime/product verification failed (exit $verify_rc); install remains incomplete."
+    return "$verify_rc"
+  fi
+  official_stage complete 120
   rm -f "$state/install-pending-hermes"
   native_event launcher completed
   phase "Installation complete"
@@ -375,10 +393,10 @@ case "${1:-status}" in
       # Only select the officially supported flag after probing the actual binary.
       if help=$(timeout --kill-after=3s 15 opencode run --help 2>/dev/null) && printf '%s\n' "$help" | grep -q -- '--standalone'; then
         shift
-        exec python3 /usr/local/bin/aksara-supervisor.py opencode run --standalone "$@"
+        exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- opencode run --standalone "$@"
       fi
     fi
-    exec python3 /usr/local/bin/aksara-supervisor.py "$agent" "$@" ;;
+    exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- "$agent" "$@" ;;
   probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
   health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;
   native-install)
