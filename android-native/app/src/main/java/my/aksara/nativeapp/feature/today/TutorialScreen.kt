@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AutonomousRuntimeCatalog
 
@@ -37,7 +38,7 @@ import my.aksara.nativeapp.feature.chat.AutonomousRuntimeCatalog
 internal object TutorialAvailability {
     data class Signal(val label:String,val available:Boolean?)
     fun snapshot(context:Context,memory:Boolean):Map<TutorialRegistry.Need,Signal>{
-        val linux=runCatching{AksaraLinuxRuntime.installed(context)}.getOrDefault(false)
+        val linux=runCatching{if(BuildConfig.CORTEX_PREVIEW)CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context)}.getOrDefault(false)
         fun skill(id:String)=runCatching{AutonomousRuntimeCatalog.skills.firstOrNull{it.id==id}?.let{AutonomousRuntimeCatalog.available(context,it)}==true}.getOrDefault(false)
         val cm=context.getSystemService(ConnectivityManager::class.java)
         val network=cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
@@ -46,7 +47,7 @@ internal object TutorialAvailability {
         return mapOf(
             TutorialRegistry.Need.NATIVE to Signal("Native Core",BuildConfig.NATIVE_CORE_ENABLED),
             TutorialRegistry.Need.INTERNET to Signal("Internet disahkan Android",network),
-            TutorialRegistry.Need.KALI to Signal("Kali dikesan",linux),
+            TutorialRegistry.Need.KALI to Signal(if(BuildConfig.CORTEX_PREVIEW)"Cortex Ubuntu dikesan" else "Kali dikesan",linux),
             TutorialRegistry.Need.FFMPEG to Signal("FFmpeg dikesan",linux&&skill("ffmpeg")),
             TutorialRegistry.Need.PYTHON to Signal("Python dikesan",linux&&skill("python")),
             TutorialRegistry.Need.HERMES to Signal("Hermes dikesan",linux&&skill("hermes")),

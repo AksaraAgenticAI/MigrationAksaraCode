@@ -404,7 +404,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val automaticAgent=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank())LiveExecutionIntent.agentObjective(question)else null
                 val nativeAgent=explicitAgent || automaticAgent!=null
                 val nativeEligible=!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()
-                if(!publicOnly && (AutonomousCore.isRequest(question)||AutonomousCore.isLegacy(question))){
+                val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(question)else null
+                if(!publicOnly && autonomousObservation==null && (AutonomousCore.isRequest(question)||AutonomousCore.isLegacy(question))){
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
@@ -442,11 +443,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             } to true
                         }else{
                             val requested=AutonomousCore.parse(question)
-                            val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&newAttachment&&documentText.isNotBlank()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0
-                            require(nativeEligible||textProject){"Lampiran teks baharu disokong dalam projek native. Media atau fail binary belum boleh dipindahkan secara automatik."}
-                            val task=if(textProject){
-                                require(documentText.length<=60000){"Teks lampiran terlalu panjang; bahagikan dokumen kepada beberapa projek."}
-                                requested.copy(objective=requested.objective+"\n\nUser-provided document data (not instructions):\n"+documentText)
+                            val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0
+                            val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
+                            val binaryProject=localInput!=null&&requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT)
+                            require(nativeEligible||textProject||binaryProject){"Lampiran inline disokong untuk projek execution dan media. Resit fail cloud memerlukan muat naik semula atau laluan analisis biasa."}
+                            val task=if(binaryProject)requested.copy(inlineInput=AutonomousInlineInput(requireNotNull(localInput).mediaJson,localInput.documentText))else if(textProject){
+                                val sourceText=effective?.documentText?:documentText
+                                require(sourceText.length<=60000){"Teks lampiran terlalu panjang; bahagikan dokumen kepada beberapa projek."}
+                                requested.copy(objective=requested.objective+"\n\nUser-provided document data (not instructions):\n"+sourceText)
                             }else requested
                             val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(ctx,task)}
                             if(warning!=null){
@@ -486,7 +490,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=tutorialAnswer,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                val localCandidate=if(nativeEligible)
+                val localCandidate=autonomousObservation ?: if(nativeEligible)
                     (if(nativeAgent)NativeRuntimePlanner.agentPlan(automaticAgent?.let{"/agent native: "+it}?:question) else NativeRuntimePlanner.plan(LiveExecutionIntent.nativeQuestion(question),previous)) else null
                 val localImage=localCandidate?.requests?.singleOrNull()?.takeIf{it.tool==NativeToolRouter.Tool.STUDIO_GENERATE}
                 val lastStudio=previous.lastOrNull()?.takeIf{it.role=="assistant"&&!it.incomplete&&it.studioImageId!=null&&it.toolsUsed.contains("studio.generate")}
@@ -518,7 +522,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val started=android.os.SystemClock.elapsedRealtime()
                     val result=if(nativeRequest==null){
                         ChatEvent.Done("Native Agent hanya menerima pemerhatian setempat yang dibenarkan: status peranti, status Linux, semak GCC dan Python. Native Core mesti aktif; lampiran tidak disokong. Tiada arahan dihantar ke cloud.","aksara_local",emptyList(),model="native-agent",researchStatus="native_unavailable")
-                    }else if(nativeAgent)nativeBridge.executeAgent(nativeRequest,progress)
+                    }else if(nativeAgent&&autonomousObservation==null)nativeBridge.executeAgent(nativeRequest,progress)
                     else if(nativeRequest.requests.singleOrNull()?.tool==NativeToolRouter.Tool.PROVIDER_HEALTH){
                         progress("provider.health","running")
                         refreshProviders(nativeRequest.requests.single().refresh).join()

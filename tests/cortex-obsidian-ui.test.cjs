@@ -94,8 +94,8 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(runtime,/Files.isSameFile\(root.toPath\(\), alias.toPath\(\)\)/);
  assert.match(runtime,/fun agentEnv\(/);
- assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app\)/);
- assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context\)/);
+ assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app,slot==CortexSlot.HERMES\)/);
+ assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context,hermesAppIdentity\)/);
  assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
  assert.match(script,/subprocess.run\(\[real, "--version"\]/);
 });

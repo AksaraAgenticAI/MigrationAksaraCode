@@ -9,6 +9,28 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.HERMES,AutonomousCore.parse("/agent run hermes: buat laporan").agent)
         assertEquals(AutonomousCore.Agent.OPENCODE,AutonomousCore.parse("/agent run opencode: tulis pelan").agent)
     }
+    @Test fun explicitCodeExecutionUsesProjectAgent(){
+        assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent buat skrip Python dan jalankan ujian").agent)
+        assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat skrip Python tentang kalkulator").agent)
+    }
+    @Test fun broaderExplicitDeliverablesUseExistingProjectRuntime(){
+        listOf("/agent buat dashboard inventori","/agent buat game JavaScript","/agent hasilkan fail SQL untuk inventori","/agent buat audio WAV","/agent tulis skrip Bash dan uji","/agent kompil program C dan hasilkan laporan ujian").forEach{assertEquals(it,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse(it).agent)}
+        assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat PDF tentang inventori").agent)
+        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent video: wanita bergaun ayu 10 saat").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent video: animasi neuron 10 saat").agent)
+        assertNull(NativeRuntimePlanner.autonomousObservation("/agent buat PDF tentang RAM"))
+        assertNull(NativeRuntimePlanner.autonomousObservation("/agent status"))
+        assertNull(NativeRuntimePlanner.autonomousObservation("/agent run project: bina aplikasi"))
+        assertEquals(NativeToolRouter.Tool.MONITOR,NativeRuntimePlanner.autonomousObservation("/agent status peranti")?.requests?.singleOrNull()?.tool)
+        assertEquals(NativeToolRouter.Tool.WEATHER,NativeRuntimePlanner.autonomousObservation("/agent semak cuaca hari ini")?.requests?.singleOrNull()?.tool)
+        assertEquals(NativeToolRouter.Tool.RESEARCH,NativeRuntimePlanner.autonomousObservation("/agent deep research tentang relativiti")?.requests?.singleOrNull()?.tool)
+        assertEquals(NativeToolRouter.Tool.EXPLORER,NativeRuntimePlanner.autonomousObservation("/agent senarai fail python")?.requests?.singleOrNull()?.tool)
+    }
+    @Test fun characterVideoUsesExistingMediaExecutionRoute(){
+        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video wanita bergaun ayu 10 saat").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video animasi neuron 10 saat").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video diagram manusia 10 saat").agent)
+    }
     @Test fun typedModelPlan(){
         assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parsePlan("{\"kind\":\"PDF\"}","topic").kind)
         assertTrue(runCatching{AutonomousCore.parsePlan("{\"kind\":\"PDF\",\"agent\":\"HERMES\"}","topic")}.isFailure)

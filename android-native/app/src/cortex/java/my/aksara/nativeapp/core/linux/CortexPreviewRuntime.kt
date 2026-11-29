@@ -91,7 +91,16 @@ internal object CortexPreviewRuntime {
         return pattern.replace(value) { target }
     }
 
-    fun agentEnv(context: Context): Array<String> = env(context).map { agentPath(context,it) }.toTypedArray()
+    fun agentEnv(context: Context, hermesAppIdentity:Boolean=false): Array<String> {
+        val values=env(context).map { agentPath(context,it) }
+        if(!hermesAppIdentity)return values.toTypedArray()
+        // Cortex v1.29.1 hook/ids.c supports the real app identity (no-fakeroot mode).
+        // Keep upstream ownership checks intact; do not use root or fake chown.
+        val uid=android.os.Process.myUid()
+        val gid=android.system.Os.getgid()
+        check(uid>0&&gid>0){"Invalid Android application identity"}
+        return (values.filterNot{it.startsWith("CORTEX_IDS=")||it.startsWith("CORTEX_BECOME=")}+"CORTEX_IDS=$uid,$uid,$uid:$gid,$gid,$gid").toTypedArray()
+    }
 
     fun agentArgv(context: Context, vararg args: String): Array<String> =
         argv(context,*args).map { agentPath(context,it) }.toTypedArray()

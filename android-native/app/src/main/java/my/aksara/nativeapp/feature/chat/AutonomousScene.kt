@@ -84,7 +84,7 @@ internal object AutonomousScene {
         val json=JSONObject(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
         require(json.keys().asSequence().all{it in setOf("style","title","labels","values","elements")})
         val styleName=json.getString("style")
-        require(styleName!="UNSUPPORTED"){"Visual ini belum disokong oleh renderer tempatan."}
+        require(styleName!="UNSUPPORTED"){"Visual ini di luar renderer animasi tempatan. Gunakan /agent run media: jika tool media yang sesuai tersedia. Video generatif memerlukan model yang menyokongnya."}
         val style=Style.valueOf(styleName)
         require(style!=Style.PROMO||allowPromo){"Promosi Aksara mesti diminta secara jelas."}
         val labels=json.optJSONArray("labels")?.let{a->require(a.length()<=24);List(a.length()){a.getString(it)}}?:emptyList()

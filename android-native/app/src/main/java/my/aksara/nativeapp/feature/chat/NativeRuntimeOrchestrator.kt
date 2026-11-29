@@ -82,6 +82,20 @@ internal object NativeRuntimePlanner {
         }
         return semantic(q)?.let{Plan(listOf(it))}
     }
+    /** Explicit /agent can reuse the existing evidence-backed read-only native plan.
+     * Artifact creation, external execution and status/control commands stay in AutonomousCore. */
+    fun autonomousObservation(question:String):Plan? {
+        if(!AutonomousCore.isRequest(question)||AutonomousCore.isStatus(question))return null
+        val objective=question.trim().substringAfter(' ').trim()
+        if(objective.isBlank()||objective.length>500||objective.contains(':')&&Regex("""^[a-z]+\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        val research=Regex("""^(?:(?:buat|jalankan|mulakan)\s+)?(?:kajian mendalam|deep research)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)
+        if(!research&&!Regex("""^(?:semak(?:kan)?|cek|check|status|lihat|berapa|apa|tunjuk(?:kan)?|senarai(?:kan)?|refresh|cuaca|ramalan|waktu solat|harga|diagnostik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        if(Regex("""\b(?:hasilkan|simpan|export|eksport|jana|buat)\s+(?:fail|pdf|docx|xlsx|pptx|csv|json|laporan|video|imej|gambar)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        val candidate=plan(LiveExecutionIntent.nativeQuestion(objective))?:return null
+        val allowed=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY,NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.CRYPTO,NativeToolRouter.Tool.PROVIDER_HEALTH,NativeToolRouter.Tool.WEATHER,NativeToolRouter.Tool.FORECAST,NativeToolRouter.Tool.PRAYER,NativeToolRouter.Tool.COMMIT)
+        if(research)return candidate.takeIf{it.requests.singleOrNull()?.tool==NativeToolRouter.Tool.RESEARCH}
+        return candidate.takeIf{it.requests.isNotEmpty()&&it.requests.size<=4&&it.requests.all{r->r.tool in allowed}}
+    }
     fun retrySafe(tool:NativeToolRouter.Tool):Boolean=tool in setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
     // Explicit local agent request: only typed read-only observations, never arbitrary commands.
     fun agentPlan(question:String):Plan?{

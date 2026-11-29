@@ -1,0 +1,213 @@
+package my.aksara.nativeapp.core.linux
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import my.aksara.nativeapp.core.storage.ArtifactReadPreview
+import my.aksara.nativeapp.core.storage.ArtifactTextPreview
+import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
+import my.aksara.nativeapp.core.storage.ArtifactAnimatedGif
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
+import com.termux.view.TerminalViewClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.util.UUID
+
+/** Compare bounded filesystem observations, never a model's claim that it wrote a file. */
+internal object CortexArtifacts {
+    data class Snapshot(val entries:Map<String,CortexPreviewRuntime.StorageEntry>,val partial:Boolean)
+    suspend fun snapshot(context:Context,workspace:String):Snapshot = withContext(Dispatchers.IO) {
+        require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))
+        val rows=linkedMapOf<String,CortexPreviewRuntime.StorageEntry>()
+        var partial=false;var directories=0
+        suspend fun visit(relative:String,depth:Int){
+            if(depth>5||directories>=48||rows.size>=500){partial=true;return}
+            directories++
+            val listing=CortexPreviewRuntime.listStorage(context,relative)
+            if(listing.truncated)partial=true
+            for(entry in listing.entries){
+                if(rows.size>=500){partial=true;break}
+                if(entry.directory)visit(entry.relative,depth+1) else rows[entry.relative]=entry
+            }
+        }
+        visit("aksara-agent-workspace/"+workspace,0)
+        Snapshot(rows,partial)
+    }
+    fun changes(before:Snapshot,after:Snapshot):List<CortexPreviewRuntime.StorageEntry> =
+        after.entries.values.filter{entry->before.entries[entry.relative]?.let{it.bytes!=entry.bytes||it.modified!=entry.modified}?:!before.partial}
+            .sortedByDescending{it.modified}
+    fun interpreter(name:String)=when(name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)){
+        "py"->"python3";"sh","bash"->"bash";"js","mjs","cjs"->"node";else->null
+    }
+    fun mime(name:String):String=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT))?:"application/octet-stream"
+    fun isText(name:String)=ArtifactReadPreview.isText(name)
+    suspend fun shareUri(context:Context,relative:String):android.net.Uri=withContext(Dispatchers.IO){
+        val source=CortexPreviewRuntime.exportSource(context,relative)
+        val limit=256L*1024*1024
+        require(source.length() in 0..limit){"Fail melebihi had preview 256 MiB."}
+        val cache=File(context.cacheDir,"cortex-open").apply{mkdirs()}
+        // Only copies in our own private staging directory are exposed through FileProvider.
+        cache.listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>24*60*60*1000L}?.forEach{it.deleteRecursively()}
+        val folder=File(cache,UUID.randomUUID().toString()).apply{check(mkdir())}
+        val output=File(folder,source.name)
+        try{
+            Files.newInputStream(source.toPath(),LinkOption.NOFOLLOW_LINKS).use{input->output.outputStream().use{out->
+                val buffer=ByteArray(65536);var total=0L
+                while(true){val n=input.read(buffer);if(n<0)break;total+=n;require(total<=limit);out.write(buffer,0,n)}
+            }}
+            FileProvider.getUriForFile(context,context.packageName+".autonomous.files",output)
+        }catch(e:Exception){folder.deleteRecursively();throw e}
+    }
+}
+
+@Composable
+internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onClose:()->Unit,onExport:()->Unit){
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val name=relative.substringAfterLast('/')
+    val mime=CortexArtifacts.mime(name)
+    var text by remember(relative){mutableStateOf<String?>(null)}
+    var image by remember(relative){mutableStateOf<Bitmap?>(null)}
+    var pdfPage by remember(relative){mutableIntStateOf(0)}
+    var pdfCount by remember(relative){mutableIntStateOf(0)}
+    var file by remember(relative){mutableStateOf<File?>(null)}
+    var error by remember(relative){mutableStateOf("")}
+    var loading by remember(relative){mutableStateOf(true)}
+    var play by remember(relative){mutableStateOf(false)}
+    var renderHtml by remember(relative){mutableStateOf(false)}
+    var run by remember(relative){mutableStateOf(false)}
+    var sharing by remember(relative){mutableStateOf(false)}
+    val gold=Color(0xFFDFC18B)
+    LaunchedEffect(relative,pdfPage){
+        loading=true
+        try{
+            val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
+            file=f
+            if(name.endsWith(".zip",true)||name.endsWith(".docx",true)||name.endsWith(".xlsx",true)||name.endsWith(".pptx",true)||name.endsWith(".ods",true)){
+                text=withContext(Dispatchers.IO){ArtifactReadPreview.archive(f)}
+            }else if(CortexArtifacts.isText(name)){
+                text=withContext(Dispatchers.IO){ArtifactReadPreview.readText(f)}
+            }else if(mime.startsWith("image/")&&mime!="image/gif"){
+                image=withContext(Dispatchers.IO){ArtifactReadPreview.image(f)}
+            }else if(mime=="application/pdf"){
+                val pdf=withContext(Dispatchers.IO){ArtifactReadPreview.pdf(f,pdfPage)}
+                image=pdf.bitmap;pdfCount=pdf.count
+            }
+        }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Preview unavailable"}}
+        finally{loading=false}
+    }
+    AlertDialog(onDismissRequest=onClose,title={Text(name,maxLines=2,color=gold)},containerColor=Color(0xFF182027),
+        text={Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
+            if(error.isNotBlank())Text(error,color=Color(0xFFE07A88),fontSize=12.sp)
+            file?.let{f->
+                Text(mime+" · "+f.length()+" bytes",fontSize=11.sp,color=Color.LightGray)
+                if(run)CortexArtifactTerminal(relative,vm,onError={error=it})
+                else if(play&&(mime.startsWith("video/")||mime.startsWith("audio/")))AndroidView(
+                    factory={ctx->android.widget.VideoView(ctx).apply{
+                        setVideoPath(f.absolutePath)
+                        setMediaController(android.widget.MediaController(ctx).also{it.setAnchorView(this)})
+                        setOnPreparedListener{start()}
+                        setOnErrorListener{_,_,_->error="Media playback unavailable";true}
+                    }},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
+                else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
+                else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
+                else if(text!=null){
+                    if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)"View Source" else "Static HTML Preview",color=gold)}
+                    if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
+                }
+                if(!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
+                if(!run&&!play&&CortexArtifacts.interpreter(name)!=null){
+                    Text("Run menjalankan fail sebenar dalam Ubuntu dengan akses aplikasi sedia ada. Semak kod dahulu.",fontSize=10.sp,color=Color.LightGray)
+                    TextButton(onClick={run=true}){Text("Run in Terminal",color=gold)}
+                }
+                if(!run&&!play&&(mime.startsWith("video/")||mime.startsWith("audio/")))TextButton(onClick={play=true}){Text("Play",color=gold)}
+                if(!run&&!play)TextButton(enabled=!sharing,onClick={
+                    sharing=true
+                    scope.launch{
+                        try{
+                            val uri=CortexArtifacts.shareUri(context,relative)
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open file"))
+                        }catch(e:CancellationException){throw e}catch(_:Exception){error="Tiada aplikasi sesuai atau fail tidak boleh dibuka."}
+                        finally{sharing=false}
+                    }
+                }){Text(if(sharing)"Preparing…" else "Open With",color=gold)}
+            }
+        }},
+        confirmButton={TextButton(onClick=onClose){Text("Close",color=gold)}},
+        dismissButton={TextButton(onClick=onExport,enabled=!loading&&file!=null&&!run){Text("Export / Storage",color=gold)}})
+}
+
+/** A separate user-started PTY; closing it never writes a command into Main Session. */
+@Composable
+private fun CortexArtifactTerminal(relative:String,vm:CortexPreviewViewModel,onError:(String)->Unit){
+    val context=LocalContext.current
+    var session by remember(relative){mutableStateOf<TerminalSession?>(null)}
+    var view by remember(relative){mutableStateOf<TerminalView?>(null)}
+    var exit by remember(relative){mutableStateOf<Int?>(null)}
+    var input by remember(relative){mutableStateOf("")}
+    val gold=Color(0xFFDFC18B)
+    LaunchedEffect(relative){
+        try{
+            val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
+            val tool=requireNotNull(CortexArtifacts.interpreter(f.name))
+            val args=CortexPreviewRuntime.agentArgv(context,"-c","cd -- \"\$1\" || exit 1; shift; exec \"\$@\"", "aksara-artifact",requireNotNull(f.parent),tool,f.absolutePath)
+            val client=object:TerminalSessionClient by vm{
+                override fun onTextChanged(changedSession:TerminalSession){view?.onScreenUpdated()}
+                override fun onTitleChanged(changedSession:TerminalSession){view?.invalidate()}
+                override fun onSessionFinished(finishedSession:TerminalSession){exit=runCatching{finishedSession.exitStatus}.getOrDefault(-1);view?.onScreenUpdated()}
+                override fun onColorsChanged(session:TerminalSession){view?.invalidate()}
+                override fun onPasteTextFromClipboard(session:TerminalSession?){}
+                override fun onTerminalCursorStateChange(state:Boolean){}
+            }
+            session=TerminalSession(CortexPreviewRuntime.runner(context).absolutePath,requireNotNull(f.parent),args,CortexPreviewRuntime.agentEnv(context),3000,client)
+        }catch(e:CancellationException){throw e}catch(_:Exception){onError("Runtime tidak dapat memulakan fail ini.")}
+    }
+    val active=session
+    if(active!=null){
+        DisposableEffect(active){onDispose{active.finishIfRunning();view=null}}
+        AndroidView(factory={ctx->TerminalView(ctx,null).apply{
+            setBackgroundColor(android.graphics.Color.BLACK)
+            setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,11f,ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
+            setTypeface(android.graphics.Typeface.MONOSPACE)
+            val terminalView=this
+            setTerminalViewClient(object:TerminalViewClient by vm{
+                override fun onEmulatorSet(){terminalView.onScreenUpdated()}
+                override fun onSingleTapUp(e:android.view.MotionEvent){terminalView.requestFocus();(ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(terminalView,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)}
+                override fun readControlKey()=false
+            })
+            isFocusable=true;isFocusableInTouchMode=true
+            attachSession(active);view=this
+        }},modifier=Modifier.fillMaxWidth().height(235.dp))
+        if(exit==null){
+            OutlinedTextField(value=input,onValueChange={input=it.take(8192)},singleLine=true,label={Text("Terminal input")},modifier=Modifier.fillMaxWidth())
+            Row{TextButton(onClick={if(active.isRunning){active.write(input.filter{!Character.isISOControl(it)}+"\r");input=""}}){Text("Enter",color=gold)}
+                TextButton(onClick={if(active.isRunning)active.write("\u0003")}){Text("Ctrl+C",color=gold)}
+                TextButton(onClick={active.finishIfRunning()}){Text("Stop",color=gold)}}
+        }else Text("Process exit: "+exit,fontSize=11.sp,color=Color.LightGray)
+    }else Text("Starting terminal…",fontSize=11.sp,color=Color.LightGray)
+}

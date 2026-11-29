@@ -62,7 +62,7 @@ test('Hermes bootstrap retries do not invalidate verified dependency receipts me
 
 test('native terminal keeps daily operations in shared conversation UI',()=>{
  assert.match(panel,/val conversation=s.turns.filter/);
- assert.match(panel,/if\(!showSettings\)return@Column/);
+ assert.match(panel,/if\(!showSettings\)return@content/);
  assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
  assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);
  assert.match(shell,/--complete-native/);
@@ -108,4 +108,38 @@ test('Hermes provider uses pinned official profile writer and stdin instead of t
  assert.match(engine,/credential.writeHermesPayload\(it\)/);
  assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
  assert.match(shell,/configure-provider/);
+});
+
+
+test('ecosystem live status and artifact discovery use actual runtime events and filesystem observations',()=>{
+ const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
+ assert.match(controller,/val operation=when\(event.type\)/);
+ assert.match(panel,/s.liveOperation.ifBlank/);
+ assert.match(panel,/Modifier.size\(40.dp\)/);
+ assert.match(art,/CortexPreviewRuntime.listStorage/);
+ assert.match(art,/LinkOption.NOFOLLOW_LINKS/);
+ assert.match(art,/TerminalSession\(/);
+ assert.match(art,/Run in Terminal/);
+ assert.match(controller,/CortexArtifacts.changes\(before,after\)/);
+ assert.match(screen,/Open \/ Preview/);
+});
+test('Hermes uses upstream real app IDs without suppressing ownership verification',()=>{
+ const rt=fs.readFileSync(root+'CortexAgentRuntime.kt','utf8');
+ const pr=fs.readFileSync(root+'CortexPreviewRuntime.kt','utf8');
+ const diag=fs.readFileSync(assets+'aksara-hermes-diagnose.py','utf8');
+ assert.match(rt,/hermesAppIdentity=scriptIndex>=0/);
+ assert.match(pr,/android.os.Process.myUid\(\)/);
+ assert.match(pr,/CORTEX_IDS=\$uid,\$uid,\$uid/);
+ assert.match(diag,/root.lstat\(\).st_uid!=os.geteuid\(\)/);
+});
+
+
+test('operation bar stays outside scroll and shared artifact reader is used by both surfaces',()=>{
+ assert.ok(panel.indexOf('s.liveOperation.ifBlank')<panel.indexOf('verticalScroll(scroll)'));
+ const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
+ const common='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const card=fs.readFileSync(common+'feature/chat/AutonomousVideoCard.kt','utf8');
+ const reader=fs.readFileSync(common+'core/storage/ArtifactReadPreview.kt','utf8');
+ assert.match(art,/ArtifactReadPreview.readText/);assert.match(card,/ArtifactReadPreview.readText/);
+ assert.match(reader,/PdfRenderer/);assert.match(reader,/NOFOLLOW_LINKS/);
 });

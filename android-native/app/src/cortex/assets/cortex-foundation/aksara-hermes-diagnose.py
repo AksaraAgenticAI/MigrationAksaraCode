@@ -45,6 +45,11 @@ root=Path(sys.argv[1]).resolve()
 sys.path.insert(0,str(root))
 from pm.environments import activate_dependencies
 activate_dependencies(root)
+import os
+print('[INFO] Native Hermes ownership: effective uid='+str(os.geteuid())+' checkout uid='+str(root.lstat().st_uid),flush=True)
+if root.lstat().st_uid!=os.geteuid():
+    print('[FAIL] Hermes checkout ownership mismatch; repair runtime identity before retrying',flush=True)
+    raise SystemExit(1)
 from hermes_cli import source_build
 from hermes_cli.source_completion import complete_source_checkout
 # Upstream supports Python-only source slices. Select that product set for

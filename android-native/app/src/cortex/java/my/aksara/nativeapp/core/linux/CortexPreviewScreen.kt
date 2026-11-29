@@ -254,7 +254,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                         CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)))
                 }
                 sessions.remove(slot)?.finishIfRunning()
-                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app),3000,this@CortexPreviewViewModel)
+                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app,slot==CortexSlot.HERMES),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
                 if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
                 sessions[slot]=next
@@ -597,7 +597,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                             .recoverCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
                     }
                     CortexStorageBrowser(
-                        folder=storageFolder,
+                        vm=vm,folder=storageFolder,
                         onFolder={storageFolder=it},
                         onImport={dialog="";importer.launch(arrayOf("*/*"))},
                         onExport={entry->
@@ -620,6 +620,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
 
 @Composable
 private fun CortexStorageBrowser(
+    vm:CortexPreviewViewModel,
     folder: String,
     onFolder: (String) -> Unit,
     onImport: () -> Unit,
@@ -631,6 +632,8 @@ private fun CortexStorageBrowser(
     var error by remember(folder) { mutableStateOf<String?>(null) }
     var loading by remember(folder) { mutableStateOf(true) }
     var selected by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageEntry?>(null) }
+    var preview by remember(folder){mutableStateOf<CortexPreviewRuntime.StorageEntry?>(null)}
+    preview?.let{entry->CortexArtifactPreview(entry.relative,vm,onClose={preview=null},onExport={preview=null;onExport(entry)})}
     var query by remember(folder) { mutableStateOf("") }
     val resume = CortexResumeTick()
     LaunchedEffect(folder, refresh,resume) {
@@ -684,7 +687,8 @@ private fun CortexStorageBrowser(
         if(file!=null && !loading) {
             Text("Selected: " + file.name,color=pale,fontSize=12.sp,maxLines=2)
             if(file.bytes > 256L*1024*1024) Text("Had eksport 256 MiB.",color=gold,fontSize=12.sp)
-            TextButton(onClick={onExport(file)},enabled=file.bytes<=256L*1024*1024) { Text("Export File",color=gold) }
+            Row{TextButton(onClick={preview=file}){Text("Open / Preview",color=gold)}
+                TextButton(onClick={onExport(file)},enabled=file.bytes<=256L*1024*1024) { Text("Export File",color=gold) }}
         }
     }
 }
