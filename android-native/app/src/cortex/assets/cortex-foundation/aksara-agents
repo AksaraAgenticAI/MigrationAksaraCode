@@ -36,7 +36,7 @@ ensure_agent_prerequisites() {
       case " ${packages[*]} " in *" $pkg "*) ;; *) packages+=("$pkg");; esac
     fi
   done
-  if [ "${#missing[@]}" -eq 0 ]; then return 0; fi
+  if [ "${#missing[@]}" -gt 0 ]; then
   step "Missing bootstrap commands: ${missing[*]}"
   if [ "${AKSARA_NATIVE_INSTALL:-0}" != 1 ]; then consent "Install missing Ubuntu packages (${packages[*]})?" || return 1; fi
   sudo apt-get update || return 1
@@ -44,6 +44,17 @@ ensure_agent_prerequisites() {
   for cmd in "${missing[@]}"; do
     command -v "$cmd" >/dev/null || { step "Dependency still unavailable: $cmd"; return 1; }
   done
+  fi
+  step "Verifying common agent runtime tools"
+  timeout --kill-after=3s 20 python3 --version || return 1
+  timeout --kill-after=3s 20 git --version || return 1
+  timeout --kill-after=3s 20 ffmpeg -version >/dev/null || return 1
+  timeout --kill-after=3s 20 ffprobe -version >/dev/null || return 1
+  timeout --kill-after=3s 20 sqlite3 --version || return 1
+  if [ "$agent" = hermes ]; then
+    timeout --kill-after=3s 20 node --version || return 1
+    timeout --kill-after=3s 20 npm --version || return 1
+  fi
 }
 
 # Match the exact pinned Hermes tool store, not arbitrary uv on PATH.

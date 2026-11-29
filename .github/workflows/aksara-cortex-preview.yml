@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70]
+    branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run]
     paths:
       - 'android-native/**'
       - 'tests/**'
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cortex:
-    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:

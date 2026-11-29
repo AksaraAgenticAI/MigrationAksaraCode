@@ -352,7 +352,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         readySince = android.os.SystemClock.elapsedRealtime()
         refreshAgents()
         publishSessions()
-        detail = if (developerReady) "Ubuntu & glibc development overlay lulus. Packages tersedia untuk setup." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
+        detail = if (developerReady) "Ubuntu siap digunakan. OpenCode dan Hermes memasang tool yang belum ada secara automatik." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
         if (CortexSlot.MAIN.name in interruptedSlots) detail += " Sesi terdahulu terhenti; command tidak diulang."
     }
 
