@@ -141,9 +141,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
     private suspend fun persistArchive() = archiveMutex.withLock {
         check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
-        val combined = mergeSessionArchive(state.value.archive, state.value.messages)
-        store.save(combined, state.value.sessionStarts)
-        mutable.update { it.copy(archive = mergeSessionArchive(it.archive, combined)) }
+        val snapshot = state.value
+        val combined = mergeActiveSessionArchive(snapshot.archive, snapshot.messages, snapshot.sessionStarts)
+        val prior = snapshot.archive.associateBy { it.id }
+        store.save(combined, snapshot.sessionStarts)
+        mutable.update { current ->
+            // Preserve any autonomous receipt that arrived while disk IO was suspended.
+            val newer = current.archive.filter { prior[it.id] != it }
+            current.copy(archive = mergeSessionArchive(combined, newer))
+        }
     }
     fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
         // Gemini callbacks arrive off the main thread. Never store raw audio or
@@ -159,7 +165,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if(epoch!=eraseEpoch)return@launch
             if(BuildConfig.NATIVE_CORE_ENABLED)NativeEcosystemBridge.voiceCompleted(messages.size)
             mutable.update { it.copy(messages = it.messages + messages,
-                sessionStarts = if (it.messages.isEmpty() || it.resumedFromHistory) (it.sessionStarts + messages.first().id).distinct() else it.sessionStarts,
+                sessionStarts = if (it.messages.isEmpty()) (it.sessionStarts + messages.first().id).distinct() else it.sessionStarts,
                 resumedFromHistory = false) }
             try { withContext(NonCancellable) { persistArchive() } }
             catch (_: Exception) { mutable.update { it.copy(error = "Transkrip suara belum berjaya disimpan. Teks kekal di skrin.") } }
@@ -190,7 +196,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
         activeAttachment=null
-        mutable.update { clearAnswerDiagnostics(it.copy(messages = it.archive, resumedFromHistory = false)) }
+        mutable.update { current ->
+            val latest = groupSessions(current.archive, current.sessionStarts).maxByOrNull { it.lastAt }
+            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), resumedFromHistory = false))
+        }
     } }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
@@ -226,7 +235,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val providerHealth = ProviderHealthParser.parse(response)
             val rows = response.optJSONArray("providers")
                 ?: throw java.io.IOException("Provider health returned invalid JSON.")
-            val entries = (0 until rows.length()).map { rows.getJSONObject(it) }
+            val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                .filter { it.optString("id") in ProviderConnectionStatus.expected }.distinctBy { it.optString("id") }
             val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
                 it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
             val details = entries.associate { provider ->
@@ -288,7 +298,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val user=Message(UUID.randomUUID().toString(),"user",row?.getString("question") ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
             mutable.update {it.copy(messages=messages,
-                sessionStarts=if(prior.isEmpty() || it.resumedFromHistory) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
+                sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
                 resumedFromHistory=false,
                 nextJourney=i?.takeIf { it < 29 }?.let { rows.optJSONObject(it+1)?.optString("question") })}
             if(storageReadable)try{persistArchive()}catch(_:Exception){mutable.update{it.copy(error="Sesi belum berjaya disimpan.")}}
@@ -356,7 +366,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         activeRequestId = requestId
         if (newAttachment) activeAttachment=effective
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
-            sessionStarts = if (previous.isEmpty() || it.resumedFromHistory) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
+            sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", executionTools=emptyMap(),
             error = null, nextJourney = null)) }
         val backgroundChat=!AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)
@@ -813,7 +823,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val event:ChatEvent=if(directive!=null){
                         val plan=if(nativeEligible&&!sawFirstDelta&&finishedEvent==null&&episode==null)
                             SemanticNativeActions.plan(directive,question) else null
-                        if(plan==null)(incoming as ChatEvent.Done).copy(reply="Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.",nativeAction=null)
+                        if(plan==null)ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
                         else {
                             val tool=plan.requests.single().tool
                             mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf(tool.id to "queued"))}
@@ -843,7 +853,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     pending.flush()
 
-                    if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED)NativeEcosystemBridge.chatCompleted()}
+                    if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")NativeEcosystemBridge.chatCompleted()}
                     if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
                         savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
                     }
@@ -863,20 +873,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }, providers = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providers.map { (id,status) -> id to if(id==event.provider) "online" else status } else value.providers,
                         providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini") else row }) } else value.providerHealth,
-                        nativeTrace = if(event is ChatEvent.Done) value.nativeTrace?.let{trace->trace.copy(outcome="done",provider=event.provider,model=event.model,audit=event.nativeAudit,acceptedCoreSkills=event.acceptedCoreSkills?.filter{it in trace.coreSkills},http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)} else value.nativeTrace,
+                        nativeTrace = if(event is ChatEvent.Done) value.nativeTrace?.let{trace->trace.copy(outcome=if(event.researchStatus=="native_unavailable")"unavailable" else "done",provider=event.provider,model=event.model,audit=event.nativeAudit,acceptedCoreSkills=event.acceptedCoreSkills?.filter{it in trace.coreSkills},http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)} else value.nativeTrace,
                         lastProvider = if(event is ChatEvent.Done) event.provider else value.lastProvider,
                         lastModel = if(event is ChatEvent.Done) event.model else value.lastModel,
                         lastResearchStatus = if(event is ChatEvent.Done) event.researchStatus else value.lastResearchStatus,
                         lastToolsUsed = if(event is ChatEvent.Done) event.toolsUsed else value.lastToolsUsed,
                         lastEvidenceLevel = if(event is ChatEvent.Done) event.evidenceLevel else value.lastEvidenceLevel,
                         lastReviewApplied = if(event is ChatEvent.Done) event.reviewApplied else value.lastReviewApplied,
-                        completedRequests = if(event is ChatEvent.Done) value.completedRequests+1 else value.completedRequests,
+                        completedRequests = if(event is ChatEvent.Done && event.researchStatus!="native_unavailable") value.completedRequests+1 else value.completedRequests,
+                         failedRequests = if(event is ChatEvent.Done && event.researchStatus=="native_unavailable") value.failedRequests+1 else value.failedRequests,
                         lastRequestMs = if(event is ChatEvent.Done) android.os.SystemClock.elapsedRealtime()-inferenceStarted else value.lastRequestMs,
                         responsePhase = if(event is ChatEvent.Done) "finalizing" else value.responsePhase) }
                 }
                 // Release the shared inference scheduler before the native bridge makes any further network calls.
                 var handoffEvent:ChatEvent.Done?=null
-                withTimeout(120_000L){
+                withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
                     events.collect { incoming ->
                         if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
                         else consumeEvent(incoming)
@@ -1041,7 +1052,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun exportSessions(startId: String? = null): String {
         check(state.value.loaded && !state.value.busy && !archiveMutation && storageReadable) { "Arkib belum tersedia." }
         val current = state.value
-        val combined = mergeSessionArchive(current.archive, current.messages)
+        val combined = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
         if (startId == null) return SessionTransferCodec.encode(combined, current.sessionStarts)
         val selected = groupSessions(combined, current.sessionStarts)
             .firstOrNull { it.startId == startId }
@@ -1063,7 +1074,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             archiveMutex.withLock {
                 val current = state.value
                 check(!current.busy && storageReadable) { "Sesi sedang digunakan." }
-                val merged = mergeSessionArchive(current.archive, current.messages)
+                val merged = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
                 val plan = planSessionRemoval(merged, current.sessionStarts, startId)
                     ?: return@withLock false
                 store.save(plan.archive, plan.starts)
@@ -1112,7 +1123,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         archiveMutex.withLock {
             val current=state.value
             check(!current.busy && storageReadable) { "Tunggu sehingga respons tamat." }
-            val combined=mergeSessionArchive(current.archive,current.messages)+incoming.messages
+            val combined=mergeActiveSessionArchive(current.archive,current.messages,current.sessionStarts)+incoming.messages
             val starts=(current.sessionStarts+incoming.sessionStarts).distinct()
             store.save(combined,starts)
             mutable.update { it.copy(archive=combined,sessionStarts=starts,error=null) }

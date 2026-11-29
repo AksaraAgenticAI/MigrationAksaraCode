@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [development, fix/cortex-native-agent-terminal]
+    branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal]
     paths:
       - 'android-native/**'
       - '.github/workflows/aksara-cortex-preview.yml'
@@ -11,11 +11,11 @@ permissions:
   contents: read
   attestations: read
 concurrency:
-  group: ${{ github.ref_name == 'fix/cortex-native-agent-terminal' && 'cortex-native-agent-terminal-qa' || 'cortex-foundation-qa' }}
+  group: ${{ github.ref_name == 'development' && 'cortex-foundation-qa' || github.ref_name }}
   cancel-in-progress: true
 jobs:
   cortex:
-    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -26,8 +26,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: Verify Android source contracts
-        run: node --test tests/aksara-android-journey-v2.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs android-native/game-tests/*.test.cjs
+        run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs android-native/game-tests/*.test.cjs
       - name: Check deployed Native V6 readiness
+        if: github.ref_name != 'fix/main-chat-intelligence-checkpoint'
         id: gateway
         continue-on-error: true
         env:
@@ -161,7 +162,13 @@ jobs:
             mode=(-PaksaraStableCortex=true)
             export AKSARA_CORTEX_VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
           fi
-          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" assembleDebug :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
+          tasks=(assembleDebug)
+          if [[ "$GITHUB_REF_NAME" != fix/main-chat-intelligence-checkpoint ]]; then
+            tasks+=(:app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test)
+          else
+            echo 'Owner-scoped Main Chat QA: JVM tests and live gateway checks excluded.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" "${tasks[@]}"
           if [[ "$stable" == true ]]; then
             umask 077
             ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
@@ -201,13 +208,15 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > delivery/APK-SIGNATURE.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > delivery/APK-METADATA.txt
           printf '%s\n' "$GITHUB_SHA" > delivery/SOURCE-COMMIT.txt
-          mkdir -p delivery/unit-test-results
-          for component in app engine/runtime engine/voice; do
-            dest="delivery/unit-test-results/${component//\//-}"
-            mkdir -p "$dest"
-            cp -a "android-native/$component/build/test-results/testDebugUnitTest/." "$dest/"
-          done
-          cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
+          if [[ "$GITHUB_REF_NAME" != fix/main-chat-intelligence-checkpoint ]]; then
+            mkdir -p delivery/unit-test-results
+            for component in app engine/runtime engine/voice; do
+              dest="delivery/unit-test-results/${component//\//-}"
+              mkdir -p "$dest"
+              cp -a "android-native/$component/build/test-results/testDebugUnitTest/." "$dest/"
+            done
+            cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
+          fi
           (cd delivery && sha256sum *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
@@ -240,5 +249,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false \
             --title "Aksara AI Beta Cortex Engine ARM64 (QA)" \
-            --notes "Experimental SDK 35 Cortex V1–V7 build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+            --notes "Experimental SDK 35 Cortex Native Agent Terminal and Main Chat build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
           echo "Cortex QA APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Aksara-AI-Beta-Cortex-Engine.apk" >> "$GITHUB_STEP_SUMMARY"

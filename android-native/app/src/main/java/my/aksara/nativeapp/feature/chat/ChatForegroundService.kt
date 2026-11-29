@@ -37,10 +37,13 @@ class ChatForegroundService:Service(){
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         val id=intent?.getStringExtra("id")
         if(intent?.action==STOP){
-            if(id!=null&&active==id)ChatRuntimeOwner.model(application).stop()
-            stopSelf();return START_NOT_STICKY
+            if(id!=null&&active==id){
+                ChatRuntimeOwner.model(application).stop()
+                stopSelf(startId)
+            } else if(active==null)stopSelf(startId)
+            return START_NOT_STICKY
         }
-        if(id==null||id!=active){stopSelf();return START_NOT_STICKY}
+        if(id==null||id!=active){if(active==null)stopSelf(startId);return START_NOT_STICKY}
         try{
             val manager=getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL,"Aksara AI · Chat",NotificationManager.IMPORTANCE_LOW).apply{lockscreenVisibility=Notification.VISIBILITY_PRIVATE})
