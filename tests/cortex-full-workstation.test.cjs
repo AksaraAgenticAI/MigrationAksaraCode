@@ -41,3 +41,12 @@ test('PPTX is bundled using an integrity-pinned wheel and real import',()=>{
   assert.match(build,/--no-deps --no-index/);
   assert.match(build,/from pptx import Presentation/);
 });
+
+test('attested development overlay is installed before the compiler apt transaction',()=>{
+  assert.match(build,/sudo python3 scripts\/install-cortex-dev-overlay.py/);
+  assert.ok(build.indexOf('install-cortex-dev-overlay.py') < build.indexOf('inside apt-get -s install'));
+  assert.match(build,/dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto/);
+  const overlay=read('android-native/scripts/install-cortex-dev-overlay.py');
+  assert.match(overlay,/tar\.extractall\(root,filter='data'\)/);
+  assert.match(overlay,/status\.workstation-new/);
+});

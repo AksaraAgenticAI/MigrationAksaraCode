@@ -43,9 +43,17 @@ inside dpkg --print-architecture | grep -qx arm64
 # Preserve the Android-patched glibc and loader. Fail instead of silently upgrading held libraries.
 libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
 inside apt-mark hold libc6 libc-bin
+# Use the exact upstream development overlay, including real headers, static libraries
+# and the reviewed dpkg metadata, before asking apt to resolve compiler dependencies.
+overlay="$out/devpkgs-arm64.tar"
+if [ ! -s "$overlay" ]; then overlay="$out/devpkgs-arm64.tar.gz"; fi
+test -s "$overlay"
+sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
+inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
 packages=(git gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab nodejs npm gcc g++ clang rustc cargo golang-go dpkg-dev cmake make pkg-config ffmpeg imagemagick sqlite3 curl wget dnsutils nano vim tmux htop ripgrep ca-certificates zstd)
+inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt" || { cat "$delivery/apt-plan.txt"; exit 100; }
 inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
