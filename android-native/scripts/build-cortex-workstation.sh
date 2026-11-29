@@ -84,6 +84,32 @@ git -C "$work/hermes-src" remote add origin https://github.com/NousResearch/herm
 git -C "$work/hermes-src" fetch --depth=1 origin "$pin"
 git -C "$work/hermes-src" checkout --detach FETCH_HEAD
 test "$(git -C "$work/hermes-src" rev-parse HEAD)" = "$pin"
+# Upstream compiles with the staged CPython but checks cache_from_source with
+# the host interpreter (different cache tag on Ubuntu 24.04). Run coverage in
+# the exact same isolated staged interpreter, including syntax validation.
+# Only patch the CI builder checkout; git snapshot still uses the verified pin.
+python3 - "$work/hermes-src/scripts/bundles/bytecode.py" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+source = p.read_text(encoding="utf-8")
+old = "        missing, _unparseable = _uncovered(source_root)"
+new = '''        import json
+        coverage = subprocess.check_output(
+            [str(python), "-I", "-c",
+             "import json, runpy, sys; from pathlib import Path; "
+             "missing, skipped = runpy.run_path(sys.argv[1])['_uncovered'](Path(sys.argv[2])); "
+             "print(json.dumps([[str(p) for p in missing], skipped]))",
+             str(Path(__file__).resolve()), str(source_root)],
+            text=True, timeout=30 * 60, stdin=subprocess.DEVNULL)
+        paths, _unparseable = json.loads(coverage)
+        missing = [Path(p) for p in paths]'''
+if source.count(old) != 1:
+    raise SystemExit("Hermes bytecode upstream contract changed; review pinned builder patch")
+patched = source.replace(old, new, 1)
+compile(patched, str(p), "exec")
+p.write_text(patched, encoding="utf-8")
+PY
 (
  cd "$work/hermes-src"
  # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,

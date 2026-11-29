@@ -56,3 +56,43 @@ test('Hermes native staging uses the upstream isolated PM entry point',()=>{
   assert.match(build,/stage_native\(Namespace\(out=sys\.argv\[1\]/);
   assert.doesNotMatch(build,/python3 -B -m scripts\.bundles\.native/);
 });
+
+test('Hermes bytecode coverage uses isolated staged Python and still rejects missing caches',()=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os'), path=require('node:path');
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hermes-bytecode-'));
+  const patch=build.match(/python3 - "\$work\/hermes-src\/scripts\/bundles\/bytecode\.py" <<'PY'\n([\s\S]*?)\nPY\n/);
+  assert.ok(patch,'pinned bytecode builder patch missing');
+  const fixture=path.join(tmp,'bytecode.py');
+  const source=[
+    'import subprocess, sys',
+    'from pathlib import Path',
+    'def _uncovered(root):',
+    '    from importlib.util import cache_from_source',
+    '    assert sys.flags.isolated, "coverage must use isolated staged Python"',
+    '    return [p for p in root.glob("*.py") if not Path(cache_from_source(p)).exists()], 0',
+    'def check(python, source_root):',
+    '    if True:',
+    '        missing, _unparseable = _uncovered(source_root)',
+    '        return missing',
+  ].join('\n')+'\n';
+  const run=(args)=>{
+    const p=spawnSync('python3',args,{encoding:'utf8'});
+    assert.equal(p.status,0,p.stderr||p.error?.message);
+    return p.stdout;
+  };
+  try {
+    fs.writeFileSync(fixture,source);
+    run(['-c',patch[1],fixture]);
+    run(['-c',[
+      'import pathlib, runpy, sys, py_compile',
+      'base=pathlib.Path(sys.argv[1])',
+      'root=base/"payload"; root.mkdir()',
+      'module=root/"sample.py"; module.write_text("x=1\\n")',
+      'check=runpy.run_path(str(base/"bytecode.py"))["check"]',
+      'assert check(sys.executable,root)==[module]',
+      'py_compile.compile(str(module),doraise=True)',
+      'assert check(sys.executable,root)==[]',
+    ].join('\n'),tmp]);
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});
