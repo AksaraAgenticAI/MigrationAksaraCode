@@ -28,13 +28,16 @@ internal object CortexPreviewRuntime {
         runner(context).isFile && BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst"
     fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context)
 
-    fun install(context: Context, progress: (Int) -> Unit) = synchronized(installLock) {
+    fun install(context: Context, stage: (Int) -> Unit = {}, progress: (Int) -> Unit) = synchronized(installLock) {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
+        stage(1)
         if (!installed(context)) {
             check(BootstrapManager.installBootstrapFromAssets(context, progress)) { "Bootstrap Ubuntu gagal." }
         }
+        stage(2)
         BootstrapManager.initializeFileSystem(context)
-        verifyShell(context)
+        stage(3)
+        verifyShell(context).also { stage(4) }
     }
 
     fun shell(context: Context): File {
@@ -217,18 +220,25 @@ internal object CortexPreviewRuntime {
 
     private const val maxExportBytes = 256L * 1024 * 1024
     private const val maxDirectoryEntries = 500
-    data class StorageEntry(val name: String, val relative: String, val directory: Boolean, val bytes: Long)
+    data class StorageEntry(val name: String, val relative: String, val directory: Boolean, val bytes: Long, val modified: Long)
     data class StorageListing(val entries: List<StorageEntry>, val truncated: Boolean)
 
     // Keep the browser and the export action on the same policy. Never follow symlinks
     // or expose hidden application state / Git credentials through this convenience UI.
+    private fun privateStorageName(name: String): Boolean {
+        val n = name.lowercase(java.util.Locale.ROOT)
+        return n.startsWith(".") || n in setOf("credentials","credentials.json","hosts.yml","auth.json","id_rsa","id_ed25519","secrets","secrets.json","config.yaml","config.yml","backups") ||
+            n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx") ||
+            (n.startsWith("hermes-") && n.endsWith(".tar.gz"))
+    }
+
     private fun storagePath(context: Context, relative: String): File {
         check(installed(context)) { "Ubuntu belum dipasang." }
         val base = home(context).canonicalFile
         val clean = relative.removePrefix("/home/")
         if (clean.isEmpty()) return base
         val parts = clean.split('/')
-        check(parts.all { it.isNotBlank() && !it.startsWith(".") && it != ".." }) { "Path storan tidak dibenarkan." }
+        check(parts.all { it.isNotBlank() && !privateStorageName(it) && it != ".." }) { "Path storan tidak dibenarkan." }
         var current = base
         for (part in parts) {
             current = File(current, part)
@@ -247,13 +257,13 @@ internal object CortexPreviewRuntime {
         Files.newDirectoryStream(dir.toPath()).use { stream ->
             for (path in stream) {
                 val name = path.fileName.toString()
-                if (name.startsWith(".") || Files.isSymbolicLink(path)) continue
+                if (privateStorageName(name) || Files.isSymbolicLink(path)) continue
                 val directory = Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
                 if (!directory && !Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue
                 if (entries.size >= maxDirectoryEntries) { truncated = true; break }
                 val file = path.toFile()
                 val child = if (relative.isEmpty()) name else "$relative/$name"
-                entries.add(StorageEntry(name, child, directory, if (directory) 0L else file.length()))
+                entries.add(StorageEntry(name, child, directory, if (directory) 0L else file.length(), file.lastModified()))
             }
         }
         StorageListing(entries.sortedWith(compareBy<StorageEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) }), truncated)

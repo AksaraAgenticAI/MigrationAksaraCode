@@ -16,6 +16,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/COMPLEX_UNIT_SP, 10f/);
  assert.match(s,/private fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);

@@ -1,0 +1,39 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const root='android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/';
+const s=fs.readFileSync(root+'CortexPreviewScreen.kt','utf8');
+const r=fs.readFileSync(root+'CortexPreviewRuntime.kt','utf8');
+const p=fs.readFileSync(root+'CortexPanelProbe.kt','utf8');
+test('shared modal and fixed runtime layout',()=>{
+ assert.match(s,/AksaraGlassModal\(onClose=onClose/);
+ assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
+ assert.match(s,/CortexOrbit\(vm.status,stateColor/);
+ assert.match(s,/AksaraTypography.heading/);
+ assert.match(s,/keyboard\?\.hide\(\)/);
+ assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
+ assert.match(s,/aksaraAnimationsEnabled\(\)/);
+});
+test('setup consent and actual extraction phases',()=>{
+ assert.match(s,/Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader\./);
+ assert.match(s,/Tanpa PRoot/);assert.match(s,/Tanpa Root Access/);
+ assert.match(s,/text.trim\(\).equals\("setuju", true\)/);
+ assert.match(r,/stage\(1\)[\s\S]*installBootstrapFromAssets[\s\S]*stage\(2\)[\s\S]*initializeFileSystem[\s\S]*stage\(3\)[\s\S]*verifyShell/);
+});
+test('storage filtering and panel probes do not expose credentials',()=>{
+ assert.match(r,/privateStorageName/);
+ assert.match(r,/!privateStorageName\(it\)/);
+ assert.match(r,/privateStorageName\(name\)/);
+ assert.match(p,/gh auth token >\/dev\/null 2>&1/);
+ assert.match(p,/gh api user --jq \.login/);
+ assert.match(p,/dpkg-query/);
+ assert.match(p,/finally \{[\s\S]*destroyForcibly\(\)/);
+});
+test('diagnostics and runtime are grounded in measured values',()=>{
+ assert.match(s,/CortexPanelProbe.doctor\(context,network\)/);
+ assert.match(s,/Device Test Required/);
+ assert.match(s,/Linux Child CPU","Not Sampled"/);
+ assert.match(s,/NativeResourceGovernor.allowExtraWork\(context\)/);
+ assert.match(s,/CortexPanelProbe.packages\(context\)/);
+ assert.match(s,/CortexPanelProbe.github\(context,false\)/);
+});
