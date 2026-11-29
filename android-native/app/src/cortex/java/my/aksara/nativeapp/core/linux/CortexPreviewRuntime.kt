@@ -102,6 +102,7 @@ internal object CortexPreviewRuntime {
     }
 
     /** A bounded actual native process, never a static Ready flag. */
+    @Synchronized
     fun verifyShell(context: Context): Boolean {
         // Repair both fresh and existing Ubuntu installations before the shell opens.
         val developerReady = runCatching { ensureDeveloperOverlay(context) }

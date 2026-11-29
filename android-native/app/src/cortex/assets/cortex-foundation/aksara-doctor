@@ -3,7 +3,32 @@
 set +e
 printf '\n=== Aksara Cortex Doctor 2.0 ===\n'
 failed=0
-source /usr/local/bin/aksara-resilience
+source /usr/local/bin/aksara-resilience || exit 1
+case "${1:-}" in
+  --repair-apt)
+    printf '%s\n' 'Repair configures pending Ubuntu packages. No lock deletion, package removal or full upgrade.'
+    printf 'Proceed [SETUJU/BATAL]: '
+    IFS= read -r reply || exit 1
+    [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]] || exit 0
+    mkdir -p "$HOME/.local/state/aksara-agents" || exit 1
+    exec flock -n -E 75 "$HOME/.local/state/aksara-agents/install.lock" bash -c '
+      timeout --kill-after=15s 600 sudo dpkg --configure -a &&
+      timeout --kill-after=15s 600 sudo apt-get -o DPkg::Lock::Timeout=30 --no-remove -f install -y &&
+      timeout 30 apt-get check'
+    ;;
+  --network)
+    printf '%s\n' 'Public GitHub HTTPS probe; no provider credentials or inference.'
+    timeout 15 getent ahosts github.com >/dev/null || { printf '%s\n' '[FAIL] DNS'; exit 1; }
+    printf '%s\n' '[PASS] DNS'
+    result=$(timeout 30 curl -sSI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' https://github.com/)
+    rc=$?
+    if [ "$rc" -ne 0 ]; then printf '[FAIL] HTTPS transport (exit %s)\n' "$rc"; exit 1; fi
+    printf 'HTTP %s\n' "$result"
+    case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
+    ;;
+  "") ;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--repair-apt]'; exit 2;;
+esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
 check() {
@@ -28,8 +53,12 @@ printf '\n=== Runtime health (read-only) ===\n'
 check ARM64 bash -c 'test "$(uname -m)" = aarch64'
 check Glibc getconf GNU_LIBC_VERSION
 check RootFS bash -c 'test -n "$CORTEX_ROOT" && test -d "$CORTEX_ROOT/usr"'
-check Dpkg dpkg --audit
-check TLS curl --version
+check Dpkg bash -c 'out=$(dpkg --audit 2>&1) && test -z "$out"'
+check TLSClient curl --version
+check ELF bash -c 'readelf -h "$(command -v bash)" | grep -q AArch64'
+check ELFInterpreter bash -c 'readelf -l "$(command -v bash)" | grep -q interpreter'
+check PythonVenv python3 -c 'import venv, ssl, sqlite3'
+check Pnpm pnpm --version
 check UV uv --version
 check Ripgrep rg --version
 check Disk df -Pk "$HOME"
@@ -66,4 +95,5 @@ if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download;
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi
 printf 'Doctor completed. FAIL means installed does not imply runtime compatibility.\n'
+printf 'Network check: aksara-doctor --network\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
 exit "$failed"

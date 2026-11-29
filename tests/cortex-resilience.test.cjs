@@ -64,3 +64,20 @@ test('verified cache is accepted without network; invalid bytes cannot be publis
   assert.notEqual(bad.status,0);
   assert.equal(fs.existsSync(archive),false);
 });
+
+test('health never mistakes missing Hermes configuration for readiness', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  fs.writeFileSync(path.join(tmp,'hermes'),'#!/bin/bash\nexit 0\n',{mode:0o755});
+  const env={HOME:tmp,PATH:tmp+':'+process.env.PATH};
+  assert.equal(run('cortex_agent_state hermes "$1"',[tmp],env).stdout.trim(),'Setup Required');
+});
+test('resilience contract never replays interrupted agent commands',()=>{
+  const s=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+  assert.match(s,/cortex_session_lifecycle/);
+  assert.match(s,/tiada tugasan diulang automatik/);
+  const d=fs.readFileSync(path.join(assets,'aksara-doctor'),'utf8');
+  assert.match(d,/--repair-apt/);
+  assert.match(d,/--no-remove -f install/);
+  assert.doesNotMatch(d,/rm[^\n]*\/var\/lib\/dpkg\/lock/);
+});

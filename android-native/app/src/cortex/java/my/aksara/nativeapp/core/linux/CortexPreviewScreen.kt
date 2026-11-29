@@ -136,13 +136,31 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     private var terminal: TerminalView? = null
     private var ctrl = false
+    // Metadata only: never persist commands, transcript, credentials or replay an agent.
+    private val sessionJournal = app.getSharedPreferences("cortex_session_lifecycle", Context.MODE_PRIVATE)
+    private val interruptedSlots = sessionJournal.getStringSet("active_slots",emptySet()).orEmpty().toSet()
+    private var journalSlots: Set<String> = interruptedSlots
     init {
+        for (slot in CortexSlot.entries) {
+            if (slot != CortexSlot.MAIN && slot.name in interruptedSlots) {
+                agentErrors[slot] = "Proses Android sebelumnya terhenti. Launch semula secara manual; tiada tugasan diulang automatik."
+            }
+        }
+        if (interruptedSlots.isNotEmpty()) {
+            sessionJournal.edit().remove("active_slots").apply()
+            journalSlots = emptySet()
+        }
         AksaraRuntimeService.stopTerminal = { stopSession() }
         checkRuntime()
     }
 
     private fun publishSessions() {
-        activeCount = sessions.values.count { it.isRunning }
+        val activeSlots = sessions.filterValues { it.isRunning }.keys.map { it.name }.toSet()
+        activeCount = activeSlots.size
+        if (activeSlots != journalSlots) {
+            journalSlots = activeSlots
+            sessionJournal.edit().putStringSet("active_slots",activeSlots).apply()
+        }
         AksaraRuntimeService.updateTerminalCount(activeCount)
     }
 
@@ -268,6 +286,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         refreshAgents()
         publishSessions()
         detail = if (developerReady) "Ubuntu & glibc development overlay lulus. Packages tersedia untuk setup." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
+        if (CortexSlot.MAIN.name in interruptedSlots) detail += " Sesi terdahulu terhenti; command tidak diulang."
     }
 
     fun attach(view: TerminalView) {
