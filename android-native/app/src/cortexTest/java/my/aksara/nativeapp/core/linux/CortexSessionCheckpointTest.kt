@@ -16,6 +16,20 @@ class CortexSessionCheckpointTest {
         assertNull(restored.pending)
         assertEquals("Idle",CortexSessionCheckpoint.decode(CortexSessionCheckpoint.encode(old,false))!!.status)
     }
+    @Test fun changingExecutionContextInvalidatesOldVerification() {
+        val state=CortexNativeState(workspace="project",mode="plan",model="provider/model",provider="provider",session="session",
+            status="Verified",operation="test",answer="AKSARA_OK",exit=0)
+        assertEquals("Verified",state.configured("project","plan","provider/model","provider","session").status)
+        for(changed in listOf(
+            state.configured("other","plan","provider/model","provider","session"),
+            state.configured("project","build","provider/model","provider","session"),
+            state.configured("project","plan","provider/new-model","provider","session"),
+            state.configured("project","plan","provider/model","new-provider","session"),
+            state.configured("project","plan","provider/model","provider","other-session"))) {
+            assertEquals("Idle",changed.status);assertTrue(changed.answer.isEmpty());assertNull(changed.exit)
+        }
+        assertEquals("",state.configured("other","plan","provider/model","provider","session").session)
+    }
     @Test fun damagedOrUnsafeMetadataCannotSelectAnotherDirectory() {
         assertNull(CortexSessionCheckpoint.decode("not json"))
         assertNull(CortexSessionCheckpoint.decode("""{"workspace":"../escape"}"""))

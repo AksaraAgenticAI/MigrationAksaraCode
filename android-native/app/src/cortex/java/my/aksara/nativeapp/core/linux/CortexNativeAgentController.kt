@@ -12,8 +12,17 @@ internal data class CortexNativeState(
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
-    val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String=""
-)
+    val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String=""
+) {
+    fun configured(workspace:String,mode:String,model:String,provider:String,session:String):CortexNativeState {
+        val changed=workspace!=this.workspace||mode!=this.mode||model!=this.model||provider!=this.provider||session!=this.session
+        return copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=this.workspace)"" else session,
+            status=if(changed)"Idle" else status,operation=if(changed)"" else operation,
+            answer=if(changed)"" else answer,prompt=if(changed)"" else prompt,
+            toolEvidence=if(changed)emptyList() else toolEvidence,exit=if(changed)null else exit,
+            diagnostic=if(changed)"" else diagnostic,results=emptyList(),inspection="")
+    }
+}
 
 /** Main-thread state owner; does not replay prompts after process death or write credentials. */
 internal class CortexNativeAgentController(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit) {
@@ -42,7 +51,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot)
         val next=f(old)
         states[slot]=next
-        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,s.status in setOf("Running","Installing"))
+        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,s.status in setOf("Running","Installing","Cancelling","Outcome Unknown"))
         val encoded=checkpoint(next)
         if(encoded!=checkpoint(old))checkpoints.edit().putString(slot.name,encoded).apply()
     }
@@ -54,6 +63,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
         return true
     }
     fun dismiss(slot:CortexSlot){update(slot){it.copy(pending=null)}}
+    fun invalidateVerification(slot:CortexSlot){
+        if(!isBusy(slot)&&state(slot).status=="Verified")update(slot){it.copy(status="Idle",answer="",exit=null,diagnostic="")}
+    }
     fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
     fun resumeSession(slot:CortexSlot,id:String){val s=state(slot);settings(slot,s.workspace,s.mode,s.model,s.provider,id)}
     fun settings(slot:CortexSlot,workspace:String,mode:String,model:String,provider:String,session:String):Boolean {
@@ -61,8 +73,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
-        update(slot){old->old.copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=old.workspace)"" else session,
-            results=emptyList(),inspection="",answer=if(workspace!=old.workspace)"" else old.answer)}
+        update(slot){it.configured(workspace,mode,model,provider,session)}
         return true
     }
     private fun resourceWarning():String? {
@@ -76,7 +87,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         val warning=resourceWarning()
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=listOfNotNull(warning),toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -84,10 +95,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
-                            "start","step_finish","tool","tool_result","error","result","waiting"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
+                            "start","step_finish","tool","tool_result","error","result","waiting","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
                             else->s.activity
                         }
-                        s.copy(stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
+                        s.copy(cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
                             activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
                             toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
@@ -96,7 +107,11 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
                 update(slot){s->s.copy(status=status,exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session)).takeLast(12) else s.turns)}
-            }catch(e:CancellationException){update(slot){it.copy(status="Cancelled")};throw e}
+            }catch(e:CancellationException){
+                update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->"Outcome Unknown"},
+                    diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
+                throw e
+            }
             catch(_:Exception){update(slot){it.copy(status="Failed",activity=(it.activity+"Native execution could not start. Inspect Raw Terminal or repair.").takeLast(100))}}
             finally{jobs.remove(slot);changed();finished()}
         }
@@ -119,6 +134,6 @@ internal class CortexNativeAgentController(private val app:Application,private v
         jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start()
     }
     fun closeInspection(slot:CortexSlot){if(!isBusy(slot))update(slot){it.copy(inspection="",results=emptyList())}}
-    fun cancel(slot:CortexSlot){jobs[slot]?.cancel()}
+    fun cancel(slot:CortexSlot){jobs[slot]?.let{update(slot){s->s.copy(status="Cancelling")};it.cancel()}}
     fun cancelAll(){jobs.values.toList().forEach{it.cancel()};states.keys.toList().forEach{dismiss(it)}}
 }

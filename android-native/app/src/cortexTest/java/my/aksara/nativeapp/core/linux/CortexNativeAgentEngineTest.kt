@@ -66,4 +66,14 @@ class CortexNativeAgentEngineTest {
         assertEquals("Network / TLS Failure",CortexNativeAgentEngine.classifyFailure("getaddrinfo ENOTFOUND"))
         assertEquals("",CortexNativeAgentEngine.classifyFailure("normal output"))
     }
+    @Test fun cancellationUsesOnlyMatchingJobAndExplicitTerminalEvidence() {
+        val job="a".repeat(32)
+        assertNull(CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"wrong","confirmed":true}""",job))
+        assertEquals("unknown",CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"$job","confirmed":"true"}""",job)?.label)
+        assertEquals("cancelled",CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"$job","confirmed":true,"session_id":"s"}""",job)?.label)
+        assertEquals("completed",CortexNativeAgentEngine.cancellationControl("""{"type":"cortex_cancel","job_id":"$job","terminal":true,"outcome":"completed"}""",job)?.label)
+        assertEquals("cancel",CortexNativeAgentEngine.parse("hermes","""{"type":"system","subtype":"cortex_cancel","confirmed":true}""")?.type)
+        assertEquals(-1,CortexNativeAgentEngine.parse("hermes","""{"type":"result","exit_code":"0"}""")?.code)
+    }
+
 }

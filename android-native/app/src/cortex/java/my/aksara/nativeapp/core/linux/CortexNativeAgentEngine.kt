@@ -9,6 +9,7 @@ import java.io.RandomAccessFile
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
+import java.util.UUID
 
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="")
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
@@ -56,13 +57,13 @@ internal object CortexNativeAgentEngine {
         val part=j.optJSONObject("part")
         val sid=safeSession(j.optString("session_id",j.optString("sessionID",part?.optString("sessionID").orEmpty())))
         if(id=="hermes") return when(type) {
-            "system" -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
+            "system" -> if(j.optString("subtype")=="cortex_cancel") cancellationEvent(j) else CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
             "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
             "tool_use" -> CortexAgentEvent("tool",clean(j.optString("name")).take(100),session=sid,
                 detail=j.optJSONObject("input")?.optString("command").orEmpty().takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)}.orEmpty())
             "tool_result" -> CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(j.optBoolean("is_error"))"Error" else "Returned",sid,
                 detail=redactLog(j.optString("output")))
-            "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,j.optInt("exit_code",-1),classifyFailure(j.optString("error")))
+            "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,(j.opt("exit_code") as? Int)?:-1,classifyFailure(j.optString("error")))
             else -> null
         }
         return when(type) {
@@ -82,6 +83,14 @@ internal object CortexNativeAgentEngine {
             "error" -> CortexAgentEvent("error","Engine Error",session=sid,code=1,detail=classifyFailure(j.opt("error")?.toString().orEmpty()+" "+j.optString("message")))
             else -> null
         }
+    }
+
+    private fun cancellationEvent(j:JSONObject)=CortexAgentEvent("cancel",
+        if(j.opt("confirmed")==true)"cancelled" else if(j.opt("terminal")==true)clean(j.optString("outcome")).take(80) else "unknown",
+        session=safeSession(j.optString("session_id")))
+    internal fun cancellationControl(line:String,job:String):CortexAgentEvent? {
+        val j=runCatching{JSONObject(line)}.getOrNull()?:return null
+        return if(j.optString("type")=="cortex_cancel"&&j.optString("job_id")==job)cancellationEvent(j) else null
     }
 
     fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
@@ -109,6 +118,7 @@ internal object CortexNativeAgentEngine {
     suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="plan",model:String="",provider:String="",session:String="",onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
         require(id in setOf("opencode","hermes"))
         val install=operation=="install"
+        val jobId=UUID.randomUUID().toString().replace("-", "")
         val test=operation=="test"
         val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else prompt
         val args=when(operation) {
@@ -125,7 +135,7 @@ internal object CortexNativeAgentEngine {
         journal.append("BEGIN $operation")
         suspend fun emit(e:CortexAgentEvent){
             if(e.type=="log")e.text.lineSequence().forEach{journal.append(redactLog(it))}
-            else if(e.type in setOf("stage","error","waiting"))journal.append(e.type+" "+e.label+" "+e.text.takeIf{e.type=="stage"}.orEmpty())
+            else if(e.type in setOf("stage","error","waiting","cancel"))journal.append(e.type+" "+e.label+" "+e.text.takeIf{e.type=="stage"}.orEmpty())
             withContext(Dispatchers.Main.immediate){onEvent(e)}
         }
         suspend fun drain(final:Boolean) {
@@ -167,6 +177,7 @@ internal object CortexNativeAgentEngine {
         }
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
+            if(id=="hermes"&&!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
             val running=builder.start()
@@ -214,8 +225,28 @@ internal object CortexNativeAgentEngine {
             CortexAgentResult(if(rc!=0)rc else if(!complete)70 else 0,count,complete,if(test)"" else sid,answer,if(complete)"" else diagnostic)
         } finally {
             withContext(NonCancellable) {
+                val running=p
+                if(running!=null&&running.isAlive) {
+                    if(id=="hermes"&&!install) {
+                        val control=File.createTempFile("cortex-cancel-",".json",context.cacheDir)
+                        var interrupt:Process?=null
+                        try {
+                            interrupt=CortexAgentRuntime.builder(context,folder,listOf("python3","/usr/local/bin/aksara_hermes_bridge.py","interrupt",jobId))
+                                .redirectOutput(control).redirectError(File("/dev/null")).start()
+                            if(interrupt.waitFor(12,TimeUnit.SECONDS)) {
+                                control.inputStream().use{String(it.readNBytes(16384),Charsets.UTF_8)}.lineSequence()
+                                    .mapNotNull{cancellationControl(it,jobId)}.forEach{emit(it)}
+                            } else emit(CortexAgentEvent("cancel","unknown"))
+                        } catch(_:Exception) { emit(CortexAgentEvent("cancel","unknown")) }
+                        finally { interrupt?.takeIf{it.isAlive}?.destroyForcibly();control.delete() }
+                    }
+                    running.destroy()
+                    val stopped=running.waitFor(10,TimeUnit.SECONDS)
+                    if(!stopped){running.destroyForcibly();running.waitFor(2,TimeUnit.SECONDS)}
+                    runCatching{drain(true)}
+                    if(id!="hermes"||install)emit(CortexAgentEvent("cancel",if(!install&&stopped&&running.exitValue() in setOf(130,143))"cancelled" else "unknown"))
+                }
                 journal.append("END $operation")
-                p?.takeIf{it.isAlive}?.let{it.destroy();if(!it.waitFor(5,TimeUnit.SECONDS))it.destroyForcibly()}
                 out.delete();err.delete()
             }
         }

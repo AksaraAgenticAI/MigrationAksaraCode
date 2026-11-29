@@ -63,3 +63,23 @@ test('supervisor preserves executable failures and forwards the requested interr
  await until(()=>fs.existsSync(marker));child.kill('SIGINT');
  assert.equal(await done,130);assert.equal(fs.readFileSync(received,'utf8'),'2');
 });
+test('CLI inference verification rejects banners and stale context receipts',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-agent-verification.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('managed binary update retains a verified rollback path without replacing independent changes',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-binary-transaction.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('coordinated workload evidence guards reject simulated success claims (fixtures)',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-agent-workloads.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('acceptance deadlines terminate supervised process trees and retain complete output',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-process-capture.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});
+test('Hermes bridge cancels only its admitted task and preserves truthful unknown outcomes (fixtures)',()=>{
+ const r=spawnSync('python3',['android-native/ci/test-cortex-hermes-bridge.py'],{encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
+});

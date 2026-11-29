@@ -83,3 +83,9 @@ This artifact is the existing workflow's **SHA-scoped QA fallback**, not a stabl
 Local delivery workspace: `/workspace/delivery/final/` includes the APK, `SHA256SUMS`, `APK-SIGNATURE.txt`, `APK-METADATA.txt`, `SOURCE-COMMIT.txt`, unit-test results and `stockfish-19-corresponding-source.tar.gz`. The corresponding-source archive SHA-256 is `b0e851ae24b951d461ca69971e6b008d280e19053dc76d0c31399916f2f9f894`.
 
 Modified paths are listed in [MODIFIED-FILES.txt](MODIFIED-FILES.txt). The executable code is limited to Cortex; shared runtime/voice/chess sources and unrelated product modules were not changed. The successful APK build does not close the 46 blocked acceptance cases or the remaining engineering gaps described in REPORT.md.
+
+## Continuation candidate — local regression evidence
+
+The continued work described in REPORT.md adds structured CLI verification/context receipts, verified OpenCode binary transactions, real-workload evidence guards, complete process capture, detached-descendant supervision and admission-specific Hermes cancellation. The owner explicitly confirmed that no device connection is available yet; all 46 device acceptance cases remain BLOCKED.
+
+Local checks on this candidate: **87 host checks passed**, including embedded Python host fixture suites (13 verification, 10 binary transaction, 6 workload evidence, 7 process capture, 8 Hermes control tests; these are not extra device cases). Kotlin compilation and **349 app JVM tests passed**, including the new execution-context invalidation and cancellation evidence checks. Bootstrap installer fixtures, knowledge-index sync, performance/preservation contracts and Android/Web voice sync passed. Final CI, APK digest and signing evidence for this continuation are recorded separately once the new committed snapshot has built; QA #45 above remains evidence only for its older source snapshot.

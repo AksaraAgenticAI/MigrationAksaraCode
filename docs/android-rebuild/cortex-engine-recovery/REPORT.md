@@ -23,7 +23,7 @@ flowchart TD
   UBUNTU --> AGENTS[aksara-agents / session and installation locks]
   AGENTS --> OC[OpenCode v2.4.0 official JSON run interface]
   AGENTS --> H[Hermes pinned official staged installer and stream-json]
-  AGENTS --> SUP[Process-group supervisor / project lock]
+  AGENTS --> SUP[Owned-process supervisor / project lock]
   H --> PM[PM-selected Python and dependencies / UV / Node / pnpm]
   H --> PRODUCTS[Launchers / TUI / web / maintenance / SQLite verdict]
 ```
@@ -76,7 +76,7 @@ The pinned source's tests verify failed product completion, unsafe SQLite verdic
 
 OpenCode's native bridge uses documented JSON events and feature-detected standalone execution. Hermes uses `--in`, `chat --oneshot --format stream-json --query-file -`, with literal stdin and official resume IDs. No TUI scraping, synthetic answers, provider key injection, `--auto` permission bypass, simulated tools or successful empty turns were added. Real provider responses and upstream interactive approvals remain device/provider acceptance gates. No credentials were available to reproduce the reported no-response turn here.
 
-Additional existing capability gaps remain open. The Hermes installer still passes its pre-existing `--skip-browser` and `--skip-computer-use` bootstrap options; this work did not prove those optional runtimes compatible with Android or enable them. Their later upstream installation/operation must be tested before claiming maximum agent capability. The OpenCode v2.4.0 checksum pin governs new downloads; the existing fast path preserves a working detected executable rather than silently upgrading every existing version. The native JSON verification path is stricter than the legacy raw CLI inference test/ready-marker path, which still requires consolidation and freshness testing. These limitations are not closed by the host parser tests or the successful APK build.
+Additional existing capability gaps remain open. The Hermes installer still passes its pre-existing `--skip-browser` and `--skip-computer-use` bootstrap options; this work did not prove those optional runtimes compatible with Android or enable them. Their later upstream installation/operation must be tested before claiming maximum agent capability. The OpenCode v2.4.0 checksum pin governs new downloads; the existing fast path preserves a working detected executable rather than silently upgrading every existing version. The continuation consolidates the legacy CLI verification path onto official structured events and context-bound readiness receipts, as detailed below. These limitations are not closed by the host parser tests or the successful APK build.
 
 ## All 40 engineering domains — disposition
 
@@ -120,7 +120,7 @@ Additional existing capability gaps remain open. The Hermes installer still pass
 | 34 Integrity | Pins/checksums/attestation/signing and archive/credential boundaries retained; installer verified before execution. Distribution-wide license audit remains open. |
 | 35 Doctor | Real selected-Python/SQLite/product/launcher evidence added; full acceptance command bundled. No binary-exists ⇒ full-operation inference. |
 | 36 Recovery | Targeted product invalidation, earlier checkpoints and user data preserved; no stale-lock deletion/destructive recovery. |
-| 37 Updates/rollback | Existing explicit Hermes upstream update/profile backup retained. Independent transactional rollback for every runtime/tool is not implemented. |
+| 37 Updates/rollback | Verified managed OpenCode publication, prior-binary backup, explicit update/rollback and interrupted transaction journal added. Existing explicit Hermes upstream update/profile backup retained. Transactional rollback for every runtime/tool is not implemented. |
 | 38 Observability | Exit-backed completion, durable chronological diagnostic tail, source/metadata/signature evidence. Simplified View Logs UI preserved. |
 | 39 Testing | Host process/orchestration tests, JVM tests, upstream unit contracts, actual BLOCKED matrix and on-device workload runner. Physical acceptance remains required. |
 | 40 Build/delivery | P0 successful Cortex workflow; final build/report/artifact in VALIDATION.md. ARM64/SDK35/signing/source obligations preserved. |
@@ -139,7 +139,7 @@ Additional existing capability gaps remain open. The Hermes installer still pass
 | Event size, visible logs/history, storage listing bounds | UI/parser resource limits retained. They are not a claim of complete arbitrary-event compatibility; raw CLI remains available. |
 | Profile archive byte/entry limits | Existing extraction/resource protection retained; no unrestricted archive restoration introduced. |
 
-A rootless app cannot supply kernel namespaces, privileged mounts, systemd as Android PID 1, unrestricted `/proc`, host-root operations, kernel modules or a guaranteed daemon lifetime. Upstream userspace identity translation supports package workflows but does not create Android root. Electron desktop, service-manager/gateway scheduling, protected ports/device interfaces and toolchain syscall coverage must be assessed individually. Android/OEM background policy and SIGKILL can terminate sessions; restoring an ID does not restore a killed process. The supervisor manages its own process group; deliberate detach/new-session escape or SIGKILL of the supervisor is not a guarantee of complete descendant ownership. The shared lock cannot prevent an unrelated manual writer.
+A rootless app cannot supply kernel namespaces, privileged mounts, systemd as Android PID 1, unrestricted `/proc`, host-root operations, kernel modules or a guaranteed daemon lifetime. Upstream userspace identity translation supports package workflows but does not create Android root. Electron desktop, service-manager/gateway scheduling, protected ports/device interfaces and toolchain syscall coverage must be assessed individually. Android/OEM background policy and SIGKILL can terminate sessions; restoring an ID does not restore a killed process. The supervisor tracks its own descendants across nested sessions using Linux subreaper adoption, visible ancestry and PID start times. It preserves an upstream-owned shared Hermes gateway identified by its live ownership record. Android may deny process inspection or terminate the supervisor with SIGKILL; complete cleanup cannot be guaranteed then. The shared lock cannot prevent an unrelated manual writer.
 
 ## Reproducible device verification and evidence
 
@@ -174,3 +174,37 @@ No application ID, target/min SDK, native source pin, rootfs location, user prof
 When stable signing secrets are absent, the existing workflow creates a SHA-scoped preview package with a CI debug certificate. Such a package is a separate sandbox and **cannot** upgrade a differently identified/signed installation in place. Do not uninstall an existing runtime or claim migration occurred. Stable same-package upgrades require the existing certificate and increasing version code. Device preservation is BLOCKED until tested.
 
 Cortex license/upstream source references and Stockfish corresponding source remain in the workflow delivery. Ubuntu package sources remain available through upstream distribution channels. This repair does not certify every transitive binary's complete redistribution/license compliance; the complete distribution license audit remains a release gate.
+
+
+## Continued engineering after the first APK candidate
+
+The user confirmed that **no Android device connection is available yet**. The following changes have real host regression coverage; Android installation, gateway control and inference remain BLOCKED, including the exact device-specific Runtime Products exit-1 failure.
+
+- **Truthful legacy verification:** `aksara-agent-verify.py` consumes official OpenCode/Hermes structured events through the actual headless launcher. A banner, plain `AKSARA_OK`, intermediate tool step, blank reply, malformed exit code or earlier error cannot verify a runtime. Readiness receipts bind executable metadata, configuration contents, provider-environment hashes, workspace and runtime facts. Only hashes, not credentials, enter receipts; old empty markers and changed contexts become stale. Native settings changes invalidate prior verification immediately.
+- **Managed binary updates:** `aksara_binary_transaction.py` stages and probes the actual executable before atomic publication, backs up the preceding binary by SHA-256, persists a durable transaction journal and restores after a failed post-publication probe. Explicit `aksara-agents update opencode` targets the known compatibility pin; `rollback opencode` validates the backup and refuses to overwrite independently changed commands. Existing profiles, projects and agent memory remain untouched. This is OpenCode binary rollback, not universal environment rollback.
+- **Reliable acceptance subprocess capture:** `aksara_process_capture.py` retains complete private output, bounds only the displayed summary, preserves actual exits and gracefully terminates owned descendants on deadlines. Reproduction showed that Python `subprocess.run(timeout=...)` could SIGKILL the supervisor while leaving its child running; the replacement gives the supervisor time to perform cleanup. Private full logs may contain agent/tool content and must be reviewed before sharing.
+- **Actual shared-project workload procedure:** the opt-in `--agent-workloads` runner asks OpenCode to repair a seeded defect and create tests, independently runs the produced Python project in Ubuntu, asks Hermes to inspect a hidden review token and produce a review artifact, and checks session continuation using an earlier-turn marker absent from the follow-up prompt. Tests require actual files, command exits when exposed, independent test results and matching session identities. Host fixtures exercise rejection of fabricated success; they are not real agent workload PASS results.
+- **Owned process trees:** the supervisor adopts orphaned descendants, tracks PID start times and handles nested `setsid` processes. A SIGTERM-ignoring detached fixture reproduced the former leak; tests now verify cleanup. An upstream-owned detached Hermes gateway is explicitly retained with its subtree, so cancelling one viewer cannot kill other sessions. Exit 76 reports incomplete kernel cleanup rather than claiming cancellation.
+
+### Hermes gateway ownership and scoped cancellation
+
+Source inspection of the pinned upstream found a separate integration defect: Hermes CLI is a viewer of a persistent gateway authority. `gateway_client.py` and `gateway_chat.launch_from_args` explicitly allow accepted work to continue after the viewer closes. The original JSON emitter binds the real session internally but normally exposes it only in the final result; the native UI therefore lacked early identity and could report Cancelled while the task continued.
+
+`aksara_hermes_bridge.py` uses upstream `_launchers.runtime_command` and `hermes_bootstrap` to retain the selected managed Python/dependency generation. A narrow pinned `GatewayChatView` adapter preserves the original CLI and submits each prompt exactly once. It emits the actual bound session and returned admission ID immediately, and stores only those control identities in private job metadata. Cancellation calls official `prompt.cancel(session_id, admission_id)` and polls `prompt.receipt`; it never sends a broad session interrupt or shuts down the shared gateway. Only a terminal receipt with outcome `cancelled` confirms cancellation. An already completed/failed task is reported as such; transport uncertainty remains unknown.
+
+The Android native engine requests this admission-specific cancellation before stopping its local viewer. The controller displays Cancelling while stopping and only displays Cancelled with positive evidence. Metadata survives interruption without replaying prompts. The normal official interactive CLI remains unchanged; closing that viewer may detach while accepted work continues. These control paths are covered by host RPC fixtures and JVM parser tests, **not yet by a real Hermes gateway on Android**.
+
+Project locks cover supervised headless client lifetimes. An upstream gateway admission whose outcome is unknown can outlive that client; its task lease is not yet extended across independent manual tools or detached gateway work. Check/resume that recorded session before starting another writer in the same workspace. The current advisory lock is not a complete distributed write-coordination system.
+
+### Reproducing the added device checks
+
+Inside the real Main Session, after configuring providers through the official tools:
+
+```sh
+python3 /usr/local/bin/aksara-acceptance.py --output "$HOME/cortex-acceptance.json" \
+  --packages --dependencies --install-agents --inference --agent-workloads
+aksara-doctor --hermes
+aksara-doctor --updates
+```
+
+The flags authorize real package/dependency installation and provider requests in newly created test directories. Review the private JSON evidence and logs, generated source/tests and review artifact independently. Cancellation must additionally be tested while a real admitted task is queued and executing, with a second Hermes session active; confirm only the requested admission stops and the shared gateway/other session survive. Interrupt networking during cancellation and verify the native UI reports unknown rather than Cancelled. No acceptance result is promoted to PASS by these instructions.

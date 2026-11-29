@@ -20,6 +20,9 @@ import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from aksara_agent_protocol import CHALLENGE, VerificationStream
+from aksara_agent_workloads import run as run_agent_workloads
+from aksara_process_capture import capture
 
 NAMES = {
     'U': ['Ubuntu initialization', 'Native ARM64 execution', 'APT update', 'Package installation and detection',
@@ -50,6 +53,7 @@ def main():
     parser.add_argument('--dependencies', action='store_true', help='Authorize pinned PyPI/npm dependency downloads into new test projects')
     parser.add_argument('--install-agents', action='store_true', help='Run both real pinned installers (can take hours)')
     parser.add_argument('--inference', action='store_true', help='Authorize one provider request per agent using existing configuration')
+    parser.add_argument('--agent-workloads', action='store_true', help='Authorize real agent project creation/defect repair, Hermes review, and session continuation requests in a new shared workspace')
     args = parser.parse_args()
     os.umask(0o077)
     rows = {f'{prefix}{i:02}': {'name': name, 'status': 'NOT TESTED', 'reason': 'Requires interactive device/workload acceptance; see engineering report', 'evidence': []}
@@ -70,15 +74,22 @@ def main():
         publish()
         print('BLOCKED: no Android ARM64 Cortex runtime. No acceptance commands executed.')
         return 2
-    work = Path(tempfile.mkdtemp(prefix='cortex-acceptance-', dir=Path.home()))
+    try:
+        base=Path.home()/'aksara-agent-workspace'
+        if base.is_symlink():raise RuntimeError('Shared workspace root is a symlink')
+        base.mkdir(exist_ok=True)
+        if base.resolve().parent!=Path.home().resolve():raise RuntimeError('Invalid shared workspace root')
+        work=Path(tempfile.mkdtemp(prefix='acceptance-',dir=base))
+    except (OSError,RuntimeError) as exc:
+        for row in rows.values():row.update(status='BLOCKED',reason=redacted(str(exc)))
+        publish();return 2
     report['workspace'] = str(work)
 
     def command(argv, cwd=work, input=None, timeout=180):
-        started = time.monotonic()
-        result = subprocess.run(argv, cwd=cwd, input=input, text=True, encoding='utf-8', errors='replace',
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
-        evidence = {'argv': argv, 'exit': result.returncode, 'seconds': round(time.monotonic() - started, 3),
-                    'output': redacted(result.stdout)}
+        result=capture(argv,cwd=cwd,input=input,timeout=timeout)
+        evidence={'argv':argv,'exit':result.returncode,'process_exit':result.process_exit,
+                  'timed_out':result.timed_out,'seconds':result.seconds,'private_log':result.log_path,
+                  'output':redacted(result.stdout)}
         return result, evidence
 
     def case(key, action):
@@ -204,21 +215,16 @@ const s=require('node:http').createServer((q,r)=>r.end('42'));s.listen(0,'127.0.
             blocked(key, 'Requires existing provider authentication and --inference authorization'); continue
         def inference(agent=agent):
             argv = ['bash', '/usr/local/bin/aksara-agents', 'headless', agent]
-            prompt = 'Reply only with AKSARA_OK. Do not use tools.'
+            prompt = CHALLENGE
             argv += ['run', '--format', 'json', '--agent', 'plan', '--', prompt] if agent == 'opencode' else ['--in', str(work), 'chat', '--oneshot', '--format', 'stream-json', '--query-file', '-']
             r, evidence = command(argv, input=prompt if agent == 'hermes' else None, timeout=240)
-            events = []
-            for line in r.stdout.splitlines():
-                try: events.append(json.loads(line))
-                except ValueError: pass
-            if agent == 'hermes':
-                final = [e for e in events if e.get('type') == 'result']
-                ok = final and final[-1].get('exit_code') == 0 and final[-1].get('text', '').strip() == 'AKSARA_OK'
-            else:
-                ok = [e.get('part', {}).get('reason') for e in events if e.get('type') == 'step_finish'][-1:] == ['stop'] and not any(e.get('type') == 'error' for e in events) and ''.join(e.get('part', {}).get('text', '') for e in events if e.get('type') == 'text').strip() == 'AKSARA_OK'
-            assert r.returncode == 0 and ok, json.dumps(evidence)
+            stream=VerificationStream(agent)
+            for line in r.iter_lines(): stream.accept(line)
+            assert stream.verified(r.returncode), json.dumps(evidence)
             return [evidence]
         case(key, inference)
+    if args.agent_workloads:
+        run_agent_workloads(work,command,rows,report,publish,redacted)
     try:
         evidence = checked(['ffmpeg', '-nostdin', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=10', '-t', '2', '-c:v', 'mpeg4', str(work / 'sample.mp4')])
         evidence2 = checked(['ffprobe', '-v', 'error', '-show_entries', 'format=duration,size', '-of', 'json', str(work / 'sample.mp4')])
@@ -228,7 +234,7 @@ const s=require('node:http').createServer((q,r)=>r.end('42'));s.listen(0,'127.0.
         report['workloads']['ffmpeg'] = {'status': 'FAIL', 'reason': redacted(str(exc))}
     publish()
     print(str(args.output))
-    if any(r['status'] == 'FAIL' for r in rows.values()) or report['workloads']['ffmpeg']['status'] == 'FAIL': return 1
+    if any(r['status'] == 'FAIL' for r in rows.values()) or any(w.get('status')=='FAIL' for w in report['workloads'].values()): return 1
     return 2 if any(r['status'] != 'PASS' for r in rows.values()) else 0
 
 
