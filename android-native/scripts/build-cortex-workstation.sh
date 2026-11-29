@@ -110,6 +110,22 @@ patched = source.replace(old, new, 1)
 compile(patched, str(p), "exec")
 p.write_text(patched, encoding="utf-8")
 PY
+# Android phones do not provide the NVIDIA CUDA runtime. Keep CPU and Vulkan,
+# plus every other upstream tool; omit the incompatible CUDA accelerator before
+# staging, so upstream facts, locks and manifest are still generated honestly.
+python3 - "$work/hermes-src/scripts/bundles/native.py" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+old = '    if "python" not in names:'
+new = '    if target == "linux-arm64":\n        names = [name for name in names if name != "llamacpp-cuda"]\n' + old
+if s.count(old) != 1:
+    raise SystemExit("Hermes package selection contract changed")
+s = s.replace(old, new, 1)
+compile(s, str(p), "exec")
+p.write_text(s, encoding="utf-8")
+PY
 (
  cd "$work/hermes-src"
  # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,
@@ -133,6 +149,15 @@ sudo install -m 755 /dev/stdin "$root/usr/local/bin/hermes" <<'WRAPPER'
 set -e
 payload="${CORTEX_ROOT:-}/opt/aksara/hermes"
 export HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
+# One-time migration for this Cortex profile. Preserve provider credentials and
+# allow later user tool changes; never overwrite the profile on every launch.
+marker="$HERMES_HOME/.aksara-full-toolsets-v1"
+if [ ! -f "$marker" ]; then
+  mkdir -p "$HERMES_HOME"
+  bash "$payload/bin/hermes" tools enable video video_gen x_search stt kanban context_engine a2a >&2
+  bash "$payload/bin/hermes" config set stt.enabled true >&2
+  touch "$marker"
+fi
 exec bash "$payload/bin/hermes" "$@"
 WRAPPER
 # Expose pinned UV/Bun if the sealed store contains these commands. The manifest smoke verifies them
@@ -148,6 +173,11 @@ sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-workstation "
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 hermes tools list | tee "$delivery/hermes-toolsets.txt"
+# Check configured selections, not provider inference. stt is config-only upstream.
+for name in video video_gen x_search kanban context_engine a2a; do
+  grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes toolset not enabled: $name"; exit 1; }
+done
 # Retain package copyright notices; no user profiles, package caches or CI credentials.
 inside apt-get clean
 sudo rm -f "$policy" "$root/etc/resolv.conf"
@@ -181,7 +211,9 @@ for directory, dirs, files in os.walk(root,followlinks=False):
 PY
 sudo mkdir -p "$root/var/lib/apt/lists/partial"
 # Native extractor handles a tar.zst; no separate user download. Keep under GitHub single asset cap.
-sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T0 -10 -o "$delivery/bootstrap-arm64.tar.zst"
+sudo du -x -h -d 2 "$root" | sort -hr | head -n 80 > "$delivery/rootfs-size.txt" || true
+cat "$delivery/rootfs-size.txt"
+sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
 zstd -t "$delivery/bootstrap-arm64.tar.zst"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
