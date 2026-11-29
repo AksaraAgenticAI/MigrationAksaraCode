@@ -33,3 +33,11 @@ test('fresh initialization checks actual local execution before a durable receip
   assert.match(build,/sudo mv -- "\$work\/original-policy-rc.d" "\$policy"/);
   assert.doesNotMatch(build,/Unexpected existing policy-rc.d/);
 });
+
+test('PPTX is bundled using an integrity-pinned wheel and real import',()=>{
+  assert.doesNotMatch(build.match(/packages=\([^\n]+\)/)[0],/python3-pptx/);
+  assert.match(build,/python_pptx-1\.0\.2-py3-none-any\.whl/);
+  assert.match(build,/160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba/);
+  assert.match(build,/--no-deps --no-index/);
+  assert.match(build,/from pptx import Presentation/);
+});

@@ -45,13 +45,21 @@ libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
 inside apt-mark hold libc6 libc-bin
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
-packages=(git gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-pptx python3-reportlab nodejs npm gcc g++ clang rustc cargo golang-go dpkg-dev cmake make pkg-config ffmpeg imagemagick sqlite3 curl wget dnsutils nano vim tmux htop ripgrep ca-certificates zstd)
+packages=(git gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab nodejs npm gcc g++ clang rustc cargo golang-go dpkg-dev cmake make pkg-config ffmpeg imagemagick sqlite3 curl wget dnsutils nano vim tmux htop ripgrep ca-certificates zstd)
 inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
-inside python3 -c 'import numpy, scipy, pandas, PIL, matplotlib, docx, openpyxl, pptx, reportlab, sqlite3'
+# Ubuntu resolute has no python3-pptx; install the exact upstream pure-Python wheel in CI.
+wheel=python_pptx-1.0.2-py3-none-any.whl
+curl -fL --retry 4 --connect-timeout 20 "https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/$wheel" -o "$work/$wheel"
+printf '%s  %s\n' 160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba "$work/$wheel" | sha256sum -c -
+sudo install -m 644 "$work/$wheel" "$root/tmp/$wheel"
+inside python3 -m pip install --break-system-packages --no-deps --no-index --no-cache-dir "/tmp/$wheel"
+sudo rm -f "$root/tmp/$wheel"
+printf 'python-pptx\t1.0.2\tpure-python-wheel\tsha256:160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba\n' >> "$delivery/ubuntu-packages.tsv"
+inside python3 -c 'import numpy, scipy, pandas, PIL, matplotlib, docx, openpyxl, pptx, reportlab, sqlite3; from pptx import Presentation; assert Presentation() is not None'
 # Known OpenCode artifact, same pin as the existing installer.
 curl -fL --retry 4 --connect-timeout 20 https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz -o "$work/opencode.tgz"
 printf '%s  %s\n' fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$work/opencode.tgz" | sha256sum -c -
