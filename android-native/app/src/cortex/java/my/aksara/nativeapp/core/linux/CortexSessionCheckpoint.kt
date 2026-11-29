@@ -5,13 +5,16 @@ import org.json.JSONObject
 /** Recovery metadata only. Never persists/replays prompts, transcripts, tools or credentials. */
 internal object CortexSessionCheckpoint {
     fun encode(s:CortexNativeState, active:Boolean):String = JSONObject().apply {
-        put("workspace",s.workspace);put("mode",s.mode);put("model",s.model)
+        put("schema",2);put("workspace",s.workspace);put("mode",s.mode);put("model",s.model)
         put("provider",s.provider);put("session",s.session);put("interrupted",active)
     }.toString()
     fun decode(value:String):CortexNativeState? = runCatching {
         val j=JSONObject(value)
         val workspace=j.optString("workspace","default")
-        val mode=j.optString("mode","plan")
+        val savedMode=j.optString("mode","build")
+        require(savedMode in setOf("plan","build"))
+        // One-time migration: old installs defaulted to Plan. New explicit Plan choices persist.
+        val mode=if(j.optInt("schema",1)<2 && savedMode=="plan")"build" else savedMode
         val model=j.optString("model")
         val provider=j.optString("provider")
         val session=j.optString("session")

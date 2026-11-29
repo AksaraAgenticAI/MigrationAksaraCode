@@ -93,8 +93,11 @@ internal object CortexNativeAgentEngine {
         return if(j.optString("type")=="cortex_cancel"&&j.optString("job_id")==job)cancellationEvent(j) else null
     }
 
+    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal, bukan Bahasa Indonesia. Gunakan aku/kau dalam perbualan santai, dan istilah Malaysia seperti fail, jalankan, guna dan kemas kini. Kekalkan kod, command, identifier dan nama fail. Jika pengguna meminta bahasa lain, ikut permintaan itu. Laksanakan objektif jika mod membenarkan; jangan berhenti pada rancangan jika kerja diminta.\n\nObjektif pengguna:\n"
+    internal fun localizedObjective(prompt:String):String { require(prompt.isNotBlank()&&prompt.length<=16000);return LANGUAGE_GUIDANCE+prompt }
+
     fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
-        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000)
+        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000+LANGUAGE_GUIDANCE.length)
         require(model.isEmpty()||Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model))
         require(provider.isEmpty()||Regex("[a-zA-Z0-9_-]{1,60}").matches(provider))
         require(session.isEmpty()||safeSession(session).isNotEmpty())
@@ -115,12 +118,13 @@ internal object CortexNativeAgentEngine {
         return args
     }
 
-    suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="plan",model:String="",provider:String="",session:String="",onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
+    suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="build",model:String="",provider:String="",session:String="",credential:CortexAgentCredential?=null,onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
         require(id in setOf("opencode","hermes"))
         val install=operation=="install"
+        fun scrub(value:String)=credential?.redact(value)?:value
         val jobId=UUID.randomUUID().toString().replace("-", "")
         val test=operation=="test"
-        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else prompt
+        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else if(install) "" else localizedObjective(prompt)
         val args=when(operation) {
             "install"->listOf("bash",script,"native-install",id)
             "test","run"->taskArgs(id,actualPrompt,mode,model,provider,if(test) "" else session,folder.absolutePath)
@@ -151,7 +155,8 @@ internal object CortexNativeAgentEngine {
                 if(end<=0){if(bytes.size==chunk)error("Oversized engine event");return}
                 offset+=end
                 val logBatch=ArrayDeque<String>()
-                for(line in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
+                for(rawLine in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
+                    val line=scrub(rawLine)
                     if(line.isBlank())continue
                     val e=parse(id,line.trim())
                     if(e==null){
@@ -177,6 +182,7 @@ internal object CortexNativeAgentEngine {
         }
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
+            if(!install)credential?.applyTo(builder.environment())
             if(id=="hermes"&&!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
@@ -207,14 +213,14 @@ internal object CortexNativeAgentEngine {
                 if(!install&&count==0&&now-start>=30000&&!reportedWait){reportedWait=true;emit(CortexAgentEvent("waiting","Waiting for first engine event"))}
                 if(!install&&count==0&&now-start>=120000){
                     val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
-                    return@withContext CortexAgentResult(124,count,false,sid,answer,classifyFailure(String(tail,Charsets.UTF_8)).ifEmpty{"No Engine Event / Startup Timeout"})
+                    return@withContext CortexAgentResult(124,count,false,sid,answer,classifyFailure(scrub(String(tail,Charsets.UTF_8))).ifEmpty{"No Engine Event / Startup Timeout"})
                 }
                 delay(250)
             }
             drain(true)
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
-                val stderr=String(tail,Charsets.UTF_8)
+                val stderr=scrub(String(tail,Charsets.UTF_8))
                 if(diagnostic.isEmpty())diagnostic=classifyFailure(stderr)
                 stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
@@ -250,6 +256,18 @@ internal object CortexNativeAgentEngine {
                 out.delete();err.delete()
             }
         }
+    }
+
+    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential):Boolean=withContext(Dispatchers.IO){
+        var p:Process?=null
+        try{
+            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(File("/dev/null")).start()
+            p=running
+            running.outputStream.use{credential.writeHermesPayload(it)}
+            val started=SystemClock.elapsedRealtime()
+            while(running.isAlive){ensureActive();if(SystemClock.elapsedRealtime()-started>90000)return@withContext false;delay(150)}
+            running.exitValue()==0
+        }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroyForcibly()}}
     }
 
     suspend fun inspect(context:Context,id:String,folder:File,kind:String):List<String> = withContext(Dispatchers.IO) {

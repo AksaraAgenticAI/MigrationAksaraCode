@@ -37,7 +37,7 @@ test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/No Engine Event \/ Startup Timeout/);
  assert.match(engine,/withContext\(NonCancellable\)/);
 });
-test('execution requires confirmation; native config does not accept API key field',()=>{
+test('execution requires confirmation; native credentials are not regular model fields',()=>{
  assert.match(controller,/pending=CortexNativeRequest/);
  assert.match(controller,/val req=old.pending\?:return/);
  assert.match(panel,/Approve Agent Execution/);
@@ -57,4 +57,55 @@ test('Hermes bootstrap retries do not invalidate verified dependency receipts me
  assert.match(shell,/rm -f "\$checkpoints\/venv.ok"\s+prepare_pinned_uv\s+official_stage venv 1200/);
  assert.doesNotMatch(shell,/\$source\/\.venv\/bin\/python/);
  assert.match(shell,/return "\$rc"/);
+});
+
+
+test('native terminal keeps daily operations in shared conversation UI',()=>{
+ assert.match(panel,/val conversation=s.turns.filter/);
+ assert.match(panel,/if\(!showSettings\)return@Column/);
+ assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
+ assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);
+ assert.match(shell,/--complete-native/);
+ assert.match(shell,/native-core-v1/);
+ assert.match(shell,/--native-core/);
+});
+
+
+test('both native agents default to execution and use Malaysian Malay guidance without changing the original UI objective',()=>{
+ assert.match(controller,/val mode:String="build"/);
+ assert.match(engine,/else if\(install\) "" else localizedObjective\(prompt\)/);
+ assert.match(engine,/Bahasa Melayu Malaysia/);
+ assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
+ assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);
+ assert.match(panel,/Markwon.builder/);
+ assert.match(panel,/AgentMarkdown\(s.answer/);
+ assert.match(panel,/Retry Task/);
+});
+
+
+test('display history is separately encrypted, bounded and never replayed',()=>{
+ const h=fs.readFileSync(root+'CortexAgentHistory.kt','utf8');
+ assert.match(h,/AES\/GCM\/NoPadding/);assert.match(h,/noBackupFilesDir/);assert.match(h,/takeLast\(12\)/);
+ assert.match(h,/updateAAD\(slot.name/);assert.match(controller,/persistHistory\(slot\)/);
+ assert.match(panel,/Clear Local History/);
+});
+
+
+test('session provider configuration does not place keys in prompts, argv or checkpoints',()=>{
+ const c=fs.readFileSync(root+'CortexAgentCredential.kt','utf8');
+ assert.match(c,/env\[variable\]=secret/);assert.match(c,/OPENROUTER_API_KEY/);
+ assert.match(panel,/PasswordVisualTransformation/);assert.match(engine,/credential\?\.applyTo\(builder.environment\(\)\)/);
+ assert.match(shell,/session credential requires standalone OpenCode/);
+ assert.match(controller,/credentials.remove\(slot\)/);
+ assert.match(engine,/val line=scrub\(rawLine\)/);
+});
+
+
+test('Hermes provider uses pinned official profile writer and stdin instead of transient gateway environment',()=>{
+ const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
+ assert.match(bridge,/from hermes_cli.config_env_routing import save_env_setting/);
+ assert.match(bridge,/save_env_setting\(variable,key\)/);
+ assert.match(engine,/credential.writeHermesPayload\(it\)/);
+ assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
+ assert.match(shell,/configure-provider/);
 });

@@ -122,7 +122,7 @@ install_hermes() (
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
   if cortex_probe hermes 30 && [ ! -f "$state/install-pending-hermes" ] &&
-      python3 /usr/local/bin/aksara-hermes-diagnose.py; then
+      python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core; then
     native_event launcher completed
     step "Existing Hermes detected; preserving configuration, memory and skills."
     timeout 90 hermes --version
@@ -157,7 +157,10 @@ install_hermes() (
   official_stage(){
     local stage="$1" limit="$2" rc=0 heartbeat
     phase "Installing: $stage"
-    if [ "$(cat "$checkpoints/$stage.ok" 2>/dev/null || :)" = "$hermes_commit" ]; then
+    if [ "$stage" = products ]; then step "Native Hermes core; optional desktop TUI/Web UI are not part of this profile."; fi
+    local receipt="$hermes_commit"
+    if [ "$stage" = products ]; then receipt="$hermes_commit:native-core-v1"; fi
+    if [ "$(cat "$checkpoints/$stage.ok" 2>/dev/null || :)" = "$receipt" ]; then
       step "Checkpoint restored: $stage"
       return 0
     fi
@@ -181,7 +184,7 @@ install_hermes() (
       local product_log="$state/hermes-products.log"
       : > "$product_log"
       local -a product_status
-      if timeout --kill-after=15s "$limit" bash "$installer" "${args[@]}" --stage "$stage" 2>&1 | tee "$product_log"; then
+      if timeout --kill-after=15s "$limit" python3 /usr/local/bin/aksara-hermes-diagnose.py --complete-native 2>&1 | tee "$product_log"; then
         product_status=("${PIPESTATUS[@]}")
       else
         product_status=("${PIPESTATUS[@]}")
@@ -208,7 +211,7 @@ install_hermes() (
       fi
       return "$rc"
     fi
-    cortex_receipt "$checkpoints/$stage.ok" "$hermes_commit"
+    cortex_receipt "$checkpoints/$stage.ok" "$receipt"
   }
   # The upstream stage API is pinned. Run prerequisite checks again on each retry.
   rm -f "$checkpoints/prerequisites.ok"
@@ -303,7 +306,7 @@ AKSARA_PROBE
   command -v hermes >/dev/null
   timeout 90 hermes --version
   local verify_rc=0
-  python3 /usr/local/bin/aksara-hermes-diagnose.py || verify_rc=$?
+  python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core || verify_rc=$?
   if [ "$verify_rc" -ne 0 ]; then
     cortex_invalidate_stages "$checkpoints" products
     rm -f "$state/installed-hermes" "$state/ready-hermes"
@@ -395,6 +398,14 @@ case "${1:-status}" in
         shift
         exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- opencode run --standalone "$@"
       fi
+      if [ "${AKSARA_NATIVE_PROVIDER_ENV:-0}" = 1 ]; then
+        step "CLI Compatibility Failure: session credential requires standalone OpenCode."
+        exit 69
+      fi
+    fi
+    if [ "$agent" = hermes ] && [ "${1:-}" = configure-provider ]; then
+      [ "$#" -eq 1 ] || exit 2
+      exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py configure
     fi
     if [ "$agent" = hermes ] && [[ " $* " = *" stream-json "* ]]; then
       exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py run "$@"

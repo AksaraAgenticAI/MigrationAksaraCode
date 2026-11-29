@@ -8,7 +8,7 @@ import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
 internal data class CortexNativeRequest(val operation:String,val prompt:String="")
 internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String)
 internal data class CortexNativeState(
-    val workspace:String="default",val mode:String="plan",val model:String="",val provider:String="",val session:String="",
+    val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
@@ -29,9 +29,17 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val states=mutableStateMapOf<CortexSlot,CortexNativeState>()
     private val jobs=mutableStateMapOf<CortexSlot,Job>()
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
+    private val history=CortexAgentHistory(app)
+    private val credentials=mutableStateMapOf<CortexSlot,CortexAgentCredential>()
+    private val hermesProfileConfigured=mutableStateMapOf<CortexSlot,Boolean>()
+    private val historyReady=mutableStateMapOf<CortexSlot,Boolean>()
+    private val historyReadable=mutableStateMapOf<CortexSlot,Boolean>()
     init {
         for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
-            checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{states[slot]=it}
+            checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{restored->
+                states[slot]=restored
+                checkpoints.edit().putString(slot.name,CortexSessionCheckpoint.encode(restored,restored.status=="Interrupted")).apply()
+            }
         }
     }
     init {
@@ -40,11 +48,46 @@ internal class CortexNativeAgentController(private val app:Application,private v
             app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")&&it.lastModified()<cutoff}.forEach{it.delete()}
             for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
                 val logs=CortexDiagnosticJournal(java.io.File(app.filesDir,"cortex-diagnostics"),id(slot)).tail()
-                withContext(Dispatchers.Main) { if(!isBusy(slot)&&state(slot).logs.isEmpty())update(slot){it.copy(logs=logs)} }
+                val saved=runCatching{history.load(slot)}
+                withContext(Dispatchers.Main) {
+                    historyReadable[slot]=saved.isSuccess
+                    update(slot){s->s.copy(turns=saved.getOrDefault(emptyList()),logs=if(s.logs.isEmpty())logs else s.logs,
+                        diagnostic=if(saved.isFailure)"Local history could not be decrypted; existing file retained." else s.diagnostic)}
+                    historyReady[slot]=true
+                }
             }
         }
     }
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
+    fun historyReady(slot:CortexSlot)=historyReady[slot]==true
+    fun hasSessionCredential(slot:CortexSlot)=credentials.containsKey(slot)
+    fun hasNativeProvider(slot:CortexSlot)=hasSessionCredential(slot)||hermesProfileConfigured[slot]==true
+    fun setSessionCredential(slot:CortexSlot,provider:String,model:String,key:String):Boolean {
+        if(slot==CortexSlot.MAIN||isBusy(slot)||state(slot).pending!=null)return false
+        val current=state(slot)
+        val variable=CortexAgentProviders.variable(slot,provider)?:return false
+        if(!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
+        val credential=runCatching{CortexAgentCredential(variable,key)}.getOrNull()?:return false
+        val sameRoute=if(slot==CortexSlot.OPENCODE)current.model==model else current.model==model&&current.provider==provider
+        if(slot==CortexSlot.HERMES){
+            val job=scope.launch(start=CoroutineStart.LAZY){
+                try{
+                    val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,current.workspace)}
+                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential)){
+                        hermesProfileConfigured[slot]=true
+                        update(slot){it.configured(current.workspace,current.mode,model,provider,if(sameRoute)current.session else "").copy(status="Idle",diagnostic="",exit=null)}
+                    }else update(slot){it.copy(diagnostic="Hermes provider configuration failed; no inference verified.")}
+                }catch(e:CancellationException){throw e}catch(_:Exception){update(slot){it.copy(diagnostic="Hermes provider configuration unavailable.")}}
+                finally{jobs.remove(slot);changed()}
+            }
+            jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start();return true
+        }
+        if(!settings(slot,current.workspace,current.mode,model,"",if(sameRoute)current.session else ""))return false
+        credentials[slot]=credential
+        update(slot){it.copy(status="Idle",diagnostic="",exit=null)}
+        return true
+    }
+    fun clearSessionCredential(slot:CortexSlot){if(!isBusy(slot)&&state(slot).pending==null){credentials.remove(slot);invalidateVerification(slot)}}
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
     private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){
@@ -57,7 +100,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     private fun id(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
     fun request(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
-        if(slot==CortexSlot.MAIN||isBusy(slot)||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
+        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
         if(operation=="run"&&(prompt.isBlank()||prompt.length>16000))return false
         update(slot){it.copy(pending=CortexNativeRequest(operation,prompt))}
         return true
@@ -73,6 +116,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
+        val old=state(slot)
+        if(old.model!=model||old.provider!=provider){credentials.remove(slot);hermesProfileConfigured.remove(slot)}
         update(slot){it.configured(workspace,mode,model,provider,session)}
         return true
     }
@@ -91,7 +136,12 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
-                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,old.model,old.provider,old.session){event->
+                val resolvedModel=if(slot==CortexSlot.OPENCODE&&req.operation in setOf("run","test")&&old.model.isBlank()&&old.session.isBlank()){
+                    val models=CortexNativeAgentEngine.inspect(app,id(slot),folder,"models")
+                    models.firstOrNull{it=="opencode/big-pickle"} ?: ""
+                }else old.model
+                if(resolvedModel!=old.model)update(slot){it.copy(model=resolvedModel)}
+                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,old.provider,old.session,credentials[slot]){event->
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
@@ -100,34 +150,55 @@ internal class CortexNativeAgentController(private val app:Application,private v
                         }
                         s.copy(cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
                             activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
-                            toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(event.session.isNotEmpty())event.session else s.session,
+                            toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(req.operation=="run"&&event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
                 val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
                 update(slot){s->s.copy(status=status,exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
-                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session)).takeLast(12) else s.turns)}
+                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session})).takeLast(12) else s.turns)}
+                if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){
                 update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->"Outcome Unknown"},
                     diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
+                if(req.operation=="run"){
+                    update(slot){s->s.copy(turns=(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,s.status,s.session.ifEmpty{old.session})).takeLast(12))}
+                    withContext(NonCancellable){persistHistory(slot)}
+                }
                 throw e
             }
-            catch(_:Exception){update(slot){it.copy(status="Failed",activity=(it.activity+"Native execution could not start. Inspect Raw Terminal or repair.").takeLast(100))}}
+            catch(_:Exception){update(slot){it.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(it.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100))}}
             finally{jobs.remove(slot);changed();finished()}
         }
         jobs[slot]=job
         AksaraRuntimeService.start(app);changed();job.start()
     }
+    private suspend fun persistHistory(slot:CortexSlot){
+        if(historyReadable[slot]!=true)return
+        val turns=state(slot).turns
+        try{withContext(Dispatchers.IO){history.save(slot,turns)}}catch(e:CancellationException){throw e}catch(_:Exception){
+            update(slot){it.copy(diagnostic=(it.diagnostic+" · Local history not saved").trimStart(' ','·'))}
+        }
+    }
+    fun clearHistory(slot:CortexSlot){
+        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||state(slot).pending!=null)return
+        val job=scope.launch(start=CoroutineStart.LAZY){
+            try{withContext(Dispatchers.IO){history.clear(slot)};historyReadable[slot]=true;update(slot){it.copy(turns=emptyList(),answer="",prompt="")}}
+            catch(e:CancellationException){throw e}catch(_:Exception){update(slot){it.copy(diagnostic="Local history could not be cleared.")}}
+            finally{jobs.remove(slot);changed()}
+        }
+        jobs[slot]=job;changed();job.start()
+    }
     fun inspect(slot:CortexSlot,kind:String) {
         if(isBusy(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return
         val old=state(slot)
-        update(slot){it.copy(inspection=kind,results=listOf("Checking…"),operation="inspect")}
+        update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
                 val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind)
                 update(slot){it.copy(results=list)}
-            }catch(e:CancellationException){update(slot){it.copy(results=listOf("Cancelled"))};throw e}
+            }catch(e:CancellationException){update(slot){it.copy(results=listOf("Cancelled"),status=old.status)};throw e}
             catch(_:Exception){update(slot){it.copy(results=listOf("Inspector unavailable. Check runtime or use Raw Terminal."))}}
             finally{jobs.remove(slot);changed()}
         }

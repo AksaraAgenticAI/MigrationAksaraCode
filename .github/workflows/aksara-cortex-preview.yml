@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [development, fix/main-chat-intelligence-checkpoint]
+    branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal]
     paths:
       - 'android-native/**'
       - '.github/workflows/aksara-cortex-preview.yml'
@@ -11,11 +11,11 @@ permissions:
   contents: read
   attestations: read
 concurrency:
-  group: ${{ github.ref_name == 'fix/main-chat-intelligence-checkpoint' && 'main-chat-intelligence-qa' || 'cortex-foundation-qa' }}
+  group: ${{ github.ref_name == 'development' && 'cortex-foundation-qa' || github.ref_name }}
   cancel-in-progress: true
 jobs:
   cortex:
-    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -249,5 +249,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false \
             --title "Aksara AI Beta Cortex Engine ARM64 (QA)" \
-            --notes "Experimental SDK 35 Cortex V1–V7 build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+            --notes "Experimental SDK 35 Cortex Native Agent Terminal and Main Chat build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
           echo "Cortex QA APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Aksara-AI-Beta-Cortex-Engine.apk" >> "$GITHUB_STEP_SUMMARY"
