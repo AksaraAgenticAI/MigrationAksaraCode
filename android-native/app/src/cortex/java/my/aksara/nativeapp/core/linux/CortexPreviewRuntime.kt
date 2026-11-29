@@ -32,12 +32,43 @@ internal object CortexPreviewRuntime {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
         stage(1)
         if (!installed(context)) {
+            val manifest=runCatching { context.assets.open("workstation-manifest.json").bufferedReader().use { org.json.JSONObject(it.readText()) } }.getOrNull()
+            if(manifest!=null) {
+                val payload=manifest.getLong("payloadBytes")
+                check(payload>0 && File(context.filesDir.absolutePath).usableSpace>payload*4+512L*1024*1024) { "Ruang storan tidak mencukupi untuk Full Workstation." }
+            }
             check(BootstrapManager.installBootstrapFromAssets(context, progress)) { "Bootstrap Ubuntu gagal." }
         }
         stage(2)
         BootstrapManager.initializeFileSystem(context)
         stage(3)
-        verifyShell(context).also { stage(4) }
+        verifyShell(context).also {
+            if(hasWorkstation(context))verifyWorkstation(context)
+            stage(4)
+        }
+    }
+
+    fun hasWorkstation(context:Context):Boolean =
+        File(Environment.getCortexRoot(context),"opt/aksara/workstation.revision").isFile
+
+    private fun verifyWorkstation(context:Context) {
+        val log=File.createTempFile("cortex-workstation-", ".log",context.cacheDir)
+        var child:Process?=null
+        try {
+            val args=agentArgv(context,"-c","exec bash /usr/local/bin/aksara-workstation")
+            val p=ProcessBuilder(listOf(runner(context).absolutePath)+args.drop(1)).directory(home(context))
+                .redirectErrorStream(true).redirectOutput(log).apply {
+                    environment().clear()
+                    agentEnv(context,true).forEach { v -> environment()[v.substringBefore('=')]=v.substringAfter('=') }
+                }.start()
+            child=p
+            p.outputStream.close()
+            check(p.waitFor(360,TimeUnit.SECONDS)){"Full Workstation verification timeout."}
+            val output=log.inputStream().use{it.readNBytes(16384).toString(Charsets.UTF_8)}
+            check(p.exitValue()==0&&output.lineSequence().any{it=="WORKSTATION_LOCAL_OK"}) {
+                "Full Workstation local verification gagal (exit "+p.exitValue()+"): "+output.takeLast(1000)
+            }
+        } finally { child?.takeIf{it.isAlive}?.destroyForcibly();log.delete() }
     }
 
     fun shell(context: Context): File {
@@ -159,7 +190,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents")) {
+        for (name in listOf("aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {

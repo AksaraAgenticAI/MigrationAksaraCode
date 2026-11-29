@@ -15,7 +15,25 @@ concurrency:
   group: ${{ github.ref_name == 'development' && 'cortex-foundation-qa' || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  workstation:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare attested Ubuntu ARM64 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash android-native/scripts/prepare-cortex-preview.sh
+      - name: Build Full Workstation and run offline relocation checks
+        run: bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cortex-Full-Workstation-ARM64
+          path: ${{ runner.temp }}/workstation/
+          compression-level: 0
+          if-no-files-found: error
   cortex:
+    needs: workstation
     if: github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -144,6 +162,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash android-native/scripts/prepare-cortex-preview.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cortex-Full-Workstation-ARM64
+          path: workstation-payload
+      - name: Embed verified Full Workstation in single APK
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,hashlib,shutil
+          src=pathlib.Path('workstation-payload'); out=pathlib.Path('android-native/app/build/generated/cortex/assets')
+          manifest=json.loads((src/'workstation-manifest.json').read_text())
+          p=src/'bootstrap-arm64.tar.zst'
+          with p.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+          assert p.stat().st_size==manifest['payloadBytes'] and digest==manifest['payloadSha256']
+          shutil.copyfile(p,out/p.name)
+          shutil.copyfile(src/'workstation-manifest.json',out/'workstation-manifest.json')
+          PY
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
         env:
@@ -200,10 +234,19 @@ jobs:
                   assert p in names,p
               assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
               assert not any('libaksara_proot' in n for n in names)
+              import hashlib,json
+              m=json.loads(z.read('assets/workstation-manifest.json'))
+              assert m['profile']=='full-workstation' and m['architecture']=='arm64'
+              with z.open('assets/bootstrap-arm64.tar.zst') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+              assert digest==m['payloadSha256']
+              assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
+          assert __import__('os').path.getsize(sys.argv[1]) < 2000000000, 'APK exceeds single-file delivery budget'
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
           cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
+          cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,dpkg-audit.txt} delivery/
+          echo "Single APK: $(stat -c %s "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
           test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
           cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > delivery/APK-SIGNATURE.txt
@@ -223,6 +266,7 @@ jobs:
         with:
           name: Aksara-Cortex-Foundation-QA
           path: delivery/
+          compression-level: 0
           if-no-files-found: error
 
   publish-cortex-qa:

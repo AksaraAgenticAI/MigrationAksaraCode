@@ -1,0 +1,21 @@
+#!/bin/bash
+# Local-only real workload probes. No provider calls and no package mutation.
+set -euo pipefail
+test "$(uname -m)" = aarch64
+export HERMES_DISABLE_LAZY_INSTALLS=1
+export UV_OFFLINE=1
+for tool in git gh python3 node npm gcc g++ clang rustc cargo go cmake make ffmpeg ffprobe convert sqlite3 curl dig tmux opencode hermes; do
+  command -v "$tool" >/dev/null || { echo "Missing $tool"; exit 69; }
+done
+python3 -c 'import numpy, scipy, pandas, PIL, matplotlib, docx, openpyxl, pptx, reportlab, sqlite3'
+python3 --version
+node --version
+npm --version
+gcc --version | head -n 1
+ffmpeg -version | sed -n '1p'
+ffprobe -version | sed -n '1p'
+sqlite3 --version
+timeout --kill-after=5s 60 opencode --version
+timeout --kill-after=5s 90 hermes --version
+timeout --kill-after=5s 120 hermes tools list >/dev/null
+echo WORKSTATION_LOCAL_OK

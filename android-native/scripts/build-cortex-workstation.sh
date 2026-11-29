@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# CI-only ARM64 preparation; never run apt, git clone or pip on the phone for the bundled core.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test "$(uname -m)" = aarch64
+out="$PWD/app/build/generated/cortex/assets"
+base="$out/bootstrap-arm64.tar.zst"
+test -s "$base"
+delivery="$(realpath -m "${1:-build/workstation}")"
+mkdir -p "$delivery"
+work="$(mktemp -d)"
+root="$work/root"
+mkdir "$root"
+mounted=()
+cleanup(){
+  for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}" || :; done
+  sudo rm -rf -- "$work"
+}
+trap cleanup EXIT
+sudo tar --zstd -xf "$base" -C "$root"
+# Chroot is only the CI build mechanism. Android still uses the original native ELF loader.
+sudo mkdir -p "$root"/{proc,dev,etc,opt/aksara,usr/local/bin}
+sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
+# Bind only required device nodes, not the host filesystem.
+for name in null zero random urandom; do
+  sudo touch "$root/dev/$name"
+  sudo mount --bind "/dev/$name" "$root/dev/$name"
+  mounted+=("$root/dev/$name")
+done
+sudo rm -f "$root/etc/resolv.conf"
+sudo cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+sudo mkdir -p "$root/usr/sbin"
+test ! -e "$root/usr/sbin/policy-rc.d" || { echo 'Unexpected existing policy-rc.d'; exit 1; }
+printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
+sudo chmod 755 "$root/usr/sbin/policy-rc.d"
+inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "$@"; }
+inside dpkg --print-architecture | grep -qx arm64
+# Preserve the Android-patched glibc and loader. Fail instead of silently upgrading held libraries.
+libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
+inside apt-mark hold libc6 libc-bin
+inside apt-get update
+# Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
+packages=(git gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-pptx python3-reportlab nodejs npm gcc g++ clang rustc cargo golang-go dpkg-dev cmake make pkg-config ffmpeg imagemagick sqlite3 curl wget dnsutils nano vim tmux htop ripgrep ca-certificates zstd)
+inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+inside dpkg --audit > "$delivery/dpkg-audit.txt"
+test ! -s "$delivery/dpkg-audit.txt"
+inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
+inside python3 -c 'import numpy, scipy, pandas, PIL, matplotlib, docx, openpyxl, pptx, reportlab, sqlite3'
+# Known OpenCode artifact, same pin as the existing installer.
+curl -fL --retry 4 --connect-timeout 20 https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz -o "$work/opencode.tgz"
+printf '%s  %s\n' fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$work/opencode.tgz" | sha256sum -c -
+member="$(tar -tzf "$work/opencode.tgz" | awk '/(^|\/)opencode$/ {print}')"
+test "$(printf '%s\n' "$member" | wc -l)" = 1
+case "$member" in /*|*..*|'') exit 1;; esac
+tar -xOzf "$work/opencode.tgz" "$member" > "$work/opencode"
+sudo install -m 755 "$work/opencode" "$root/usr/local/bin/opencode"
+inside opencode --version
+# Hermes' own sealed Linux payload: relative launchers, locked tools, dependencies, offline uv cache.
+pin=8fc0374447313e276f6b9a2764bfc750190c966a
+git init -q "$work/hermes-src"
+git -C "$work/hermes-src" remote add origin https://github.com/NousResearch/hermes-agent.git
+git -C "$work/hermes-src" fetch --depth=1 origin "$pin"
+git -C "$work/hermes-src" checkout --detach FETCH_HEAD
+test "$(git -C "$work/hermes-src" rev-parse HEAD)" = "$pin"
+(
+ cd "$work/hermes-src"
+ export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
+ python3 -B -m scripts.bundles.native --source "$PWD" --ref "$pin" --out "$work/hermes"
+)
+test -s "$work/hermes/manifest.json"
+# Smoke the actual upstream launch contract after relocation with network disabled.
+sudo unshare --net -- runuser -u "$(id -un)" -- bash "$work/hermes-src/scripts/smoke-payload.sh" "$work/hermes"
+sudo mv "$work/hermes" "$root/opt/aksara/hermes"
+# No CI home, credential, gateway session or API key is included.
+sudo install -m 755 /dev/stdin "$root/usr/local/bin/hermes" <<'WRAPPER'
+#!/bin/bash
+set -e
+payload="${CORTEX_ROOT:-}/opt/aksara/hermes"
+export HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
+exec bash "$payload/bin/hermes" "$@"
+WRAPPER
+# Expose pinned UV/Bun if the sealed store contains these commands. The manifest smoke verifies them
+# through the official Hermes payload; don't create dangling global links.
+for tool in uv uvx bun; do
+  candidate="$(sudo find "$root/opt/aksara/hermes/tools" -type f -name "$tool" -perm -u+x -print -quit)"
+  if [ -n "$candidate" ]; then
+    # /usr/local/bin -> /opt needs three parent components.
+    sudo ln -sfn "../../../${candidate#"$root/"}" "$root/usr/local/bin/$tool"
+  fi
+done
+sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-workstation "$root/usr/local/bin/aksara-workstation"
+printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
+# Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
+# Retain package copyright notices; no user profiles, package caches or CI credentials.
+inside apt-get clean
+sudo rm -f "$root/usr/sbin/policy-rc.d" "$root/etc/resolv.conf"
+sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+sudo mkdir -p "$root/var/lib/apt/lists/partial"
+for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}"; done
+mounted=()
+# Native extractor handles a tar.zst; no separate user download. Keep under GitHub single asset cap.
+sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T0 -10 -o "$delivery/bootstrap-arm64.tar.zst"
+zstd -t "$delivery/bootstrap-arm64.tar.zst"
+bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
+test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
+python3 - "$delivery" "$bytes" "$pin" <<'PY'
+import json, pathlib, sys, hashlib
+d=pathlib.Path(sys.argv[1])
+with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
+    digest=hashlib.file_digest(f,'sha256').hexdigest()
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','providerInferenceVerified':False},indent=2)+'\n')
+PY
+echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
