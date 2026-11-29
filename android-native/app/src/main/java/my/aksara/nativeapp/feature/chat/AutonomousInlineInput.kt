@@ -7,7 +7,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 
 /** Task-scoped input only; never serialize into checkpoints, prompts or diagnostics. */
-internal class AutonomousInlineInput(private val json:String){
+internal class AutonomousInlineInput(private val json:String,private val documentText:String=""){
     override fun toString()="InlineInput(redacted)"
     companion object {
         private val suffix=mapOf("image/jpeg" to "jpg","image/png" to "png","image/webp" to "webp","image/gif" to "gif",
@@ -24,11 +24,12 @@ internal class AutonomousInlineInput(private val json:String){
     fun stage(workspace:File){
         require(json.length in 2..20_000_000)
         val list=JSONArray(json)
-        require(list.length() in 1..4)
+        require(list.length() in 0..4&&documentText.length<=256*1024&&(list.length()>0||documentText.isNotBlank()))
         val folder=File(workspace,"aksara-input")
         require(!Files.isSymbolicLink(folder.toPath())&&folder.mkdir()&&folder.canonicalFile.parentFile==workspace.canonicalFile)
         try{
             var total=0L
+            if(documentText.isNotBlank())File(folder,"document-extracted.txt").writeText(documentText)
             for(i in 0 until list.length()){
                 val row=list.getJSONObject(i)
                 val ext=requireNotNull(suffix[row.getString("mimeType")]){"Format input tidak disokong."}
