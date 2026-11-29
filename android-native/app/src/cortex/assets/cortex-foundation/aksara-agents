@@ -348,53 +348,7 @@ case "${1:-status}" in
     else
       rm -f "$state/ready-opencode"
       if result=$(timeout --kill-after=10s 120 opencode run "Reply only with AKSARA_OK. Do not use tools." </dev/null) &&
-          printf '%s\n' "$result" | tr -d '\r' | grep -Eq '^[[:space:]]*AKSARA_OK[[:space:]]*
-  doctor) timeout 120 hermes doctor ;;
-  repair)
-    agent="${2:?agent required}"; valid "$agent"
-    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents repair-locked "$agent"
-    ;;
-  repair-locked)
-    agent="${2:?agent required}"; valid "$agent"
-    if [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
-      step "Launcher executable; no reinstall needed."
-      if [ "$agent" = hermes ]; then timeout 120 hermes doctor; fi
-    else
-      consent "Repair $agent without deleting your profile?" && install_agent "$agent"
-    fi
-    ;;
-  update)
-    [ "${2:-}" = hermes ] || exit 2
-    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents update-locked hermes ;;
-  update-locked)
-    [ "${2:-}" = hermes ] || exit 2
-    consent "Update Hermes using its official updater?" || exit 0
-    rm -f "$state/ready-hermes"
-    hermes update
-    ;;
-  backup)
-    [ "${2:-}" = hermes ] || exit 2
-    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents backup-locked hermes ;;
-  backup-locked)
-    [ "${2:-}" = hermes ] || exit 2
-    step "Close Hermes sessions before backup. Archive contains private API keys and memory."
-    consent "Create private profile backup?" || exit 0
-    python3 /usr/local/bin/aksara-profile.py backup
-    ;;
-  restore)
-    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
-    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents restore-locked hermes "$3"
-    ;;
-  restore-locked)
-    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
-    consent "Restore private Hermes profile? Existing replaced entries are retained for rollback." || exit 0
-    python3 /usr/local/bin/aksara-profile.py restore "$3"
-    rm -f "$state/ready-hermes"
-    ;;
-  stop) tmux -L aksara-agents kill-session -t '=agents' 2>/dev/null || : ;;
-  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test AGENT|doctor|repair AGENT|update hermes|backup hermes|restore hermes FILE|stop}'; exit 2 ;;
-esac
-; then
+          printf '%s\n' "$result" | tr -d '\r' | grep -Eq '^[[:space:]]*AKSARA_OK[[:space:]]*$'; then
         touch "$state/ready-opencode"
         step "OPENCODE · last explicit inference passed"
       else
@@ -446,5 +400,5 @@ esac
     rm -f "$state/ready-hermes"
     ;;
   stop) tmux -L aksara-agents kill-session -t '=agents' 2>/dev/null || : ;;
-  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test hermes|doctor|repair AGENT|update hermes|backup hermes|restore hermes FILE|stop}'; exit 2 ;;
+  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test AGENT|doctor|repair AGENT|update hermes|backup hermes|restore hermes FILE|stop}'; exit 2 ;;
 esac
