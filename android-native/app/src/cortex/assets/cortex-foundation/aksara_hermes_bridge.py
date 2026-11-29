@@ -192,10 +192,21 @@ def main():
                     payload=json.loads(raw)
                     variable=payload.get("variable","")
                     key=payload.get("key","")
-                    if variable not in ("NVIDIA_API_KEY","OPENROUTER_API_KEY","ANTHROPIC_API_KEY"):return 2
+                    provider=payload.get("provider","")
+                    model=payload.get("model","")
+                    expected={"nvidia":"NVIDIA_API_KEY","openrouter":"OPENROUTER_API_KEY","anthropic":"ANTHROPIC_API_KEY","gemini":"GOOGLE_API_KEY"}
+                    if not isinstance(provider,str) or expected.get(provider)!=variable:return 2
+                    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return 2
                     if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return 2
-                    from hermes_cli.config_env_routing import save_env_setting
-                    save_env_setting(variable,key)
+                    # Official profile writers handle stale route fields and credential mirrors.
+                    from hermes_cli.credential_lifecycle import save_provider_env_credential
+                    from hermes_cli.config import set_config_value, load_config
+                    save_provider_env_credential(variable,key)
+                    set_config_value("model.provider",provider)
+                    set_config_value("model.default",model)
+                    current=load_config().get("model",{})
+                    if not isinstance(current,dict) or current.get("provider")!=provider or current.get("default")!=model:
+                        return 70
                     return 0
                 except Exception:
                     return 70

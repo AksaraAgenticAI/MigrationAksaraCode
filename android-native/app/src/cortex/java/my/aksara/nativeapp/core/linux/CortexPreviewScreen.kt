@@ -333,8 +333,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (sessions[CortexSlot.MAIN]?.isRunning==true) return
         sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
-            CortexPreviewRuntime.home(app).absolutePath,
-            CortexPreviewRuntime.argv(app, "-l", "-i"), CortexPreviewRuntime.env(app), 3000, this)
+            CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
+            CortexPreviewRuntime.agentArgv(app, "-l", "-i"), CortexPreviewRuntime.agentEnv(app), 3000, this)
         sessions[CortexSlot.MAIN] = next
         if(selectedSlot==CortexSlot.MAIN) terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         status = "Ready"

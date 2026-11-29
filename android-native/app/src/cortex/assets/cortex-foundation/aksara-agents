@@ -124,6 +124,19 @@ install_hermes() (
   local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
+  # Repair finalization only when every owned checkpoint and the live runtime agree.
+  # This runs under the existing install/session locks. No marker is cleared on a version banner alone.
+  if [ -f "$state/install-pending-hermes" ] &&
+      [ -f "$checkpoints/source-owned" ] &&
+      [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" = "$hermes_commit:native-core-v3" ] &&
+      [ "$(cat "$checkpoints/complete.ok" 2>/dev/null || :)" = "$hermes_commit" ] &&
+      [ "$(cat "$checkpoints/python-deps.ok" 2>/dev/null || :)" = "$hermes_commit" ] &&
+      cortex_probe hermes 30 &&
+      python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core; then
+    native_event launcher completed
+    step "Recovered verified Hermes finalization; outer installer will publish receipt."
+    exit 0
+  fi
   if [ ! -f "$state/install-pending-hermes" ] &&
       { [ ! -f "$checkpoints/source-owned" ] ||
         { [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" = "$hermes_commit:native-core-v3" ] &&
@@ -456,9 +469,11 @@ case "${1:-status}" in
     else
       timeout 90 "$agent" --version
     fi
+    step "Publishing verified installation receipt"
     cortex_receipt "$state/installed-$agent" verified
     rm -f "$state/install-pending-$agent"
     native_event receipt completed
+    step "Installation receipt committed; provider inference is separate."
     ;;
   setup)
     [ "${2:-}" = hermes ] || exit 2

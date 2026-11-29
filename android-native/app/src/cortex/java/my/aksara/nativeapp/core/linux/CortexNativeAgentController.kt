@@ -18,7 +18,7 @@ internal data class CortexNativeState(
 ) {
     fun configured(workspace:String,mode:String,model:String,provider:String,session:String):CortexNativeState {
         val changed=workspace!=this.workspace||mode!=this.mode||model!=this.model||provider!=this.provider||session!=this.session
-        return copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=this.workspace)"" else session,
+        return copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=this.workspace||model!=this.model||provider!=this.provider)"" else session,
             status=if(changed)"Idle" else status,operation=if(changed)"" else operation,
             answer=if(changed)"" else answer,prompt=if(changed)"" else prompt,
             artifacts=if(changed)emptyList() else artifacts,artifactNotice=if(changed)false else artifactNotice,artifactPartial=if(changed)false else artifactPartial,
@@ -76,7 +76,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
             val job=scope.launch(start=CoroutineStart.LAZY){
                 try{
                     val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,current.workspace)}
-                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential)){
+                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential,provider,model)){
                         hermesProfileConfigured[slot]=true
                         update(slot){it.configured(current.workspace,current.mode,model,provider,if(sameRoute)current.session else "").copy(status="Idle",diagnostic="",exit=null)}
                     }else update(slot){it.copy(diagnostic="Hermes provider configuration failed; no inference verified.")}
