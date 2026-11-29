@@ -128,11 +128,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     private val agentErrors=mutableStateMapOf<CortexSlot,String>()
     internal val nativeAgents=CortexNativeAgentController(app,viewModelScope){ publishSessions() }
     private val rawSlots=mutableStateMapOf<CortexSlot,Boolean>()
+    private val rawOperations=mutableMapOf<CortexSlot,String>()
     internal fun raw(slot:CortexSlot)=rawSlots[slot]==true
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
         if(nativeAgents.isBusy(slot))return
-        if(operation in setOf("provider","setup","update","repair","install"))nativeAgents.invalidateVerification(slot)
+        if(operation in setOf("provider","setup","update","repair","install","antigravity"))nativeAgents.invalidateVerification(slot)
         rawSlots[slot]=true
         if(!rawActive(slot)) launchAgent(slot,operation)
     }
@@ -237,7 +238,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     internal fun launchAgent(slot:CortexSlot,operation:String="run") {
-        if(operation !in setOf("run","provider") || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        if(operation !in setOf("run","provider","antigravity") || (operation=="antigravity"&&slot!=CortexSlot.HERMES) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -250,6 +251,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 val prepared=withContext(Dispatchers.IO) {
                     check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
+                    if(operation=="antigravity"){
+                        val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
+                        java.nio.file.Files.deleteIfExists(receipt.toPath())
+                    }
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
                         CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)))
                 }
@@ -257,6 +262,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app,slot==CortexSlot.HERMES),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
                 if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
+                rawOperations[slot]=operation
                 sessions[slot]=next
                 if(selectedSlot==slot) terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
                 publishSessions()
@@ -382,7 +388,22 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             if(session===finishedSession) terminal?.onScreenUpdated()
         }
         sessions.entries.firstOrNull{it.key!=CortexSlot.MAIN && it.value===finishedSession}?.let{ entry->
-            agentExit[entry.key]=runCatching{finishedSession.exitStatus}.getOrDefault(-1)
+            val code=runCatching{finishedSession.exitStatus}.getOrDefault(-1)
+            agentExit[entry.key]=code
+            if(rawOperations.remove(entry.key)=="antigravity"&&entry.key==CortexSlot.HERMES&&code==0){
+                val app=getApplication<Application>()
+                val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
+                val model=runCatching{
+                    require(!java.nio.file.Files.isSymbolicLink(receipt.toPath())&&receipt.isFile&&receipt.length() in 1L..200L)
+                    receipt.readText().trim().also{require(Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(it))}
+                }.getOrNull()
+                runCatching{java.nio.file.Files.deleteIfExists(receipt.toPath())}
+                val previous=nativeAgents.state(entry.key)
+                if(model!=null&&nativeAgents.settings(entry.key,previous.workspace,previous.mode,model,"antigravity-oauth","")){
+                    rawSlots[entry.key]=false
+                    agentErrors.remove(entry.key)
+                }else agentErrors[entry.key]="Antigravity setup completed, but model selection could not be applied. Use Workspace, Model & Session."
+            }
             if(session===finishedSession) terminal?.onScreenUpdated()
             refreshAgents()
         }

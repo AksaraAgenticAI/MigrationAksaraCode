@@ -191,7 +191,7 @@ internal object CortexNativeAgentEngine {
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
             var lastResourceCheck=start
-            val deadline=if(install) 3L*60*60*1000 else if(test) 180000L else Long.MAX_VALUE
+            val deadline=if(install) 3L*60*60*1000 else if(test) (if(provider=="antigravity-oauth") 360000L else 180000L) else Long.MAX_VALUE
             var reportedWait=false
             var resourcePressure=false
             while(running.isAlive) {
