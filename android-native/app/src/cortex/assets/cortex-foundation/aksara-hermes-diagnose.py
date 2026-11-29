@@ -110,6 +110,9 @@ def main():
     complete = sys.argv[1:] == ['--complete-native']
     root = Path(os.environ.get('HERMES_HOME', str(Path.home() / '.hermes'))) / 'hermes-agent'
     if not (root / 'pm/environments.py').is_file():
+        bundled=Path(os.environ.get('CORTEX_ROOT') or '/')/'opt/aksara/hermes/hermes-agent'
+        if (bundled/'pm/environments.py').is_file(): root=bundled
+    if not (root / 'pm/environments.py').is_file():
         print('[BLOCKED] Managed Hermes source unavailable')
         return 69
     sys.path.insert(0, str(root))
@@ -134,12 +137,15 @@ def main():
         if complete:
             env = dict(activation_environment(root))
             env['HERMES_DISABLE_LAZY_INSTALLS'] = '1'
-        launcher = root / '.hermes/bin/hermes'
-        result = subprocess.run([str(launcher), '--version'], timeout=90, env=env)
+        from pm.environments import payload_command_dir
+        command_dir=payload_command_dir(root)
+        launcher = command_dir/'hermes' if command_dir else root / '.hermes/bin/hermes'
+        command = ['bash',str(launcher)] if command_dir else [str(launcher)]
+        result = subprocess.run([*command, '--version'], timeout=90, env=env)
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode
         if native:
-            result = subprocess.run([str(launcher), 'chat', '--help'], timeout=90, capture_output=True, text=True, env=env)
+            result = subprocess.run([*command, 'chat', '--help'], timeout=90, capture_output=True, text=True, env=env)
             if result.returncode or not all(flag in result.stdout for flag in ('--oneshot', '--format', '--query-file')):
                 print('[FAIL] Native chat CLI contract unavailable',flush=True)
                 return 1

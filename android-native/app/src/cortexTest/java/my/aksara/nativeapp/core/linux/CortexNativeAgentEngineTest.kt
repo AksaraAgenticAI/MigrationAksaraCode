@@ -39,6 +39,25 @@ class CortexNativeAgentEngineTest {
         assertFalse(h.contains(prompt));assertTrue(h.contains("--query-file"));assertTrue(h.contains("--in"))
         assertTrue(h.contains("--resume"));assertFalse(h.contains("--api-key"))
     }
+    @Test fun hermesToolResultsExposeBlockedAndActualExit() {
+        val blocked=CortexNativeAgentEngine.parse("hermes","""{"type":"tool_result","name":"terminal","output":"{\"status\":\"blocked\",\"exit_code\":-1}"}""")
+        assertEquals("Blocked",blocked?.text);assertEquals(-1,blocked?.code)
+        val failed=CortexNativeAgentEngine.parse("hermes","""{"type":"tool_result","name":"terminal","output":"{\"exit_code\":1}"}""")
+        assertEquals("Error",failed?.text);assertEquals(1,failed?.code)
+        val success=CortexNativeAgentEngine.parse("hermes","""{"type":"tool_result","name":"terminal","output":"{\"exit_code\":0}"}""")
+        assertEquals("Returned",success?.text);assertEquals(0,success?.code)
+        assertEquals("Hermes Approval Required",CortexNativeAgentEngine.classifyFailure("Command flagged as dangerous"))
+        assertEquals("Model / Provider Configuration (HTTP 404)",CortexNativeAgentEngine.classifyFailure("Provider said HTTP 404"))
+    }
+    @Test fun requestedArtifactEvidenceIsNotAssumedFromExitCode() {
+        val video="Cipta video animasi rangkaian neural selama 10 saat menggunakan Python dan FFmpeg, 720p, 24fps, 16:9. Jalankan proses sebenar dan sahkan fail MP4."
+        assertEquals(setOf("mp4"),CortexTaskEvidence.missing(video,listOf("frames/frame_0001.png","animation.py")))
+        assertTrue(CortexTaskEvidence.missing(video,listOf("animation.mp4")).isEmpty())
+        assertEquals(setOf("csv","png"),CortexTaskEvidence.missing("Cipta dataset CSV dan hasilkan graf PNG",emptyList()))
+        assertTrue(CortexTaskEvidence.expected("Audit environment Ubuntu. Semak FFmpeg dan Python.").isEmpty())
+        assertEquals("GOOGLE_API_KEY",CortexAgentProviders.variable(CortexSlot.HERMES,"gemini"))
+        assertNull(CortexAgentProviders.variable(CortexSlot.OPENCODE,"gemini"))
+    }
     @Test fun invalidModelAndSessionAreRejected() {
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("hermes","hi","plan","","","../bad/")}

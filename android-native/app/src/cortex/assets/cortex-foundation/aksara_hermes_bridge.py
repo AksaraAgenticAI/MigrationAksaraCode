@@ -27,7 +27,8 @@ def profile_home():return Path(os.environ.get('HERMES_HOME') or Path.home()/'.he
 
 def source_root():
     profile=profile_home();owner=profile.parent.parent if profile.parent.name=='profiles' else profile
-    for root in [profile/'hermes-agent',owner/'hermes-agent']:
+    bundled=Path(os.environ.get('CORTEX_ROOT') or '/')/'opt/aksara/hermes/hermes-agent'
+    for root in [profile/'hermes-agent',owner/'hermes-agent',bundled]:
         if (root/'hermes_cli/_launchers.py').is_file():return root
     raise RuntimeError('Managed Hermes source is unavailable; repair the actual installation')
 
@@ -192,10 +193,29 @@ def main():
                     payload=json.loads(raw)
                     variable=payload.get("variable","")
                     key=payload.get("key","")
-                    if variable not in ("NVIDIA_API_KEY","OPENROUTER_API_KEY","ANTHROPIC_API_KEY"):return 2
+                    provider=payload.get("provider","")
+                    model=payload.get("model","")
+                    expected={"nvidia":"NVIDIA_API_KEY","openrouter":"OPENROUTER_API_KEY","anthropic":"ANTHROPIC_API_KEY","gemini":"GOOGLE_API_KEY"}
+                    if not isinstance(provider,str) or expected.get(provider)!=variable:return 2
+                    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return 2
                     if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return 2
-                    from hermes_cli.config_env_routing import save_env_setting
-                    save_env_setting(variable,key)
+                    # Official profile writers handle stale route fields and credential mirrors.
+                    from hermes_cli.credential_lifecycle import save_provider_env_credential
+                    from hermes_cli.config import (set_config_value, unset_config_value, load_config,
+                        get_config_path, require_readable_config_before_write)
+                    # Explicit built-in selection means the official endpoint, not an old custom URL.
+                    raw_config=require_readable_config_before_write(get_config_path())
+                    previous=raw_config.get("model",{})
+                    if isinstance(previous,dict):
+                        for field in ("base_url","api_mode","api_key","key_env","api_key_env"):
+                            if field in previous:
+                                unset_config_value("model."+field)
+                    save_provider_env_credential(variable,key)
+                    set_config_value("model.provider",provider)
+                    set_config_value("model.default",model)
+                    current=load_config().get("model",{})
+                    if not isinstance(current,dict) or current.get("provider")!=provider or current.get("default")!=model:
+                        return 70
                     return 0
                 except Exception:
                     return 70

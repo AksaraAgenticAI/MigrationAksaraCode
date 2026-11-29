@@ -46,7 +46,7 @@ private fun AgentMarkdown(value:String) {
         setTextColor(android.graphics.Color.rgb(232,229,223));textSize=13f
         typeface=android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF,android.graphics.Typeface.NORMAL)
         includeFontPadding=false;setPadding(0,0,0,0);setTextIsSelectable(true)
-    }},update={view->if(view.tag!=value){renderer.setMarkdown(view,value);view.tag=value}})
+    }},update={view->if(view.tag!=value){try{renderer.setMarkdown(view,value)}catch(_:Exception){view.text=value};view.tag=value}})
 }
 
 @Composable
@@ -214,16 +214,23 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
         if(busy)return@content
-        if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream")) {
+        if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream","Partial / Unverified")) {
             Text("Retry boleh mengulang tindakan atau perubahan fail. Semak workspace dahulu.",color=agentMuted,fontSize=10.sp)
             AgentButton("Retry Task"){vm.requestNative(slot,"run",s.prompt)}
         }
         if(!usable){
             if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@content}
-            AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair Agent" else "Install Agent"){vm.requestNative(slot,"install")}
+            Text("Install includes missing Ubuntu tools, runtime checks and recovery of verified stages. Existing profiles are retained.",color=agentMuted,fontSize=11.sp)
+            AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair & Verify Agent" else "Install & Verify Agent"){vm.installNative(slot)}
             AgentButton("Refresh Health"){vm.refreshNative()}
             Text("Pemasangan native memerlukan pengesahan; semak View Logs jika gagal.",color=agentMuted,fontSize=11.sp)
             return@content
+        }
+        if(!showSettings&&!controller.hasNativeProvider(slot)&&(health=="Setup Required"||(slot==CortexSlot.HERMES&&health=="Installed"&&s.provider.isBlank()&&s.model.isBlank()))){
+            Text("Provider diperlukan sekali sahaja. Pilih provider atau login melalui wizard.",color=agentMuted,fontSize=12.sp)
+            AgentButton("Configure Provider"){showSettings=true;providerSetup=true}
+            AgentButton("Official Provider Wizard"){vm.showRaw(slot,"provider")}
+            if(slot==CortexSlot.HERMES)AgentButton("Setup Antigravity OAuth · Experimental"){vm.showRaw(slot,"antigravity")}
         }
         if(!showSettings)return@content
         HorizontalDivider(color=agentEdge)
@@ -231,7 +238,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
         if(providerSetup){
             val choices=CortexAgentProviders.ids(slot)
-            var selected by remember(slot){mutableStateOf(choices.first())}
+            var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:choices.first())}
             var model by remember(slot){mutableStateOf(s.model)}
             var key by remember(slot){mutableStateOf("")}
             var error by remember{mutableStateOf(false)}
@@ -279,6 +286,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Clear Session Credential"){controller.clearSessionCredential(slot)}
             }
             AgentButton("Official Provider Wizard (CLI fallback)"){vm.showRaw(slot,"provider")}
+            if(slot==CortexSlot.HERMES)AgentButton("Setup Antigravity OAuth · Experimental"){vm.showRaw(slot,"antigravity")}
             AgentButton("Provider Status"){controller.inspect(slot,"provider")}
             AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}
@@ -291,6 +299,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Memory Explorer"){controller.inspect(slot,"memory")}
                 AgentButton("Local Skills"){controller.inspect(slot,"skills")}
                 AgentButton("Tool Configuration Summary"){controller.inspect(slot,"tools")}
+                AgentButton("Hermes Execution Policy"){vm.showRaw(slot,"execution-policy")}
             }
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
             AgentButton("Open Storage Manager",action=onArtifacts)

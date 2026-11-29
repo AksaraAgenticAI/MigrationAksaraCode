@@ -18,7 +18,7 @@ internal data class CortexNativeState(
 ) {
     fun configured(workspace:String,mode:String,model:String,provider:String,session:String):CortexNativeState {
         val changed=workspace!=this.workspace||mode!=this.mode||model!=this.model||provider!=this.provider||session!=this.session
-        return copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=this.workspace)"" else session,
+        return copy(workspace=workspace,mode=mode,model=model,provider=provider,session=if(workspace!=this.workspace||model!=this.model||provider!=this.provider)"" else session,
             status=if(changed)"Idle" else status,operation=if(changed)"" else operation,
             answer=if(changed)"" else answer,prompt=if(changed)"" else prompt,
             artifacts=if(changed)emptyList() else artifacts,artifactNotice=if(changed)false else artifactNotice,artifactPartial=if(changed)false else artifactPartial,
@@ -76,7 +76,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
             val job=scope.launch(start=CoroutineStart.LAZY){
                 try{
                     val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,current.workspace)}
-                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential)){
+                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential,provider,model)){
                         hermesProfileConfigured[slot]=true
                         update(slot){it.configured(current.workspace,current.mode,model,provider,if(sameRoute)current.session else "").copy(status="Idle",diagnostic="",exit=null)}
                     }else update(slot){it.copy(diagnostic="Hermes provider configuration failed; no inference verified.")}
@@ -178,11 +178,14 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
-                val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
-                val after=if(req.operation=="run"&&result.exit==0&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
+                val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
+                val after=if(req.operation=="run"&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
-                val partial=req.operation=="run"&&result.exit==0&&(before==null||after==null||before.partial||after.partial||artifacts.size>30)
-                update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
+                val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30||result.exit!=0)
+                val missing=if(req.operation=="run"&&result.exit==0)CortexTaskEvidence.missing(req.prompt,artifacts.filter{it.bytes>0}.map{it.relative})else emptySet()
+                val status=if(missing.isNotEmpty())"Partial / Unverified" else engineStatus
+                val evidenceDiagnostic=if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else result.diagnostic
+                update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session})).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){

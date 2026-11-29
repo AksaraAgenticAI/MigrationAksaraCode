@@ -130,10 +130,7 @@ internal object AutonomousTaskQueue {
                     }
                     change(e.copy(state="running"));emit(key,"running")
                     val result=withTimeout(7_200_000L){
-                        when(attempt.agent){
-                            AutonomousCore.Agent.PROJECT,AutonomousCore.Agent.PROJECT_RESUME,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM->AutonomousWorkspace.run(c,api,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
-                            else->AutonomousCore.executeInline(c,api,e.id,attempt,emit)
-                        }
+                        AutonomousCore.dispatch(c,api,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
                     }
                     require(AutonomousArtifacts.lookup(c,e.id)!=null)
                     val partial=result.extension=="zip"&&AutonomousWorkspace.bundleSummary(result).startsWith("Projek separa siap")

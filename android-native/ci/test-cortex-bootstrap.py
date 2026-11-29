@@ -52,6 +52,9 @@ while [ "$#" -gt 0 ]; do
 done
 echo 'curl fixture version'
 ''')
+    # Explicit host-only fixtures for the new workstation dependency probes.
+    for command in ('ffmpeg', 'ffprobe', 'sqlite3', 'node', 'npm'):
+        (tools / command).write_text('#!/bin/sh\n[ "${TEST_BAD_TOOL:-}" != "' + command + '" ] || exit 19\necho fixture-runtime\n')
     for p in tools.iterdir():
         p.chmod(0o755)
     diagnostic = tmp / 'diagnose.py'
@@ -88,9 +91,13 @@ print("fixture runtime verification")
                TEST_TRACE=str(trace), TEST_FAILED=str(tmp / 'failed'), TEST_INSTALLER=str(installer),
                TEST_STALE_DEPS=str(tmp / 'stale-deps'))
     def install():
-        return run(['bash', str(script), 'install', 'hermes'], env=env)
+        return run(['bash', str(script), 'install', 'hermes'], env={**env, 'AKSARA_NATIVE_INSTALL':'1'})
     state = home / '.local/state/aksara-agents'
     checkpoints = state / ('hermes-' + pin)
+    bad = run(['bash', str(script), 'install', 'hermes'], env={**env, 'AKSARA_NATIVE_INSTALL':'1', 'TEST_BAD_TOOL':'ffprobe'})
+    assert bad.returncode != 0 and 'Runtime dependency failed: ffprobe' in bad.stdout, bad.stdout + bad.stderr
+    assert not (state / 'installed-hermes').exists()
+    assert not trace.exists(), 'dependency failure must precede upstream install'
     r = install()
     assert r.returncode == 17, r.stdout + r.stderr
     assert 'Install complete!' in r.stdout

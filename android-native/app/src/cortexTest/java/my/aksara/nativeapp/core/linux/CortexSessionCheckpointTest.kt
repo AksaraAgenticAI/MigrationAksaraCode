@@ -34,6 +34,8 @@ class CortexSessionCheckpointTest {
             assertEquals("Idle",changed.status);assertTrue(changed.answer.isEmpty());assertNull(changed.exit)
         }
         assertEquals("",state.configured("other","plan","provider/model","provider","session").session)
+        assertEquals("",state.configured("project","plan","provider/new-model","provider","session").session)
+        assertEquals("",state.configured("project","plan","provider/model","new-provider","session").session)
     }
     @Test fun damagedOrUnsafeMetadataCannotSelectAnotherDirectory() {
         assertNull(CortexSessionCheckpoint.decode("not json"))

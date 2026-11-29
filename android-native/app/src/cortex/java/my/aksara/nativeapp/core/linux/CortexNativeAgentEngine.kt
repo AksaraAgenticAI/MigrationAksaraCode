@@ -28,6 +28,9 @@ internal object CortexNativeAgentEngine {
             Regex("\\b(401|403)\\b").containsMatchIn(s)||listOf("unauthorized","authentication failed","invalid api key","missing api key","not authenticated","no api key","credential not found").any{s.contains(it)} -> "Provider Authentication Failed"
             Regex("\\b429\\b").containsMatchIn(s)||listOf("rate limit","quota exceeded","too many requests","insufficient quota").any{s.contains(it)} -> "Provider Quota / Rate Limit"
             Regex("\\b402\\b").containsMatchIn(s)||listOf("payment required","insufficient credits","billing").any{s.contains(it)} -> "Provider Billing / Credits"
+            Regex("\\b404\\b").containsMatchIn(s)&&listOf("http","provider","endpoint").any{s.contains(it)} -> "Model / Provider Configuration (HTTP 404)"
+            listOf("not connected to any ai provider","provider is not configured","hermes isn't configured").any{s.contains(it)} -> "Model / Provider Configuration"
+            listOf("flagged as dangerous","single-query mode","approvals.single_query_mode").any{s.contains(it)} -> "Hermes Approval Required"
             listOf("model not found","unknown model","no model","modelnotfound","provider not found","unknown provider").any{s.contains(it)} -> "Model / Provider Configuration"
             listOf("permission denied","approval required","permission rejected").any{s.contains(it)} -> "Permission / Approval Required"
             listOf("could not resolve","enotfound","eai_again","network unreachable","connection refused","certificate verify","tls handshake","connection reset","fetch failed","etimedout").any{s.contains(it)} -> "Network / TLS Failure"
@@ -61,8 +64,15 @@ internal object CortexNativeAgentEngine {
             "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
             "tool_use" -> CortexAgentEvent("tool",clean(j.optString("name")).take(100),session=sid,
                 detail=j.optJSONObject("input")?.optString("command").orEmpty().takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)}.orEmpty())
-            "tool_result" -> CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(j.optBoolean("is_error"))"Error" else "Returned",sid,
-                detail=redactLog(j.optString("output")))
+            "tool_result" -> {
+                val raw=j.optString("output")
+                val payload=runCatching{JSONObject(raw)}.getOrNull()
+                val exit=payload?.opt("exit_code") as? Int
+                val blocked=payload?.optString("status")=="blocked"
+                val failed=j.optBoolean("is_error")||blocked||exit?.let{it!=0}==true||payload?.optBoolean("success",true)==false
+                val detail=listOfNotNull(exit?.let{"Reported exit: $it"},raw.takeIf{it.isNotBlank()}?.let{redactLog(it.take(2000))+"\n"+if(it.length>2000)"Tail: "+redactLog(it.takeLast(500))else ""}).joinToString("\n")
+                CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(blocked)"Blocked" else if(failed)"Error" else "Returned",sid,exit,detail)
+            }
             "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,(j.opt("exit_code") as? Int)?:-1,classifyFailure(j.optString("error")))
             else -> null
         }
@@ -93,7 +103,7 @@ internal object CortexNativeAgentEngine {
         return if(j.optString("type")=="cortex_cancel"&&j.optString("job_id")==job)cancellationEvent(j) else null
     }
 
-    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal, bukan Bahasa Indonesia. Gunakan aku/kau dalam perbualan santai, dan istilah Malaysia seperti fail, jalankan, guna dan kemas kini. Kekalkan kod, command, identifier dan nama fail. Jika pengguna meminta bahasa lain, ikut permintaan itu. Laksanakan objektif jika mod membenarkan; jangan berhenti pada rancangan jika kerja diminta.\n\nObjektif pengguna:\n"
+    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal. Gunakan aku/kau dalam perbualan santai; ikut bahasa yang pengguna minta. Kekalkan kod, command, identifier dan nama fail. Laksanakan objektif jika mod membenarkan. Jangan ganti maksud objektif (nombor perdana bermaksud prime numbers, bukan digit terakhir). Semak hasil terhadap objektif asal dengan ujian bebas, bukan exit code sahaja. Sahkan fail akhir wujud, boleh dibuka dan memenuhi spesifikasi. Jika tool gagal atau disekat, laporkan hasil separa; jangan ulang tindakan yang sudah berlaku tanpa semakan. Jangan pasang dependency tidak diperlukan. Jika dependency Python diperlukan dan pemasangan diizinkan, gunakan aksara-agents project-python dan .aksara-venv/bin/python dalam workspace, bukan environment terurus Hermes. Untuk animasi ringkas, math dan Pillow atau FFmpeg lazimnya memadai. Gunakan Markdown sah: code fence lengkap dan jadual dengan baris header/pemisah sendiri. Markdown sah tidak mengubah output command.\n\nObjektif pengguna:\n"
     internal fun localizedObjective(prompt:String):String { require(prompt.isNotBlank()&&prompt.length<=16000);return LANGUAGE_GUIDANCE+prompt }
 
     fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
@@ -191,7 +201,7 @@ internal object CortexNativeAgentEngine {
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
             var lastResourceCheck=start
-            val deadline=if(install) 3L*60*60*1000 else if(test) 180000L else Long.MAX_VALUE
+            val deadline=if(install) 3L*60*60*1000 else if(test) (if(provider=="antigravity-oauth") 360000L else 180000L) else Long.MAX_VALUE
             var reportedWait=false
             var resourcePressure=false
             while(running.isAlive) {
@@ -226,6 +236,7 @@ internal object CortexNativeAgentEngine {
             }
             val rc=running.exitValue()
             val complete=if(install)rc==0 else successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
+            if(!complete&&diagnostic.isEmpty())diagnostic=classifyFailure(answer)
             if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";install->"Installer Failed (exit $rc) · View Logs";else->"Engine Did Not Complete"}
             journal.append("EXIT $rc; completed=$complete; $diagnostic")
             CortexAgentResult(if(rc!=0)rc else if(!complete)70 else 0,count,complete,if(test)"" else sid,answer,if(complete)"" else diagnostic)
@@ -258,12 +269,12 @@ internal object CortexNativeAgentEngine {
         }
     }
 
-    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential):Boolean=withContext(Dispatchers.IO){
+    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential,provider:String,model:String):Boolean=withContext(Dispatchers.IO){
         var p:Process?=null
         try{
             val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(File("/dev/null")).start()
             p=running
-            running.outputStream.use{credential.writeHermesPayload(it)}
+            running.outputStream.use{credential.writeHermesPayload(it,provider,model)}
             val started=SystemClock.elapsedRealtime()
             while(running.isAlive){ensureActive();if(SystemClock.elapsedRealtime()-started>90000)return@withContext false;delay(150)}
             running.exitValue()==0

@@ -469,7 +469,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             responseTool="autonomous.artifact"
                             val file=AutonomousCore.execute(ctx,api,assistant.id,task,progress)
                             val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")"Kod sumber sahaja, tidak dijalankan.\n" else ""
-                            "**Aksara Autonomous · hasil tersedia**\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension=="mp4")"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.") to true
+                            val partial=detail.startsWith("Projek separa siap")
+                            val download=if(AutonomousDownload.requested(task.objective)){
+                                try{
+                                    progress("autonomous.download","running")
+                                    val name=AutonomousDownload.save(ctx,assistant.id,file)
+                                    progress("autonomous.download","returned")
+                                    "\nDisimpan dalam Download: "+name
+                                }catch(e:CancellationException){throw e}
+                                catch(_:Exception){
+                                    progress("autonomous.download","unavailable")
+                                    "\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save."
+                                }
+                            }else ""
+                            (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension=="mp4")"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
                             }
                         }
                     }catch(e:Exception){

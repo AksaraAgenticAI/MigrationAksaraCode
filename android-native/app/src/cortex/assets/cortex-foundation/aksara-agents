@@ -23,11 +23,12 @@ consent(){
 # Install only missing bootstrap dependencies after explicit consent, under the
 # existing installer lock. Never allow APT to remove existing packages.
 ensure_agent_prerequisites() {
-  local agent="$1" cmd pkg
+  local agent="$1" profile="${2:-core}" cmd pkg
   local -a missing=() packages=() specs=(curl:curl tar:tar sha256sum:coreutils timeout:coreutils flock:util-linux awk:mawk)
   specs+=(python3:python3)
-  if [ "$agent" = hermes ]; then
-    specs+=(git:git)
+  if [ "$agent" = hermes ]; then specs+=(git:git); fi
+  if [ "$profile" = workstation ]; then
+    specs+=(git:git ffmpeg:ffmpeg ffprobe:ffmpeg sqlite3:sqlite3 node:nodejs npm:npm)
   fi
   for spec in "${specs[@]}"; do
     cmd="${spec%%:*}"; pkg="${spec#*:}"
@@ -36,7 +37,7 @@ ensure_agent_prerequisites() {
       case " ${packages[*]} " in *" $pkg "*) ;; *) packages+=("$pkg");; esac
     fi
   done
-  if [ "${#missing[@]}" -eq 0 ]; then return 0; fi
+  if [ "${#missing[@]}" -gt 0 ]; then
   step "Missing bootstrap commands: ${missing[*]}"
   if [ "${AKSARA_NATIVE_INSTALL:-0}" != 1 ]; then consent "Install missing Ubuntu packages (${packages[*]})?" || return 1; fi
   sudo apt-get update || return 1
@@ -44,6 +45,20 @@ ensure_agent_prerequisites() {
   for cmd in "${missing[@]}"; do
     command -v "$cmd" >/dev/null || { step "Dependency still unavailable: $cmd"; return 1; }
   done
+  fi
+  step "Verifying common agent runtime tools"
+  timeout --kill-after=3s 20 python3 --version || return 1
+  if [ "$agent" = hermes ] || [ "$profile" = workstation ]; then timeout --kill-after=3s 20 git --version || return 1; fi
+  if [ "$profile" = workstation ]; then
+    for cmd in ffmpeg ffprobe sqlite3 node npm; do
+      local flag=--version
+      case "$cmd" in ffmpeg|ffprobe) flag=-version;; esac
+      if ! timeout --kill-after=3s 20 "$cmd" "$flag" >/dev/null; then
+        step "Runtime dependency failed: $cmd"
+        return 1
+      fi
+    done
+  fi
 }
 
 # Match the exact pinned Hermes tool store, not arbitrary uv on PATH.
@@ -124,6 +139,19 @@ install_hermes() (
   local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
+  # Repair finalization only when every owned checkpoint and the live runtime agree.
+  # This runs under the existing install/session locks. No marker is cleared on a version banner alone.
+  if [ -f "$state/install-pending-hermes" ] &&
+      [ -f "$checkpoints/source-owned" ] &&
+      [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" = "$hermes_commit:native-core-v3" ] &&
+      [ "$(cat "$checkpoints/complete.ok" 2>/dev/null || :)" = "$hermes_commit" ] &&
+      [ "$(cat "$checkpoints/python-deps.ok" 2>/dev/null || :)" = "$hermes_commit" ] &&
+      cortex_probe hermes 30 &&
+      python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core; then
+    native_event launcher completed
+    step "Recovered verified Hermes finalization; outer installer will publish receipt."
+    exit 0
+  fi
   if [ ! -f "$state/install-pending-hermes" ] &&
       { [ ! -f "$checkpoints/source-owned" ] ||
         { [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" = "$hermes_commit:native-core-v3" ] &&
@@ -343,10 +371,8 @@ install_agent(){
   fi
 }
 configure_hermes(){
-  step "Recommended provider: NVIDIA NIM"
-  printf '%s\n' 'Base URL: https://integrate.api.nvidia.com/v1' \
-    'Recommended model: nvidia/nemotron-3.5-lightning-30b-a3b (subject to availability)' \
-    'Enter your own API key in the official Hermes model wizard. No key is stored by Aksara.'
+  step "Choose any available Hermes provider and model in the official wizard."
+  printf '%s\n' 'Existing credentials are retained by the official profile. No key is stored by Aksara.'
   hermes model || return 1
   step "For preferred Malay tone, tell Hermes to use aku/kau; existing personal memory is not altered."
   step "Diagnostic check (optional tool API keys may be reported)"
@@ -391,6 +417,57 @@ run_agent(){
     exec opencode
   fi
 }
+# Optional community provider. No credential capture, no default-profile replacement.
+setup_antigravity(){
+  local plugin_commit=e4d0752d873ad4192b4630b0b0585b8c98ccc503
+  local plugin="$HERMES_HOME/plugins/antigravity-oauth"
+  local choice="" catalog="" version="" enabled="" installer=""
+  rm -f -- "$state/antigravity-model"
+  cortex_probe hermes 30 || { step "Hermes launcher unavailable in the managed environment."; return 69; }
+  step "Experimental third-party integration. Google consumer terms prohibit using Antigravity through third-party agents; account suspension is possible."
+  step "Official Google OAuth only; no API key, token capture, account rotation or change to existing default provider."
+  consent "Install and configure the optional Antigravity integration?" || return 2
+  export PATH="$HOME/.local/bin:$PATH"
+  if ! command -v agy >/dev/null 2>&1; then
+    step "Downloading Google's official Antigravity CLI installer"
+    installer=$(mktemp "$state/agy-install.XXXXXX")
+    if ! curl --proto '=https' --proto-redir '=https' -fL --retry 2 --connect-timeout 20 --max-time 180 https://antigravity.google/cli/install.sh -o "$installer" ||
+       ! bash -n "$installer" || ! timeout --kill-after=5s 900 bash "$installer"; then
+      rm -f -- "$installer"
+      step "Antigravity CLI installation failed; Hermes profile retained."
+      return 1
+    fi
+    rm -f -- "$installer"
+    hash -r
+  fi
+  version=$(timeout --kill-after=3s 45 agy --version) || { step "agy cannot execute in Cortex; no plugin change attempted."; return 69; }
+  step "Antigravity CLI: $version"
+  if [ -e "$plugin" ] || [ -L "$plugin" ]; then
+    [ ! -L "$plugin" ] && [ "$(git -C "$plugin" rev-parse HEAD 2>/dev/null || :)" = "$plugin_commit" ] || {
+      step "Existing plugin differs from the pinned revision. Existing plugin retained; inspect it before replacing."
+      return 69
+    }
+    hermes plugins enable antigravity-oauth
+  else
+    timeout --kill-after=5s 300 hermes plugins install https://github.com/neerazz/hermes-antigravity-oauth --ref "$plugin_commit" --enable
+  fi
+  [ "$(git -C "$plugin" rev-parse HEAD 2>/dev/null || :)" = "$plugin_commit" ] || { step "Plugin revision not verified."; return 69; }
+  enabled=$(timeout --kill-after=3s 45 hermes plugins list --plain --no-bundled)
+  printf '%s\n' "$enabled" | grep -i 'antigravity-oauth' | grep -iw 'enabled' >/dev/null || { step "Plugin not enabled."; return 69; }
+  step "Sign in using Google's own browser flow. Complete the authorization yourself."
+  timeout --foreground --kill-after=10s 360 hermes auth add antigravity-oauth || { step "Google authorization not completed; no native route changed."; return 1; }
+  catalog=$(timeout --kill-after=5s 60 agy models </dev/null) || { step "Model catalog unavailable; no native route changed."; return 1; }
+  [ -n "$catalog" ] || { step "No available model IDs reported."; return 1; }
+  printf '\n%s\n\n' "$catalog"
+  printf 'Enter exact model ID from the list (blank cancels): '
+  IFS= read -r choice || return 2
+  [[ "$choice" =~ ^[A-Za-z0-9._:/@+-]{1,160}$ ]] || return 2
+  printf '%s\n' "$catalog" | awk -v id="$choice" '$1==id { found=1 } END { exit !found }' || { step "Model ID not found in live catalog."; return 2; }
+  # Only nonsecret, explicitly selected routing metadata; Android consumes after exit 0.
+  cortex_receipt "$state/antigravity-model" "$choice"
+  step "Setup complete. Selected $choice. Native inference verification is still required."
+}
+
 case "${1:-status}" in
   auto) : ;;
   start|attach) printf '%s\n' 'Launch one agent: aksara-agents run opencode | hermes' ;;
@@ -446,7 +523,11 @@ case "${1:-status}" in
   install-locked)
     agent="${2:?agent required}"; valid "$agent"
     native_event preflight running
-    ensure_agent_prerequisites "$agent"
+    if [ "${AKSARA_NATIVE_INSTALL:-0}" = 1 ]; then
+      ensure_agent_prerequisites "$agent" workstation
+    else
+      ensure_agent_prerequisites "$agent" core
+    fi
     native_event preflight completed
     rm -f "$state/ready-$agent"
     if [ "$agent" = opencode ]; then touch "$state/install-pending-opencode"; fi
@@ -456,9 +537,11 @@ case "${1:-status}" in
     else
       timeout 90 "$agent" --version
     fi
+    step "Publishing verified installation receipt"
     cortex_receipt "$state/installed-$agent" verified
     rm -f "$state/install-pending-$agent"
     native_event receipt completed
+    step "Installation receipt committed; provider inference is separate."
     ;;
   setup)
     [ "${2:-}" = hermes ] || exit 2
@@ -481,6 +564,62 @@ case "${1:-status}" in
     cortex_probe "$agent" || exit 69
     verify_agent "$agent"
     ;;
+  project-python)
+    # Optional project-scoped dependency resolver; never mutate the Hermes PM environment.
+    shift
+    project_root=$(realpath "$HOME/aksara-agent-workspace")
+    work=$(pwd -P)
+    [[ "$work" == "$project_root/"* ]] || { step "Run from a project inside aksara-agent-workspace."; exit 2; }
+    [ "$#" -le 20 ] || exit 2
+    for package in "$@"; do
+      [[ "$package" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || { step "Use package names, not shell flags or URLs."; exit 2; }
+    done
+    command -v uv >/dev/null || { step "Pinned UV unavailable; use Cortex Doctor."; exit 69; }
+    envdir="$work/.aksara-venv"
+    [ ! -L "$envdir" ] || exit 2
+    export UV_PYTHON_DOWNLOADS=never
+    if [ ! -e "$envdir" ]; then
+      uv venv --python "$(command -v python3)" --system-site-packages "$envdir"
+    fi
+    [ -d "$envdir" ] && [ -x "$envdir/bin/python" ] || { step "Project Python environment incomplete."; exit 69; }
+    if [ "$#" -gt 0 ]; then
+      uv pip install --python "$envdir/bin/python" --only-binary :all: "$@"
+    fi
+    "$envdir/bin/python" --version
+    step "Project interpreter: $envdir/bin/python"
+    ;;
+  execution-policy)
+    [ "$2" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents execution-policy-locked hermes ;;
+  execution-policy-locked)
+    [ "$2" = hermes ] || exit 2
+    cortex_probe hermes 30 || exit 69
+    step "Hermes official single-query approval policy"
+    step "approve trusts flagged commands and arbitrary Python within this Hermes profile. Tools can access the app sandbox and configured credentials. Hardline denials and Android permissions remain."
+    printf 'Enter approve, deny, or gateway (restart current profile; blank leaves unchanged): '
+    IFS= read -r policy || exit 2
+    case "$policy" in
+      gateway)
+        step "A gateway stop can interrupt other sessions on this profile. Close them before proceeding."
+        consent "Stop the current Hermes gateway and ensure a fresh runtime?" || exit 2
+        timeout --kill-after=5s 120 hermes gateway stop
+        timeout --kill-after=5s 120 hermes gateway ensure --timeout 60 >/dev/null
+        rm -f "$state/ready-hermes"
+        step "Gateway ready; verify provider inference again."
+        exit 0 ;;
+      approve|deny) ;;
+      *) exit 2 ;;
+    esac
+    consent "Apply this policy to the current Hermes profile?" || exit 2
+    hermes config set approvals.single_query_mode "$policy"
+    step "Policy saved. Start a fresh task; use the official gateway controls if an existing gateway has stale configuration."
+    ;;
+  antigravity)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents antigravity-locked hermes ;;
+  antigravity-locked)
+    [ "${2:-}" = hermes ] || exit 2
+    setup_antigravity ;;
   provider)
     agent="${2:?agent required}"; valid "$agent"
     exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents provider-locked "$agent" ;;

@@ -23,7 +23,9 @@ jobs:
         run: |
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-resilience
-          python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-diagnose.py
+          python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-diagnose.py android-native/app/src/cortex/assets/cortex-foundation/aksara_hermes_bridge.py android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-acceptance.py
+          python3 android-native/ci/test-cortex-hermes-bridge.py
+          python3 android-native/ci/test-cortex-hermes-acceptance.py
       - name: Run native agent source and host orchestration regressions (no APK)
         run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs
       - name: Verify completion verdict against exact pinned Hermes upstream
