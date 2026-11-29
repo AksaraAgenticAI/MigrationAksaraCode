@@ -4,9 +4,6 @@ set -euo pipefail
 test "$(uname -m)" = aarch64
 export HERMES_DISABLE_LAZY_INSTALLS=1
 export UV_OFFLINE=1
-for tool in git gh python3 node npm gcc g++ clang rustc cargo go cmake make ffmpeg ffprobe convert sqlite3 curl dig tmux opencode hermes; do
-  command -v "$tool" >/dev/null || { echo "Missing $tool"; exit 69; }
-done
 # Runtime-only recovery from the signed APK's pinned offline wheel.
 # CI must pass without repair; otherwise a broken archive could be masked.
 if [ "${1:-}" = "--runtime" ] && ! /usr/bin/python3 -c 'from pptx import Presentation; Presentation()' >/dev/null 2>&1; then
@@ -21,6 +18,9 @@ if digest != '160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba':
 site = pathlib.Path(numpy.__file__).resolve().parent.parent
 # Use the same active system site as NumPy, not Hermes or a user virtualenv.
 root = pathlib.Path(os.environ['CORTEX_ROOT']).resolve()
+# The native hook can return either a physical rootfs path or a virtual Ubuntu path.
+if site.is_relative_to(pathlib.Path('/usr/lib')) and site.name == 'dist-packages':
+    site = root / site.relative_to('/')
 if not site.is_relative_to(root / 'usr/lib') or site.name != 'dist-packages':
     raise RuntimeError(f'Unexpected Ubuntu Python site: {site}')
 with zipfile.ZipFile(wheel) as archive:
@@ -63,6 +63,13 @@ else
   python_fail=1
 fi
 
+tool_fail=0
+for tool in git gh python3 node npm gcc g++ clang rustc cargo go cmake make ffmpeg ffprobe convert sqlite3 curl dig tmux opencode hermes; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "TOOL FAIL $tool missing"
+    tool_fail=1
+  fi
+done
 python3 --version
 node --version
 npm --version
@@ -70,9 +77,18 @@ gcc --version | sed -n '1p'
 ffmpeg -version | sed -n '1p'
 ffprobe -version | sed -n '1p'
 sqlite3 --version
-timeout --kill-after=5s 60 opencode --version
-timeout --kill-after=5s 90 hermes --version
-timeout --kill-after=5s 120 hermes tools list >/dev/null
+if timeout --kill-after=5s 60 opencode --version; then
+  echo "OPENCODE PASS"
+else
+  echo "OPENCODE FAIL"
+  tool_fail=1
+fi
+if timeout --kill-after=5s 90 hermes --version && timeout --kill-after=5s 120 hermes tools list >/dev/null; then
+  echo "HERMES PASS"
+else
+  echo "HERMES FAIL"
+  tool_fail=1
+fi
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 printf '#include <stdio.h>\nint main(void){puts("CORTEX_C_OK");return 0;}\n' > "$scratch/probe.c"
@@ -80,5 +96,5 @@ timeout --kill-after=3s 45 gcc "$scratch/probe.c" -o "$scratch/probe"
 test "$(timeout 15 "$scratch/probe")" = CORTEX_C_OK
 timeout --kill-after=3s 45 ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i color=c=black:s=128x72:r=24 -t 1 -threads 1 -pix_fmt yuv420p "$scratch/probe.mp4"
 test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$scratch/probe.mp4")" = 128,72
-test "$python_fail" = 0 || exit 78
+test "$python_fail" = 0 && test "$tool_fail" = 0 || exit 78
 echo WORKSTATION_LOCAL_OK
