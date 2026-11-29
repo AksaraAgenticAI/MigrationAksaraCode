@@ -46,3 +46,21 @@ test('atomic receipt and low storage guard', t => {
   assert.notEqual(run('cortex_space_guard "$1" 9999999999999',[tmp]).status,0);
   assert.equal(run('cortex_space_guard "$1" 0',[tmp]).status,0);
 });
+
+test('verified cache is accepted without network; invalid bytes cannot be published', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  const archive=path.join(tmp,'archive');
+  fs.writeFileSync(archive,'payload');
+  const hash=require('node:crypto').createHash('sha256').update('payload').digest('hex');
+  const r=run('cortex_download_verified https://invalid.invalid "$1" "$2"',[hash,archive]);
+  assert.equal(r.status,0,r.stderr);
+  const fake=path.join(tmp,'curl');
+  fs.writeFileSync(fake,'#!/bin/bash\nexit 7\n',{mode:0o755});
+  fs.writeFileSync(path.join(tmp,'sleep'),'#!/bin/bash\nexit 0\n',{mode:0o755});
+  fs.writeFileSync(archive+'.part','corrupt');
+  fs.unlinkSync(archive);
+  const bad=run('cortex_download_verified https://invalid.invalid "$1" "$2"',[hash,archive],{PATH:tmp+':'+process.env.PATH});
+  assert.notEqual(bad.status,0);
+  assert.equal(fs.existsSync(archive),false);
+});

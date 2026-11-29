@@ -108,25 +108,28 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     val session: TerminalSession? get() = sessions[selectedSlot]
     var activeCount by mutableIntStateOf(0)
         private set
-    private val installedAgents=mutableStateMapOf<CortexSlot,Boolean>()
+    private val installedAgents=mutableStateMapOf<CortexSlot,String>()
     private val agentExit=mutableStateMapOf<CortexSlot,Int>()
     private val agentErrors=mutableStateMapOf<CortexSlot,String>()
     internal fun slotStatus(slot:CortexSlot):String = when {
         sessions[slot]?.isRunning==true -> "Active"
-        slot!=CortexSlot.MAIN -> if(installedAgents[slot]==true) "Installed" else "Not Installed"
+        slot!=CortexSlot.MAIN -> installedAgents[slot] ?: "Checking"
         status=="Ready" -> "Standby"
         else -> status
     }
     private var runtimeJob: Job? = null
+    private var refreshPending = false
     private var agentLaunchJob: Job? = null
     private var agentRefreshJob: Job? = null
     private fun agentId(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE) "opencode" else "hermes"
     private fun refreshAgents() {
-        if (agentRefreshJob?.isActive == true) return
+        if (agentRefreshJob?.isActive == true) { refreshPending = true; return }
         agentRefreshJob = viewModelScope.launch {
             val app=getApplication<Application>()
-            val found=withContext(Dispatchers.IO){CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{CortexAgentRuntime.detected(app,agentId(it))}}
+            val found=withContext(Dispatchers.IO){CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{CortexAgentRuntime.health(app,agentId(it))}}
             installedAgents.putAll(found)
+            agentRefreshJob = null
+            if (refreshPending) { refreshPending = false; refreshAgents() }
         }
     }
     var busy by mutableStateOf(false)
@@ -148,6 +151,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
         agentRefreshJob=null
+        refreshPending=false
         agentLaunchJob=null
         runtimeJob = null
         busy = false
@@ -172,6 +176,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun launchAgent(slot:CortexSlot) {
         if(slot==CortexSlot.MAIN || busy || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
+        val info = android.app.ActivityManager.MemoryInfo()
+        app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+        val thermal = app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
+        if (info.lowMemory || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+            agentErrors[slot] = "Sumber Android terhad (RAM atau suhu). Cuba semula selepas peranti stabil."
+            return
+        }
         AksaraRuntimeService.start(app)
         agentLaunchJob=viewModelScope.launch {
             try {
@@ -634,7 +645,7 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
         status=="Installing" -> "$slotLabel · Installing"
         status=="Error" -> "$slotLabel · Error"
         status=="Setup" -> "$slotLabel · Setup"
-        status=="Not Installed" -> "$slotLabel · Not Installed"
+        status in setOf("Not Installed","Interrupted","Degraded","Setup Required","Verified","Unknown","Installed") -> "$slotLabel · $status"
         activeCount>0 -> "$slotLabel · $activeCount aktif"
         else -> "$slotLabel · Standby"
     }

@@ -16,18 +16,29 @@ internal object CortexAgentRuntime {
         require(!Files.isSymbolicLink(dir.toPath()) && (dir.isDirectory||dir.mkdir()) && dir.canonicalFile.parentFile==home)
         return dir
     }
-    fun detected(context:Context,id:String):Boolean {
-        if(!installed(context))return false
-        if (id !in setOf("opencode","hermes")) return false
+    fun detected(context:Context,id:String):Boolean = health(context,id) in setOf("Installed","Setup Required","Verified")
+    fun health(context:Context,id:String):String {
+        if(!installed(context))return "Not Installed"
+        if (id !in setOf("opencode","hermes")) return "Unknown"
         var process: Process? = null
+        val log = runCatching { File.createTempFile("cortex-health-", ".txt",context.cacheDir) }.getOrNull() ?: return "Unknown"
         return try {
-            val running = builder(context, home(context), listOf("bash","/usr/local/bin/aksara-agents","probe",id))
-                .redirectErrorStream(true).redirectOutput(File("/dev/null")).start()
+            val running = builder(context, home(context), listOf("bash","/usr/local/bin/aksara-agents","health",id))
+                .redirectErrorStream(true).redirectOutput(log).start()
             process = running
             running.outputStream.close()
-            running.waitFor(22, TimeUnit.SECONDS) && running.exitValue() == 0
-        } catch (_: Exception) { false }
-        finally { process?.takeIf { it.isAlive }?.destroyForcibly() }
+            if (!running.waitFor(22, TimeUnit.SECONDS) || running.exitValue()!=0) "Unknown"
+            else when(log.inputStream().use { it.readNBytes(4096).toString(Charsets.UTF_8) }.lineSequence().lastOrNull { it.isNotBlank() }?.trim()) {
+                "Not Installed" -> "Not Installed"
+                "Interrupted" -> "Interrupted"
+                "Degraded" -> "Degraded"
+                "Setup Required" -> "Setup Required"
+                "Installed" -> "Installed"
+                "Installed (last inference passed)" -> "Verified"
+                else -> "Unknown"
+            }
+        } catch (_: Exception) { "Unknown" }
+        finally { process?.takeIf { it.isAlive }?.destroyForcibly(); log.delete() }
     }
     fun builder(context:Context,folder:File,command:List<String>):ProcessBuilder {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)

@@ -55,13 +55,8 @@ prepare_pinned_uv() (
     step "Pinned UV already executable"; exit 0
   fi
   mkdir -p "$state/cache" "$store"
-  if ! printf '%s  %s\n' "$digest" "$archive" | sha256sum -c - >/dev/null 2>&1; then
-    step "Downloading pinned UV $version (Cortex streaming extraction)"
-    curl -fL --retry 4 --connect-timeout 20 --max-time 600 "$url" -o "$archive.part"
-    printf '%s  %s\n' "$digest" "$archive.part" | sha256sum -c -
-    mv -f "$archive.part" "$archive"
-  fi
-  printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+  step "Checking pinned UV $version archive"
+  cortex_download_verified "$url" "$digest" "$archive"
   tmp=$(mktemp -d "$store/.aksara-uv.XXXXXX")
   trap 'rm -rf -- "$tmp"' EXIT
   listing=$(tar -tzf "$archive")
@@ -91,12 +86,12 @@ install_opencode() (
   mkdir -p "$state/cache"
   tmp=$(mktemp -d "$HOME/.local/bin/.opencode-install.XXXXXX"); trap 'rm -rf -- "$tmp"' EXIT
   candidate="$tmp/opencode"
-  curl -fL --retry 3 --connect-timeout 20 --max-time 600 https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz -o "$tmp/opencode.tar.gz"
-  printf '%s  %s\n' fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$tmp/opencode.tar.gz" | sha256sum -c -
-  member=$(tar -tzf "$tmp/opencode.tar.gz" | awk '/(^|\/)opencode$/ {print}')
+  local archive="$state/cache/opencode-v2.4.0-arm64.tar.gz"
+  cortex_download_verified https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$archive"
+  member=$(tar -tzf "$archive" | awk '/(^|\/)opencode$/ {print}')
   test -n "$member"; test "$(printf '%s\n' "$member" | wc -l)" -eq 1
   case "$member" in /*|*..*) exit 1;; esac
-  tar -xOzf "$tmp/opencode.tar.gz" "$member" > "$tmp/opencode"
+  tar -xOzf "$archive" "$member" > "$tmp/opencode"
   chmod 755 "$candidate"
   timeout --kill-after=5s 45 "$candidate" --version
   # Publish only a proven executable; retain previous launcher until this point.
@@ -242,7 +237,7 @@ AKSARA_PROBE
 install_agent(){
   valid "$1"
   step "Installing/verifying $1"
-  if ! flock -x -o "$state/install.lock" bash /usr/local/bin/aksara-agents install "$1"; then
+  if ! bash /usr/local/bin/aksara-agents install "$1"; then
     step "Installation failed. Retry with aksara-agents run $1; cache and existing profile retained."
     return 1
   fi
@@ -312,7 +307,12 @@ case "${1:-status}" in
     [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" || { step "$agent not executable; use interactive repair"; exit 69; }
     exec "$agent" "$@" ;;
   probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
+  health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;
   install)
+    agent="${2:?agent required}"; valid "$agent"
+    exec flock -w 30 -E 75 -o "$state/install.lock" bash /usr/local/bin/aksara-agents install-locked "$agent"
+    ;;
+  install-locked)
     agent="${2:?agent required}"; valid "$agent"
     ensure_agent_prerequisites "$agent"
     rm -f "$state/ready-$agent"
@@ -324,6 +324,9 @@ case "${1:-status}" in
     ;;
   setup)
     [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents setup-locked hermes ;;
+  setup-locked)
+    [ "${2:-}" = hermes ] || exit 2
     command -v hermes >/dev/null
     rm -f "$state/ready-hermes"
     touch "$state/setup-pending-hermes"
@@ -331,7 +334,8 @@ case "${1:-status}" in
     rm -f "$state/setup-pending-hermes"
     if consent "Run one inference test now?"; then test_hermes; fi
     ;;
-  test) [ "${2:-}" = hermes ] || exit 2; test_hermes ;;
+  test) [ "${2:-}" = hermes ] || exit 2; exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents test-locked hermes ;;
+  test-locked) [ "${2:-}" = hermes ] || exit 2; test_hermes ;;
   doctor) timeout 120 hermes doctor ;;
   repair)
     agent="${2:?agent required}"; valid "$agent"
@@ -348,11 +352,17 @@ case "${1:-status}" in
     ;;
   update)
     [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents update-locked hermes ;;
+  update-locked)
+    [ "${2:-}" = hermes ] || exit 2
     consent "Update Hermes using its official updater?" || exit 0
     rm -f "$state/ready-hermes"
     hermes update
     ;;
   backup)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents backup-locked hermes ;;
+  backup-locked)
     [ "${2:-}" = hermes ] || exit 2
     step "Close Hermes sessions before backup. Archive contains private API keys and memory."
     consent "Create private profile backup?" || exit 0

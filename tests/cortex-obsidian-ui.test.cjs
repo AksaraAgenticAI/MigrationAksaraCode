@@ -42,7 +42,8 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/OPENCODE\("OpenCode","code"/);
  assert.match(s,/HERMES\("Hermes Agent","brain"/);
  assert.match(s,/CortexSlot.entries.forEach/);
- assert.match(s,/slot!=CortexSlot.MAIN -> if\(installedAgents\[slot\]==true\) "Installed" else "Not Installed"/);
+ assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\] \?: "Checking"/);
+ assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
@@ -77,7 +78,8 @@ test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(script,/curl:curl/);
  assert.match(script,/sudo apt-get install --no-remove -y/);
- assert.match(script,/ensure_agent_prerequisites "\$agent"\s+"install_\$agent"/);
+ assert.match(script,/ensure_agent_prerequisites "\$agent"[\s\S]*?"install_\$agent"/);
+ assert.match(script,/cortex_receipt "\$state\/installed-\$agent" verified/);
  assert.match(script,/4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403/);
  assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/\$name"/);
  assert.match(script,/prepare_pinned_uv\s+official_stage venv 1200/);
