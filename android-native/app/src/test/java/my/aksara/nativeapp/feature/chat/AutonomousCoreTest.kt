@@ -91,10 +91,15 @@ class AutonomousCoreTest{
         val pdf="/agent Cipta laporan PDF dua halaman tentang seni bina sistem Linux dan simpan dalam Download."
         assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parse(pdf).kind)
         assertTrue(AutonomousCore.parse(pdf).objective.contains("dua halaman"))
+        assertEquals(2,AutonomousCore.requestedPdfPages(AutonomousCore.parse(pdf).objective))
+        assertTrue(AutonomousWorkspace.directWebReport(research.removePrefix("/agent ")))
+        assertEquals(setOf("csv","png"),AutonomousAgentBundle.requiredFormats(data))
         assertEquals(AutonomousCore.Agent.AUTO,AutonomousCore.parse("/agent Susun maklumat inventori dalam jadual").agent)
         assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.semanticPlan("""{"kind":"WORKSPACE"}""","research").agent)
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.semanticPlan("""{"kind":"EXECUTION"}""","compute").agent)
         assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"EXECUTION","command":"rm"}""","x")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"IMAGE"}""","buat laporan")}.isFailure)
+        assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat PDF tentang analisis data").agent)
     }
     @Test fun developerExecutionRequiresExplicitRun(){
         val python=AutonomousCore.parse("/agent run python: print(2+2)")

@@ -51,7 +51,7 @@ internal object AutonomousWorkspace {
         val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|tulis(?:kan)?|create|build|generate|render|write)\b""").containsMatchIn(s)
         val dataWork=Regex("""\b(?:csv|dataset|data|graf|chart|png|xlsx)\b""").containsMatchIn(s)&&
             Regex("""\b(?:analisis|analyze|analyse|kira|plot|visualis(?:asi|e)|python|matplotlib)\b""").containsMatchIn(s)&&
-            Regex("""\b(?:cipta|buat|bina|hasilkan|jana|analisis|analyze|proses|simpan|plot)\b""").containsMatchIn(s)
+            Regex("""^(?:tolong\s+|cuba\s+|aku nak\s+)?(?:cipta(?:kan)?|buat(?:kan)?|bina|hasilkan|jana|analisis|analyze|proses|simpan|plot)\s+(?:dataset|data|csv|graf|chart|xlsx|fail\s+(?:csv|xlsx))\b""").containsMatchIn(s)
         if(dataWork&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
         if(!creation){
             val localWork=Regex("""^(?:tolong\s+|aku nak\s+|boleh kau\s+)*(?:uji|debug|kompil(?:asi)?|compile|test|analyze|analisis|proses|convert|tukar|render)\b""").containsMatchIn(s)
@@ -59,7 +59,7 @@ internal object AutonomousWorkspace {
             if(localWork&&deliverable)return AutonomousCore.Agent.PROJECT_AGENT
             return null
         }
-        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|cipta(?:kan)?|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
+        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
         val explicitTeam=Regex("""\bhermes\b""").containsMatchIn(s)&&Regex("""\bopencode\b""").containsMatchIn(s)&&Regex("""\b(?:guna|gunakan|menggunakan|kerjasama|kolaborasi|team)\b""").containsMatchIn(s)
         if(explicitTeam&&(software||Regex("""\b(?:guna|gunakan|menggunakan|dengan bantuan)\s+(?:hermes\s+(?:dan|&|and)\s+opencode|opencode\s+(?:dan|&|and)\s+hermes)\b""").containsMatchIn(s)))return AutonomousCore.Agent.PROJECT_TEAM
         if(software)return AutonomousCore.Agent.PROJECT_AGENT
@@ -78,6 +78,12 @@ internal object AutonomousWorkspace {
         if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ods|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
         return null
     }
+    internal fun directWebReport(q:String):Boolean =
+        Regex("""^(?:tolong\s+|cuba\s+)?(?:buka|lawati|baca|semak|cari|fetch|open|read|research|browse)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())&&
+        Regex("""https?://[^\s]+""",RegexOption.IGNORE_CASE).containsMatchIn(q)&&
+        Regex("""\b(?:laporan\s+markdown|markdown\s+report|fail\s+markdown)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)&&
+        !Regex("""\b(?:pdf|docx|xlsx|pptx|video|png|csv)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)
+
     fun matches(q:String):Boolean {
         val s=q.trim().lowercase()
         if(s.startsWith("apa ")||s.startsWith("cara ")||s.startsWith("jangan "))return false
@@ -168,6 +174,7 @@ internal object AutonomousWorkspace {
         return if(rows.isEmpty())"Tiada projek tersimpan." else rows.joinToString("\n")
     }
     private suspend fun plan(context:Context,api:ChatApi,objective:String):Plan {
+        if(directWebReport(objective))return Plan("Web research",listOf(Step("research",Operation.RESEARCH,objective)))
         val prompt="Plan the requested local project as a dependency DAG. Return only JSON {\"title\":\"...\",\"steps\":[{\"id\":\"s1\",\"operation\":\"RESEARCH|VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE\",\"objective\":\"specific deliverable request\",\"dependsOn\":[]}]}."+
             " 1–32 steps. Include each explicitly requested deliverable exactly once; use RESEARCH for evidence collection and make derived reports depend on it. VIDEO is a silent procedural animation. CODE is Python source, not execution. CSV/XLSX need tabular JSON data; PPTX is editable slides; HTML is static report. IMAGE generates a Studio image only when user asks for an image or image-based video; make the video depend on the image if the user requests it as background. For software requiring build/tests or unsupported external action, don't pretend it ran; user can use explicit /agent run project: instead. Do not request shell, arbitrary paths, agents or credentials. Preserve requested durations, dimensions, language and data. Runtime inventory (detection only):\n"+AutonomousRuntimeCatalog.inventory(context)+"\nObserved operation metrics:\n"+AutonomousRuntimeCatalog.metrics()+"\nTask: "+objective
         val result=withTimeout(150_000){decode(AutonomousRuntimeCatalog.query(api,prompt).reply)}
@@ -177,6 +184,7 @@ internal object AutonomousWorkspace {
     private suspend fun research(context:Context,api:ChatApi,id:String,topic:String,emit:(String,String)->Unit):Pair<File,Boolean> {
         val findings=mutableListOf<DeepResearchEngine.Finding>()
         val failures=mutableListOf<String>()
+        val requestedUrls=Regex("""https?://[^\s<>]+""",RegexOption.IGNORE_CASE).findAll(topic).map{it.value.trimEnd('.',',',';',')')}.toSet()
         for(angle in DeepResearchEngine.angles){
             try{
                 val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle))}
@@ -189,6 +197,8 @@ internal object AutonomousWorkspace {
         require(findings.isNotEmpty()){"Tiada hasil penyelidikan diterima."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=try{withTimeout(150_000){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}}catch(e:TimeoutCancellationException){failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(_:Exception){failures+="Sintesis gagal";null}
+        val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
+        if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+="URL yang diminta belum disahkan dalam metadata sumber."
         val report=DeepResearchEngine.report(topic,findings,summary,failures)
         emit("autonomous.research",if(failures.isEmpty())"returned" else "partial")
         return withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,AutonomousCore.Kind.REPORT,report.take(100000))} to failures.isEmpty()
@@ -216,7 +226,7 @@ internal object AutonomousWorkspace {
                     val background=if(kind==AutonomousCore.Kind.VIDEO)prior.firstOrNull{it.kind==AutonomousCore.Kind.IMAGE}?.file?.parentFile?.name else null
                     val task=AutonomousCore.Task(kind,if(kind in setOf(AutonomousCore.Kind.VIDEO,AutonomousCore.Kind.IMAGE))AutonomousCore.Agent.LOCAL else AutonomousCore.Agent.GATEWAY,
                         (if(kind==AutonomousCore.Kind.IMAGE)step.objective else objective)+(if(failure==null)"" else "\nPrevious export failed validation. Produce a valid artifact in the exact required format."),background)
-                    AutonomousCore.executeInline(context,api,id,task){_,_->} to true
+                    AutonomousCore.executeInline(context,api,id,task){key,status->emit("autonomous.project.step."+step.id+"."+key,status)} to true
                 }
                 NativeRuntimeBus.publish(metric,if(output.second)"ok" else "partial",android.os.SystemClock.elapsedRealtime()-started,true)
                 return StepOutput(id,output.first,output.second)

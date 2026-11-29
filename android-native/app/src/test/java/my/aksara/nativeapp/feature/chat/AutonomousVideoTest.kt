@@ -20,6 +20,7 @@ class AutonomousVideoTest{
         assertEquals(1280,spec.width)
         assertEquals(24,spec.fps)
         assertEquals(AutonomousScene.Style.PROMO,AutonomousScene.known("buat video promosi Aksara AI")?.style)
+        assertFalse(AutonomousScene.promotionRequested("video Aksara AI tanpa promosi"))
         assertTrue(runCatching{AutonomousScene.decode("""{"style":"PROMO"}""")}.isFailure)
     }
     @Test fun boundedSpec(){

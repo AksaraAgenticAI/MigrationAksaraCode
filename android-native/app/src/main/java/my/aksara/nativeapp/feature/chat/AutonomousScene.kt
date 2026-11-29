@@ -53,6 +53,12 @@ internal object AutonomousScene {
             a.first.equals(b.first,true)&&a.second==b.second
         }
     }
+    internal fun promotionRequested(text:String):Boolean {
+        val q=text.lowercase()
+        return Regex("""\b(?:promosi|promo|iklan|advertisement|promotional)\b""").containsMatchIn(q)&&
+            Regex("""\baksara\s+a\.?i\.?\b""").containsMatchIn(q)&&
+            !Regex("""\b(?:bukan|tanpa|jangan|not|no|without)\s+(?:video\s+)?(?:promosi|promo|iklan|advertisement|promotional)\b""").containsMatchIn(q)
+    }
     fun known(text:String):Plan? {
         val q=text.lowercase()
         fun has(pattern:String)=Regex(pattern).containsMatchIn(q)
@@ -71,8 +77,8 @@ internal object AutonomousScene {
             has("""\b(gelombang sinus|sine wave|gelombang fizik|wave animation)\b""")->Style.WAVE
             has("""\b(particle animation|animasi partikel|animasi zarah)\b""")->Style.PARTICLES
             has("""\b(network animation|animasi rangkaian|network topology)\b""")->Style.NETWORK
+            promotionRequested(text)->Style.PROMO
             has("""\b(?:abstrak|abstract)\b""")->Style.PARTICLES
-            has("""\b(?:promosi|promo|iklan|advertisement|promotional)\b""")&&has("""\baksara\s+a\.?i\.?\b""")->Style.PROMO
             else->return null
         }
         return Plan(style,when(style){
