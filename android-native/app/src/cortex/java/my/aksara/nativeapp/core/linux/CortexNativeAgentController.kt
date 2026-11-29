@@ -178,11 +178,14 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
-                val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
-                val after=if(req.operation=="run"&&result.exit==0&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
+                val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
+                val after=if(req.operation=="run"&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
-                val partial=req.operation=="run"&&result.exit==0&&(before==null||after==null||before.partial||after.partial||artifacts.size>30)
-                update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
+                val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30||result.exit!=0)
+                val missing=if(req.operation=="run"&&result.exit==0)CortexTaskEvidence.missing(req.prompt,artifacts.filter{it.bytes>0}.map{it.relative})else emptySet()
+                val status=if(missing.isNotEmpty())"Partial / Unverified" else engineStatus
+                val evidenceDiagnostic=if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else result.diagnostic
+                update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session})).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){

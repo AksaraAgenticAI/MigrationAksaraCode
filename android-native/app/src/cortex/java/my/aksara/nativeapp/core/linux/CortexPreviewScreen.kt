@@ -132,7 +132,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
         if(nativeAgents.isBusy(slot))return
-        if(operation in setOf("provider","setup","update","repair","install"))nativeAgents.invalidateVerification(slot)
+        if(operation in setOf("provider","setup","update","repair","install","execution-policy"))nativeAgents.invalidateVerification(slot)
         rawSlots[slot]=true
         if(!rawActive(slot)) launchAgent(slot,operation)
     }
@@ -237,7 +237,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     internal fun launchAgent(slot:CortexSlot,operation:String="run") {
-        if(operation !in setOf("run","provider") || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        if(operation !in setOf("run","provider","execution-policy") || (operation=="execution-policy"&&slot!=CortexSlot.HERMES) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)

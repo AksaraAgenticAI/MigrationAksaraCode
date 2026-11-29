@@ -214,7 +214,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
         if(busy)return@content
-        if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream")) {
+        if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream","Partial / Unverified")) {
             Text("Retry boleh mengulang tindakan atau perubahan fail. Semak workspace dahulu.",color=agentMuted,fontSize=10.sp)
             AgentButton("Retry Task"){vm.requestNative(slot,"run",s.prompt)}
         }
@@ -291,6 +291,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Memory Explorer"){controller.inspect(slot,"memory")}
                 AgentButton("Local Skills"){controller.inspect(slot,"skills")}
                 AgentButton("Tool Configuration Summary"){controller.inspect(slot,"tools")}
+                AgentButton("Hermes Execution Policy"){vm.showRaw(slot,"execution-policy")}
             }
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
             AgentButton("Open Storage Manager",action=onArtifacts)

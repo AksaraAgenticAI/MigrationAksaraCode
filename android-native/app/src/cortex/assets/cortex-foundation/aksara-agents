@@ -496,6 +496,21 @@ case "${1:-status}" in
     cortex_probe "$agent" || exit 69
     verify_agent "$agent"
     ;;
+  execution-policy)
+    [ "$2" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents execution-policy-locked hermes ;;
+  execution-policy-locked)
+    [ "$2" = hermes ] || exit 2
+    cortex_probe hermes 30 || exit 69
+    step "Hermes official single-query approval policy"
+    step "approve trusts flagged commands and arbitrary Python within this Hermes profile. Tools can access the app sandbox and configured credentials. Hardline denials and Android permissions remain."
+    printf 'Enter approve or deny (blank leaves unchanged): '
+    IFS= read -r policy || exit 2
+    case "$policy" in approve|deny) ;; *) exit 2 ;; esac
+    consent "Apply this policy to the current Hermes profile?" || exit 2
+    hermes config set approvals.single_query_mode "$policy"
+    step "Policy saved. Start a fresh task; use the official gateway controls if an existing gateway has stale configuration."
+    ;;
   provider)
     agent="${2:?agent required}"; valid "$agent"
     exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents provider-locked "$agent" ;;
