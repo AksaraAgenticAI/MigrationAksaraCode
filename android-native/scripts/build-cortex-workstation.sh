@@ -234,6 +234,16 @@ for name in null zero random urandom; do
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Simulate the owner-device missing module on the disposable re-extracted tree.
+# The shipped archive remains immutable. A repair must succeed without networking.
+sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
+if inside /usr/bin/python3 -c 'import pptx' 2>/dev/null; then
+  echo "Repair fixture still has an alternate PPTX installation" >&2; exit 1
+fi
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin CORTEX_ROOT=/ HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation --runtime > "$delivery/offline-repair-smoke.txt"
+grep -q 'PPTX repair: attempting bundled wheel' "$delivery/offline-repair-smoke.txt"
+grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
+grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
 python3 - "$delivery" "$bytes" "$pin" <<'PY'
