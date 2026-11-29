@@ -91,7 +91,12 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
-                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,old.model,old.provider,old.session){event->
+                val resolvedModel=if(slot==CortexSlot.OPENCODE&&req.operation in setOf("run","test")&&old.model.isBlank()&&old.session.isBlank()){
+                    val models=CortexNativeAgentEngine.inspect(app,id(slot),folder,"models")
+                    models.firstOrNull{it=="opencode/big-pickle"} ?: ""
+                }else old.model
+                if(resolvedModel!=old.model)update(slot){it.copy(model=resolvedModel)}
+                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,old.provider,old.session){event->
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
@@ -112,7 +117,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
                 throw e
             }
-            catch(_:Exception){update(slot){it.copy(status="Failed",activity=(it.activity+"Native execution could not start. Inspect Raw Terminal or repair.").takeLast(100))}}
+            catch(_:Exception){update(slot){it.copy(status="Failed",activity=(it.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100))}}
             finally{jobs.remove(slot);changed();finished()}
         }
         jobs[slot]=job
@@ -121,7 +126,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun inspect(slot:CortexSlot,kind:String) {
         if(isBusy(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return
         val old=state(slot)
-        update(slot){it.copy(inspection=kind,results=listOf("Checking…"),operation="inspect")}
+        update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}

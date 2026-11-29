@@ -58,3 +58,14 @@ test('Hermes bootstrap retries do not invalidate verified dependency receipts me
  assert.doesNotMatch(shell,/\$source\/\.venv\/bin\/python/);
  assert.match(shell,/return "\$rc"/);
 });
+
+
+test('native terminal keeps daily operations in shared conversation UI',()=>{
+ assert.match(panel,/val conversation=s.turns.filter/);
+ assert.match(panel,/if\(!showSettings\)return@Column/);
+ assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
+ assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);
+ assert.match(shell,/--complete-native/);
+ assert.match(shell,/native-core-v1/);
+ assert.match(shell,/--native-core/);
+});
