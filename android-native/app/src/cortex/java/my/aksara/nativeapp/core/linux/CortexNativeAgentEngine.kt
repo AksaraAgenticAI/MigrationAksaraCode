@@ -10,7 +10,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
-internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null)
+internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="")
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String)
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
@@ -42,8 +42,10 @@ internal object CortexNativeAgentEngine {
         if(id=="hermes") return when(type) {
             "system" -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
             "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
-            "tool_use" -> CortexAgentEvent("tool",clean(j.optString("name")).take(100),session=sid)
-            "tool_result" -> CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(j.optBoolean("is_error"))"Error" else "Returned",sid)
+            "tool_use" -> CortexAgentEvent("tool",clean(j.optString("name")).take(100),session=sid,
+                detail=j.optJSONObject("input")?.optString("command").orEmpty().takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)}.orEmpty())
+            "tool_result" -> CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(j.optBoolean("is_error"))"Error" else "Returned",sid,
+                detail=redactLog(j.optString("output")))
             "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,j.optInt("exit_code",-1))
             else -> null
         }
@@ -51,8 +53,14 @@ internal object CortexNativeAgentEngine {
             "step_start" -> CortexAgentEvent("start","Step Started",session=sid)
             "text" -> CortexAgentEvent("text",text=clean(part?.optString("text").orEmpty()).take(32000),session=sid)
             "tool_use" -> {
-                val st=part?.optJSONObject("state")?.optString("status").orEmpty()
-                CortexAgentEvent("tool",clean(part?.optString("tool").orEmpty()).take(100),clean(st).take(40),sid)
+                val state=part?.optJSONObject("state")
+                val st=state?.optString("status").orEmpty()
+                val command=state?.optJSONObject("input")?.optString("command").orEmpty()
+                val output=state?.optString("output").orEmpty()
+                val meta=state?.optJSONObject("metadata")
+                val exit=when{meta?.has("exitCode")==true->meta.optInt("exitCode",Int.MIN_VALUE);meta?.has("exit")==true->meta.optInt("exit",Int.MIN_VALUE);else->Int.MIN_VALUE}.takeUnless{it==Int.MIN_VALUE}
+                val detail=listOfNotNull(command.takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)},exit?.let{"Reported exit: $it"},output.takeIf{it.isNotBlank()}?.let{"Output: "+redactLog(it)}).joinToString("\n")
+                CortexAgentEvent("tool",clean(part?.optString("tool").orEmpty()).take(100),clean(st).take(40),sid,exit,detail)
             }
             "step_finish" -> CortexAgentEvent("step_finish",clean(part?.optString("reason").orEmpty()).take(80),session=sid)
             "error" -> CortexAgentEvent("error","Engine Error",session=sid,code=1)
@@ -111,11 +119,12 @@ internal object CortexNativeAgentEngine {
                 val end=if(final&&offset+bytes.size>=out.length())bytes.size else last
                 if(end<=0){if(bytes.size==chunk)error("Oversized engine event");return}
                 offset+=end
+                val logBatch=ArrayDeque<String>()
                 for(line in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
                     if(line.isBlank())continue
                     val e=parse(id,line.trim())
                     if(e==null){
-                        if(install&&!line.startsWith("@AKSARA_STAGE"))emit(CortexAgentEvent("log",text=redactLog(line)))
+                        if(install&&!line.startsWith("@AKSARA_STAGE")){if(logBatch.size==30)logBatch.removeFirst();logBatch.addLast(redactLog(line))}
                         continue
                     }
                     if(install&&e.type!="stage"||!install&&e.type=="stage"||test)continue
@@ -129,6 +138,7 @@ internal object CortexNativeAgentEngine {
                     }
                     emit(e)
                 }
+                if(logBatch.isNotEmpty())emit(CortexAgentEvent("log",text=logBatch.joinToString("\n")))
                 if(!final&&end<bytes.size)return
             }
         }
@@ -205,7 +215,8 @@ internal object CortexNativeAgentEngine {
             val skills=mutableListOf<String>()
             Files.walk(target.toPath(),4).use{stream->
                 val it=stream.iterator()
-                while(it.hasNext()&&skills.size<100){val path=it.next();if(path.fileName.toString()=="SKILL.md"&&Files.isRegularFile(path,java.nio.file.LinkOption.NOFOLLOW_LINKS)&&!Files.isSymbolicLink(path))skills+=target.toPath().relativize(path.parent).toString()}
+                var scanned=0
+                while(it.hasNext()&&skills.size<100&&scanned++<5000){val path=it.next();if(path.fileName.toString()=="SKILL.md"&&Files.isRegularFile(path,java.nio.file.LinkOption.NOFOLLOW_LINKS)&&!Files.isSymbolicLink(path))skills+=target.toPath().relativize(path.parent).toString()}
             }
             return@withContext skills.sorted().ifEmpty{listOf("No local SKILL.md entries detected.")}
         }
@@ -215,6 +226,8 @@ internal object CortexNativeAgentEngine {
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
             "tools"->listOf("bash",script,"headless",id,"tools","--summary")
+            "provider"->if(id=="opencode")listOf("bash",script,"headless",id,"auth","list") else listOf("bash",script,"headless",id,"status")
+            "compatibility"->if(id=="opencode")listOf("bash",script,"headless",id,"run","--help") else listOf("bash",script,"headless",id,"chat","--help")
             else->error("Unknown inspector")
         }
         val out=File.createTempFile("cortex-inspect-",".txt",context.cacheDir)
@@ -230,7 +243,8 @@ internal object CortexNativeAgentEngine {
                 val array=runCatching{JSONArray(content.trim())}.getOrNull()
                 if(array==null)clean(content).lines().filter{it.isNotBlank()}.take(180)
                 else (0 until minOf(array.length(),20)).mapNotNull{i->array.optJSONObject(i)?.let{j->safeSession(j.optString("id")).takeIf{it.isNotEmpty()}?.let{it+" · "+clean(j.optString("title")).take(180)}}}
-            } else clean(content).lines().filter{it.isNotBlank()}.take(180).ifEmpty{listOf("No entries.")}
+            } else if(kind=="provider")clean(content).lines().filter{it.isNotBlank()}.take(120).map(::redactLog)
+            else clean(content).lines().filter{it.isNotBlank()}.take(180).ifEmpty{listOf("No entries.")}
         }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroy();out.delete()}}
     }
 }

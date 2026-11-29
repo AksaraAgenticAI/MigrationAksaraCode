@@ -8,6 +8,17 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -59,13 +70,18 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var showHistory by remember(slot){mutableStateOf(false)}
     var showEvents by remember(slot){mutableStateOf(false)}
     var showLogs by remember(slot){mutableStateOf(false)}
+    var showToolEvidence by remember(slot){mutableStateOf(false)}
+    var showControls by remember(slot){mutableStateOf(false)}
+    val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
+        else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Runtime Products","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
+    val completed=stages.count{s.stages[it.first]=="completed"}
     val scroll=rememberScrollState()
     LaunchedEffect(s.answer.length,s.activity.size,busy) {
         if(busy&&scroll.maxValue-scroll.value<160)scroll.scrollTo(scroll.maxValue)
     }
     Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            AksaraIcon(slot.icon,Modifier.size(36.dp),agentGold)
+            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(58.dp))
             Column(Modifier.weight(1f)){
                 Text(slot.label,color=agentGold,fontSize=19.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
                 Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Engine" else "Autonomous Intelligence Engine",color=agentMuted,fontSize=11.sp)
@@ -101,13 +117,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
             Text("Native Installation Progress",color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
-            val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
-                else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Runtime Products","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
-            val completed=stages.count{s.stages[it.first]=="completed"}
             LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=agentGold)
             for((key,label)in stages){
-                val value=when(s.stages[key]){"completed"->"Verified";"running"->if(busy)"Running" else "Interrupted";else->"Pending / Skipped"}
-                AgentLine(label,value,if(value=="Verified")agentGreen else if(value=="Running")agentGold else agentMuted)
+                val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
+                AgentLine(label,value,if(value in setOf("Verified","Completed"))agentGreen else if(value=="Running")agentGold else agentMuted)
             }
             Text("Stage count, bukan peratus download. Checkpoint atau pemasangan sedia ada boleh melangkau stage.",color=agentMuted,fontSize=10.sp)
         }
@@ -129,6 +142,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Installer Logs" else "View Live Logs",color=agentGold)}
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
         }
+        if(s.toolEvidence.isNotEmpty()){
+            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Tool Results" else "Tool Results & Test Evidence",color=agentGold)}
+            if(showToolEvidence){Text("Output sebenar yang dilaporkan engine; tidak semua tool melaporkan exit code. Tiada keputusan ujian disimpulkan daripada animasi.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.toolEvidence.joinToString("\n\n"),color=agentText,fontSize=11.sp)}}
+        }
         if(s.activity.isNotEmpty()){
             TextButton(onClick={showEvents=!showEvents}){Text(if(showEvents)"Hide Live Events" else "View Live Events (${s.activity.size})",color=agentGold)}
             val events=if(showEvents)s.activity else s.activity.takeLast(3)
@@ -139,6 +156,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(s.inspection=="workspaces"&&!busy){s.results.forEach{name->AgentButton("Use "+name){controller.selectWorkspace(slot,name)}}}
             else if(s.inspection=="history"&&slot==CortexSlot.OPENCODE&&!busy){
                 s.results.forEach{row->val id=row.substringBefore(" · ");if(id.startsWith("ses_")&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(id))AgentButton("Resume "+row){controller.resumeSession(slot,id)}else Text(row,color=agentText,fontSize=11.sp)}
+            }else if(s.inspection=="models"&&slot==CortexSlot.OPENCODE&&!busy){
+                s.results.forEach{row->if(Regex("[A-Za-z0-9._:@+-]+/[A-Za-z0-9._:/@+-]+").matches(row))AgentButton("Use "+row){controller.settings(slot,s.workspace,s.mode,row,s.provider,s.session)}else Text(row,color=agentText,fontSize=11.sp)}
             }else SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=agentText,fontSize=11.sp)}}}
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
@@ -175,8 +194,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Workspace, Model & Session"){settings=true}
             AgentButton("Select Existing Workspace"){controller.inspect(slot,"workspaces")}
             AgentButton("Configure Provider"){vm.showRaw(slot,"provider")}
+            AgentButton("Provider Status"){controller.inspect(slot,"provider")}
             AgentButton("Verify Default Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}
+            TextButton(onClick={showControls=!showControls}){Text(if(showControls)"Hide Agent Tools" else "Agent Tools & Diagnostics",color=agentGold)}
+            if(showControls){
             if(slot==CortexSlot.OPENCODE){
                 AgentButton("Available Models"){controller.inspect(slot,"models")}
                 AgentButton("Files Changed"){controller.inspect(slot,"changes")}
@@ -188,6 +210,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
             AgentButton("Open Storage Manager",action=onArtifacts)
+            AgentButton("Engine Compatibility"){controller.inspect(slot,"compatibility")}
+            }
             if(s.turns.isNotEmpty()){
                 TextButton(onClick={showHistory=!showHistory}){Text(if(showHistory)"Hide Local Turns" else "Local Turns (${s.turns.size})",color=agentGold)}
                 if(showHistory)s.turns.asReversed().forEach{turn->
@@ -201,5 +225,39 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Refresh Health"){vm.refreshNative()}
         }
         Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Provider credential menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
+    }
+}
+
+
+/** Visual activity only; arc uses actual completed installer stages when available. */
+@Composable
+private fun CortexAgentOrbit(slot:CortexSlot,busy:Boolean,health:String,progress:Float?,modifier:Modifier=Modifier) {
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val context=LocalContext.current
+    var phase by remember { mutableFloatStateOf(0f) }
+    var allowed by remember { mutableStateOf(false) }
+    LaunchedEffect(lifecycle,busy) {
+        if(busy&&aksaraAnimationsEnabled())lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var sample=0
+            while(true) {
+                if(sample++%50==0)allowed=withContext(Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
+                if(allowed)phase=(phase+8f)%360f
+                delay(40)
+            }
+        }
+    }
+    val accent=when(health){"Verified","Active"->agentGreen;"Degraded","Interrupted"->agentRed;else->agentGold}
+    Box(modifier,contentAlignment=Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()){
+            val r=size.minDimension*.43f
+            drawCircle(accent.copy(alpha=.18f),r,style=Stroke(1.dp.toPx()))
+            drawCircle(accent.copy(alpha=.08f),r,style=Stroke(5.dp.toPx()))
+            if(progress!=null)drawArc(accent,-90f,360f*progress.coerceIn(0f,1f),false,Offset(center.x-r,center.y-r),Size(r*2,r*2),style=Stroke(2.dp.toPx()))
+            for(angle in listOf(45f,-45f)) rotate(angle+if(busy&&allowed)phase else 0f,center){
+                drawOval(accent.copy(alpha=.65f),Offset(center.x-r,center.y-r*.48f),Size(r*2,r*.96f),style=Stroke(1.dp.toPx()))
+                drawCircle(accent,2.dp.toPx(),Offset(center.x+r,center.y))
+            }
+        }
+        AksaraIcon(slot.icon,Modifier.size(25.dp),agentGold)
     }
 }

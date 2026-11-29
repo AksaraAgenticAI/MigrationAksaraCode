@@ -11,7 +11,7 @@ internal data class CortexNativeState(
     val workspace:String="default",val mode:String="plan",val model:String="",val provider:String="",val session:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
-    val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),
+    val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
     val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null
 )
 
@@ -19,7 +19,7 @@ internal data class CortexNativeState(
 internal class CortexNativeAgentController(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit) {
     private val states=mutableStateMapOf<CortexSlot,CortexNativeState>()
     private val jobs=mutableStateMapOf<CortexSlot,Job>()
-    init { scope.launch(Dispatchers.IO) { app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")}.forEach{it.delete()} } }
+    init { val cutoff=System.currentTimeMillis();scope.launch(Dispatchers.IO) { app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")&&it.lastModified()<cutoff}.forEach{it.delete()} } }
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
@@ -54,7 +54,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         if(!resources(slot)){update(slot){it.copy(status="Resource Restricted",activity=listOf("Android RAM or thermal pressure; retry after recovery."))};return}
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=emptyList(),answer="",prompt=req.prompt,exit=null,inspection="",results=emptyList())}
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=emptyList(),toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -66,7 +66,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             else->s.activity
                         }
                         s.copy(stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
-                            activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text).takeLast(120) else s.logs,session=if(event.session.isNotEmpty())event.session else s.session,
+                            activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(120) else s.logs,
+                            toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }

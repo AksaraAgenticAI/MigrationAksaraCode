@@ -25,6 +25,9 @@ class CortexNativeAgentEngineTest {
         assertEquals("ses_abc",result?.session)
         val tool=CortexNativeAgentEngine.parse("opencode","""{"type":"tool_use","sessionID":"ses_abc","part":{"tool":"bash","state":{"status":"completed"}}}""")
         assertEquals("bash",tool?.label);assertEquals("completed",tool?.text)
+        val evidence=CortexNativeAgentEngine.parse("opencode","""{"type":"tool_use","part":{"tool":"bash","state":{"status":"completed","input":{"command":"npm test"},"metadata":{"exit":1},"output":"failed"}}}""")
+        assertEquals(1,evidence?.code);assertTrue(evidence?.detail.orEmpty().contains("npm test"))
+        assertTrue(evidence?.detail.orEmpty().contains("Reported exit: 1"))
         assertEquals("error",CortexNativeAgentEngine.parse("opencode","""{"type":"error"}""")?.type)
     }
     @Test fun promptCannotBecomeFlagsOrShell() {
