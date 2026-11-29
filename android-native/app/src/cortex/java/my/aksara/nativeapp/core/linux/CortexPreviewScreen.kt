@@ -566,7 +566,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         if(mainSelected&&vm.session?.isRunning==true)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             listOf("Tab","Up","Down","Ctrl+R","Ctrl+C").forEach{key->
-                CortexAction(key,null,Modifier.weight(1f).height(28.dp)){vm.shellKey(key)}
+                Box(Modifier.weight(1f).height(28.dp).clickable{vm.shellKey(key)},contentAlignment=Alignment.Center){Text(key,color=gold,fontSize=10.sp,maxLines=1)}
             }
         }
         CortexCommandBar(

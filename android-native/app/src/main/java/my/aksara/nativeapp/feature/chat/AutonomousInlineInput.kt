@@ -14,6 +14,7 @@ internal class AutonomousInlineInput(private val json:String){
             "audio/webm" to "webm","audio/ogg" to "ogg","audio/mp4" to "m4a","audio/mpeg" to "mp3","audio/wav" to "wav",
             "video/mp4" to "mp4","video/webm" to "webm","application/pdf" to "pdf")
         fun clean(workspace:File){
+            if(Files.isSymbolicLink(workspace.toPath())||!Files.isDirectory(workspace.toPath(),LinkOption.NOFOLLOW_LINKS))return
             val input=File(workspace,"aksara-input").toPath()
             if(!Files.exists(input,LinkOption.NOFOLLOW_LINKS))return
             // Never traverse a replacement symbolic link or escape the task directory.
