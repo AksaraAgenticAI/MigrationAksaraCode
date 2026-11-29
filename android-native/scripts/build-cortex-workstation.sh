@@ -13,8 +13,9 @@ root="$work/root"
 mkdir "$root"
 mounted=()
 cleanup(){
-  for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}" || :; done
-  sudo rm -rf -- "$work"
+  local failed=0
+  for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}" || failed=1; done
+  if [ "$failed" = 0 ]; then sudo rm -rf -- "$work"; else echo "Mount cleanup incomplete; leaving staging directory intact" >&2; fi
 }
 trap cleanup EXIT
 sudo tar --zstd -xf "$base" -C "$root"
@@ -70,7 +71,7 @@ test "$(git -C "$work/hermes-src" rev-parse HEAD)" = "$pin"
 )
 test -s "$work/hermes/manifest.json"
 # Smoke the actual upstream launch contract after relocation with network disabled.
-sudo unshare --net -- runuser -u "$(id -un)" -- bash "$work/hermes-src/scripts/smoke-payload.sh" "$work/hermes"
+sudo unshare --net -- runuser -u "$(id -un)" -- env PATH="$PATH" bash "$work/hermes-src/scripts/smoke-payload.sh" "$work/hermes"
 sudo mv "$work/hermes" "$root/opt/aksara/hermes"
 # No CI home, credential, gateway session or API key is included.
 sudo install -m 755 /dev/stdin "$root/usr/local/bin/hermes" <<'WRAPPER'
@@ -97,6 +98,20 @@ sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/
 inside apt-get clean
 sudo rm -f "$root/usr/sbin/policy-rc.d" "$root/etc/resolv.conf"
 sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+# Normalize absolute Linux symlinks exactly within the staged rootfs; never resolve them on the host.
+sudo python3 - "$root" <<'PY'
+import os,sys
+root=os.path.abspath(sys.argv[1])
+for directory, dirs, files in os.walk(root,followlinks=False):
+    for name in dirs+files:
+        p=os.path.join(directory,name)
+        if not os.path.islink(p): continue
+        dest=os.readlink(p)
+        if dest.startswith("/"):
+            target=os.path.join(root,os.path.normpath(dest).lstrip("/"))
+            os.unlink(p)
+            os.symlink(os.path.relpath(target,directory),p)
+PY
 sudo mkdir -p "$root/var/lib/apt/lists/partial"
 for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}"; done
 mounted=()

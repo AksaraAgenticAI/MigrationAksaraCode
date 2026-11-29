@@ -38,14 +38,12 @@ internal object CortexPreviewRuntime {
                 check(payload>0 && File(context.filesDir.absolutePath).usableSpace>payload*4+512L*1024*1024) { "Ruang storan tidak mencukupi untuk Full Workstation." }
             }
             check(BootstrapManager.installBootstrapFromAssets(context, progress)) { "Bootstrap Ubuntu gagal." }
+            if(manifest!=null)check(hasWorkstation(context)){"Full Workstation payload tidak lengkap."}
         }
         stage(2)
         BootstrapManager.initializeFileSystem(context)
         stage(3)
-        verifyShell(context).also {
-            if(hasWorkstation(context))verifyWorkstation(context)
-            stage(4)
-        }
+        verifyShell(context).also { stage(4) }
     }
 
     fun hasWorkstation(context:Context):Boolean =
@@ -180,7 +178,21 @@ internal object CortexPreviewRuntime {
             child?.takeIf { it.isAlive }?.destroyForcibly()
             log.delete()
         }
+        if(hasWorkstation(context))verifyWorkstationIfNeeded(context)
         return developerReady
+    }
+
+    private fun verifyWorkstationIfNeeded(context:Context) {
+        val root=Environment.getCortexRoot(context)
+        val revision=File(root,"opt/aksara/workstation.revision").readText().trim()
+        require(Regex("[a-f0-9]{40}").matches(revision))
+        val stamp=File(root,".aksara-workstation-verified")
+        val expected=revision+":"+sourceRevision
+        if(stamp.isFile&&!Files.isSymbolicLink(stamp.toPath())&&stamp.readText().trim()==expected)return
+        verifyWorkstation(context)
+        val marker=android.util.AtomicFile(stamp)
+        val output=marker.startWrite()
+        try{output.write(expected.toByteArray());marker.finishWrite(output)}catch(e:Exception){marker.failWrite(output);throw e}
     }
 
     fun prepareAgentScripts(context:Context) { check(installed(context)); installFoundationScripts(context) }
