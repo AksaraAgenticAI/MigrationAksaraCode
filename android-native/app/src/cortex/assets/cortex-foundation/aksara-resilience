@@ -3,7 +3,11 @@
 cortex_probe() {
   local binary="$1" limit="${2:-15}" path
   path=$(command -v "$binary") || return 127
-  timeout --kill-after=3s "$limit" "$path" --version >/dev/null 2>&1
+  if [ "$binary" = hermes ]; then
+    HERMES_DISABLE_LAZY_INSTALLS=1 timeout --kill-after=3s "$limit" "$path" --version >/dev/null 2>&1
+  else
+    timeout --kill-after=3s "$limit" "$path" --version >/dev/null 2>&1
+  fi
 }
 cortex_space_guard() {
   local dir="$1" minimum_kib="$2" free

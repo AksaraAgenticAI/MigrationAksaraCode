@@ -24,7 +24,14 @@ if info.wal_reset_vulnerable:
     raise SystemExit(1)
 print('[PASS] Upstream SQLite runtime verification',flush=True)
 if sys.argv[2]=='sqlite': raise SystemExit(0)
+if sys.argv[2]=='deps':
+    import pm
+    if not pm.venv_is_current(project_root=root):
+        print('[FAIL] Selected Hermes dependency generation is stale',flush=True)
+        raise SystemExit(1)
+    print('[PASS] Selected Hermes dependency generation is current',flush=True)
 import hermes_cli.main
+if sys.argv[2]=='deps': raise SystemExit(0)
 print('[PASS] Selected Hermes Python CLI import',flush=True)
 if sys.argv[2]=='native':
     print('[INFO] Native core profile: desktop TUI and web products not required or verified',flush=True)
@@ -53,7 +60,10 @@ if root.lstat().st_uid!=os.geteuid():
     print('[FAIL] Hermes checkout ownership mismatch; repair runtime identity before retrying',flush=True)
     raise SystemExit(1)
 from hermes_cli import source_build
-from hermes_cli.source_completion import complete_source_checkout
+from hermes_cli.source_completion import complete_source_checkout, _acquire_waiting
+from hermes_cli.update_lock import UpdateLock, describe_holder
+from hermes_cli.venv_sync import clear_completion, completion_pending_path
+import pm
 # Upstream supports Python-only source slices. Select that product set for
 # this process without deleting files or editing the managed checkout.
 # Configured Webapp/feature dependencies and maintenance still run upstream.
@@ -62,14 +72,39 @@ def native_frontends(project_root):
     return () if Path(project_root).resolve()==root else original(project_root)
 source_build.source_frontends=native_frontends
 print('[AKSARA] Native core completion: optional TUI/Web UI omitted; no frontend PASS claimed',flush=True)
-ok=complete_source_checkout(root,desktop=False,assume_yes=True,completion_message='✓ Native core completion',lock_wait=180)
-raise SystemExit(0 if ok else 1)
+# Own the same upstream lock across completion AND debt acknowledgement.
+# The pinned updater supports nested acquisition in this same process.
+lock=UpdateLock(install_root=root)
+if not _acquire_waiting(lock,180):
+    print('[BLOCKED] Hermes update lock: '+describe_holder(lock.holder),flush=True)
+    raise SystemExit(75)
+try:
+    owed=[]
+    ok=complete_source_checkout(root,desktop=False,assume_yes=True,
+                                completion_message='✓ Native core completion',
+                                followups=owed,lock_wait=0)
+    if not ok or owed:
+        for step,reason in owed:
+            print('[FAIL] Hermes completion '+str(step)+': '+str(reason),flush=True)
+        raise SystemExit(1)
+    # A previous failed attempt may have armed upstream's lazy completion marker.
+    # Never acknowledge it before real upstream success or with stale dependencies.
+    if completion_pending_path(root).is_file():
+        if not pm.venv_is_current(project_root=root):
+            print('[FAIL] Hermes dependency generation is not current; repair required',flush=True)
+            raise SystemExit(1)
+        clear_completion(root)
+        print('[PASS] Prior Hermes completion debt resolved under update lock',flush=True)
+    raise SystemExit(0)
+finally:
+    lock.release()
 '''
 
 
 def main():
-    if sys.argv[1:] not in ([], ['--sqlite-only'], ['--native-core'], ['--complete-native']):
+    if sys.argv[1:] not in ([], ['--sqlite-only'], ['--native-core'], ['--complete-native'], ['--dependency-health']):
         return 2
+    dependency_health = sys.argv[1:] == ['--dependency-health']
     sqlite_only = sys.argv[1:] == ['--sqlite-only']
     native = sys.argv[1:] in (['--native-core'], ['--complete-native'])
     complete = sys.argv[1:] == ['--complete-native']
@@ -82,19 +117,23 @@ def main():
         from pm.environments import project_python, activation_environment
         python = project_python(root)
         print('[INFO] Selected Hermes interpreter: '+str(python), flush=True)
-        mode = 'sqlite' if sqlite_only else 'native' if native else 'full'
+        mode = 'deps' if dependency_health else 'sqlite' if sqlite_only else 'native' if native else 'full'
         # A diagnostic must be read-only with respect to lazy source repair.
         env = dict(activation_environment(root))
         env['HERMES_DISABLE_LAZY_INSTALLS'] = '1'
         result = subprocess.run([str(python), '-I', '-B', '-u', '-c', PROBE, str(root), mode], timeout=120, cwd=root, env=env)
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode
-        if sqlite_only:
+        if sqlite_only or dependency_health:
             return 0
         if complete:
             result = subprocess.run([str(python), '-I', '-B', '-u', '-c', COMPLETE_NATIVE, str(root)], cwd=root, env=env, timeout=1500)
             if result.returncode:
                 return result.returncode if result.returncode > 0 else 128 - result.returncode
+        # Maintenance can publish a newer selected generation. Re-read its environment.
+        if complete:
+            env = dict(activation_environment(root))
+            env['HERMES_DISABLE_LAZY_INSTALLS'] = '1'
         launcher = root / '.hermes/bin/hermes'
         result = subprocess.run([str(launcher), '--version'], timeout=90, env=env)
         if result.returncode:

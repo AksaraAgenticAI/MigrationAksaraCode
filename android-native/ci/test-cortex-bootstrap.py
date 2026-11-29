@@ -102,6 +102,7 @@ print("fixture runtime verification")
     r = install()
     assert r.returncode == 0, r.stdout + r.stderr
     assert (state / 'installed-hermes').read_text().strip() == 'verified'
+    assert (checkpoints / 'products.ok').read_text().strip() == pin + ':native-core-v3'
     assert not (state / 'install-pending-hermes').exists()
     assert (checkpoints / 'python-deps.ok').stat().st_mtime_ns == deps_time
     # A missing command is a products defect, not evidence that verified dependencies are broken.
@@ -110,7 +111,7 @@ print("fixture runtime verification")
     assert r.returncode == 0, r.stdout + r.stderr
     assert trace.read_text().splitlines().count('python-deps') == 1
     assert trace.read_text().splitlines().count('products') == 3
-    diagnostic.write_text('raise SystemExit(37)\n')
+    diagnostic.write_text("import sys\nraise SystemExit(0 if '--dependency-health' in sys.argv else 37)\n")
     r = install()
     assert r.returncode == 37, r.stdout + r.stderr
     assert (state / 'install-pending-hermes').exists()

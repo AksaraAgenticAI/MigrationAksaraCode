@@ -66,7 +66,7 @@ test('native terminal keeps daily operations in shared conversation UI',()=>{
  assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
  assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);
  assert.match(shell,/--complete-native/);
- assert.match(shell,/native-core-v1/);
+ assert.match(shell,/native-core-v3/);
  assert.match(shell,/--native-core/);
 });
 

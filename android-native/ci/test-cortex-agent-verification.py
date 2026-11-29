@@ -205,33 +205,56 @@ print(json.dumps({'type':'step_finish','part':{'reason':'stop'}}))
         diagnose_spec=importlib.util.spec_from_file_location('hermes_diagnose',ASSETS/'aksara-hermes-diagnose.py')
         diagnose=importlib.util.module_from_spec(diagnose_spec);diagnose_spec.loader.exec_module(diagnose)
         modules={name:types.ModuleType(name) for name in (
-            'pm','pm.environments','hermes_cli','hermes_cli.source_build','hermes_cli.source_completion')}
+            'pm','pm.environments','hermes_cli','hermes_cli.source_build','hermes_cli.source_completion',
+            'hermes_cli.update_lock','hermes_cli.venv_sync')}
         modules['pm.environments'].activate_dependencies=lambda root:None
         build=modules['hermes_cli.source_build']
-        build.source_frontends=lambda root:('tui','web')
         modules['hermes_cli'].source_build=build
         completion=modules['hermes_cli.source_completion']
-        def run(healthy=True, busy=False):
+        pending=self.root/'pending'
+        def run(healthy=True,busy=False,current=True,owed=False):
+            calls=[]
+            pending.write_text('pending')
             build.source_frontends=lambda root:('tui','web')
+            class Lock:
+                def __init__(self,install_root): self.holder='fixture owner';self.held=False
+                def release(self):
+                    self.held=False;calls.append('release')
+            lock=Lock(self.root)
+            modules['hermes_cli.update_lock'].UpdateLock=lambda **kw:lock
+            modules['hermes_cli.update_lock'].describe_holder=str
+            def acquire(obj,wait):
+                self.assertIs(obj,lock);self.assertEqual(180,wait)
+                obj.held=not busy
+                return obj.held
+            completion._acquire_waiting=acquire
+            modules['pm'].venv_is_current=lambda **kw:current
+            modules['hermes_cli.venv_sync'].completion_pending_path=lambda root:pending
+            def clear(root):
+                self.assertTrue(lock.held);calls.append('clear');pending.unlink()
+            modules['hermes_cli.venv_sync'].clear_completion=clear
             def complete(root, **kwargs):
+                self.assertTrue(lock.held)
                 self.assertEqual((),build.source_frontends(root))
                 self.assertEqual(('tui','web'),build.source_frontends(root/'other'))
                 self.assertEqual('1',os.environ.get('HERMES_DISABLE_LAZY_INSTALLS'))
-                self.assertGreaterEqual(kwargs['lock_wait'],180)
-                if busy: raise RuntimeError('update lock is busy')
-                # Pinned upstream _print_verified_update_completion treats non-checkmark
-                # messages as non-success even when all maintenance has completed.
+                self.assertEqual(0,kwargs['lock_wait'])
+                calls.append('complete')
+                if owed:kwargs['followups'].append(('fixture','failed'))
                 return kwargs['completion_message'].startswith('✓') and healthy
             completion.complete_source_checkout=complete
             with patch.dict(sys.modules,modules), patch.object(sys,'argv',['fixture',str(self.root)]):
                 previous_path=sys.path[:]
-                try: exec(compile(diagnose.COMPLETE_NATIVE,'native-completion','exec'),{})
-                finally: sys.path[:]=previous_path
-        with self.assertRaises(SystemExit) as passed: run()
-        self.assertEqual(0,passed.exception.code)
-        with self.assertRaises(SystemExit) as failed: run(healthy=False)
-        self.assertEqual(1,failed.exception.code)
-        with self.assertRaisesRegex(RuntimeError,'update lock is busy'): run(busy=True)
+                try:
+                    with self.assertRaises(SystemExit) as result:
+                        exec(compile(diagnose.COMPLETE_NATIVE,'native-completion','exec'),{})
+                finally:sys.path[:]=previous_path
+            return result.exception.code,calls,pending.exists()
+        self.assertEqual((0,['complete','clear','release'],False),run())
+        self.assertEqual((1,['complete','release'],True),run(healthy=False))
+        self.assertEqual((1,['complete','release'],True),run(current=False))
+        self.assertEqual((1,['complete','release'],True),run(owed=True))
+        self.assertEqual((75,[],True),run(busy=True))
 
     def test_prompt_transport_is_literal_stdin(self):
         fixture=self.root/'fixture.py'
