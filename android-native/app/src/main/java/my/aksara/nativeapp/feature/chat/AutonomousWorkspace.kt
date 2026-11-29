@@ -43,18 +43,23 @@ internal object AutonomousWorkspace {
         val formats=Regex("""\b(?:pdf|docx|xlsx|csv|pptx|excel|powerpoint|presentation|video|imej|gambar|image|markdown|json|html|laporan|graf)\b""").findAll(s).map{when(it.value){"excel"->"xlsx";"powerpoint","presentation"->"pptx";"imej","gambar","image"->"image";else->it.value}}.toSet()
         return formats.size>=2&&Regex("""\b(?:dan|serta|kemudian|and|then)\b""").containsMatchIn(s)
     }
-    fun imageIntent(q:String):Boolean=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:satu\s+)?(?:imej|gambar|image|ilustrasi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())
+    fun imageIntent(q:String):Boolean=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:satu\s+)?(?:imej|gambar|image|ilustrasi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())
     /** Route only explicit user requests for building/executing projects, never a model suggestion. */
     fun executionRoute(q:String):AutonomousCore.Agent? {
         val s=q.trim().lowercase()
-        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|tulis(?:kan)?|create|build|generate|render|write)\b""").containsMatchIn(s)
+        // Preserve a research task as a real evidence-collection workflow, not a static text export.
+        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|tulis(?:kan)?|create|build|generate|render|write)\b""").containsMatchIn(s)
+        val dataWork=Regex("""\b(?:csv|dataset|data|graf|chart|png|xlsx)\b""").containsMatchIn(s)&&
+            Regex("""\b(?:analisis|analyze|analyse|kira|plot|visualis(?:asi|e)|python|matplotlib)\b""").containsMatchIn(s)&&
+            Regex("""\b(?:cipta|buat|bina|hasilkan|jana|analisis|analyze|proses|simpan|plot)\b""").containsMatchIn(s)
+        if(dataWork&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
         if(!creation){
             val localWork=Regex("""^(?:tolong\s+|aku nak\s+|boleh kau\s+)*(?:uji|debug|kompil(?:asi)?|compile|test|analyze|analisis|proses|convert|tukar|render)\b""").containsMatchIn(s)
             val deliverable=Regex("""\b(?:hasilkan|jana|simpan|export|eksport|output|deliverable|fail baharu|new file|laporan ujian)\b""").containsMatchIn(s)
             if(localWork&&deliverable)return AutonomousCore.Agent.PROJECT_AGENT
             return null
         }
-        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|bina|bangunkan|hasilkan|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
+        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|cipta(?:kan)?|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
         val explicitTeam=Regex("""\bhermes\b""").containsMatchIn(s)&&Regex("""\bopencode\b""").containsMatchIn(s)&&Regex("""\b(?:guna|gunakan|menggunakan|kerjasama|kolaborasi|team)\b""").containsMatchIn(s)
         if(explicitTeam&&(software||Regex("""\b(?:guna|gunakan|menggunakan|dengan bantuan)\s+(?:hermes\s+(?:dan|&|and)\s+opencode|opencode\s+(?:dan|&|and)\s+hermes)\b""").containsMatchIn(s)))return AutonomousCore.Agent.PROJECT_TEAM
         if(software)return AutonomousCore.Agent.PROJECT_AGENT
@@ -70,13 +75,17 @@ internal object AutonomousWorkspace {
             val diagram=Regex("""\b(?:diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure)\b""").containsMatchIn(cleaned)
             if(advanced||(character&&!diagram))return AutonomousCore.Agent.MEDIA_AGENT
         }
-        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ods|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
+        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ods|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
         return null
     }
     fun matches(q:String):Boolean {
         val s=q.trim().lowercase()
         if(s.startsWith("apa ")||s.startsWith("cara ")||s.startsWith("jangan "))return false
-        val intent=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)?(?:buat|buatkan|bina|bangunkan|hasilkan|jana|sediakan|kaji|selidik|analisis|create|build)\b""").containsMatchIn(s)
+        val intent=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)?(?:buat|buatkan|cipta(?:kan)?|bina|bangunkan|hasilkan|jana|sediakan|kaji|selidik|analisis|create|build)\b""").containsMatchIn(s)
+        val researchRequest=Regex("""^(?:tolong\s+|cuba\s+)?(?:buka|lawati|baca|semak|cari|fetch|open|read|research|browse)\b""").containsMatchIn(s)&&
+            Regex("""(?:https?://|\b(?:web|laman|website|sumber)\b)""").containsMatchIn(s)&&
+            Regex("""\b(?:laporan|markdown|pdf|report|ringkasan|sumber|sources)\b""").containsMatchIn(s)
+        if(researchRequest)return true
         if(!intent)return false
         if(Regex("""\b(?:projek|project|workspace)\b""").containsMatchIn(s))return true
         if(Regex("""^(?:tolong\s+)?(?:bina|bangunkan|build)\s+(?:aplikasi|app|website|laman web|sistem)\b""").containsMatchIn(s))return true

@@ -11,6 +11,17 @@ class AutonomousVideoTest{
         listOf("Jangan buat video promosi Aksara AI","Cara buat video promosi Aksara AI","buat prompt video promosi Aksara AI").forEach{
             assertFalse(it,AutonomousVideo.matches(it))}
     }
+    @Test fun abstractBrandIsNotPromotion(){
+        val q="Cipta video animasi abstrak bertemakan Aksara AI selama 10 saat menggunakan FFmpeg, 720p, 24fps, 16:9. Simpan dalam Download."
+        assertTrue(AutonomousVideo.matches(q))
+        val spec=AutonomousVideo.spec(q)
+        assertEquals(AutonomousScene.Style.PARTICLES,spec.scene.style)
+        assertEquals(10,spec.seconds)
+        assertEquals(1280,spec.width)
+        assertEquals(24,spec.fps)
+        assertEquals(AutonomousScene.Style.PROMO,AutonomousScene.known("buat video promosi Aksara AI")?.style)
+        assertTrue(runCatching{AutonomousScene.decode("""{"style":"PROMO"}""")}.isFailure)
+    }
     @Test fun boundedSpec(){
         assertEquals(AutonomousVideo.Spec(20,1920,1080),AutonomousVideo.spec("Buat video promosi Aksara A.I. 20 saat"))
         assertEquals(AutonomousVideo.Spec(10,1280,720),AutonomousVideo.spec("buat video promo aksara ai 10 saat 720p"))

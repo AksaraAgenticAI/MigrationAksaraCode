@@ -28,7 +28,7 @@ internal class AutonomousRenderException(message:String,cause:Throwable?=null):E
 internal object AutonomousVideo {
     data class Spec(val seconds:Int,val width:Int,val height:Int,
         val scene:AutonomousScene.Plan=AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara A.I."),val fps:Int=24,val backgroundArtifactId:String?=null)
-    private val request=Regex("""^(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate|render|animasikan)\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:video|animasi|animation)\s+.+$""",RegexOption.IGNORE_CASE)
+    private val request=Regex("""^(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|bina|create|generate|render|animasikan)\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:video|animasi|animation)\s+.+$""",RegexOption.IGNORE_CASE)
     fun matches(text:String):Boolean=text.length<=4000&&!text.contains('\n')&&request.matches(text.trim())
     val resolutions=listOf("720p","1080p")
     val frameRates=listOf(24,30)
@@ -71,7 +71,7 @@ internal object AutonomousVideo {
         val (short,long)=if(hd)1080 to 1920 else 720 to 1280
         val fps=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toDouble()?.toInt()?:24
         return Spec(duration,if(portrait)short else long,if(portrait)long else short,
-            scene?:AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara A.I."),fps)
+            scene?:AutonomousScene.Plan(AutonomousScene.Style.PARTICLES,"Abstract motion"),fps)
     }
     fun file(context:Context,id:String):File? {
         if(runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false).not())return null
