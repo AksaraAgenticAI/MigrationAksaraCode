@@ -59,14 +59,18 @@ object P3Intelligence {
         val snapshot=data.optJSONObject("capabilities") ?: return emptyList()
         val rows=mutableListOf<Capability>()
         val providers=snapshot.keys()
-        while(providers.hasNext()&&rows.size<40) {
+        while(providers.hasNext()&&rows.size<240) {
             val provider=providers.next().take(30)
+            if(provider !in ProviderConnectionStatus.expected)continue
             val manifest=snapshot.optJSONObject(provider)?:continue
             val keys=manifest.keys()
-            while(keys.hasNext()&&rows.size<40) {
+            var count=0
+            while(keys.hasNext()&&count<24&&rows.size<240) {
                 val key=keys.next()
-                if(manifest.opt(key) is Boolean)
+                if(manifest.opt(key) is Boolean){
                     rows+=Capability(provider,key.take(60),manifest.optBoolean(key))
+                    count++
+                }
             }
         }
         return rows.sortedWith(compareBy<Capability>{it.provider}.thenBy{it.name})

@@ -61,11 +61,11 @@ internal object ProviderHealthParser {
                     slot.number("latencyMs",120_000),slot.number("checkedAt",4_102_444_800_000),
                     slot.string("reason",180))
             }
-            ProviderHealthDetail(id,name,entry.string("status",32),
+            ProviderHealthDetail(id,name,ProviderConnectionStatus.state(entry.string("status",32),entry.optInt("http"),entry.string("reason",180)),
                 entry.string("model"),entry.number("http",599)?.toInt()?.takeIf{it>=100},
                 entry.number("latencyMs",120_000),entry.string("reason",180),slots,
                 entry.number("retryAfterSeconds",86400),evidence(entry.optJSONObject("lastInference")),evidence(entry.optJSONObject("connectionProbe")))
-        }
+        }.distinctBy { it.id }
         val catalogue=response.optJSONObject("freeModels")
         val raw=catalogue?.optJSONArray("models")
         val models=(0 until (raw?.length()?:0).coerceAtMost(150)).mapNotNull modelLoop@{ i ->

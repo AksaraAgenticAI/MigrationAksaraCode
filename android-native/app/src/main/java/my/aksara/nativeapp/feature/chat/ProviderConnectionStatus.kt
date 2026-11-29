@@ -8,14 +8,14 @@ object ProviderConnectionStatus {
         if (reason == "cooldown" && http == 0) return "cooldown"
         if (http == 0 && (value == "timeout" || reason == "probe_timeout")) return "timeout"
         if (http == 0 && reason in setOf("probe_not_attempted", "probe_inconclusive", "probe_transport_or_no_output", "probe_timeout_or_transport", "metadata_inconclusive")) return "unverified"
-        // A contradictory non-2xx code cannot be rendered as Online.
-        if (value == "online" && (http == 0 || http in 200..299)) return "online"
         if (http == 429 || reason in setOf("quota", "rate_limit", "free_quota_exhausted", "probe_rate_limit", "metadata_rate_limit") || http == 402)
             return "rate limited"
         if (http in setOf(401,403)) return "auth error"
         if (http in setOf(400, 404) || value == "off" ||
             reason.startsWith("missing_or_invalid_") || reason in setOf("not_configured", "authentication_or_access", "authorization_or_access"))
             return "misconfigured"
+        // Explicit quota/auth/configuration evidence takes precedence over a stale Online label.
+        if (value == "online" && (http == 0 || http in 200..299)) return "online"
         return when (value) {
             "offline", "error" -> "unavailable"
             "online" -> "degraded"
