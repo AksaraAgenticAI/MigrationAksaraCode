@@ -106,17 +106,29 @@ internal object AutonomousRuntimeCatalog {
         emit("autonomous.provider.probe","running")
         val start=android.os.SystemClock.elapsedRealtime()
         val health=withTimeout(45_000){api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true).put("probe",true))}
-        val rows=requireNotNull(health.optJSONArray("providers")){"Gateway tidak memulangkan provider status."}
+        val snapshot=ProviderHealthParser.parse(health)
+        val rows=snapshot.providers.associateBy{it.id}
         val report=buildString{
             append("Provider probe · ").append(android.os.SystemClock.elapsedRealtime()-start).append(" ms gateway round trip\n")
-            for(i in 0 until rows.length()){
-                val row=rows.optJSONObject(i)?:continue
-                val id=row.optString("id")
-                val status=row.optString("status","unknown")
-                append(id).append(" · ").append(status)
-                if(row.has("http"))append(" · HTTP ").append(row.optInt("http"))
-                if(row.has("latencyMs"))append(" · ").append(row.optLong("latencyMs")).append(" ms")
-                if(id in ProviderConnectionStatus.expected&&row.has("latencyMs"))NativeRuntimeBus.publish("autonomous.provider.probe."+id,if(status.equals("online",true)&&row.optInt("http")==200)"ok" else "unavailable",row.optLong("latencyMs"),true)
+            for(id in ProviderConnectionStatus.expected){
+                val row=rows[id]
+                if(row==null){append(id).append(" · unreported\n");continue}
+                append(id).append(" · ").append(row.status)
+                row.http?.let{append(" · HTTP ").append(it)}
+                row.latencyMs?.let{ms->
+                    append(" · ").append(ms).append(" ms")
+                    NativeRuntimeBus.publish("autonomous.provider.probe."+id,if(row.status=="online"&&row.http==200)"ok" else "unavailable",ms,true)
+                }
+                val features=snapshot.potential.firstOrNull{it.id==id}?.features.orEmpty()
+                if(features.isEmpty())append(" · capabilities unreported")
+                else for(f in features){
+                    append("\n  ").append(f.id).append(": ").append(when{
+                        !f.supported->"unsupported"
+                        !f.configured->"not configured"
+                        f.verified->"gateway reports verified"
+                        else->"configured, unverified"
+                    })
+                }
                 append("\n")
             }
             append("Probe ialah readiness/latency, bukan benchmark kualiti setiap model.")
@@ -124,26 +136,24 @@ internal object AutonomousRuntimeCatalog {
         emit("autonomous.provider.probe","returned")
         val measured=mutableListOf<String>()
         var completed=0; var partial=0; var unavailable=0
-        for(i in 0 until rows.length()){
+        for(id in ProviderConnectionStatus.expected){
             currentCoroutineContext().ensureActive()
-            val row=rows.optJSONObject(i)?:continue
-            val id=row.optString("id")
-            if(id !in ProviderConnectionStatus.expected)continue
-            if(row.optString("status") in setOf("off","offline","unconfigured")){unavailable++;measured+=id+" · tidak tersedia";continue}
+            val row=rows[id]?:continue
+            if(row.status in setOf("off","offline","unconfigured","misconfigured","auth error","rate limited","cooldown","unavailable","timeout")||(row.retryAfterSeconds?:0)>0){unavailable++;measured+=id+" · "+row.status+" · benchmark skipped";continue}
             val key="autonomous.provider.benchmark."+id
             emit(key,"running")
             val started=android.os.SystemClock.elapsedRealtime()
             val result=try{withTimeout(30_000){api.post(BackendRoutes.CHAT,JSONObject().put("nativeBenchmark",true).put("benchmarkProvider",id))}}
                 catch(e:TimeoutCancellationException){null}catch(e:CancellationException){throw e}catch(_:Exception){null}
             val ms=android.os.SystemClock.elapsedRealtime()-started
-            val valid=result?.optString("provider")==id&&result.optString("model").isNotBlank()
+            val valid=result?.optString("provider")==id&&result.optString("model").isNotBlank()&&result.optInt("total",-1) in 1..10000&&result.optInt("passed",-1) in 0..result.optInt("total",-1)
             if(valid){val passed=result!!.optInt("passed");val total=result.optInt("total");val complete=result.optBoolean("completed")&&total>0&&passed==total
                 if(complete)completed++ else partial++
                 measured+=id+" · "+result.optString("model")+" · "+passed+"/"+total+" · "+ms+" ms"+if(complete)"" else " · partial"
                 NativeRuntimeBus.publish(key,if(complete&&passed==total)"ok" else "partial",ms,true);emit(key,if(complete)"returned" else "partial")
             }else{unavailable++;measured+=id+" · benchmark tidak tersedia atau gateway belum dikemas kini";NativeRuntimeBus.publish(key,"unavailable",ms,true);emit(key,"unavailable")}
         }
-        val missing=ProviderConnectionStatus.expected.filter{expected->(0 until rows.length()).none{rows.optJSONObject(it)?.optString("id")==expected}}
+        val missing=ProviderConnectionStatus.expected.filter{it !in rows}
         unavailable+=missing.size
         missing.forEach{measured+=it+" · tidak dilaporkan oleh gateway"}
         return BenchmarkReport(report+"\n\nExact-contract benchmark (bukan skor IQ):\n"+measured.joinToString("\n"),completed,partial,unavailable)

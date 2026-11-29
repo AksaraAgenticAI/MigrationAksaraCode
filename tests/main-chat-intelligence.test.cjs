@@ -57,3 +57,8 @@ test("Agent input and previews use bounded isolated paths and actual engine reco
  assert.match(i,/require\(safeMember\(name\)\)/);assert.match(i,/member.size in 1\.\.limit/);
  assert.match(e,/if\(!ended\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
 });
+
+
+test("provider benchmark uses normalized deduplicated evidence and avoids known cooldowns",()=>{
+ const c=read("feature/chat/AutonomousRuntimeCatalog.kt");assert.match(c,/ProviderHealthParser.parse\(health\)/);assert.match(c,/snapshot.providers.associateBy/);assert.match(c,/retryAfterSeconds/);assert.match(c,/gateway reports verified/);assert.match(c,/optInt\("passed",-1\) in 0\.\./);
+});
