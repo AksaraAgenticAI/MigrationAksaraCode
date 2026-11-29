@@ -167,7 +167,7 @@ internal object CortexNativeAgentEngine {
             return@withContext target.listFiles().orEmpty().filter{!Files.isSymbolicLink(it.toPath())&&!it.name.startsWith(".")}.take(100).map{it.name}.sorted().ifEmpty{listOf("No local skill entries detected.")}
         }
         val command=when(kind) {
-            "diff"->listOf("git","--no-pager","diff","--stat","--no-ext-diff","--no-textconv")
+            "diff"->listOf("git","--no-pager","diff","--no-ext-diff","--no-textconv","HEAD","--")
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")

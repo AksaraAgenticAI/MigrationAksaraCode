@@ -25,7 +25,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: Verify Android source contracts
-        run: node --test tests/aksara-android-journey-v2.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs android-native/game-tests/*.test.cjs
+        run: node --test tests/aksara-android-journey-v2.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs android-native/game-tests/*.test.cjs
       - name: Check deployed Native V6 readiness
         id: gateway
         continue-on-error: true

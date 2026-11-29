@@ -126,7 +126,28 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     private val installedAgents=mutableStateMapOf<CortexSlot,String>()
     private val agentExit=mutableStateMapOf<CortexSlot,Int>()
     private val agentErrors=mutableStateMapOf<CortexSlot,String>()
+    internal val nativeAgents=CortexNativeAgentController(app,viewModelScope){ publishSessions() }
+    private val rawSlots=mutableStateMapOf<CortexSlot,Boolean>()
+    internal fun raw(slot:CortexSlot)=rawSlots[slot]==true
+    internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
+    internal fun showRaw(slot:CortexSlot,operation:String="run") {
+        if(nativeAgents.isBusy(slot))return
+        rawSlots[slot]=true
+        if(!rawActive(slot)) launchAgent(slot,operation)
+    }
+    internal fun showNative(slot:CortexSlot){rawSlots[slot]=false}
+    internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
+    internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
+        if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
+        return nativeAgents.request(slot,operation,prompt)
+    }
+    internal fun confirmNative(slot:CortexSlot) {
+        if(status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return
+        nativeAgents.confirm(slot){refreshAgents()}
+    }
+    internal fun refreshNative(){refreshAgents()}
     internal fun slotStatus(slot:CortexSlot):String = when {
+        nativeAgents.isBusy(slot) -> if(nativeAgents.state(slot).operation=="install") "Installing" else "Active"
         sessions[slot]?.isRunning==true -> "Active"
         slot!=CortexSlot.MAIN -> installedAgents[slot] ?: "Checking"
         status=="Ready" -> "Standby"
@@ -170,7 +191,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private fun publishSessions() {
-        val activeSlots = sessions.filterValues { it.isRunning }.keys.map { it.name }.toSet()
+        val activeSlots = (sessions.filterValues { it.isRunning }.keys + nativeAgents.activeSlots()).map { it.name }.toSet()
         activeCount = activeSlots.size
         if (activeSlots != journalSlots) {
             journalSlots = activeSlots
@@ -180,6 +201,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private fun stopSession() {
+        nativeAgents.cancelAll()
         runtimeJob?.cancel()
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
@@ -207,14 +229,14 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
 
-    internal fun launchAgent(slot:CortexSlot) {
-        if(slot==CortexSlot.MAIN || busy || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+    internal fun launchAgent(slot:CortexSlot,operation:String="run") {
+        if(operation !in setOf("run","provider") || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
         val thermal = app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
         val available = info.availMem
-        val otherAgent = sessions.any { (key,value) -> key != CortexSlot.MAIN && key != slot && value.isRunning }
+        val otherAgent = sessions.any { (key,value) -> key != CortexSlot.MAIN && key != slot && value.isRunning } || nativeAgents.activeSlots().any{it!=slot}
         val minimum = if(otherAgent) 768L*1024*1024 else 384L*1024*1024
         if (info.lowMemory || available < minimum || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
             agentErrors[slot] = "Sumber Android terhad (RAM atau suhu). Cuba semula selepas peranti stabil."
@@ -227,7 +249,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
-                        CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents run "+agentId(slot)))
+                        CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)))
                 }
                 sessions.remove(slot)?.finishIfRunning()
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app),3000,this@CortexPreviewViewModel)
@@ -331,7 +353,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             view.clearFocus()
         }
     }
-    fun interrupt() { session?.takeIf { it.isRunning }?.write("\u0003") }
+    fun interrupt() { if(selectedSlot!=CortexSlot.MAIN&&!raw(selectedSlot))nativeAgents.cancel(selectedSlot) else session?.takeIf { it.isRunning }?.write("\u0003") }
     fun clipboard(): String = (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
         .primaryClip?.getItemAt(0)?.coerceToText(getApplication())?.toString().orEmpty().take(8192)
     fun importDocument(uri: Uri) {
@@ -412,6 +434,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     var hermesDraft by remember { mutableStateOf("") }
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
+    val nativeSelected=!mainSelected && !vm.raw(selectedSlot)
+    val nativeState=vm.nativeAgents.state(selectedSlot)
     val input=when(selectedSlot){CortexSlot.MAIN->mainDraft;CortexSlot.OPENCODE->openDraft;CortexSlot.HERMES->hermesDraft}
     fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->mainDraft=value;CortexSlot.OPENCODE->openDraft=value;CortexSlot.HERMES->hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
@@ -487,10 +511,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
                 Text(selectedSlot.label,color=gold,fontSize=12.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f))
-                if(!mainSelected && vm.session!=null && vm.slotStatus(selectedSlot)!="Active") Text("Relaunch",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(8.dp))
+                if(!mainSelected && vm.raw(selectedSlot)) {
+                    Text("Native UI",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
+                    if(vm.rawActive(selectedSlot)) Text("Stop",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
+                    else Text("Relaunch",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                }
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
-            if (!mainSelected && vm.session==null) {
+            if (nativeSelected) {
+                CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"})
+            } else if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
@@ -514,7 +544,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         }
         CortexRuntimeStrip(status=if(mainSelected) vm.status else vm.slotStatus(selectedSlot),
-            activeCount=if(vm.session?.isRunning==true) 1 else 0,
+            activeCount=if(vm.session?.isRunning==true || vm.nativeAgents.isBusy(selectedSlot)) 1 else 0,
             detail=if(mainSelected) vm.detail else "",slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
             animate=dialog.isEmpty() && browserRequest==null)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -524,13 +554,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         CortexCommandBar(
             value=input,
-            enabled=(mainSelected || vm.session?.isRunning==true) && !vm.busy,
-            placeholder=if(mainSelected) "Type a Command…" else "Agent Command…",
+            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && nativeState.pending==null && vm.slotStatus(selectedSlot) in setOf("Installed","Verified","Setup Required") else vm.session?.isRunning==true)),
+            placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             onValueChange={setInput(it)},
             onPaste={setInput(vm.clipboard().filter { it == '\n' || it == '\t' || !Character.isISOControl(it) })},
-            onEnter={val value=input;setInput("");vm.submit(value)},
+            onEnter={val value=input;if(nativeSelected){if(vm.requestNative(selectedSlot,"run",value))setInput("")}else{setInput("");vm.submit(value)}},
             onInterrupt={vm.interrupt()},
-            canInterrupt=vm.session?.isRunning==true
+            canInterrupt=if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true
         )
     }
     }

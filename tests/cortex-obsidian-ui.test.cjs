@@ -48,6 +48,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
+ assert.match(s,/CortexNativeAgentPanel\(selectedSlot/);
  assert.doesNotMatch(s,/horizontalScroll\(/);
  assert.equal((s.match(/val next\s*=\s*TerminalSession\(/g)||[]).length,2);
 });
