@@ -48,6 +48,7 @@ def main():
     try:
         from pm.environments import project_python
         python = project_python(root)
+        print('[INFO] Selected Hermes interpreter: '+str(python), flush=True)
         result = subprocess.run([str(python), '-I', '-B', '-u', '-c', PROBE, str(root), 'sqlite' if sqlite_only else 'full'], timeout=120)
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode

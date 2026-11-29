@@ -184,7 +184,7 @@ internal object CortexNativeAgentEngine {
                 if(now-lastResourceCheck>=5000){
                     lastResourceCheck=now
                     if(context.cacheDir.usableSpace in 1 until 16L*1024*1024)
-                        return@withContext CortexAgentResult(76,count,false,sid,answer,"Android cache storage exhausted; View Logs")
+                        return@withContext CortexAgentResult(76,count,false,sid,answer,"Low Android cache storage; View Logs")
                     val memory=android.app.ActivityManager.MemoryInfo()
                     context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
                     val thermal=context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus?:0

@@ -96,5 +96,13 @@ echo 'curl fixture version'
     assert r.returncode == 0, r.stdout + r.stderr
     assert trace.read_text().splitlines().count('python-deps') == 1
     assert trace.read_text().splitlines().count('products') == 3
+    diagnostic.write_text('raise SystemExit(37)\n')
+    r = install()
+    assert r.returncode == 37, r.stdout + r.stderr
+    assert (state / 'install-pending-hermes').exists()
+    assert not (state / 'installed-hermes').exists()
+    assert not (checkpoints / 'products.ok').exists()
+    assert not (checkpoints / 'complete.ok').exists()
+    assert (checkpoints / 'python-deps.ok').stat().st_mtime_ns == deps_time
     assert memory.read_text() == 'user memory'
     print('PASS: nonzero products exit, retry, missing-launcher repair, checkpoint retention, memory preservation (fixtures)')

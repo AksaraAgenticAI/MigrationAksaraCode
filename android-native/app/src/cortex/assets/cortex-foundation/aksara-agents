@@ -306,6 +306,7 @@ AKSARA_PROBE
   python3 /usr/local/bin/aksara-hermes-diagnose.py || verify_rc=$?
   if [ "$verify_rc" -ne 0 ]; then
     cortex_invalidate_stages "$checkpoints" products
+    rm -f "$state/installed-hermes" "$state/ready-hermes"
     step "Hermes selected runtime/product verification failed (exit $verify_rc); install remains incomplete."
     return "$verify_rc"
   fi
