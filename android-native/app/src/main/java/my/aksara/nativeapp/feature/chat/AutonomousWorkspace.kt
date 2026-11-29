@@ -39,7 +39,8 @@ internal object AutonomousWorkspace {
     }
     fun ready(steps:List<Step>,done:Set<String>)=steps.filter{it.id !in done&&done.containsAll(it.dependsOn)}
     fun multipleOutputs(q:String):Boolean {
-        val s=q.lowercase()
+        // "laporan PDF" and "laporan Markdown" describe one output, not two.
+        val s=q.lowercase().replace(Regex("""\blaporan\s+(?:dalam\s+)?(?:format\s+)?(pdf|docx|markdown|html)\b"""),"$1")
         val formats=Regex("""\b(?:pdf|docx|xlsx|csv|pptx|excel|powerpoint|presentation|video|imej|gambar|image|markdown|json|html|laporan|graf)\b""").findAll(s).map{when(it.value){"excel"->"xlsx";"powerpoint","presentation"->"pptx";"imej","gambar","image"->"image";else->it.value}}.toSet()
         return formats.size>=2&&Regex("""\b(?:dan|serta|kemudian|and|then)\b""").containsMatchIn(s)
     }

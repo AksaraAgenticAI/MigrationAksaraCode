@@ -52,9 +52,15 @@ internal object AutonomousRuntimeCatalog {
     }
     suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
-        val result=DeepResearchEngine.query(api,question,synthesis)
-        if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,if(result.reply.isNotBlank())"ok" else "unavailable",android.os.SystemClock.elapsedRealtime()-started,true)
-        return result
+        try{
+            val result=DeepResearchEngine.query(api,question,synthesis)
+            require(result.reply.isNotBlank()){"Gateway tidak mengembalikan kandungan."}
+            NativeRuntimeBus.publish("autonomous.provider.gateway","ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            return result
+        }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish("autonomous.provider.gateway","timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        catch(e:CancellationException){throw e}
+        catch(e:Exception){NativeRuntimeBus.publish("autonomous.provider.gateway","unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
     }
     /** Read-only preflight. Benchmark requires full Agentic setup by product policy,
      * even though the remote provider probes do not technically depend on Linux. */
@@ -71,7 +77,7 @@ internal object AutonomousRuntimeCatalog {
         val nativeVideo=task.kind==AutonomousCore.Kind.VIDEO&&task.agent!=AutonomousCore.Agent.MEDIA_AGENT
         if(!needs&&(!nativeVideo||(linux&&ffmpeg)))return null
         return buildString{
-            append("Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada kerja atau panggilan provider dimulakan.\n\n")
+            append("Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n")
             if(!linux)append("1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n")
             when(task.agent){
                 AutonomousCore.Agent.BENCHMARK,AutonomousCore.Agent.PROJECT_TEAM->{
