@@ -2,7 +2,7 @@ package my.aksara.nativeapp.feature.today
 
 /** Offline, source-owned documentation. Commands are examples, never auto-executed. */
 internal object TutorialRegistry {
-    const val VERSION="V22"
+    const val VERSION="V23"
     const val TITLE="Aksara AI Tutorial"
     const val SUBTITLE="Master the Intelligence"
     enum class Need { NATIVE, INTERNET, KALI, FFMPEG, PYTHON, HERMES, OPENCODE, LOCATION, MIC, NOTIFICATIONS, MEMORY, STUDIO }
@@ -47,6 +47,7 @@ internal object TutorialRegistry {
             l("voice-correction","Kapsyen & pembetulan","Betulkan teks yang didengar apabila pilihan tersedia.","Tekan Betulkan, semak teks dan hantar pembetulan sebagai giliran baharu. Audio asal tidak diubah.","Voice session",cloud+Need.MIC)
         )),
         Category("autonomous","Autonomous Core","autonomous",listOf(
+            l("unified-agent","Unified /agent","Gunakan satu arahan untuk pemerhatian native, dokumen, projek kod, media dan hasil kerja.","Nyatakan tindakan dan hasil yang kau mahu. Untuk projek bebas gunakan /agent run project: jika arahan biasa tidak sepadan dengan laluan yang tersedia. Semak /agent capabilities dan /agent skills dahulu.","Autonomous + Native Tools",agent,listOf(e("/agent buat PDF tentang relativiti"),e("/agent run project: bina dashboard HTML CSS JavaScript dan uji"),e("/agent capabilities",Route.STATUS)),"Capability bergantung pada runtime, provider, permission dan format yang disokong. Jangan anggap hasil telah dijalankan tanpa bukti."),
             l("create","Penjanaan artifak","Hasilkan dokumen atau fail melalui arahan eksplisit.","Mulakan dengan /agent dan nyatakan hasil, topik serta format.","Artifact engine",agent,listOf(e("/agent buat PDF tentang relativiti"),e("/agent docx: Panduan sistem solar"),e("/agent report: Ringkasan projek Aksara"),e("/agent text: Senarai langkah belajar Python")),"Gunakan format sebenar; jangan gunakan prefix /autonomous lama."),
             l("tutorial-knowledge","Tanya Aksara tentang fungsi","Baca registry tutorial terus daripada chat tanpa menjalankan tugasan.","Taip tutorial: nama fungsi. Jawapan menggunakan panduan offline yang sama dengan UI.","Tutorial Registry",native,listOf(e("tutorial: video",Route.CHAT),e("tutorial: queue",Route.CHAT))),
             l("auto","Semantic Artifact Planner","Pilih format apabila pengguna meminta fail secara umum.","Nyatakan apa yang perlu disampaikan. Planner tidak diberi kuasa menjalankan shell bebas.","Adaptive AI",agent,listOf(e("/agent auto: hasilkan fail panduan belajar fizik"))),

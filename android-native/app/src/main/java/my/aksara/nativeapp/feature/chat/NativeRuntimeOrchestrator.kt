@@ -82,6 +82,18 @@ internal object NativeRuntimePlanner {
         }
         return semantic(q)?.let{Plan(listOf(it))}
     }
+    /** Explicit /agent can reuse the existing evidence-backed read-only native plan.
+     * Artifact creation, external execution and status/control commands stay in AutonomousCore. */
+    fun autonomousObservation(question:String):Plan? {
+        if(!AutonomousCore.isRequest(question)||AutonomousCore.isStatus(question))return null
+        val objective=question.trim().substringAfter(' ').trim()
+        if(objective.isBlank()||objective.length>500||objective.contains(':')&&Regex("""^[a-z]+\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        if(!Regex("""^(?:semak(?:kan)?|cek|check|status|lihat|berapa|tunjuk(?:kan)?|senaraikan|refresh)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        if(Regex("""\b(?:buat|jana|hasilkan|simpan|export|eksport|fail|pdf|docx|xlsx|pptx|csv|json|laporan|video|imej|gambar)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        val candidate=plan(LiveExecutionIntent.nativeQuestion(objective))?:return null
+        val allowed=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY,NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.CRYPTO,NativeToolRouter.Tool.PROVIDER_HEALTH)
+        return candidate.takeIf{it.requests.isNotEmpty()&&it.requests.size<=4&&it.requests.all{r->r.tool in allowed}}
+    }
     fun retrySafe(tool:NativeToolRouter.Tool):Boolean=tool in setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
     // Explicit local agent request: only typed read-only observations, never arbitrary commands.
     fun agentPlan(question:String):Plan?{

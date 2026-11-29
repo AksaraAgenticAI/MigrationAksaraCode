@@ -47,13 +47,18 @@ internal object AutonomousWorkspace {
     /** Route only explicit user requests for building/executing projects, never a model suggestion. */
     fun executionRoute(q:String):AutonomousCore.Agent? {
         val s=q.trim().lowercase()
-        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|create|build|generate|render)\b""").containsMatchIn(s)
-        if(!creation)return null
-        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:bina|bangunkan|build|create)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
+        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|tulis(?:kan)?|create|build|generate|render|write)\b""").containsMatchIn(s)
+        if(!creation){
+            val localWork=Regex("""^(?:tolong\s+|aku nak\s+|boleh kau\s+)*(?:uji|debug|kompil(?:asi)?|compile|test|analyze|analisis|proses|convert|tukar|render)\b""").containsMatchIn(s)
+            val deliverable=Regex("""\b(?:hasilkan|jana|simpan|export|eksport|output|deliverable|fail baharu|new file|laporan ujian)\b""").containsMatchIn(s)
+            if(localWork&&deliverable)return AutonomousCore.Agent.PROJECT_AGENT
+            return null
+        }
+        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|bina|bangunkan|hasilkan|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
         val explicitTeam=Regex("""\bhermes\b""").containsMatchIn(s)&&Regex("""\bopencode\b""").containsMatchIn(s)&&Regex("""\b(?:guna|gunakan|menggunakan|kerjasama|kolaborasi|team)\b""").containsMatchIn(s)
         if(explicitTeam&&(software||Regex("""\b(?:guna|gunakan|menggunakan|dengan bantuan)\s+(?:hermes\s+(?:dan|&|and)\s+opencode|opencode\s+(?:dan|&|and)\s+hermes)\b""").containsMatchIn(s)))return AutonomousCore.Agent.PROJECT_TEAM
         if(software)return AutonomousCore.Agent.PROJECT_AGENT
-        val codeExecution=Regex("""\b(?:kod|code|skrip|script|program|python|javascript)\b""").containsMatchIn(s)&&Regex("""\b(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)&&!Regex("""\b(?:tanpa|without|jangan|do not)\s+(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)
+        val codeExecution=Regex("""\b(?:kod|code|skrip|script|program|python|javascript|typescript|kotlin|java|rust|golang|bash|shell|html|css|sql|cpp)\b""").containsMatchIn(s)&&Regex("""\b(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)&&!Regex("""\b(?:tanpa|without|jangan|do not)\s+(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)
         if(codeExecution&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
         if(AutonomousVideo.matches(q)){
             val cleaned=s.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice|narasi|narration)\b"""),"")
@@ -65,7 +70,7 @@ internal object AutonomousWorkspace {
             val diagram=Regex("""\b(?:diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure)\b""").containsMatchIn(cleaned)
             if(advanced||(character&&!diagram))return AutonomousCore.Agent.MEDIA_AGENT
         }
-        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|gif|webm|mov|svg|stl|glb|obj|sqlite|ods)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
+        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
         return null
     }
     fun matches(q:String):Boolean {
@@ -120,28 +125,14 @@ internal object AutonomousWorkspace {
         artifact
     }.getOrNull()
     fun capabilities(context:Context):String {
-        val runtime=my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
-        val installed=runtime.installed(context)
-        val binaries=linkedMapOf(
-            "Python" to listOf("usr/bin/python3","usr/local/bin/python3"),
-            "Node.js" to listOf("usr/bin/node","usr/local/bin/node"),
-            "FFmpeg" to listOf("usr/bin/ffmpeg"),
-            "Git" to listOf("usr/bin/git"),
-            "Hermes" to listOf("root/.local/bin/hermes","usr/local/bin/hermes"),
-            "OpenCode" to listOf("usr/local/bin/opencode"),
-            "Blender" to listOf("usr/bin/blender"),
-            "LibreOffice" to listOf("usr/bin/libreoffice"),
-            "GCC" to listOf("usr/bin/gcc"),
-            "SQLite CLI" to listOf("usr/bin/sqlite3"))
+        val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
+        val installed=if(cortex)my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context) else my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.installed(context)
         return buildString{
-            append("Autonomous Workspace V15\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4, project ZIP.\n")
-            append("Kali: ").append(if(installed)"installed" else "not installed").append("\n")
-            if(installed){
-                val root=runtime.rootfs(context)
-                binaries.forEach{(name,paths)->append(name).append(": ").append(if(paths.any{File(root,it).exists()||Files.isSymbolicLink(File(root,it).toPath())})"binary detected (not execution-tested)" else "not detected").append("\n")}
-            }
-            append("Agent builds depend on installed tools, credentials and their existing permissions.\n")
-            append("Commands: /agent project: task · /agent run project: task · /agent run team: task · /agent projects · /agent projectresume: ID")
+            append("Autonomous Workspace\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
+            append(if(cortex)"Cortex Ubuntu: " else "Kali: ").append(if(installed)"installed" else "not installed").append("\n")
+            append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
+            append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
+            append("Commands: /agent status · /agent skills · /agent run project: task · /agent run team: task · /agent projects · /agent projectresume: ID")
         }
     }
     fun restartSafe(plan:Plan,state:String):Boolean=state in setOf("planned","running")&&plan.steps.none{it.operation==Operation.IMAGE}

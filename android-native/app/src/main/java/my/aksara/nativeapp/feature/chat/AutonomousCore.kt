@@ -105,7 +105,10 @@ internal object AutonomousCore {
                 "python"->{require(confirmed){"Gunakan /agent run python: diikuti kod Python yang kau mahu jalankan."};Task(Kind.TEXT,Agent.PYTHON,objective)}
                 "resume"->Task(Kind.VIDEO,Agent.LOCAL,"resume:"+objective)
                 "auto"->Task(null,Agent.AUTO,objective)
-                "video"->Task(Kind.VIDEO,Agent.LOCAL,objective)
+                "video"->{
+                    val route=AutonomousWorkspace.executionRoute(if(AutonomousVideo.matches(objective))objective else "buat video "+objective)
+                    Task(Kind.VIDEO,if(route==Agent.MEDIA_AGENT)Agent.MEDIA_AGENT else Agent.LOCAL,objective)
+                }
                 "image"->Task(Kind.IMAGE,Agent.LOCAL,objective)
                 else->Task(Kind.valueOf(mode.uppercase()),Agent.GATEWAY,objective)
             }

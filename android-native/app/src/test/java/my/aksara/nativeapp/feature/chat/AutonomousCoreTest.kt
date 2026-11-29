@@ -13,6 +13,15 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent buat skrip Python dan jalankan ujian").agent)
         assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat skrip Python tentang kalkulator").agent)
     }
+    @Test fun broaderExplicitDeliverablesUseExistingProjectRuntime(){
+        listOf("/agent buat dashboard inventori","/agent buat game JavaScript","/agent hasilkan fail SQL untuk inventori","/agent buat audio WAV","/agent tulis skrip Bash dan uji","/agent kompil program C dan hasilkan laporan ujian").forEach{assertEquals(it,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse(it).agent)}
+        assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat PDF tentang inventori").agent)
+        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent video: wanita bergaun ayu 10 saat").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent video: animasi neuron 10 saat").agent)
+        assertNull(NativeRuntimePlanner.autonomousObservation("/agent buat PDF tentang RAM"))
+        assertNull(NativeRuntimePlanner.autonomousObservation("/agent status"))
+        assertNull(NativeRuntimePlanner.autonomousObservation("/agent run project: bina aplikasi"))
+    }
     @Test fun characterVideoUsesExistingMediaExecutionRoute(){
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video wanita bergaun ayu 10 saat").agent)
         assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video animasi neuron 10 saat").agent)
