@@ -57,7 +57,11 @@ internal object AutonomousWorkspace {
             val cleaned=s.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice|narasi|narration)\b"""),"")
             val advanced=Regex("""\b(?:audio|muzik|music|suara|voice|narasi|narration|voice-over|fotorealistik|photorealistic|sinematik|cinematic)\b""").containsMatchIn(cleaned)||
                 (Regex("""\b3d\b""").containsMatchIn(cleaned)&&!Regex("""\b(?:kubus|cube)\b""").containsMatchIn(cleaned))
-            if(advanced)return AutonomousCore.Agent.MEDIA_AGENT
+            // Concrete people/character footage is outside the local declarative scene set.
+            // This selects the existing authorized media-agent path, not a promise of generative video.
+            val character=Regex("""\b(?:wanita|perempuan|lelaki|manusia|woman|women|man|person|people|human|portrait|potret)\b""").containsMatchIn(cleaned)
+            val diagram=Regex("""\b(?:diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure)\b""").containsMatchIn(cleaned)
+            if(advanced||(character&&!diagram))return AutonomousCore.Agent.MEDIA_AGENT
         }
         if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|gif|webm|mov|svg|stl|glb|obj|sqlite|ods)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
         return null

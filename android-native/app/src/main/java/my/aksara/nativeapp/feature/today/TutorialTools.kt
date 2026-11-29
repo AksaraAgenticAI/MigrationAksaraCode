@@ -190,14 +190,14 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             if(TutorialRegistry.Need.KALI in needs){
                 AksaraText("1. Buka Aksara Kali Linux, taip setuju dan tunggu pemasangan selesai.",size=11f,line=16f)
                 if(needsAgent){
-                    AksaraText("2. Buka Agentic AI → Launch OpenCode atau Launch Hermes. Lengkapkan pemasangan dan konfigurasi provider. "+if(type==TutorialIntelligence.Builder.TEAM)"Team memerlukan kedua-duanya." else "Project memerlukan sekurang-kurangnya satu agent.",size=11f,line=16f)
+                    AksaraText("2. Buka slot OpenCode atau Hermes dalam runtime Linux. Lengkapkan pemasangan dan konfigurasi provider jika diperlukan. "+if(type==TutorialIntelligence.Builder.TEAM)"Team memerlukan kedua-duanya." else "Project memerlukan sekurang-kurangnya satu agent.",size=11f,line=16f)
                 }else if(TutorialRegistry.Need.FFMPEG in needs){
                     AksaraText("2. Semak FFmpeg dalam Kali; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
                 }else if(TutorialRegistry.Need.PYTHON in needs){
                     AksaraText("2. Semak Python dalam Kali; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
                 }
             }else{
-                AksaraText("Gunakan laluan native / gateway untuk hasil ini. Kali, OpenCode dan Hermes tidak wajib kecuali memilih projek Linux atau Team.",size=11f,line=16f)
+                AksaraText("Gunakan laluan native / gateway untuk hasil ini. Runtime Linux, OpenCode dan Hermes tidak wajib kecuali tugasan memerlukannya.",size=11f,line=16f)
             }
             AksaraText("Pengesanan setempat sahaja; konfigurasi provider, kuota dan pelaksanaan sebenar belum diuji. Draf boleh disediakan tanpa memasang runtime.",size=10f,line=15f,color=AksaraColors.muted)
             AksaraButton("Refresh status",{onRefresh()},Modifier.fillMaxWidth(),height=32.dp,size=10f)

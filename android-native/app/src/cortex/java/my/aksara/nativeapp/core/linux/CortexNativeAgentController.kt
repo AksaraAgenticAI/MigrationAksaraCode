@@ -11,6 +11,7 @@ internal data class CortexNativeState(
     val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
+    val liveOperation:String="",val liveDetail:String="",
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
     val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String=""
 ) {
@@ -132,7 +133,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         val warning=resourceWarning()
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -148,14 +149,32 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             "start","step_finish","tool","tool_result","error","result","waiting","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
                             else->s.activity
                         }
-                        s.copy(cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
+                        val operation=when(event.type){
+                            "stage"->event.label+" · "+event.text
+                            "start"->event.label.ifBlank{"Engine started"}
+                            "text"->"Receiving agent response"
+                            "tool"->event.label.ifBlank{"Tool"}+event.text.takeIf{it.isNotBlank()}?.let{" · "+it}.orEmpty()
+                            "tool_result"->event.label.ifBlank{"Tool"}+" · "+event.text.ifBlank{"Returned"}
+                            "step_finish"->"Step finished · "+event.label
+                            "result"->"Final result received"
+                            "waiting"->"Waiting for engine event"
+                            "error"->"Engine reported an error"
+                            "cancel"->"Cancellation · "+event.label
+                            else->s.liveOperation
+                        }
+                        val detail=when(event.type){
+                            "tool","tool_result"->event.detail.lineSequence().firstOrNull{it.startsWith("Command: ")}?.take(180).orEmpty()
+                            "log"->s.liveDetail
+                            else->""
+                        }
+                        s.copy(liveOperation=operation,liveDetail=detail,cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
                             activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
                             toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(req.operation=="run"&&event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
                 val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
-                update(slot){s->s.copy(status=status,exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
+                update(slot){s->s.copy(status=status,liveOperation="",liveDetail="",exit=result.exit,diagnostic=result.diagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session})).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){

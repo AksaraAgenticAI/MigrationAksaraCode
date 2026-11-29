@@ -44,6 +44,7 @@ private fun AgentMarkdown(value:String) {
     val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply {
         setTextColor(android.graphics.Color.rgb(232,229,223));textSize=13f
+        typeface=android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF,android.graphics.Typeface.NORMAL)
         includeFontPadding=false;setPadding(0,0,0,0);setTextIsSelectable(true)
     }},update={view->if(view.tag!=value){renderer.setMarkdown(view,value);view.tag=value}})
 }
@@ -92,14 +93,18 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Native Core & Maintenance","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
     val completed=stages.count{s.stages[it.first]=="completed"}
     val scroll=rememberScrollState()
-    LaunchedEffect(s.answer.length,s.activity.size,busy) {
-        if(busy&&scroll.maxValue-scroll.value<160)scroll.scrollTo(scroll.maxValue)
+    var previousMax by remember(slot){mutableIntStateOf(0)}
+    LaunchedEffect(scroll.maxValue) {
+        val next=scroll.maxValue
+        if(next!=Int.MAX_VALUE && busy && previousMax-scroll.value<160)scroll.scrollTo(next)
+        if(next!=Int.MAX_VALUE)previousMax=next
     }
-    Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    LaunchedEffect(busy,s.prompt){if(busy&&s.operation=="run"&&scroll.maxValue!=Int.MAX_VALUE)scroll.scrollTo(scroll.maxValue)}
+    Column(modifier.verticalScroll(scroll).padding(horizontal=7.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(58.dp))
+            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(40.dp))
             Column(Modifier.weight(1f)){
-                Text(slot.label,color=agentGold,fontSize=19.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
+                Text(slot.label,color=agentGold,fontSize=16.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
                 Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Engine" else "Autonomous Intelligence Engine",color=agentMuted,fontSize=11.sp)
             }
             Text(health,color=if(health in setOf("Verified","Active"))agentGreen else agentGold,fontSize=11.sp)
@@ -142,7 +147,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
             Text("Stage count, bukan peratus download. Checkpoint atau pemasangan sedia ada boleh melangkau stage.",color=agentMuted,fontSize=10.sp)
         }
-        if(s.status!="Idle") AgentLine("Last Operation",s.status,if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold)
+        if(!busy&&s.status!="Idle") AgentLine("Last Operation",s.status,if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold)
         s.exit?.let{AgentLine("Exit Code",it.toString())}
         if(s.diagnostic.isNotEmpty()){
             Text(s.diagnostic,color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
@@ -150,8 +155,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text("Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan.",color=agentMuted,fontSize=11.sp)
         }
         if(busy){
-            LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=agentGold)
-            AgentButton("Cancel Operation"){controller.cancel(slot)}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2)
+                TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text("Stop",color=agentRed,fontSize=11.sp)}
+            }
+            if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=agentMuted,fontSize=10.sp,maxLines=2)
+            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=agentGold)
         }
         val conversation=s.turns.filter{it.workspace==s.workspace&&s.session.isNotEmpty()&&it.session==s.session}
         val previous=if(!busy&&s.operation=="run"&&conversation.lastOrNull()?.let{it.prompt==s.prompt&&it.answer==s.answer}==true)conversation.dropLast(1) else conversation

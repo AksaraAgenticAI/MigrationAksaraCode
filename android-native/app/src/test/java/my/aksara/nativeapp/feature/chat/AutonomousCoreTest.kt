@@ -9,6 +9,11 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.HERMES,AutonomousCore.parse("/agent run hermes: buat laporan").agent)
         assertEquals(AutonomousCore.Agent.OPENCODE,AutonomousCore.parse("/agent run opencode: tulis pelan").agent)
     }
+    @Test fun characterVideoUsesExistingMediaExecutionRoute(){
+        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video wanita bergaun ayu 10 saat").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video animasi neuron 10 saat").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video diagram manusia 10 saat").agent)
+    }
     @Test fun typedModelPlan(){
         assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parsePlan("{\"kind\":\"PDF\"}","topic").kind)
         assertTrue(runCatching{AutonomousCore.parsePlan("{\"kind\":\"PDF\",\"agent\":\"HERMES\"}","topic")}.isFailure)

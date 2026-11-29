@@ -2,7 +2,7 @@ package my.aksara.nativeapp.feature.today
 
 /** Offline, source-owned documentation. Commands are examples, never auto-executed. */
 internal object TutorialRegistry {
-    const val VERSION="V21"
+    const val VERSION="V22"
     const val TITLE="Aksara AI Tutorial"
     const val SUBTITLE="Master the Intelligence"
     enum class Need { NATIVE, INTERNET, KALI, FFMPEG, PYTHON, HERMES, OPENCODE, LOCATION, MIC, NOTIFICATIONS, MEMORY, STUDIO }
@@ -139,7 +139,15 @@ internal object TutorialRegistry {
         .replace("PRoot","Native ELF Loader")
     val categories get()=if(!my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) legacyCategories else legacyCategories.map { category ->
         category.copy(title=cortexText(category.title),lessons=category.lessons.map { lesson ->
-            lesson.copy(title=cortexText(lesson.title),purpose=cortexText(lesson.purpose),steps=cortexText(lesson.steps),engine=cortexText(lesson.engine),trouble=cortexText(lesson.trouble))
+            val base=lesson.copy(title=cortexText(lesson.title),purpose=cortexText(lesson.purpose),steps=cortexText(lesson.steps),engine=cortexText(lesson.engine),trouble=cortexText(lesson.trouble))
+            when(lesson.id){
+                "opencode"->base.copy(purpose="OpenCode native agent: bina, ubah fail dan jalankan ujian dalam workspace.",steps="Buka Cortex → OpenCode, pasang agent dan hantar objektif. Build ialah default; pilih Plan untuk perancangan sahaja. Model percuma boleh berfungsi tanpa API key.",engine="OpenCode · Native Agent Terminal",trouble="Semak Tool Results dan fail sebenar dalam Storage; model yang tersedia boleh berubah.")
+                "hermes"->base.copy(purpose="Hermes Autonomous Agent melalui native core.",steps="Buka Cortex → Hermes Agent → Install / Repair Agent. Konfigurasi provider dalam Settings selepas runtime disahkan.",engine="Hermes · Native Agent Terminal",trouble="Semak View Logs. Native core tidak memerlukan Web UI biasa; ownership atau dependency yang gagal masih perlu dibaiki.")
+                "advanced-media"->base.copy(steps="Gunakan /agent run media: untuk media bebas. Permintaan video manusia juga menggunakan laluan media agent; hasil MP4 mesti disahkan.",engine="Cortex Agent · Media",trouble="Video generatif memerlukan model dan tool yang sesuai; jangan anggap FFmpeg atau agent sahaja boleh menjana manusia realistik.")
+                "animation"->base.copy(engine="Canvas + Ubuntu FFmpeg")
+                "artifacts"->base.copy(steps="Gunakan Open, Play (video), Save atau Share pada kad hasil Main Chat. Fail workspace agent boleh dieksport melalui Cortex Storage.",trouble="Semak fail dan bukti ujian; laporan model bukan bukti execution bebas.")
+                else->base
+            }
         })
     }
     val lessons get()=categories.flatMap{it.lessons}
