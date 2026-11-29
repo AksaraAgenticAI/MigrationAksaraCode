@@ -9,6 +9,10 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.HERMES,AutonomousCore.parse("/agent run hermes: buat laporan").agent)
         assertEquals(AutonomousCore.Agent.OPENCODE,AutonomousCore.parse("/agent run opencode: tulis pelan").agent)
     }
+    @Test fun explicitCodeExecutionUsesProjectAgent(){
+        assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent buat skrip Python dan jalankan ujian").agent)
+        assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat skrip Python tentang kalkulator").agent)
+    }
     @Test fun characterVideoUsesExistingMediaExecutionRoute(){
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video wanita bergaun ayu 10 saat").agent)
         assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video animasi neuron 10 saat").agent)

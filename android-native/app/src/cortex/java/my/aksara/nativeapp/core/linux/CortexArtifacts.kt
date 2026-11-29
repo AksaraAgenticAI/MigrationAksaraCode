@@ -3,7 +3,7 @@ package my.aksara.nativeapp.core.linux
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import my.aksara.nativeapp.core.storage.ArtifactReadPreview
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.Image
@@ -55,13 +55,13 @@ internal object CortexArtifacts {
         Snapshot(rows,partial)
     }
     fun changes(before:Snapshot,after:Snapshot):List<CortexPreviewRuntime.StorageEntry> =
-        after.entries.values.filter{entry->before.entries[entry.relative]?.let{it.bytes==entry.bytes&&it.modified==entry.modified}!=true}
+        after.entries.values.filter{entry->before.entries[entry.relative]?.let{it.bytes!=entry.bytes||it.modified!=entry.modified}?:!before.partial}
             .sortedByDescending{it.modified}
     fun interpreter(name:String)=when(name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)){
         "py"->"python3";"sh","bash"->"bash";"js","mjs","cjs"->"node";else->null
     }
     fun mime(name:String):String=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT))?:"application/octet-stream"
-    fun isText(name:String)=name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT) in setOf("py","sh","bash","js","mjs","cjs","ts","kt","java","c","cpp","h","rs","go","html","css","svg","json","csv","txt","md","log","xml","yaml","yml","toml","sql")
+    fun isText(name:String)=ArtifactReadPreview.isText(name)
     suspend fun shareUri(context:Context,relative:String):android.net.Uri=withContext(Dispatchers.IO){
         val source=CortexPreviewRuntime.exportSource(context,relative)
         val limit=256L*1024*1024
@@ -89,6 +89,8 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val mime=CortexArtifacts.mime(name)
     var text by remember(relative){mutableStateOf<String?>(null)}
     var image by remember(relative){mutableStateOf<Bitmap?>(null)}
+    var pdfPage by remember(relative){mutableIntStateOf(0)}
+    var pdfCount by remember(relative){mutableIntStateOf(0)}
     var file by remember(relative){mutableStateOf<File?>(null)}
     var error by remember(relative){mutableStateOf("")}
     var loading by remember(relative){mutableStateOf(true)}
@@ -96,23 +98,18 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var run by remember(relative){mutableStateOf(false)}
     var sharing by remember(relative){mutableStateOf(false)}
     val gold=Color(0xFFDFC18B)
-    LaunchedEffect(relative){
+    LaunchedEffect(relative,pdfPage){
+        loading=true
         try{
             val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
             file=f
             if(CortexArtifacts.isText(name)){
-                text=withContext(Dispatchers.IO){Files.newInputStream(f.toPath(),LinkOption.NOFOLLOW_LINKS).use{
-                    val bytes=it.readNBytes(256*1024+1)
-                    String(bytes.copyOf(minOf(bytes.size,256*1024)),Charsets.UTF_8)+(if(bytes.size>256*1024)"\n[Preview limited to 256 KiB]" else "")
-                }}
+                text=withContext(Dispatchers.IO){ArtifactReadPreview.readText(f)}
             }else if(mime.startsWith("image/")&&mime!="image/gif"){
-                image=withContext(Dispatchers.IO){
-                    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                    BitmapFactory.decodeFile(f.absolutePath,bounds)
-                    var sample=1
-                    while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1600)sample*=2
-                    BitmapFactory.decodeFile(f.absolutePath,BitmapFactory.Options().apply{inSampleSize=sample})
-                }
+                image=withContext(Dispatchers.IO){ArtifactReadPreview.image(f)}
+            }else if(mime=="application/pdf"){
+                val pdf=withContext(Dispatchers.IO){ArtifactReadPreview.pdf(f,pdfPage)}
+                image=pdf.bitmap;pdfCount=pdf.count
             }
         }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Preview unavailable"}}
         finally{loading=false}
@@ -133,6 +130,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                     }},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
                 else if(text!=null)SelectionContainer{Text(text.orEmpty(),fontFamily=FontFamily.Monospace,fontSize=11.sp,color=Color.White,modifier=Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()))}
+                if(!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
                 if(!run&&!play&&CortexArtifacts.interpreter(name)!=null){
                     Text("Run menjalankan fail sebenar dalam Ubuntu dengan akses aplikasi sedia ada. Semak kod dahulu.",fontSize=10.sp,color=Color.LightGray)
                     TextButton(onClick={run=true}){Text("Run in Terminal",color=gold)}

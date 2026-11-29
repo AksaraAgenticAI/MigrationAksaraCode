@@ -111,7 +111,16 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(next!=Int.MAX_VALUE)previousMax=next
     }
     LaunchedEffect(busy,s.prompt){if(busy&&s.operation=="run"&&scroll.maxValue!=Int.MAX_VALUE)scroll.scrollTo(scroll.maxValue)}
-    Column(modifier.verticalScroll(scroll).padding(horizontal=7.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    Column(modifier.padding(horizontal=7.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        if(busy){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2)
+                TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text("Stop",color=agentRed,fontSize=11.sp)}
+            }
+            if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=agentMuted,fontSize=10.sp,maxLines=2)
+            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=agentGold)
+        }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(40.dp))
             Column(Modifier.weight(1f)){
@@ -125,15 +134,15 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text(if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous",color=agentMuted,fontSize=11.sp)
             if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
         }
-        if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@Column}
+        if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
-            Text("Initialize Ubuntu dalam Main Session dahulu.",color=agentMuted,fontSize=12.sp);return@Column
+            Text("Initialize Ubuntu dalam Main Session dahulu.",color=agentMuted,fontSize=12.sp);return@content
         }
         if(raw){
             Text("Raw Terminal sedang ditamatkan. Native UI menggunakan bridge headless tanpa TUI.",color=agentGold,fontSize=12.sp)
             AgentButton("Open Raw Terminal"){vm.showRaw(slot)}
             AgentButton("Stop Raw Terminal"){vm.stopRaw(slot)}
-            return@Column
+            return@content
         }
         s.pending?.let{request->
             HorizontalDivider(color=agentEdge)
@@ -147,7 +156,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Confirm"){vm.confirmNative(slot)}
             AgentButton("Cancel"){controller.dismiss(slot)}
             if(s.status=="Resource Restricted") Text("RAM atau suhu peranti tidak mengizinkan kerja berat.",color=agentRed,fontSize=11.sp)
-            return@Column
+            return@content
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
             Text("Native Installation Progress",color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
@@ -165,14 +174,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text("Semak Provider Status atau Configure Provider sebelum cuba semula.",color=agentMuted,fontSize=11.sp)
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text("Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan.",color=agentMuted,fontSize=11.sp)
         }
-        if(busy){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2)
-                TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text("Stop",color=agentRed,fontSize=11.sp)}
-            }
-            if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=agentMuted,fontSize=10.sp,maxLines=2)
-            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=agentGold)
-        }
+
         val conversation=s.turns.filter{it.workspace==s.workspace&&s.session.isNotEmpty()&&it.session==s.session}
         val previous=if(!busy&&s.operation=="run"&&conversation.lastOrNull()?.let{it.prompt==s.prompt&&it.answer==s.answer}==true)conversation.dropLast(1) else conversation
         previous.forEach{turn->
@@ -191,7 +193,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentMarkdown(s.answer.take(100000))
         }
         if(usable&&!busy&&s.prompt.isEmpty()&&previous.isEmpty()&&!showSettings)Text("Hantar objektif menggunakan command bar. Respons dan hasil tool datang daripada engine sebenar.",color=agentMuted,fontSize=12.sp)
-        if(!busy&&s.artifacts.isNotEmpty())TextButton(onClick={previewArtifact=s.artifacts.first().relative}){Text("Task Artifacts · "+s.artifacts.size,color=agentGold)}
+        if(!busy&&s.artifacts.isNotEmpty())TextButton(onClick={controller.showArtifactNotice(slot)}){Text("Task Artifacts · "+s.artifacts.size,color=agentGold)}
         if(!busy&&s.artifactPartial)Text("Artifact scan limited; verify files in Storage.",color=agentMuted,fontSize=10.sp)
         if(s.logs.isNotEmpty()){
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
@@ -211,19 +213,19 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }else SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=agentText,fontSize=11.sp)}}}
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
-        if(busy)return@Column
+        if(busy)return@content
         if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream")) {
             Text("Retry boleh mengulang tindakan atau perubahan fail. Semak workspace dahulu.",color=agentMuted,fontSize=10.sp)
             AgentButton("Retry Task"){vm.requestNative(slot,"run",s.prompt)}
         }
         if(!usable){
-            if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@Column}
+            if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@content}
             AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair Agent" else "Install Agent"){vm.requestNative(slot,"install")}
             AgentButton("Refresh Health"){vm.refreshNative()}
             Text("Pemasangan native memerlukan pengesahan; semak View Logs jika gagal.",color=agentMuted,fontSize=11.sp)
-            return@Column
+            return@content
         }
-        if(!showSettings)return@Column
+        if(!showSettings)return@content
         HorizontalDivider(color=agentEdge)
         AgentLine("Workspace",s.workspace)
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
@@ -310,6 +312,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Refresh Health"){vm.refreshNative()}
         }
         Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Credential OpenCode native bersifat session-only. Hermes menggunakan stor profil rasmi; OAuth dan provider lain menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
+    }
     }
 }
 

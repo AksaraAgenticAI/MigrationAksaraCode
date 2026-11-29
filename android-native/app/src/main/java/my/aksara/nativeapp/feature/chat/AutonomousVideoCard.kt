@@ -6,6 +6,17 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import my.aksara.nativeapp.core.storage.ArtifactReadPreview
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +32,14 @@ import my.aksara.nativeapp.core.design.*
     val file=artifact.file
     val scope=rememberCoroutineScope()
     var playing by remember(id){mutableStateOf(false)}
+    var preview by remember(id){mutableStateOf(false)}
+    val supportsPreview=ArtifactReadPreview.isText(file.name)||artifact.kind in setOf(AutonomousCore.Kind.IMAGE,AutonomousCore.Kind.PDF)
+    fun openExternal():Boolean{
+        return try{val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",file)
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,artifact.kind.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open artifact"))
+            true
+        }catch(_:Exception){false}
+    }
     var status by remember(id){mutableStateOf("")}
     val filename="Aksara_"+file.name
     var expanded by remember(id){mutableStateOf(false)}
@@ -56,6 +75,32 @@ import my.aksara.nativeapp.core.design.*
             }catch(e:CancellationException){throw e}catch(_:Exception){"Eksport gagal."}
         }
     }
+    if(preview){
+        var page by remember(id){mutableIntStateOf(0)}
+        var count by remember(id){mutableIntStateOf(0)}
+        var text by remember(id){mutableStateOf<String?>(null)}
+        var bitmap by remember(id){mutableStateOf<android.graphics.Bitmap?>(null)}
+        var failure by remember(id){mutableStateOf(false)}
+        var loading by remember(id){mutableStateOf(true)}
+        LaunchedEffect(id,page){
+            loading=true;failure=false
+            try{
+                val f=withContext(Dispatchers.IO){AutonomousArtifacts.lookup(context,id)?.file?:error("Fail hilang")}
+                when(artifact.kind){
+                    AutonomousCore.Kind.PDF->{val pdf=withContext(Dispatchers.IO){ArtifactReadPreview.pdf(f,page)};bitmap=pdf.bitmap;count=pdf.count}
+                    AutonomousCore.Kind.IMAGE->{bitmap=withContext(Dispatchers.IO){ArtifactReadPreview.image(f)};failure=bitmap==null}
+                    else->text=withContext(Dispatchers.IO){ArtifactReadPreview.readText(f)}
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){failure=true}finally{loading=false}
+        }
+        AlertDialog(onDismissRequest={preview=false},title={Text(filename)},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+            if(loading)Text("Loading…")
+            if(failure)Text("Preview tidak tersedia. Gunakan Open With.")
+            bitmap?.let{Image(it.asImageBitmap(),contentDescription=filename,modifier=Modifier.fillMaxWidth().heightIn(max=340.dp))}
+            text?.let{SelectionContainer{Text(it,fontFamily=FontFamily.Monospace,fontSize=11.sp,modifier=Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState()))}}
+            if(count>1)Row{TextButton(onClick={page--},enabled=page>0&&!loading){Text("Previous")};Text((page+1).toString()+"/"+count);TextButton(onClick={page++},enabled=page<count-1&&!loading){Text("Next")}}
+        }},confirmButton={TextButton(onClick={preview=false}){Text("Close")}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text("Open With")}})
+    }
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraText(filename,size=13f,weight=650,color=AksaraColors.gold)
         AksaraText(file.length().toString()+" bytes · "+artifact.kind.name,size=10f,color=AksaraColors.muted)
@@ -66,9 +111,7 @@ import my.aksara.nativeapp.core.design.*
         }},modifier=Modifier.fillMaxWidth().aspectRatio(aspect),onRelease={it.stopPlayback()})
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             if(artifact.kind!=AutonomousCore.Kind.VIDEO)AksaraButton("Open",{
-                try{val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",file)
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,artifact.kind.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open artifact"))
-                }catch(_:Exception){status="Tiada aplikasi untuk membuka fail ini."}
+                if(supportsPreview)preview=true else if(!openExternal())status="Tiada aplikasi untuk membuka fail ini."
             },Modifier.weight(1f),height=36.dp,size=11f)
             if(artifact.kind==AutonomousCore.Kind.VIDEO)AksaraButton(if(playing)"Tutup" else "Play",{playing=!playing},Modifier.weight(1f),height=36.dp,size=11f)
             AksaraButton("Save",{save.launch(filename)},Modifier.weight(1f),height=36.dp,size=11f)

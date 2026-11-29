@@ -62,7 +62,7 @@ test('Hermes bootstrap retries do not invalidate verified dependency receipts me
 
 test('native terminal keeps daily operations in shared conversation UI',()=>{
  assert.match(panel,/val conversation=s.turns.filter/);
- assert.match(panel,/if\(!showSettings\)return@Column/);
+ assert.match(panel,/if\(!showSettings\)return@content/);
  assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
  assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);
  assert.match(shell,/--complete-native/);
@@ -131,4 +131,15 @@ test('Hermes uses upstream real app IDs without suppressing ownership verificati
  assert.match(pr,/android.os.Process.myUid\(\)/);
  assert.match(pr,/CORTEX_IDS=\$uid,\$uid,\$uid/);
  assert.match(diag,/root.lstat\(\).st_uid!=os.geteuid\(\)/);
+});
+
+
+test('operation bar stays outside scroll and shared artifact reader is used by both surfaces',()=>{
+ assert.ok(panel.indexOf('s.liveOperation.ifBlank')<panel.indexOf('verticalScroll(scroll)'));
+ const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
+ const common='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const card=fs.readFileSync(common+'feature/chat/AutonomousVideoCard.kt','utf8');
+ const reader=fs.readFileSync(common+'core/storage/ArtifactReadPreview.kt','utf8');
+ assert.match(art,/ArtifactReadPreview.readText/);assert.match(card,/ArtifactReadPreview.readText/);
+ assert.match(reader,/PdfRenderer/);assert.match(reader,/NOFOLLOW_LINKS/);
 });

@@ -53,6 +53,8 @@ internal object AutonomousWorkspace {
         val explicitTeam=Regex("""\bhermes\b""").containsMatchIn(s)&&Regex("""\bopencode\b""").containsMatchIn(s)&&Regex("""\b(?:guna|gunakan|menggunakan|kerjasama|kolaborasi|team)\b""").containsMatchIn(s)
         if(explicitTeam&&(software||Regex("""\b(?:guna|gunakan|menggunakan|dengan bantuan)\s+(?:hermes\s+(?:dan|&|and)\s+opencode|opencode\s+(?:dan|&|and)\s+hermes)\b""").containsMatchIn(s)))return AutonomousCore.Agent.PROJECT_TEAM
         if(software)return AutonomousCore.Agent.PROJECT_AGENT
+        val codeExecution=Regex("""\b(?:kod|code|skrip|script|program|python|javascript)\b""").containsMatchIn(s)&&Regex("""\b(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)&&!Regex("""\b(?:tanpa|without|jangan|do not)\s+(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)
+        if(codeExecution&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
         if(AutonomousVideo.matches(q)){
             val cleaned=s.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice|narasi|narration)\b"""),"")
             val advanced=Regex("""\b(?:audio|muzik|music|suara|voice|narasi|narration|voice-over|fotorealistik|photorealistic|sinematik|cinematic)\b""").containsMatchIn(cleaned)||

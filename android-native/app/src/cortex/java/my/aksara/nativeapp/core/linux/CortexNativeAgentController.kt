@@ -110,6 +110,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun dismiss(slot:CortexSlot){update(slot){it.copy(pending=null)}}
     fun dismissArtifactNotice(slot:CortexSlot){update(slot){it.copy(artifactNotice=false)}}
+    fun showArtifactNotice(slot:CortexSlot){if(!isBusy(slot)&&state(slot).artifacts.isNotEmpty())update(slot){it.copy(artifactNotice=true)}}
     fun invalidateVerification(slot:CortexSlot){
         if(!isBusy(slot)&&state(slot).status=="Verified")update(slot){it.copy(status="Idle",answer="",exit=null,diagnostic="")}
     }
