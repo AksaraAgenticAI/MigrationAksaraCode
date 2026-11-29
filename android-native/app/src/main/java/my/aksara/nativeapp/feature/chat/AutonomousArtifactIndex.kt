@@ -45,6 +45,24 @@ internal object AutonomousArtifactIndex {
     fun members(file:File):List<String> = ZipFile(file).use{z->
         z.entries().asSequence().filter{!it.isDirectory&&safeMember(it.name)&&it.size in 1..AutonomousVideo.MAX_BYTES}.take(4096).map{it.name}.toList()
     }
+    suspend fun stageMember(context:Context,file:File,name:String):File {
+        require(safeMember(name))
+        val limit=256L*1024*1024
+        val root=File(context.cacheDir,"cortex-open").apply{mkdirs()}
+        require(root.isDirectory&&!Files.isSymbolicLink(root.toPath()))
+        root.listFiles()?.filter{!Files.isSymbolicLink(it.toPath())&&System.currentTimeMillis()-it.lastModified()>24*60*60*1000L}?.forEach{it.deleteRecursively()}
+        val folder=File(root,UUID.randomUUID().toString());require(folder.mkdir())
+        val target=File(folder,name.substringAfterLast('/'))
+        var ok=false
+        try{
+            ZipFile(file).use{z->
+                val member=requireNotNull(z.getEntry(name))
+                require(!member.isDirectory&&member.size in 1..limit&&root.usableSpace>member.size+8L*1024*1024)
+                target.outputStream().use{out->exportMember(file,name,out)}
+            }
+            ok=true;return target
+        }finally{if(!ok)folder.deleteRecursively()}
+    }
     fun safeMember(name:String)=name.length in 1..512&&!name.startsWith("/")&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all{it.isNotBlank()&&it!="."&&it!=".."&&!it.startsWith(".")}
     suspend fun exportMember(file:File,name:String,output:java.io.OutputStream){
         require(safeMember(name))

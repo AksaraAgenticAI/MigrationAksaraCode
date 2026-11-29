@@ -46,6 +46,19 @@ import my.aksara.nativeapp.core.design.*
     val filename="Aksara_"+file.name
     var expanded by remember(id){mutableStateOf(false)}
     var selectedMember by remember(id){mutableStateOf<String?>(null)}
+    var openingMember by remember(id){mutableStateOf(false)}
+    var memberPreview by remember(id){mutableStateOf<java.io.File?>(null)}
+    fun openMember(member:String){
+        if(openingMember)return
+        openingMember=true
+        scope.launch{
+            try{
+                val f=withContext(Dispatchers.IO){AutonomousArtifactIndex.stageMember(context,file,member)}
+                memberPreview=f
+            }catch(e:CancellationException){throw e}catch(_:Exception){status="Fail individu tidak boleh dibuka."}
+            finally{openingMember=false}
+        }
+    }
     val members by produceState(emptyList<String>(),file,expanded){
         if(expanded&&artifact.kind==AutonomousCore.Kind.ZIP)value=withContext(Dispatchers.IO){runCatching{AutonomousArtifactIndex.members(file)}.getOrDefault(emptyList())}
     }
@@ -107,6 +120,30 @@ import my.aksara.nativeapp.core.design.*
             if(count>1)Row{TextButton(onClick={page--},enabled=page>0&&!loading){Text("Previous")};Text((page+1).toString()+"/"+count);TextButton(onClick={page++},enabled=page<count-1&&!loading){Text("Next")}}
         }},confirmButton={TextButton(onClick={preview=false}){Text("Close")}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text("Open With")}})
     }
+    memberPreview?.let{member->
+        val mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(member.extension.lowercase())?:"application/octet-stream"
+        var raw by remember(member){mutableStateOf<String?>(null)}
+        var bitmap by remember(member){mutableStateOf<android.graphics.Bitmap?>(null)}
+        var playMember by remember(member){mutableStateOf(false)}
+        var failure by remember(member){mutableStateOf(false)}
+        LaunchedEffect(member){
+            try{
+                if(ArtifactReadPreview.isText(member.name))raw=withContext(Dispatchers.IO){ArtifactReadPreview.readText(member)}
+                else if(mime=="application/pdf")bitmap=withContext(Dispatchers.IO){ArtifactReadPreview.pdf(member,0).bitmap}
+                else if(mime.startsWith("image/")&&!member.name.endsWith(".gif",true))bitmap=withContext(Dispatchers.IO){ArtifactReadPreview.image(member)}
+            }catch(e:CancellationException){throw e}catch(_:Exception){failure=true}
+        }
+        AlertDialog(onDismissRequest={memberPreview=null},title={Text(member.name)},text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+            if(failure)Text("Preview tidak tersedia.")
+            if(playMember)AndroidView(factory={ctx->VideoView(ctx).apply{setVideoPath(member.absolutePath);setMediaController(MediaController(ctx).also{it.setAnchorView(this)});setOnPreparedListener{start()};setOnErrorListener{_,_,_->failure=true;true}}},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
+            else if(mime.startsWith("video/")||mime.startsWith("audio/"))TextButton(onClick={playMember=true}){Text("Play")}
+            else if(member.name.endsWith(".gif",true))my.aksara.nativeapp.core.storage.ArtifactAnimatedGif(member)
+            else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),contentDescription=member.name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
+            else raw?.let{ArtifactTextPreview(member.name,it)}
+        }},confirmButton={TextButton(onClick={memberPreview=null}){Text("Close")}},dismissButton={TextButton(onClick={
+            try{val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",member);context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open artifact"))}catch(_:Exception){failure=true}
+        }){Text("Open With")}})
+    }
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraText(filename,size=13f,weight=650,color=AksaraColors.gold)
         AksaraText(file.length().toString()+" bytes · "+artifact.kind.name,size=10f,color=AksaraColors.muted)
@@ -135,10 +172,12 @@ import my.aksara.nativeapp.core.design.*
             AksaraButton(if(expanded)"Tutup fail projek" else "Fail individu",{expanded=!expanded},Modifier.fillMaxWidth(),height=36.dp,size=11f)
             if(expanded){
                 var page by remember(id){mutableIntStateOf(0)}
+                if(openingMember)Text("Preparing file…",fontSize=11.sp)
                 val pages=(members.size+11)/12
                 members.drop(page*12).take(12).forEach{member->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        AksaraButton(member.substringAfterLast('/'),{selectedMember=member;saveMember.launch(member.substringAfterLast('/'))},Modifier.weight(1f),height=36.dp,size=11f)
+                        AksaraButton(member.substringAfterLast('/'),{openMember(member)},Modifier.weight(1f),height=36.dp,size=11f)
+                        AksaraButton("Save",{selectedMember=member;saveMember.launch(member.substringAfterLast('/'))},Modifier.width(64.dp),height=36.dp,size=11f)
                     }
                 }
                 if(pages>1)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

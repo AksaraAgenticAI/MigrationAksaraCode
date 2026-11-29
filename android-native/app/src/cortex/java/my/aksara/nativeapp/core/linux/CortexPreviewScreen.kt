@@ -360,6 +360,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             view.clearFocus()
         }
     }
+    fun shellKey(key:String){
+        if(selectedSlot!=CortexSlot.MAIN)return
+        val input=when(key){"Tab"->"\t";"Up"->"\u001b[A";"Down"->"\u001b[B";"Ctrl+R"->"\u0012";"Ctrl+C"->"\u0003";else->return}
+        session?.takeIf{it.isRunning}?.write(input)
+    }
     fun interrupt() { if(selectedSlot!=CortexSlot.MAIN&&!raw(selectedSlot))nativeAgents.cancel(selectedSlot) else session?.takeIf { it.isRunning }?.write("\u0003") }
     fun clipboard(): String = (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
         .primaryClip?.getItemAt(0)?.coerceToText(getApplication())?.toString().orEmpty().take(8192)
@@ -557,6 +562,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Storage" to "file-text","GitHub" to "code","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
+            }
+        }
+        if(mainSelected&&vm.session?.isRunning==true)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            listOf("Tab","Up","Down","Ctrl+R","Ctrl+C").forEach{key->
+                CortexAction(key,null,Modifier.weight(1f).height(28.dp)){vm.shellKey(key)}
             }
         }
         CortexCommandBar(

@@ -282,7 +282,7 @@ internal object AutonomousHeadlessAgent {
             CortexAgentRuntime.detected(context,if(agent==AutonomousCore.Agent.HERMES) "hermes" else "opencode")
         else binary(root,agent)!=null
     fun preferred(task:AutonomousCore.Task):AutonomousCore.Agent =
-        if(task.kind==AutonomousCore.Kind.CODE||Regex("""\b(kod|coding|code|python|program|debug|kalkulator|aplikasi|script)\b""",RegexOption.IGNORE_CASE).containsMatchIn(task.objective))
+        if(task.kind==AutonomousCore.Kind.CODE||Regex("""\b(kod|coding|code|python|program|debug|kalkulator|aplikasi|script|website|dashboard|game|javascript|kotlin|java|rust|bash|sql|api)\b""",RegexOption.IGNORE_CASE).containsMatchIn(task.objective))
             AutonomousCore.Agent.OPENCODE else AutonomousCore.Agent.HERMES
 
     suspend fun runMedia(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit):File {
@@ -313,7 +313,7 @@ internal object AutonomousHeadlessAgent {
         require(project==(projectId!=null))
         if(projectId!=null)require(UUID.fromString(projectId).toString()==projectId)
         val selected=if(task.agent==AutonomousCore.Agent.AGENTIC_AUTO||media||project){
-            val first=if(media||project)AutonomousCore.Agent.OPENCODE else preferred(selectionTask)
+            val first=if(media||teamPlan!=null)AutonomousCore.Agent.OPENCODE else preferred(selectionTask)
             val other=if(first==AutonomousCore.Agent.HERMES)AutonomousCore.Agent.OPENCODE else AutonomousCore.Agent.HERMES
             listOf(first,other).firstOrNull{available(context,root,it)}?:error("Hermes dan OpenCode belum dipasang. Launch melalui Agentic AI dahulu.")
         }else task.agent
@@ -337,7 +337,7 @@ internal object AutonomousHeadlessAgent {
         val step=if(python)"autonomous.python" else if(hermes)"autonomous.hermes" else "autonomous.opencode"
         try{
             progress(step,"running")
-            val cortexPrompt=prompt.substringBefore("Task: "+task.objective).replace("/workspace",folder.absolutePath)+"Task: "+task.objective+prompt.substringAfter("Task: "+task.objective,"")
+            val cortexPrompt="Gunakan Bahasa Melayu Malaysia yang natural dan teknikal kecuali pengguna meminta bahasa lain. Kekalkan kod dan identifier.\n\n"+prompt.substringBefore("Task: "+task.objective).replace("/workspace",folder.absolutePath)+"Task: "+task.objective+prompt.substringAfter("Task: "+task.objective,"")
             val cortexCommand=if(python)listOf("/usr/bin/python3","-I","-u","-c",task.objective) else listOf("bash","/usr/local/bin/aksara-agents","headless",if(hermes)"hermes" else "opencode")+(if(hermes)listOf("-z",cortexPrompt) else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan",cortexPrompt))
             val pb=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,folder,cortexCommand) else ProcessBuilder(args).directory(folder)).redirectOutput(stdout).redirectError(stderr)
             if(!BuildConfig.CORTEX_PREVIEW) pb.environment().apply{
