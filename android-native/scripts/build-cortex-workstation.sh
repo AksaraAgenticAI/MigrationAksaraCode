@@ -64,7 +64,13 @@ wheel=python_pptx-1.0.2-py3-none-any.whl
 curl -fL --retry 4 --connect-timeout 20 "https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/$wheel" -o "$work/$wheel"
 printf '%s  %s\n' 160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba "$work/$wheel" | sha256sum -c -
 sudo install -m 644 "$work/$wheel" "$root/tmp/$wheel"
-inside python3 -m pip install --break-system-packages --no-deps --no-index --no-cache-dir "/tmp/$wheel"
+# Install alongside Ubuntu's apt-provided NumPy, not the non-relocatable /usr/local site.
+python_site="$(inside /usr/bin/python3 -c 'import numpy,pathlib; print(pathlib.Path(numpy.__file__).parent.parent)')"
+case "$python_site" in /usr/lib/python*/dist-packages) ;; *) echo "Unexpected Python site: $python_site"; exit 1;; esac
+inside /usr/bin/python3 -m pip install --break-system-packages --no-deps --no-index --no-cache-dir --target "$python_site" "/tmp/$wheel"
+# Retain the small integrity-pinned wheel as a separate APK repair asset.
+install -m 644 "$work/$wheel" "$delivery/$wheel"
+sudo install -m 644 "$work/$wheel" "$root/opt/aksara/$wheel"
 sudo rm -f "$root/tmp/$wheel"
 printf 'python-pptx\t1.0.2\tpure-python-wheel\tsha256:160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba\n' >> "$delivery/ubuntu-packages.tsv"
 inside python3 -c 'import numpy, scipy, pandas, PIL, matplotlib, docx, openpyxl, pptx, reportlab, sqlite3; from pptx import Presentation; assert Presentation() is not None'
@@ -215,6 +221,29 @@ sudo du -x -h -d 2 "$root" | sort -hr | head -n 80 > "$delivery/rootfs-size.txt"
 cat "$delivery/rootfs-size.txt"
 sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
 zstd -t "$delivery/bootstrap-arm64.tar.zst"
+# Test the actual final archive after normalization, not just the pre-seal staging tree.
+# Remove the disposable staging root first to avoid doubling peak disk consumption.
+sudo rm -rf -- "$root"
+mkdir "$root"
+sudo tar --zstd -xf "$delivery/bootstrap-arm64.tar.zst" -C "$root"
+sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
+for name in null zero random urandom; do
+  sudo touch "$root/dev/$name"
+  sudo mount --bind "/dev/$name" "$root/dev/$name"
+  mounted+=("$root/dev/$name")
+done
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
+grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Simulate the owner-device missing module on the disposable re-extracted tree.
+# The shipped archive remains immutable. A repair must succeed without networking.
+sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
+if inside /usr/bin/python3 -c 'import pptx' 2>/dev/null; then
+  echo "Repair fixture still has an alternate PPTX installation" >&2; exit 1
+fi
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin CORTEX_ROOT=/ HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation --runtime > "$delivery/offline-repair-smoke.txt"
+grep -q 'PPTX repair: attempting bundled wheel' "$delivery/offline-repair-smoke.txt"
+grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
+grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
 python3 - "$delivery" "$bytes" "$pin" <<'PY'

@@ -135,3 +135,28 @@ test('Android excludes only incompatible CUDA accelerator before sealing and ret
   assert.match(build,/rootfs-size\.txt/);
   assert.match(build,/1800000000/);
 });
+
+test('PPTX uses the active apt Python site and a checksum-verified repair asset',()=>{
+  assert.match(build,/--target "\$python_site"/);
+  assert.match(build,/numpy\.__file__/);
+  assert.match(wf,/shutil\.copyfile\(src\/wheel,out\/wheel\)/);
+  assert.match(wf,/z\.read\('assets\/python_pptx-1\.0\.2-py3-none-any\.whl'\)/);
+  assert.match(runtime,/stageRepairWheel/);
+  assert.match(runtime,/MessageDigest\.getInstance\("SHA-256"\)/);
+  assert.match(smoke,/PPTX repair wheel integrity mismatch/);
+  assert.match(smoke,/os\.replace\(temp, dest\)/);
+  assert.match(smoke,/PYTHON FAIL \$module/);
+  assert.match(smoke,/PPTX ROUNDTRIP PASS/);
+});
+test('final archive passes without repair and disposable tree proves offline recovery',()=>{
+  const sealed=build.indexOf('zstd -t "$delivery/bootstrap-arm64.tar.zst"');
+  const final=build.indexOf('final-archive-smoke.txt');
+  const repair=build.indexOf('offline-repair-smoke.txt');
+  assert.ok(sealed>=0 && sealed<final && final<repair);
+  assert.match(build,/Repair fixture still has an alternate PPTX installation/);
+  assert.match(build,/sudo unshare --net -- chroot[^\n]+--runtime/);
+  assert.match(runtime,/workstation-repair-v2/);
+  assert.match(runtime,/runCatching \{ verifyWorkstationIfNeeded\(context\) \}\.onFailure/);
+  assert.match(runtime,/workstationWarning =/);
+  assert.match(smoke,/HERMES FAIL/);
+});

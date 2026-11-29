@@ -353,6 +353,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         refreshAgents()
         publishSessions()
         detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode dan Hermes built-in; setup provider jika diperlukan." else if (developerReady) "Ubuntu siap digunakan. OpenCode dan Hermes memasang tool yang belum ada secara automatik." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
+        CortexPreviewRuntime.workstationWarning?.let { warning ->
+            detail = "Ubuntu sedia · Full Workstation Degraded. " + warning
+        }
         if (CortexSlot.MAIN.name in interruptedSlots) detail += " Sesi terdahulu terhenti; command tidak diulang."
     }
 

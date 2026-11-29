@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation]
+    branches: [development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair]
     paths:
       - 'android-native/**'
       - 'tests/**'
@@ -41,7 +41,7 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -184,6 +184,9 @@ jobs:
           assert p.stat().st_size==manifest['payloadBytes'] and digest==manifest['payloadSha256']
           shutil.copyfile(p,out/p.name)
           shutil.copyfile(src/'workstation-manifest.json',out/'workstation-manifest.json')
+          wheel='python_pptx-1.0.2-py3-none-any.whl'
+          assert hashlib.sha256((src/wheel).read_bytes()).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
+          shutil.copyfile(src/wheel,out/wheel)
           PY
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
@@ -246,13 +249,14 @@ jobs:
               assert m['profile']=='full-workstation' and m['architecture']=='arm64'
               with z.open('assets/bootstrap-arm64.tar.zst') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
               assert digest==m['payloadSha256']
+              assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
               assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
           assert __import__('os').path.getsize(sys.argv[1]) < 2000000000, 'APK exceeds single-file delivery budget'
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
           cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
-          cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,dpkg-audit.txt} delivery/
+          cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
           echo "Single APK: $(stat -c %s "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
           test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
           cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
