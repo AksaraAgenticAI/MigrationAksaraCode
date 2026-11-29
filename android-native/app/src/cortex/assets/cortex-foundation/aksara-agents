@@ -129,11 +129,10 @@ install_hermes() (
   fi
   cortex_space_guard "$HOME" 1048576
   mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
-  if command -v hermes >/dev/null && ! cortex_probe hermes 20; then
-    cortex_invalidate_stages "$checkpoints" python-deps
-  elif [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
+  if [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
     cortex_invalidate_stages "$checkpoints" python-deps
   fi
+  # An interrupted products stage is not proof that the verified Python dependency stage failed.
   touch "$state/install-pending-hermes"
   trap 'rc=$?; if [ "$rc" -ne 0 ]; then phase "Install interrupted or failed; retry available"; fi' EXIT
   trap 'exit 130' INT
@@ -167,7 +166,21 @@ install_hermes() (
     trap 'kill "$heartbeat" 2>/dev/null || :; exit 130' INT
     trap 'kill "$heartbeat" 2>/dev/null || :; exit 143' TERM
     trap 'kill "$heartbeat" 2>/dev/null || :; exit 129' HUP
-    timeout --kill-after=15s "$limit" bash "$installer" "${args[@]}" --stage "$stage" || rc=$?
+    if [ "$stage" = products ]; then
+      # Keep the actual product failure (stdout and stderr), not only the final banner.
+      local product_log="$state/hermes-products.log"
+      : > "$product_log"
+      local -a product_status
+      if timeout --kill-after=15s "$limit" bash "$installer" "${args[@]}" --stage "$stage" 2>&1 | tee "$product_log"; then
+        product_status=("${PIPESTATUS[@]}")
+      else
+        product_status=("${PIPESTATUS[@]}")
+      fi
+      rc=${product_status[0]}
+      if [ "$rc" -eq 0 ] && [ "${product_status[1]}" -ne 0 ]; then rc=${product_status[1]}; fi
+    else
+      timeout --kill-after=15s "$limit" bash "$installer" "${args[@]}" --stage "$stage" || rc=$?
+    fi
     kill "$heartbeat" 2>/dev/null || :
     wait "$heartbeat" 2>/dev/null || :
     trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
@@ -175,7 +188,14 @@ install_hermes() (
       step "Hermes stage $stage failed (exit $rc). Previous verified stages retained."
       rm -f "$checkpoints/$stage.ok"
       if [ "$stage" = python-deps ]; then cortex_invalidate_stages "$checkpoints" python-deps; fi
-      if [ "$stage" = products ]; then cortex_invalidate_stages "$checkpoints" products; fi
+      if [ "$stage" = products ]; then
+        cortex_invalidate_stages "$checkpoints" products
+        step "Hermes product failure details (private log; inspect before sharing):"
+        grep -Ei "failed|error|exception|traceback|sqlite|permission denied|not supported|not found" "$state/hermes-products.log" | tail -n 60 || :
+        step "Launcher diagnostic (not an installation receipt):"
+        command -v hermes || :
+        if command -v hermes >/dev/null; then timeout --kill-after=3s 30 hermes --version || :; fi
+      fi
       return "$rc"
     fi
     cortex_receipt "$checkpoints/$stage.ok" "$hermes_commit"
