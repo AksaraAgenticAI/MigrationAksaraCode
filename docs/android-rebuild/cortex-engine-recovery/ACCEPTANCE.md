@@ -1,6 +1,6 @@
 # Actual acceptance matrix
 
-Execution environment: x86_64 cloud host; no Android device attached. No device workload or provider inference was executed.
+Execution environment: x86_64 cloud host; no Android device attached. The owner explicitly confirmed that no device connection is available yet. No device workload or provider inference was executed. QA #46 build verification does not change these acceptance statuses.
 
 | Test | Requirement | Status | Evidence / blocker |
 |---|---|---|---|

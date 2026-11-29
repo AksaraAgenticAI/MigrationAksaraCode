@@ -1,29 +1,50 @@
-# Build and regression evidence
+# Cortex build and regression evidence
 
-Code snapshot: `ece462984e549f58a44518396f8b4a01294edceb`, branch `fix/cortex-engine-recovery`, draft [PR #4](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/4) targeting `development`. No merge or production release was performed. Later evidence-only commits do not change the APK source snapshot.
+Final runtime code snapshot: `5abd86fba64414a571ca097fe2b20762f5287eb5`, branch `fix/cortex-engine-recovery`, draft [PR #4](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/4) targeting `development`. Later evidence commits only update this report directory. No merge, production release or backend deployment was performed.
 
-## Executed checks
+## Cortex APK QA #46 — build PASS
 
-| Check | Actual result / evidence |
+[Run 46245768662](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/46245768662) completed successfully using the Cortex workflow. [CI-RUN.json](CI-RUN.json) identifies the exact source, workflow, event and timestamps. [Artifact 15303304023](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/46245768662/artifacts/15303304023) contains the APK, Stockfish corresponding source, checksums, signing/manifest metadata, source commit and module test XML. Retention expires 2027-02-27T09:06:40Z.
+
+| Executed check | Actual result |
 |---|---|
-| Original Cortex QA #42 | FAIL at `:app:compileDebugKotlin`, commit `2965372`; retrieved actual job log. |
-| P0 baseline Cortex workflow | PASS, [run 46238935194](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/46238935194), source `5425a65dd23152c7461a66780c917e13f0e73265`. |
-| Host workflow source/process/installer tests | PASS: 82 tests, zero failures/skips. Exact workflow command below. Fixtures are explicitly not real agent installation. |
-| Pinned upstream Hermes contracts | PASS: 21 tests across source completion stamp, stream JSON and query-file tests, revision `8fc0374447313e276f6b9a2764bfc750190c966a`. |
-| Local JVM app/runtime/voice/chess tests | PASS: 395 enumerated, 394 passed, one existing skipped, zero failures/errors. App 347; runtime 3; voice 23; chess 22 including one skip. [HOST-RESULTS.json](HOST-RESULTS.json). |
-| New Cortex JVM regressions | PASS: package format/aliases (2), stream/argv/completion/failure classification (8), recovery metadata (2), private journal (1). |
-| Preservation/performance source contracts | PASS: local knowledge sync, performance/preservation checks, shared Web/Android Brain sync. No physical performance claim. |
-| Pinned payload static inspection | PASS: runner/PTY/hook are ELF64 AArch64 (`e_machine=183`); root archive contains Ubuntu 26.04.1 LTS os-release. [PAYLOAD-ELF.json](PAYLOAD-ELF.json), [BOOTSTRAP-OS.json](BOOTSTRAP-OS.json). This is not execution evidence. |
-| Android acceptance U/O/H/I | BLOCKED: all 46, no device/runtime/providers. [ACCEPTANCE.md](ACCEPTANCE.md), [acceptance.json](acceptance.json). |
+| Original QA #42 | FAIL: `:app:compileDebugKotlin` at `2965372`; actual failing log inspected. |
+| P0 baseline | PASS: [run 46238935194](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/46238935194), `5425a65`. All six PR #3 files audited. |
+| Continued host workflow checks | **87 passed**, zero failures/skips. Includes real host process/file fixtures and source contracts, not ARM64 runtime execution. |
+| App/shared-module JVM tests | **397 enumerated: 396 passed, 1 skipped, 0 failures/errors**. Downloaded XML independently counted: app 349, runtime 3, voice 23, chess 22 including one skip. |
+| New Cortex JVM coverage | Probe/aliases 2, stream/argv/completion/cancellation 9, checkpoint/context invalidation 3, journal 1. |
+| Pinned Hermes upstream host tests | **48 passed**, no failures; five suites listed below, exact revision `8fc0374447313e276f6b9a2764bfc750190c966a`. |
+| Pinned bridge contract | PASS using actual upstream `GatewayChatView`, emitter and `runtime_command` with a fake RPC; no gateway/provider launched. Reproducible script linked below. |
+| Bootstrap/recovery fixtures | PASS: real nonzero products exit retained; retry/launcher repair preserves earlier checkpoints and memory. |
+| Preservation/sync contracts | PASS: knowledge sync, performance/preservation contracts, Android/Web voice sync. No physical performance claim. |
+| APK provenance/content/signature | PASS: ZIP digest/CRC, delivery hashes, v2 signature, committed asset bytes, Python syntax, ARM64 payload and preserved initialization wording. [APK-VERIFICATION.json](APK-VERIFICATION.json). |
+| Optional existing external gateway readiness | **FAIL (continue-on-error)**: deployed unrelated backend reports `adaptive-mesh-v1-v5`, expected `context-routing-v5.7`. This is not a Cortex compilation failure; no out-of-scope backend change/deployment was performed. |
+| Android/provider acceptance | **46 BLOCKED; 0 PASS**. Owner confirmed no device connection is available. [ACCEPTANCE.md](ACCEPTANCE.md), [acceptance.json](acceptance.json). |
 
-Final CI/APK verification passed; exact evidence follows below.
+The skipped JVM case is `UciEngineTest.realStockfishSearchCancelAndRestart`; it is not Stockfish device execution evidence. Avatar test tasks report `NO-SOURCE`; no invented test count is assigned. Embedded Python host fixture suites (13 verification, 10 binary transactions, 6 workload guards, 7 process capture, 8 Hermes control) are included in the 87 workflow checks, not extra acceptance cases. [HOST-RESULTS.json](HOST-RESULTS.json) records the distinction.
 
-## Reproducing host checks
+## Delivered APK and upgrade compatibility
+
+- APK: `Aksara-AI-Beta-Cortex-Engine.apk`, **188,570,213 bytes**.
+- APK SHA-256: `1318761adccbfd49d44045e4111c39ec1dbf9e34f85fb47b47c22a24e208cef2`.
+- Artifact ZIP SHA-256: `715f0a5f707b59cc07d356106a1a40d5a5b42e2876904d4a0b6eca7c6304d14f`.
+- Actual application ID: `my.aksara.nativeapp.preview.p700.c5abd86fb`, versionCode **5**, min SDK **31**, target/compile SDK **35**, **arm64-v8a** only.
+- Signature: APK Signature Scheme v2 verified, one **Android Debug** signer.
+- Public certificate SHA-256: `75ff9b037e2921c6bbab420b49429da5dbb75a2173891ac4daaf997de43228e7`.
+- Stockfish corresponding-source archive SHA-256: `b0e851ae24b951d461ca69971e6b008d280e19053dc76d0c31399916f2f9f894`.
+
+Independent inspection verified the ELF64 AArch64 runner/PTY/hook (`e_machine=183`), exact committed foundation script bytes, required bootstrap/development overlay/license assets, no PRoot or accidental Python bytecode caches, initialization wording (including its original line break) in DEX, and bootstrap bytes matching the previously inspected attested Ubuntu payload. [BOOTSTRAP-OS.json](BOOTSTRAP-OS.json) records Ubuntu 26.04.1 LTS. These checks verify build contents, not actual Android execution.
+
+This is the existing workflow's **SHA-scoped QA fallback**, a **separate sandbox**, not an in-place stable Cortex upgrade. It cannot inherit another package's Ubuntu/packages/projects/provider configuration/memory. Keep existing installations intact. A stable same-package upgrade requires the original `my.aksara.nativeapp.cortex` identity, its existing signing certificate/secrets and increasing versionCode as documented in [cortex-signing.md](../cortex-signing.md). No new stable key, rootfs reinstall, credential migration or data deletion was performed. Device upgrade preservation remains BLOCKED.
+
+Local verified delivery: `/workspace/delivery/qa46/` includes the APK, hashes, public metadata/signature, source commit, XML, independent verification JSON and corresponding-source archive. The preceding QA #45 build (`ece4629`, run 46240235537) passed before continuation; it is superseded by QA #46 and is not evidence for the new runtime changes.
+
+## Reproducing checks
 
 From the repository root:
 
 ```sh
-node --test tests/aksara-android-journey-v2.test.cjs \
+PYTHONDONTWRITEBYTECODE=1 node --test tests/aksara-android-journey-v2.test.cjs \
   tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs \
   tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs \
   tests/cortex-workstation.test.cjs android-native/game-tests/*.test.cjs
@@ -33,59 +54,32 @@ python3 android-native/ci/performance-contracts.py
 node scripts/sync-android-voice-brain.cjs --check
 ```
 
-The pinned Hermes tests were run from a separate upstream checkout using pytest with its required host test dependencies. Initial missing-dependency setup failures were resolved; they were not treated as runtime defects or as passing tests. No provider credentials/inference were used:
+With the exact pinned Hermes source checkout and its host test dependencies:
 
 ```sh
 pytest -q tests/hermes_cli/test_source_completion_stamp.py \
-  tests/hermes_cli/test_stream_json.py tests/hermes_cli/test_chat_query_file.py
+  tests/hermes_cli/test_stream_json.py tests/hermes_cli/test_chat_query_file.py \
+  tests/hermes_cli/test_cli_queue_gateway_fifo.py tests/gateway/test_canonical_wire_contract.py
+python3 /path/to/MigrationAksaraCode/docs/android-rebuild/cortex-engine-recovery/pinned-hermes-bridge-contract.py /path/to/pinned-hermes
 ```
 
-Use JDK 17, Android SDK/platform 35, build-tools 35.0.0 and checksum-pinned Gradle 8.13. Prepare the attested runtime and preserve/build the existing Stockfish ARM64 library and corresponding-source archive as in `.github/workflows/aksara-cortex-preview.yml`. `prepare-cortex-preview.sh` requires a current gh CLI with attestation support. Follow the existing signing document for same-package upgrades; never replace or generate a stable signing key casually.
+The [bridge contract probe](pinned-hermes-bridge-contract.py) uses a fake RPC against the actual upstream view class. Host setup initially lacked pydantic, pytest-asyncio, prompt_toolkit and requests; those dependency failures were resolved before the final 48-test run. They are not Android runtime defects or passing tests. No provider credentials/inference were used.
+
+Use JDK 17, SDK/platform 35, build-tools 35.0.0 and checksum-pinned Gradle 8.13. Follow `.github/workflows/aksara-cortex-preview.yml` to prepare the attested runtime, preserve/build Stockfish and its corresponding-source archive and keep the existing signing policy:
 
 ```sh
 bash android-native/scripts/prepare-cortex-preview.sh
 cd android-native
 gradle --no-daemon -PenableCortexPreview=true -PaksaraNativeCore=true \
-  -PaksaraPreviewSuffix=.preview.p700.cece46298 \
+  -PaksaraPreviewSuffix=.preview.p700.c5abd86fb \
   assembleDebug :app:testDebugUnitTest :engine:runtime:testDebugUnitTest \
   :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
 ```
 
-For equivalent public provenance metadata, set `AKSARA_PREVIEW_HEAD_SHA` to the verified complete source SHA before building. CI adds mirror/compiler transport safeguards, original signing policy and APK inspection. A locally assembled debug APK is not a substitute for the stable signing identity. Manual feature-branch CI runs produce artifacts and do not create a QA release or merge.
-
-The cloud host initially lacked Android tools/a complete JDK and had proxy/CA differences from GitHub Actions. Tools were installed in a task-owned toolchain; TLS verification was retained. The local upstream release was checked against its SHA-256 and verified with the official attestation bundle returned by GitHub's API when the blob URL transport returned 403. The normal CI attestation step remains unchanged. An exploratory local build overlapped source additions and saw stale compiled symbols; the stable subsequent JVM run passed. The final CI build starts from a clean committed checkout.
+For equivalent provenance set `AKSARA_PREVIEW_HEAD_SHA` to the exact source SHA. Runtime preparation requires gh with attestation support. The cloud host needed a task-owned JDK/SDK and its existing trusted CA for proxy transport; TLS verification remained enabled. CI uses the normal pinned verification path and a clean committed checkout.
 
 ## Completion boundary
 
-P0 compilation recovery and the listed implemented workstation improvements are reviewable and regression tested. All 40 domains have a recorded audit disposition, but full workstation acceptance is **incomplete**. Device execution/inference/UI/lifecycle/upgrade tests cannot run on this host. Universal independent transactional rollback, full native-UI parity for upstream capabilities, the full distribution-license audit and sustained device performance validation remain open. The reports identify these gaps rather than treating planning or a compiled APK as completion.
+P0 and the implemented workstation changes are compiled, regression tested and packaged. [REPORT.md](REPORT.md) contains the architecture/dependency map, all 40 domain dispositions, root causes, implemented changes, restrictions, limitations and reproducible device workload procedures. [MODIFIED-FILES.txt](MODIFIED-FILES.txt) lists changed components. Native functionality changes remain within Cortex; unrelated shared modules were regression tested.
 
-## Final Cortex APK QA #45 — PASS
-
-[Run 46240235537](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/46240235537) built source `ece462984e549f58a44518396f8b4a01294edceb` successfully. [CI-RUN.json](CI-RUN.json) records the exact workflow/event/source/timestamps. Source/process/installer tests: **82 passed**. App/shared-module JVM tests: **394 passed, 1 skipped, 0 failed/errors**, independently recounted from the downloaded XML. The skipped test is the existing `UciEngineTest.realStockfishSearchCancelAndRestart`; this is not real Stockfish device execution evidence. Avatar tests are `NO-SOURCE`; no invented test count is assigned.
-
-[CI artifact 15301103047](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/46240235537/artifacts/15301103047) contains the APK, Stockfish corresponding source, checksums, public signing/manifest metadata, source commit and per-module unit-test XML. Artifact retention expires 2027-02-27. The artifact was retrieved through the GitHub connector, then its complete ZIP SHA-256, file CRCs and all delivery checksums were checked independently. [APK-VERIFICATION.json](APK-VERIFICATION.json) records those results. No release was created by this feature-branch workflow.
-
-- APK filename: `Aksara-AI-Beta-Cortex-Engine.apk`.
-- APK size: **188,529,968 bytes**.
-- APK SHA-256: `dc90d3e3a5895f178031510955fba573144ff6d13e6c472447efcf8d22a9ae5a`.
-- Artifact ZIP SHA-256: `0911a7d0226a8313e0425a53874d0e6ef2ff3c01d4de534b5ed5cf940c3edd05`.
-- Actual package: `my.aksara.nativeapp.preview.p700.cece46298`, versionCode **5**.
-- Minimum SDK **31**, target/compile SDK **35**, native ABI **arm64-v8a** only.
-- Signature: APK Signature Scheme v2 verification **PASS**; one Android Debug signer.
-- Public signing certificate SHA-256: `104db970c9ce75962118353230ec039c0213c8c8156eb114e5c94cc55c08fed9`.
-
-The final APK also passed independent inspection for ELF64 AArch64 runner/PTY/hook, exact committed foundation-script bytes, acceptance/diagnostic syntax, required bootstrap/development overlay/license assets, absence of PRoot and accidental Python bytecode caches, preserved initialization wording in DEX, and bootstrap bytes matching the statically inspected upstream payload. These are build/content checks, not Android execution tests.
-
-### Actual upgrade compatibility
-
-This artifact is the existing workflow's **SHA-scoped QA fallback**, not a stable same-package upgrade. Its separate package ID and Android Debug certificate create a separate sandbox. It does not migrate installed Ubuntu/packages/projects/providers/memory from another installed package. Keep an existing installation intact. In-place stable upgrades require the original `my.aksara.nativeapp.cortex` identity, existing signing secrets/certificate and increasing versionCode as documented in `../cortex-signing.md`; that configuration was not supplied by this build. No new stable key, rootfs reinstall, credential migration or data deletion was performed. Device upgrade preservation remains **BLOCKED**.
-
-Local delivery workspace: `/workspace/delivery/final/` includes the APK, `SHA256SUMS`, `APK-SIGNATURE.txt`, `APK-METADATA.txt`, `SOURCE-COMMIT.txt`, unit-test results and `stockfish-19-corresponding-source.tar.gz`. The corresponding-source archive SHA-256 is `b0e851ae24b951d461ca69971e6b008d280e19053dc76d0c31399916f2f9f894`.
-
-Modified paths are listed in [MODIFIED-FILES.txt](MODIFIED-FILES.txt). The executable code is limited to Cortex; shared runtime/voice/chess sources and unrelated product modules were not changed. The successful APK build does not close the 46 blocked acceptance cases or the remaining engineering gaps described in REPORT.md.
-
-## Continuation candidate — local regression evidence
-
-The continued work described in REPORT.md adds structured CLI verification/context receipts, verified OpenCode binary transactions, real-workload evidence guards, complete process capture, detached-descendant supervision and admission-specific Hermes cancellation. The owner explicitly confirmed that no device connection is available yet; all 46 device acceptance cases remain BLOCKED.
-
-Local checks on this candidate: **87 host checks passed**, including embedded Python host fixture suites (13 verification, 10 binary transaction, 6 workload evidence, 7 process capture, 8 Hermes control tests; these are not extra device cases). Kotlin compilation and **349 app JVM tests passed**, including the new execution-context invalidation and cancellation evidence checks. Bootstrap installer fixtures, knowledge-index sync, performance/preservation contracts and Android/Web voice sync passed. Final CI, APK digest and signing evidence for this continuation are recorded separately once the new committed snapshot has built; QA #45 above remains evidence only for its older source snapshot.
+**The full 40-domain mission is not functionally complete.** All 46 real Android/provider cases remain BLOCKED, including actual installation/runtime products, inference, TUI/IME, cancellation, concurrent gateway work, background/upgrade behavior and sustained workloads. The exact owner's Hermes Runtime Products exit-1 cause and OpenCode no-response cause cannot be claimed resolved without runtime evidence. Universal rollback, full upstream native-UI parity, optional Hermes browser/computer-use compatibility and a full distribution-license audit remain open. Accepted detached gateway work with unknown outcome may outlive a supervised project lock; check its session before another writer starts. No compilation, fixture or banner is treated as full workstation acceptance.
