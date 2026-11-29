@@ -155,11 +155,21 @@ if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; t
   sudo mv -- "$work/original-policy-rc.d" "$policy"
 fi
 sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+# Detach all temporary mounts BEFORE walking the rootfs; /proc contains host kernel
+# magic links that cannot (and must never) be rewritten. Pop each successful mount
+# so the EXIT trap retries only the mounts that still exist on a failure.
+while ((${#mounted[@]})); do
+  i=$((${#mounted[@]}-1))
+  sudo umount "${mounted[i]}"
+  unset 'mounted[i]'
+done
 # Normalize absolute Linux symlinks exactly within the staged rootfs; never resolve them on the host.
 sudo python3 - "$root" <<'PY'
 import os,sys
 root=os.path.abspath(sys.argv[1])
 for directory, dirs, files in os.walk(root,followlinks=False):
+    if directory == root:
+        dirs[:] = [name for name in dirs if name not in {"proc", "dev", "sys", "run"}]
     for name in dirs+files:
         p=os.path.join(directory,name)
         if not os.path.islink(p): continue
@@ -170,8 +180,6 @@ for directory, dirs, files in os.walk(root,followlinks=False):
             os.symlink(os.path.relpath(target,directory),p)
 PY
 sudo mkdir -p "$root/var/lib/apt/lists/partial"
-for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}"; done
-mounted=()
 # Native extractor handles a tar.zst; no separate user download. Keep under GitHub single asset cap.
 sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T0 -10 -o "$delivery/bootstrap-arm64.tar.zst"
 zstd -t "$delivery/bootstrap-arm64.tar.zst"
