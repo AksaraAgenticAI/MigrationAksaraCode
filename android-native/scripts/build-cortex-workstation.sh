@@ -31,7 +31,11 @@ done
 sudo rm -f "$root/etc/resolv.conf"
 sudo cp -L /etc/resolv.conf "$root/etc/resolv.conf"
 sudo mkdir -p "$root/usr/sbin"
-test ! -e "$root/usr/sbin/policy-rc.d" || { echo 'Unexpected existing policy-rc.d'; exit 1; }
+# Cortex already ships its own service-start policy. Preserve it exactly.
+policy="$root/usr/sbin/policy-rc.d"
+if [ -e "$policy" ] || [ -L "$policy" ]; then
+  sudo mv -- "$policy" "$work/original-policy-rc.d"
+fi
 printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
 sudo chmod 755 "$root/usr/sbin/policy-rc.d"
 inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "$@"; }
@@ -96,7 +100,10 @@ printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/nu
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
 # Retain package copyright notices; no user profiles, package caches or CI credentials.
 inside apt-get clean
-sudo rm -f "$root/usr/sbin/policy-rc.d" "$root/etc/resolv.conf"
+sudo rm -f "$policy" "$root/etc/resolv.conf"
+if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; then
+  sudo mv -- "$work/original-policy-rc.d" "$policy"
+fi
 sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
 # Normalize absolute Linux symlinks exactly within the staged rootfs; never resolve them on the host.
 sudo python3 - "$root" <<'PY'

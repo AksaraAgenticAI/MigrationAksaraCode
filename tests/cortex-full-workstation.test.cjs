@@ -27,3 +27,9 @@ test('fresh initialization checks actual local execution before a durable receip
   assert.match(smoke,/gcc "\$scratch\/probe\.c"/);
   assert.match(smoke,/WORKSTATION_LOCAL_OK/);
 });
+
+ test('existing Cortex service policy is preserved across CI package installation',()=>{
+  assert.match(build,/sudo mv -- "\$policy" "\$work\/original-policy-rc.d"/);
+  assert.match(build,/sudo mv -- "\$work\/original-policy-rc.d" "\$policy"/);
+  assert.doesNotMatch(build,/Unexpected existing policy-rc.d/);
+});
