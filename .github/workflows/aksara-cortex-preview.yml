@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [development]
+    branches: [development, fix/cortex-native-agent-terminal]
     paths:
       - 'android-native/**'
       - '.github/workflows/aksara-cortex-preview.yml'
@@ -11,11 +11,11 @@ permissions:
   contents: read
   attestations: read
 concurrency:
-  group: cortex-foundation-qa
+  group: ${{ github.ref_name == 'fix/cortex-native-agent-terminal' && 'cortex-native-agent-terminal-qa' || 'cortex-foundation-qa' }}
   cancel-in-progress: true
 jobs:
   cortex:
-    if: github.ref == 'refs/heads/development' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
