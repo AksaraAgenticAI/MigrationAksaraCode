@@ -504,6 +504,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Doctor" -> {
                     Text(vm.detail,color=pale,fontSize=12.sp)
                     CortexModalAction("Run execution diagnostics","activity") { command(CortexPreviewRuntime.doctorCommand) }
+                    CortexModalAction("Dependency inventory","terminal") { command("aksara-doctor --dependencies") }
+                    CortexModalAction("Network diagnostics","terminal") { command("aksara-doctor --network") }
+                    CortexModalAction("Recover stale readiness","terminal") { command("aksara-doctor --recover") }
+                    CortexModalAction("Repair APT (consent required)","terminal") { command("aksara-doctor --repair-apt") }
                     CortexModalAction("Recheck runtime","terminal") { dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime() }
                 }
                 "Storage" -> {

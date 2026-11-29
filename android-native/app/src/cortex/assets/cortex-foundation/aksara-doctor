@@ -16,6 +16,10 @@ case "${1:-}" in
       timeout --kill-after=15s 600 sudo apt-get -o DPkg::Lock::Timeout=30 --no-remove -f install -y &&
       timeout 30 apt-get check'
     ;;
+  --recover)
+    cortex_recover_receipts "$HOME/.local/state/aksara-agents"
+    exit $?
+    ;;
   --dependencies)
     cortex_dependency_report
     exit $?
@@ -31,7 +35,7 @@ case "${1:-}" in
     case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--dependencies|--repair-apt]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--dependencies|--recover|--repair-apt]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
@@ -99,5 +103,5 @@ if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download;
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi
 printf 'Doctor completed. FAIL means installed does not imply runtime compatibility.\n'
-printf 'Network check: aksara-doctor --network\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
+printf 'Network: aksara-doctor --network\nDependency graph: aksara-doctor --dependencies\nSafe metadata recovery: aksara-doctor --recover\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
 exit "$failed"

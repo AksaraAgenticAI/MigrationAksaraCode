@@ -35,7 +35,8 @@ cortex_agent_state() {
   elif ! command -v "$id" >/dev/null 2>&1; then printf '%s\n' 'Not Installed'
   elif ! cortex_probe "$id"; then printf '%s\n' Degraded
   elif [[ -f "$state_dir/setup-pending-$id" ]] || { [[ "$id" == hermes ]] && [[ ! -f "$HOME/.hermes/config.yaml" ]]; }; then printf '%s\n' 'Setup Required'
-  elif [[ -f "$state_dir/ready-$id" ]]; then printf '%s\n' 'Installed (last inference passed)'
+  elif [[ -f "$state_dir/ready-$id" ]] &&
+      { [[ "$id" != hermes ]] || [[ ! "$HOME/.hermes/config.yaml" -nt "$state_dir/ready-$id" ]]; }; then printf '%s\n' 'Installed (last inference passed)'
   else printf '%s\n' Installed
   fi
 }
@@ -91,4 +92,23 @@ C toolchain|gcc|gcc
 C toolchain|readelf|binutils
 DEPENDENCIES
   return "$rc"
+}
+
+# Safe recovery is deliberately metadata-only; never repair packages or replay prompts.
+cortex_recover_receipts() {
+  local state_dir="$1" agent
+  mkdir -p "$state_dir" || return 1
+  for agent in opencode hermes; do
+    if ! flock -n -E 75 "$state_dir/session-$agent.lock" bash -c '
+      source /usr/local/bin/aksara-resilience
+      if ! cortex_probe "$1" || [ -f "$2/install-pending-$1" ]; then
+        rm -f -- "$2/ready-$1" "$2/installed-$1"
+        printf "[RECOVERY] %s: stale readiness cleared; interactive repair if needed\n" "$1"
+      else
+        printf "[RECOVERY] %s: executable verified; unchanged\n" "$1"
+      fi
+    ' cortex "$agent" "$state_dir"; then
+      printf '[SKIP] %s: session busy or recovery unavailable\n' "$agent"
+    fi
+  done
 }

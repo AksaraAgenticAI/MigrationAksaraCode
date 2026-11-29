@@ -123,3 +123,22 @@ test('supervisor forwards termination to its own group',async t=>{
   const done=await result;
   assert.equal(done.code,143);
 });
+
+test('profile restore rejects archive symlinks and leaves existing files unchanged', t=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-link-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  const home=path.join(tmp,'home'), profile=path.join(home,'.hermes'), store=path.join(home,'.local/state/aksara-agents/backups');
+  fs.mkdirSync(profile,{recursive:true}); fs.mkdirSync(store,{recursive:true});
+  fs.writeFileSync(path.join(profile,'config.yaml'),'keep');
+  const bad=path.join(store,'link.tar.gz');
+  assert.equal(spawnSync('python3',['-c','import sys,tarfile; t=tarfile.open(sys.argv[1],"w:gz"); i=tarfile.TarInfo("config.yaml"); i.type=tarfile.SYMTYPE; i.linkname="/etc/passwd"; t.addfile(i); t.close()',bad]).status,0);
+  fs.chmodSync(bad,0o600);
+  const r=spawnSync('python3',[path.join(assets,'aksara-profile.py'),'restore','link.tar.gz'],{env:{...process.env,HOME:home,HERMES_HOME:profile}});
+  assert.notEqual(r.status,0);
+  assert.equal(fs.readFileSync(path.join(profile,'config.yaml'),'utf8'),'keep');
+});
+test('direct installs and repairs take the agent session lock',()=>{
+  const s=fs.readFileSync(path.join(assets,'aksara-agents'),'utf8');
+  assert.match(s,/session-\$agent\.lock" bash \/usr\/local\/bin\/aksara-agents install-session-locked/);
+  assert.match(s,/session-\$agent\.lock" bash \/usr\/local\/bin\/aksara-agents repair-locked/);
+});

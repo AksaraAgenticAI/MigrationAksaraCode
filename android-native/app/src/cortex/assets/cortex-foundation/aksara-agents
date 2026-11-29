@@ -238,7 +238,7 @@ AKSARA_PROBE
 install_agent(){
   valid "$1"
   step "Installing/verifying $1"
-  if ! bash /usr/local/bin/aksara-agents install "$1"; then
+  if ! flock -w 30 -E 75 -o "$state/install.lock" bash /usr/local/bin/aksara-agents install-locked "$1"; then
     step "Installation failed. Retry with aksara-agents run $1; cache and existing profile retained."
     return 1
   fi
@@ -271,7 +271,7 @@ run_agent(){
   valid "$agent"
   if ! cortex_probe "$agent" || [ -f "$state/install-pending-$agent" ]; then
     consent "Install or repair $agent now? Existing profile is retained." || return 0
-    if [ "$agent" = hermes ]; then touch "$state/setup-pending-hermes"; fi
+    if [ "$agent" = hermes ] && [ ! -f "$HERMES_HOME/config.yaml" ]; then touch "$state/setup-pending-hermes"; fi
     install_agent "$agent" || return 1
     fresh=1
   else
@@ -279,7 +279,7 @@ run_agent(){
   fi
   cd "$HOME/agents/$agent"
   if [ "$agent" = hermes ]; then
-    if [ "$fresh" = 1 ] || [ -f "$state/setup-pending-hermes" ] || [ ! -f "$HERMES_HOME/config.yaml" ]; then
+    if [ -f "$state/setup-pending-hermes" ] || [ ! -f "$HERMES_HOME/config.yaml" ]; then
       configure_hermes || return 1
       rm -f "$state/setup-pending-hermes"
       if consent "Run one inference test now?"; then test_hermes || :; fi
@@ -311,7 +311,11 @@ case "${1:-status}" in
   health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;
   install)
     agent="${2:?agent required}"; valid "$agent"
-    exec flock -w 30 -E 75 -o "$state/install.lock" bash /usr/local/bin/aksara-agents install-locked "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents install-session-locked "$agent"
+    ;;
+  install-session-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    install_agent "$agent"
     ;;
   install-locked)
     agent="${2:?agent required}"; valid "$agent"
@@ -335,8 +339,70 @@ case "${1:-status}" in
     rm -f "$state/setup-pending-hermes"
     if consent "Run one inference test now?"; then test_hermes; fi
     ;;
-  test) [ "${2:-}" = hermes ] || exit 2; exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents test-locked hermes ;;
-  test-locked) [ "${2:-}" = hermes ] || exit 2; test_hermes ;;
+  test) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents test-locked "$agent" ;;
+  test-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    cortex_probe "$agent" || exit 69
+    if [ "$agent" = hermes ]; then
+      test_hermes
+    else
+      rm -f "$state/ready-opencode"
+      if result=$(timeout --kill-after=10s 120 opencode run "Reply only with AKSARA_OK. Do not use tools." </dev/null) &&
+          printf '%s\n' "$result" | tr -d '\r' | grep -Eq '^[[:space:]]*AKSARA_OK[[:space:]]*
+  doctor) timeout 120 hermes doctor ;;
+  repair)
+    agent="${2:?agent required}"; valid "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents repair-locked "$agent"
+    ;;
+  repair-locked)
+    agent="${2:?agent required}"; valid "$agent"
+    if [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
+      step "Launcher executable; no reinstall needed."
+      if [ "$agent" = hermes ]; then timeout 120 hermes doctor; fi
+    else
+      consent "Repair $agent without deleting your profile?" && install_agent "$agent"
+    fi
+    ;;
+  update)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents update-locked hermes ;;
+  update-locked)
+    [ "${2:-}" = hermes ] || exit 2
+    consent "Update Hermes using its official updater?" || exit 0
+    rm -f "$state/ready-hermes"
+    hermes update
+    ;;
+  backup)
+    [ "${2:-}" = hermes ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents backup-locked hermes ;;
+  backup-locked)
+    [ "${2:-}" = hermes ] || exit 2
+    step "Close Hermes sessions before backup. Archive contains private API keys and memory."
+    consent "Create private profile backup?" || exit 0
+    python3 /usr/local/bin/aksara-profile.py backup
+    ;;
+  restore)
+    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents restore-locked hermes "$3"
+    ;;
+  restore-locked)
+    [ "${2:-}" = hermes ] && [ "$#" = 3 ] || exit 2
+    consent "Restore private Hermes profile? Existing replaced entries are retained for rollback." || exit 0
+    python3 /usr/local/bin/aksara-profile.py restore "$3"
+    rm -f "$state/ready-hermes"
+    ;;
+  stop) tmux -L aksara-agents kill-session -t '=agents' 2>/dev/null || : ;;
+  *) printf '%s\n' 'aksara-agents {run AGENT|status|setup hermes|test AGENT|doctor|repair AGENT|update hermes|backup hermes|restore hermes FILE|stop}'; exit 2 ;;
+esac
+; then
+        touch "$state/ready-opencode"
+        step "OPENCODE · last explicit inference passed"
+      else
+        step "Inference not verified. Check provider configuration and quota."
+        exit 1
+      fi
+    fi
+    ;;
   doctor) timeout 120 hermes doctor ;;
   repair)
     agent="${2:?agent required}"; valid "$agent"
