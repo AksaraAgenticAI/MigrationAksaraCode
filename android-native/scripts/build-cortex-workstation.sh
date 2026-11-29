@@ -86,8 +86,16 @@ git -C "$work/hermes-src" checkout --detach FETCH_HEAD
 test "$(git -C "$work/hermes-src" rev-parse HEAD)" = "$pin"
 (
  cd "$work/hermes-src"
+ # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,
+ # HERMES_RUNTIME_DIR, XDG state and UV cache before PM resolves dependent tools.
+ # Invoking native.main directly leaves npm looking in the ambient tool store.
  export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
- python3 -B -m scripts.bundles.native --source "$PWD" --ref "$pin" --out "$work/hermes"
+ python3 -B - "$work/hermes" "$pin" <<'PY'
+import sys
+from argparse import Namespace
+from scripts.bundles.native import stage_native
+raise SystemExit(stage_native(Namespace(out=sys.argv[1],ref=sys.argv[2],frontends={})))
+PY
 )
 test -s "$work/hermes/manifest.json"
 # Smoke the actual upstream launch contract after relocation with network disabled.

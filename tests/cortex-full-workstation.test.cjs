@@ -50,3 +50,9 @@ test('attested development overlay is installed before the compiler apt transact
   assert.match(overlay,/tar\.extractall\(root,filter='data'\)/);
   assert.match(overlay,/status\.workstation-new/);
 });
+
+test('Hermes native staging uses the upstream isolated PM entry point',()=>{
+  assert.match(build,/from scripts\.bundles\.native import stage_native/);
+  assert.match(build,/stage_native\(Namespace\(out=sys\.argv\[1\]/);
+  assert.doesNotMatch(build,/python3 -B -m scripts\.bundles\.native/);
+});
