@@ -211,17 +211,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             var model by remember(slot){mutableStateOf(s.model)}
             var key by remember(slot){mutableStateOf("")}
             var error by remember{mutableStateOf(false)}
-            Text("Native Provider · Session Only",color=agentGold,fontSize=13.sp)
+            Text(if(slot==CortexSlot.HERMES)"Native Provider · Hermes Profile" else "Native Provider · Session Only",color=agentGold,fontSize=13.sp)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 choices.forEach{id->TextButton(onClick={selected=id;model=""},modifier=Modifier.weight(1f)){Text(if(selected==id)"✓ "+id else id,color=agentGold,fontSize=10.sp)}}
             }
             AgentField("Exact Model ID",model){model=it}
-            Text("API key (tidak disimpan)",color=agentMuted,fontSize=11.sp)
+            Text(if(slot==CortexSlot.HERMES)"API key (Hermes menyimpan dalam profil rasmi)" else "API key (tidak disimpan)",color=agentMuted,fontSize=11.sp)
             BasicTextField(value=key,onValueChange={key=it.take(2048)},singleLine=true,visualTransformation=PasswordVisualTransformation(),
                 textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
                 modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp))
-            Text("Key hanya untuk proses agent yang dipilih, bukan prompt atau arkib. Agent dan proses tool yang dibenarkan mungkin mewarisi environment tersebut. Verify inference sebelum tugas sebenar. Tiada pengesahan OAuth automatik.",color=agentMuted,fontSize=11.sp)
-            AgentButton("Apply Session Credential",key.isNotBlank()&&model.isNotBlank()){
+            Text(if(slot==CortexSlot.HERMES)"Key disimpan oleh Hermes dalam .env profil rasmi, bukan Aksara. Key sedia ada untuk provider ini akan diganti. Gateway yang masih hidup mungkin perlu dimulakan semula melalui kawalan rasmi. Verify inference dahulu." else "Key hanya untuk proses standalone OpenCode, bukan prompt atau arkib. Tool yang dibenarkan mungkin mewarisi environment. Verify inference dahulu.",color=agentMuted,fontSize=11.sp)
+            AgentButton(if(slot==CortexSlot.HERMES)"Save to Hermes Profile" else "Apply Session Credential",key.isNotBlank()&&model.isNotBlank()){
                 if(controller.setSessionCredential(slot,selected,model.trim(),key.trim())){key="";providerSetup=false}else error=true
             }
             if(error)Text("Semak format key dan model ID. OpenCode memerlukan prefix provider/model.",color=agentRed,fontSize=11.sp)
@@ -287,7 +287,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }else AgentButton("Clear Local History"){clearHistory=true}
             AgentButton("Refresh Health"){vm.refreshNative()}
         }
-        Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Credential native bersifat session-only; OAuth dan provider lain menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
+        Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Credential OpenCode native bersifat session-only. Hermes menggunakan stor profil rasmi; OAuth dan provider lain menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
     }
 }
 

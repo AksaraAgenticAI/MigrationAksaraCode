@@ -142,7 +142,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         rawSlots[slot]=false
     }
     internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
-    internal fun readyForNativeRun(slot:CortexSlot):Boolean = nativeAgents.historyReady(slot)&&(slotStatus(slot) in setOf("Installed","Verified")||slotStatus(slot)=="Setup Required"&&nativeAgents.hasSessionCredential(slot))
+    internal fun readyForNativeRun(slot:CortexSlot):Boolean = nativeAgents.historyReady(slot)&&(slotStatus(slot) in setOf("Installed","Verified")||slotStatus(slot)=="Setup Required"&&nativeAgents.hasNativeProvider(slot))
     internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
         if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
         if(operation=="run"&&!readyForNativeRun(slot))return false

@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.core.linux
 
-/** Session-only credential. Never passed in command arguments, preferences, prompts or history. */
+/** Credential transfer. Never passed in command arguments, preferences, prompts or history.
+ * OpenCode uses a standalone process; Hermes uses its own official profile secret store. */
 internal class CortexAgentCredential(val variable:String,private val secret:String) {
     init {
         require(variable in setOf("OPENROUTER_API_KEY","ANTHROPIC_API_KEY","NVIDIA_API_KEY"))
@@ -8,6 +9,9 @@ internal class CortexAgentCredential(val variable:String,private val secret:Stri
     }
     fun applyTo(env:MutableMap<String,String>){env[variable]=secret;env["AKSARA_NATIVE_PROVIDER_ENV"]="1"}
     fun redact(value:String):String=value.replace(secret,"<redacted>")
+    fun writeHermesPayload(stream:java.io.OutputStream){
+        stream.write(org.json.JSONObject().put("variable",variable).put("key",secret).toString().toByteArray(Charsets.UTF_8))
+    }
     override fun toString()="[Session credential]"
 }
 internal object CortexAgentProviders {

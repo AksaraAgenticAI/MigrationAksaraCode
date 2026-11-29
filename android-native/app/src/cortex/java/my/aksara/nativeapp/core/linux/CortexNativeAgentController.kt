@@ -31,6 +31,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
     private val history=CortexAgentHistory(app)
     private val credentials=mutableStateMapOf<CortexSlot,CortexAgentCredential>()
+    private val hermesProfileConfigured=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReady=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReadable=mutableStateMapOf<CortexSlot,Boolean>()
     init {
@@ -60,13 +61,28 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
     fun historyReady(slot:CortexSlot)=historyReady[slot]==true
     fun hasSessionCredential(slot:CortexSlot)=credentials.containsKey(slot)
+    fun hasNativeProvider(slot:CortexSlot)=hasSessionCredential(slot)||hermesProfileConfigured[slot]==true
     fun setSessionCredential(slot:CortexSlot,provider:String,model:String,key:String):Boolean {
+        if(slot==CortexSlot.MAIN||isBusy(slot)||state(slot).pending!=null)return false
         val current=state(slot)
         val variable=CortexAgentProviders.variable(slot,provider)?:return false
-        if(model.isBlank()||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
+        if(!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
         val credential=runCatching{CortexAgentCredential(variable,key)}.getOrNull()?:return false
         val sameRoute=if(slot==CortexSlot.OPENCODE)current.model==model else current.model==model&&current.provider==provider
-        if(!settings(slot,current.workspace,current.mode,model,if(slot==CortexSlot.HERMES)provider else "",if(sameRoute)current.session else ""))return false
+        if(slot==CortexSlot.HERMES){
+            val job=scope.launch(start=CoroutineStart.LAZY){
+                try{
+                    val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,current.workspace)}
+                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential)){
+                        hermesProfileConfigured[slot]=true
+                        update(slot){it.configured(current.workspace,current.mode,model,provider,if(sameRoute)current.session else "").copy(status="Idle",diagnostic="",exit=null)}
+                    }else update(slot){it.copy(diagnostic="Hermes provider configuration failed; no inference verified.")}
+                }catch(e:CancellationException){throw e}catch(_:Exception){update(slot){it.copy(diagnostic="Hermes provider configuration unavailable.")}}
+                finally{jobs.remove(slot);changed()}
+            }
+            jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start();return true
+        }
+        if(!settings(slot,current.workspace,current.mode,model,"",if(sameRoute)current.session else ""))return false
         credentials[slot]=credential
         update(slot){it.copy(status="Idle",diagnostic="",exit=null)}
         return true
@@ -101,7 +117,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
         val old=state(slot)
-        if(old.model!=model||old.provider!=provider)credentials.remove(slot)
+        if(old.model!=model||old.provider!=provider){credentials.remove(slot);hermesProfileConfigured.remove(slot)}
         update(slot){it.configured(workspace,mode,model,provider,session)}
         return true
     }

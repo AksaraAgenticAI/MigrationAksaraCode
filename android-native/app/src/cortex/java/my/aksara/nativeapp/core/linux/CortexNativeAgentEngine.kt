@@ -93,7 +93,7 @@ internal object CortexNativeAgentEngine {
         return if(j.optString("type")=="cortex_cancel"&&j.optString("job_id")==job)cancellationEvent(j) else null
     }
 
-    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal, bukan Bahasa Indonesia. Kekalkan kod, command, identifier dan nama fail. Jika pengguna meminta bahasa lain, ikut permintaan itu. Laksanakan objektif jika mod membenarkan; jangan berhenti pada rancangan jika kerja diminta.\n\nObjektif pengguna:\n"
+    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal, bukan Bahasa Indonesia. Gunakan aku/kau dalam perbualan santai, dan istilah Malaysia seperti fail, jalankan, guna dan kemas kini. Kekalkan kod, command, identifier dan nama fail. Jika pengguna meminta bahasa lain, ikut permintaan itu. Laksanakan objektif jika mod membenarkan; jangan berhenti pada rancangan jika kerja diminta.\n\nObjektif pengguna:\n"
     internal fun localizedObjective(prompt:String):String { require(prompt.isNotBlank()&&prompt.length<=16000);return LANGUAGE_GUIDANCE+prompt }
 
     fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
@@ -256,6 +256,18 @@ internal object CortexNativeAgentEngine {
                 out.delete();err.delete()
             }
         }
+    }
+
+    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential):Boolean=withContext(Dispatchers.IO){
+        var p:Process?=null
+        try{
+            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            p=running
+            running.outputStream.use{credential.writeHermesPayload(it)}
+            val started=SystemClock.elapsedRealtime()
+            while(running.isAlive){ensureActive();if(SystemClock.elapsedRealtime()-started>90000)return@withContext false;delay(150)}
+            running.exitValue()==0
+        }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroyForcibly()}}
     }
 
     suspend fun inspect(context:Context,id:String,folder:File,kind:String):List<String> = withContext(Dispatchers.IO) {

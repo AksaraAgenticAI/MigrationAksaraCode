@@ -403,6 +403,10 @@ case "${1:-status}" in
         exit 69
       fi
     fi
+    if [ "$agent" = hermes ] && [ "${1:-}" = configure-provider ]; then
+      [ "$#" -eq 1 ] || exit 2
+      exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py configure
+    fi
     if [ "$agent" = hermes ] && [[ " $* " = *" stream-json "* ]]; then
       exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py run "$@"
     fi

@@ -99,3 +99,13 @@ test('session provider configuration does not place keys in prompts, argv or che
  assert.match(controller,/credentials.remove\(slot\)/);
  assert.match(engine,/val line=scrub\(rawLine\)/);
 });
+
+
+test('Hermes provider uses pinned official profile writer and stdin instead of transient gateway environment',()=>{
+ const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
+ assert.match(bridge,/from hermes_cli.config_env_routing import save_env_setting/);
+ assert.match(bridge,/save_env_setting\(variable,key\)/);
+ assert.match(engine,/credential.writeHermesPayload\(it\)/);
+ assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
+ assert.match(shell,/configure-provider/);
+});

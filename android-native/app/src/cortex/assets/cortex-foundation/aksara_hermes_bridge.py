@@ -3,7 +3,7 @@
 
 Launches through upstream runtime_command/hermes_bootstrap, retains the official CLI,
 permissions and event emitter, and cancels only the recorded admission via prompt.cancel.
-No prompt replay, global gateway stop, synthetic response or provider secret is used.
+No prompt replay, global gateway stop or synthetic response. Explicit provider configuration uses the official profile writer.
 """
 import asyncio
 import contextlib
@@ -184,6 +184,21 @@ def main():
                 except Exception:result={'confirmed':False,'terminal':False,'outcome':'unknown','reason':'Cancellation could not be confirmed'}
                 print(json.dumps({'type':'cortex_cancel','job_id':job,**result}),flush=True)
                 return 0 if result['confirmed'] else 3 if result.get('terminal') else 75
+            if mode=='configure':
+                # Explicit owner action; accept the secret over stdin, never argv or logs.
+                try:
+                    raw=sys.stdin.read(8193)
+                    if len(raw)>8192:return 2
+                    payload=json.loads(raw)
+                    variable=payload.get("variable","")
+                    key=payload.get("key","")
+                    if variable not in ("NVIDIA_API_KEY","OPENROUTER_API_KEY","ANTHROPIC_API_KEY"):return 2
+                    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return 2
+                    from hermes_cli.config_env_routing import save_env_setting
+                    save_env_setting(variable,key)
+                    return 0
+                except Exception:
+                    return 70
             if mode!='run':return 2
             import hermes_cli.gateway_chat_view as view
             adapt_view(view,job)
@@ -193,6 +208,8 @@ def main():
             return result if type(result) is int else 0
         if arguments[:1]==['interrupt'] and len(arguments)==2:
             return bootstrap('interrupt',arguments[1],[])
+        if arguments==['configure']:
+            return bootstrap('configure',secrets.token_hex(16),[])
         if arguments[:1]==['run']:
             job=os.environ.pop('AKSARA_NATIVE_JOB_ID',None) or secrets.token_hex(16)
             return bootstrap('run',job,arguments[1:])
