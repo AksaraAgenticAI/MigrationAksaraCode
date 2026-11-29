@@ -496,6 +496,30 @@ case "${1:-status}" in
     cortex_probe "$agent" || exit 69
     verify_agent "$agent"
     ;;
+  project-python)
+    # Optional project-scoped dependency resolver; never mutate the Hermes PM environment.
+    shift
+    project_root=$(realpath "$HOME/aksara-agent-workspace")
+    work=$(pwd -P)
+    [[ "$work" == "$project_root/"* ]] || { step "Run from a project inside aksara-agent-workspace."; exit 2; }
+    [ "$#" -le 20 ] || exit 2
+    for package in "$@"; do
+      [[ "$package" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || { step "Use package names, not shell flags or URLs."; exit 2; }
+    done
+    command -v uv >/dev/null || { step "Pinned UV unavailable; use Cortex Doctor."; exit 69; }
+    envdir="$work/.aksara-venv"
+    [ ! -L "$envdir" ] || exit 2
+    export UV_PYTHON_DOWNLOADS=never
+    if [ ! -e "$envdir" ]; then
+      uv venv --python "$(command -v python3)" --system-site-packages "$envdir"
+    fi
+    [ -d "$envdir" ] && [ -x "$envdir/bin/python" ] || { step "Project Python environment incomplete."; exit 69; }
+    if [ "$#" -gt 0 ]; then
+      uv pip install --python "$envdir/bin/python" --only-binary :all: "$@"
+    fi
+    "$envdir/bin/python" --version
+    step "Project interpreter: $envdir/bin/python"
+    ;;
   execution-policy)
     [ "$2" = hermes ] || exit 2
     exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents execution-policy-locked hermes ;;
@@ -504,9 +528,20 @@ case "${1:-status}" in
     cortex_probe hermes 30 || exit 69
     step "Hermes official single-query approval policy"
     step "approve trusts flagged commands and arbitrary Python within this Hermes profile. Tools can access the app sandbox and configured credentials. Hardline denials and Android permissions remain."
-    printf 'Enter approve or deny (blank leaves unchanged): '
+    printf 'Enter approve, deny, or gateway (restart current profile; blank leaves unchanged): '
     IFS= read -r policy || exit 2
-    case "$policy" in approve|deny) ;; *) exit 2 ;; esac
+    case "$policy" in
+      gateway)
+        step "A gateway stop can interrupt other sessions on this profile. Close them before proceeding."
+        consent "Stop the current Hermes gateway and ensure a fresh runtime?" || exit 2
+        timeout --kill-after=5s 120 hermes gateway stop
+        timeout --kill-after=5s 120 hermes gateway ensure --timeout 60 >/dev/null
+        rm -f "$state/ready-hermes"
+        step "Gateway ready; verify provider inference again."
+        exit 0 ;;
+      approve|deny) ;;
+      *) exit 2 ;;
+    esac
     consent "Apply this policy to the current Hermes profile?" || exit 2
     hermes config set approvals.single_query_mode "$policy"
     step "Policy saved. Start a fresh task; use the official gateway controls if an existing gateway has stale configuration."

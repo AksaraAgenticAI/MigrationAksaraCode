@@ -46,7 +46,7 @@ private fun AgentMarkdown(value:String) {
         setTextColor(android.graphics.Color.rgb(232,229,223));textSize=13f
         typeface=android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF,android.graphics.Typeface.NORMAL)
         includeFontPadding=false;setPadding(0,0,0,0);setTextIsSelectable(true)
-    }},update={view->if(view.tag!=value){renderer.setMarkdown(view,value);view.tag=value}})
+    }},update={view->if(view.tag!=value){try{renderer.setMarkdown(view,value)}catch(_:Exception){view.text=value};view.tag=value}})
 }
 
 @Composable

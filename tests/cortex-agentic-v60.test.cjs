@@ -156,3 +156,11 @@ test('Hermes execution policy remains an explicit owner choice with official pro
 test('Main Session uses the canonical agent root path without globally changing shell identity',()=>{
  assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "-l", "-i"\), CortexPreviewRuntime.agentEnv\(app\)/);
 });
+
+test('project Python uses isolated workspace environment and gateway recovery is owner initiated',()=>{
+ assert.match(shell,/project-python\)/);
+ assert.match(shell,/uv pip install --python "\$envdir\/bin\/python"/);
+ assert.match(shell,/consent "Stop the current Hermes gateway and ensure a fresh runtime\?"/);
+ assert.match(shell,/hermes gateway ensure --timeout 60/);
+ assert.match(engine,/Markdown sah/);
+});

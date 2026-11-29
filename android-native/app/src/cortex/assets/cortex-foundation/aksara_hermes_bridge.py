@@ -200,7 +200,15 @@ def main():
                     if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return 2
                     # Official profile writers handle stale route fields and credential mirrors.
                     from hermes_cli.credential_lifecycle import save_provider_env_credential
-                    from hermes_cli.config import set_config_value, load_config
+                    from hermes_cli.config import (set_config_value, unset_config_value, load_config,
+                        get_config_path, require_readable_config_before_write)
+                    # Explicit built-in selection means the official endpoint, not an old custom URL.
+                    raw_config=require_readable_config_before_write(get_config_path())
+                    previous=raw_config.get("model",{})
+                    if isinstance(previous,dict):
+                        for field in ("base_url","api_mode","api_key","key_env","api_key_env"):
+                            if field in previous:
+                                unset_config_value("model."+field)
                     save_provider_env_credential(variable,key)
                     set_config_value("model.provider",provider)
                     set_config_value("model.default",model)
