@@ -70,7 +70,7 @@ internal object AutonomousWorkspace {
             val diagram=Regex("""\b(?:diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure)\b""").containsMatchIn(cleaned)
             if(advanced||(character&&!diagram))return AutonomousCore.Agent.MEDIA_AGENT
         }
-        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
+        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ods|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
         return null
     }
     fun matches(q:String):Boolean {

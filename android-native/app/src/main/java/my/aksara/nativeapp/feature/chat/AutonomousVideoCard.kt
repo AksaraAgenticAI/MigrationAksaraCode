@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.storage.ArtifactReadPreview
+import my.aksara.nativeapp.core.storage.ArtifactTextPreview
+import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +78,7 @@ import my.aksara.nativeapp.core.design.*
         }
     }
     if(preview){
+        var renderHtml by remember(id){mutableStateOf(false)}
         var page by remember(id){mutableIntStateOf(0)}
         var count by remember(id){mutableIntStateOf(0)}
         var text by remember(id){mutableStateOf<String?>(null)}
@@ -97,7 +100,10 @@ import my.aksara.nativeapp.core.design.*
             if(loading)Text("Loading…")
             if(failure)Text("Preview tidak tersedia. Gunakan Open With.")
             bitmap?.let{Image(it.asImageBitmap(),contentDescription=filename,modifier=Modifier.fillMaxWidth().heightIn(max=340.dp))}
-            text?.let{SelectionContainer{Text(it,fontFamily=FontFamily.Monospace,fontSize=11.sp,modifier=Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState()))}}
+            text?.let{raw->
+                if(artifact.kind==AutonomousCore.Kind.HTML)TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)"View Source" else "Static HTML Preview")}
+                if(renderHtml)ArtifactStaticHtml(raw) else ArtifactTextPreview(file.name,raw)
+            }
             if(count>1)Row{TextButton(onClick={page--},enabled=page>0&&!loading){Text("Previous")};Text((page+1).toString()+"/"+count);TextButton(onClick={page++},enabled=page<count-1&&!loading){Text("Next")}}
         }},confirmButton={TextButton(onClick={preview=false}){Text("Close")}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text("Open With")}})
     }
@@ -108,6 +114,7 @@ import my.aksara.nativeapp.core.design.*
             setVideoPath(file.absolutePath)
             setMediaController(MediaController(ctx).also{it.setAnchorView(this)})
             setOnPreparedListener{start()}
+            setOnErrorListener{_,_,_->status="Video playback unavailable.";true}
         }},modifier=Modifier.fillMaxWidth().aspectRatio(aspect),onRelease={it.stopPlayback()})
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             if(artifact.kind!=AutonomousCore.Kind.VIDEO)AksaraButton("Open",{

@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import my.aksara.nativeapp.core.storage.ArtifactReadPreview
+import my.aksara.nativeapp.core.storage.ArtifactTextPreview
+import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
+import my.aksara.nativeapp.core.storage.ArtifactAnimatedGif
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.Image
@@ -95,6 +98,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var error by remember(relative){mutableStateOf("")}
     var loading by remember(relative){mutableStateOf(true)}
     var play by remember(relative){mutableStateOf(false)}
+    var renderHtml by remember(relative){mutableStateOf(false)}
     var run by remember(relative){mutableStateOf(false)}
     var sharing by remember(relative){mutableStateOf(false)}
     val gold=Color(0xFFDFC18B)
@@ -103,7 +107,9 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
         try{
             val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
             file=f
-            if(CortexArtifacts.isText(name)){
+            if(name.endsWith(".zip",true)||name.endsWith(".docx",true)||name.endsWith(".xlsx",true)||name.endsWith(".pptx",true)||name.endsWith(".ods",true)){
+                text=withContext(Dispatchers.IO){ArtifactReadPreview.archive(f)}
+            }else if(CortexArtifacts.isText(name)){
                 text=withContext(Dispatchers.IO){ArtifactReadPreview.readText(f)}
             }else if(mime.startsWith("image/")&&mime!="image/gif"){
                 image=withContext(Dispatchers.IO){ArtifactReadPreview.image(f)}
@@ -129,7 +135,11 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         setOnErrorListener{_,_,_->error="Media playback unavailable";true}
                     }},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
-                else if(text!=null)SelectionContainer{Text(text.orEmpty(),fontFamily=FontFamily.Monospace,fontSize=11.sp,color=Color.White,modifier=Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()))}
+                else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
+                else if(text!=null){
+                    if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)"View Source" else "Static HTML Preview",color=gold)}
+                    if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
+                }
                 if(!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
                 if(!run&&!play&&CortexArtifacts.interpreter(name)!=null){
                     Text("Run menjalankan fail sebenar dalam Ubuntu dengan akses aplikasi sedia ada. Semak kod dahulu.",fontSize=10.sp,color=Color.LightGray)
