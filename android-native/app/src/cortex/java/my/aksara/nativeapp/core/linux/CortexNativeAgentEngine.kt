@@ -142,7 +142,7 @@ internal object CortexNativeAgentEngine {
                     val e=parse(id,line.trim())
                     if(e==null){
                         if(!install&&diagnostic.isEmpty())diagnostic=classifyFailure(line)
-                        if(install&&!line.startsWith("@AKSARA_STAGE")){if(logBatch.size==30)logBatch.removeFirst();logBatch.addLast(redactLog(line))}
+                        if(!line.startsWith("@AKSARA_STAGE")){if(logBatch.size==120)logBatch.removeFirst();logBatch.addLast(redactLog(line))}
                         continue
                     }
                     if(install&&e.type!="stage"||!install&&e.type=="stage")continue
@@ -162,7 +162,10 @@ internal object CortexNativeAgentEngine {
             }
         }
         try {
-            val running=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out).redirectError(err).start()
+            val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
+            // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
+            if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
+            val running=builder.start()
             p=running
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
@@ -194,11 +197,11 @@ internal object CortexNativeAgentEngine {
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
                 val stderr=String(tail,Charsets.UTF_8)
                 if(diagnostic.isEmpty())diagnostic=classifyFailure(stderr)
-                if(install)stderr.lines().takeLast(20).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
+                stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
             val rc=running.exitValue()
             val complete=if(install)rc==0 else successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
-            if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";else->"Engine Did Not Complete"}
+            if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";install->"Installer Failed (exit $rc) · View Logs";else->"Engine Did Not Complete"}
             CortexAgentResult(if(rc!=0)rc else if(!complete)70 else 0,count,complete,if(test)"" else sid,answer,if(complete)"" else diagnostic)
         } finally {
             withContext(NonCancellable) {

@@ -135,7 +135,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         rawSlots[slot]=true
         if(!rawActive(slot)) launchAgent(slot,operation)
     }
-    internal fun showNative(slot:CortexSlot){rawSlots[slot]=false}
+    internal fun showNative(slot:CortexSlot){
+        // Release the agent session lock before returning to native headless execution.
+        if(rawActive(slot)) stopRaw(slot)
+        rawSlots[slot]=false
+    }
     internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
     internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
         if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
@@ -297,7 +301,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if(selectedSlot!=CortexSlot.MAIN && session?.isRunning!=true) return
         if (session?.isRunning == true) {
             AksaraRuntimeService.start(getApplication<Application>())
-            session?.write(text + "\r")
+            val current=session ?: return
+            if(selectedSlot!=CortexSlot.MAIN && text.isNotEmpty()) {
+                // Keep the paste event and Enter distinct for interactive agent TUIs.
+                current.emulator?.paste(text) ?: current.write(text)
+                current.write("\r")
+            } else current.write(text + "\r")
         } else if (status=="Setup" && text.trim().equals("setuju", true)) {
             busy = true
             status = "Installing"
@@ -1030,7 +1039,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
             CortexStatusLine("Initialization Status","Awaiting Consent",gold)
             Text("Taip setuju untuk memulakan Initialization.",color=gold,fontSize=13.sp,fontWeight=FontWeight.Medium)
         }
-        Text("Developer packages dan agent dipasang berasingan. Linux berkongsi sandbox aplikasi Aksara; jalankan hanya arahan yang kau percayai.",color=muted,fontSize=11.sp)
+        Text("Developer package dan agent dipasang secara berasingan.\nLinux berkongsi sandbox aplikasi Aksara AI.",color=muted,fontSize=11.sp)
     }
 }
 
@@ -1061,10 +1070,10 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         if(runtime=="Ready") {
             try {
                 val result=CortexPanelProbe.packages(context)
-                versions=result.lines.mapNotNull { line ->
+                versions=CortexPanelProbe.packageAliases(result.lines.mapNotNull { line ->
                     val columns=line.split('\t')
                     if(columns.size==3 && columns[1].trim()=="ii") columns[0] to columns[2] else null
-                }.toMap()
+                }.toMap())
                 issue=result.exit !in setOf(0,1)
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }

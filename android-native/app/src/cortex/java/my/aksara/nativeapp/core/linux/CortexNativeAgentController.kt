@@ -66,7 +66,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             else->s.activity
                         }
                         s.copy(stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
-                            activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(120) else s.logs,
+                            activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
                             toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
