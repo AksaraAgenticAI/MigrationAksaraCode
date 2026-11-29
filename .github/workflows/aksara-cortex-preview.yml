@@ -28,6 +28,8 @@ jobs:
           ref: ${{ github.sha }}
       - name: Verify Android source contracts
         run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs android-native/game-tests/*.test.cjs
+      - name: Verify Cortex agent completion and inference contracts
+        run: python3 android-native/ci/test-cortex-agent-verification.py
       - name: Check deployed Native V6 readiness
         if: github.ref_name != 'fix/main-chat-intelligence-checkpoint' && github.ref_name != 'fix/aksara-ecosystem-v31-v70'
         id: gateway

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import types
 from unittest.mock import patch
 
 ASSETS=Path(__file__).resolve().parents[1]/'app/src/cortex/assets/cortex-foundation'
@@ -199,6 +200,38 @@ print(json.dumps({'type':'step_finish','part':{'reason':'stop'}}))
         with patch.object(verify_agent.tempfile,'TemporaryFile',side_effect=OSError('fixture no storage')):
             self.assertEqual(1,verify_agent.verify('opencode',[sys.executable,'-c','print(42)']))
         self.assertIs(before,signal.getsignal(signal.SIGTERM))
+
+    def test_native_hermes_completion_obeys_pinned_success_contract_and_lock(self):
+        diagnose_spec=importlib.util.spec_from_file_location('hermes_diagnose',ASSETS/'aksara-hermes-diagnose.py')
+        diagnose=importlib.util.module_from_spec(diagnose_spec);diagnose_spec.loader.exec_module(diagnose)
+        modules={name:types.ModuleType(name) for name in (
+            'pm','pm.environments','hermes_cli','hermes_cli.source_build','hermes_cli.source_completion')}
+        modules['pm.environments'].activate_dependencies=lambda root:None
+        build=modules['hermes_cli.source_build']
+        build.source_frontends=lambda root:('tui','web')
+        modules['hermes_cli'].source_build=build
+        completion=modules['hermes_cli.source_completion']
+        def run(healthy=True, busy=False):
+            build.source_frontends=lambda root:('tui','web')
+            def complete(root, **kwargs):
+                self.assertEqual((),build.source_frontends(root))
+                self.assertEqual(('tui','web'),build.source_frontends(root/'other'))
+                self.assertEqual('1',os.environ.get('HERMES_DISABLE_LAZY_INSTALLS'))
+                self.assertGreaterEqual(kwargs['lock_wait'],180)
+                if busy: raise RuntimeError('update lock is busy')
+                # Pinned upstream _print_verified_update_completion treats non-checkmark
+                # messages as non-success even when all maintenance has completed.
+                return kwargs['completion_message'].startswith('✓') and healthy
+            completion.complete_source_checkout=complete
+            with patch.dict(sys.modules,modules), patch.object(sys,'argv',['fixture',str(self.root)]):
+                previous_path=sys.path[:]
+                try: exec(compile(diagnose.COMPLETE_NATIVE,'native-completion','exec'),{})
+                finally: sys.path[:]=previous_path
+        with self.assertRaises(SystemExit) as passed: run()
+        self.assertEqual(0,passed.exception.code)
+        with self.assertRaises(SystemExit) as failed: run(healthy=False)
+        self.assertEqual(1,failed.exception.code)
+        with self.assertRaisesRegex(RuntimeError,'update lock is busy'): run(busy=True)
 
     def test_prompt_transport_is_literal_stdin(self):
         fixture=self.root/'fixture.py'

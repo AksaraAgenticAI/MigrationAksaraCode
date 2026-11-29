@@ -46,6 +46,8 @@ sys.path.insert(0,str(root))
 from pm.environments import activate_dependencies
 activate_dependencies(root)
 import os
+# Completion owns the updater lock. Its launcher children must not start a second lazy repair.
+os.environ['HERMES_DISABLE_LAZY_INSTALLS'] = '1'
 print('[INFO] Native Hermes ownership: effective uid='+str(os.geteuid())+' checkout uid='+str(root.lstat().st_uid),flush=True)
 if root.lstat().st_uid!=os.geteuid():
     print('[FAIL] Hermes checkout ownership mismatch; repair runtime identity before retrying',flush=True)
@@ -60,7 +62,7 @@ def native_frontends(project_root):
     return () if Path(project_root).resolve()==root else original(project_root)
 source_build.source_frontends=native_frontends
 print('[AKSARA] Native core completion: optional TUI/Web UI omitted; no frontend PASS claimed',flush=True)
-ok=complete_source_checkout(root,desktop=False,assume_yes=True,completion_message='Native core completion',lock_wait=60)
+ok=complete_source_checkout(root,desktop=False,assume_yes=True,completion_message='✓ Native core completion',lock_wait=180)
 raise SystemExit(0 if ok else 1)
 '''
 
@@ -81,21 +83,24 @@ def main():
         python = project_python(root)
         print('[INFO] Selected Hermes interpreter: '+str(python), flush=True)
         mode = 'sqlite' if sqlite_only else 'native' if native else 'full'
-        result = subprocess.run([str(python), '-I', '-B', '-u', '-c', PROBE, str(root), mode], timeout=120, cwd=root, env=activation_environment(root))
+        # A diagnostic must be read-only with respect to lazy source repair.
+        env = dict(activation_environment(root))
+        env['HERMES_DISABLE_LAZY_INSTALLS'] = '1'
+        result = subprocess.run([str(python), '-I', '-B', '-u', '-c', PROBE, str(root), mode], timeout=120, cwd=root, env=env)
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode
         if sqlite_only:
             return 0
         if complete:
-            result = subprocess.run([str(python), '-I', '-B', '-u', '-c', COMPLETE_NATIVE, str(root)], cwd=root, env=activation_environment(root), timeout=1500)
+            result = subprocess.run([str(python), '-I', '-B', '-u', '-c', COMPLETE_NATIVE, str(root)], cwd=root, env=env, timeout=1500)
             if result.returncode:
                 return result.returncode if result.returncode > 0 else 128 - result.returncode
         launcher = root / '.hermes/bin/hermes'
-        result = subprocess.run([str(launcher), '--version'], timeout=90)
+        result = subprocess.run([str(launcher), '--version'], timeout=90, env=env)
         if result.returncode:
             return result.returncode if result.returncode > 0 else 128 - result.returncode
         if native:
-            result = subprocess.run([str(launcher), 'chat', '--help'], timeout=90, capture_output=True, text=True)
+            result = subprocess.run([str(launcher), 'chat', '--help'], timeout=90, capture_output=True, text=True, env=env)
             if result.returncode or not all(flag in result.stdout for flag in ('--oneshot', '--format', '--query-file')):
                 print('[FAIL] Native chat CLI contract unavailable',flush=True)
                 return 1

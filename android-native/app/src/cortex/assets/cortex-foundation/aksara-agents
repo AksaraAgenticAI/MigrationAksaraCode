@@ -118,6 +118,9 @@ phase(){
   step "$1"
 }
 install_hermes() (
+  # Only this managed install transaction owns completion; never trigger lazy repair from a child.
+  # Normal interactive Hermes launches and explicit updates retain their upstream behaviour.
+  export HERMES_DISABLE_LAZY_INSTALLS=1
   local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
@@ -159,7 +162,7 @@ install_hermes() (
     phase "Installing: $stage"
     if [ "$stage" = products ]; then step "Native Hermes core; optional desktop TUI/Web UI are not part of this profile."; fi
     local receipt="$hermes_commit"
-    if [ "$stage" = products ]; then receipt="$hermes_commit:native-core-v1"; fi
+    if [ "$stage" = products ]; then receipt="$hermes_commit:native-core-v2"; fi
     if [ "$(cat "$checkpoints/$stage.ok" 2>/dev/null || :)" = "$receipt" ]; then
       step "Checkpoint restored: $stage"
       return 0
