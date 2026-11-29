@@ -26,6 +26,7 @@ while [ "$#" -gt 0 ]; do
 done
 printf '%s\n' "$stage" >> "$TEST_TRACE"
 if [ "$stage" = config ]; then touch "$HERMES_HOME/config.yaml"; fi
+if [ "$stage" = python-deps ]; then rm -f "$TEST_STALE_DEPS"; fi
 if [ "$stage" = products ]; then
   if [ ! -f "$TEST_FAILED" ]; then
     touch "$TEST_FAILED"
@@ -55,6 +56,8 @@ echo 'curl fixture version'
         p.chmod(0o755)
     diagnostic = tmp / 'diagnose.py'
     diagnostic.write_text('''import os,sys,pathlib
+if '--dependency-health' in sys.argv and pathlib.Path(os.environ['TEST_STALE_DEPS']).exists():
+    raise SystemExit(42)
 if '--complete-native' in sys.argv:
     with open(os.environ['TEST_TRACE'],'a') as f: f.write('products\\n')
     failed=pathlib.Path(os.environ['TEST_FAILED'])
@@ -82,7 +85,8 @@ print("fixture runtime verification")
     source = source[:a] + 'prepare_pinned_uv() { :; }\n\n' + source[b:]
     script.write_text(source)
     env = dict(os.environ, HOME=str(home), PATH=str(tools) + ':' + os.environ['PATH'],
-               TEST_TRACE=str(trace), TEST_FAILED=str(tmp / 'failed'), TEST_INSTALLER=str(installer))
+               TEST_TRACE=str(trace), TEST_FAILED=str(tmp / 'failed'), TEST_INSTALLER=str(installer),
+               TEST_STALE_DEPS=str(tmp / 'stale-deps'))
     def install():
         return run(['bash', str(script), 'install', 'hermes'], env=env)
     state = home / '.local/state/aksara-agents'
@@ -111,6 +115,23 @@ print("fixture runtime verification")
     assert r.returncode == 0, r.stdout + r.stderr
     assert trace.read_text().splitlines().count('python-deps') == 1
     assert trace.read_text().splitlines().count('products') == 3
+    # A previous product receipt version must not skip the new final completion stage.
+    complete_count=trace.read_text().splitlines().count('complete')
+    (checkpoints / 'products.ok').write_text(pin + ':native-core-v2')
+    r=install()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert trace.read_text().splitlines().count('products') == 4
+    assert trace.read_text().splitlines().count('complete') == complete_count+1
+    assert (checkpoints / 'python-deps.ok').stat().st_mtime_ns == deps_time
+    # A stale PM generation must trigger actual dependency repair, even with a working launcher.
+    (tmp / 'stale-deps').touch()
+    r=install()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert 'Cached Hermes dependencies failed live verification' in r.stdout
+    assert trace.read_text().splitlines().count('python-deps') == 2
+    assert trace.read_text().splitlines().count('products') == 5
+    deps_time=(checkpoints / 'python-deps.ok').stat().st_mtime_ns
+    assert memory.read_text() == 'user memory'
     diagnostic.write_text("import sys\nraise SystemExit(0 if '--dependency-health' in sys.argv else 37)\n")
     r = install()
     assert r.returncode == 37, r.stdout + r.stderr

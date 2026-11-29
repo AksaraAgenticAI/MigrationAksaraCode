@@ -128,7 +128,8 @@ install_hermes() (
       { [ ! -f "$checkpoints/source-owned" ] ||
         { [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" = "$hermes_commit:native-core-v3" ] &&
           [ "$(cat "$checkpoints/complete.ok" 2>/dev/null || :)" = "$hermes_commit" ] &&
-          [ -f "$state/installed-hermes" ]; }; } &&
+          [ -f "$state/installed-hermes" ] &&
+          python3 /usr/local/bin/aksara-hermes-diagnose.py --dependency-health; }; } &&
       cortex_probe hermes 30 && python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core; then
     native_event launcher completed
     step "Existing Hermes detected; preserving configuration, memory and skills."
@@ -137,7 +138,8 @@ install_hermes() (
   fi
   cortex_space_guard "$HOME" 1048576
   mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
-  if [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
+  if [ -f "$checkpoints/products.ok" ] &&
+      { [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" != "$hermes_commit:native-core-v3" ] || ! cortex_probe hermes 20; }; then
     cortex_invalidate_stages "$checkpoints" products
   fi
   # An interrupted products stage is not proof that the verified Python dependency stage failed.
@@ -500,9 +502,11 @@ case "${1:-status}" in
     ;;
   repair-locked)
     agent="${2:?agent required}"; valid "$agent"
-    if [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
+    if [ "$agent" = hermes ]; then
+      # A version banner cannot establish completion. Use the same managed repair as Android.
+      consent "Repair $agent without deleting your profile?" && install_agent "$agent"
+    elif [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
       step "Launcher executable; no reinstall needed."
-      if [ "$agent" = hermes ]; then timeout 120 hermes doctor; fi
     else
       consent "Repair $agent without deleting your profile?" && install_agent "$agent"
     fi
