@@ -103,9 +103,11 @@ test('session provider configuration does not place keys in prompts, argv or che
 
 test('Hermes provider uses pinned official profile writer and stdin instead of transient gateway environment',()=>{
  const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
- assert.match(bridge,/from hermes_cli.config_env_routing import save_env_setting/);
- assert.match(bridge,/save_env_setting\(variable,key\)/);
- assert.match(engine,/credential.writeHermesPayload\(it\)/);
+ assert.match(bridge,/from hermes_cli.credential_lifecycle import save_provider_env_credential/);
+ assert.match(bridge,/save_provider_env_credential\(variable,key\)/);
+ assert.match(bridge,/set_config_value\("model.provider",provider\)/);
+ assert.match(bridge,/set_config_value\("model.default",model\)/);
+ assert.match(engine,/credential.writeHermesPayload\(it,provider,model\)/);
  assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
  assert.match(shell,/configure-provider/);
 });
@@ -142,4 +144,15 @@ test('operation bar stays outside scroll and shared artifact reader is used by b
  const reader=fs.readFileSync(common+'core/storage/ArtifactReadPreview.kt','utf8');
  assert.match(art,/ArtifactReadPreview.readText/);assert.match(card,/ArtifactReadPreview.readText/);
  assert.match(reader,/PdfRenderer/);assert.match(reader,/NOFOLLOW_LINKS/);
+});
+
+test('Hermes execution policy remains an explicit owner choice with official profile configuration',()=>{
+ assert.match(shell,/execution-policy-locked/);
+ assert.match(shell,/consent "Apply this policy to the current Hermes profile\?"/);
+ assert.match(shell,/hermes config set approvals.single_query_mode "\$policy"/);
+ assert.match(panel,/Hermes Execution Policy/);
+ assert.match(controller,/CortexTaskEvidence.missing/);
+});
+test('Main Session uses the canonical agent root path without globally changing shell identity',()=>{
+ assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "-l", "-i"\), CortexPreviewRuntime.agentEnv\(app\)/);
 });
