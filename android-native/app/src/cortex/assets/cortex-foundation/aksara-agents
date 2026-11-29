@@ -374,6 +374,9 @@ case "${1:-status}" in
     rm -f "$state/setup-pending-hermes"
     if consent "Run one inference test now?"; then test_hermes; fi
     ;;
+  native-test)
+    agent="${2:?agent required}"; valid "$agent"
+    exec python3 /usr/local/bin/aksara-supervisor.py bash /usr/local/bin/aksara-agents test "$agent" ;;
   test) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents test-locked "$agent" ;;
   test-locked)
     agent="${2:?agent required}"; valid "$agent"

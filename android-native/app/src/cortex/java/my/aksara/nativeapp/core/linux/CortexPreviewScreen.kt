@@ -139,6 +139,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
     internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
         if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
+        if(operation=="run"&&slotStatus(slot) !in setOf("Installed","Verified"))return false
         return nativeAgents.request(slot,operation,prompt)
     }
     internal fun confirmNative(slot:CortexSlot) {
@@ -554,7 +555,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         CortexCommandBar(
             value=input,
-            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && nativeState.pending==null && vm.slotStatus(selectedSlot) in setOf("Installed","Verified","Setup Required") else vm.session?.isRunning==true)),
+            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && nativeState.pending==null && vm.slotStatus(selectedSlot) in setOf("Installed","Verified") else vm.session?.isRunning==true)),
             placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             onValueChange={setInput(it)},
             onPaste={setInput(vm.clipboard().filter { it == '\n' || it == '\t' || !Character.isISOControl(it) })},

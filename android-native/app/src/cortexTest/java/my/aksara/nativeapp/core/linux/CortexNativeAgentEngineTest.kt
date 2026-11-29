@@ -1,0 +1,43 @@
+package my.aksara.nativeapp.core.linux
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class CortexNativeAgentEngineTest {
+    @Test fun installEventsAreAllowlisted() {
+        assertEquals("download",CortexNativeAgentEngine.parse("opencode","@AKSARA_STAGE\tdownload\tcompleted")?.label)
+        assertNull(CortexNativeAgentEngine.parse("opencode","@AKSARA_STAGE\tfake\tcompleted"))
+        assertNull(CortexNativeAgentEngine.parse("hermes","@AKSARA_STAGE\tlauncher\tinvented"))
+    }
+    @Test fun hermesUsesActualResultAndSession() {
+        val start=CortexNativeAgentEngine.parse("hermes","""{"type":"system","subtype":"init","session_id":"abc-123","model":"example"}""")
+        assertEquals("abc-123",start?.session)
+        val text=CortexNativeAgentEngine.parse("hermes","""{"type":"text","text":"Hello"}""")
+        assertEquals("Hello",text?.text)
+        val result=CortexNativeAgentEngine.parse("hermes","""{"type":"result","exit_code":1,"session_id":"abc-123","text":"partial"}""")
+        assertEquals(1,result?.code)
+        assertEquals("partial",result?.text)
+        assertNull(CortexNativeAgentEngine.parse("hermes","not json"))
+    }
+    @Test fun opencodeParsesPartAndToolState() {
+        val result=CortexNativeAgentEngine.parse("opencode","""{"type":"text","sessionID":"ses_abc","part":{"text":"Hello"}}""")
+        assertEquals("Hello",result?.text)
+        assertEquals("ses_abc",result?.session)
+        val tool=CortexNativeAgentEngine.parse("opencode","""{"type":"tool_use","sessionID":"ses_abc","part":{"tool":"bash","state":{"status":"completed"}}}""")
+        assertEquals("bash",tool?.label);assertEquals("completed",tool?.text)
+        assertEquals("error",CortexNativeAgentEngine.parse("opencode","""{"type":"error"}""")?.type)
+    }
+    @Test fun promptCannotBecomeFlagsOrShell() {
+        val prompt="--auto; echo unexpected"
+        val args=CortexNativeAgentEngine.taskArgs("opencode",prompt,"plan","","","")
+        assertEquals(listOf("--",prompt),args.takeLast(2))
+        assertFalse(args.contains("--auto"))
+        val h=CortexNativeAgentEngine.taskArgs("hermes",prompt,"plan","","","abc","/home/workspace")
+        assertFalse(h.contains(prompt));assertTrue(h.contains("--query-file"));assertTrue(h.contains("--in"))
+        assertTrue(h.contains("--resume"));assertFalse(h.contains("--api-key"))
+    }
+    @Test fun invalidModelAndSessionAreRejected() {
+        assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}
+        assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("hermes","hi","plan","","","../bad/")}
+    }
+}

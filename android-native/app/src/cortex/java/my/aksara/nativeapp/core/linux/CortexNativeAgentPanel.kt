@@ -58,7 +58,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var settings by remember(slot){mutableStateOf(false)}
     var showHistory by remember(slot){mutableStateOf(false)}
     var showEvents by remember(slot){mutableStateOf(false)}
+    var showLogs by remember(slot){mutableStateOf(false)}
     val scroll=rememberScrollState()
+    LaunchedEffect(s.answer.length,s.activity.size,busy) {
+        if(busy&&scroll.maxValue-scroll.value<160)scroll.scrollTo(scroll.maxValue)
+    }
     Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             AksaraIcon(slot.icon,Modifier.size(36.dp),agentGold)
@@ -121,6 +125,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text("Agent Response",color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
             SelectionContainer{Text(s.answer.take(100000),color=agentText,fontSize=13.sp)}
         }
+        if(s.logs.isNotEmpty()){
+            TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Installer Logs" else "View Live Logs",color=agentGold)}
+            if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
+        }
         if(s.activity.isNotEmpty()){
             TextButton(onClick={showEvents=!showEvents}){Text(if(showEvents)"Hide Live Events" else "View Live Events (${s.activity.size})",color=agentGold)}
             val events=if(showEvents)s.activity else s.activity.takeLast(3)
@@ -128,11 +136,15 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.inspection.isNotEmpty()){
             Text(s.inspection.replaceFirstChar{it.uppercase()},color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
-            SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=agentText,fontSize=11.sp)}}}
+            if(s.inspection=="workspaces"&&!busy){s.results.forEach{name->AgentButton("Use "+name){controller.selectWorkspace(slot,name)}}}
+            else if(s.inspection=="history"&&slot==CortexSlot.OPENCODE&&!busy){
+                s.results.forEach{row->val id=row.substringBefore(" · ");if(id.startsWith("ses_")&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(id))AgentButton("Resume "+row){controller.resumeSession(slot,id)}else Text(row,color=agentText,fontSize=11.sp)}
+            }else SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=agentText,fontSize=11.sp)}}}
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
         if(busy)return@Column
         if(!usable){
+            if(health=="Checking"){Text("Checking executable health…",color=agentMuted,fontSize=11.sp);return@Column}
             AgentButton(if(health in setOf("Degraded","Interrupted"))"Repair Agent" else "Install Agent"){vm.requestNative(slot,"install")}
             AgentButton("Refresh Health"){vm.refreshNative()}
             AgentButton("Raw Terminal"){vm.showRaw(slot)}
@@ -161,8 +173,9 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={settings=false}){Text("Cancel",color=agentGold)}
         }else{
             AgentButton("Workspace, Model & Session"){settings=true}
+            AgentButton("Select Existing Workspace"){controller.inspect(slot,"workspaces")}
             AgentButton("Configure Provider"){vm.showRaw(slot,"provider")}
-            AgentButton("Verify Inference"){vm.requestNative(slot,"test")}
+            AgentButton("Verify Default Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}
             if(slot==CortexSlot.OPENCODE){
                 AgentButton("Available Models"){controller.inspect(slot,"models")}
@@ -171,6 +184,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }else{
                 AgentButton("Memory Explorer"){controller.inspect(slot,"memory")}
                 AgentButton("Local Skills"){controller.inspect(slot,"skills")}
+                AgentButton("Tool Configuration Summary"){controller.inspect(slot,"tools")}
             }
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
             AgentButton("Open Storage Manager",action=onArtifacts)
@@ -182,6 +196,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                     Text(turn.answer.take(2000),color=agentText,fontSize=12.sp)
                 }
             }
+            AgentButton("New Session"){controller.resumeSession(slot,"")}
             AgentButton("Raw Terminal"){vm.showRaw(slot)}
             AgentButton("Refresh Health"){vm.refreshNative()}
         }

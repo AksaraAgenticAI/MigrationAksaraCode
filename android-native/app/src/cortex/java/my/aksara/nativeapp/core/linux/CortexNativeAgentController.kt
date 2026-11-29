@@ -11,14 +11,15 @@ internal data class CortexNativeState(
     val workspace:String="default",val mode:String="plan",val model:String="",val provider:String="",val session:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
-    val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),
+    val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),
     val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null
 )
 
 /** Main-thread state owner; does not replay prompts after process death or write credentials. */
 internal class CortexNativeAgentController(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit) {
     private val states=mutableStateMapOf<CortexSlot,CortexNativeState>()
-    private val jobs=mutableMapOf<CortexSlot,Job>()
+    private val jobs=mutableStateMapOf<CortexSlot,Job>()
+    init { scope.launch(Dispatchers.IO) { app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")}.forEach{it.delete()} } }
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
@@ -31,6 +32,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         return true
     }
     fun dismiss(slot:CortexSlot){update(slot){it.copy(pending=null)}}
+    fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
+    fun resumeSession(slot:CortexSlot,id:String){val s=state(slot);settings(slot,s.workspace,s.mode,s.model,s.provider,id)}
     fun settings(slot:CortexSlot,workspace:String,mode:String,model:String,provider:String,session:String):Boolean {
         if(isBusy(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false
@@ -51,7 +54,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         if(!resources(slot)){update(slot){it.copy(status="Resource Restricted",activity=listOf("Android RAM or thermal pressure; retry after recovery."))};return}
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),answer="",prompt=req.prompt,exit=null,inspection="",results=emptyList())}
+        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),logs=emptyList(),answer="",prompt=req.prompt,exit=null,inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -63,11 +66,11 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             else->s.activity
                         }
                         s.copy(stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
-                            activity=activity.takeLast(100),session=if(event.session.isNotEmpty())event.session else s.session,
+                            activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text).takeLast(120) else s.logs,session=if(event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
-                val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
+                val status=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
                 update(slot){s->s.copy(status=status,exit=result.exit,answer=if(req.operation=="run")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session)).takeLast(12) else s.turns)}
             }catch(e:CancellationException){update(slot){it.copy(status="Cancelled")};throw e}
