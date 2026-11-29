@@ -118,11 +118,19 @@ phase(){
   step "$1"
 }
 install_hermes() (
+  # Only this managed install transaction owns completion; never trigger lazy repair from a child.
+  # Normal interactive Hermes launches and explicit updates retain their upstream behaviour.
+  export HERMES_DISABLE_LAZY_INSTALLS=1
   local cache="$state/cache" checkpoints="$state/hermes-$hermes_commit"
   local source="$HERMES_HOME/hermes-agent"
   local staging="$cache/source-$hermes_commit" installer="$cache/hermes-install-$hermes_commit.sh"
-  if cortex_probe hermes 30 && [ ! -f "$state/install-pending-hermes" ] &&
-      python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core; then
+  if [ ! -f "$state/install-pending-hermes" ] &&
+      { [ ! -f "$checkpoints/source-owned" ] ||
+        { [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" = "$hermes_commit:native-core-v3" ] &&
+          [ "$(cat "$checkpoints/complete.ok" 2>/dev/null || :)" = "$hermes_commit" ] &&
+          [ -f "$state/installed-hermes" ] &&
+          python3 /usr/local/bin/aksara-hermes-diagnose.py --dependency-health; }; } &&
+      cortex_probe hermes 30 && python3 /usr/local/bin/aksara-hermes-diagnose.py --native-core; then
     native_event launcher completed
     step "Existing Hermes detected; preserving configuration, memory and skills."
     timeout 90 hermes --version
@@ -130,7 +138,8 @@ install_hermes() (
   fi
   cortex_space_guard "$HOME" 1048576
   mkdir -p "$cache" "$checkpoints" "$HERMES_HOME"
-  if [ -f "$checkpoints/products.ok" ] && ! cortex_probe hermes 20; then
+  if [ -f "$checkpoints/products.ok" ] &&
+      { [ "$(cat "$checkpoints/products.ok" 2>/dev/null || :)" != "$hermes_commit:native-core-v3" ] || ! cortex_probe hermes 20; }; then
     cortex_invalidate_stages "$checkpoints" products
   fi
   # An interrupted products stage is not proof that the verified Python dependency stage failed.
@@ -159,7 +168,7 @@ install_hermes() (
     phase "Installing: $stage"
     if [ "$stage" = products ]; then step "Native Hermes core; optional desktop TUI/Web UI are not part of this profile."; fi
     local receipt="$hermes_commit"
-    if [ "$stage" = products ]; then receipt="$hermes_commit:native-core-v1"; fi
+    if [ "$stage" = products ]; then receipt="$hermes_commit:native-core-v3"; fi
     if [ "$(cat "$checkpoints/$stage.ok" 2>/dev/null || :)" = "$receipt" ]; then
       step "Checkpoint restored: $stage"
       return 0
@@ -294,6 +303,10 @@ for tool in ("python3", "git", "curl", "ffmpeg", "node", "npm", "pnpm", "rg"):
 AKSARA_PROBE
   native_event compatibility completed
   native_event dependencies running
+  if [ -f "$checkpoints/python-deps.ok" ] && ! python3 /usr/local/bin/aksara-hermes-diagnose.py --dependency-health; then
+    step "Cached Hermes dependencies failed live verification; repairing dependency stage."
+    cortex_invalidate_stages "$checkpoints" python-deps
+  fi
   official_stage python-deps 3600
   native_event dependencies completed
   native_event products running
@@ -314,7 +327,7 @@ AKSARA_PROBE
     return "$verify_rc"
   fi
   official_stage complete 120
-  rm -f "$state/install-pending-hermes"
+  # Pending remains until the outer installer publishes its verified receipt.
   native_event launcher completed
   phase "Installation complete"
   trap - EXIT
@@ -438,7 +451,11 @@ case "${1:-status}" in
     rm -f "$state/ready-$agent"
     if [ "$agent" = opencode ]; then touch "$state/install-pending-opencode"; fi
     "install_$agent"
-    timeout 90 "$agent" --version
+    if [ "$agent" = hermes ]; then
+      HERMES_DISABLE_LAZY_INSTALLS=1 timeout 90 "$agent" --version
+    else
+      timeout 90 "$agent" --version
+    fi
     cortex_receipt "$state/installed-$agent" verified
     rm -f "$state/install-pending-$agent"
     native_event receipt completed
@@ -485,9 +502,11 @@ case "${1:-status}" in
     ;;
   repair-locked)
     agent="${2:?agent required}"; valid "$agent"
-    if [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
+    if [ "$agent" = hermes ]; then
+      # A version banner cannot establish completion. Use the same managed repair as Android.
+      consent "Repair $agent without deleting your profile?" && install_agent "$agent"
+    elif [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent"; then
       step "Launcher executable; no reinstall needed."
-      if [ "$agent" = hermes ]; then timeout 120 hermes doctor; fi
     else
       consent "Repair $agent without deleting your profile?" && install_agent "$agent"
     fi

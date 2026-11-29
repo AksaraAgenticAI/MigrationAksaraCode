@@ -1,0 +1,34 @@
+name: Cortex Hermes preflight
+on:
+  push:
+    branches: [fix/hermes-native-completion-lock]
+  pull_request:
+    paths:
+      - 'android-native/app/src/cortex/assets/cortex-foundation/**'
+      - 'android-native/ci/test-cortex-*.py'
+      - 'tests/cortex-*.test.cjs'
+      - '.github/workflows/cortex-hermes-preflight.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hermes-preflight-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify shell and Python syntax
+        run: |
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-resilience
+          python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-diagnose.py
+      - name: Run native agent source and host orchestration regressions (no APK)
+        run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs
+      - name: Verify completion verdict against exact pinned Hermes upstream
+        run: |
+          set -euo pipefail
+          pin=$(sed -n 's/^hermes_commit=//p' android-native/app/src/cortex/assets/cortex-foundation/aksara-agents)
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/NousResearch/hermes-agent/$pin/hermes_cli/update_cmd_maint.py" -o /tmp/hermes-pinned-maint.py
+          python3 android-native/ci/test-cortex-hermes-upstream-contract.py /tmp/hermes-pinned-maint.py
