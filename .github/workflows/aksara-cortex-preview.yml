@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cortex:
-    if: github.ref == 'refs/heads/development'
+    if: github.ref == 'refs/heads/development' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
