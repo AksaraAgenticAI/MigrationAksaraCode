@@ -62,10 +62,14 @@ test('provider catalog contains 28 explicit presets and key-only native setup',(
  assert.equal(rows.length,28);
  assert.equal(new Set(rows.map(r=>r[1])).size,28);
  assert.ok(rows.some(r=>r[1]==='openrouter'&&r[3]==='openrouter/free'));
- assert.match(bridge,/PROVIDER_REGISTRY.get\(provider\)/);
- assert.match(bridge,/variable not in config.api_key_env_vars/);
+ assert.match(bridge,/valid_key_provider\(provider,variable,registry_lookup\)/);
+ assert.match(bridge,/if provider=="openrouter":\s+return variable=="OPENROUTER_API_KEY"/);
+ assert.match(bridge,/variable in config.api_key_env_vars/);
  assert.match(bridge,/get_env_value_prefer_dotenv\(variable\)!=key/);
  assert.match(panel,/DropdownMenu\(expanded=providerMenu/);
+ assert.match(panel,/heightIn\(max=360.dp\)/);
+ assert.match(panel,/containerColor=Color\(0xFF20252D\)/);
+ assert.match(panel,/Text\(id,color=if\(selected==id\)agentGold else agentText/);
  assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
 });
 test('PNPM bundled tarball is checked and offline repair is tested',()=>{
