@@ -156,13 +156,14 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             uploadJob=scope.launch {
                 attachmentLoading=true
                 attachmentError=null
+                val fresh=mutableListOf<Attachment>()
+                var committed=false
                 try {
                     require(uris.size<=4 && attachments.size+uris.size<=4) {
                         "Maksimum 4 lampiran bagi satu mesej."
                     }
-                    val fresh=mutableListOf<Attachment>()
                     for(uri in uris){
-                        val details=AttachmentReader.inspect(context,uri)
+                        val details=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){AttachmentReader.inspect(context,uri)}
                         val file=if(AttachmentReader.needsLargeUpload(details)){
                             uploadStatus="Menyediakan upload: ${details.name}"
                             uploader.upload(context,uri,details){ percent ->
@@ -181,12 +182,19 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                         "Gabungan lampiran terlalu besar. Had payload backend mesti dipatuhi."
                     }
                     attachments=selected
+                    committed=true
                     attachmentError=null
                 }catch(_:CancellationException){
                     attachmentError="Muat naik dibatalkan."
                 }catch(e:Exception){
                     attachmentError=e.message?:"Lampiran gagal dimuat naik."
                 }finally{
+                    if(!committed) {
+                        // Only discard receipts acquired in this failed batch; never prior selections.
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable){
+                            kotlinx.coroutines.withTimeoutOrNull(5000){fresh.mapNotNull{it.receipt}.forEach{receipt->runCatching{uploader.delete(receipt)}}}
+                        }
+                    }
                     attachmentLoading=false
                     uploadStatus=null
                     uploadJob=null
