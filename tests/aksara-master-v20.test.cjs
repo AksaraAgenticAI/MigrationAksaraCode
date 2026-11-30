@@ -34,11 +34,20 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
  for(const s of ["steps=1","activeTickColor=Color.Transparent","inactiveTickColor=Color.Transparent","drawStopIndicator={}","select(position.roundToInt().coerceIn(0,2))"])assert.ok(thinking.includes(s),s);
 });
-test("Studio hides empty copy and pagination only when navigation is unnecessary",()=>{
+test("Studio uses continuous lazy lists with no pagination or decorative settings copy",()=>{
  const s=read("main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt");
  for(const x of ["STUDIO ANTARA  V3","Kanvas menunggu imaginasi kau."," karya · storan setempat","Tiada karya sepadan."])assert.ok(!s.includes(x),x);
  assert.ok(s.includes('StudioPage.SETTINGS to "Settings"'));
- assert.ok(s.includes("if(total>1) Row"));
+ for(const x of ["galleryPage","if(total>1) Row","Model, komposisi dan kualiti penjanaan.","Bingkai untuk hasil akhir","Pilih tahap penjanaan","Kosong untuk rawak","Backend Cloud: Netlify","AksaraButton(\"‹\"","AksaraButton(\"›\""])assert.ok(!s.includes(x),x);
+ assert.ok(s.includes("LazyColumn("));
+ assert.ok(s.includes("items(found.chunked(2),key={it.first().id})"));
+ assert.ok(s.includes("items(found,key={it.id})"));
+ assert.ok(s.includes('StudioSectionHeader("Settings")'));
+ assert.ok(s.includes('StudioSectionHeader("Nisbah")'));
+ assert.ok(s.includes('StudioSectionHeader("Kualiti")'));
+ assert.ok(s.includes('StudioSectionHeader("Seed")'));
+ assert.ok(s.includes('listOf("1:1","4:5","9:16","16:9","3:2")'));
+ assert.ok(s.includes("jangan hantar data sensitif"));
  assert.ok(s.includes("if(message.isNotBlank())"));
 });
 test("Cortex tab retains selectable semantics without rectangular indication",()=>{
@@ -50,4 +59,20 @@ test("Cortex tab retains selectable semantics without rectangular indication",()
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
  assert.ok(s.includes("drawStopIndicator={}"));
+});
+
+test("All nine source marks are built in and catalogue rows contain no decorative chevrons",()=>{
+ const dir="main/java/my/aksara/nativeapp/feature/chat/";
+ const library=read(dir+"OfficialSkillLibrary.kt");
+ const marks=read(dir+"OfficialOrganizationMark.kt");
+ const dialog=read(dir+"OfficialPluginsDialog.kt");
+ const brands=["Anthropic","OpenAI","Nous Research","Google","Microsoft","Hugging Face","Vercel","Cloudflare","Netlify"];
+ for(const name of brands){
+   assert.ok(library.includes('"'+name+'"'),name);
+   assert.ok(marks.includes('"'+name+'" to listOf('),name);
+ }
+ assert.ok(dialog.includes("OfficialOrganizationMark(name,Modifier.size(23.dp))"));
+ assert.ok(dialog.includes("OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))"));
+ for(const glyph of ['">"','"›"','"»"','"‹"','"1/1"']) assert.ok(!dialog.includes(glyph),glyph);
+ for(const file of ["README.txt","LOBEHUB-LICENSE.txt","SIMPLE-ICONS-LICENSE.txt","SIMPLE-ICONS-DISCLAIMER.txt"])assert.ok(read("main/assets/brand-notices/"+file).length>100,file);
 });
