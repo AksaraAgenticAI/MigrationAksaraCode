@@ -27,6 +27,26 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.env.start();self.job='a'*32
     def tearDown(self):self.env.stop();self.temp.cleanup()
 
+    def test_bootstrap_reexec_can_import_sibling_from_isolated_interpreter(self):
+        import shutil
+        import subprocess
+        private = self.root / 'bin'
+        private.mkdir()
+        script = private / 'aksara_hermes_bridge.py'
+        shutil.copyfile(bridge.__file__, script)
+        (private / 'aksara_hermes_auto_free.py').write_text(
+            "BASE='local'\\nMODEL='fixture'\\ndef prepare(profile): print('BRIDGE_IMPORT_OK')\\ndef serve(*args): pass\\n".replace('\\n','\n'))
+        source = self.root / 'source'
+        (source / 'hermes_cli').mkdir(parents=True)
+        launchers = types.ModuleType('hermes_cli._launchers')
+        launchers.runtime_command = lambda root, args, code, home: [sys.executable, '-I', '-c', code, *args]
+        with patch.object(bridge,'source_root',return_value=source), patch.object(bridge,'__file__',str(script)), patch.dict(sys.modules,{'hermes_cli._launchers':launchers}), patch.object(bridge.os,'execvpe') as execute:
+            bridge.bootstrap('prepare',self.job,[])
+        executable, command, env = execute.call_args.args
+        result = subprocess.run(command,env=env,cwd=self.root,text=True,capture_output=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('BRIDGE_IMPORT_OK',result.stdout)
+
     async def test_cancel_only_exact_admission_then_wait_for_settlement(self):
         client=Client({'status':'started'},{'status':'terminal','outcome':'cancelled'})
         result=await bridge.cancel_admission(client,'session-a','admission-b')

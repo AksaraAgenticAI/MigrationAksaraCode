@@ -192,7 +192,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     }
                 }
                 if(req.operation in setOf("test","run"))inferenceOnline[slot]=result.exit==0&&result.answer.isNotBlank()
-                val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
+                val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->if(result.diagnostic=="Native Runtime / Dependency Failure")"Runtime / Dependency Failure" else "Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
                 val after=if(req.operation=="run"&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
                 val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30||result.exit!=0)

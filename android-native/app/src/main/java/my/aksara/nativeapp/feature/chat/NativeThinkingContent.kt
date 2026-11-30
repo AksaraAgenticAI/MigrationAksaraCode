@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,6 +32,7 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
     ThinkingModeSelector(state.mode,!state.busy,onMode)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun ThinkingModeSelector(mode:String,enabled:Boolean=true,onMode:(String)->Unit){
     val haptic=LocalHapticFeedback.current
     val selectedIndex=thinkingModeIds.indexOf(mode).takeIf{it>=0}?:1
@@ -55,6 +57,8 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
                 }
             }
         }
-        Slider(value=position,onValueChange={position=it},onValueChangeFinished={select(position.roundToInt().coerceIn(0,2))},valueRange=0f..2f,steps=1,enabled=enabled,modifier=Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},colors=SliderDefaults.colors(thumbColor=AksaraColors.gold,activeTrackColor=AksaraColors.gold,inactiveTrackColor=AksaraColors.muted.copy(alpha=.32f)))
+        Slider(value=position,onValueChange={position=it},onValueChangeFinished={select(position.roundToInt().coerceIn(0,2))},valueRange=0f..2f,steps=1,enabled=enabled,modifier=Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},colors=SliderDefaults.colors(thumbColor=AksaraColors.gold,activeTrackColor=AksaraColors.gold,inactiveTrackColor=AksaraColors.muted.copy(alpha=.32f)),thumb={
+            Box(Modifier.size(20.dp).background(if(enabled) AksaraColors.gold else AksaraColors.muted,CircleShape))
+        })
     }
 }

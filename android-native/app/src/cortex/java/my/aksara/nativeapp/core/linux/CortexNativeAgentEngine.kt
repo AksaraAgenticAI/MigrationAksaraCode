@@ -26,6 +26,7 @@ internal object CortexNativeAgentEngine {
     internal fun classifyFailure(text:String):String {
         val s=text.lowercase(java.util.Locale.ROOT)
         return when {
+            listOf("modulenotfounderror","importerror").any{s.contains(it)} -> "Native Runtime / Dependency Failure"
             Regex("\\b(401|403)\\b").containsMatchIn(s)||listOf("unauthorized","authentication failed","invalid api key","missing api key","not authenticated","no api key","credential not found").any{s.contains(it)} -> "Provider Authentication Failed"
             Regex("\\b429\\b").containsMatchIn(s)||listOf("rate limit","quota exceeded","too many requests","insufficient quota").any{s.contains(it)} -> "Provider Quota / Rate Limit"
             Regex("\\b402\\b").containsMatchIn(s)||listOf("payment required","insufficient credits","billing").any{s.contains(it)} -> "Provider Billing / Credits"
@@ -254,7 +255,8 @@ internal object CortexNativeAgentEngine {
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
                 val stderr=scrub(String(tail,Charsets.UTF_8))
-                if(diagnostic.isEmpty())diagnostic=classifyFailure(stderr)
+                val stderrDiagnostic=classifyFailure(stderr)
+                if(diagnostic.isEmpty()||stderrDiagnostic=="Native Runtime / Dependency Failure"&&stderr.contains("Hermes bridge unavailable:",ignoreCase=true))diagnostic=stderrDiagnostic
                 stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
             val rc=running.exitValue()
