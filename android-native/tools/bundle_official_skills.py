@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LICENSE_RE = re.compile(r"^(license|licence|copying)(?:\.[a-z0-9]+)?$", re.I)
-NOTICE_RE = re.compile(r"^(notice|copyright)(?:\.[a-z0-9]+)?$", re.I)
+NOTICE_RE = re.compile(r"^(notices?|copyright|third[-_ ]party[-_ ]notices?)(?:\.[a-z0-9]+)?$", re.I)
 
 def git(root, *args):
     return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null", "-C", str(root), *args])
@@ -26,7 +26,7 @@ def read_text(path):
 def license_kind(text):
     s = " ".join(text.lower().split())
     if "apache license" in s and "version 2.0" in s and "terms and conditions for use, reproduction, and distribution" in s:
-        if "you may reproduce and distribute copies" in s and "limitations under the license" in s:
+        if all(part in s for part in ("grant of copyright license", "grant of patent license", "you may reproduce and distribute copies", "disclaimer of warranty", "limitation of liability", "end of terms and conditions")):
             return "Apache-2.0"
     if "permission is hereby granted, free of charge" in s and "the above copyright notice and this permission notice" in s and "the software is provided" in s and "copyright" in s:
         return "MIT"
@@ -63,7 +63,7 @@ def declared_license_ok(text, kind):
     declared = frontmatter(text, "license")
     if not declared:
         return True
-    return declared.lower() == kind.lower() or bool(re.fullmatch(
+    return declared.lower() in ({kind.lower(), "mit license"} if kind == "MIT" else {kind.lower()}) or bool(re.fullmatch(
         r"(?:complete terms in |see )?licen[cs]e(?:\.txt|\.md)?\.?", declared, re.I))
 
 def write_json(path, value):
