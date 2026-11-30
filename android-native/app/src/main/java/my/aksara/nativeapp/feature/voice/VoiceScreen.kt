@@ -40,7 +40,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     val live = !preview && state.ready && state.phase in setOf("listening","thinking","speaking")
     // Do not run an endless transition when Voice is idle or preview-only.
     // The existing red LIVE pulse is retained whenever the session is live.
-    val liveGlow = if (live) {
+    val liveGlow = if (live && aksaraMotionAllowed()) {
         val pulse = rememberInfiniteTransition(label="voice-live")
         val glow by pulse.animateFloat(
             initialValue=.35f,targetValue=1f,
@@ -49,6 +49,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
         )
         glow
     } else 1f
+    val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase=="listening"
+    val micPulse by animateFloatAsState(if(audioMotion)state.micLevel.toFloat().coerceIn(0f,1f) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-mic-level")
     val voiceGlassStyle=remember {
         HazeStyle(tints=emptyList(),backgroundColor=Color(0xff070911),blurRadius=29.75.dp,noiseFactor=0f)
     }
@@ -79,7 +81,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             Canvas(Modifier.size(9.dp)){
                                 if(live)drawCircle(Color(0xffff425b).copy(alpha=liveGlow*.32f),radius=size.minDimension/2)
                                 drawCircle(if(live)Color(0xffff5365) else if(state.phase=="error")Color(0xffe8a06a) else Color(0xff9da0a4),
-                                    radius=size.minDimension*(if(live).30f else .24f))
+                                    radius=size.minDimension*(if(live).30f+.14f*micPulse else .24f))
                             }
                             val status=if(preview)"PREVIEW" else if(live)"LIVE" else when(state.phase){
                                 "connecting"->"CONNECTING"
@@ -100,7 +102,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                         }
                     }
                     Spacer(Modifier.width(if(compact)4.dp else 7.dp))
-                    AksaraGlassSurface(Modifier.width(105.dp).height(AksaraGlassTokens.capsuleHeight).clickable(onClick=onClose).semantics{contentDescription="End Session: Tamatkan Voice Chat"; testTag = "voice-end-session"},radius=AksaraGlassTokens.capsuleRadius,blur=AksaraGlassTokens.capsuleBlur,brush=cssGradient(137f,listOf(Color(174,68,80,72),Color(80,38,57,36))),border=Color(250,169,173,130)){
+                    AksaraGlassSurface(Modifier.width(105.dp).height(AksaraGlassTokens.capsuleHeight).aksaraBouncyClick(onClick=onClose).semantics{contentDescription="End Session: Tamatkan Voice Chat"; testTag = "voice-end-session"},radius=AksaraGlassTokens.capsuleRadius,blur=AksaraGlassTokens.capsuleBlur,brush=cssGradient(137f,listOf(Color(174,68,80,72),Color(80,38,57,36))),border=Color(250,169,173,130)){
                         Row(Modifier.align(Alignment.Center),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                             AksaraIcon("end",Modifier.size(14.dp),Color(0xffffb9b7))
                             AksaraText("End Session",size=9.5f,line=13f,weight=600,color=Color(0xffffd9d5))
@@ -113,8 +115,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 AndroidView(factory={VoiceAvatarView(it)},
                     modifier=Modifier.align(Alignment.Center).fillMaxWidth(.84f).fillMaxHeight())
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color(8,13,23,61),Color(7,13,24,179)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=26.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp),Color(230,197,139,150))
-                    Spacer(Modifier.height(5.dp));AksaraText(if(preview)"Pratonton" else when(state.phase){"listening"->"Mendengar";"thinking"->"Memproses";"speaking"->"Menjawab";"connecting"->"Menyambung";"reconnecting"->"Menyambung semula";"paused"->"Audio dijeda";"error"->"Ralat Voice";else->"Sedia"},size=16f,line=20.8f,weight=600,tracking=.4f,family=AksaraTypography.heading)
+                    AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp).graphicsLayer { scaleY=1f+.18f*micPulse },Color(230,197,139,150))
+                    Spacer(Modifier.height(5.dp));AksaraText(if(preview)"Pratonton" else when(state.phase){"listening"->"Mendengar";"thinking"->"Memproses";"speaking"->"Menjawab";"connecting"->"Menyambung";"reconnecting"->"Menyambung semula";"paused"->"Audio dijeda";"error"->"Ralat Voice";else->"Sedia"},Modifier.aksaraMotionChange(state.phase),size=16f,line=20.8f,weight=600,tracking=.4f,family=AksaraTypography.heading)
                     Spacer(Modifier.height(3.dp));androidx.compose.foundation.text.BasicText(if(preview)"Pratonton reka bentuk sahaja. Mikrofon dan Gemini Live tidak diaktifkan." else state.message,style=AksaraTypography.style(12f,17.4f,color=Color(0xffc7c3ba)).copy(textAlign=TextAlign.Center))
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
                         Spacer(Modifier.height(8.dp))
@@ -197,7 +199,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                     } else AksaraButton("",onMic,Modifier.width(56.dp).semantics {
                         contentDescription=if(state.mic)"Tutup mikrofon" else "Buka mikrofon"
                     },icon="mic",height=56.dp,radius=999.dp,iconSize=24.dp)
-                    AksaraGlassSurface(Modifier.size(56.dp).clickable(onClick=onClose)
+                    AksaraGlassSurface(Modifier.size(56.dp).aksaraBouncyClick(onClick=onClose)
                         .semantics{contentDescription="Tamatkan sesi"},
                         radius=999.dp,brush=Brush.linearGradient(listOf(
                             Color(189,75,84,214),Color(105,33,52,214))),
@@ -219,7 +221,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
             Spacer(Modifier.height(9.dp))
         }
         if(modePicker||stylePicker||routePicker||captionEditor)Box(Modifier.fillMaxSize().background(Color(0,0,0,80)).clickable{modePicker=false;stylePicker=false;routePicker=false;captionEditor=false},contentAlignment=Alignment.Center){
-            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp),radius=24.dp,blur=29.dp,brush=DialogGradient,border=Color(245,217,176,108),saturation=1.14f){
+            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance(),radius=24.dp,blur=29.dp,brush=DialogGradient,border=Color(245,217,176,108),saturation=1.14f){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=routePicker || captionEditor){
                     if(modePicker){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){

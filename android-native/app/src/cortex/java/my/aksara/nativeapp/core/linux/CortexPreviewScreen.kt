@@ -513,7 +513,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraGlassSurface(Modifier.fillMaxWidth().clickable { dialog="Runtime" },radius=22.dp,blur=12.dp,brush=glassTint,border=glassEdge) {
+        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=22.dp,blur=12.dp,brush=glassTint,border=glassEdge) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 CortexOrbit(vm.status,stateColor,Modifier.size(48.dp),dialog.isEmpty() && browserRequest==null)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -536,7 +536,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
-                Text(selectedSlot.label,color=gold,fontSize=12.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f))
+                Text(selectedSlot.label,color=gold,fontSize=12.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f).aksaraMotionChange(selectedSlot))
                 if(!mainSelected && vm.raw(selectedSlot)) {
                     Text("Native UI",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
                     if(vm.rawActive(selectedSlot)) Text("Stop",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
@@ -721,12 +721,12 @@ private fun CortexStorageBrowser(
 @Composable
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
-    val foreground=if(selected) pale else muted
+    val foreground=aksaraMotionColor(if(selected) pale else muted)
     AksaraGlassSurface(modifier.height(51.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
         radius=14.dp,blur=9.dp,brush=if(selected) selectedTabTint else glassTint,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraIcon(slot.icon,Modifier.size(16.dp),if(selected) gold else muted)
+            AksaraIcon(slot.icon,Modifier.size(16.dp),aksaraMotionColor(if(selected) gold else muted))
             Text(slot.label,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -810,7 +810,7 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
         else -> "$slotLabel · Standby"
     }
     val accent=when { status=="Error" -> Color(0xFFE07A88); moving || activeCount>0 -> gold; else -> muted }
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp).clickable(onClick=onMonitor).semantics {contentDescription="Runtime resource monitor"},radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp).aksaraBouncyClick(onClick=onMonitor).semantics {contentDescription="Runtime resource monitor"},radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
         Row(Modifier.fillMaxSize().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Canvas(Modifier.size(23.dp,16.dp)) {
                 val p=phase.floatValue
@@ -896,7 +896,7 @@ private fun CortexCommandBar(
 
 @Composable
 private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier, enabled:Boolean=true, highlight:Boolean=false, onClick:()->Unit) {
-    AksaraGlassSurface(modifier.clickable(enabled=enabled,onClick=onClick),radius=14.dp,blur=9.dp,brush=glassTint,
+    AksaraGlassSurface(modifier.aksaraBouncyClick(enabled=enabled,onClick=onClick),radius=14.dp,blur=9.dp,brush=glassTint,
         border=if(highlight) gold.copy(alpha=.8f) else glassEdge) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
             if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) gold else muted)
@@ -1001,7 +1001,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
 
 @Composable
 private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(onClick=onClick),radius=13.dp,blur=4.dp,brush=GlassGradient,border=glassEdge.copy(alpha=.75f)) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp,blur=4.dp,brush=GlassGradient,border=glassEdge.copy(alpha=.75f)) {
         Row(Modifier.fillMaxWidth().padding(11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             AksaraIcon(icon,Modifier.size(17.dp),gold)
             Text(label,color=gold,fontSize=12.sp,fontFamily=AksaraTypography.body,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))

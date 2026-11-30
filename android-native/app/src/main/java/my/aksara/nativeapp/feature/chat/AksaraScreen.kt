@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.*
 import io.noties.markwon.Markwon
@@ -217,6 +218,16 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val keyboardOpen by remember(imeDensity,pagerImeInsets) {
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
+    val motionLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val motionBudget by produceState(true,context,motionLifecycle){
+        motionLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+            while(true){
+                value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
+                kotlinx.coroutines.delay(2500)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget){
     HorizontalPager(
         state=pagerState,
         modifier=Modifier.fillMaxSize(),
@@ -303,6 +314,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
       }
+    }
     }
 
     // A document-picker selection is not consent for uploading multi-megabyte
@@ -449,6 +461,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             highlightedMessageId = null
         }
     }
+    val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
     fun open(value: String) {
         focus.clearFocus(); keyboard?.hide()
@@ -519,7 +532,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 Row(Modifier.fillMaxSize().padding(horizontal=if(compact)5.dp else 8.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)3.dp else 4.dp)) {
                                     ReactiveVoiceChip(voiceIndicator,compact,motionVisible=overlay==null) {open("voice-permission")}
                                     Spacer(Modifier.weight(1f))
-                                    AksaraGlassSurface(Modifier.width(if(compact)151.dp else 167.dp).height(AksaraGlassTokens.capsuleHeight).clickable {open("connection")}.semantics {contentDescription="Connection"},radius=999.dp,blur=9.dp) {
+                                    AksaraGlassSurface(Modifier.width(if(compact)151.dp else 167.dp).height(AksaraGlassTokens.capsuleHeight).aksaraBouncyClick {open("connection")}.semantics {contentDescription="Connection"},radius=999.dp,blur=9.dp) {
                                         val connectionStatus = ProviderConnectionStatus.label(state.providers)
                                         val compactStatus = when(connectionStatus) {
                                             "Backend unreachable" -> "Unreachable"
@@ -532,7 +545,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                             ReactiveAdaptiveIcon(active=state.providerRefreshing || state.busy,motionVisible=overlay==null,modifier=Modifier.size(if(compact) 19.dp else 21.dp))
                                             AksaraText("Adaptive AI",size=9.5f,line=12f,weight=600)
                                             AksaraText(compactStatus,size=if(compactStatus.length>10)8.5f else 9.5f,line=12f,weight=600,
-                                                color=ProviderStatusPalette.color(connectionStatus))
+                                                color=aksaraMotionColor(ProviderStatusPalette.color(connectionStatus)))
                                         }
                                     }
                                 }
@@ -545,6 +558,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 if(state.messages.isNotEmpty()) item { AksaraChatBubble(Message("welcome-expanded","assistant","Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam bentuk,\nLUAS dalam pemikiran.",fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp) }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     if(state.busy && message.role=="assistant" && message.id==state.messages.lastOrNull()?.id) LiveExecutionCard(state)
+                                    val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
+                                    SideEffect { seenMotionMessages.add(message.id) }
+                                    Box(Modifier.fillMaxWidth().aksaraMotionEntrance(message.id,enabled=animateMessage)) {
                                     AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
                                         highlighted=highlightedMessageId==message.id,
                                         onCopy={
@@ -566,6 +582,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                         }) else null,
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
+                                    }
                                     if(message.role=="assistant"&&!message.incomplete&&message.id==state.messages.lastOrNull()?.id) LiveExecutionFeedback(state)
                                 }
                             }
@@ -587,7 +604,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 horizontalArrangement=Arrangement.spacedBy(9.dp),
                                 verticalAlignment=Alignment.CenterVertically) {
                                 AksaraGlassSurface(
-                                    Modifier.width(103.dp).height(44.dp).clickable { onJourney("Siapa Aku") },
+                                    Modifier.width(103.dp).height(44.dp).aksaraBouncyClick { onJourney("Siapa Aku") },
                                     radius=999.dp,blur=9.dp,
                                     brush=cssGradient(145f,listOf(Color(244,216,171,9),Color(12,20,35,16))),
                                     border=AksaraColors.border
@@ -600,7 +617,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 }
                             }
                             if(state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)},Modifier.padding(horizontal=12.dp,vertical=4.dp),size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
-                            if(state.error!=null) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=3.dp),
+                            if(state.error!=null) Row(Modifier.fillMaxWidth().aksaraMotionEntrance(state.error,enabled=!state.busy).padding(horizontal=8.dp,vertical=3.dp),
                                 verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                                 AksaraText("Respons gagal · Butiran",Modifier.weight(1f).clickable { android.widget.Toast.makeText(context,state.error,android.widget.Toast.LENGTH_LONG).show() },size=10.5f,color=Color(0xffe7a08e))
@@ -647,7 +664,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                         verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                            .clickable {open("attachments")}
+                            .aksaraBouncyClick {open("attachments")}
                             .semantics {contentDescription="Lampir fail"},
                             contentAlignment=Alignment.Center) {AksaraIcon("attach",Modifier.size(21.dp))}
                         BasicTextField(draft,{draft=it},Modifier.weight(1f)
@@ -670,7 +687,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
             }
             }
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {

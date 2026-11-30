@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -81,9 +82,24 @@ import my.aksara.nativeapp.feature.tools.*
     val haze=LocalBackdrop.current
     val modalBackdrop=remember{HazeState()}
     var notice by remember(kind) {mutableStateOf<String?>(null)}
+    val passiveDialog=kind in setOf("thinking","attachments","plugins","connection")
+    val animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy
+    var closing by remember(kind){mutableStateOf(false)}
+    val latestClose by rememberUpdatedState(onClose)
+    val requestClose:()->Unit={
+        if(!closing){
+            if(animateClose)closing=true else onClose()
+        }
+    }
+    LaunchedEffect(kind,closing){
+        if(closing){
+            kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong())
+            latestClose()
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
-        Box(Modifier.fillMaxSize().hazeSource(modalBackdrop).hazeEffect(haze,HazeStyle(tints=emptyList(), backgroundColor=Color(0xff070911),blurRadius=14.dp,noiseFactor=0f)).background(AksaraModalStyle.scrim).clickable(onClick=onClose))
+        Box(Modifier.fillMaxSize().hazeSource(modalBackdrop).hazeEffect(haze,HazeStyle(tints=emptyList(), backgroundColor=Color(0xff070911),blurRadius=14.dp,noiseFactor=0f)).background(AksaraModalStyle.scrim).clickable(onClick=requestClose))
         var expandedProviderId by remember(kind) { mutableStateOf("") }
         val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
@@ -91,7 +107,7 @@ import my.aksara.nativeapp.feature.tools.*
         val height=when(kind){"external-home"->245.dp;"response-details"->375.dp;"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides modalBackdrop) {
-        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).testTag("aksara-glass-modal").clickable(enabled=false){},
+        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).testTag("aksara-glass-modal").clickable(enabled=false){},
             radius=if(kind=="voice-permission")24.dp else AksaraModalStyle.radius,blur=if(kind=="voice-permission")27.dp else AksaraModalStyle.blur,
             brush=when(kind){"voice-permission"->Brush.linearGradient(listOf(Color(29,39,53,97),Color(10,17,30,77),Color(25,38,54,102)));else->DialogGradient},
             border=AksaraModalStyle.border) {
@@ -115,7 +131,7 @@ import my.aksara.nativeapp.feature.tools.*
                             AksaraButton("‹",{expandedProviderId=""},Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                             AksaraIcon("terminal",Modifier.size(19.dp),AksaraColors.gold)
                             AksaraText("Agentic AI",Modifier.weight(1f),size=16f,line=20.8f,weight=700,tracking=.4f)
-                            AksaraButton("×",onClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
+                            AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                         }
                         Spacer(Modifier.height(6.dp))
                         AksaraText("Autonomous reasoning, adaptive learning and code execution.",size=11f,line=16f,color=Color(0xffc4bfba))
@@ -126,11 +142,11 @@ import my.aksara.nativeapp.feature.tools.*
                                     ReactiveAdaptiveIcon(state.providerRefreshing || state.busy,true,Modifier.size(23.dp))
                                     AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
                                 }
-                            }else AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
+                            }else AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=700,tracking=.4f)
                             val subtitle=when(kind){"connection"->"";"code"->"Lima runtime untuk menjalankan kod termasuk C++20. Pratonton HTML/CSS diasingkan dalam sandbox. Runtime lain hanya disahkan selepas kod berjaya dijalankan.";"terminal"->"Terminal native dalam proses berasingan. Shell Android, bukan shell server.";"thinking"->"";"attachments"->"";"game-hub"->"Pilih permainan";else->""}
                             if(subtitle.isNotEmpty()){Spacer(Modifier.height(8.dp));AksaraText(subtitle,size=if(kind=="code")11.5f else 12f,line=18.6f,color=Color(0xffc4bfba))}
                         }
-                        AksaraButton("×",onClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
+                        AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                     }
                     when(kind) {
                         "external-home" -> {
@@ -243,11 +259,11 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
-                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEach { (label,category,icon) -> FeatureRow(label,"",icon,height=52.dp){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
-                            FeatureRow("Plugins","","plugin",height=52.dp){onNavigate("plugins")}
+                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
+                            FeatureRow("Plugins","","plugin",height=52.dp,motionIndex=4,animateMotion=!state.busy){onNavigate("plugins")}
                         }
                         "plugins" -> {
-                            Spacer(Modifier.height(112.dp))
+                            Spacer(Modifier.height(112.dp).aksaraMotionEntrance("plugins",enabled=!state.busy))
                         }
                         "privacy" -> {
                             var draft by remember(state.memoryNotes) { mutableStateOf(state.memoryNotes) }
@@ -330,6 +346,9 @@ import my.aksara.nativeapp.feature.tools.*
             }
         }
         }
+        if(closing) Box(Modifier.matchParentSize().pointerInput(Unit){
+            awaitPointerEventScope { while(true){awaitPointerEvent().changes.forEach{it.consume()}} }
+        })
     }
 }
 @Composable private fun MenuRow(name:String,status:String,height:Dp=49.dp,icon:String?=null,onClick:()->Unit) {
@@ -347,8 +366,8 @@ import my.aksara.nativeapp.feature.tools.*
         }
     }
 }
-@Composable private fun FeatureRow(name:String,desc:String,icon:String,height:Dp=72.dp,onClick:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(height).clickable(onClick=onClick),radius=14.dp) {
+@Composable private fun FeatureRow(name:String,desc:String,icon:String,height:Dp=72.dp,motionIndex:Int=-1,animateMotion:Boolean=true,onClick:()->Unit) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(height).then(if(motionIndex>=0)Modifier.aksaraMotionEntrance(name,enabled=animateMotion,delayMillis=motionIndex*AksaraMotionTokens.staggerMs) else Modifier).aksaraBouncyClick(onClick=onClick),radius=14.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal=11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
             AksaraIcon(icon,Modifier.size(28.dp),AksaraColors.gold)
             Column(Modifier.weight(1f)) {
@@ -390,7 +409,7 @@ import my.aksara.nativeapp.feature.tools.*
 /** Fast, spring-style entrance scoped to the Adaptive AI overview only. */
 @Composable
 private fun Modifier.adaptiveOverviewEntrance(): Modifier {
-    val allowMotion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val allowMotion = aksaraMotionAllowed()
     if(!allowMotion) return this
     val scale = remember { Animatable(.94f) }
     LaunchedEffect(Unit) {

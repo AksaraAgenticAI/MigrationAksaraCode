@@ -136,7 +136,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     title:String,onClick:(()->Unit)?=null,content:@Composable ()->Unit
 ) {
     AksaraGlassSurface(Modifier.fillMaxWidth().then(
-        if(onClick!=null)Modifier.clickable(onClick=onClick) else Modifier
+        if(onClick!=null)Modifier.aksaraBouncyClick(onClick=onClick) else Modifier
     ),radius=20.dp,blur=12.dp) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             AksaraText(title,size=14f,weight=700,color=todayGold)
