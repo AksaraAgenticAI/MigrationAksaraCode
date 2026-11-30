@@ -70,17 +70,19 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         prompt=self.approval()
         self.assertEqual(bridge.native_approval(prompt,'a','a')[:2],('p1',7))
         self.assertIsNone(bridge.native_approval(prompt,'other','a'))
+        self.assertTrue(bridge.native_approval(prompt,'a','a')[-1])
+        self.assertFalse(bridge.native_approval({**prompt,'choices':['once','deny']},'a','a')[-1])
         self.assertIsNone(bridge.native_approval({**prompt,'choices':['always','deny']},'a','a'))
         self.assertIsNone(bridge.native_approval({**prompt,'command':'x'*8001},'a','a'))
 
-    async def test_decision_is_one_use_and_cannot_grant_always(self):
+    async def test_decision_is_one_use_and_rejects_unknown_choices(self):
         nonce='b'*32
         path=bridge.decision_path(self.job,nonce)
         self.assertIsNone(bridge.read_decision(self.job,nonce))
         path.write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='once')))
         self.assertEqual(bridge.read_decision(self.job,nonce),'once')
         self.assertFalse(path.exists())
-        path.write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='always')))
+        path.write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='unknown')))
         with self.assertRaises(ValueError):bridge.read_decision(self.job,nonce)
         self.assertFalse(path.exists())
 
@@ -105,9 +107,9 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(.02)
         request=next(e for e in events if e.get('subtype')=='cortex_approval')
         nonce=request['nonce']
-        bridge.decision_path(self.job,nonce).write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='once')))
+        bridge.decision_path(self.job,nonce).write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='always')))
         await asyncio.wait_for(task,2)
-        self.assertEqual(client.call,('approval.respond',dict(session_id='s',execution_generation=7,prompt_id='p1',choice='once')))
+        self.assertEqual(client.call,('approval.respond',dict(session_id='s',execution_generation=7,prompt_id='p1',choice='always')))
         self.assertTrue(any(e.get('subtype')=='cortex_approval_closed' for e in events))
         self.assertFalse(instance._cortex_control_failed)
 
