@@ -107,7 +107,7 @@ import my.aksara.nativeapp.feature.tools.*
         val height=when(kind){"external-home"->245.dp;"response-details"->375.dp;"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides modalBackdrop) {
-        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).testTag("aksara-glass-modal").clickable(enabled=false){},
+        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
             radius=if(kind=="voice-permission")24.dp else AksaraModalStyle.radius,blur=if(kind=="voice-permission")27.dp else AksaraModalStyle.blur,
             brush=when(kind){"voice-permission"->Brush.linearGradient(listOf(Color(29,39,53,97),Color(10,17,30,77),Color(25,38,54,102)));else->DialogGradient},
             border=AksaraModalStyle.border) {
@@ -130,7 +130,7 @@ import my.aksara.nativeapp.feature.tools.*
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             AksaraButton("‹",{expandedProviderId=""},Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                             AksaraIcon("terminal",Modifier.size(19.dp),AksaraColors.gold)
-                            AksaraText("Agentic AI",Modifier.weight(1f),size=16f,line=20.8f,weight=700,tracking=.4f)
+                            AksaraText("Agentic AI",Modifier.weight(1f),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
                             AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                         }
                         Spacer(Modifier.height(6.dp))
@@ -140,9 +140,9 @@ import my.aksara.nativeapp.feature.tools.*
                             if(kind=="connection" && expandedProviderId.isBlank()){
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                     ReactiveAdaptiveIcon(state.providerRefreshing || state.busy,true,Modifier.size(23.dp))
-                                    AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
+                                    AksaraText(title,size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
                                 }
-                            }else AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=700,tracking=.4f)
+                            }else AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
                             val subtitle=when(kind){"connection"->"";"code"->"Lima runtime untuk menjalankan kod termasuk C++20. Pratonton HTML/CSS diasingkan dalam sandbox. Runtime lain hanya disahkan selepas kod berjaya dijalankan.";"terminal"->"Terminal native dalam proses berasingan. Shell Android, bukan shell server.";"thinking"->"";"attachments"->"";"game-hub"->"Pilih permainan";else->""}
                             if(subtitle.isNotEmpty()){Spacer(Modifier.height(8.dp));AksaraText(subtitle,size=if(kind=="code")11.5f else 12f,line=18.6f,color=Color(0xffc4bfba))}
                         }

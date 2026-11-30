@@ -227,6 +227,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             }
         }
     }
+    FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || pagerState.isScrollInProgress || (pagerState.currentPage==chatPage && state.busy)),permitted=motionBudget)
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget){
     HorizontalPager(
         state=pagerState,
@@ -234,6 +235,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         beyondViewportPageCount=1,
         userScrollEnabled=!overlayVisible && !todayDialogVisible && !linuxDialogVisible && !keyboardOpen
     ) { page ->
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && pagerState.currentPage==page && !keyboardOpen)) {
       if(todayEnabled && page==0) {
         TodayScreen(active=pagerState.currentPage==0,onBack={
             scope.launch {
@@ -313,6 +315,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
+      }
       }
     }
     }
@@ -482,28 +485,30 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         }
         onExternalConsumed(request.id)
     }
-    BackHandler(overlay != null) {
+    val fluidity=overlay !in setOf("library","novel","literary-notice")
+    val backProgress=fluidityBackProgress(enabled=overlay!=null,animated=fluidity&&aksaraMotionAllowed()) {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         overlay = when(overlay){"explorer","monitor","research"->"settings";"media","game-hub"->"portal";"plugins"->"attachments";else->null}
     }
-    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+    val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
+    CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
         // Only the actual content (and open overlays) follows the keyboard inset.
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
             Box(Modifier.fillMaxSize().hazeSource(scene)) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=fluidity)
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
                 AksaraGlassSurface(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"), radius=20.dp, blur=12.dp,
-                    brush=cssGradient(115f,listOf(Color(8,14,24,102),Color(17,26,40,51))),saturation=1.15f, border=Color.Transparent) {
+                    brush=if(fluidity) cssGradient(115f,listOf(Color(8,14,24,145),Color(17,26,40,118))) else cssGradient(115f,listOf(Color(8,14,24,102),Color(17,26,40,51))),saturation=1.15f, border=Color.Transparent) {
                     Row(Modifier.fillMaxSize().padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically) {
                         AksaraGlassSurface(Modifier.height(31.dp), radius=13.dp) {
                             Row(Modifier.align(Alignment.Center).padding(horizontal=7.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                                AksaraText("AKSARA A.I", size=10f,line=12f,weight=650)
-                                AksaraText("oleh Shaiful Ridhwan",size=8f,line=8.4f,weight=450,color=Color(233,198,141,212))
+                                AksaraText("AKSARA A.I", size=10f,line=12f,weight=650,family=AksaraTypography.body)
+                                AksaraText("oleh Shaiful Ridhwan",size=8f,line=8.4f,weight=450,color=Color(233,198,141,212),family=AksaraTypography.body)
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -522,7 +527,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=22.dp,blur=.5.dp,saturation=1.06f,
-                        brush=Brush.linearGradient(listOf(Color(15,17,25,51),Color(10,14,25,33),Color(7,10,18,56))),border=Color.Transparent) {
+                        brush=if(fluidity) SolidColor(Color(0xAE0B1420)) else Brush.linearGradient(listOf(Color(15,17,25,51),Color(10,14,25,33),Color(7,10,18,56))),border=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
                             BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).testTagCompat("conversation-head")) {
                                 val compact=maxWidth<390.dp
@@ -658,7 +663,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=58.dp,max=164.dp).testTagCompat("composer-form"),
                     radius=20.dp,blur=12.dp,saturation=1.15f,
-                    brush=cssGradient(115f,listOf(Color(8,14,24,102),Color(17,26,40,51))),
+                    brush=if(fluidity) cssGradient(115f,listOf(Color(8,14,24,145),Color(17,26,40,118))) else cssGradient(115f,listOf(Color(8,14,24,102),Color(17,26,40,51))),
                     border=Color.Transparent) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=7.dp),
                         verticalAlignment=Alignment.CenterVertically,
@@ -671,7 +676,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                             .heightIn(min=42.dp,max=140.dp).padding(horizontal=3.dp,vertical=9.dp)
                             .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
                             .testTagCompat("input"),
-                            textStyle=AksaraTypography.style(16f,24f),
+                            textStyle=AksaraTypography.style(16f,24f,color=if(fluidity)Color(0xFFF3F5F7) else AksaraColors.text).copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body),
                             cursorBrush=SolidColor(AksaraColors.gold))
                         if(state.busy) AksaraButton("Henti",onStop,Modifier.width(56.dp)
                             .semantics {contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
@@ -687,7 +692,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
             }
             }
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
@@ -736,7 +741,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                 // Ordinary assistant bubbles already occupy the available width.
                 val measure=rememberTextMeasurer();val density=LocalDensity.current
                 val padding=if(ai)26.dp else 24.dp
-                val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp)
+                val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
                 val textSize=remember(message.text,contentWidth,density,style) {
                     measure.measure(AnnotatedString(message.text),style,
                         constraints=Constraints(maxWidth=with(density){(contentWidth-padding).roundToPx()})).size
@@ -819,6 +824,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
     }
 }
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier) {
+    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {

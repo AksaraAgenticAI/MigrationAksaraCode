@@ -79,7 +79,10 @@ test('both native agents default to execution and use Malaysian Malay guidance w
  assert.match(engine,/Bahasa Melayu Malaysia/);
  assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
  assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);
- assert.match(panel,/Markwon.builder/);
+ assert.match(panel,/FluidityMarkdown\(value,size=13f/);
+ const renderer=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/FluidityMarkdown.kt','utf8');
+ assert.match(renderer,/Markwon\.builder/);
+ assert.match(renderer,/setParsedMarkdown/);
  assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
  assert.match(panel,/else AgentMarkdown\(value.take\(100000\)\)/);
  assert.match(panel,/Retry Task/);
@@ -120,7 +123,8 @@ test('ecosystem live status and artifact discovery use actual runtime events and
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
  assert.match(controller,/val operation=when\(event.type\)/);
  assert.match(panel,/s.liveOperation.ifBlank/);
- assert.match(panel,/CortexAgentOrbit\(slot,busy,health,[^\n]+Modifier.size\(32.dp\)\)/);
+ assert.doesNotMatch(panel,/CortexAgentOrbit\(slot,busy,health,[^\n]+Modifier.size\(32.dp\)\)/);
+ assert.match(panel,/s.liveDetail/);
  assert.match(art,/CortexPreviewRuntime.listStorage/);
  assert.match(art,/LinkOption.NOFOLLOW_LINKS/);
  assert.match(art,/TerminalSession\(/);

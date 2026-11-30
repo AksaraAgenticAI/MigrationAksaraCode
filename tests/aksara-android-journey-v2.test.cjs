@@ -124,9 +124,9 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const cortex=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   assert.doesNotMatch(cortex,/Interactive PTY \/ IME|CPU aplikasi Aksara sahaja/);
   assert.match(cortex,/presenceOnly->"Present"/);
-  assert.match(cortex,/CortexTriNode\(slot,health/);
+  assert.doesNotMatch(cortex,/CortexTriNode\(slot,health/);
   const agent=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
   assert.doesNotMatch(agent,/Tool Results & Test Evidence/);
-  assert.match(agent,/s.toolEvidence.joinToString/);
+  assert.match(agent,/s.toolEvidence.forEach/);
   assert.match(agent,/controller.cancel\(slot\)/);
 });

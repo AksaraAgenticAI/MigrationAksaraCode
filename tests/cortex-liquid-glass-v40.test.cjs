@@ -9,7 +9,7 @@ test('shared modal and fixed runtime layout',()=>{
  assert.match(s,/AksaraGlassModal\(onClose=onClose/);
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
  assert.match(s,/CortexOrbit\(vm.status,stateColor/);
- assert.match(s,/AksaraTypography.heading/);
+ assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);
  assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
  assert.match(s,/aksaraAnimationsEnabled\(\)/);
