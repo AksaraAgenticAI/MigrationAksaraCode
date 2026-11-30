@@ -212,19 +212,20 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=agentGold)
         }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(40.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(32.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(slot.label,color=agentGold,fontSize=16.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Agent" else "Autonomous Intelligence Agent",
+                        color=agentGold,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold,
+                        modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(health,color=when(health){"Verified","Online","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
                 }
-                Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Engine" else "Autonomous Intelligence Engine",color=agentMuted,fontSize=11.sp)
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text(if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous",color=agentMuted,fontSize=10.sp)
-                    if(usable&&!busy&&!queueRunning)Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp,fontWeight=FontWeight.Medium,
-                        modifier=Modifier.clickable{showSettings=!showSettings;settings=false;providerSetup=false;advanced=false}.padding(vertical=6.dp))
+                    Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(slot==CortexSlot.OPENCODE)Text(s.mode.replaceFirstChar{it.uppercase()},color=agentMuted,fontSize=10.sp)
+                    if(usable&&!busy&&!queueRunning)Text(if(showSettings)"Close" else "Settings",color=agentGold,fontSize=11.sp,fontWeight=FontWeight.Medium,
+                        modifier=Modifier.clickable{showSettings=!showSettings;settings=false;providerSetup=false;advanced=false}.padding(vertical=2.dp))
                 }
             }
         }
