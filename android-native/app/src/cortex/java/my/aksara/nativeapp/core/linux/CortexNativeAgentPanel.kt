@@ -120,7 +120,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
         }
     }
-    val usable=health in setOf("Installed","Verified","Setup Required")
+    val usable=vm.agentUsable(slot)
     var settings by remember(slot){mutableStateOf(false)}
     var showHistory by remember(slot){mutableStateOf(false)}
     var showSettings by remember(slot){mutableStateOf(false)}
@@ -189,7 +189,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 Text(slot.label,color=agentGold,fontSize=16.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
                 Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Engine" else "Autonomous Intelligence Engine",color=agentMuted,fontSize=11.sp)
             }
-            Text(health,color=if(health in setOf("Verified","Active"))agentGreen else agentGold,fontSize=11.sp)
+            Text(health,color=if(health in setOf("Verified","Online","Active"))agentGreen else agentGold,fontSize=11.sp)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f))
@@ -325,19 +325,25 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text(if(slot==CortexSlot.HERMES)"Native Provider · Hermes Profile" else "Native Provider · Session Only",color=agentGold,fontSize=13.sp)
             Box(Modifier.fillMaxWidth()){
                 AgentButton("Provider · "+selected){providerMenu=true}
-                DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false},
-                    modifier=Modifier.widthIn(min=210.dp,max=300.dp).heightIn(max=360.dp),
-                    shape=RoundedCornerShape(14.dp),containerColor=Color(0xFF20252D),
-                    tonalElevation=0.dp,border=BorderStroke(1.dp,agentEdge)){
-                    choices.forEach{id->
-                        DropdownMenuItem(
-                            text={Text(id,color=if(selected==id)agentGold else agentText,fontSize=13.sp)},
-                            trailingIcon=if(selected==id){{Text("✓",color=agentGold)}}else null,
-                            modifier=Modifier.background(if(selected==id)agentGold.copy(alpha=.09f) else Color.Transparent),
-                            onClick={
-                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
-                                providerMenu=false
-                            })
+                if(providerMenu) my.aksara.nativeapp.feature.chat.AksaraGlassModal(onClose={providerMenu=false},preferredHeight=440.dp) {
+                    Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Text("Provider",color=agentGold,fontSize=19.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f))
+                            Box(Modifier.size(44.dp).clickable{providerMenu=false},contentAlignment=Alignment.Center){AksaraIcon("close",Modifier.size(17.dp),agentGold)}
+                        }
+                        HorizontalDivider(color=agentEdge)
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
+                            choices.forEach{id->
+                                DropdownMenuItem(
+                                    text={Text(id,color=if(selected==id)agentGold else agentText,fontSize=13.sp)},
+                                    trailingIcon=if(selected==id){{Text("✓",color=agentGold)}}else null,
+                                    modifier=Modifier.background(if(selected==id)agentGold.copy(alpha=.09f) else Color.Transparent),
+                                    onClick={
+                                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
+                                        providerMenu=false
+                                    })
+                            }
+                        }
                     }
                 }
             }
@@ -347,11 +353,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentField("Model ID",model){model=it}
                 TextButton(onClick={model=CortexAgentProviders.defaultModel(slot,selected)}){Text("Use Default Model",color=agentGold)}
             }
-            Text(if(slot==CortexSlot.HERMES)"API key (Hermes menyimpan dalam profil rasmi)" else "API key (tidak disimpan)",color=agentMuted,fontSize=11.sp)
+            Text("API key",color=agentMuted,fontSize=11.sp)
             BasicTextField(value=key,onValueChange={key=it.take(2048)},singleLine=true,visualTransformation=PasswordVisualTransformation(),
                 textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
                 modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp))
-            Text(if(slot==CortexSlot.HERMES)"Disimpan dalam profil Hermes; menggantikan key provider yang dipilih. Inference mungkin menggunakan kredit." else "Key untuk sesi ini sahaja. Inference mungkin menggunakan kredit.",color=agentMuted,fontSize=11.sp)
             AgentButton(if(slot==CortexSlot.HERMES)"Save to Hermes Profile" else "Connect Provider",key.isNotBlank()&&model.isNotBlank()){
                 if(controller.setSessionCredential(slot,selected,model.trim(),key.trim())){key="";providerSetup=false}else error=true
             }
@@ -479,7 +484,7 @@ private fun CortexAgentOrbit(slot:CortexSlot,busy:Boolean,health:String,progress
             }
         }
     }
-    val accent=when(health){"Verified","Active"->agentGreen;"Degraded","Interrupted"->agentRed;else->agentGold}
+    val accent=when(health){"Verified","Online","Active"->agentGreen;"Degraded","Interrupted"->agentRed;else->agentGold}
     Box(modifier,contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()){
             val r=size.minDimension*.43f
