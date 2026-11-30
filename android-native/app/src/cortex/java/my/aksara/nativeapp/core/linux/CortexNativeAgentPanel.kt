@@ -325,11 +325,20 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text(if(slot==CortexSlot.HERMES)"Native Provider · Hermes Profile" else "Native Provider · Session Only",color=agentGold,fontSize=13.sp)
             Box(Modifier.fillMaxWidth()){
                 AgentButton("Provider · "+selected){providerMenu=true}
-                DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false}){
-                    choices.forEach{id->DropdownMenuItem(text={Text(id)},onClick={
-                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
-                        providerMenu=false
-                    })}
+                DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false},
+                    modifier=Modifier.widthIn(min=210.dp,max=300.dp).heightIn(max=360.dp),
+                    shape=RoundedCornerShape(14.dp),containerColor=Color(0xFF20252D),
+                    tonalElevation=0.dp,border=BorderStroke(1.dp,agentEdge)){
+                    choices.forEach{id->
+                        DropdownMenuItem(
+                            text={Text(id,color=if(selected==id)agentGold else agentText,fontSize=13.sp)},
+                            trailingIcon=if(selected==id){{Text("✓",color=agentGold)}}else null,
+                            modifier=Modifier.background(if(selected==id)agentGold.copy(alpha=.09f) else Color.Transparent),
+                            onClick={
+                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
+                                providerMenu=false
+                            })
+                    }
                 }
             }
             AgentLine("Model",model.ifBlank{"Engine Default"})
