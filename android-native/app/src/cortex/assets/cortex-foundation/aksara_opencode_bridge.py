@@ -25,6 +25,8 @@ SID=re.compile(r'ses[A-Za-z0-9_.-]{1,156}')
 PID=re.compile(r'per[A-Za-z0-9_.-]{1,156}')
 LIMIT=2*1024*1024
 
+class BridgeError(RuntimeError):pass
+
 def emit(kind,**data):
     print(json.dumps({'type':kind,**data},ensure_ascii=False),flush=True)
 
@@ -89,9 +91,9 @@ class API:
             conn.request(method,path,None if body is None else json.dumps(body),headers)
             response=conn.getresponse()
             raw=response.read(LIMIT+1)
-            if len(raw)>LIMIT:raise RuntimeError('API response exceeds limit')
+            if len(raw)>LIMIT:raise BridgeError('API response exceeds limit')
             if not authenticated:return response.status
-            if response.status not in (200,201,202,204):raise RuntimeError('OpenCode API HTTP '+str(response.status))
+            if response.status not in (200,201,202,204):raise BridgeError('OpenCode API HTTP '+str(response.status))
             return json.loads(raw) if raw else {}
         finally:conn.close()
     def stream(self,events):
@@ -99,14 +101,14 @@ class API:
         try:
             conn.request('GET','/api/event',headers={'Authorization':self.auth,'Accept':'text/event-stream'})
             response=conn.getresponse()
-            if response.status!=200:raise RuntimeError('Event subscription refused')
+            if response.status!=200:raise BridgeError('Event subscription refused')
             data=[]
             while True:
                 line=response.readline(262145)
-                if not line or len(line)>262144:raise RuntimeError('Event stream disconnected or oversized')
+                if not line or len(line)>262144:raise BridgeError('Event stream disconnected or oversized')
                 if line.startswith(b'data:'):
                     data.append(line[5:].lstrip())
-                    if sum(map(len,data))>262144:raise RuntimeError('Event exceeds limit')
+                    if sum(map(len,data))>262144:raise BridgeError('Event exceeds limit')
                 elif not line.strip() and data:
                     events.put(json.loads(b''.join(data)),timeout=5);data=[]
         except Exception:
@@ -123,7 +125,7 @@ def get_ready(proc):
         while proc.stdout.read(8192):pass
     threading.Thread(target=drain,daemon=True).start()
     result=ready.get(timeout=45)
-    if not isinstance(result,dict):raise RuntimeError('Private server handshake failed')
+    if not isinstance(result,dict):raise BridgeError('Private server handshake failed')
     return result['url']
 
 def owned_session(api,root,sid,workspace):
@@ -153,7 +155,7 @@ def run(args):
     try:
         api=API(get_ready(proc),password)
         if api.call('GET','/api/session/active',authenticated=False) not in (401,403):
-            raise RuntimeError('Private API authentication not enforced')
+            raise BridgeError('Private API authentication not enforced')
         api.call('GET','/api/info')
         payload={'location':{'directory':workspace},'agent':args.agent}
         if args.model:
@@ -165,19 +167,20 @@ def run(args):
         else:row=api.call('POST','/api/session',payload)['data']
         sid=row['id']
         if not SID.fullmatch(sid) or os.path.realpath(row['location']['directory'])!=workspace:
-            raise RuntimeError('Session workspace mismatch')
+            raise BridgeError('Session workspace mismatch')
         base='/api/session/'+sid
         if sid in api.call('GET','/api/session/active')['data'] or api.call('GET',base+'/inbox')['data'] or api.call('GET',base+'/permission')['data']:
-            raise RuntimeError('Existing session is not idle; inspect it before resuming')
+            raise BridgeError('Existing session is not idle; inspect it before resuming')
         if args.session:
             api.call('POST',base+'/agent',{'agent':args.agent})
             if args.model:api.call('POST',base+'/model',{'model':payload['model']})
         write_job(job,sid)
         emit('system',subtype='cortex_opencode_session',sessionID=sid)
         events=queue.Queue(256)
-        threading.Thread(target=api.stream,args=(events,),daemon=True).start()
+        stream_thread=threading.Thread(target=api.stream,args=(events,),daemon=True)
+        stream_thread.start()
         ready=events.get(timeout=30)
-        if not ready or ready.get('type')!='server.connected':raise RuntimeError('Event handshake failed')
+        if not ready or ready.get('type')!='server.connected':raise BridgeError('Event handshake failed')
         mid='msg_'+secrets.token_hex(16)
         # Subscribe first; a turn is attributable only after its exact inbox delivery event.
         admitted=True
@@ -186,10 +189,12 @@ def run(args):
         deadline=time.monotonic()+1800
         next_poll=0
         while time.monotonic()<deadline and not stop[0]:
-            if proc.poll() is not None:raise RuntimeError('Private server exited')
+            if proc.poll() is not None:raise BridgeError('Private server exited')
             try:event=events.get(timeout=.15)
-            except queue.Empty:event={}
-            if event is None:raise RuntimeError('Event stream lost; no automatic replay')
+            except queue.Empty:
+                if not stream_thread.is_alive():raise BridgeError('Event stream ended without settlement')
+                event={}
+            if event is None:raise BridgeError('Event stream lost; no automatic replay')
             kind=event.get('type');data=event.get('data') or {};owner=data.get('sessionID')
             if kind=='permission.asked' and delivered and isinstance(owner,str) and owned_session(api,sid,owner,workspace):
                 if data.get('id') not in handled and not any(x.get('id')==data.get('id') for x in requests):
@@ -217,10 +222,11 @@ def run(args):
                     if req.get('id') not in handled and not any(x.get('id')==req.get('id') for x in requests):
                         requests.append(req)
             if active is None and requests:
+                if os.environ.get('AKSARA_NATIVE_TEST')=='1':raise BridgeError('Provider test requested tool permission; no approval granted')
                 req=requests.pop(0);fields=approval_fields(req);owner,rid,*_=fields
-                if not owned_session(api,sid,owner,workspace):raise RuntimeError('Unowned approval')
+                if not owned_session(api,sid,owner,workspace):raise BridgeError('Unowned approval')
                 current=api.call('GET','/api/session/'+owner+'/permission/'+rid)['data']
-                if approval_fields(current)!=fields:raise RuntimeError('Permission identity changed')
+                if approval_fields(current)!=fields:raise BridgeError('Permission identity changed')
                 nonce=secrets.token_hex(16);active=(fields,nonce,time.monotonic()+90)
                 emit('system',subtype='cortex_approval',job_id=job,nonce=nonce,sessionID=sid,prompt_id=rid,
                     command=fields[-2],description=fields[-1],always_allowed=bool(fields[4]))
@@ -231,7 +237,7 @@ def run(args):
                 if choice is not None:
                     if choice=='always' and not fields[4]:raise ValueError('Persistent approval not offered')
                     endpoint='/api/session/'+owner+'/permission/'+rid
-                    if approval_fields(api.call('GET',endpoint)['data'])!=fields:raise RuntimeError('Permission changed')
+                    if approval_fields(api.call('GET',endpoint)['data'])!=fields:raise BridgeError('Permission changed')
                     api.call('POST',endpoint+'/reply',{'decision':'reject' if choice=='deny' else choice})
                     handled.add(rid);active=None
                     emit('system',subtype='cortex_approval_closed',job_id=job,nonce=n,sessionID=sid);nonce=None
@@ -239,7 +245,7 @@ def run(args):
     finally:
         if nonce:path_for(job,nonce).unlink(missing_ok=True)
         if api and sid and admitted and not settled:
-            try:api.call('POST','/api/session/'+sid+'/interrupt?resume=false',{})
+            try:api.call('POST','/api/session/'+sid+'/interrupt?resume=false')
             except Exception:pass
         if proc.stdin:proc.stdin.close() # official stdio ownership lease
         try:proc.wait(timeout=5)
@@ -247,6 +253,7 @@ def run(args):
             proc.terminate()
             try:proc.wait(timeout=3)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()
+        if sid:path_for(job).unlink(missing_ok=True)
         for sig,handler in previous.items():signal.signal(sig,handler)
 
 def main():
@@ -259,7 +266,7 @@ def main():
     try:return run(parser.parse_args())
     except Exception as exc:
         # No raw request bodies, provider credentials, or HTTP auth data in logs.
-        print('OpenCode native API: '+type(exc).__name__,file=sys.stderr,flush=True)
+        print('OpenCode native API: '+(str(exc) if isinstance(exc,BridgeError) else type(exc).__name__),file=sys.stderr,flush=True)
         return 70
 
 if __name__=='__main__':sys.exit(main())
