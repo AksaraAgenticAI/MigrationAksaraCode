@@ -163,10 +163,15 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true\)/);
  assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
  assert.doesNotMatch(panel,/Text\("❯ User"/);
- const header=section(panel,'Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(9.dp))','if(!controller.historyReady(slot))');
- assert.ok(header.indexOf('Text(health')<header.indexOf('Agentic Coding Engine'));
- assert.ok(header.indexOf('Agentic Coding Engine')<header.indexOf('Text(s.model'));
+ const header=section(panel,'Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp))','if(!controller.historyReady(slot))');
+ assert.ok(header.includes('Modifier.size(32.dp)'));
+ assert.ok(header.includes('Agentic Coding Agent'));
+ assert.ok(header.includes('Autonomous Intelligence Agent'));
+ assert.ok(header.indexOf('Agentic Coding Agent')<header.indexOf('Text(health'));
+ assert.ok(header.indexOf('Text(health')<header.indexOf('Text(s.model'));
  assert.ok(header.indexOf('Text(s.model')<header.indexOf('else "Settings"'));
+ assert.equal((header.match(/Row\(Modifier.fillMaxWidth\(\),verticalAlignment/g)||[]).length,2);
+ assert.doesNotMatch(header,/Text\(slot.label|Autonomous Intelligence Engine|else "Autonomous"/);
  assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
  assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);
  assert.match(panel,/scroll.scrollTo\(next\)/);
