@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CortexNativeAgentEngineTest {
+    @Test fun nativeApprovalRequiresValidIdentityAndFullCommand() {
+        val job="a".repeat(32);val nonce="b".repeat(32)
+        val event=org.json.JSONObject().put("type","system").put("subtype","cortex_approval").put("job_id",job).put("nonce",nonce)
+            .put("session_id","s").put("prompt_id","p").put("command","python3 -c 'print(42)'").put("description","Review")
+        val parsed=CortexNativeAgentEngine.parse("hermes",event.toString())
+        assertEquals("approval",parsed?.type)
+        assertEquals("python3 -c 'print(42)'",parsed?.approval?.command)
+        assertEquals(nonce,parsed?.approval?.nonce)
+        assertNull(CortexNativeAgentEngine.parse("hermes",event.put("nonce","../bad").toString()))
+        assertNull(CortexNativeAgentEngine.parse("hermes",event.put("nonce",nonce).put("command","x".repeat(8001)).toString()))
+    }
+
     @Test fun installEventsAreAllowlisted() {
         assertEquals("download",CortexNativeAgentEngine.parse("opencode","@AKSARA_STAGE\tdownload\tcompleted")?.label)
         assertNull(CortexNativeAgentEngine.parse("opencode","@AKSARA_STAGE\tfake\tcompleted"))
