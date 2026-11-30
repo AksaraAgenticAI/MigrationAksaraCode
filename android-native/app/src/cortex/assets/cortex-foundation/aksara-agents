@@ -378,8 +378,8 @@ verify_agent(){
   local agent="$1" rc=0
   valid "$agent"
   rm -f "$state/ready-$agent"
-  step "Testing $agent inference through official structured output (one short request, timeout 180s)"
-  timeout --kill-after=10s 180 python3 /usr/local/bin/aksara-agent-verify.py verify "$agent" || rc=$?
+  step "Testing $agent inference through official structured output (one short request, timeout 300s)"
+  timeout --kill-after=10s 300 python3 /usr/local/bin/aksara-agent-verify.py verify "$agent" || rc=$?
   if [ "$rc" -ne 0 ]; then
     step "Inference not verified (exit $rc). Existing provider configuration is retained."
     return "$rc"

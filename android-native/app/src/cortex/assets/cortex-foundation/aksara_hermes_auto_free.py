@@ -44,7 +44,7 @@ def prepare(profile):
     token_path = profile / ".aksara-auto-free-token"
     if path.is_symlink() or token_path.is_symlink():
         raise RuntimeError("Hermes managed profile cannot be a symlink")
-    old = yaml.safe_load(path.read_text()) if path.exists() else {}
+    old = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
     if old is None:
         old = {}
     if not isinstance(old, dict):
@@ -55,8 +55,8 @@ def prepare(profile):
         atomic(token_path, token + "\n")
     # Only replace inference configuration, not memory, sessions, tools or skills.
     cfg = dict(old)
-    cfg["model"] = {"provider": "custom", "default": MODEL, "base_url": BASE, "api_key": token}
-    for key in ("providers", "custom_providers", "fallback_model", "fallback_models", "fallback_provider", "fallback_providers"):
+    cfg["model"] = {"provider": "custom", "default": MODEL, "base_url": BASE, "api_key": token, "context_length": 65536, "api_mode": "chat_completions"}
+    for key in ("providers", "custom_providers", "fallback_model", "fallback_models", "fallback_provider", "fallback_providers", "model_aliases"):
         cfg.pop(key, None)
     for key in ("delegation", "auxiliary"):
         block = cfg.get(key)
@@ -71,6 +71,24 @@ def prepare(profile):
             result.update(provider="custom", model=MODEL, base_url=BASE, api_key=token)
             return result
         cfg[key] = managed(block) if key == "delegation" else {name: managed(item) for name, item in block.items()}
+    # Preflight all inputs before replacing any legacy route.
+    env = profile / ".env"
+    auth_path = profile / "auth.json"
+    if env.is_symlink() or auth_path.is_symlink():
+        raise RuntimeError("Hermes credential file cannot be a symlink")
+    if auth_path.exists():
+        auth_data = json.loads(auth_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(auth_data, dict):
+            raise RuntimeError("Invalid Hermes auth store")
+        from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+        with _auth_store_lock(target_path=auth_path):
+            auth_data = _load_auth_store(auth_path)
+            if auth_data.get("providers") or auth_data.get("credential_pool") or auth_data.get("active_provider") or auth_data.get("systems"):
+                auth_data["providers"] = {}
+                auth_data.pop("credential_pool", None)
+                auth_data.pop("active_provider", None)
+                auth_data.pop("systems", None)
+                _save_auth_store(auth_data, target_path=auth_path)
     if cfg != old:
         atomic(path, yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False))
     # Remove obsolete model credentials from the Hermes profile only. Leave tool keys
@@ -114,6 +132,8 @@ def read_json(response):
 
 def select_horde(cards, payload):
     required = {key for key in ("tools", "tool_choice", "response_format") if payload.get(key) and payload.get(key) != "auto"}
+    if payload.get("tools") and payload.get("parallel_tool_calls") is not None:
+        required.add("parallel_tool_calls")
     # Preserve full history, never silently truncate to satisfy a worker.
     approx = len(json.dumps(payload.get("messages", []), ensure_ascii=False)) // 3 + int(payload.get("max_tokens") or payload.get("max_completion_tokens") or 1024)
     viable = []
@@ -151,6 +171,7 @@ def payload_for(route, original):
             payload.pop(key, None)
     if payload.get("tool_choice") == "auto" and "tool_choice" not in supported:
         payload.pop("tool_choice")
+    payload.pop("stream_options", None)
     if "max_completion_tokens" in payload:
         payload.setdefault("max_tokens", payload.pop("max_completion_tokens"))
     return HORDE, dict(payload, model=row["id"])
@@ -168,11 +189,28 @@ def valid_completion(value):
     return isinstance(msg, dict) and bool(msg.get("content") or msg.get("tool_calls"))
 
 class Router:
-    def __init__(self, token):
+    def __init__(self, token, profile=None):
         self.token = token
+        self.health_path = profile / ".aksara-auto-free-health.json" if profile is not None else None
         self.cooldowns = {}
         self.lock = threading.Lock()
         self.last = None
+        if self.health_path and self.health_path.is_file() and not self.health_path.is_symlink():
+            try:
+                saved = json.loads(self.health_path.read_text())
+                for route in ROUTES:
+                    remaining = min(300, float(saved.get("cooldowns", {}).get(route, 0)) - time.time())
+                    if remaining > 0:
+                        self.cooldowns[route] = time.monotonic() + remaining
+            except (OSError, ValueError, TypeError):
+                pass
+
+    def persist(self):
+        if self.health_path:
+            try:
+                atomic(self.health_path, json.dumps({"cooldowns": {route: time.time() + max(0, until-time.monotonic()) for route, until in self.cooldowns.items()}, "last": self.last}))
+            except OSError:
+                pass
 
     def candidates(self):
         with self.lock:
@@ -181,10 +219,13 @@ class Router:
     def failed(self, route, seconds):
         with self.lock:
             self.cooldowns[route] = time.monotonic() + seconds
+            self.persist()
 
     def attributed(self, route, model):
         with self.lock:
-            self.last = (route, model)
+            self.last = (route, str(model)[:160])
+            self.cooldowns.pop(route, None)
+            self.persist()
         # No prompt, credential or tool data is logged.
         safe = re.sub(r"[^A-Za-z0-9._:/@+-]", "", str(model))[:160]
         print("HERMES_AUTO_FREE provider=%s model=%s" % (route, safe), file=__import__("sys").stderr, flush=True)
@@ -235,6 +276,9 @@ class Router:
                                 # Forward only after a valid first data frame; never retry
                                 # after output has reached Hermes (tool calls may be partial).
                                 total = 0
+                                terminal = False
+                                meaningful = False
+                                actual_model = payload["model"]
                                 started = time.monotonic()
                                 while True:
                                     if time.monotonic() - started > 150:
@@ -247,18 +291,27 @@ class Router:
                                         continue
                                     raw = line[5:].strip()
                                     if raw == b"[DONE]":
-                                        if not committed:
-                                            raise ValueError("empty SSE")
+                                        if not committed or not terminal or not meaningful:
+                                            raise ValueError("incomplete SSE")
+                                        router.attributed(route, actual_model)
                                         self.wfile.write(b"data: [DONE]\n\n")
                                         self.wfile.flush()
                                         return
                                     frame = json.loads(raw)
                                     if not isinstance(frame, dict) or frame.get("error") or not isinstance(frame.get("choices"), list):
                                         raise ValueError("invalid SSE frame")
+                                    actual_model = frame.get("model") or actual_model
+                                    for choice in frame["choices"]:
+                                        if not isinstance(choice, dict):
+                                            raise ValueError("invalid SSE choice")
+                                        delta = choice.get("delta") or {}
+                                        if not isinstance(delta, dict):
+                                            raise ValueError("invalid SSE delta")
+                                        meaningful = meaningful or bool(delta.get("content") or delta.get("tool_calls"))
+                                        terminal = terminal or bool(choice.get("finish_reason"))
                                     if not committed:
                                         if not frame["choices"]:
                                             continue
-                                        router.attributed(route, frame.get("model") or payload["model"])
                                         self.send_response(200)
                                         self.send_header("Content-Type", "text/event-stream")
                                         self.send_header("Cache-Control", "no-cache")
@@ -291,8 +344,8 @@ class Router:
         return Handler
 
 @contextlib.contextmanager
-def serve(token):
-    router = Router(token)
+def serve(token, profile=None):
+    router = Router(token, profile)
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = True

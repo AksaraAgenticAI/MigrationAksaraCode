@@ -89,18 +89,6 @@ def emit_control(emitter,job,result):
         emitter._emit({'type':'system','subtype':'cortex_cancel','job_id':job,**result})
 
 
-def valid_key_provider(provider,variable,lookup):
-    """OpenRouter is deliberately outside Hermes' normal auth registry."""
-    if not isinstance(provider,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}",provider):
-        return False
-    if provider=="openrouter":
-        return variable=="OPENROUTER_API_KEY"
-    config=lookup(provider)
-    return bool(config is not None and config.auth_type=="api_key"
-        and isinstance(variable,str) and variable in config.api_key_env_vars
-        and (variable.endswith("_API_KEY") or variable=="HF_TOKEN"))
-
-
 def decision_path(job,nonce):
     if not JOB.fullmatch(nonce):raise ValueError('Invalid approval nonce')
     return job_path(job).with_name('hermes-'+job+'-decision-'+nonce+'.json')
@@ -311,7 +299,7 @@ def main():
                 except Exception:result={'confirmed':False,'terminal':False,'outcome':'unknown','reason':'Cancellation could not be confirmed'}
                 print(json.dumps({'type':'cortex_cancel','job_id':job,**result}),flush=True)
                 return 0 if result['confirmed'] else 3 if result.get('terminal') else 75
-            from aksara_hermes_auto_free import MODEL, prepare, serve
+            from aksara_hermes_auto_free import BASE, MODEL, prepare, serve
             if mode == 'prepare':
                 prepare(profile_home())
                 return 0
@@ -324,19 +312,22 @@ def main():
                 if skip:
                     skip = False
                     continue
-                if arg in ('--model', '--provider'):
+                if arg in ('--model', '-m', '--provider', '--base-url', '--api-key'):
                     skip = True
                     continue
-                if arg.startswith(('--model=', '--provider=')):
+                if arg.startswith(('--model=', '--provider=', '--base-url=', '--api-key=')):
                     continue
                 cleaned.append(arg)
             if mode == 'run':
                 import hermes_cli.gateway_chat_view as view
                 adapt_view(view, job)
-                cleaned += ['--model', MODEL, '--provider', 'custom']
+            else:
+                cleaned.insert(0, 'chat')
+            # Local-only token is passed in the in-process argparse vector, never the OS argv.
+            cleaned += ['--model', MODEL, '--provider', 'custom', '--base-url', BASE, '--api-key', token]
             from hermes_cli.main import main as hermes_main
             sys.argv = ['hermes', *cleaned]
-            with serve(token):
+            with serve(token, profile_home()):
                 result = hermes_main()
             return result if type(result) is int else 0
         if arguments[:1]==['interrupt'] and len(arguments)==2:
