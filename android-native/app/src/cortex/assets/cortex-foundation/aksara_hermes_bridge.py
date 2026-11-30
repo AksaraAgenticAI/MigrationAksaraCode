@@ -89,6 +89,20 @@ def emit_control(emitter,job,result):
         emitter._emit({'type':'system','subtype':'cortex_cancel','job_id':job,**result})
 
 
+def provider_key_supported(provider,variable,registry_lookup):
+    """Match the pinned Hermes runtime routes, not just the auth registry.
+    OpenRouter is deliberately omitted from that registry by upstream.
+    """
+    if not isinstance(provider,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}",provider):
+        return False
+    if not isinstance(variable,str) or not (variable.endswith('_API_KEY') or variable=='HF_TOKEN'):
+        return False
+    if provider=='openrouter':
+        return variable=='OPENROUTER_API_KEY'
+    config=registry_lookup(provider)
+    return bool(config is not None and config.auth_type=='api_key' and variable in config.api_key_env_vars)
+
+
 def decision_path(job,nonce):
     if not JOB.fullmatch(nonce):raise ValueError('Invalid approval nonce')
     return job_path(job).with_name('hermes-'+job+'-decision-'+nonce+'.json')
@@ -315,17 +329,15 @@ def main():
                     model=payload.get("model","")
                     # Exact upstream registry identity, not arbitrary URLs or environment names.
                     stage='provider_registry'
-                    from hermes_cli.auth import PROVIDER_REGISTRY
-                    if not isinstance(provider,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}",provider):
-                        return config_failure(2)
-                    config=PROVIDER_REGISTRY.get(provider)
-                    if (config is None or config.auth_type!='api_key'
-                            or not isinstance(variable,str) or variable not in config.api_key_env_vars
-                            or not (variable.endswith('_API_KEY') or variable=='HF_TOKEN')):
+                    from hermes_cli.auth_plugin_providers import registry_lookup
+                    if not provider_key_supported(provider,variable,registry_lookup):
                         return config_failure(2)
                     stage='payload'
                     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return config_failure(2)
                     if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return config_failure(2)
+                    if provider=='openrouter':
+                        from hermes_cli.auth import looks_like_openrouter_key
+                        if not looks_like_openrouter_key(key):return config_failure(2)
                     # Official profile writers handle stale route fields and credential mirrors.
                     stage='official_writer'
                     from hermes_cli.credential_lifecycle import save_provider_env_credential
@@ -351,6 +363,13 @@ def main():
                     stage='save_route'
                     set_config_value("model.provider",provider)
                     set_config_value("model.default",model)
+                    if provider=='openrouter':
+                        # The generic credential writer enumerates registry rows, so OpenRouter
+                        # requires its own official pool reconciliation after the explicit save.
+                        from hermes_cli.auth import unsuppress_credential_source
+                        from agent.credential_pool import load_pool
+                        unsuppress_credential_source(provider,'env:'+variable)
+                        load_pool(provider)
                     stage='verify_route'
                     from hermes_cli.config import get_env_value_prefer_dotenv
                     if get_env_value_prefer_dotenv(variable)!=key:
@@ -359,7 +378,7 @@ def main():
                     if not isinstance(current,dict) or current.get("provider")!=provider or current.get("default")!=model:
                         return config_failure(70)
                     return 0
-                except Exception:
+                except (Exception,SystemExit):
                     return config_failure(70)
             if mode!='run':return 2
             import hermes_cli.gateway_chat_view as view
