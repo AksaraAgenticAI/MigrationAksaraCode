@@ -19,5 +19,5 @@ jobs:
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs
 
-      - run: node --test tests/aksara-master-v20.test.cjs
+      - run: node --test tests/aksara-master-v20.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-v101-v170-foundation.test.cjs
       - run: python3 android-native/tools/test_bundle_official_skills.py
