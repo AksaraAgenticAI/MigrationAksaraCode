@@ -26,7 +26,7 @@ internal object CortexNativeAgentEngine {
     internal fun classifyFailure(text:String):String {
         val s=text.lowercase(java.util.Locale.ROOT)
         return when {
-            listOf("modulenotfounderror","importerror","hermes bridge unavailable").any{s.contains(it)} -> "Native Runtime / Dependency Failure"
+            listOf("modulenotfounderror","importerror").any{s.contains(it)} -> "Native Runtime / Dependency Failure"
             Regex("\\b(401|403)\\b").containsMatchIn(s)||listOf("unauthorized","authentication failed","invalid api key","missing api key","not authenticated","no api key","credential not found").any{s.contains(it)} -> "Provider Authentication Failed"
             Regex("\\b429\\b").containsMatchIn(s)||listOf("rate limit","quota exceeded","too many requests","insufficient quota").any{s.contains(it)} -> "Provider Quota / Rate Limit"
             Regex("\\b402\\b").containsMatchIn(s)||listOf("payment required","insufficient credits","billing").any{s.contains(it)} -> "Provider Billing / Credits"
