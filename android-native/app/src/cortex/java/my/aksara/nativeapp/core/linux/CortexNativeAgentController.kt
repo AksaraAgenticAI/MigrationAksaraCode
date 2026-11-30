@@ -271,8 +271,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun queue(slot:CortexSlot)=queues[slot]
     fun queueAvailable(slot:CortexSlot)=queueReadable[slot]==true
     fun queueRunning(slot:CortexSlot)=queueJobs[slot]?.isCompleted==false
-    private suspend fun persistQueue(slot:CortexSlot,q:CortexNativeQueue?) {
-        withContext(NonCancellable+Dispatchers.IO){history.saveQueue(slot,q)}
+    private suspend fun persistQueue(slot:CortexSlot,q:CortexNativeQueue?) = withContext(NonCancellable) {
+        withContext(Dispatchers.IO){history.saveQueue(slot,q)}
         if(q==null)queues.remove(slot)else queues[slot]=q
     }
     fun discardQueue(slot:CortexSlot) {
@@ -300,9 +300,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     current=q.next()
                     val task=q.tasks[current]
                     val receipt=CompletableDeferred<Unit>()
-                    val running=q.mark(current,"Running")
-                    persistQueue(slot,running)
-                    q=running
+                    q=q.mark(current,"Running")
+                    persistQueue(slot,q)
+                    ensureActive()
                     if(!request(slot,"run",task.prompt,fromQueue=true)||!confirm(slot){receipt.complete(Unit);finished()}){
                         dismiss(slot)
                         q=q.mark(current,"Queued");persistQueue(slot,q);current=-1
@@ -310,15 +310,19 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     }
                     receipt.await()
                     val done=state(slot)
-                    val success=done.status=="Completed"&&done.exit==0&&!done.artifactPartial
+                    val success=done.status=="Completed"&&done.exit==0&&!done.artifactPartial&&done.diagnostic.isBlank()
                     q=q.mark(current,if(success)"Completed" else "Stopped").copy(model=done.model)
                     persistQueue(slot,q);current=-1
                     if(!success)break
                 }
             }catch(e:CancellationException){
-                if(current>=0&&q.tasks[current].state=="Running")runCatching{persistQueue(slot,q.mark(current,"Interrupted"))}
+                if(current>=0&&q.tasks[current].state=="Running"){
+                    val saved=runCatching{persistQueue(slot,q.mark(current,"Interrupted"))}
+                    if(saved.isFailure)queueReadable[slot]=false
+                }
                 throw e
             }catch(_:Exception){
+                queueReadable[slot]=false
                 update(slot){it.copy(diagnostic="Queue paused: durable receipt could not be saved. Inspect history before continuing.")}
             }finally{queueJobs.remove(slot);changed()}
         }
