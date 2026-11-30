@@ -36,8 +36,8 @@ internal object AutonomousTaskQueue {
         }
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
-    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean):String=when{
-        entry.state=="partial"->"partial"
+    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
+        entry.state=="partial"||artifactPartial->"partial"
         artifactExists->"complete"
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
         checkpointExists->"recoverable"
@@ -105,9 +105,10 @@ internal object AutonomousTaskQueue {
         try{
             if(resume)withContext(Dispatchers.IO){pause(c,id,false)}
             val normalized=withContext(Dispatchers.IO){q.entries.map{e->
-                val artifact=AutonomousArtifacts.lookup(c,e.id)!=null
+                val artifact=AutonomousArtifacts.lookup(c,e.id)
+                val partial=artifact?.file?.let{it.extension=="zip"&&AutonomousWorkspace.bundleSummary(it).startsWith("Projek separa siap")}==true
                 val checkpoint=AutonomousWorkspace.canRecover(c,e.id)
-                e.copy(state=recoveryState(e,artifact,checkpoint))
+                e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial))
             }}
             update("running",normalized)
             q.entries.forEach{emit("autonomous.project.step."+it.id.take(8),when(it.state){"complete"->"returned";"queued","recoverable"->"queued";else->"unavailable"})}
