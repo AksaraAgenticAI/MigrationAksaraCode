@@ -14,7 +14,8 @@ internal data class CortexNativeState(
     val liveOperation:String="",val liveDetail:String="",
     val artifacts:List<CortexPreviewRuntime.StorageEntry> = emptyList(),val artifactNotice:Boolean=false,val artifactPartial:Boolean=false,
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
-    val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String=""
+    val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String="",
+    val startedElapsedMs:Long=0L,val durationMs:Long?=null
 ) {
     fun configured(workspace:String,mode:String,model:String,provider:String,session:String):CortexNativeState {
         val changed=workspace!=this.workspace||mode!=this.mode||model!=this.model||provider!=this.provider||session!=this.session
@@ -23,7 +24,7 @@ internal data class CortexNativeState(
             answer=if(changed)"" else answer,prompt=if(changed)"" else prompt,
             artifacts=if(changed)emptyList() else artifacts,artifactNotice=if(changed)false else artifactNotice,artifactPartial=if(changed)false else artifactPartial,
             toolEvidence=if(changed)emptyList() else toolEvidence,exit=if(changed)null else exit,
-            diagnostic=if(changed)"" else diagnostic,results=emptyList(),inspection="")
+            diagnostic=if(changed)"" else diagnostic,results=emptyList(),inspection="",startedElapsedMs=if(changed)0L else startedElapsedMs,durationMs=if(changed)null else durationMs)
     }
 }
 
@@ -137,7 +138,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
         val warning=resourceWarning()
-        update(slot){it.copy(pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        val started=android.os.SystemClock.elapsedRealtime()
+        update(slot){it.copy(startedElapsedMs=started,durationMs=null,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -198,7 +200,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 throw e
             }
             catch(_:Exception){update(slot){it.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(it.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100))}}
-            finally{jobs.remove(slot);changed();finished()}
+            finally{
+                update(slot){it.copy(startedElapsedMs=0L,durationMs=(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L))}
+                jobs.remove(slot);changed();finished()
+            }
         }
         jobs[slot]=job
         AksaraRuntimeService.start(app);changed();job.start()
