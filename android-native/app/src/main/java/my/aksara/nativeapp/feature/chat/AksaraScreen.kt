@@ -548,8 +548,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                     if(state.busy && message.role=="assistant" && message.id==state.messages.lastOrNull()?.id) LiveExecutionCard(state)
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
+                                    Box(Modifier.fillMaxWidth().aksaraMotionEntrance(message.id,enabled=animateMessage)) {
                                     AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
-                                        modifier=Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage),
                                         highlighted=highlightedMessageId==message.id,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -570,6 +570,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                         }) else null,
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
+                                    }
                                     if(message.role=="assistant"&&!message.incomplete&&message.id==state.messages.lastOrNull()?.id) LiveExecutionFeedback(state)
                                 }
                             }
@@ -712,9 +713,9 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
-    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,modifier:Modifier=Modifier) {
+    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null) {
     val ai=message.role!="user"
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
         val bubbleWidth=when {
             message.text.isEmpty()->53.dp
