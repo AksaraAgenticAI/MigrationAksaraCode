@@ -366,6 +366,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             names=attachmentNames,documentText=documentText,documentName=documentName,
             mediaJson=(media?:JSONArray()).toString(),receiptsJson=(uploadedFiles?:JSONArray()).toString(),
             sinceMs=now) else if(usesOld) available else null
+        if(hasPlugin && (effective?.documentText ?: documentText).length + pluginContext.length > 250_000) {
+            mutable.update{it.copy(error="Gabungan dokumen dan plugin melebihi bajet konteks.")};return false
+        }
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val user = Message(UUID.randomUUID().toString(), "user", question+note)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true)
