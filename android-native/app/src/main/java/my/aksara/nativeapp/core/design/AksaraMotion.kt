@@ -1,78 +1,151 @@
 package my.aksara.nativeapp.core.design
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import android.os.Build
+import android.os.PowerManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
-/** Central motion policy: honor Android's reduced-motion / animator scale. */
-internal fun aksaraAnimationsEnabled():Boolean = ValueAnimator.areAnimatorsEnabled()
+/** V1 motion tokens. No animation modifies measured size or application state. */
+internal object AksaraMotionTokens {
+    const val pressMs=95
+    const val selectionMs=150
+    const val entranceMs=200
+    const val exitMs=120
+    const val staggerMs=24
+    const val pressScale=.96f
+    fun duration(base:Int,allowed:Boolean)=if(allowed)base else 0
+}
 
-/**
- * Touch feedback is transform-only. No layout resizing or backdrop recomposition.
- * The same spring governs buttons and small interactive cards.
- */
+/** Literary screens keep their previous interaction behavior. */
+internal val LocalAksaraMotionLocked=staticCompositionLocalOf { false }
+
+/** Android animator scale is authoritative. */
+internal fun aksaraAnimationsEnabled():Boolean =
+    Build.VERSION.SDK_INT<26 || ValueAnimator.areAnimatorsEnabled()
+
 @Composable
-fun Modifier.aksaraBouncyClick(
+internal fun aksaraMotionAllowed():Boolean {
+    val context=LocalContext.current
+    val power=remember(context){context.getSystemService(PowerManager::class.java)}
+    return !LocalAksaraMotionLocked.current && aksaraAnimationsEnabled() && power?.isPowerSaveMode!=true
+}
+
+/** Preserve the existing API and click semantics for all shared controls. */
+@Composable
+fun Modifier.aksaraBouncyClick(enabled:Boolean=true,onClick:()->Unit):Modifier =
+    aksaraMotionClick(enabled=enabled,onClick=onClick)
+
+@Composable
+internal fun Modifier.aksaraMotionClick(
     enabled:Boolean=true,
+    hapticFeedback:Boolean=true,
     onClick:()->Unit
 ):Modifier {
     val interaction=remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val motion=aksaraAnimationsEnabled()
+    val locked=LocalAksaraMotionLocked.current
+    val motion=aksaraMotionAllowed()
+    val haptic=LocalHapticFeedback.current
+    val target=if(enabled&&pressed&&(motion||locked&&aksaraAnimationsEnabled())) {
+        if(locked).965f else AksaraMotionTokens.pressScale
+    } else 1f
     val scale by animateFloatAsState(
-        targetValue=if(enabled && pressed && motion) .965f else 1f,
-        animationSpec=spring(
-            dampingRatio=Spring.DampingRatioMediumBouncy,
-            stiffness=Spring.StiffnessMedium
-        ),
+        targetValue=target,
+        animationSpec=when {
+            locked -> spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMedium)
+            !motion -> snap()
+            pressed -> tween(AksaraMotionTokens.pressMs)
+            else -> spring(dampingRatio=.72f,stiffness=Spring.StiffnessHigh)
+        },
         label="aksara-press-scale"
     )
-    return this.graphicsLayer {
-        scaleX=scale
-        scaleY=scale
-    }.clickable(
-        enabled=enabled,
-        interactionSource=interaction,
-        indication=null,
-        onClick=onClick
+    return graphicsLayer { scaleX=scale;scaleY=scale }.clickable(
+        enabled=enabled,interactionSource=interaction,indication=null,
+        onClick={
+            if(!locked&&hapticFeedback)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
     )
 }
 
-/** Subtle modal entrance, implemented on the GPU layer to avoid relayout. */
+/** One-shot fade/translation. Keys are stable identities, never streamed text. */
+@Composable
+internal fun Modifier.aksaraMotionEntrance(identity:Any?,enabled:Boolean=true,delayMillis:Int=0):Modifier {
+    val allowed=aksaraMotionAllowed()&&enabled
+    val offset=with(LocalDensity.current){6.dp.toPx()}
+    val progress=remember(identity){Animatable(if(allowed)0f else 1f)}
+    LaunchedEffect(identity,allowed) {
+        if(!allowed)progress.snapTo(1f)
+        else if(progress.value<1f){
+            if(delayMillis>0)delay(delayMillis.toLong())
+            progress.animateTo(1f,tween(AksaraMotionTokens.entranceMs,easing=FastOutSlowInEasing))
+        }
+    }
+    return graphicsLayer {
+        val p=if(allowed)progress.value else 1f
+        alpha=.72f+.28f*p
+        translationY=offset*(1f-p)
+    }
+}
+
+/** Animate real state transitions, not the initial state or every token. */
+@Composable
+internal fun Modifier.aksaraMotionChange(identity:Any?,enabled:Boolean=true):Modifier {
+    val allowed=aksaraMotionAllowed()&&enabled
+    val progress=remember{Animatable(1f)}
+    var previous by remember { mutableStateOf(identity) }
+    LaunchedEffect(identity,allowed){
+        val changed=previous!=identity
+        previous=identity
+        if(allowed&&changed){
+            progress.snapTo(0f)
+            progress.animateTo(1f,tween(AksaraMotionTokens.selectionMs))
+        }else progress.snapTo(1f)
+    }
+    return graphicsLayer { alpha=if(allowed).76f+.24f*progress.value else 1f }
+}
+
+@Composable
+internal fun aksaraMotionColor(target:Color,enabled:Boolean=true):Color {
+    val allowed=aksaraMotionAllowed()&&enabled
+    val color by animateColorAsState(targetValue=target,
+        animationSpec=if(allowed)tween(AksaraMotionTokens.selectionMs) else snap(),label="aksara-state-color")
+    return color
+}
+
+/** GPU-only modal entrance. Retain legacy timing in the protected literary scope. */
 @Composable
 fun Modifier.aksaraModalEntrance():Modifier {
-    val motion=aksaraAnimationsEnabled()
+    val locked=LocalAksaraMotionLocked.current
+    val motion=if(locked)aksaraAnimationsEnabled() else aksaraMotionAllowed()
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered=true }
     val scale by animateFloatAsState(
         targetValue=if(entered || !motion)1f else .96f,
-        animationSpec=spring(
-            dampingRatio=Spring.DampingRatioMediumBouncy,
-            stiffness=Spring.StiffnessMediumLow
+        animationSpec=if(!motion)snap() else spring(
+            dampingRatio=if(locked)Spring.DampingRatioMediumBouncy else .8f,
+            stiffness=if(locked)Spring.StiffnessMediumLow else Spring.StiffnessMediumHigh
         ),
         label="aksara-modal-scale"
     )
     val alpha by animateFloatAsState(
         targetValue=if(entered || !motion)1f else 0f,
-        animationSpec=tween(durationMillis=170),
+        animationSpec=if(!motion)snap() else tween(durationMillis=if(locked)170 else AksaraMotionTokens.entranceMs),
         label="aksara-modal-opacity"
     )
-    return this.graphicsLayer {
-        scaleX=scale
-        scaleY=scale
-        this.alpha=alpha
-    }
+    return graphicsLayer { scaleX=scale;scaleY=scale;this.alpha=alpha }
 }
