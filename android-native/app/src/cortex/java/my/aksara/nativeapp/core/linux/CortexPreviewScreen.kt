@@ -1307,6 +1307,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         if(checks.any{it.contains("APT",true)||it.contains("Dpkg",true)} && checks.any{it.startsWith("[FAIL")&&(it.contains("APT",true)||it.contains("Dpkg",true))})
             CortexModalAction("Repair APT","terminal"){command("aksara-doctor --repair-apt")}
         if(checks.any{it.contains("Degraded")||it.contains("Interrupted")}) CortexModalAction("Recover Stale Readiness","terminal"){command("aksara-doctor --recover")}
+        if(checks.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")})CortexModalAction("Repair Workstation (Offline)","terminal"){command("aksara-doctor --repair-workstation")}
         CortexModalAction("Dependency Inventory","terminal"){command("aksara-doctor --dependencies")}
     }
 }
