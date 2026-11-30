@@ -30,7 +30,7 @@ import my.aksara.nativeapp.core.design.*
         "Game" to "Stockfish Engine"
     ))
     AboutSection("RUNTIME · PEMERHATIAN",listOf(
-        "Thinking" to if(state.mode=="gelap")"Gelap" else "Cahaya",
+        "Thinking" to thinkingModeLabel(state.mode),
         "Memori" to if(state.memoryEnabled)"ON" else "OFF",
         "Provider terakhir" to state.lastProvider.ifBlank{"Belum dilaporkan"},
         "Model terakhir" to state.lastModel.ifBlank{"Belum dilaporkan"},

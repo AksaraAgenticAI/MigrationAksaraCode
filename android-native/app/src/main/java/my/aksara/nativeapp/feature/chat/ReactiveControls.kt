@@ -61,7 +61,7 @@ internal fun ReactiveThinkingButton(
     AksaraGlassSurface(
         Modifier.size(44.dp).aksaraBouncyClick(onClick = onClick).semantics {
             contentDescription = "Thinking Mode"
-            stateDescription = (if (mode == "gelap") "Gelap" else "Cahaya") +
+            stateDescription = thinkingModeLabel(mode) +
                 if (processing) " · Memproses" else " · Sedia"
             testTag = "thinking-glass-button"
         }, radius = 13.dp, blur = 2.dp, brush = controlBrush,

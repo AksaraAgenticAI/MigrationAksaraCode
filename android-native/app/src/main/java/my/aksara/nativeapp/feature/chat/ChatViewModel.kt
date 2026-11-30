@@ -23,7 +23,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 data class ChatState(val messages: List<Message> = emptyList(), val archive: List<Message> = emptyList(), val busy: Boolean = false,
-    val error: String? = null, val providers: List<Pair<String, String>> = emptyList(), val providerDetails: Map<String, String> = emptyMap(), val providerHealth: ProviderHealthSnapshot? = null, val sessionStarts: List<String> = emptyList(), val mode: String = "cahaya", val loaded: Boolean = false, val nextJourney: String? = null,
+    val error: String? = null, val providers: List<Pair<String, String>> = emptyList(), val providerDetails: Map<String, String> = emptyMap(), val providerHealth: ProviderHealthSnapshot? = null, val sessionStarts: List<String> = emptyList(), val mode: String = "adaptive", val loaded: Boolean = false, val nextJourney: String? = null,
     val memoryEnabled: Boolean = true, val memoryNotes: String = "", val summaryStatus: String = "not_requested",
     val learning:LearningSnapshot=LearningSnapshot(),
     val resumedFromHistory: Boolean = false,
@@ -67,7 +67,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var savedContext = SavedConversationContext()
     private var contextReadable = true
     private val thinkingPrefs=app.getSharedPreferences("aksara_native_thinking",android.content.Context.MODE_PRIVATE)
-    private val mutable = MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","cahaya")?.takeIf{it in setOf("cahaya","gelap")} ?: "cahaya"))
+    private val mutable = MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","adaptive")?.takeIf{it in setOf("cahaya","adaptive","gelap")} ?: "adaptive"))
     val state = mutable.asStateFlow()
     private var requestJob: Job? = null
     private var archiveMutation = false
@@ -135,7 +135,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshProviders()
     }
-    fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
+    fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
     private suspend fun persistContext() {
         if (contextReadable) contextMutex.withLock { contextStore.save(savedContext) }
     }

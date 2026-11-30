@@ -27,12 +27,12 @@ import my.aksara.engine.avatar.VoiceAvatarView
     onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Bahasa Santai",
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
-    captionsEnabled:Boolean=true,onCaptions:(Boolean)->Unit={},preview:Boolean=false){
+    captionsEnabled:Boolean=true,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false){
     val margins=aksaraDeviceMargins()
     val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
     var modePicker by remember{mutableStateOf(false)};var stylePicker by remember{mutableStateOf(false)}
-    var routePicker by remember{mutableStateOf(false)}
+    var routePicker by remember{mutableStateOf(initialRoutePicker)}
     val captionsVisible = captionsEnabled
     var captionEditor by remember { mutableStateOf(false) }
     var captionDraft by remember { mutableStateOf("") }
@@ -148,7 +148,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Column(Modifier.weight(1f)){AksaraText("Gaya bahasa",size=10f,line=14.5f,color=Color(0xffd3c3ab));Spacer(Modifier.height(4.dp));AksaraButton(style,{stylePicker=true},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
-                        Column(Modifier.weight(1f)){AksaraText("Thinking Mode",size=10f,line=14.5f,color=Color(0xffd3c3ab));Spacer(Modifier.height(4.dp));AksaraButton(if(mode=="gelap")"Gelap" else "Cahaya",{modePicker=true},Modifier.fillMaxWidth(),icon="brain",size=11f,height=42.dp,radius=17.dp)}
+                        Column(Modifier.weight(1f)){AksaraText("Thinking Mode",size=10f,line=14.5f,color=Color(0xffd3c3ab));Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{modePicker=true},Modifier.fillMaxWidth(),icon=my.aksara.nativeapp.feature.chat.thinkingModeIcon(mode),size=11f,height=42.dp,radius=17.dp)}
                     }
                     Spacer(Modifier.height(8.dp));AksaraText("Volume",size=10f,line=14.5f,color=Color(0xffd3c3ab));Spacer(Modifier.height(4.dp))
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
@@ -220,7 +220,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
         }
         if(modePicker||stylePicker||routePicker||captionEditor)Box(Modifier.fillMaxSize().background(Color(0,0,0,80)).clickable{modePicker=false;stylePicker=false;routePicker=false;captionEditor=false},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp),radius=24.dp,blur=29.dp,brush=DialogGradient,border=Color(245,217,176,108),saturation=1.14f){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).height(if(modePicker) 190.dp else if(captionEditor) 310.dp else 450.dp).padding(18.dp),enabled=routePicker || captionEditor){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).height(if(modePicker) 240.dp else if(captionEditor) 310.dp else 450.dp).padding(18.dp),enabled=routePicker || captionEditor){
                     AksaraText(if(captionEditor)"Betulkan transkripsi" else if(routePicker)"Peranti Audio" else if(modePicker)"Thinking Mode" else "Gaya bahasa",size=17f,weight=600)
                     if(stylePicker){Spacer(Modifier.height(5.dp));AksaraText("Pilih Bahasa Santai atau loghat. Menukar gaya akan sambung semula sesi Live.",size=10f,line=15f,color=AksaraColors.muted)}
                     if(captionEditor) {
@@ -258,11 +258,13 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             " · Noise "+(if(state.noiseSuppression)"ON" else "Belum tersedia")+
                             " · Aras MIC "+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
+                    } else if(modePicker){
+                        my.aksara.nativeapp.feature.chat.ThinkingModeSelector(mode,onMode=onMode)
                     } else {
                         Spacer(Modifier.height(16.dp))
-                        (if(modePicker)listOf("Cahaya","Gelap") else VoiceLanguageStyles).forEach{choice->
+                        VoiceLanguageStyles.forEach{choice->
                             AksaraButton((if(stylePicker&&choice==style)"✓  " else "")+choice,{
-                                if(modePicker)onMode(choice.lowercase()) else onStyle(choice)
+                                onStyle(choice)
                                 modePicker=false;stylePicker=false
                             },Modifier.fillMaxWidth(),height=42.dp,radius=16.dp)
                             Spacer(Modifier.height(8.dp))

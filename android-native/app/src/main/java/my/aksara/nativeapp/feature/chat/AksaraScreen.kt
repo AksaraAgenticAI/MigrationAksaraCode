@@ -453,7 +453,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     fun open(value: String) {
         focus.clearFocus(); keyboard?.hide()
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
-        if(value=="voice") voiceIndicator=VoiceLinkState.CONNECTING
+        if(value in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.CONNECTING
         overlay = value
     }
     LaunchedEffect(externalRequest?.id) {
@@ -470,7 +470,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onExternalConsumed(request.id)
     }
     BackHandler(overlay != null) {
-        if(overlay=="voice") voiceIndicator=VoiceLinkState.IDLE
+        if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         overlay = when(overlay){"explorer","monitor","research"->"settings";"media","game-hub"->"portal";else->null}
     }
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
@@ -679,7 +679,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                         }
                     }
                 }else AksaraOverlay(overlay!!, state, onClose={
-                    if(overlay=="voice") voiceIndicator=VoiceLinkState.IDLE
+                    if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
                     overlay=null
                 }, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;onSend(question);Unit},onVoiceTurns=onVoiceTurns,
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
