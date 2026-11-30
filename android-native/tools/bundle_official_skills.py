@@ -103,12 +103,47 @@ def build_source(source, checkout, target, catalog, report):
                 notices.extend(p for p in folder.iterdir() if p.is_file() and not p.is_symlink() and NOTICE_RE.match(p.name))
             for i, p in enumerate(sorted(set(notices))):
                 shutil.copyfile(p, dest / ("NOTICE-" + str(i) + ".txt"))
-            # References, scripts and assets require file-level rights review.
-            # Do not execute or distribute a dependency merely because SKILL.md is licensed.
-            extra = [p.relative_to(root).as_posix() for p in skill.parent.rglob("*")
-                     if p.is_file() and p != skill and not LICENSE_RE.match(p.name)
-                     and not NOTICE_RE.match(p.name)]
-            row.update({"status": "instruction-packaged", "license": kind, "additionalFilesPendingReview": extra})
+            # Preserve text resources only where the local license evidence is clear.
+            # Binary resources, unexpected files, symlinks and different licenses remain in the audit.
+            # Bundled scripts are inert assets; neither packaging nor the Android reader executes them.
+            extra, bundled = [], []
+            for p in sorted(skill.parent.rglob("*")):
+                if not p.is_file() or p == skill:
+                    continue
+                rel = p.relative_to(skill.parent)
+                upstream = p.relative_to(root).as_posix()
+                if p.is_symlink():
+                    extra.append(upstream)
+                    continue
+                if LICENSE_RE.match(p.name) or NOTICE_RE.match(p.name):
+                    # Only preserve license/notice files within the skill's resource directories.
+                    if len(rel.parts) == 1:
+                        shutil.copyfile(p, dest / rel)
+                    continue
+                if rel.parts[0] not in ("references", "scripts", "assets"):
+                    extra.append(upstream)
+                    continue
+                # A separate nested skill gets its own independently audited entry.
+                if any((parent / "SKILL.md").is_file() for parent in p.parents
+                       if parent != skill.parent and parent.is_relative_to(skill.parent)):
+                    continue
+                try:
+                    resource = read_text(p)
+                    resource_kind, resource_evidence = governing_license(root, p.parent)
+                    identifiers = re.findall(r"SPDX-License-Identifier:\s*([^\r\n*]+)", resource, re.I)
+                    if (resource_kind != kind or resource_evidence != evidence
+                            or "\x00" in resource or any(i.strip().lower() != kind.lower() for i in identifiers)
+                            or p.name.startswith(".") or p.suffix.lower() in (".pem", ".key", ".p12", ".pfx")):
+                        extra.append(upstream)
+                        continue
+                    dst = dest / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(p, dst)
+                    bundled.append(upstream)
+                except (UnicodeError, OSError):
+                    extra.append(upstream)
+            row.update({"status": "instruction-packaged", "license": kind,
+                        "additionalFilesPackaged": bundled, "additionalFilesPendingReview": extra})
             catalog.append({"id": key, "organization": org, "repository": repo, "commit": commit,
                             "name": frontmatter(text, "name") or skill.parent.name,
                             "sourcePath": relative, "license": kind,
