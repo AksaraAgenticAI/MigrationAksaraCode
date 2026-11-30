@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
@@ -110,43 +111,62 @@ private val SharedDialogGradient: Brush by lazy {
 }
 val GlassGradient: Brush get() = SharedGlassGradient
 val DialogGradient: Brush get() = SharedDialogGradient
+/** Optical material roles: content is not a second floating lens. */
+enum class LiquidGlassRole { Auto, Floating, Content, Modal, Row, Bubble }
+private val LocalGlassDepth = staticCompositionLocalOf { 0 }
+
+/** V3 replaces the nested frosted surface across the shared UI, including literary routes.
+ * The Haze source remains the real scene, never a previous lens's tint. */
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
-    brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f, content: @Composable BoxScope.() -> Unit) {
+    brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
+    role: LiquidGlassRole = LiquidGlassRole.Auto, content: @Composable BoxScope.() -> Unit) {
+    val depth = LocalGlassDepth.current
+    val material = if(role == LiquidGlassRole.Auto) {
+        if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
+    } else role
+    val ime = LocalFluidityIme.current
+    val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
+    val useShader = optical && !ime && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
-    val ancestorPaints=LocalBackdropPaints.current
-    val surfaceBackdrop=remember {HazeState()}
-    val saturationEffect=remember(saturation){android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply{setSaturation(saturation)})).asComposeRenderEffect()}
-    val fluidity=LocalFluidityEnabled.current
-    val ime=LocalFluidityIme.current
-    val lens=remember(fluidity){if(fluidity) FluidityLens() else null}
-    val effectiveBlur=if(fluidity&&ime) minOf(blur,5.dp) else blur
-    val effectStyle=remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur*1.75f,noiseFactor=0f) }
-    val backdropEffects=ancestorPaints.fold(Modifier.hazeEffect(haze,effectStyle)){m,paint->m.hazeEffect(paint,effectStyle)}
-    val outlineAccent = LocalGlassOutlineAccent.current
-    val outline = if (outlineAccent != null && border.alpha > 0f)
-        outlineAccent.copy(alpha = border.alpha.coerceAtLeast(.82f)) else border
-    val materialModifier=if(fluidity&&outline.alpha>0f&&outline.alpha<.8f&&outlineAccent==null) {
-        Modifier.border(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=.55f),Color.White.copy(alpha=.12f),Color.White.copy(alpha=.30f))),shape)
-    } else Modifier.border(1.dp,outline,shape)
-    Box(modifier.clip(shape).then(materialModifier)) {
-        // CSS backdrop-filter establishes a backdrop root. Descendant filters sample
-        // this surface's translucent paint, while the parent backdrop stays behind it.
-        // Keep the incoming filtered image outside the descendant source recording.
-        Box(Modifier.matchParentSize()
-            .graphicsLayer{
-                val compact=size.height <= 120.dp.toPx() && radius >= 17.dp
-                renderEffect=if(fluidity && !ime && compact) lens?.effect(size.width,size.height,radius.toPx()) ?: saturationEffect else if(fluidity&&ime) null else saturationEffect
-            }.then(backdropEffects)
-            .hazeSource(surfaceBackdrop).background(brush))
-        CompositionLocalProvider(LocalBackdrop provides surfaceBackdrop,LocalBackdropPaints provides emptyList()){content()}
+    val lens = remember(useShader) { if(useShader) FluidityLens() else null }
+    val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
+    // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
+    val effectiveBlur = if(ime) 2.dp else if(material == LiquidGlassRole.Modal) 3.dp else 1.dp
+    val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
+    val tone = when(material) {
+        LiquidGlassRole.Content -> Color(0x63081521)
+        LiquidGlassRole.Modal -> Color(0x650B1722)
+        LiquidGlassRole.Floating -> Color(0x350A1722)
+        LiquidGlassRole.Row -> Color(0x0DFFFFFF)
+        LiquidGlassRole.Bubble -> Color(0x65091320)
+        else -> Color.Transparent
+    }
+    val accent = LocalGlassOutlineAccent.current
+    val selected = accent ?: border.takeIf { it.alpha >= .8f }
+    val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
+        else if(optical && !useShader) Modifier.border(.5.dp,Color.White.copy(alpha=.25f),shape)
+        else Modifier
+    val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
+    Box(modifier.shadow(elevation,shape,clip=false).clip(shape).then(edge)) {
+        if(optical) {
+            Box(Modifier.matchParentSize()
+                .graphicsLayer {
+                    renderEffect=if(useShader) lens?.effect(size.width,size.height,radiusPx) else null
+                }
+                .hazeEffect(haze,effectStyle))
+        }
+        Box(Modifier.matchParentSize().background(tone))
+        CompositionLocalProvider(LocalGlassDepth provides depth+1) { content() }
     }
 }
 @Composable fun AksaraButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null,
     size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, leadingText:String?=null,iconSize:Dp?=null) {
     val engine=icon=="code"||icon=="terminal"
+    val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
+    val controlShape=RoundedCornerShape(controlRadius)
     val material=remember(icon) { when{engine->cssGradient(180f,listOf(Color(255,255,255,11),Color(5,8,16,41)));icon=="brain"||icon=="sun"||icon=="moon"->cssGradient(145f,listOf(Color(238,201,140,22),Color(19,31,49,31)));icon=="send"->cssGradient(145f,listOf(Color(244,216,171,14),Color(64,87,112,9)));else->GlassGradient} }
     val edge=when{engine->Color(233,205,158,87);icon=="brain"||icon=="sun"||icon=="moon"->Color(245,208,157,110);icon=="send"->Color(244,213,166,77);else->AksaraColors.border}
-    AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(RoundedCornerShape(radius)).aksaraBouncyClick(enabled = enabled, onClick = onClick), radius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=edge,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
+    AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=edge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
         Row(Modifier.align(Alignment.Center).padding(horizontal = if(leadingText!=null)11.dp else if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(leadingText!=null)7.dp else if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if(leadingText!=null)AksaraText(leadingText,size=size,line=size*1.4f,weight=500,color=AksaraColors.gold)
             if (icon != null) AksaraIcon(icon, Modifier.size(iconSize?:if(icon=="code")15.dp else if(icon=="terminal")17.dp else if(icon=="brain")23.dp else if(icon=="send")19.dp else if(icon=="voice"&&size<10)12.dp else if(size<10)15.dp else 18.dp), contentColor)

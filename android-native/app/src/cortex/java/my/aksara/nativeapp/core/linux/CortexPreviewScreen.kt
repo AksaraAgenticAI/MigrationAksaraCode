@@ -530,7 +530,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=22.dp,blur=12.dp,brush=glassTint,border=glassEdge) {
+        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 CortexOrbit(vm.status,stateColor,Modifier.size(48.dp),dialog.isEmpty() && browserRequest==null)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -549,7 +549,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
             }
         }
-        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=20.dp,blur=28.dp,brush=terminalTint,border=glassEdge) {
+        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             if(!nativeSelected) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -736,7 +736,7 @@ private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,mod
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=aksaraMotionColor(if(selected) pale else muted)
     AksaraGlassSurface(modifier.height(51.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
-        radius=14.dp,blur=9.dp,brush=if(selected) selectedTabTint else glassTint,border=outline) {
+        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(16.dp),aksaraMotionColor(if(selected) gold else muted))
@@ -861,8 +861,8 @@ private fun CortexCommandBar(
     var focused by remember { mutableStateOf(false) }
     val edge by animateColorAsState(if(focused && enabled) gold.copy(alpha=.88f) else glassEdge,
         animationSpec=tween(140),label="Command focus")
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=12.dp,
-        brush=glassTint,border=edge) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=1.dp,
+        role=LiquidGlassRole.Floating,border=edge) {
         Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
                 .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
@@ -909,7 +909,7 @@ private fun CortexCommandBar(
 
 @Composable
 private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier, enabled:Boolean=true, highlight:Boolean=false, onClick:()->Unit) {
-    AksaraGlassSurface(modifier.aksaraBouncyClick(enabled=enabled,onClick=onClick),radius=14.dp,blur=9.dp,brush=glassTint,
+    AksaraGlassSurface(modifier.aksaraBouncyClick(enabled=enabled,onClick=onClick),radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,
         border=if(highlight) gold.copy(alpha=.8f) else glassEdge) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
             if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) gold else muted)

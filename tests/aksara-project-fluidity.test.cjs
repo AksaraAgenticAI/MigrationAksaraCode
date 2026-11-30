@@ -17,8 +17,8 @@ test("optical shader scoped with IME performance fallback",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(f,/createRuntimeShaderEffect/);
   assert.match(f,/backdrop.eval\(samplePoint\)/);
-  assert.match(d,/if\(fluidity && !ime && compact\)/);
-  assert.match(d,/minOf\(blur,5.dp\)/);
+  assert.match(d,/val useShader = optical && !ime/);
+  assert.match(d,/if\(ime\) 2.dp/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay !in setOf\("library","novel","literary-notice"\)/);
 });
 test("shared Markdown and code controls remain selectable",()=>{
@@ -70,6 +70,17 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
 });
 
 test("Ocean optical material controls glare without altering wallpaper",()=>{
- assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.43/);
- assert.match(read(main+"feature/chat/AksaraScreen.kt"),/if\(fluidity\) SolidColor\(Color\(0xAE0B1420\)\)/);
+ assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.48/);
+ assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
+});
+
+test("V3 shares scene without recursively recording tinted glass and differentiates content from controls",()=>{
+ const d=read(main+"core/design/AksaraDesign.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),m=read(main+"feature/chat/AksaraGlassModal.kt"),l=read(main+"feature/library/LibraryContent.kt");
+ assert.match(d,/enum class LiquidGlassRole/);
+ assert.match(d,/if\(depth == 0\) LiquidGlassRole.Floating else LiquidGlassRole.Row/);
+ assert.doesNotMatch(d,/hazeSource\(surfaceBackdrop\)/);
+ assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(backdrop\),ocean=true\)/);
+ assert.match(m,/LocalBackdrop provides haze/);
+ assert.match(m,/role = LiquidGlassRole.Modal/);
+ assert.match(l,/role=LiquidGlassRole.Row,border=Color.Transparent/);
 });
