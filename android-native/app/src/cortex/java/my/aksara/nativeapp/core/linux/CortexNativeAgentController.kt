@@ -335,7 +335,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun respondApproval(slot:CortexSlot,nonce:String,choice:String){
         val current=state(slot)
         val approval=current.approval?:return
-        if(slot!=CortexSlot.HERMES||!isBusy(slot)||current.approvalSending||approval.nonce!=nonce||(choice !in setOf("once","deny")&&!(choice=="always"&&approval.alwaysAllowed)))return
+        if(slot==CortexSlot.MAIN||approval.agent!=id(slot)||!isBusy(slot)||current.approvalSending||approval.nonce!=nonce||(choice !in setOf("once","deny")&&!(choice=="always"&&approval.alwaysAllowed)))return
         update(slot){it.copy(approvalSending=true)}
         scope.launch{
             val sent=try{CortexNativeAgentEngine.respondApproval(app,approval,choice)}catch(e:CancellationException){throw e}catch(_:Exception){false}
