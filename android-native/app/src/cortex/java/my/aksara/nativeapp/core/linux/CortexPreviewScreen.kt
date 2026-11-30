@@ -133,7 +133,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun raw(slot:CortexSlot)=rawSlots[slot]==true
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
-        if(nativeAgents.isBusy(slot))return
+        if(nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot))return
         if(operation in setOf("provider","setup","update","repair","install","execution-policy","antigravity"))nativeAgents.invalidateVerification(slot)
         rawSlots[slot]=true
         if(!rawActive(slot)) launchAgent(slot,operation)
@@ -157,6 +157,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if(status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return
         nativeAgents.confirm(slot){refreshAgents()}
     }
+    internal fun startNativeQueue(slot:CortexSlot,input:String?):Boolean =
+        nativeAgents.startQueue(slot,input,{
+            status=="Ready"&&!busy&&!rawActive(slot)&&agentLaunchJob?.isActive!=true&&readyForNativeRun(slot)
+        }){refreshAgents()}
     internal fun refreshNative(){refreshAgents()}
     internal fun slotStatus(slot:CortexSlot):String = when {
         nativeAgents.isBusy(slot) -> if(nativeAgents.state(slot).operation=="install") "Installing" else "Active"
@@ -592,7 +596,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         CortexCommandBar(
             value=input,
-            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && nativeState.pending==null && vm.readyForNativeRun(selectedSlot) else vm.session?.isRunning==true)),
+            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && !vm.nativeAgents.queueRunning(selectedSlot) && nativeState.pending==null && vm.readyForNativeRun(selectedSlot) else vm.session?.isRunning==true)),
             placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             onValueChange={setInput(it)},
             onPaste={setInput(vm.clipboard().filter { it == '\n' || it == '\t' || !Character.isISOControl(it) })},
