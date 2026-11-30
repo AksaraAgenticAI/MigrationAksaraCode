@@ -538,21 +538,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text("Cortex Engine · Shaiful Ridhwan",color=gold,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text("Ubuntu 26.04 · ARM64 · Native ELF Loader",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text(if(vm.status=="Ready") "Online" else vm.status,color=stateColor,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
-                    Text("${vm.activeCount}/3 Active",color=muted,fontSize=9.sp,maxLines=1)
-                    Box {
-                        Canvas(Modifier.matchParentSize()) {
-                            drawLine(gold.copy(alpha=.30f),Offset(8.dp.toPx(),size.height/2f),Offset(size.width-8.dp.toPx(),size.height/2f),1.dp.toPx(),StrokeCap.Round)
-                        }
-                        Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                        CortexSlot.entries.forEach { slot ->
-                            val health=vm.slotStatus(slot)
-                            CortexTriNode(slot,health,dialog.isEmpty() && browserRequest==null)
-                        }
-                        }
-                    }
-                }
             }
         }
         Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -567,12 +552,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=20.dp,blur=28.dp,brush=terminalTint,border=glassEdge) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
+                if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
                 Text(selectedSlot.label,color=gold,fontSize=12.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f))
                 if(!mainSelected && vm.raw(selectedSlot)) {
                     Text("Native UI",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
                     if(vm.rawActive(selectedSlot)) Text("Stop",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
                     else Text("Relaunch",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    CortexSlot.entries.forEach { slot -> CortexTriNode(slot,vm.slotStatus(slot),dialog.isEmpty() && browserRequest==null) }
                 }
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
@@ -749,18 +737,14 @@ private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,mod
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=if(selected) pale else muted
     val statusColor=when(status) { "Active","Online","Verified" -> green; "Error","Degraded","Interrupted" -> Color(0xFFE07A88); "Checking","Installing","Setup","Setup Required","Installed" -> gold; else -> muted }
-    AksaraGlassSurface(modifier.height(65.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
-        radius=16.dp,blur=8.dp,brush=if(selected) selectedTabTint else inactiveTabTint,border=outline) {
+    AksaraGlassSurface(modifier.height(51.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
+        radius=14.dp,blur=9.dp,brush=if(selected) selectedTabTint else glassTint,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraIcon(slot.icon,Modifier.size(18.dp),if(selected) gold else muted)
+            AksaraIcon(slot.icon,Modifier.size(16.dp),if(selected) gold else muted)
             Text(slot.label,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(5.dp).background(statusColor,RoundedCornerShape(50)))
-                Text(status,color=statusColor,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }
         }
         if(selected) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.60f).height(2.dp)) {
             drawLine(Brush.horizontalGradient(listOf(Color.Transparent,gold,Color.Transparent)),
@@ -1073,7 +1057,6 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
         }
     }
     Text("Runtime Telemetry · Live",color=gold,fontSize=13.sp)
-    Text("CPU aplikasi Aksara sahaja; proses Linux anak tidak termasuk.",color=muted,fontSize=11.sp)
     val m=metrics
     if(m==null) Text("Menunggu bacaan runtime…",color=muted,fontSize=12.sp)
     else {
@@ -1330,13 +1313,34 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         for(label in listOf("RootFS & Native ELF","APT & Developer Toolchain","Agent Runtime","Storage & Lifecycle")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
     } else {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=220.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            items(checks){line->
-                Text(line,color=when{line.startsWith("[PASS]")->green;line.startsWith("[FAIL")->Color(0xFFE07A88);else->pale},fontSize=11.sp)
+            val grouped=checks.groupBy { line ->
+                val label=line.substringAfter("]","").trim().lowercase()
+                when {
+                    line.startsWith("HTTP ") || label.contains("dns") || label.contains("https") -> "Network"
+                    label.contains("hermes") || label.contains("opencode") || line.startsWith("[AGENT]") -> "Agent Dependencies"
+                    label.contains("python") -> "Python Environment"
+                    label.contains("node") || label.contains("npm") || label.contains("pnpm") -> "Node Environment"
+                    label.contains("rootfs") || label.contains("arm64") || label.contains("storage") || label.contains("glibc") || label.contains("loader") -> "Runtime"
+                    else -> "Developer Tools"
+                }
+            }
+            items(grouped.entries.toList()){(label,entries)->
+                var expanded by remember(label){mutableStateOf(false)}
+                val failed=entries.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")}
+                val limited=entries.any{it.startsWith("[LIMITED]")||it.startsWith("[AGENT]")||it.contains("not execution tested",true)||it.startsWith("HTTP ")}
+                val allPassed=entries.all{it.startsWith("[PASS]")} && !limited
+                val summary=when{failed->"Failed";running->"Running";allPassed->"Passed";else->"Limited / observed"}
+                Column {
+                    Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(label,color=pale,fontSize=11.sp,modifier=Modifier.weight(1f))
+                        Text(summary,color=if(failed)Color(0xFFE07A88) else if(allPassed&&!running)green else gold,fontSize=10.sp)
+                    }
+                    if(expanded) entries.forEach{line->Text(line,color=when{line.startsWith("[FAIL")||line.startsWith("[MISSING]")->Color(0xFFE07A88);else->pale},fontSize=10.sp)}
+                }
             }
         }
     }
     if(exit!=null) CortexStatusLine("Diagnostic Result",if(exit==0) "Completed" else "Exit $exit",if(exit==0)green else gold)
-    CortexStatusLine("Interactive PTY / IME","Device Test Required")
     if(running) TextButton(onClick={request=0;running=false;exit=null}){Text("Cancel Diagnostics",color=gold)}
     else {
         CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}

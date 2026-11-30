@@ -219,13 +219,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                     Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Agent" else "Autonomous Intelligence Agent",
                         color=agentGold,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold,
                         modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-                    Text(health,color=when(health){"Verified","Online","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
+                    if(health!="Online") Text(health,color=when(health){"Verified","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
                     if(slot==CortexSlot.OPENCODE)Text(s.mode.replaceFirstChar{it.uppercase()},color=agentMuted,fontSize=10.sp)
-                    if(usable&&!busy&&!queueRunning)Text(if(showSettings)"Close" else "Settings",color=agentGold,fontSize=11.sp,fontWeight=FontWeight.Medium,
-                        modifier=Modifier.clickable{showSettings=!showSettings;settings=false;providerSetup=false;advanced=false}.padding(vertical=2.dp))
+                    if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false},modifier=Modifier.size(32.dp)){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
                 }
             }
         }
@@ -307,7 +306,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
         }
         if(s.toolEvidence.isNotEmpty()){
-            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Tool Results" else "Tool Results & Test Evidence",color=agentGold)}
+            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else "Evidence · "+s.toolEvidence.size+" records",color=agentGold)}
             if(showToolEvidence){Text("Output sebenar yang dilaporkan engine; tidak semua tool melaporkan exit code. Tiada keputusan ujian disimpulkan daripada animasi.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.toolEvidence.joinToString("\n\n"),color=agentText,fontSize=11.sp)}}
         }
         if(s.inspection.isNotEmpty()){
