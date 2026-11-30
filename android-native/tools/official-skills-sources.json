@@ -1,0 +1,52 @@
+[
+  {
+    "organization": "Anthropic",
+    "repository": "anthropics/skills",
+    "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba"
+  },
+  {
+    "organization": "OpenAI",
+    "repository": "openai/skills",
+    "commit": "49f948faa9258a0c61caceaf225e179651397431"
+  },
+  {
+    "organization": "OpenAI",
+    "repository": "openai/plugins",
+    "commit": "981b02c0c44058b595f3b4180002c3ae3c806d40"
+  },
+  {
+    "organization": "Nous Research",
+    "repository": "NousResearch/hermes-agent",
+    "commit": "3be1f55e2689bdd27cbd171b2708cc4a3826b054"
+  },
+  {
+    "organization": "Google",
+    "repository": "google-gemini/gemini-skills",
+    "commit": "c4d0c62c1240e08a90546186bf320600ab6a039a"
+  },
+  {
+    "organization": "Microsoft",
+    "repository": "microsoft/skills",
+    "commit": "47eb3888eb42aef074fcb617931bf6e5934e45d9"
+  },
+  {
+    "organization": "Hugging Face",
+    "repository": "huggingface/skills",
+    "commit": "aafb3adfb80951cc90836cc6fd17bb345aa49eef"
+  },
+  {
+    "organization": "Vercel",
+    "repository": "vercel-labs/agent-skills",
+    "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+  },
+  {
+    "organization": "Cloudflare",
+    "repository": "cloudflare/skills",
+    "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a"
+  },
+  {
+    "organization": "Netlify",
+    "repository": "netlify/context-and-tools",
+    "commit": "759b1c8d0745e2ef4cccc347bb487bdd75e3cf6f"
+  }
+]
