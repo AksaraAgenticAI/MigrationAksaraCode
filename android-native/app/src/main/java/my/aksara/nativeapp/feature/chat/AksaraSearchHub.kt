@@ -141,7 +141,7 @@ internal fun AksaraSearchHub(
                         key = { "session-" + it.startId }
                     ) { session ->
                         AksaraGlassSurface(
-                            Modifier.fillMaxWidth().clickable(enabled = canManage) {
+                            Modifier.fillMaxWidth().aksaraBouncyClick(enabled = canManage) {
                                 onRestoreSession(session.startId)
                                 onClose()
                             },
@@ -197,7 +197,7 @@ internal fun AksaraSearchHub(
                         }
                         items(matches.messages, key = { "message-" + it.second.id }) { (session, message) ->
                             AksaraGlassSurface(
-                                Modifier.fillMaxWidth().clickable(enabled = canManage) {
+                                Modifier.fillMaxWidth().aksaraBouncyClick(enabled = canManage) {
                                     if (state.messages.none { it.id == message.id }) {
                                         onRestoreSession(session.startId)
                                     }
@@ -268,7 +268,7 @@ internal fun AksaraSearchHub(
                     Spacer(Modifier.height(3.dp))
                     AksaraText("Sesi dipilih", size = 12f, weight = 650, color = AksaraColors.gold)
                     AksaraGlassSurface(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.fillMaxWidth().aksaraBouncyClick {
                             choosingSession = !choosingSession
                             confirmDelete = false
                         }, radius = 14.dp
@@ -304,7 +304,7 @@ internal fun AksaraSearchHub(
                         ) {
                             items(sessions, key = { "manage-" + it.startId }) { session ->
                                 AksaraGlassSurface(
-                                    Modifier.fillMaxWidth().clickable {
+                                    Modifier.fillMaxWidth().aksaraBouncyClick {
                                         selectedSessionId = session.startId
                                         choosingSession = false
                                         confirmDelete = false
