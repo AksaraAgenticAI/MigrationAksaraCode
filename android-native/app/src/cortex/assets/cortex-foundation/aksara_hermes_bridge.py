@@ -206,7 +206,8 @@ def main():
                         return config_failure(2)
                     config=PROVIDER_REGISTRY.get(provider)
                     if (config is None or config.auth_type!='api_key'
-                            or not isinstance(variable,str) or variable not in config.api_key_env_vars):
+                            or not isinstance(variable,str) or variable not in config.api_key_env_vars
+                            or not (variable.endswith('_API_KEY') or variable=='HF_TOKEN')):
                         return config_failure(2)
                     stage='payload'
                     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return config_failure(2)
@@ -219,6 +220,12 @@ def main():
                     # Explicit built-in selection means the official endpoint, not an old custom URL.
                     stage='read_profile'
                     raw_config=require_readable_config_before_write(get_config_path())
+                    # A configured custom endpoint with the same slug is not the official preset.
+                    stage='custom_route_conflict'
+                    custom=raw_config.get("providers",{})
+                    override=custom.get(provider,{}) if isinstance(custom,dict) else {}
+                    if isinstance(override,dict) and any(override.get(k) for k in ("api","url","base_url","api_key","key_cmd","key_env")):
+                        return config_failure(2)
                     previous=raw_config.get("model",{})
                     stage='clear_stale_route'
                     if isinstance(previous,dict):
@@ -231,6 +238,9 @@ def main():
                     set_config_value("model.provider",provider)
                     set_config_value("model.default",model)
                     stage='verify_route'
+                    from hermes_cli.config import get_env_value_prefer_dotenv
+                    if get_env_value_prefer_dotenv(variable)!=key:
+                        return config_failure(70)
                     current=load_config().get("model",{})
                     if not isinstance(current,dict) or current.get("provider")!=provider or current.get("default")!=model:
                         return config_failure(70)
