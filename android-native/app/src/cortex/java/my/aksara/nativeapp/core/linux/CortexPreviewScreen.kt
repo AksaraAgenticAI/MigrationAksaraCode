@@ -914,7 +914,7 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
             if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) gold else muted)
             else if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) gold else muted)
             else if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
-            if(label.isNotEmpty()) Text(label,color=if(enabled) gold else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1)
+            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) pale else if(enabled) gold else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
         }
     }
 }
@@ -1149,9 +1149,6 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text("Cortex Initialization",color=gold,fontSize=20.sp,fontFamily=FluidityTypography.heading,fontWeight=FontWeight.SemiBold)
-        }
         Text("Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader.",color=pale,fontSize=13.sp)
         for (label in listOf("Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
             Text("• $label",color=pale,fontSize=12.sp)

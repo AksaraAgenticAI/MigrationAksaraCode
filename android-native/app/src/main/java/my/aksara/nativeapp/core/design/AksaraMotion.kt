@@ -19,10 +19,10 @@ import kotlinx.coroutines.delay
 
 /** V1 motion tokens. No animation modifies measured size or application state. */
 internal object AksaraMotionTokens {
-    const val pressMs=95
+    const val pressMs=90
     const val selectionMs=150
-    const val entranceMs=200
-    const val exitMs=120
+    const val entranceMs=220
+    const val exitMs=180
     const val staggerMs=24
     const val pressScale=.96f
     fun duration(base:Int,allowed:Boolean)=if(allowed)base else 0

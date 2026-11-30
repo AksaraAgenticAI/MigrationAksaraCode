@@ -31,7 +31,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
         Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(org!=null) AksaraButton("Back",{org=null;query=""},Modifier.width(62.dp),size=11f,height=36.dp)
-                AksaraText(org?:"Plugins",Modifier.weight(1f),size=16f,weight=650)
+                AksaraText(org?:"Plugins",Modifier.weight(1f),size=16f,weight=600,family=FluidityTypography.heading)
                 AksaraButton("×",onClose,Modifier.width(36.dp),size=20f,height=36.dp)
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=17.dp,role=LiquidGlassRole.Row) {
