@@ -197,6 +197,7 @@ private val iconPaths = mapOf(
     "network" to listOf("M5 5.5 12 12l7-7M12 12l7.3 7M12 12 4.8 18.5", "m12 7.2 1.25 3.55L16.8 12l-3.55 1.25L12 16.8l-1.25-3.55L7.2 12l3.55-1.25Z"),
     "grid" to listOf("M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z"),
     "voice" to listOf("M3 10v4m4-7v10m5-13v16m5-13v10m4-7v4"),
+    "plugin" to listOf("M9 3v4m6-4v4M7 7h10v3a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V7Zm5 8v6M9 7H5m10 0h4"),
     "mic" to listOf("M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"),
     "close" to listOf("m6 6 12 12M6 18 18 6"),
     "book" to listOf("M4 5.5c3-1.5 5.5-1.5 8 .2 2.5-1.7 5-1.7 8-.2V19c-3-1.5-5.5-1.5-8 .2-2.5-1.7-5-1.7-8-.2zM12 5.7v13.5"),
