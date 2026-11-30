@@ -100,6 +100,8 @@ class CortexNativeAgentEngineTest {
         assertEquals("Provider Quota / Rate Limit",CortexNativeAgentEngine.classifyFailure("HTTP 429"))
         assertEquals("Native Runtime / Dependency Failure",CortexNativeAgentEngine.classifyFailure("node --version exited 127"))
         assertEquals("Network / TLS Failure",CortexNativeAgentEngine.classifyFailure("getaddrinfo ENOTFOUND"))
+        assertEquals("Native Runtime / Dependency Failure",CortexNativeAgentEngine.classifyFailure("Hermes bridge unavailable: ModuleNotFoundError (module: aksara_hermes_auto_free)"))
+        assertEquals("Native Runtime / Dependency Failure",CortexNativeAgentEngine.classifyFailure("connection refused\nHermes bridge unavailable: ModuleNotFoundError"))
         assertEquals("",CortexNativeAgentEngine.classifyFailure("normal output"))
     }
     @Test fun cancellationUsesOnlyMatchingJobAndExplicitTerminalEvidence() {
