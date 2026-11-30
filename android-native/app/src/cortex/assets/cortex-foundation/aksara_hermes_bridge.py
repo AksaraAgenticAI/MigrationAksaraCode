@@ -188,6 +188,7 @@ def adapt_view(module,job):
         async def _native_decision(self,admission,fields):
             pid,generation,command,description=fields
             nonce=secrets.token_hex(16)
+            session=self.session_id
             path=decision_path(job,nonce)
             try:
                 if self.emitter is None:raise RuntimeError('Native approval viewer unavailable')
@@ -196,12 +197,13 @@ def adapt_view(module,job):
                 deadline=asyncio.get_running_loop().time()+90
                 while asyncio.get_running_loop().time()<deadline:
                     if pid not in self.prompts:return
+                    if self.session_id!=session or self._cortex_admission!=admission:raise RuntimeError('Approval session changed')
                     source=self._cortex_requests.get(pid)
                     if not source or native_approval(self.prompts[pid],source[0],self._cortex_admission)!=fields:
                         raise RuntimeError('Approval identity changed')
                     choice=read_decision(job,nonce)
                     if choice is not None:
-                        await self.client.rpc('approval.respond',session_id=self.session_id,
+                        await self.client.rpc('approval.respond',session_id=session,
                             execution_generation=generation,prompt_id=pid,choice=choice)
                         # Await the owner's settled event; a response write alone is not success.
                         while pid in self.prompts and asyncio.get_running_loop().time()<deadline:
