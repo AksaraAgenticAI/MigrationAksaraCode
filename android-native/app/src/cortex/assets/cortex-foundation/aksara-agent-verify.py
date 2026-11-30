@@ -44,7 +44,7 @@ def context_fingerprint(agent):
         owner = profile.parent.parent if profile.parent.name == 'profiles' else profile
         source = profile / 'hermes-agent'
         if not (source / 'pm/environments.py').is_file(): source = owner / 'hermes-agent'
-        configs += [profile / 'config.yaml', profile / '.env', source / 'install-stamp.json', source / '.hermes-bootstrap-complete']
+        configs += [profile / 'config.yaml', profile / '.env', profile / '.aksara-auto-free-token', Path(__file__).with_name('aksara_hermes_auto_free.py'), Path(__file__).with_name('aksara_hermes_bridge.py'), source / 'install-stamp.json', source / '.hermes-bootstrap-complete']
         key = hashlib.sha256(str(source.resolve()).encode()).hexdigest()[:16]
         configs += [owner / 'installs' / key / 'facts.json']
         store = Path(os.environ.get('HERMES_RUNTIME_DIR') or owner / 'tools')

@@ -257,7 +257,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         launchAgent(slot,"resume-approval",session)
     }
     internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="") {
-        if(operation !in setOf("run","provider","execution-policy","antigravity","resume-approval") || (operation in setOf("execution-policy","antigravity","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        if(operation !in setOf("run","provider","execution-policy","resume-approval") || (operation in setOf("execution-policy","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -270,10 +270,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 val prepared=withContext(Dispatchers.IO) {
                     check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
-                    if(operation=="antigravity"){
-                        val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
-                        java.nio.file.Files.deleteIfExists(receipt.toPath())
-                    }
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
                         CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
                 }
@@ -414,20 +410,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             agentExit[entry.key]=code
             val finishedOperation=rawOperations.remove(entry.key)
             if(finishedOperation=="provider"&&code==0)rawSlots[entry.key]=false
-            if(finishedOperation=="antigravity"&&entry.key==CortexSlot.HERMES&&code==0){
-                val app=getApplication<Application>()
-                val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
-                val model=runCatching{
-                    require(!java.nio.file.Files.isSymbolicLink(receipt.toPath())&&receipt.isFile&&receipt.length() in 1L..200L)
-                    receipt.readText().trim().also{require(Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(it))}
-                }.getOrNull()
-                runCatching{java.nio.file.Files.deleteIfExists(receipt.toPath())}
-                val previous=nativeAgents.state(entry.key)
-                if(model!=null&&nativeAgents.settings(entry.key,previous.workspace,previous.mode,model,"antigravity-oauth","")){
-                    rawSlots[entry.key]=false
-                    agentErrors.remove(entry.key)
-                }else agentErrors[entry.key]="Antigravity setup completed, but model selection could not be applied. Use Workspace, Model & Session."
-            }
             if(session===finishedSession) terminal?.onScreenUpdated()
             refreshAgents()
         }

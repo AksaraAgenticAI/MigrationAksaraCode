@@ -409,57 +409,6 @@ run_agent(){
     exec opencode
   fi
 }
-# Optional community provider. No credential capture, no default-profile replacement.
-setup_antigravity(){
-  local plugin_commit=e4d0752d873ad4192b4630b0b0585b8c98ccc503
-  local plugin="$HERMES_HOME/plugins/antigravity-oauth"
-  local choice="" catalog="" version="" enabled="" installer=""
-  rm -f -- "$state/antigravity-model"
-  cortex_probe hermes 30 || { step "Hermes launcher unavailable in the managed environment."; return 69; }
-  step "Experimental third-party integration. Google consumer terms prohibit using Antigravity through third-party agents; account suspension is possible."
-  step "Official Google OAuth only; no API key, token capture, account rotation or change to existing default provider."
-  consent "Install and configure the optional Antigravity integration?" || return 2
-  export PATH="$HOME/.local/bin:$PATH"
-  if ! command -v agy >/dev/null 2>&1; then
-    step "Downloading Google's official Antigravity CLI installer"
-    installer=$(mktemp "$state/agy-install.XXXXXX")
-    if ! curl --proto '=https' --proto-redir '=https' -fL --retry 2 --connect-timeout 20 --max-time 180 https://antigravity.google/cli/install.sh -o "$installer" ||
-       ! bash -n "$installer" || ! timeout --kill-after=5s 900 bash "$installer"; then
-      rm -f -- "$installer"
-      step "Antigravity CLI installation failed; Hermes profile retained."
-      return 1
-    fi
-    rm -f -- "$installer"
-    hash -r
-  fi
-  version=$(timeout --kill-after=3s 45 agy --version) || { step "agy cannot execute in Cortex; no plugin change attempted."; return 69; }
-  step "Antigravity CLI: $version"
-  if [ -e "$plugin" ] || [ -L "$plugin" ]; then
-    [ ! -L "$plugin" ] && [ "$(git -C "$plugin" rev-parse HEAD 2>/dev/null || :)" = "$plugin_commit" ] || {
-      step "Existing plugin differs from the pinned revision. Existing plugin retained; inspect it before replacing."
-      return 69
-    }
-    hermes plugins enable antigravity-oauth
-  else
-    timeout --kill-after=5s 300 hermes plugins install https://github.com/neerazz/hermes-antigravity-oauth --ref "$plugin_commit" --enable
-  fi
-  [ "$(git -C "$plugin" rev-parse HEAD 2>/dev/null || :)" = "$plugin_commit" ] || { step "Plugin revision not verified."; return 69; }
-  enabled=$(timeout --kill-after=3s 45 hermes plugins list --plain --no-bundled)
-  printf '%s\n' "$enabled" | grep -i 'antigravity-oauth' | grep -iw 'enabled' >/dev/null || { step "Plugin not enabled."; return 69; }
-  step "Sign in using Google's own browser flow. Complete the authorization yourself."
-  timeout --foreground --kill-after=10s 360 hermes auth add antigravity-oauth || { step "Google authorization not completed; no native route changed."; return 1; }
-  catalog=$(timeout --kill-after=5s 60 agy models </dev/null) || { step "Model catalog unavailable; no native route changed."; return 1; }
-  [ -n "$catalog" ] || { step "No available model IDs reported."; return 1; }
-  printf '\n%s\n\n' "$catalog"
-  printf 'Enter exact model ID from the list (blank cancels): '
-  IFS= read -r choice || return 2
-  [[ "$choice" =~ ^[A-Za-z0-9._:/@+-]{1,160}$ ]] || return 2
-  printf '%s\n' "$catalog" | awk -v id="$choice" '$1==id { found=1 } END { exit !found }' || { step "Model ID not found in live catalog."; return 2; }
-  # Only nonsecret, explicitly selected routing metadata; Android consumes after exit 0.
-  cortex_receipt "$state/antigravity-model" "$choice"
-  step "Setup complete. Selected $choice. Native inference verification is still required."
-}
-
 case "${1:-status}" in
   auto) : ;;
   start|attach) printf '%s\n' 'Launch one agent: aksara-agents run opencode | hermes' ;;
@@ -622,12 +571,9 @@ case "${1:-status}" in
     hermes config set approvals.single_query_mode "$policy"
     step "Policy saved. Start a fresh task; use the official gateway controls if an existing gateway has stale configuration."
     ;;
-  antigravity)
-    [ "${2:-}" = hermes ] || exit 2
-    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents antigravity-locked hermes ;;
-  antigravity-locked)
-    [ "${2:-}" = hermes ] || exit 2
-    setup_antigravity ;;
+  antigravity|antigravity-locked)
+    step "Hermes Auto Free replaced manual OAuth setup. Existing external CLI installation is untouched."
+    exit 2 ;;
   provider)
     agent="${2:?agent required}"; valid "$agent"
     exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents provider-locked "$agent" ;;

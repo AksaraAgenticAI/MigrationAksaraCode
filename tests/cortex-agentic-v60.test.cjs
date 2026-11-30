@@ -169,13 +169,13 @@ test('project Python uses isolated workspace environment and gateway recovery is
 });
 
 
-test('integrated install and OAuth use explicit owner actions and preserve runtime policy',()=>{
+test('integrated install uses explicit owner actions; obsolete OAuth route is retired',()=>{
  assert.match(screen,/fun installNative\(slot:CortexSlot\)/);
  assert.match(panel,/Install & Verify Agent/);
  assert.match(shell,/ffprobe:ffmpeg sqlite3:sqlite3/);
- assert.match(shell,/setup_antigravity\(\)/);
- assert.match(panel,/Setup Antigravity OAuth/);
- assert.match(screen,/previous\.workspace,previous\.mode,model,"antigravity-oauth",""/);
+ assert.doesNotMatch(shell,/setup_antigravity\(\)/);
+ assert.doesNotMatch(panel,/Setup Antigravity OAuth/);
+ assert.match(shell,/Hermes Auto Free replaced manual OAuth setup/);
  assert.match(shell,/execution-policy-locked/);
 });
 

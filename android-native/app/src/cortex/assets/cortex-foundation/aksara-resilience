@@ -39,6 +39,7 @@ cortex_agent_state() {
   elif ! command -v "$id" >/dev/null 2>&1; then printf '%s\n' 'Not Installed'
   elif ! cortex_probe "$id"; then printf '%s\n' Degraded
   elif [[ "$id" != hermes && -f "$state_dir/setup-pending-$id" ]]; then printf '%s\n' 'Setup Required'
+  elif [[ "$id" == hermes && ! -f "${HERMES_HOME:-$HOME/.hermes}/.aksara-auto-free-token" ]]; then printf '%s\n' Installed
   elif [[ -f "$state_dir/ready-$id" ]] &&
       python3 /usr/local/bin/aksara-agent-verify.py current "$id" "$state_dir/ready-$id"; then printf '%s\n' 'Installed (last inference passed)'
   else printf '%s\n' Installed

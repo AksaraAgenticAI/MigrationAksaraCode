@@ -166,8 +166,8 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.ok(header.includes('Agentic Coding Agent'));
  assert.ok(header.includes('Autonomous Intelligence Agent'));
  assert.ok(header.indexOf('Agentic Coding Agent')<header.indexOf('Text(health'));
- assert.ok(header.indexOf('Text(health')<header.indexOf('Text(s.model'));
- assert.ok(header.indexOf('Text(s.model')<header.indexOf('IconButton(onClick={showSettings'));
+ assert.ok(header.indexOf('Text(health')<header.indexOf('Text(if(slot==CortexSlot.HERMES) s.logs'));
+ assert.ok(header.indexOf('Text(if(slot==CortexSlot.HERMES) s.logs')<header.indexOf('IconButton(onClick={showSettings'));
  assert.equal((header.match(/Row\(Modifier.fillMaxWidth\(\),verticalAlignment/g)||[]).length,2);
  assert.doesNotMatch(header,/Text\(slot.label|Autonomous Intelligence Engine|else "Autonomous"/);
  assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
