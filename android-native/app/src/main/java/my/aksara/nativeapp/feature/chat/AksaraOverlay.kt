@@ -126,7 +126,7 @@ import my.aksara.nativeapp.feature.tools.*
                                     ReactiveAdaptiveIcon(state.providerRefreshing || state.busy,true,Modifier.size(23.dp))
                                     AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
                                 }
-                            }else AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
+                            }else AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=700,tracking=.4f)
                             val subtitle=when(kind){"connection"->"";"code"->"Lima runtime untuk menjalankan kod termasuk C++20. Pratonton HTML/CSS diasingkan dalam sandbox. Runtime lain hanya disahkan selepas kod berjaya dijalankan.";"terminal"->"Terminal native dalam proses berasingan. Shell Android, bukan shell server.";"thinking"->"";"attachments"->"";"game-hub"->"Pilih permainan";else->""}
                             if(subtitle.isNotEmpty()){Spacer(Modifier.height(8.dp));AksaraText(subtitle,size=if(kind=="code")11.5f else 12f,line=18.6f,color=Color(0xffc4bfba))}
                         }
@@ -243,11 +243,11 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
-                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEach { (label,category,icon) -> FeatureRow(label,"",icon,height=52.dp){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
-                            FeatureRow("Plugins","","plugin",height=52.dp){onNavigate("plugins")}
+                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
+                            FeatureRow("Plugins","","plugin",height=52.dp,motionIndex=4,animateMotion=!state.busy){onNavigate("plugins")}
                         }
                         "plugins" -> {
-                            Spacer(Modifier.height(112.dp))
+                            Spacer(Modifier.height(112.dp).aksaraMotionEntrance("plugins",enabled=!state.busy))
                         }
                         "privacy" -> {
                             var draft by remember(state.memoryNotes) { mutableStateOf(state.memoryNotes) }
@@ -347,8 +347,8 @@ import my.aksara.nativeapp.feature.tools.*
         }
     }
 }
-@Composable private fun FeatureRow(name:String,desc:String,icon:String,height:Dp=72.dp,onClick:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(height).clickable(onClick=onClick),radius=14.dp) {
+@Composable private fun FeatureRow(name:String,desc:String,icon:String,height:Dp=72.dp,motionIndex:Int=-1,animateMotion:Boolean=true,onClick:()->Unit) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(height).then(if(motionIndex>=0)Modifier.aksaraMotionEntrance(name,enabled=animateMotion,delayMillis=motionIndex*AksaraMotionTokens.staggerMs) else Modifier).aksaraBouncyClick(onClick=onClick),radius=14.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal=11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
             AksaraIcon(icon,Modifier.size(28.dp),AksaraColors.gold)
             Column(Modifier.weight(1f)) {
@@ -390,7 +390,7 @@ import my.aksara.nativeapp.feature.tools.*
 /** Fast, spring-style entrance scoped to the Adaptive AI overview only. */
 @Composable
 private fun Modifier.adaptiveOverviewEntrance(): Modifier {
-    val allowMotion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val allowMotion = aksaraMotionAllowed()
     if(!allowMotion) return this
     val scale = remember { Animatable(.94f) }
     LaunchedEffect(Unit) {
