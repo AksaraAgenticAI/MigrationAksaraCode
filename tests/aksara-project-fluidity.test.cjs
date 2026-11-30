@@ -68,3 +68,8 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
  assert.match(a,/stage timings are not reported separately/);
  assert.match(a,/reportedPython \?: "Not reported"/);
 });
+
+test("Ocean optical material controls glare without altering wallpaper",()=>{
+ assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.43/);
+ assert.match(read(main+"feature/chat/AksaraScreen.kt"),/if\(fluidity\) SolidColor\(Color\(0xAE0B1420\)\)/);
+});

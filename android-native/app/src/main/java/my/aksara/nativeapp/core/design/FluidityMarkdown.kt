@@ -43,7 +43,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraColors.text) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7)) {
     val latestSource=rememberUpdatedState(value)
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
     LaunchedEffect(Unit) {

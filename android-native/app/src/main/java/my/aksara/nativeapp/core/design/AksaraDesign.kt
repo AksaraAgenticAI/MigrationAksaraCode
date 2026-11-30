@@ -83,7 +83,8 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
     val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
-    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, color).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
+    val ink=if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
+    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.

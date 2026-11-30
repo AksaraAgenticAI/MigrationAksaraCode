@@ -20,3 +20,5 @@ Record actual tool output, not model paraphrase. Compare five warm/cold greeting
 - Glass: compare original photograph with actual device screenshots across bright lower and blue upper areas; check lens displacement at rounded corners, text contrast, press feedback, no GPU regressions. Verify Inter optical sizing, font scale and same SP sizes; JetBrains Mono for code and terminal.
 - Check both agents still execute real commands, retain logs/settings/evidence, preserve provider attribution and workspace/session. Verify old literary screenshot parity.
 - Host source tests are not an APK build or device validation. Merge only after CI and required device acceptance.
+
+Material contrast is applied to the UI surfaces, not the image: deeper navy content panels protect readability of text, while compact lenses reduce glare using sampled pixel luminance. Contrast remains a device acceptance gate; no claim of WCAG compliance before screenshot measurement.

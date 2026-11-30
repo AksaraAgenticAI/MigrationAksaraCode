@@ -37,8 +37,8 @@ import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
 
 private val agentGold=Color(0xFFDFC18B)
-private val agentText=Color(0xFFE8E5DF)
-private val agentMuted=Color(0xFFB5A9A0)
+private val agentText=Color(0xFFF3F5F7)
+private val agentMuted=Color(0xFFCCD3DB)
 private val agentGreen=Color(0xFF77D3A0)
 private val agentRed=Color(0xFFE07A88)
 private val agentEdge=Color(0x669B7761)

@@ -65,6 +65,9 @@ internal class FluidityLens {
                 half4 color = backdrop.eval(samplePoint);
                 // Directional edge highlight, based on the sampled material luminance.
                 half light = dot(color.rgb,half3(0.2126,0.7152,0.0722));
+                // Limit glare under text on bright ocean pixels. Preserve alpha.
+                half glare = half(smoothstep(0.20,0.78,float(light)));
+                color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.43);
                 half spec = half(falloff*falloff*max(0.0,dot(direction,float2(-0.55,-0.83))))*0.15;
                 color.rgb = mix(color.rgb,half3(color.a),spec*(0.35+0.65*light));
                 return color;

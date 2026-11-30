@@ -81,16 +81,16 @@ import java.io.File
 
 private val red = Color(0xFF9B233C)
 private val gold = Color(0xFFDFC18B)
-private val pale = Color(0xFFE8E5DF)
-private val muted = Color(0xFFB5A9A0)
+private val pale = Color(0xFFF3F5F7)
+private val muted = Color(0xFFCCD3DB)
 private val green = Color(0xFF77D3A0)
 private val glassEdge = Color(0x669B7761)
-private val glassTint = Brush.verticalGradient(listOf(Color(0x293F252B), Color(0x35101014)))
-private val terminalTint = Brush.verticalGradient(listOf(Color(0x96101014), Color(0x80101014)))
+private val glassTint = Brush.verticalGradient(listOf(Color(0x850B1420), Color(0x750A121C)))
+private val terminalTint = Brush.verticalGradient(listOf(Color(0xBD0B1420), Color(0xB30A121C)))
 // Dialog surface uses shared AksaraGlassModal / DialogGradient from Main Chat.
 private val shape = RoundedCornerShape(16.dp)
-private val selectedTabTint = Brush.verticalGradient(listOf(Color(0x699B7137), Color(0x363B291B)))
-private val inactiveTabTint = Brush.verticalGradient(listOf(Color(0x301F191B), Color(0x48101014)))
+private val selectedTabTint = Brush.verticalGradient(listOf(Color(0x956B5638), Color(0x870D1724)))
+private val inactiveTabTint = Brush.verticalGradient(listOf(Color(0x850D1724), Color(0x750A121C)))
 private const val MAX_CORTEX_SESSIONS = 3
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
