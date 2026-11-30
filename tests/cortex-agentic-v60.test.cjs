@@ -120,7 +120,8 @@ test('ecosystem live status and artifact discovery use actual runtime events and
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
  assert.match(controller,/val operation=when\(event.type\)/);
  assert.match(panel,/s.liveOperation.ifBlank/);
- assert.match(panel,/CortexAgentOrbit\(slot,busy,health,[^\n]+Modifier.size\(32.dp\)\)/);
+ assert.doesNotMatch(panel,/CortexAgentOrbit\(slot,busy,health,[^\n]+Modifier.size\(32.dp\)\)/);
+ assert.match(panel,/s.liveDetail/);
  assert.match(art,/CortexPreviewRuntime.listStorage/);
  assert.match(art,/LinkOption.NOFOLLOW_LINKS/);
  assert.match(art,/TerminalSession\(/);

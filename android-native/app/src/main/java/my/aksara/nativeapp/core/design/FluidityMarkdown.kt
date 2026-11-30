@@ -88,9 +88,10 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         setLinkTextColor(android.graphics.Color.rgb(230,197,139))
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={view->
-        view.textSize=size
-        view.setTextColor(color.toArgb())
-        view.setLineHeight((line*view.resources.displayMetrics.scaledDensity).toInt())
+        if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
+        if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
+        val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
+        if(view.lineHeight!=height)view.setLineHeight(height)
         val content=parsed
         if(content!=null) {
             if(view.tag!==content){renderer.setParsedMarkdown(view,content);view.tag=content}

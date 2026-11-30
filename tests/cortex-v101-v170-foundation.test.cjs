@@ -33,11 +33,9 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
   assert.ok(quick.length<1500);
   assert.match(doctor,/\[MISSING\].*failed=1/);
 });
-test('header maps each real slot individually and preserves animation gating',()=>{
-  assert.match(screen,/CortexSlot.entries.forEach \{ slot ->\s+val health=vm.slotStatus\(slot\)/);
-  assert.match(screen,/CortexTriNode\(slot,health/);
-  const terminal=section(screen,'Text(selectedSlot.label','HorizontalDivider(color=glassEdge.copy(alpha=.45f))');
-  assert.match(terminal,/CortexTriNode\(slot,health/);
+test('compact header removes redundant status nodes and preserves tab controls',()=>{
+  assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
+  assert.match(screen,/if\(!nativeSelected\)/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   const chip=section(screen,'private fun CortexSessionChip','private fun CortexAgentSlotPreview');
   assert.match(chip,/height\(51.dp\)/);assert.doesNotMatch(chip,/Text\(status/);
@@ -161,15 +159,12 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true\)/);
  assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
  assert.doesNotMatch(panel,/Text\("❯ User"/);
- const header=section(panel,'Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp))','if(!controller.historyReady(slot))');
- assert.ok(header.includes('Modifier.size(32.dp)'));
- assert.ok(header.includes('Agentic Coding Agent'));
- assert.ok(header.includes('Autonomous Intelligence Agent'));
- assert.ok(header.indexOf('Agentic Coding Agent')<header.indexOf('Text(health'));
- assert.ok(header.indexOf('Text(health')<header.indexOf('Text(if(slot==CortexSlot.HERMES) s.logs'));
- assert.ok(header.indexOf('Text(if(slot==CortexSlot.HERMES) s.logs')<header.indexOf('IconButton(onClick={showSettings'));
- assert.equal((header.match(/Row\(Modifier.fillMaxWidth\(\),verticalAlignment/g)||[]).length,2);
- assert.doesNotMatch(header,/Text\(slot.label|Autonomous Intelligence Engine|else "Autonomous"/);
+ const header=section(panel,'val lastRoute=s.logs.asReversed()','if(busy){');
+ assert.match(header,/Text\(providerLabel/);
+ assert.match(header,/Adaptive Router/);
+ assert.match(header,/IconButton\(onClick=/);
+ assert.ok(header.indexOf('Text(providerLabel')<header.indexOf('IconButton(onClick='));
+ assert.doesNotMatch(header,/Agentic Coding Agent|Autonomous Intelligence Agent|CortexAgentOrbit/);
  assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
  assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);
  assert.match(panel,/scroll.scrollTo\(next\)/);
