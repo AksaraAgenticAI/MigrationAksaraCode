@@ -245,8 +245,15 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
 
-    internal fun launchAgent(slot:CortexSlot,operation:String="run") {
-        if(operation !in setOf("run","provider","execution-policy","antigravity") || (operation in setOf("execution-policy","antigravity")&&slot!=CortexSlot.HERMES) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+    internal fun resumeHermesApproval(){
+        val slot=CortexSlot.HERMES
+        val session=nativeAgents.state(slot).session
+        if(!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session)||nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot))return
+        rawSlots[slot]=true
+        launchAgent(slot,"resume-approval",session)
+    }
+    internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="") {
+        if(operation !in setOf("run","provider","execution-policy","antigravity","resume-approval") || (operation in setOf("execution-policy","antigravity","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -264,7 +271,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                         java.nio.file.Files.deleteIfExists(receipt.toPath())
                     }
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
-                        CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)))
+                        CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
                 }
                 sessions.remove(slot)?.finishIfRunning()
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app,slot==CortexSlot.HERMES),3000,this@CortexPreviewViewModel)
