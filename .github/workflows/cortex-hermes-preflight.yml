@@ -23,6 +23,7 @@ jobs:
         run: |
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-resilience
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation
           bash -n android-native/scripts/build-cortex-workstation.sh
           python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-diagnose.py android-native/app/src/cortex/assets/cortex-foundation/aksara_hermes_bridge.py android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-acceptance.py
