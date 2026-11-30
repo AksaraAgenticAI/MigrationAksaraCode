@@ -55,3 +55,41 @@ test('elapsed duration comes from monotonic task clock; cards use observed artif
   assert.match(panel,/previewArtifact=entry.relative/);
   assert.match(panel,/lifecycle.repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
 });
+
+test('provider catalog contains 28 explicit presets and key-only native setup',()=>{
+ const catalog=read(kotlin+'CortexAgentCredential.kt');
+ const rows=[...catalog.matchAll(/"([a-z0-9-]+)" to Preset\("([A-Z0-9_]+)","([^"]+)"\)/g)];
+ assert.equal(rows.length,28);
+ assert.equal(new Set(rows.map(r=>r[1])).size,28);
+ assert.ok(rows.some(r=>r[1]==='openrouter'&&r[3]==='openrouter/free'));
+ assert.match(bridge,/PROVIDER_REGISTRY.get\(provider\)/);
+ assert.match(bridge,/variable not in config.api_key_env_vars/);
+ assert.match(bridge,/get_env_value_prefer_dotenv\(variable\)!=key/);
+ assert.match(panel,/DropdownMenu\(expanded=providerMenu/);
+ assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
+});
+test('PNPM bundled tarball is checked and offline repair is tested',()=>{
+ const build=read('android-native/scripts/build-cortex-workstation.sh');
+ const runtime=read(kotlin+'CortexPreviewRuntime.kt');
+ const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
+ const workflow=read('.github/workflows/aksara-cortex-preview.yml');
+ assert.match(build,/pnpm_version=10\.34\.7/);
+ assert.match(build,/test "\$actual" = "\$pnpm_integrity"/);
+ assert.match(build,/PNPM repair: attempting bundled package/);
+ assert.match(runtime,/stagePnpmRepair/);
+ assert.match(runtime,/pnpmSha256/);
+ assert.match(smoke,/npm --cache "\$cache" --offline install/);
+ assert.match(workflow,/assets\/pnpm-10\.34\.7\.tgz/);
+});
+test('team handoff shares workspace and unresolved review survives queue recovery',()=>{
+ const chat='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
+ const core=read(chat+'AutonomousCore.kt');
+ const bundle=read(chat+'AutonomousAgentBundle.kt');
+ const queue=read(chat+'AutonomousTaskQueue.kt');
+ assert.match(core,/teamPlan=plan.take\(12000\),workspaceOverride=shared/);
+ assert.match(core,/Team builder OpenCode tidak tersedia/);
+ assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
+ assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
+ assert.match(controller,/state\(it\).workspace==old.workspace/);
+ assert.match(screen,/onMonitor=\{dialog="Runtime"\}/);
+});
