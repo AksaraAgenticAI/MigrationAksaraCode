@@ -18,3 +18,6 @@ jobs:
       - run: python3 android-native/ci/performance-contracts.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs
+
+      - run: node --test tests/aksara-master-v20.test.cjs
+      - run: python3 android-native/tools/test_bundle_official_skills.py
