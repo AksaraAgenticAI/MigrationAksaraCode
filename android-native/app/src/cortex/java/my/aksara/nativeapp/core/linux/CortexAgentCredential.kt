@@ -42,7 +42,10 @@ internal object CortexAgentProviders {
         "ai-gateway" to Preset("AI_GATEWAY_API_KEY","moonshotai/kimi-k2.6"),
         "opencode-zen" to Preset("OPENCODE_ZEN_API_KEY","big-pickle"),
         "opencode-go" to Preset("OPENCODE_GO_API_KEY","kimi-k2.6"),
-        "kilocode" to Preset("KILOCODE_API_KEY","anthropic/claude-sonnet-4.6")
+        "kilocode" to Preset("KILOCODE_API_KEY","anthropic/claude-sonnet-4.6"),
+        "fireworks" to Preset("FIREWORKS_API_KEY","accounts/fireworks/models/glm-5p2"),
+        "novita" to Preset("NOVITA_API_KEY","moonshotai/kimi-k2.5"),
+        "ollama-cloud" to Preset("OLLAMA_API_KEY","nemotron-3-nano:30b")
     )
     fun ids(slot:CortexSlot):List<String> = when(slot){
         CortexSlot.OPENCODE->listOf("openrouter","anthropic")
