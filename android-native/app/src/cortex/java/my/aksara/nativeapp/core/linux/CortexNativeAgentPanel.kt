@@ -129,6 +129,9 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var showToolEvidence by remember(slot){mutableStateOf(false)}
     var showControls by remember(slot){mutableStateOf(false)}
     var advanced by remember(slot){mutableStateOf(false)}
+    var showQueue by remember(slot){mutableStateOf(false)}
+    val queue=controller.queue(slot)
+    val queueRunning=controller.queueRunning(slot)
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
     if(s.artifactNotice&&!busy){
@@ -174,7 +177,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f))
             Text(if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous",color=agentMuted,fontSize=11.sp)
-            if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
+            if(usable&&!busy&&!queueRunning)TextButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
         }
         if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
@@ -261,6 +264,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }else SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=agentText,fontSize=11.sp)}}}
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text("Close Details",color=agentGold)}
         }
+        if(queueRunning){
+            Text("Task Queue · Running",color=agentGold,fontSize=12.sp)
+            queue?.let{q->Text("${q.tasks.count{it.state=="Completed"}} / ${q.tasks.size} completed",color=agentMuted,fontSize=11.sp)}
+            if(!busy)AgentButton("Stop Queue"){controller.cancel(slot)}
+            return@content
+        }
         if(busy)return@content
         if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream","Partial / Unverified")) {
             Text("Retry boleh mengulang tindakan atau perubahan fail. Semak workspace dahulu.",color=agentMuted,fontSize=10.sp)
@@ -287,7 +296,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(providerSetup){
             val choices=CortexAgentProviders.ids(slot)
             var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:s.model.substringBefore("/").takeIf{slot==CortexSlot.OPENCODE&&it in choices}?:choices.first())}
-            var model by remember(slot){mutableStateOf(s.model.takeIf{slot!=CortexSlot.HERMES||s.provider==selected}?.takeIf{it.isNotBlank()}?:CortexAgentProviders.defaultModel(slot,selected))}
+            var model by remember(slot){mutableStateOf(s.model.takeIf{if(slot==CortexSlot.HERMES)s.provider==selected else it.startsWith(selected+"/")}?.takeIf{it.isNotBlank()}?:CortexAgentProviders.defaultModel(slot,selected))}
             var providerMenu by remember(slot){mutableStateOf(false)}
             var editModel by remember(slot){mutableStateOf(false)}
             var key by remember(slot){mutableStateOf("")}
@@ -342,6 +351,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Configure Provider"){providerSetup=true}
             AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("New Session"){controller.resumeSession(slot,"")}
+            AgentButton(if(showQueue)"Hide Task Queue" else "Task Queue"+(queue?.let{" · "+it.tasks.count{t->t.state=="Queued"}}?:"")){showQueue=!showQueue}
+            if(showQueue){
+                CortexQueuePanel(queue,controller.queueAvailable(slot),queue?.matches(s)?:true,
+                    onStart={vm.startNativeQueue(slot,it)},onDiscard={controller.discardQueue(slot)})
+            }
             AgentButton(if(advanced)"Hide Advanced Settings" else "Advanced Settings"){advanced=!advanced}
             if(advanced){
             AgentButton("Workspace, Model & Session"){settings=true}
@@ -389,6 +403,33 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     }
 }
 
+
+@Composable
+private fun CortexQueuePanel(queue:CortexNativeQueue?,available:Boolean,routeMatches:Boolean,onStart:(String?)->Boolean,onDiscard:()->Unit){
+    var input by remember{mutableStateOf("")}
+    var error by remember{mutableStateOf(false)}
+    var discard by remember{mutableStateOf(false)}
+    if(!available){Text("Encrypted queue unavailable; existing file retained.",color=agentRed,fontSize=11.sp);return}
+    if(queue==null){
+        Text("Satu tugasan setiap baris · maksimum 12",color=agentMuted,fontSize=11.sp)
+        BasicTextField(value=input,onValueChange={input=it.take(192000)},textStyle=AksaraTypography.style(size=12f,color=agentText),
+            cursorBrush=SolidColor(agentGold),modifier=Modifier.fillMaxWidth().heightIn(min=80.dp,max=180.dp)
+                .border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(8.dp))
+        Text("Jalankan mengikut giliran dalam workspace dan provider semasa. Caj API mungkin berlaku.",color=agentMuted,fontSize=11.sp)
+        AgentButton("Start Queue",input.isNotBlank()){if(onStart(input)){input="";error=false}else error=true}
+    }else{
+        Text(queue.workspace+" · "+queue.model.ifBlank{"Engine Default"},color=agentGold,fontSize=11.sp)
+        queue.tasks.forEachIndexed{i,t->AgentLine((i+1).toString()+". "+t.prompt.take(70),t.state,if(t.state=="Completed")agentGreen else agentMuted)}
+        if(!routeMatches)Text("Pilih semula workspace, mode dan model asal sebelum menyambung.",color=agentRed,fontSize=11.sp)
+        if(queue.tasks.any{it.state in setOf("Interrupted","Stopped")})Text("Tugasan yang telah bermula tidak diulang. Semak hasilnya dahulu.",color=agentMuted,fontSize=11.sp)
+        AgentButton("Continue Remaining",routeMatches&&queue.next()>=0){error=!onStart(null)}
+        if(discard){
+            AgentButton("Confirm Discard Queue"){onDiscard();discard=false}
+            AgentButton("Cancel"){discard=false}
+        }else AgentButton("Discard Queue"){discard=true}
+    }
+    if(error)Text("Queue tidak boleh dimulakan. Semak jumlah tugasan dan runtime.",color=agentRed,fontSize=11.sp)
+}
 
 /** Visual activity only; arc uses actual completed installer stages when available. */
 @Composable
