@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,9 +66,9 @@ private data class StudioPreview(
 private fun newStudioSeed(): Long = SecureRandom().nextInt(Int.MAX_VALUE).toLong()
 
 @Composable
-private fun StudioSectionHeader(title: String, note: String) {
+private fun StudioSectionHeader(title: String, note: String = "") {
     AksaraText(title, size=14f, weight=650, family=AksaraTypography.heading)
-    AksaraText(note, size=11f, color=AksaraColors.muted)
+    if(note.isNotBlank()) AksaraText(note, size=11f, color=AksaraColors.muted)
     Spacer(Modifier.height(8.dp))
 }
 
@@ -236,7 +238,7 @@ fun StudioContent() {
     val maskPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)loadHorde(uri,true)}
     var confirmDelete by remember{mutableStateOf<String?>(null)}
     var confirmClear by remember{mutableStateOf(false)}
-    var galleryPage by remember{mutableIntStateOf(0)}
+
     var search by rememberSaveable{mutableStateOf("")}
     val bus by my.aksara.nativeapp.feature.chat.NativeRuntimeBus.state.collectAsState()
     LaunchedEffect(bus.latest["studio.history"]?.at){
@@ -362,13 +364,13 @@ fun StudioContent() {
             val gallery=page==StudioPage.GALLERY.name
             AksaraText(if(gallery)"Galeri Studio" else "Sejarah penjanaan",size=14f,weight=650,family=AksaraTypography.heading)
             Spacer(Modifier.height(8.dp))
-            StudioInput(search,{search=it.take(100);galleryPage=0},"Cari karya atau model",39.dp)
+            StudioInput(search,{search=it.take(100)},"Cari karya atau model",39.dp)
             Spacer(Modifier.height(8.dp))
             val found=records.filter{search.isBlank()||it.prompt.contains(search,true)||it.model.contains(search,true)}
-            val total=maxOf(1,(found.size+5)/6)
-            val current=galleryPage.coerceIn(0,total-1)
-            val visible=found.drop(current*6).take(6)
-            if(gallery)visible.chunked(2).forEach{group->
+            // One continuous, virtualized list: no page counters or navigation arrows.
+            key(page,search) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=460.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(gallery) items(found.chunked(2),key={it.first().id}){group->
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{record->
                     AksaraGlassSurface(Modifier.weight(1f),radius=15.dp,blur=5.dp){
                         Column(Modifier.padding(7.dp)){
@@ -381,28 +383,30 @@ fun StudioContent() {
                     }
                 };if(group.size==1)Spacer(Modifier.weight(1f))}
                 Spacer(Modifier.height(8.dp))
-            }else visible.forEach{record->
+            }else items(found,key={it.id}){record->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp){Column(Modifier.padding(10.dp)){
                     AksaraText(record.model+" · "+java.text.SimpleDateFormat("dd/MM HH:mm",Locale.getDefault()).format(java.util.Date(record.createdAt)),size=10f,color=AksaraColors.gold)
                     AksaraText(record.prompt.take(140),size=11f,line=15f)
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){AksaraButton("Buka",{open(record)},Modifier.weight(1f),height=32.dp,size=10f);AksaraButton("Guna prompt",{usePrompt(record)},Modifier.weight(1f),height=32.dp,size=10f);AksaraButton("Padam",{confirmDelete=record.id},Modifier.weight(1f),height=32.dp,size=10f)}
                 }};Spacer(Modifier.height(7.dp))
             }
-            if(total>1) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){AksaraButton("‹",{galleryPage=current-1},Modifier.weight(1f),height=33.dp,enabled=current>0);AksaraText((current+1).toString()+"/"+total,size=11f);AksaraButton("›",{galleryPage=current+1},Modifier.weight(1f),height=33.dp,enabled=current+1<total)}
+
+            }
+            }
         }
         else->{
-            StudioSectionHeader("Settings","Model, komposisi dan kualiti penjanaan.")
+            StudioSectionHeader("Settings")
             listOf(Triple("klein","FLUX.2 Klein","Nisbah fleksibel · seed"),Triple("schnell","FLUX.1 Schnell","Pantas · 1:1"),Triple("ovh","OVH Beta","Eksperimen · 1:1"),Triple("horde","AI Horde","Queue sukarelawan · 512×512 · jangan hantar data sensitif")).forEach{(id,label,note)->
                 AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selectModel(id)},radius=13.dp,border=if(model==id)AksaraColors.gold else AksaraColors.border){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){AksaraText(label,size=13f,weight=650);AksaraText(note,size=10f,color=AksaraColors.muted)};if(model==id)AksaraText("✓",color=AksaraColors.gold)}};Spacer(Modifier.height(6.dp))
             }
-            StudioSectionHeader("Nisbah","Bingkai untuk hasil akhir")
+            StudioSectionHeader("Nisbah")
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("1:1","4:5","9:16","16:9","3:2").forEach{r->AksaraButton(r,{ratio=r;prefs.edit().putString("ratio",r).apply()},Modifier.weight(1f),height=35.dp,size=9f,enabled=model=="klein"||r=="1:1",contentColor=if(r==ratio)AksaraColors.gold else AksaraColors.text)}}
             Spacer(Modifier.height(10.dp))
-            StudioSectionHeader("Kualiti","Pilih tahap penjanaan")
+            StudioSectionHeader("Kualiti")
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail").forEach{(id,label)->AksaraButton(label,{quality=id;prefs.edit().putString("quality",id).apply()},Modifier.weight(1f),height=35.dp,size=10f,enabled=model!="horde",contentColor=if(quality==id)AksaraColors.gold else AksaraColors.text)}}
-            if(model=="klein"){Spacer(Modifier.height(10.dp));StudioSectionHeader("Seed","Kosong untuk rawak");StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},"Seed automatik",40.dp);AksaraButton("Rawakkan seed",{seedDraft=newStudioSeed().toString()},Modifier.fillMaxWidth(),height=33.dp)}
+            if(model=="klein"){Spacer(Modifier.height(10.dp));StudioSectionHeader("Seed");StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},"Seed automatik",40.dp);AksaraButton("Rawakkan seed",{seedDraft=newStudioSeed().toString()},Modifier.fillMaxWidth(),height=33.dp)}
             Spacer(Modifier.height(10.dp))
-            AksaraText("Backend Cloud: Netlify · "+records.size+" rekod. Imej eksport tidak terjejas apabila sejarah dipadam.",size=10f,color=AksaraColors.muted)
+
             AksaraButton("Kosongkan sejarah",{confirmClear=true},Modifier.fillMaxWidth(),height=38.dp,enabled=records.isNotEmpty())
         }
     }
@@ -415,7 +419,7 @@ fun StudioContent() {
     }
     if(showIdeas)StudioIdeas({prompt=it;showIdeas=false;page=StudioPage.GENERATE.name},{showIdeas=false})
     if(confirmDelete!=null)StudioConfirm("Padam karya ini daripada Studio?",{val id=confirmDelete!!;confirmDelete=null;scope.launch{store.delete(id);records=store.list()}},{confirmDelete=null})
-    if(confirmClear)StudioConfirm("Kosongkan sejarah Studio? Imej eksport kekal.",{confirmClear=false;scope.launch{store.clear();records=emptyList();galleryPage=0}},{confirmClear=false})
+    if(confirmClear)StudioConfirm("Kosongkan sejarah Studio? Imej eksport kekal.",{confirmClear=false;scope.launch{store.clear();records=emptyList()}},{confirmClear=false})
     if(showViewer)preview?.let{StudioViewer(it.bitmap){showViewer=false}}
     Spacer(Modifier.height(12.dp))
 }
