@@ -43,7 +43,9 @@ internal class CortexAgentHistory(context:Context) {
             val session=row.getString("session")
             require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))
             require(session.isEmpty()||Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))
-            CortexNativeTurn(workspace,row.getString("prompt").take(16000),row.getString("answer").take(100000),row.getString("status").take(80),session)
+            CortexNativeTurn(workspace,row.getString("prompt").take(16000),row.getString("answer").take(100000),row.getString("status").take(80),session,
+                row.optLong("durationMs",-1).takeIf{it>=0},row.optLong("completedAtMs",-1).takeIf{it>0},
+                row.optInt("exitCode",Int.MIN_VALUE).takeUnless{it==Int.MIN_VALUE})
         }
     }
     @Synchronized fun save(slot:CortexSlot,turns:List<CortexNativeTurn>) {
