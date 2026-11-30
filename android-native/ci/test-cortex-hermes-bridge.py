@@ -63,6 +63,54 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):bridge.job_path('../bad')
         self.assertEqual(bridge.job_path(self.job).stat().st_mode&0o777,0o600)
 
+    def approval(self):
+        return dict(kind='approval',prompt_id='p1',execution_generation=7,command="python3 -c 'print(42)'",description='Interpreter',choices=['once','deny','always'])
+
+    async def test_native_approval_requires_exact_admission_and_supported_choices(self):
+        prompt=self.approval()
+        self.assertEqual(bridge.native_approval(prompt,'a','a')[:2],('p1',7))
+        self.assertIsNone(bridge.native_approval(prompt,'other','a'))
+        self.assertIsNone(bridge.native_approval({**prompt,'choices':['always','deny']},'a','a'))
+        self.assertIsNone(bridge.native_approval({**prompt,'command':'x'*8001},'a','a'))
+
+    async def test_decision_is_one_use_and_cannot_grant_always(self):
+        nonce='b'*32
+        path=bridge.decision_path(self.job,nonce)
+        self.assertIsNone(bridge.read_decision(self.job,nonce))
+        path.write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='once')))
+        self.assertEqual(bridge.read_decision(self.job,nonce),'once')
+        self.assertFalse(path.exists())
+        path.write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='always')))
+        with self.assertRaises(ValueError):bridge.read_decision(self.job,nonce)
+        self.assertFalse(path.exists())
+
+    async def test_native_approval_roundtrip_calls_official_rpc(self):
+        prompt=self.approval();events=[]
+        class Original:
+            def __init__(self,client):
+                self.client=client;self.session_id='s';self.prompts={'p1':prompt};self.changed=asyncio.Event()
+                self.emitter=types.SimpleNamespace(_emit=events.append)
+        module=types.SimpleNamespace(GatewayChatView=Original)
+        with patch.dict(os.environ,AKSARA_NATIVE_APPROVAL='1'):
+            bridge.adapt_view(module,self.job)
+            instance=module.GatewayChatView(None)
+        instance._cortex_admission='a'
+        instance._cortex_requests['p1']=('a',dict(prompt))
+        class Approver:
+            async def rpc(self,method,**kw):
+                self.call=(method,kw);instance.prompts.clear()
+                return {}
+        client=Approver();instance.client=client
+        task=asyncio.create_task(instance._native_decision('a',bridge.native_approval(prompt,'a','a')))
+        await asyncio.sleep(.02)
+        request=next(e for e in events if e.get('subtype')=='cortex_approval')
+        nonce=request['nonce']
+        bridge.decision_path(self.job,nonce).write_text(json.dumps(dict(job=self.job,nonce=nonce,choice='once')))
+        await asyncio.wait_for(task,2)
+        self.assertEqual(client.call,('approval.respond',dict(session_id='s',execution_generation=7,prompt_id='p1',choice='once')))
+        self.assertTrue(any(e.get('subtype')=='cortex_approval_closed' for e in events))
+        self.assertFalse(instance._cortex_control_failed)
+
     def fixture_view(self,signal_stop=False):
         events=[]
         class Emitter:
