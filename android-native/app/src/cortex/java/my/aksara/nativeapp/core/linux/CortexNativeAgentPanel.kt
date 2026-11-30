@@ -285,19 +285,28 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(providerSetup){
             val choices=CortexAgentProviders.ids(slot)
             var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:choices.first())}
-            var model by remember(slot){mutableStateOf(s.model)}
+            var model by remember(slot){mutableStateOf(s.model.takeIf{slot!=CortexSlot.HERMES||s.provider==selected}?.takeIf{it.isNotBlank()}?:CortexAgentProviders.defaultModel(slot,selected))}
+            var providerMenu by remember(slot){mutableStateOf(false)}
             var key by remember(slot){mutableStateOf("")}
             var error by remember{mutableStateOf(false)}
             Text(if(slot==CortexSlot.HERMES)"Native Provider · Hermes Profile" else "Native Provider · Session Only",color=agentGold,fontSize=13.sp)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                choices.forEach{id->TextButton(onClick={selected=id;model=""},modifier=Modifier.weight(1f)){Text(if(selected==id)"✓ "+id else id,color=agentGold,fontSize=10.sp)}}
+            Box(Modifier.fillMaxWidth()){
+                AgentButton("Provider · "+selected){providerMenu=true}
+                DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false}){
+                    choices.forEach{id->DropdownMenuItem(text={Text(id)},onClick={
+                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false}
+                        providerMenu=false
+                    })}
+                }
             }
-            AgentField("Exact Model ID",model){model=it}
+            AgentField(if(slot==CortexSlot.HERMES)"Model (default provided)" else "Exact Model ID",model){model=it}
+            if(slot==CortexSlot.HERMES && model!=CortexAgentProviders.defaultModel(slot,selected))
+                TextButton(onClick={model=CortexAgentProviders.defaultModel(slot,selected)}){Text("Use Default Model",color=agentGold)}
             Text(if(slot==CortexSlot.HERMES)"API key (Hermes menyimpan dalam profil rasmi)" else "API key (tidak disimpan)",color=agentMuted,fontSize=11.sp)
             BasicTextField(value=key,onValueChange={key=it.take(2048)},singleLine=true,visualTransformation=PasswordVisualTransformation(),
                 textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
                 modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp))
-            Text(if(slot==CortexSlot.HERMES)"Key disimpan oleh Hermes dalam .env profil rasmi, bukan Aksara. Key sedia ada untuk provider ini akan diganti. Gateway yang masih hidup mungkin perlu dimulakan semula melalui kawalan rasmi. Verify inference dahulu." else "Key hanya untuk proses standalone OpenCode, bukan prompt atau arkib. Tool yang dibenarkan mungkin mewarisi environment. Verify inference dahulu.",color=agentMuted,fontSize=11.sp)
+            Text(if(slot==CortexSlot.HERMES)"Key disimpan oleh Hermes dalam .env profil rasmi, bukan Aksara. Key sedia ada untuk provider ini akan diganti. Model default mungkin menggunakan kredit berbayar; semak pelan provider. Gateway yang masih hidup mungkin perlu dimulakan semula melalui kawalan rasmi. Verify inference dahulu." else "Key hanya untuk proses standalone OpenCode, bukan prompt atau arkib. Tool yang dibenarkan mungkin mewarisi environment. Verify inference dahulu.",color=agentMuted,fontSize=11.sp)
             AgentButton(if(slot==CortexSlot.HERMES)"Save to Hermes Profile" else "Apply Session Credential",key.isNotBlank()&&model.isNotBlank()){
                 if(controller.setSessionCredential(slot,selected,model.trim(),key.trim())){key="";providerSetup=false}else error=true
             }
