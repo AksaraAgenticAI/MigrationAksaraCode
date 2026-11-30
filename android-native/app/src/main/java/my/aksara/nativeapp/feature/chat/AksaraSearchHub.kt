@@ -256,9 +256,9 @@ internal fun AksaraSearchHub(
                                     size = 10.5f, color = AksaraColors.muted
                                 )
                             }
-                            AksaraButton("›", onSettings, Modifier.width(39.dp).semantics {
+                            AksaraButton("", onSettings, Modifier.width(39.dp).semantics {
                                 contentDescription = "Buka tetapan Memori dan Privasi"
-                            }, height = 39.dp, size = 20f)
+                            }, icon="settings",height = 39.dp, size = 20f)
                         }
                     }
                     AksaraText(

@@ -560,7 +560,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     else Text("Relaunch",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                    CortexSlot.entries.forEach { slot -> CortexTriNode(slot,vm.slotStatus(slot),dialog.isEmpty() && browserRequest==null) }
+                    CortexSlot.entries.forEach { slot ->
+                        val health=vm.slotStatus(slot)
+                        CortexTriNode(slot,health,dialog.isEmpty() && browserRequest==null)
+                    }
                 }
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
@@ -716,7 +719,7 @@ private fun CortexStorageBrowser(
                                 Text(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),color=gold,fontSize=11.sp)
                                 if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=muted,fontSize=10.sp)
                             }
-                            Text(if(entry.directory) "›" else if(active) "✓" else "·",color=gold)
+                            if(!entry.directory) Text(if(active) "✓" else "·",color=gold)
                         }
                     }
                 }
@@ -736,7 +739,6 @@ private fun CortexStorageBrowser(
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=if(selected) pale else muted
-    val statusColor=when(status) { "Active","Online","Verified" -> green; "Error","Degraded","Interrupted" -> Color(0xFFE07A88); "Checking","Installing","Setup","Setup Required","Installed" -> gold; else -> muted }
     AksaraGlassSurface(modifier.height(51.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
         radius=14.dp,blur=9.dp,brush=if(selected) selectedTabTint else glassTint,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
@@ -846,7 +848,6 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
                 Text("RAM "+freeRam,color=muted,fontSize=9.sp,maxLines=1)
                 Text("Disk "+freeDisk,color=muted,fontSize=9.sp,maxLines=1)
             }
-            Text("›",color=gold,fontSize=12.sp)
 
         }
     }
@@ -1230,7 +1231,6 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
                         Text(group.packages.joinToString(" · "),color=muted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     Text(if(count==null) "Checking" else "$count/${group.packages.size}",color=if(count==group.packages.size) green else gold,fontSize=11.sp)
-                    Text("›",color=gold)
                 }
             }
         }

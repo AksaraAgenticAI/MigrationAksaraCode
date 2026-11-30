@@ -23,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
@@ -118,7 +120,6 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
                 Text(entry.name,color=agentText,fontSize=12.sp,maxLines=2)
                 Text(kind+" · "+android.text.format.Formatter.formatFileSize(context,entry.bytes),color=agentMuted,fontSize=10.sp)
             }
-            Text("›",color=agentGold)
         }
     }
 }
@@ -224,7 +225,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
                     if(slot==CortexSlot.OPENCODE)Text(s.mode.replaceFirstChar{it.uppercase()},color=agentMuted,fontSize=10.sp)
-                    if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false},modifier=Modifier.size(32.dp)){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
+                    if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
                 }
             }
         }
@@ -306,7 +307,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
         }
         if(s.toolEvidence.isNotEmpty()){
-            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else "Evidence · "+s.toolEvidence.size+" records",color=agentGold)}
+            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else listOfNotNull("Evidence · "+s.toolEvidence.size+" records",s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=agentGold)}
             if(showToolEvidence){Text("Output sebenar yang dilaporkan engine; tidak semua tool melaporkan exit code. Tiada keputusan ujian disimpulkan daripada animasi.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.toolEvidence.joinToString("\n\n"),color=agentText,fontSize=11.sp)}}
         }
         if(s.inspection.isNotEmpty()){

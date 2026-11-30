@@ -36,6 +36,11 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 test('header maps each real slot individually and preserves animation gating',()=>{
   assert.match(screen,/CortexSlot.entries.forEach \{ slot ->\s+val health=vm.slotStatus\(slot\)/);
   assert.match(screen,/CortexTriNode\(slot,health/);
+  const terminal=section(screen,'Text(selectedSlot.label','HorizontalDivider(color=glassEdge.copy(alpha=.45f))');
+  assert.match(terminal,/CortexTriNode\(slot,health/);
+  assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
+  const chip=section(screen,'private fun CortexSessionChip','private fun CortexAgentSlotPreview');
+  assert.match(chip,/height\(51.dp\)/);assert.doesNotMatch(chip,/Text\(status/);
   assert.match(screen,/"GitHub" to "repo-branch"/);
   assert.match(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
@@ -150,6 +155,7 @@ test('provider online requires successful inference; storage order and CPU are l
  assert.ok(storage.indexOf('Text("Import"')<storage.indexOf('Text("Export"')&&storage.indexOf('Text("Export"')<storage.indexOf('Text("Download"'));
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
  assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
+ assert.doesNotMatch(screen,/Text\("CPU aplikasi Aksara sahaja/);
 });
 
 test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
@@ -169,7 +175,7 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.ok(header.includes('Autonomous Intelligence Agent'));
  assert.ok(header.indexOf('Agentic Coding Agent')<header.indexOf('Text(health'));
  assert.ok(header.indexOf('Text(health')<header.indexOf('Text(s.model'));
- assert.ok(header.indexOf('Text(s.model')<header.indexOf('else "Settings"'));
+ assert.ok(header.indexOf('Text(s.model')<header.indexOf('IconButton(onClick={showSettings'));
  assert.equal((header.match(/Row\(Modifier.fillMaxWidth\(\),verticalAlignment/g)||[]).length,2);
  assert.doesNotMatch(header,/Text\(slot.label|Autonomous Intelligence Engine|else "Autonomous"/);
  assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);

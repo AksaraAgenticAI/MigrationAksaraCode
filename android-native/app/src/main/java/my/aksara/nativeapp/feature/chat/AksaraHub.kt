@@ -32,7 +32,7 @@ internal val AksaraHubDestinations=listOf(
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
 @Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
-    AksaraGlassModal(onClose=onClose,preferredHeight=370.dp){
+    AksaraGlassModal(onClose=onClose,preferredHeight=315.dp){
         BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)){
             AksaraModalPages(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
