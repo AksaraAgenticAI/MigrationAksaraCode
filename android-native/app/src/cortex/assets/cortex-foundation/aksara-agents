@@ -371,12 +371,8 @@ install_agent(){
   fi
 }
 configure_hermes(){
-  step "Choose any available Hermes provider and model in the official wizard."
-  printf '%s\n' 'Existing credentials are retained by the official profile. No key is stored by Aksara.'
-  hermes model || return 1
-  step "For preferred Malay tone, tell Hermes to use aku/kau; existing personal memory is not altered."
-  step "Diagnostic check (optional tool API keys may be reported)"
-  timeout 120 hermes doctor || step "Doctor returned warnings; inspect output."
+  python3 /usr/local/bin/aksara_hermes_bridge.py prepare
+  rm -f "$state/setup-pending-hermes"
 }
 verify_agent(){
   local agent="$1" rc=0
@@ -404,13 +400,9 @@ run_agent(){
   fi
   cd "$HOME/agents/$agent"
   if [ "$agent" = hermes ]; then
-    if [ -f "$state/setup-pending-hermes" ] || [ ! -f "$HERMES_HOME/config.yaml" ]; then
-      configure_hermes || return 1
-      rm -f "$state/setup-pending-hermes"
-      if consent "Run one inference test now?"; then test_hermes || :; fi
-    fi
+    configure_hermes || return 1
     step "Starting Hermes. Ctrl+C closes the viewer; accepted work may continue at its gateway. Use the official session controls to stop work."
-    exec hermes
+    exec python3 /usr/local/bin/aksara_hermes_bridge.py interactive
   else
     step "Starting OpenCode. Mouse capture disabled for Android touch. Configure provider in CLI if required."
     export OPENCODE_CLI_CONFIG_CONTENT='{"mouse":false}'
@@ -499,7 +491,8 @@ case "${1:-status}" in
     fi
     if [ "$agent" = hermes ] && [ "${1:-}" = configure-provider ]; then
       [ "$#" -eq 1 ] || exit 2
-      exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py configure
+      step "Hermes uses automatic free routing; manual provider setup is retired."
+      exit 2
     fi
     if [ "$agent" = hermes ] && [[ " $* " = *" stream-json "* ]]; then
       exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- python3 /usr/local/bin/aksara_hermes_bridge.py run "$@"
@@ -538,6 +531,7 @@ case "${1:-status}" in
     "install_$agent"
     if [ "$agent" = hermes ]; then
       HERMES_DISABLE_LAZY_INSTALLS=1 timeout 90 "$agent" --version
+      configure_hermes
     else
       timeout 90 "$agent" --version
     fi
@@ -601,7 +595,7 @@ case "${1:-status}" in
     [[ "$3" =~ ^[A-Za-z0-9_.:-]{1,160}$ ]] || exit 2
     cortex_probe hermes 30 || exit 69
     step "Resuming exact Hermes session; inspect pending requests and answer using official interactive controls. No prompt is replayed."
-    exec hermes --resume "$3" ;;
+    exec python3 /usr/local/bin/aksara_hermes_bridge.py interactive --resume "$3" ;;
   execution-policy)
     [ "$2" = hermes ] || exit 2
     exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents execution-policy-locked hermes ;;
@@ -642,8 +636,7 @@ case "${1:-status}" in
     cortex_probe "$agent" || exit 69
     rm -f "$state/ready-$agent"
     if [ "$agent" = hermes ]; then
-      hermes model
-      rm -f "$state/setup-pending-hermes"
+      configure_hermes
     else
       exec opencode auth login
     fi

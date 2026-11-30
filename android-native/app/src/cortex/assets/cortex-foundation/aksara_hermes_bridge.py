@@ -311,74 +311,40 @@ def main():
                 except Exception:result={'confirmed':False,'terminal':False,'outcome':'unknown','reason':'Cancellation could not be confirmed'}
                 print(json.dumps({'type':'cortex_cancel','job_id':job,**result}),flush=True)
                 return 0 if result['confirmed'] else 3 if result.get('terminal') else 75
-            if mode=='configure':
-                # Explicit owner action; accept the secret over stdin, never argv or logs.
-                stage='payload'
-                def config_failure(code):
-                    print('CORTEX_CONFIG_STAGE='+stage,file=sys.stderr,flush=True)
-                    return code
-                try:
-                    raw=sys.stdin.read(8193)
-                    if len(raw)>8192:return config_failure(2)
-                    payload=json.loads(raw)
-                    variable=payload.get("variable","")
-                    key=payload.get("key","")
-                    provider=payload.get("provider","")
-                    model=payload.get("model","")
-                    # Exact upstream registry identity, not arbitrary URLs or environment names.
-                    stage='provider_registry'
-                    from hermes_cli.auth_plugin_providers import registry_lookup
-                    if not valid_key_provider(provider,variable,registry_lookup):
-                        return config_failure(2)
-                    stage='payload'
-                    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return config_failure(2)
-                    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return config_failure(2)
-                    # Official profile writers handle stale route fields and credential mirrors.
-                    stage='official_writer'
-                    from hermes_cli.credential_lifecycle import save_provider_env_credential
-                    from hermes_cli.config import (set_config_value, unset_config_value, load_config,
-                        get_config_path, require_readable_config_before_write)
-                    # Explicit built-in selection means the official endpoint, not an old custom URL.
-                    stage='read_profile'
-                    raw_config=require_readable_config_before_write(get_config_path())
-                    # A configured custom endpoint with the same slug is not the official preset.
-                    stage='custom_route_conflict'
-                    custom=raw_config.get("providers",{})
-                    override=custom.get(provider,{}) if isinstance(custom,dict) else {}
-                    if isinstance(override,dict) and any(override.get(k) for k in ("api","url","base_url","api_key","key_cmd","key_env")):
-                        return config_failure(2)
-                    previous=raw_config.get("model",{})
-                    stage='clear_stale_route'
-                    if isinstance(previous,dict):
-                        for field in ("base_url","api_mode","api_key","key_env","api_key_env"):
-                            if field in previous:
-                                unset_config_value("model."+field)
-                    stage='save_credential'
-                    save_provider_env_credential(variable,key)
-                    stage='save_route'
-                    set_config_value("model.provider",provider)
-                    set_config_value("model.default",model)
-                    stage='verify_route'
-                    from hermes_cli.config import get_env_value_prefer_dotenv
-                    if get_env_value_prefer_dotenv(variable)!=key:
-                        return config_failure(70)
-                    current=load_config().get("model",{})
-                    if not isinstance(current,dict) or current.get("provider")!=provider or current.get("default")!=model:
-                        return config_failure(70)
-                    return 0
-                except Exception:
-                    return config_failure(70)
-            if mode!='run':return 2
-            import hermes_cli.gateway_chat_view as view
-            adapt_view(view,job)
+            from aksara_hermes_auto_free import MODEL, prepare, serve
+            if mode == 'prepare':
+                prepare(profile_home())
+                return 0
+            if mode not in ('run', 'interactive'): return 2
+            token = prepare(profile_home())
+            # Reject old overrides even for restored Android checkpoints.
+            cleaned = []
+            skip = False
+            for arg in rest:
+                if skip:
+                    skip = False
+                    continue
+                if arg in ('--model', '--provider'):
+                    skip = True
+                    continue
+                if arg.startswith(('--model=', '--provider=')):
+                    continue
+                cleaned.append(arg)
+            if mode == 'run':
+                import hermes_cli.gateway_chat_view as view
+                adapt_view(view, job)
+                cleaned += ['--model', MODEL, '--provider', 'custom']
             from hermes_cli.main import main as hermes_main
-            sys.argv=['hermes',*rest]
-            result=hermes_main()
+            sys.argv = ['hermes', *cleaned]
+            with serve(token):
+                result = hermes_main()
             return result if type(result) is int else 0
         if arguments[:1]==['interrupt'] and len(arguments)==2:
             return bootstrap('interrupt',arguments[1],[])
-        if arguments==['configure']:
-            return bootstrap('configure',secrets.token_hex(16),[])
+        if arguments==['prepare']:
+            return bootstrap('prepare',secrets.token_hex(16),[])
+        if arguments[:1]==['interactive']:
+            return bootstrap('interactive',secrets.token_hex(16),arguments[1:])
         if arguments[:1]==['run']:
             job=os.environ.pop('AKSARA_NATIVE_JOB_ID',None) or secrets.token_hex(16)
             return bootstrap('run',job,arguments[1:])

@@ -140,8 +140,7 @@ internal object CortexNativeAgentEngine {
         } else {
             if(workspacePath.isNotEmpty())args+=listOf("--in",workspacePath)
             args+=listOf("chat","--oneshot","--format","stream-json","--query-file","-")
-            if(model.isNotEmpty())args+=listOf("--model",model)
-            if(provider.isNotEmpty())args+=listOf("--provider",provider)
+            // Hermes model and provider are fixed by its managed Auto Free bridge.
             if(session.isNotEmpty())args+=listOf("--resume",session)
         }
         return args
@@ -214,7 +213,7 @@ internal object CortexNativeAgentEngine {
         }
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
-            if(!install)credential?.applyTo(builder.environment())
+            if(!install&&id=="opencode")credential?.applyTo(builder.environment())
             if(!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
             if(operation=="run"||id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
             if(id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_TEST"]="1"
@@ -225,7 +224,7 @@ internal object CortexNativeAgentEngine {
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
             var lastResourceCheck=start
-            val deadline=if(install) 3L*60*60*1000 else if(test) (if(provider=="antigravity-oauth") 360000L else 180000L) else Long.MAX_VALUE
+            val deadline=if(install) 3L*60*60*1000 else if(test) (if(id=="hermes") 300000L else 180000L) else Long.MAX_VALUE
             var reportedWait=false
             var resourcePressure=false
             while(running.isAlive) {
