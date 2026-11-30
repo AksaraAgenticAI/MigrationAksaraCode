@@ -38,10 +38,11 @@ test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/CortexPanelProbe.github\(context,false\)/);
 });
 
-test('probe source remains bounded and inventory is searchable inside the dialog',()=>{
+test('probe source remains bounded and grouped inventory is searchable; full inventory button retired',()=>{
  assert.ok(p.length<20000);
- assert.match(s,/CortexPanelProbe.fullInventory\(context\)/);
- assert.match(s,/Search Installed Packages/);
+ assert.match(s,/CortexPanelProbe.packages\(context\)/);
+ assert.match(s,/Search Packages/);
+ assert.doesNotMatch(s,/Text\("Full Inventory"/);
  assert.match(s,/Lifecycle.Event.ON_RESUME/);
  assert.match(s,/dismissTerminalKeyboard\(\)/);
 });
