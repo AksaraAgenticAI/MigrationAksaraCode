@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 
-internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String)
+internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false)
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
 internal object CortexNativeAgentEngine {
@@ -67,7 +67,7 @@ internal object CortexNativeAgentEngine {
                     val job=j.optString("job_id");val nonce=j.optString("nonce")
                     val pid=safeSession(j.optString("prompt_id"));val command=j.optString("command");val description=j.optString("description")
                     if(!Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||sid.isEmpty()||pid.isEmpty()||command.isBlank()||command.length>8000||description.length>2000||clean(command)!=command||clean(description)!=description)null
-                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description))
+                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description,j.optBoolean("always_allowed",false)))
                 }
                 "cortex_approval_closed" -> if(Regex("[a-f0-9]{32}").matches(j.optString("nonce")))CortexAgentEvent("approval_closed",j.optString("job_id"),j.optString("nonce"),sid) else null
                 else -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
@@ -284,7 +284,7 @@ internal object CortexNativeAgentEngine {
     }
 
     suspend fun respondApproval(context:Context,approval:CortexNativeApproval,choice:String):Boolean=withContext(Dispatchers.IO){
-        require(choice in setOf("once","deny"))
+        require(choice in setOf("once","deny")||choice=="always"&&approval.alwaysAllowed)
         require(Regex("[a-f0-9]{32}").matches(approval.job)&&Regex("[a-f0-9]{32}").matches(approval.nonce))
         val home=CortexAgentRuntime.home(context).canonicalFile
         var dir=home
