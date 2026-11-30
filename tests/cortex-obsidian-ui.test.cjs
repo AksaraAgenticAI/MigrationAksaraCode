@@ -43,7 +43,8 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/OPENCODE\("OpenCode","code"/);
  assert.match(s,/HERMES\("Hermes Agent","brain"/);
  assert.match(s,/CortexSlot.entries.forEach/);
- assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\] \?: "Checking"/);
+ assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
+ assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
