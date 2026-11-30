@@ -64,6 +64,36 @@ private fun AgentLine(label:String,value:String,color:Color=agentMuted) {
     }
 }
 
+internal fun cortexElapsedLabel(ms:Long):String {
+    val seconds=ms.coerceAtLeast(0L)/1000L
+    return if(seconds>=3600L) java.lang.String.format(java.util.Locale.ROOT,"%d:%02d:%02d",seconds/3600L,seconds/60L%60L,seconds%60L)
+    else java.lang.String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60L,seconds%60L)
+}
+
+@Composable
+private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()->Unit) {
+    val context=LocalContext.current
+    val mime=CortexArtifacts.mime(entry.name)
+    val kind=when {
+        mime=="application/pdf" -> "PDF"
+        mime.startsWith("image/") -> "Image"
+        mime.startsWith("video/") -> "Video"
+        mime.startsWith("audio/") -> "Audio"
+        CortexArtifacts.interpreter(entry.name)!=null -> "Source"
+        else -> "File"
+    }
+    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(onClick=onOpen),radius=12.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
+        Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraIcon("file-text",Modifier.size(20.dp),agentGold)
+            Column(Modifier.weight(1f)){
+                Text(entry.name,color=agentText,fontSize=12.sp,maxLines=2)
+                Text(kind+" · "+android.text.format.Formatter.formatFileSize(context,entry.bytes),color=agentMuted,fontSize=10.sp)
+            }
+            Text("›",color=agentGold)
+        }
+    }
+}
+
 @Composable
 private fun AgentField(label:String,value:String,onValue:(String)->Unit) {
     Text(label,color=agentMuted,fontSize=11.sp)
@@ -80,6 +110,16 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     val health=vm.slotStatus(slot)
     val busy=controller.isBusy(slot)
     val raw=vm.rawActive(slot)
+    var elapsed by remember(slot,s.startedElapsedMs){mutableLongStateOf(0L)}
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(busy,s.startedElapsedMs,lifecycle) {
+        if(busy&&s.startedElapsedMs>0L) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while(true) {
+                elapsed=(android.os.SystemClock.elapsedRealtime()-s.startedElapsedMs).coerceAtLeast(0L)
+                delay(1000)
+            }
+        }
+    }
     val usable=health in setOf("Installed","Verified","Setup Required")
     var settings by remember(slot){mutableStateOf(false)}
     var showHistory by remember(slot){mutableStateOf(false)}
@@ -94,7 +134,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         AlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},containerColor=Color(0xFF182027),title={Text("Task Artifacts",color=agentGold)},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
                 Text("Fail baharu atau berubah yang dikesan dalam workspace.",color=agentMuted,fontSize=11.sp)
-                s.artifacts.forEach{entry->TextButton(onClick={controller.dismissArtifactNotice(slot);previewArtifact=entry.relative}){Text(entry.name+" · "+entry.bytes+" bytes",color=agentGold)}}
+                s.artifacts.forEach{entry->CortexArtifactCard(entry){controller.dismissArtifactNotice(slot);previewArtifact=entry.relative}}
                 if(s.artifactPartial)Text("Imbasan terhad; semak Storage untuk fail lain.",color=agentMuted,fontSize=11.sp)
             }
         },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text("Close",color=agentGold)}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts()}){Text("Storage",color=agentGold)}})
@@ -115,6 +155,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(busy){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2)
+                if(s.startedElapsedMs>0L) Text(cortexElapsedLabel(elapsed),color=agentMuted,fontSize=10.sp)
                 TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text("Stop",color=agentRed,fontSize=11.sp)}
             }
             if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=agentMuted,fontSize=10.sp,maxLines=2)
@@ -168,6 +209,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text("Stage count, bukan peratus download. Checkpoint atau pemasangan sedia ada boleh melangkau stage.",color=agentMuted,fontSize=10.sp)
         }
         if(!busy&&s.status!="Idle") AgentLine("Last Operation",s.status,if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold)
+        if(!busy)s.durationMs?.let{AgentLine("Duration",cortexElapsedLabel(it))}
         s.exit?.let{AgentLine("Exit Code",it.toString())}
         if(s.diagnostic.isNotEmpty()){
             Text(s.diagnostic,color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
@@ -193,7 +235,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentMarkdown(s.answer.take(100000))
         }
         if(usable&&!busy&&s.prompt.isEmpty()&&previous.isEmpty()&&!showSettings)Text("Hantar objektif menggunakan command bar. Respons dan hasil tool datang daripada engine sebenar.",color=agentMuted,fontSize=12.sp)
-        if(!busy&&s.artifacts.isNotEmpty())TextButton(onClick={controller.showArtifactNotice(slot)}){Text("Task Artifacts · "+s.artifacts.size,color=agentGold)}
+        if(!busy&&s.artifacts.isNotEmpty()){
+            Text("Task Artifacts · "+s.artifacts.size,color=agentGold,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            s.artifacts.take(3).forEach{entry->CortexArtifactCard(entry){previewArtifact=entry.relative}}
+            if(s.artifacts.size>3)TextButton(onClick={controller.showArtifactNotice(slot)}){Text("View All Artifacts",color=agentGold)}
+        }
         if(!busy&&s.artifactPartial)Text("Artifact scan limited; verify files in Storage.",color=agentMuted,fontSize=10.sp)
         if(s.logs.isNotEmpty()){
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
