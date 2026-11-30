@@ -79,7 +79,8 @@ test('both native agents default to execution and use Malaysian Malay guidance w
  assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
  assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);
  assert.match(panel,/Markwon.builder/);
- assert.match(panel,/AgentMarkdown\(s.answer/);
+ assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
+ assert.match(panel,/else AgentMarkdown\(value.take\(100000\)\)/);
  assert.match(panel,/Retry Task/);
 });
 
@@ -118,7 +119,7 @@ test('ecosystem live status and artifact discovery use actual runtime events and
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
  assert.match(controller,/val operation=when\(event.type\)/);
  assert.match(panel,/s.liveOperation.ifBlank/);
- assert.match(panel,/Modifier.size\(40.dp\)/);
+ assert.match(panel,/CortexAgentOrbit\(slot,busy,health,[^\n]+Modifier.size\(32.dp\)\)/);
  assert.match(art,/CortexPreviewRuntime.listStorage/);
  assert.match(art,/LinkOption.NOFOLLOW_LINKS/);
  assert.match(art,/TerminalSession\(/);
@@ -155,7 +156,7 @@ test('Hermes execution policy remains an explicit owner choice with official pro
  assert.match(controller,/CortexTaskEvidence.missing/);
 });
 test('Main Session uses the canonical agent root path without globally changing shell identity',()=>{
- assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "-l", "-i"\), CortexPreviewRuntime.agentEnv\(app\)/);
+ assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"\), CortexPreviewRuntime.agentEnv\(app\)/);
 });
 
 test('project Python uses isolated workspace environment and gateway recovery is owner initiated',()=>{

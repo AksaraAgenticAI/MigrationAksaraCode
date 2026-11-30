@@ -89,6 +89,18 @@ def emit_control(emitter,job,result):
         emitter._emit({'type':'system','subtype':'cortex_cancel','job_id':job,**result})
 
 
+def valid_key_provider(provider,variable,lookup):
+    """OpenRouter is deliberately outside Hermes' normal auth registry."""
+    if not isinstance(provider,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}",provider):
+        return False
+    if provider=="openrouter":
+        return variable=="OPENROUTER_API_KEY"
+    config=lookup(provider)
+    return bool(config is not None and config.auth_type=="api_key"
+        and isinstance(variable,str) and variable in config.api_key_env_vars
+        and (variable.endswith("_API_KEY") or variable=="HF_TOKEN"))
+
+
 def decision_path(job,nonce):
     if not JOB.fullmatch(nonce):raise ValueError('Invalid approval nonce')
     return job_path(job).with_name('hermes-'+job+'-decision-'+nonce+'.json')
@@ -315,13 +327,8 @@ def main():
                     model=payload.get("model","")
                     # Exact upstream registry identity, not arbitrary URLs or environment names.
                     stage='provider_registry'
-                    from hermes_cli.auth import PROVIDER_REGISTRY
-                    if not isinstance(provider,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}",provider):
-                        return config_failure(2)
-                    config=PROVIDER_REGISTRY.get(provider)
-                    if (config is None or config.auth_type!='api_key'
-                            or not isinstance(variable,str) or variable not in config.api_key_env_vars
-                            or not (variable.endswith('_API_KEY') or variable=='HF_TOKEN')):
+                    from hermes_cli.auth_plugin_providers import registry_lookup
+                    if not valid_key_provider(provider,variable,registry_lookup):
                         return config_failure(2)
                     stage='payload'
                     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return config_failure(2)

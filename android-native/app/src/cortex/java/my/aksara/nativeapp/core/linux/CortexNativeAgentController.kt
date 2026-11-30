@@ -35,6 +35,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
     private val history=CortexAgentHistory(app)
     private val credentials=mutableStateMapOf<CortexSlot,CortexAgentCredential>()
+    private val inferenceOnline=mutableStateMapOf<CortexSlot,Boolean>()
+    fun isOnline(slot:CortexSlot)=inferenceOnline[slot]==true
     private val hermesProfileConfigured=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReady=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReadable=mutableStateMapOf<CortexSlot,Boolean>()
@@ -79,6 +81,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
         val credential=runCatching{CortexAgentCredential(variable,key)}.getOrNull()?:return false
         val sameRoute=if(slot==CortexSlot.OPENCODE)current.model==model else current.model==model&&current.provider==provider
+        inferenceOnline.remove(slot)
         if(slot==CortexSlot.HERMES){
             val job=scope.launch(start=CoroutineStart.LAZY){
                 try{
@@ -126,6 +129,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun dismissArtifactNotice(slot:CortexSlot){update(slot){it.copy(artifactNotice=false)}}
     fun showArtifactNotice(slot:CortexSlot){if(!isBusy(slot)&&state(slot).artifacts.isNotEmpty())update(slot){it.copy(artifactNotice=true)}}
     fun invalidateVerification(slot:CortexSlot){
+        inferenceOnline.remove(slot)
         if(!isBusy(slot)&&state(slot).status=="Verified")update(slot){it.copy(status="Idle",answer="",exit=null,diagnostic="")}
     }
     fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
@@ -136,7 +140,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
         val old=state(slot)
-        if(old.model!=model||old.provider!=provider){credentials.remove(slot);hermesProfileConfigured.remove(slot)}
+        if(old.model!=model||old.provider!=provider){inferenceOnline.remove(slot);credentials.remove(slot);hermesProfileConfigured.remove(slot)}
         update(slot){it.configured(workspace,mode,model,provider,session)}
         return true
     }
@@ -207,6 +211,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
+                if(req.operation in setOf("test","run"))inferenceOnline[slot]=result.exit==0&&result.answer.isNotBlank()
                 val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->"Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
                 val after=if(req.operation=="run"&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
@@ -227,6 +232,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 throw e
             }
             catch(_:Exception){
+                inferenceOnline.remove(slot)
                 update(slot){s->s.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(s.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100),
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,"Failed",s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)

@@ -62,10 +62,14 @@ test('provider catalog contains 28 explicit presets and key-only native setup',(
  assert.equal(rows.length,28);
  assert.equal(new Set(rows.map(r=>r[1])).size,28);
  assert.ok(rows.some(r=>r[1]==='openrouter'&&r[3]==='openrouter/free'));
- assert.match(bridge,/PROVIDER_REGISTRY.get\(provider\)/);
- assert.match(bridge,/variable not in config.api_key_env_vars/);
+ assert.match(bridge,/valid_key_provider\(provider,variable,registry_lookup\)/);
+ assert.match(bridge,/if provider=="openrouter":\s+return variable=="OPENROUTER_API_KEY"/);
+ assert.match(bridge,/variable in config.api_key_env_vars/);
  assert.match(bridge,/get_env_value_prefer_dotenv\(variable\)!=key/);
- assert.match(panel,/DropdownMenu\(expanded=providerMenu/);
+ assert.match(panel,/AksaraGlassModal\(onClose=\{providerMenu=false\}/);
+ assert.match(panel,/Column\(Modifier.weight\(1f\).verticalScroll/);
+ assert.doesNotMatch(panel,/Disimpan dalam profil Hermes; menggantikan/);
+ assert.match(panel,/Text\(id,color=if\(selected==id\)agentGold else agentText/);
  assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
 });
 test('PNPM bundled tarball is checked and offline repair is tested',()=>{
@@ -123,4 +127,52 @@ test('approval recovery resumes an exact official session and offline audit is s
  assert.match(doctor,/Shell heredoc/);
  assert.match(doctor,/--repair-workstation/);
  assert.match(doctor,/session-opencode.lock.*session-hermes.lock/);
+});
+
+test('locked signature terminal is installed and parsed as Bash',()=>{
+ const runtime=read(kotlin+'CortexPreviewRuntime.kt');
+ const script=root+'assets/cortex-foundation/aksara-signature-terminal';
+ const rc=read(script);
+ assert.match(runtime,/"aksara-signature-terminal"/);
+ assert.match(screen,/"--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"/);
+ for(const label of ['Aksara Linux • Cortex Engine Terminal','Developer Workstation Environment','Native ELF Loader','Android Sandbox','uname -r','uname -m','git symbolic-ref','CORTEX_PROMPT_EXIT'])assert.ok(rc.includes(label));
+ assert.doesNotMatch(rc,/PTY Ready|Rootless|PRoot-free/);
+ const result=require('node:child_process').spawnSync('bash',['-n',script],{encoding:'utf8'});
+ assert.equal(result.status,0,result.stderr);
+});
+test('provider online requires successful inference; storage order and CPU are live',()=>{
+ assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
+ assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
+ assert.match(screen,/"GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity","Storage" to "cortex-folder"/);
+ const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexSessionChip');
+ assert.doesNotMatch(storage,/Text\("Refresh"/);
+ assert.match(storage,/LaunchedEffect\(folder,resume\)/);
+ assert.ok(storage.indexOf('Text("Import"')<storage.indexOf('Text("Export"')&&storage.indexOf('Text("Export"')<storage.indexOf('Text("Download"'));
+ assert.match(screen,/Process.getElapsedCpuTime\(\)/);
+ assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
+});
+
+test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
+ const bubble=section(panel,'private fun CortexAgentBubble','private fun AgentButton');
+ assert.match(bubble,/if\(fromUser\)"Aksara Agent" else if\(slot==CortexSlot.OPENCODE\)"OpenCode Agent" else "Hermes Agent"/);
+ assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
+ assert.match(bubble,/if\(fromUser\)Color\(0x26DFC18B\) else Color\(0x25101014\)/);
+ assert.match(bubble,/else AgentMarkdown\(value.take\(100000\)\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,turn.answer,fromUser=false,status=turn.status\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
+ assert.doesNotMatch(panel,/Text\("❯ User"/);
+ const header=section(panel,'Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp))','if(!controller.historyReady(slot))');
+ assert.ok(header.includes('Modifier.size(32.dp)'));
+ assert.ok(header.includes('Agentic Coding Agent'));
+ assert.ok(header.includes('Autonomous Intelligence Agent'));
+ assert.ok(header.indexOf('Agentic Coding Agent')<header.indexOf('Text(health'));
+ assert.ok(header.indexOf('Text(health')<header.indexOf('Text(s.model'));
+ assert.ok(header.indexOf('Text(s.model')<header.indexOf('else "Settings"'));
+ assert.equal((header.match(/Row\(Modifier.fillMaxWidth\(\),verticalAlignment/g)||[]).length,2);
+ assert.doesNotMatch(header,/Text\(slot.label|Autonomous Intelligence Engine|else "Autonomous"/);
+ assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
+ assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);
+ assert.match(panel,/scroll.scrollTo\(next\)/);
 });

@@ -144,7 +144,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         rawSlots[slot]=false
     }
     internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
-    internal fun readyForNativeRun(slot:CortexSlot):Boolean = nativeAgents.historyReady(slot)&&(slotStatus(slot) in setOf("Installed","Verified")||slotStatus(slot)=="Setup Required"&&nativeAgents.hasNativeProvider(slot))
+    internal fun agentUsable(slot:CortexSlot)=installedAgents[slot] in setOf("Installed","Verified","Setup Required")
+    internal fun readyForNativeRun(slot:CortexSlot):Boolean = nativeAgents.historyReady(slot)&&(installedAgents[slot] in setOf("Installed","Verified")||installedAgents[slot]=="Setup Required"&&nativeAgents.hasNativeProvider(slot))
     internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
         if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
         if(operation=="run"&&!readyForNativeRun(slot))return false
@@ -165,7 +166,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun slotStatus(slot:CortexSlot):String = when {
         nativeAgents.isBusy(slot) -> if(nativeAgents.state(slot).operation=="install") "Installing" else "Active"
         sessions[slot]?.isRunning==true -> "Active"
-        slot!=CortexSlot.MAIN -> installedAgents[slot] ?: "Checking"
+        slot!=CortexSlot.MAIN && agentUsable(slot) && nativeAgents.isOnline(slot) -> "Online"
+        slot!=CortexSlot.MAIN && agentUsable(slot) && nativeAgents.state(slot).status=="Failed" -> "Error"
+        slot!=CortexSlot.MAIN -> installedAgents[slot]?.let{if(it=="Verified") "Installed" else it} ?: "Checking"
         status=="Ready" -> "Standby"
         else -> status
     }
@@ -355,7 +358,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
             CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
-            CortexPreviewRuntime.agentArgv(app, "-l", "-i"), CortexPreviewRuntime.agentEnv(app), 3000, this)
+            CortexPreviewRuntime.agentArgv(app, "--rcfile", "/usr/local/bin/aksara-signature-terminal", "-i"), CortexPreviewRuntime.agentEnv(app), 3000, this)
         sessions[CortexSlot.MAIN] = next
         if(selectedSlot==CortexSlot.MAIN) terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         status = "Ready"
@@ -478,6 +481,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
     // Drafts may contain secrets: retain across tabs, not saved-instance-state/process death.
     var mainDraft by remember { mutableStateOf("") }
+    val mainHistory=remember{mutableStateListOf<String>()}
     var openDraft by remember { mutableStateOf("") }
     var hermesDraft by remember { mutableStateOf("") }
     val selectedSlot=vm.selectedSlot
@@ -602,7 +606,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             detail=if(mainSelected) vm.detail else nativeState.liveOperation,slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
             animate=dialog.isEmpty() && browserRequest==null,onMonitor={dialog="Runtime"})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Storage" to "cortex-folder","GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
+            listOf("GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity","Storage" to "cortex-folder").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
             }
         }
@@ -610,9 +614,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             value=input,
             enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && !vm.nativeAgents.queueRunning(selectedSlot) && nativeState.pending==null && vm.readyForNativeRun(selectedSlot) else vm.session?.isRunning==true)),
             placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
+            syntaxHighlight=mainSelected,
+            suggestion=if(mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
             onValueChange={setInput(it)},
             onPaste={setInput(vm.clipboard().filter { it == '\n' || it == '\t' || !Character.isISOControl(it) })},
-            onEnter={val value=input;if(nativeSelected){if(vm.requestNative(selectedSlot,"run",value))setInput("")}else{setInput("");vm.submit(value)}},
+            onEnter={val value=input;if(nativeSelected){if(vm.requestNative(selectedSlot,"run",value))setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.submit(value)}},
             onInterrupt={vm.interrupt()},
             canInterrupt=if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true
         )
@@ -674,7 +680,6 @@ private fun CortexStorageBrowser(
     onExport: (CortexPreviewRuntime.StorageEntry) -> Unit
 ) {
     val context = LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
     var listing by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageListing?>(null) }
     var error by remember(folder) { mutableStateOf<String?>(null) }
     var loading by remember(folder) { mutableStateOf(true) }
@@ -683,7 +688,7 @@ private fun CortexStorageBrowser(
     preview?.let{entry->CortexArtifactPreview(entry.relative,vm,onClose={preview=null},onExport={preview=null;onExport(entry)})}
     var query by remember(folder) { mutableStateOf("") }
     val resume = CortexResumeTick()
-    LaunchedEffect(folder, refresh,resume) {
+    LaunchedEffect(folder,resume) {
         loading=true
         error=null
         selected=null
@@ -697,18 +702,18 @@ private fun CortexStorageBrowser(
         Row(verticalAlignment=Alignment.CenterVertically) {
             TextButton(onClick={onFolder("")}) { Text("Home",color=gold) }
             Text(if(folder.isEmpty()) "/home" else "/$folder",color=pale,fontFamily=FontFamily.Monospace,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=gold) }
         }
         CortexSearchField(query,{query=it},"Search Files…")
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick=onImport) { Text("Import",color=gold) }
-            TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text("Downloads",color=gold) }
-            TextButton(onClick={refresh++},enabled=!loading) { Text("Refresh",color=gold) }
-            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=gold) }
+            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected?.let{it.bytes<=256L*1024*1024}==true) { Text("Export",color=if(selected!=null)gold else muted) }
+            TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text("Download",color=gold) }
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
             error!=null -> Text(error.orEmpty(),color=pale,fontSize=13.sp)
-            listing?.entries.isNullOrEmpty() -> Text("Folder kosong. Fail daripada terminal akan muncul di sini.",color=pale,fontSize=13.sp)
+            listing?.entries.isNullOrEmpty() -> Text("Folder kosong.",color=pale,fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
@@ -734,8 +739,7 @@ private fun CortexStorageBrowser(
         if(file!=null && !loading) {
             Text("Selected: " + file.name,color=pale,fontSize=12.sp,maxLines=2)
             if(file.bytes > 256L*1024*1024) Text("Had eksport 256 MiB.",color=gold,fontSize=12.sp)
-            Row{TextButton(onClick={preview=file}){Text("Open / Preview",color=gold)}
-                TextButton(onClick={onExport(file)},enabled=file.bytes<=256L*1024*1024) { Text("Export File",color=gold) }}
+            TextButton(onClick={preview=file}){Text("Open / Preview",color=gold)}
         }
     }
 }
@@ -744,7 +748,7 @@ private fun CortexStorageBrowser(
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=if(selected) pale else muted
-    val statusColor=when(status) { "Active","Verified" -> green; "Error","Degraded","Interrupted" -> Color(0xFFE07A88); "Checking","Installing","Setup","Setup Required","Installed" -> gold; else -> muted }
+    val statusColor=when(status) { "Active","Online","Verified" -> green; "Error","Degraded","Interrupted" -> Color(0xFFE07A88); "Checking","Installing","Setup","Setup Required","Installed" -> gold; else -> muted }
     AksaraGlassSurface(modifier.height(65.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
         radius=16.dp,blur=8.dp,brush=if(selected) selectedTabTint else inactiveTabTint,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
@@ -784,6 +788,7 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
 private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean,onMonitor:()->Unit) {
     val context=LocalContext.current
     var resources by remember{mutableStateOf<Pair<Long,Long>?>(null)}
+    var cpuPercent by remember{mutableStateOf<Int?>(null)}
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val live=activeCount>0 && status in setOf("Ready","Active")
     val moving=live || status=="Checking" || status=="Installing"
@@ -800,7 +805,17 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
     }
     LaunchedEffect(lifecycle,animate){
         if(animate) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var previousCpu=android.os.Process.getElapsedCpuTime()
+            var previousTime=android.os.SystemClock.elapsedRealtime()
+            cpuPercent=null
             while(true){
+                val now=android.os.SystemClock.elapsedRealtime()
+                val cpu=android.os.Process.getElapsedCpuTime()
+                if(now-previousTime>=500){
+                    val cores=Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+                    cpuPercent=((cpu-previousCpu).toDouble()*100/((now-previousTime)*cores)).toInt().coerceIn(0,100)
+                    previousCpu=cpu;previousTime=now
+                }
                 resources=withContext(Dispatchers.IO){
                     runCatching{
                         val manager=requireNotNull(context.getSystemService(android.app.ActivityManager::class.java))
@@ -821,7 +836,7 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
         status=="Installing" -> "$slotLabel · Installing"
         status=="Error" -> "$slotLabel · Error"
         status=="Setup" -> "$slotLabel · Setup"
-        status in setOf("Not Installed","Interrupted","Degraded","Setup Required","Verified","Unknown","Installed") -> "$slotLabel · $status"
+        status in setOf("Not Installed","Interrupted","Degraded","Setup Required","Verified","Online","Unknown","Installed") -> "$slotLabel · $status"
         activeCount>0 -> "$slotLabel · $activeCount aktif"
         else -> "$slotLabel · Standby"
     }
@@ -840,6 +855,7 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
             }
             Text(label,color=if(status=="Error") accent else pale,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
                 modifier=Modifier.weight(if(transfer) 2f else 1.35f))
+            Text("CPU "+(cpuPercent?.let{"$it%"}?:"—"),color=muted,fontSize=9.sp,maxLines=1,modifier=Modifier.semantics{contentDescription="Aksara app CPU, excludes Linux child processes"})
             resources?.let{(ram,disk)->
                 val freeRam=android.text.format.Formatter.formatShortFileSize(context,ram)
                 val freeDisk=android.text.format.Formatter.formatShortFileSize(context,disk)
@@ -858,7 +874,8 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
 @Composable
 private fun CortexCommandBar(
     value:String,enabled:Boolean,placeholder:String,onValueChange:(String)->Unit,
-    onPaste:()->Unit,onEnter:()->Unit,onInterrupt:()->Unit,canInterrupt:Boolean
+    onPaste:()->Unit,onEnter:()->Unit,onInterrupt:()->Unit,canInterrupt:Boolean,
+    syntaxHighlight:Boolean=false,suggestion:String=""
 ) {
     var focused by remember { mutableStateOf(false) }
     val edge by animateColorAsState(if(focused && enabled) gold.copy(alpha=.88f) else glassEdge,
@@ -876,6 +893,13 @@ private fun CortexCommandBar(
             BasicTextField(value=value,onValueChange=onValueChange,
                 modifier=Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused=it.isFocused },
                 enabled=enabled,singleLine=true,
+                visualTransformation=if(syntaxHighlight) androidx.compose.ui.text.input.VisualTransformation{ source ->
+                    val annotated=androidx.compose.ui.text.AnnotatedString.Builder(source)
+                    Regex("""'[^']*'|"[^"]*"|(?<!\S)--?[\w-]+|\b\d+\b|[|;&<>]""").findAll(source.text).forEach{m->
+                        annotated.addStyle(androidx.compose.ui.text.SpanStyle(color=if(m.value.startsWith("-"))gold else green),m.range.first,m.range.last+1)
+                    }
+                    androidx.compose.ui.text.input.TransformedText(annotated.toAnnotatedString(),androidx.compose.ui.text.input.OffsetMapping.Identity)
+                } else androidx.compose.ui.text.input.VisualTransformation.None,
                 textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=FontFamily.Monospace),
                 cursorBrush=SolidColor(gold),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
@@ -883,7 +907,11 @@ private fun CortexCommandBar(
                 decorationBox={inner ->
                     Box(Modifier.fillMaxSize().padding(horizontal=11.dp),contentAlignment=Alignment.CenterStart) {
                         if(value.isEmpty()) Text(placeholder,fontSize=11.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        inner()
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.weight(1f)){inner()}
+                            if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),color=muted.copy(alpha=.8f),fontSize=12.sp,fontFamily=FontFamily.Monospace,maxLines=1,overflow=TextOverflow.Ellipsis,
+                                modifier=Modifier.widthIn(max=100.dp).clickable{onValueChange(suggestion)}.semantics{contentDescription="Complete command from history"})
+                        }
                     }
                 })
             Box(Modifier.size(44.dp)
@@ -946,7 +974,7 @@ private fun CortexRepoBranch(modifier:Modifier,color:Color) {
 @Composable
 private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
     val color=when(health) {
-        "Active" -> green
+        "Active","Online" -> green
         "Installing","Checking","Setup" -> Color(0xFFE7B84D)
         "Error","Degraded","Interrupted","Failed" -> Color(0xFFE07A88)
         "Installed","Verified","Ready","Standby","Setup Required" -> gold
