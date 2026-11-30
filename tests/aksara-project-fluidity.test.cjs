@@ -41,3 +41,30 @@ test("terminal coalesces redraw only, retains session checks",()=>{
   assert.match(t,/imePadding\(\)/);
   assert.doesNotMatch(t,/CortexTriNode\(slot,health/);
 });
+
+test("predictive back commits only on completed flow and honours motion policy",()=>{
+ const f=read(main+"core/design/FluidityInteraction.kt");
+ assert.match(f,/PredictiveBackHandler/);
+ assert.match(f,/events\.collect[\s\S]*latestBack\(\)[\s\S]*finally/);
+ assert.match(f,/BackHandler\(enabled=enabled\)/);
+ assert.match(read(main+"feature/chat/AksaraScreen.kt"),/animated=fluidity&&aksaraMotionAllowed\(\)/);
+ assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/fluidityBackTransform\(\)/);
+});
+test("refresh hint defers to Android and is scoped to active foreground work",()=>{
+ const f=read(main+"core/design/FluidityInteraction.kt");
+ assert.match(f,/Build.VERSION.SDK_INT>=35/);
+ assert.match(f,/REQUESTED_FRAME_RATE_CATEGORY_HIGH/);
+ assert.match(f,/onDispose[\s\S]*REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE/);
+ assert.match(read(main+"feature/chat/AksaraScreen.kt"),/FluidityRefreshHint\(active=!overlayVisible/);
+});
+test("optical lens follows rounded geometry and Markdown segmentation runs off main",()=>{
+ assert.match(read(main+"core/design/AksaraFluidity.kt"),/uniform float corner/);
+ assert.match(read(main+"core/design/AksaraFluidity.kt"),/length\(outside\)/);
+ assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
+});
+test("Hermes diagnostics report evidence and do not invent per-stage timings",()=>{
+ const a=read(cortex+"CortexNativeAgentPanel.kt");
+ assert.match(a,/Python · reported/);
+ assert.match(a,/stage timings are not reported separately/);
+ assert.match(a,/reportedPython \?: "Not reported"/);
+});

@@ -511,7 +511,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         onDialogVisibilityChange(open)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
-    BackHandler { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) dialog="" else onBack() }
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) dialog="" else onBack() }
     fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); mainDraft = value; dialog="" }
     val backdrop = remember { HazeState() }
     val scene = remember { HazeState() }
@@ -611,7 +611,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         )
     }
     }
-    CompositionLocalProvider(LocalBackdrop provides scene) {
+    CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
     browserRequest?.let { url ->
         CortexModal("Open Android Browser",onClose={browserRequest=null}) {
             Text(url,color=pale,maxLines=6,fontSize=12.sp)

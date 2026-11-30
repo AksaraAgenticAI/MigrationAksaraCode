@@ -31,13 +31,16 @@ internal class FluidityLens {
     private val shader = if(Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(SOURCE) }.getOrNull() else null
     private var width = -1f
     private var height = -1f
+    private var radius = -1f
     private var cached: RenderEffect? = null
-    fun effect(w:Float,h:Float):RenderEffect? {
+    fun effect(w:Float,h:Float,r:Float):RenderEffect? {
         if(Build.VERSION.SDK_INT < 33 || w <= 1f || h <= 1f || shader == null) return null
-        if(w == width && h == height) return cached
-        width=w; height=h
+        val corner=r.coerceIn(0f,minOf(w,h)*.5f)
+        if(w == width && h == height && corner == radius) return cached
+        width=w; height=h; radius=corner
         cached=runCatching {
             shader.setFloatUniform("extent",w,h)
+            shader.setFloatUniform("corner",corner)
             android.graphics.RenderEffect.createRuntimeShaderEffect(shader,"backdrop").asComposeRenderEffect()
         }.getOrNull()
         return cached
@@ -46,13 +49,18 @@ internal class FluidityLens {
         const val SOURCE = """
             uniform shader backdrop;
             uniform float2 extent;
+            uniform float corner;
             half4 main(float2 p) {
-                float2 edge = min(p, extent-p);
-                float distance = min(edge.x,edge.y);
+                float2 center = extent*0.5;
+                float2 local = p-center;
+                float2 q = abs(local) - (center-float2(corner));
+                float2 outside = max(q,float2(0.0));
+                float distance = -(length(outside)+min(max(q.x,q.y),0.0)-corner);
                 float band = max(2.0,min(extent.x,extent.y)*0.16);
                 float falloff = 1.0-smoothstep(0.0,band,distance);
-                float2 center = extent*0.5;
-                float2 direction = normalize(p-center+float2(0.001,0.001));
+                float2 normal = length(outside)>0.001 ? normalize(outside)*sign(local) :
+                    (q.x>q.y ? float2(sign(local.x),0.0) : float2(0.0,sign(local.y)));
+                float2 direction = normal;
                 float2 samplePoint = clamp(p-direction*band*0.24*falloff, float2(0.5),extent-float2(0.5));
                 half4 color = backdrop.eval(samplePoint);
                 // Directional edge highlight, based on the sampled material luminance.

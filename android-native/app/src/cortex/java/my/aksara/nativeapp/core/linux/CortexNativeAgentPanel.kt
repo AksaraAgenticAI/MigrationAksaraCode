@@ -346,6 +346,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}?.substringAfter(" model=","").orEmpty() else s.model
         if(lastModel.isNotBlank())AgentLine("Model",lastModel)
+        if(slot==CortexSlot.HERMES){
+            AgentLine("Last operation",s.durationMs?.let(::cortexElapsedLabel) ?: "Not reported")
+            val reportedPython=remember(s.toolEvidence){s.toolEvidence.asReversed().firstNotNullOfOrNull{Regex("""\bPython\s+(\d+\.\d+(?:\.\d+)?)\b""").find(it)?.groupValues?.get(1)}}
+            AgentLine("Python · reported",reportedPython ?: "Not reported")
+            Text("Duration includes engine startup, routing, inference and tools; stage timings are not reported separately.",color=agentMuted,fontSize=10.sp)
+        }
         HorizontalDivider(color=agentEdge)
         AgentLine("Workspace",s.workspace)
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)

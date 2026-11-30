@@ -227,6 +227,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             }
         }
     }
+    FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || pagerState.isScrollInProgress || (pagerState.currentPage==chatPage && state.busy)),permitted=motionBudget)
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget){
     HorizontalPager(
         state=pagerState,
@@ -484,11 +485,11 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         }
         onExternalConsumed(request.id)
     }
-    BackHandler(overlay != null) {
+    val fluidity=overlay !in setOf("library","novel","literary-notice")
+    val backProgress=fluidityBackProgress(enabled=overlay!=null,animated=fluidity&&aksaraMotionAllowed()) {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         overlay = when(overlay){"explorer","monitor","research"->"settings";"media","game-hub"->"portal";"plugins"->"attachments";else->null}
     }
-    val fluidity=overlay !in setOf("library","novel","literary-notice")
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
@@ -691,7 +692,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
             }
             }
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {

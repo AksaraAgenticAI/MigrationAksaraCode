@@ -134,7 +134,7 @@ val DialogGradient: Brush get() = SharedDialogGradient
         Box(Modifier.matchParentSize()
             .graphicsLayer{
                 val compact=size.height <= 120.dp.toPx() && radius >= 17.dp
-                renderEffect=if(fluidity && !ime && compact) lens?.effect(size.width,size.height) ?: saturationEffect else if(fluidity&&ime) null else saturationEffect
+                renderEffect=if(fluidity && !ime && compact) lens?.effect(size.width,size.height,radius.toPx()) ?: saturationEffect else if(fluidity&&ime) null else saturationEffect
             }.then(backdropEffects)
             .hazeSource(surfaceBackdrop).background(brush))
         CompositionLocalProvider(LocalBackdrop provides surfaceBackdrop,LocalBackdropPaints provides emptyList()){content()}

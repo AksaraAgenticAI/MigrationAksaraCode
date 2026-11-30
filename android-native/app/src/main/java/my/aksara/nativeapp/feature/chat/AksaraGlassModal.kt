@@ -59,6 +59,7 @@ internal fun AksaraGlassModal(
                     ))
                     .height(minOf(preferredHeight, availableHeight - 60.dp))
                     .aksaraModalEntrance()
+                    .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
                     .clickable(enabled = false) {},
                 radius = AksaraModalStyle.radius,

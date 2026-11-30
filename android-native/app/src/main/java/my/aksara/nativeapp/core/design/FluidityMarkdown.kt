@@ -44,7 +44,13 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 }
 
 @Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraColors.text) {
-    val parts=remember(value){markdownSegments(value)}
+    val latestSource=rememberUpdatedState(value)
+    var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { latestSource.value }.conflate().collect { source ->
+            parts=withContext(Dispatchers.Default){markdownSegments(source)}
+        }
+    }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
             if(part.language==null) FluidityMarkdownText(part.text,size,line,color)
