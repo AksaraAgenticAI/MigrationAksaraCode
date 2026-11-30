@@ -588,6 +588,16 @@ case "${1:-status}" in
     "$envdir/bin/python" --version
     step "Project interpreter: $envdir/bin/python"
     ;;
+  resume-approval)
+    [ "${2:-}" = hermes ] && [ "$#" -eq 3 ] || exit 2
+    [[ "$3" =~ ^[A-Za-z0-9_.:-]{1,160}$ ]] || exit 2
+    exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents resume-approval-locked hermes "$3" ;;
+  resume-approval-locked)
+    [ "${2:-}" = hermes ] && [ "$#" -eq 3 ] || exit 2
+    [[ "$3" =~ ^[A-Za-z0-9_.:-]{1,160}$ ]] || exit 2
+    cortex_probe hermes 30 || exit 69
+    step "Resuming exact Hermes session; inspect pending requests and answer using official interactive controls. No prompt is replayed."
+    exec hermes --resume "$3" ;;
   execution-policy)
     [ "$2" = hermes ] || exit 2
     exec flock -n -E 75 "$state/session-hermes.lock" bash /usr/local/bin/aksara-agents execution-policy-locked hermes ;;
