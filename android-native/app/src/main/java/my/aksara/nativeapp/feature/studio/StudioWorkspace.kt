@@ -360,7 +360,8 @@ fun StudioContent() {
         }
         StudioPage.GALLERY.name,StudioPage.HISTORY.name->{
             val gallery=page==StudioPage.GALLERY.name
-            AksaraText(if(gallery)"Galeri Studio" else "Sejarah penjanaan",size=14f,weight=650)
+            AksaraText(if(gallery)"Galeri Studio" else "Sejarah penjanaan",size=14f,weight=650,family=AksaraTypography.heading)
+            Spacer(Modifier.height(8.dp))
             StudioInput(search,{search=it.take(100);galleryPage=0},"Cari karya atau model",39.dp)
             Spacer(Modifier.height(8.dp))
             val found=records.filter{search.isBlank()||it.prompt.contains(search,true)||it.model.contains(search,true)}
