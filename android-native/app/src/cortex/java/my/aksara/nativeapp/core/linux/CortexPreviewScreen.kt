@@ -168,7 +168,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         sessions[slot]?.isRunning==true -> "Active"
         slot!=CortexSlot.MAIN && agentUsable(slot) && nativeAgents.isOnline(slot) -> "Online"
         slot!=CortexSlot.MAIN && agentUsable(slot) && nativeAgents.state(slot).status=="Failed" -> "Error"
-        slot!=CortexSlot.MAIN -> installedAgents[slot] ?: "Checking"
+        slot!=CortexSlot.MAIN -> installedAgents[slot]?.let{if(it=="Verified") "Installed" else it} ?: "Checking"
         status=="Ready" -> "Standby"
         else -> status
     }
@@ -713,7 +713,7 @@ private fun CortexStorageBrowser(
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
             error!=null -> Text(error.orEmpty(),color=pale,fontSize=13.sp)
-            listing?.entries.isNullOrEmpty() -> Text("Folder kosong. Fail daripada terminal akan muncul di sini.",color=pale,fontSize=13.sp)
+            listing?.entries.isNullOrEmpty() -> Text("Folder kosong.",color=pale,fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
@@ -907,11 +907,13 @@ private fun CortexCommandBar(
                 decorationBox={inner ->
                     Box(Modifier.fillMaxSize().padding(horizontal=11.dp),contentAlignment=Alignment.CenterStart) {
                         if(value.isEmpty()) Text(placeholder,fontSize=11.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        if(suggestion.isNotEmpty()&&focused) Text(suggestion,color=muted.copy(alpha=.65f),fontSize=12.sp,fontFamily=FontFamily.Monospace,maxLines=1,overflow=TextOverflow.Clip)
-                        inner()
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.weight(1f)){inner()}
+                            if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),color=muted.copy(alpha=.8f),fontSize=12.sp,fontFamily=FontFamily.Monospace,maxLines=1,overflow=TextOverflow.Ellipsis,
+                                modifier=Modifier.widthIn(max=100.dp).clickable{onValueChange(suggestion)}.semantics{contentDescription="Complete command from history"})
+                        }
                     }
                 })
-            if(suggestion.isNotEmpty()&&focused) Text("↹",color=gold,fontSize=15.sp,modifier=Modifier.clickable{onValueChange(suggestion)}.padding(5.dp))
             Box(Modifier.size(44.dp)
                 .semantics { contentDescription=if(canInterrupt) "Enter; long press to interrupt session" else "Enter" }
                 .combinedClickable(enabled=enabled || canInterrupt,onClickLabel="Enter",
