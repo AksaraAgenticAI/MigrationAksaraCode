@@ -27,122 +27,20 @@ internal object CortexPanelProbe {
     private val QUICK_LOCAL = """
         failed=0
         probe() {
-          label="${'1"; shift
-          if timeout 3 "$@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
-          else printf '[FAIL] %s\n' "$label"; failed=1; fi
+          label="${'$'}1"; shift
+          if timeout 3 "${'$'}@" >/dev/null 2>&1; then printf '[PASS] %s\n' "${'$'}label"
+          else printf '[FAIL] %s\n' "${'$'}label"; failed=1; fi
         }
-        probe 'RootFS directory' test -d "$CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "$(uname -m)" = aarch64'
+        probe 'RootFS directory' test -d "${'$'}CORTEX_ROOT/usr"
+        probe 'ARM64' bash -c 'test "${'$'}(uname -m)" = aarch64'
         for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "$tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
+          if command -v "${'$'}tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "${'$'}tool"
+          else printf '[MISSING] %s\n' "${'$'}tool"; failed=1; fi
         done
         if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
           printf '[PASS] Shared storage accessible\n'
         else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}1"; shift
-          if timeout 3 "${'@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
-          else printf '[FAIL] %s\n' "$label"; failed=1; fi
-        }
-        probe 'RootFS & Native ELF' test -d "$CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "$(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "$tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}@" >/dev/null 2>&1; then printf '[PASS] %s\n' "${'label"
-          else printf '[FAIL] %s\n' "$label"; failed=1; fi
-        }
-        probe 'RootFS & Native ELF' test -d "$CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "$(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "$tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}label"
-          else printf '[FAIL] %s\n' "${'label"; failed=1; fi
-        }
-        probe 'RootFS & Native ELF' test -d "$CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "$(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "$tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}label"; failed=1; fi
-        }
-        probe 'RootFS & Native ELF' test -d "${'CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "$(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "$tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "${'(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "$tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "${'tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "$tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "${'tool"
-          else printf '[MISSING] %s\n' "$tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}tool"
-          else printf '[MISSING] %s\n' "${'tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "$failed"
-    """
-}tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "${'failed"
-    """
-}failed"
+        exit "${'$'}failed"
     """
     private val GITHUB_LOCAL = """
         for c in git gh ssh; do
