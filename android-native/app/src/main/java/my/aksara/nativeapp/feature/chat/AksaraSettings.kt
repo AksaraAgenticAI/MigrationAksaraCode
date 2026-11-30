@@ -83,7 +83,7 @@ internal fun AksaraSettings(
                 }
                 Spacer(Modifier.height(10.dp))
                 key(expanded,privacyPage,advancedPage) {
-                AksaraModalPages(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp), enabled=privacyPage || expanded.isNotBlank()) {
+                AksaraModalPages(Modifier.weight(1f).aksaraMotionEntrance(Triple(expanded,privacyPage,advancedPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(6.dp), enabled=privacyPage || expanded.isNotBlank()) {
                     if(privacyPage) {
                         AksaraPrivacyDataControl(onBack={privacyPage=false},onExport=onExport,onErase=onErase)
                     } else if(advancedPage) {
@@ -199,7 +199,7 @@ internal fun AksaraSettings(
                         }
                     }
                     if(notice.isNotBlank()) {
-                        AksaraText(notice,size=11f,line=16f,color=AksaraColors.gold)
+                        AksaraText(notice,Modifier.aksaraMotionEntrance(notice,enabled=!state.busy),size=11f,line=16f,color=AksaraColors.gold)
                     }
                     if(expanded.isNotBlank() || advancedPage) Spacer(Modifier.height(6.dp))
                 }
@@ -229,7 +229,7 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=4.dp,
         border=AksaraModalStyle.border) {
         Column(Modifier.fillMaxWidth().padding(9.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=32.dp).clickable(onClick=toggle).padding(vertical=3.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min=32.dp).aksaraBouncyClick(onClick=toggle).padding(vertical=3.dp),
                 horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
                 AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = "Ikon " + name },AksaraColors.gold)
                 Column(Modifier.weight(1f)) {
