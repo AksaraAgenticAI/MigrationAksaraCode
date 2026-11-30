@@ -103,7 +103,7 @@ def read_decision(job,nonce):
         info=os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size>512:raise ValueError('Invalid approval receipt')
         with os.fdopen(fd,'rb',closefd=False) as inp:row=json.loads(inp.read(513))
-        if row.get('job')!=job or row.get('nonce')!=nonce or row.get('choice') not in ('once','deny'):
+        if row.get('job')!=job or row.get('nonce')!=nonce or row.get('choice') not in ('once','deny','always'):
             raise ValueError('Invalid approval decision')
         return row['choice']
     finally:
@@ -119,7 +119,7 @@ def native_approval(prompt,admission,own):
         or generation<0 or not isinstance(command,str) or not command.strip() or len(command)>8000
         or not isinstance(description,str) or len(description)>2000 or not isinstance(choices,list)
         or not {'once','deny'}.issubset(choices)):return None
-    return pid,generation,command,description
+    return pid,generation,command,description,('always' in choices)
 
 
 def adapt_view(module,job):
@@ -186,14 +186,14 @@ def adapt_view(module,job):
             return None
 
         async def _native_decision(self,admission,fields):
-            pid,generation,command,description=fields
+            pid,generation,command,description,always_allowed=fields
             nonce=secrets.token_hex(16)
             session=self.session_id
             path=decision_path(job,nonce)
             try:
                 if self.emitter is None:raise RuntimeError('Native approval viewer unavailable')
                 self.emitter._emit({'type':'system','subtype':'cortex_approval','job_id':job,'nonce':nonce,
-                    'session_id':self.session_id,'prompt_id':pid,'command':command,'description':description})
+                    'session_id':self.session_id,'prompt_id':pid,'command':command,'description':description,'always_allowed':always_allowed})
                 deadline=asyncio.get_running_loop().time()+90
                 while asyncio.get_running_loop().time()<deadline:
                     if pid not in self.prompts:return
@@ -203,6 +203,7 @@ def adapt_view(module,job):
                         raise RuntimeError('Approval identity changed')
                     choice=read_decision(job,nonce)
                     if choice is not None:
+                        if choice=='always' and not always_allowed:raise ValueError('Permanent approval not offered by Hermes')
                         await self.client.rpc('approval.respond',session_id=session,
                             execution_generation=generation,prompt_id=pid,choice=choice)
                         # Await the owner's settled event; a response write alone is not success.
