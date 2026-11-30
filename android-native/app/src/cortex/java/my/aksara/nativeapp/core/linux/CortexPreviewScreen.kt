@@ -531,7 +531,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexOrbit(vm.status,stateColor,Modifier.size(48.dp),dialog.isEmpty() && browserRequest==null)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     Text("Aksara Linux",color=pale,fontSize=19.sp,maxLines=1,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
-                    Text("Cortex Engine",color=gold,fontSize=12.sp)
+                    Text("Cortex Engine · Shaiful Ridhwan",color=gold,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text("Ubuntu 26.04 · ARM64 · Native ELF Loader",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
