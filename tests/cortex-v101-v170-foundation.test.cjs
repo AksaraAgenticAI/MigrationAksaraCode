@@ -151,3 +151,23 @@ test('provider online requires successful inference; storage order and CPU are l
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
  assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
 });
+
+test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
+ const bubble=section(panel,'private fun CortexAgentBubble','private fun AgentButton');
+ assert.match(bubble,/if\(fromUser\)"Aksara Agent" else if\(slot==CortexSlot.OPENCODE\)"OpenCode Agent" else "Hermes Agent"/);
+ assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
+ assert.match(bubble,/if\(fromUser\)Color\(0x26DFC18B\) else Color\(0x25101014\)/);
+ assert.match(bubble,/else AgentMarkdown\(value.take\(100000\)\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,turn.answer,fromUser=false,status=turn.status\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
+ assert.doesNotMatch(panel,/Text\("❯ User"/);
+ const header=section(panel,'Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(9.dp))','if(!controller.historyReady(slot))');
+ assert.ok(header.indexOf('Text(health')<header.indexOf('Agentic Coding Engine'));
+ assert.ok(header.indexOf('Agentic Coding Engine')<header.indexOf('Text(s.model'));
+ assert.ok(header.indexOf('Text(s.model')<header.indexOf('else "Settings"'));
+ assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
+ assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);
+ assert.match(panel,/scroll.scrollTo\(next\)/);
+});
