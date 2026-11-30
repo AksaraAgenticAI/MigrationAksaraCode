@@ -27,3 +27,27 @@ test("Main Chat has manual skill selection and composer placeholder",()=>{
  assert.ok(c.includes("pluginContext=guide"));
  assert.ok(c.includes("fun clearPlugins()"));
 });
+
+test("Search and Thinking are stripped of redundant decoration without changing modes",()=>{
+ const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
+ assert.ok(!search.includes("Sesi Terkini ("));
+ const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
+ for(const s of ["steps=1","activeTickColor=Color.Transparent","inactiveTickColor=Color.Transparent","drawStopIndicator={}","select(position.roundToInt().coerceIn(0,2))"])assert.ok(thinking.includes(s),s);
+});
+test("Studio hides empty copy and pagination only when navigation is unnecessary",()=>{
+ const s=read("main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt");
+ for(const x of ["STUDIO ANTARA  V3","Kanvas menunggu imaginasi kau."," karya · storan setempat","Tiada karya sepadan."])assert.ok(!s.includes(x),x);
+ assert.ok(s.includes('StudioPage.SETTINGS to "Settings"'));
+ assert.ok(s.includes("if(total>1) Row"));
+ assert.ok(s.includes("if(message.isNotBlank())"));
+});
+test("Cortex tab retains selectable semantics without rectangular indication",()=>{
+ const s=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
+ assert.ok(chip.includes(".clip(RoundedCornerShape(24.dp)).selectable("));
+ assert.ok(chip.includes("indication=null,role=Role.Tab,onClick=onSelect"));
+ assert.ok(s.includes('if(title !in setOf("GitHub","Packages","Doctor","Storage")) HorizontalDivider'));
+ assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
+ assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
+ assert.ok(s.includes("drawStopIndicator={}"));
+});
