@@ -507,20 +507,20 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                         AksaraGlassSurface(Modifier.height(31.dp), radius=16.dp,role=LiquidGlassRole.Row) {
                             Row(Modifier.align(Alignment.Center).padding(horizontal=7.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                 AksaraText("AKSARA A.I", size=10f,line=12f,weight=650,family=AksaraTypography.body)
-                                AksaraText("oleh Shaiful Ridhwan",size=8f,line=8.4f,weight=450,color=Color(233,198,141,212),family=AksaraTypography.body)
+                                AksaraText("oleh Shaiful Ridhwan",size=8f,line=8.4f,weight=450,color=AksaraUnifiedGlass.secondary,family=AksaraTypography.body)
                             }
                         }
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                             AksaraButton("",{open("search-hub")},Modifier.width(44.dp)
                                 .semantics {contentDescription="Carian, sesi dan memori"},
-                                icon="search",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraColors.gold)
+                                icon="search",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
                             AksaraButton("",{open("portal")},Modifier.width(44.dp)
                                 .semantics {contentDescription="Aksara Hub"},
-                                icon="grid",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraColors.gold)
+                                icon="grid",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
                             AksaraButton("",{open("settings")},Modifier.width(44.dp)
                                 .semantics {contentDescription="Settings"},
-                                icon="settings",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraColors.gold)
+                                icon="settings",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
                         }
                     }
                 }
@@ -665,13 +665,13 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                         Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
                             .aksaraBouncyClick {open("attachments")}
                             .semantics {contentDescription="Lampir fail"},
-                            contentAlignment=Alignment.Center) {AksaraIcon("attach",Modifier.size(21.dp))}
+                            contentAlignment=Alignment.Center) {AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)}
                         BasicTextField(draft,{draft=it},Modifier.weight(1f)
                             .heightIn(min=42.dp,max=140.dp).padding(horizontal=3.dp,vertical=9.dp)
                             .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
                             .testTagCompat("input"),
-                            textStyle=AksaraTypography.style(16f,24f,color=if(fluidity)Color(0xFFF3F5F7) else AksaraColors.text).copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body),
-                            cursorBrush=SolidColor(AksaraColors.gold))
+                            textStyle=AksaraTypography.style(16f,24f,color=if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text).copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body),
+                            cursorBrush=SolidColor(AksaraUnifiedGlass.accent),decorationBox={inner -> Box { if(draft.isEmpty()) AksaraText("Ask Aksara Anything",size=16f,line=24f,color=AksaraUnifiedGlass.muted); inner() } })
                         if(state.busy) AksaraButton("Henti",onStop,Modifier.width(56.dp)
                             .semantics {contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
                         ReactiveThinkingButton(
@@ -748,7 +748,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
             Column(Modifier.weight(1f),horizontalAlignment=if(ai)Alignment.Start else Alignment.End) {
                 if(ai) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     AksaraBrandAvatar()
-                    AksaraText("Aksara A.I.",size=11f,line=15f,weight=650,color=Color(0xfff2c979))
+                    AksaraText("Aksara A.I.",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
                     if(!initial && message.id!="welcome-expanded") {
                         AksaraText("→",size=12f,color=AksaraColors.gold)
                         val provider=ProviderIdentity.of(message.provider)
@@ -769,11 +769,11 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                         } else AksaraText("Belum disahkan",size=9f,line=13f,color=AksaraColors.muted)
                     }
                 }
-                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){Box(Modifier.width(18.dp).height(1.dp).background(AksaraColors.gold));AksaraText("KAU",size=10f,line=13f,weight=700,color=Color(0xfff2c979),tracking=1.4f)}
+                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){Box(Modifier.width(18.dp).height(1.dp).background(AksaraColors.gold));AksaraText("KAU",size=10f,line=13f,weight=700,color=AksaraUnifiedGlass.primary,tracking=1.4f)}
                 Spacer(Modifier.height(if(initial)6.dp else 8.dp))
                 AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble"),radius=13.dp,
                     shape=if(ai)RoundedCornerShape(13.dp,13.dp,13.dp,4.dp) else RoundedCornerShape(17.dp,17.dp,5.dp,17.dp),
-                    role=LiquidGlassRole.Bubble,border=if(highlighted)Color(255,216,140,235) else Color.Transparent) {
+                    role=LiquidGlassRole.Bubble,border=if(highlighted)Color(255,216,140,235) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
                     val pad=Modifier.padding(horizontal=if(ai)13.dp else 12.dp,vertical=if(initial)12.dp else if(ai)11.dp else 10.dp)
                     if(message.text.isEmpty()) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
                     else if(message.id.startsWith("welcome")||message.text.none {it in "*#`|["}) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
@@ -793,7 +793,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(9.dp),
                         verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         AksaraText((if(ai)"Diterima" else "Dihantar")+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,color=Color(232,215,189,201),tracking=.15f)
+                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,color=AksaraUnifiedGlass.muted,tracking=.15f)
                         if(!initial && !message.id.startsWith("welcome") && !message.incomplete) {
                             if(onCopy!=null) AksaraText("Salin",Modifier.clickable{onCopy()},size=10f,line=14f,color=AksaraColors.gold)
                             if(!ai && onReuse!=null) AksaraText("Guna semula",Modifier.clickable{onReuse(message.text)},size=10f,line=14f,color=AksaraColors.gold)
@@ -818,7 +818,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
     }
 }
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier) {
-    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f);return}
+    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {
