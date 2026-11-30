@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 
-internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false)
+internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
 internal object CortexNativeAgentEngine {
@@ -41,7 +41,7 @@ internal object CortexNativeAgentEngine {
         }
     }
     internal fun successfulTurn(id:String,exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
-        exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&finalCode==0 else step&&finalCode==null)
+        exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&finalCode==0 else (terminal&&finalCode==0)||(step&&finalCode==null))
     internal fun completedOpenCodeStep(reason:String):Boolean = reason=="stop"
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
     fun workspace(context:Context,name:String):File {
@@ -60,16 +60,24 @@ internal object CortexNativeAgentEngine {
         val type=j.optString("type")
         val part=j.optJSONObject("part")
         val sid=safeSession(j.optString("session_id",j.optString("sessionID",part?.optString("sessionID").orEmpty())))
-        if(id=="hermes") return when(type) {
-            "system" -> when(j.optString("subtype")){
-                "cortex_cancel" -> cancellationEvent(j)
+        if(type=="system"&&j.optString("subtype") in setOf("cortex_approval","cortex_approval_closed"))return when(j.optString("subtype")){
                 "cortex_approval" -> {
                     val job=j.optString("job_id");val nonce=j.optString("nonce")
                     val pid=safeSession(j.optString("prompt_id"));val command=j.optString("command");val description=j.optString("description")
                     if(!Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||sid.isEmpty()||pid.isEmpty()||command.isBlank()||command.length>8000||description.length>2000||clean(command)!=command||clean(description)!=description)null
-                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description,j.optBoolean("always_allowed",false)))
+                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description,j.optBoolean("always_allowed",false),id))
                 }
                 "cortex_approval_closed" -> if(Regex("[a-f0-9]{32}").matches(j.optString("nonce")))CortexAgentEvent("approval_closed",j.optString("job_id"),j.optString("nonce"),sid) else null
+                else -> null
+        }
+        if(id=="opencode"&&type=="system")return when(j.optString("subtype")){
+            "cortex_opencode_session" -> CortexAgentEvent("start","Private API Session",session=sid)
+            "cortex_opencode_terminal" -> CortexAgentEvent("opencode_terminal","Session settled",session=sid,code=j.optInt("exit_code",-1))
+            else -> null
+        }
+        if(id=="hermes") return when(type) {
+            "system" -> when(j.optString("subtype")){
+                "cortex_cancel" -> cancellationEvent(j)
                 else -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
             }
             "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
@@ -186,14 +194,15 @@ internal object CortexNativeAgentEngine {
                         continue
                     }
                     if(install&&e.type!="stage"||!install&&e.type=="stage")continue
-                    if(e.type=="approval"&&(test||id!="hermes"||e.approval?.job!=jobId))continue
-                    if(e.type=="approval_closed"&&(test||id!="hermes"||e.label!=jobId))continue
+                    if(e.type=="approval"&&(test||e.approval?.job!=jobId||e.approval?.agent!=id))continue
+                    if(e.type=="approval_closed"&&(test||e.label!=jobId))continue
                     count++
                     if(e.session.isNotEmpty())sid=e.session
                     if(e.type in setOf("result","error")&&e.detail.isNotEmpty())diagnostic=e.detail
                     when(e.type) {
                         "text"->answer=(answer+e.text).take(100000)
                         "result"->{terminal=true;if(finalCode==null||finalCode==0)finalCode=e.code;answer=e.text}
+                        "opencode_terminal"->{terminal=true;finalCode=e.code}
                         "error"->finalCode=1
                         "step_finish"->{step=completedOpenCodeStep(e.label);if(e.label in setOf("error","length","content-filter"))finalCode=1}
                     }
@@ -206,8 +215,8 @@ internal object CortexNativeAgentEngine {
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
             if(!install)credential?.applyTo(builder.environment())
-            if(id=="hermes"&&!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
-            if(id=="hermes"&&operation=="run")builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
+            if(!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
+            if(operation=="run")builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
             val running=builder.start()
@@ -293,11 +302,12 @@ internal object CortexNativeAgentEngine {
             require(child.isDirectory&&!Files.isSymbolicLink(child.toPath())&&child.canonicalFile.parentFile==dir)
             dir=child.canonicalFile
         }
-        val job=File(dir,"hermes-"+approval.job+".json")
+        require(approval.agent in setOf("hermes","opencode"))
+        val job=File(dir,approval.agent+"-"+approval.job+".json")
         require(job.isFile&&!Files.isSymbolicLink(job.toPath())&&job.length() in 1..16384)
         val record=JSONObject(job.readText())
         require(record.optString("job_id")==approval.job&&record.optString("state")=="admitted")
-        val target=File(dir,"hermes-"+approval.job+"-decision-"+approval.nonce+".json")
+        val target=File(dir,approval.agent+"-"+approval.job+"-decision-"+approval.nonce+".json")
         if(target.exists()||Files.isSymbolicLink(target.toPath()))return@withContext false
         val temp=File.createTempFile(".native-decision-",".json",dir)
         try{
