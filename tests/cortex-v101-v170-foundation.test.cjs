@@ -35,7 +35,7 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 });
 test('header maps each real slot individually and preserves animation gating',()=>{
   assert.match(screen,/CortexSlot.entries.forEach \{ slot ->\s+val health=vm.slotStatus\(slot\)/);
-  assert.match(screen,/CortexTriCoreIcon\(slot,health/);
+  assert.match(screen,/CortexTriNode\(slot,health/);
   assert.match(screen,/"GitHub" to "repo-branch"/);
   assert.match(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
