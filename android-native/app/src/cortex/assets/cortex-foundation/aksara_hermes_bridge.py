@@ -282,7 +282,7 @@ def bootstrap(mode,job,arguments):
     root=source_root();sys.path.insert(0,str(root))
     from hermes_cli._launchers import runtime_command
     script=str(Path(__file__).resolve())
-    code='import runpy;runpy.run_path('+repr(script)+',run_name="__main__")'
+    code='import sys,runpy;sys.path[:0]='+repr([str(Path(script).parent),str(root.resolve())])+';runpy.run_path('+repr(script)+',run_name="__main__")'
     command=runtime_command(root,['selected',mode,job,*arguments],code=code,home=profile_home())
     os.execvpe(command[0],command,dict(os.environ))
 
@@ -347,7 +347,9 @@ def main():
             return bootstrap('run',job,arguments[1:])
         return 2
     except (OSError,ValueError,RuntimeError,ImportError,AttributeError) as exc:
-        print('Hermes bridge unavailable: '+type(exc).__name__+'; inspect the pinned runtime and private logs.',file=sys.stderr)
+        missing=getattr(exc,'name',None) if isinstance(exc,ImportError) else None
+        module=(' (module: '+missing+')') if isinstance(missing,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.]{0,159}',missing) else ''
+        print('Hermes bridge unavailable: '+type(exc).__name__+module+'; inspect the pinned runtime and private logs.',file=sys.stderr)
         return 70
 
 
