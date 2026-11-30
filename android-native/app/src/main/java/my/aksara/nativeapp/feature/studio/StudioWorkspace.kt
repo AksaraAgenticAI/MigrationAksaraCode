@@ -202,7 +202,7 @@ fun StudioContent() {
     var seedDraft by rememberSaveable{mutableStateOf("")}
     var preview by remember{mutableStateOf<StudioPreview?>(null)}
     var records by remember{mutableStateOf<List<StudioRecord>>(emptyList())}
-    var message by remember{mutableStateOf("Kanvas menunggu imaginasi kau.")}
+    var message by remember{mutableStateOf("")}
     var job by remember{mutableStateOf<Job?>(null)}
     var busy by remember{mutableStateOf(false)}
     var enhanced by remember{mutableStateOf<String?>(null)}
@@ -284,14 +284,14 @@ fun StudioContent() {
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Column(Modifier.weight(1f)){
-            AksaraText("STUDIO ANTARA  V3",size=16f,weight=700,tracking=.8f,family=AksaraTypography.heading)
+            AksaraText("STUDIO ANTARA",size=16f,weight=700,tracking=.8f,family=AksaraTypography.heading)
             AksaraText("Creative workspace · Cloud inference",size=10f,color=AksaraColors.muted)
         }
         AksaraText("✦ FLUX",size=11f,weight=650,color=AksaraColors.gold)
     }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        listOf(StudioPage.GENERATE to "Kanvas",StudioPage.GALLERY to "Galeri",StudioPage.HISTORY to "Sejarah",StudioPage.SETTINGS to "Kawalan").forEach{(p,label)->
+        listOf(StudioPage.GENERATE to "Kanvas",StudioPage.GALLERY to "Galeri",StudioPage.HISTORY to "Sejarah",StudioPage.SETTINGS to "Settings").forEach{(p,label)->
             AksaraButton(label,{page=p.name},Modifier.weight(1f),size=10f,height=36.dp,radius=12.dp,contentColor=if(page==p.name)AksaraColors.gold else AksaraColors.muted)
         }
     }
@@ -356,18 +356,17 @@ fun StudioContent() {
             Spacer(Modifier.height(8.dp))
             AksaraButton(if(busy)"Hentikan penjanaan" else "✦  Jana Imej",{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.trim().length>=4&&picking==0,contentColor=AksaraColors.gold)
             Spacer(Modifier.height(5.dp));AksaraButton("Studio Audio · TTS",{showSpeech=true},Modifier.fillMaxWidth(),height=34.dp,size=11f,enabled=!busy)
-            Spacer(Modifier.height(5.dp));AksaraText(message,size=10.5f,line=15f,color=AksaraColors.muted)
+            if(message.isNotBlank()){Spacer(Modifier.height(5.dp));AksaraText(message,size=10.5f,line=15f,color=AksaraColors.muted)}
         }
         StudioPage.GALLERY.name,StudioPage.HISTORY.name->{
             val gallery=page==StudioPage.GALLERY.name
-            StudioSectionHeader(if(gallery)"Galeri Studio" else "Sejarah penjanaan",records.size.toString()+" karya · storan setempat")
+            AksaraText(if(gallery)"Galeri Studio" else "Sejarah penjanaan",size=14f,weight=650)
             StudioInput(search,{search=it.take(100);galleryPage=0},"Cari karya atau model",39.dp)
             Spacer(Modifier.height(8.dp))
             val found=records.filter{search.isBlank()||it.prompt.contains(search,true)||it.model.contains(search,true)}
             val total=maxOf(1,(found.size+5)/6)
             val current=galleryPage.coerceIn(0,total-1)
             val visible=found.drop(current*6).take(6)
-            if(visible.isEmpty())AksaraText("Tiada karya sepadan.",size=12f,color=AksaraColors.muted)
             if(gallery)visible.chunked(2).forEach{group->
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{record->
                     AksaraGlassSurface(Modifier.weight(1f),radius=15.dp,blur=5.dp){
@@ -388,10 +387,10 @@ fun StudioContent() {
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){AksaraButton("Buka",{open(record)},Modifier.weight(1f),height=32.dp,size=10f);AksaraButton("Guna prompt",{usePrompt(record)},Modifier.weight(1f),height=32.dp,size=10f);AksaraButton("Padam",{confirmDelete=record.id},Modifier.weight(1f),height=32.dp,size=10f)}
                 }};Spacer(Modifier.height(7.dp))
             }
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){AksaraButton("‹",{galleryPage=current-1},Modifier.weight(1f),height=33.dp,enabled=current>0);AksaraText((current+1).toString()+"/"+total,size=11f);AksaraButton("›",{galleryPage=current+1},Modifier.weight(1f),height=33.dp,enabled=current+1<total)}
+            if(total>1) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){AksaraButton("‹",{galleryPage=current-1},Modifier.weight(1f),height=33.dp,enabled=current>0);AksaraText((current+1).toString()+"/"+total,size=11f);AksaraButton("›",{galleryPage=current+1},Modifier.weight(1f),height=33.dp,enabled=current+1<total)}
         }
         else->{
-            StudioSectionHeader("Kawalan kreatif","Model, komposisi dan kualiti penjanaan.")
+            StudioSectionHeader("Settings","Model, komposisi dan kualiti penjanaan.")
             listOf(Triple("klein","FLUX.2 Klein","Nisbah fleksibel · seed"),Triple("schnell","FLUX.1 Schnell","Pantas · 1:1"),Triple("ovh","OVH Beta","Eksperimen · 1:1"),Triple("horde","AI Horde","Queue sukarelawan · 512×512 · jangan hantar data sensitif")).forEach{(id,label,note)->
                 AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selectModel(id)},radius=13.dp,border=if(model==id)AksaraColors.gold else AksaraColors.border){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){AksaraText(label,size=13f,weight=650);AksaraText(note,size=10f,color=AksaraColors.muted)};if(model==id)AksaraText("✓",color=AksaraColors.gold)}};Spacer(Modifier.height(6.dp))
             }
