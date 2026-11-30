@@ -134,6 +134,20 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     val queueRunning=controller.queueRunning(slot)
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
+    s.approval?.let{approval->
+        AlertDialog(onDismissRequest={},containerColor=Color(0xFF182027),
+            title={Text("Hermes · Approval Required",color=agentGold)},
+            text={
+                Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    if(approval.description.isNotBlank())Text(approval.description,color=agentText,fontSize=12.sp)
+                    SelectionContainer{Text(approval.command,color=agentGold,fontSize=12.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
+                    Text(if(s.approvalSending)"Menunggu pengesahan Hermes…" else "Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan.",color=agentMuted,fontSize=11.sp)
+                    if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
+                }
+            },
+            confirmButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")}){Text("Allow Once",color=agentGold)}},
+            dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")}){Text("Deny",color=agentRed)}})
+    }
     if(s.artifactNotice&&!busy){
         AlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},containerColor=Color(0xFF182027),title={Text("Task Artifacts",color=agentGold)},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
