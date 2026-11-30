@@ -38,6 +38,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val hermesProfileConfigured=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReady=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReadable=mutableStateMapOf<CortexSlot,Boolean>()
+    private val queues=mutableStateMapOf<CortexSlot,CortexNativeQueue>()
+    private val queueReadable=mutableStateMapOf<CortexSlot,Boolean>()
+    private val queueJobs=mutableStateMapOf<CortexSlot,Job>()
     init {
         for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
             checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{restored->
@@ -53,8 +56,11 @@ internal class CortexNativeAgentController(private val app:Application,private v
             for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
                 val logs=CortexDiagnosticJournal(java.io.File(app.filesDir,"cortex-diagnostics"),id(slot)).tail()
                 val saved=runCatching{history.load(slot)}
+                val savedQueue=runCatching{history.loadQueue(slot)}
                 withContext(Dispatchers.Main) {
                     historyReadable[slot]=saved.isSuccess
+                    queueReadable[slot]=savedQueue.isSuccess
+                    savedQueue.getOrNull()?.let{queues[slot]=it}
                     update(slot){s->s.copy(turns=saved.getOrDefault(emptyList()),logs=if(s.logs.isEmpty())logs else s.logs,
                         diagnostic=if(saved.isFailure)"Local history could not be decrypted; existing file retained." else s.diagnostic)}
                     historyReady[slot]=true
@@ -67,7 +73,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun hasSessionCredential(slot:CortexSlot)=credentials.containsKey(slot)
     fun hasNativeProvider(slot:CortexSlot)=hasSessionCredential(slot)||hermesProfileConfigured[slot]==true
     fun setSessionCredential(slot:CortexSlot,provider:String,model:String,key:String):Boolean {
-        if(slot==CortexSlot.MAIN||isBusy(slot)||state(slot).pending!=null)return false
+        if(slot==CortexSlot.MAIN||isBusy(slot)||queueRunning(slot)||state(slot).pending!=null)return false
         val current=state(slot)
         val variable=CortexAgentProviders.variable(slot,provider)?:return false
         if(!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
@@ -98,7 +104,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         update(slot){it.copy(status="Idle",diagnostic="",exit=null)}
         return true
     }
-    fun clearSessionCredential(slot:CortexSlot){if(!isBusy(slot)&&state(slot).pending==null){credentials.remove(slot);invalidateVerification(slot)}}
+    fun clearSessionCredential(slot:CortexSlot){if(!isBusy(slot)&&!queueRunning(slot)&&state(slot).pending==null){credentials.remove(slot);invalidateVerification(slot)}}
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
     private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){
@@ -110,8 +116,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(encoded!=checkpoint(old))checkpoints.edit().putString(slot.name,encoded).apply()
     }
     private fun id(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
-    fun request(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
-        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
+    fun request(slot:CortexSlot,operation:String,prompt:String="",fromQueue:Boolean=false):Boolean {
+        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||(!fromQueue&&queueRunning(slot))||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
         if(operation=="run"&&(prompt.isBlank()||prompt.length>16000))return false
         update(slot){it.copy(pending=CortexNativeRequest(operation,prompt))}
         return true
@@ -125,7 +131,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
     fun resumeSession(slot:CortexSlot,id:String){val s=state(slot);settings(slot,s.workspace,s.mode,s.model,s.provider,id)}
     fun settings(slot:CortexSlot,workspace:String,mode:String,model:String,provider:String,session:String):Boolean {
-        if(isBusy(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
+        if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
@@ -141,18 +147,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
         return if(memory.lowMemory||thermal>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
             "Android reports memory or thermal pressure; execution remains cancellable. Performance may be reduced." else null
     }
-    fun confirm(slot:CortexSlot,finished:()->Unit) {
-        val old=state(slot);val req=old.pending?:return
-        if(isBusy(slot))return
+    fun confirm(slot:CortexSlot,finished:()->Unit):Boolean {
+        val old=state(slot);val req=old.pending?:return false
+        if(isBusy(slot))return false
         // Serialize writes to one shared workspace; distinct workspaces can execute concurrently.
         val other=activeSlots().filter{it!=slot}
         if(req.operation=="run"&&other.any{state(it).operation=="run"&&state(it).workspace==old.workspace}){
             update(slot){it.copy(diagnostic="Workspace sedang digunakan agent lain. Tunggu ia selesai atau pilih workspace lain.")}
-            return
+            return false
         }
         if(other.isNotEmpty()&&my.aksara.nativeapp.feature.chat.NativeResourceGovernor.parallelism(app)<2){
             update(slot){it.copy(diagnostic="Resource pressure: satu agent sedang berjalan. Confirm semula apabila ia selesai.")}
-            return
+            return false
         }
         val warning=resourceWarning()
         val started=android.os.SystemClock.elapsedRealtime()
@@ -228,6 +234,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job
         AksaraRuntimeService.start(app);changed();job.start()
+        return true
     }
     private suspend fun persistHistory(slot:CortexSlot){
         if(historyReadable[slot]!=true)return
@@ -237,7 +244,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
     }
     fun clearHistory(slot:CortexSlot){
-        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||state(slot).pending!=null)return
+        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||queueRunning(slot)||state(slot).pending!=null)return
         val job=scope.launch(start=CoroutineStart.LAZY){
             try{withContext(Dispatchers.IO){history.clear(slot)};historyReadable[slot]=true;update(slot){it.copy(turns=emptyList(),answer="",prompt="")}}
             catch(e:CancellationException){throw e}catch(_:Exception){update(slot){it.copy(diagnostic="Local history could not be cleared.")}}
@@ -246,7 +253,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         jobs[slot]=job;changed();job.start()
     }
     fun inspect(slot:CortexSlot,kind:String) {
-        if(isBusy(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return
+        if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return
         val old=state(slot)
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
@@ -261,6 +268,65 @@ internal class CortexNativeAgentController(private val app:Application,private v
         jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start()
     }
     fun closeInspection(slot:CortexSlot){if(!isBusy(slot))update(slot){it.copy(inspection="",results=emptyList())}}
-    fun cancel(slot:CortexSlot){jobs[slot]?.let{update(slot){s->s.copy(status="Cancelling")};it.cancel()}}
-    fun cancelAll(){jobs.values.toList().forEach{it.cancel()};states.keys.toList().forEach{dismiss(it)}}
+    fun queue(slot:CortexSlot)=queues[slot]
+    fun queueAvailable(slot:CortexSlot)=queueReadable[slot]==true
+    fun queueRunning(slot:CortexSlot)=queueJobs[slot]?.isCompleted==false
+    private suspend fun persistQueue(slot:CortexSlot,q:CortexNativeQueue?) {
+        withContext(NonCancellable+Dispatchers.IO){history.saveQueue(slot,q)}
+        if(q==null)queues.remove(slot)else queues[slot]=q
+    }
+    fun discardQueue(slot:CortexSlot) {
+        if(queueRunning(slot)||isBusy(slot)||!queueAvailable(slot))return
+        val job=scope.launch(start=CoroutineStart.LAZY){
+            try{persistQueue(slot,null)}catch(_:Exception){update(slot){it.copy(diagnostic="Queue could not be discarded.")}}
+            finally{queueJobs.remove(slot);changed()}
+        }
+        queueJobs[slot]=job;changed();job.start()
+    }
+    fun startQueue(slot:CortexSlot,input:String?,canRun:()->Boolean,finished:()->Unit):Boolean {
+        if(!queueAvailable(slot)||queueRunning(slot)||isBusy(slot)||state(slot).pending!=null||!canRun())return false
+        val saved=queues[slot]
+        if(input!=null&&saved!=null)return false
+        val initial=if(input==null)saved?:return false else runCatching{CortexNativeQueue.create(state(slot),input)}.getOrNull()?:return false
+        if(!initial.matches(state(slot))||initial.next()<0)return false
+        val job=scope.launch(start=CoroutineStart.LAZY){
+            var q=initial
+            var current=-1
+            try{
+                persistQueue(slot,q)
+                while(q.next()>=0){
+                    ensureActive()
+                    if(!canRun()||!q.matches(state(slot)))break
+                    current=q.next()
+                    val task=q.tasks[current]
+                    val receipt=CompletableDeferred<Unit>()
+                    val running=q.mark(current,"Running")
+                    persistQueue(slot,running)
+                    q=running
+                    if(!request(slot,"run",task.prompt,fromQueue=true)||!confirm(slot){receipt.complete(Unit);finished()}){
+                        dismiss(slot)
+                        q=q.mark(current,"Queued");persistQueue(slot,q);current=-1
+                        break
+                    }
+                    receipt.await()
+                    val done=state(slot)
+                    val success=done.status=="Completed"&&done.exit==0&&!done.artifactPartial
+                    q=q.mark(current,if(success)"Completed" else "Stopped").copy(model=done.model)
+                    persistQueue(slot,q);current=-1
+                    if(!success)break
+                }
+            }catch(e:CancellationException){
+                if(current>=0&&q.tasks[current].state=="Running")runCatching{persistQueue(slot,q.mark(current,"Interrupted"))}
+                throw e
+            }catch(_:Exception){
+                update(slot){it.copy(diagnostic="Queue paused: durable receipt could not be saved. Inspect history before continuing.")}
+            }finally{queueJobs.remove(slot);changed()}
+        }
+        queueJobs[slot]=job;changed();job.start();return true
+    }
+    fun cancel(slot:CortexSlot){
+        queueJobs[slot]?.cancel()
+        jobs[slot]?.let{update(slot){s->s.copy(status="Cancelling")};it.cancel()}
+    }
+    fun cancelAll(){queueJobs.values.toList().forEach{it.cancel()};jobs.values.toList().forEach{it.cancel()};states.keys.toList().forEach{dismiss(it)}}
 }
