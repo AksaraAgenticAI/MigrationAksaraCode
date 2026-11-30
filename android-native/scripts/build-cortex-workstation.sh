@@ -59,6 +59,15 @@ test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
+# Version-pinned npm distribution, not the standalone executable with its own Node.
+# npm validates registry integrity; retain the exact published integrity in delivery evidence.
+pnpm_version=10.34.7
+pnpm_integrity="$(inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org view "pnpm@$pnpm_version" dist.integrity)"
+case "$pnpm_integrity" in sha512-*) ;; *) echo "Missing pnpm registry integrity" >&2; exit 1;; esac
+inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org install --global --prefix /usr/local --ignore-scripts --omit=optional --no-audit --no-fund "pnpm@$pnpm_version"
+test "$(inside pnpm --version)" = "$pnpm_version"
+printf 'pnpm\t%s\tnpm-registry\t%s\n' "$pnpm_version" "$pnpm_integrity" >> "$delivery/ubuntu-packages.tsv"
+sudo rm -rf -- "$root/tmp/aksara-pnpm-cache"
 # Ubuntu resolute has no python3-pptx; install the exact upstream pure-Python wheel in CI.
 wheel=python_pptx-1.0.2-py3-none-any.whl
 curl -fL --retry 4 --connect-timeout 20 "https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/$wheel" -o "$work/$wheel"
