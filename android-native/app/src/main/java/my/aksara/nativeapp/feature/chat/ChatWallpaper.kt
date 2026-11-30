@@ -19,7 +19,12 @@ import androidx.compose.ui.res.painterResource
 import my.aksara.nativeapp.R
 
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
-@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier) {
+@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
+    if(ocean) {
+        // Source photograph is unmodified. One draw, no duplicate bitmap or offscreen feather layer.
+        Image(painterResource(R.drawable.aksara_ocean),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        return
+    }
     BoxWithConstraints(modifier.background(Color(0xFF080C17))) {
         val wallpaper = painterResource(if (maxWidth > 760.dp) R.drawable.aksara_cinematic_desktop else R.drawable.aksara_cinematic_mobile)
         // Fill tall/rounded device edges without cropping the approved original composition.

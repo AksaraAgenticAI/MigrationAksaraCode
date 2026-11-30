@@ -46,11 +46,13 @@ private val agentEdge=Color(0x669B7761)
 private fun AgentMarkdown(value:String) {
     val context=LocalContext.current
     val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
+    val markdown=value
+    val parsed by produceState<CharSequence>(markdown,renderer,markdown){this.value=withContext(Dispatchers.Default){runCatching<CharSequence>{renderer.toMarkdown(markdown)}.getOrElse{markdown}}}
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply {
         setTextColor(android.graphics.Color.rgb(232,229,223));textSize=13f
-        typeface=android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF,android.graphics.Typeface.NORMAL)
+        typeface=android.graphics.Typeface.create(ctx.resources.getFont(my.aksara.nativeapp.R.font.inter_variable),android.graphics.Typeface.NORMAL)
         includeFontPadding=false;setPadding(0,0,0,0);setTextIsSelectable(true)
-    }},update={view->if(view.tag!=value){try{renderer.setMarkdown(view,value)}catch(_:Exception){view.text=value};view.tag=value}})
+    }},update={view->if(view.tag!==parsed){view.text=parsed;view.tag=parsed}})
 }
 
 /** Lightweight translucent bubbles over the existing blurred Cortex surface.
@@ -66,7 +68,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
             .widthIn(max=maxWidth*(if(fromUser).85f else .94f)),
             horizontalAlignment=if(fromUser)Alignment.End else Alignment.Start,
             verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(name,color=agentGold,fontSize=11.sp,fontFamily=AksaraTypography.heading)
+            Text(name,color=agentGold,fontSize=11.sp,fontFamily=FluidityTypography.heading)
             Box(Modifier.clip(bubbleShape)
                 .background(if(fromUser)Color(0x26DFC18B) else Color(0x25101014))
                 .border(1.dp,if(fromUser)agentEdge else agentEdge.copy(alpha=.55f),bubbleShape)
@@ -170,7 +172,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             text={
                 Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     if(approval.description.isNotBlank())Text(approval.description,color=agentText,fontSize=12.sp)
-                    SelectionContainer{Text(approval.command,color=agentGold,fontSize=12.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
+                    SelectionContainer{Text(approval.command,color=agentGold,fontSize=12.sp,fontFamily=FluidityTypography.mono)}
                     Text(if(s.approvalSending)"Menunggu pengesahan agent…" else if(approval.alwaysAllowed) "Always Allow mengingati peraturan yang agent tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu." else "Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan.",color=agentMuted,fontSize=11.sp)
                     if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
                 }
@@ -213,23 +215,14 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=agentGold)
         }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
-        Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-            CortexAgentOrbit(slot,busy,health,if(s.operation=="install"&&s.stages.isNotEmpty())completed.toFloat()/stages.size else null,Modifier.size(32.dp))
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(if(slot==CortexSlot.OPENCODE)"Agentic Coding Agent" else "Autonomous Intelligence Agent",
-                        color=agentGold,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold,
-                        modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-                    if(health!="Online") Text(health,color=when(health){"Verified","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
-                }
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it in setOf("Kilo","OVHcloud","AI Horde")}?.let{"Auto Free · Last: "+it} ?: "Auto Free" else s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-                    if(slot==CortexSlot.OPENCODE)Text(s.mode.replaceFirstChar{it.uppercase()},color=agentMuted,fontSize=10.sp)
-                    if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
-                }
-            }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}
+            val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: "Adaptive Router"
+                else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
+            Text(providerLabel,color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(health!="Online") Text(health,color=when(health){"Verified","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
+            if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
         }
-        HorizontalDivider(color=agentEdge.copy(alpha=.55f))
         if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
             Text("Initialize Ubuntu dalam Main Session dahulu.",color=agentMuted,fontSize=12.sp);return@content
@@ -242,7 +235,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         s.pending?.let{request->
             HorizontalDivider(color=agentEdge)
-            Text(when(request.operation){"install"->"Install / Repair Agent";"test"->"Verify Provider Inference";else->"Approve Agent Execution"},color=agentGold,fontFamily=AksaraTypography.heading,fontSize=15.sp)
+            Text(when(request.operation){"install"->"Install / Repair Agent";"test"->"Verify Provider Inference";else->"Approve Agent Execution"},color=agentGold,fontFamily=FluidityTypography.heading,fontSize=15.sp)
             Text(when(request.operation){
                 "install"->"Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan."
                 "test"->"Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan."
@@ -256,7 +249,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             return@content
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
-            Text("Native Installation Progress",color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
+            Text("Native Installation Progress",color=agentGold,fontFamily=FluidityTypography.heading,fontSize=14.sp)
             LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=agentGold)
             for((key,label)in stages.filterNot{it.first in setOf("compatibility","dependencies")}){
                 val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
@@ -274,7 +267,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.diagnostic.isNotEmpty()){
             Text(s.diagnostic,modifier=Modifier.aksaraMotionChange(s.diagnostic),color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
-            if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text(if(slot==CortexSlot.HERMES)"Auto Free belum mendapat provider yang serasi. Cuba semula selepas cooldown; semak View Logs." else "Semak Provider Status atau Configure Provider sebelum cuba semula.",color=agentMuted,fontSize=11.sp)
+            if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text(if(slot==CortexSlot.HERMES)"Adaptive Router belum mendapat provider yang serasi. Cuba semula selepas cooldown; semak View Logs dalam Settings." else "Semak Provider Status atau Configure Provider sebelum cuba semula.",color=agentMuted,fontSize=11.sp)
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text("Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan.",color=agentMuted,fontSize=11.sp)
         }
 
@@ -301,16 +294,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(s.artifacts.size>3)TextButton(onClick={controller.showArtifactNotice(slot)}){Text("View All Artifacts",color=agentGold)}
         }
         if(!busy&&s.artifactPartial)Text("Artifact scan limited; verify files in Storage.",color=agentMuted,fontSize=10.sp)
-        if(s.logs.isNotEmpty()){
-            TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
-            if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
-        }
         if(s.toolEvidence.isNotEmpty()){
             TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else listOfNotNull("Evidence · "+s.toolEvidence.size+" records",s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=agentGold)}
             if(showToolEvidence){Text("Output sebenar yang dilaporkan engine; tidak semua tool melaporkan exit code. Tiada keputusan ujian disimpulkan daripada animasi.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.toolEvidence.joinToString("\n\n"),color=agentText,fontSize=11.sp)}}
         }
         if(s.inspection.isNotEmpty()){
-            Text(s.inspection.replaceFirstChar{it.uppercase()},color=agentGold,fontFamily=AksaraTypography.heading,fontSize=14.sp)
+            Text(s.inspection.replaceFirstChar{it.uppercase()},color=agentGold,fontFamily=FluidityTypography.heading,fontSize=14.sp)
             if(s.inspection=="workspaces"&&!busy){s.results.forEach{name->AgentButton("Use "+name){controller.selectWorkspace(slot,name)}}}
             else if(s.inspection=="history"&&slot==CortexSlot.OPENCODE&&!busy){
                 s.results.forEach{row->val id=row.substringBefore(" · ");if(id.startsWith("ses_")&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(id))AgentButton("Resume "+row){controller.resumeSession(slot,id)}else Text(row,color=agentText,fontSize=11.sp)}
@@ -342,6 +331,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Official Provider Wizard"){vm.showRaw(slot,"provider")}
         }
         if(!showSettings)return@content
+        if(slot==CortexSlot.HERMES && s.logs.isNotEmpty()){
+            TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
+            if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
+        }
+        val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}?.substringAfter(" model=","").orEmpty() else s.model
+        if(lastModel.isNotBlank())AgentLine("Model",lastModel)
         HorizontalDivider(color=agentEdge)
         AgentLine("Workspace",s.workspace)
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
@@ -359,7 +354,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 if(providerMenu) my.aksara.nativeapp.feature.chat.AksaraGlassModal(onClose={providerMenu=false},preferredHeight=440.dp) {
                     Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("Provider",color=agentGold,fontSize=19.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f))
+                            Text("Provider",color=agentGold,fontSize=19.sp,fontFamily=FluidityTypography.heading,modifier=Modifier.weight(1f))
                             Box(Modifier.size(44.dp).clickable{providerMenu=false},contentAlignment=Alignment.Center){AksaraIcon("close",Modifier.size(17.dp),agentGold)}
                         }
                         HorizontalDivider(color=agentEdge)
@@ -415,7 +410,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(slot==CortexSlot.OPENCODE){
                 AgentLine("Provider",s.provider.ifEmpty{s.model.substringBefore("/").ifBlank{"Engine Default"}})
                 AgentButton("Configure Provider"){providerSetup=true}
-            }else AgentLine("Provider","Auto Free")
+            }else AgentLine("Provider","Adaptive Router")
             AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("New Session"){controller.resumeSession(slot,"")}
             AgentButton(if(showQueue)"Hide Task Queue" else "Task Queue"+(queue?.let{" · "+it.tasks.count{t->t.state=="Queued"}}?:"")){showQueue=!showQueue}
