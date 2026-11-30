@@ -15,7 +15,17 @@ concurrency:
   group: ${{ github.ref_name == 'development' && 'cortex-foundation-qa' || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  source-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify Android source contracts before ARM64 packaging
+        run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs android-native/game-tests/*.test.cjs
   workstation:
+    needs: source-contracts
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
