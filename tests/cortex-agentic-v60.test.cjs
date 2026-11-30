@@ -49,7 +49,8 @@ test('execution requires confirmation; native credentials are not regular model 
 test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(engine,/dir.canonicalFile.parentFile==base/);
  assert.match(engine,/Files.isSymbolicLink/);
- assert.match(panel,/Stage count, bukan peratus download/);
+ assert.match(panel,/Text\("\$completed \/ \$\{stages\.size\} stages"/);
+ assert.match(panel,/LinearProgressIndicator\(progress=\{completed\.toFloat\(\)\/stages\.size\}/);
  assert.match(panel,/completed=stages.count\{s.stages\[it.first\]=="completed"\}/);
  assert.match(controller,/event.type=="stage"\)s.stages\+\(event.label to event.text\)/);
 });
