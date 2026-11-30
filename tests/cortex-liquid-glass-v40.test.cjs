@@ -36,7 +36,8 @@ test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/not execution tested/);
  assert.match(s,/Limited \/ observed/);
  assert.match(s,/CortexPanelProbe.quickDoctor\(context\)/);
- assert.match(s,/Linux Child CPU","Not Sampled"/);
+ assert.doesNotMatch(s,/CortexStatusLine\("Linux Child CPU"/);
+ assert.match(s,/CortexStatusLine\("Active Sessions",active\.toString\(\),gold\)/);
  assert.match(s,/NativeResourceGovernor.allowExtraWork\(context\)/);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);
  assert.match(s,/CortexPanelProbe.github\(context,false\)/);
