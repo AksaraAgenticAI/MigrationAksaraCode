@@ -487,15 +487,6 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 AksaraGlassSurface(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"), radius=20.dp, blur=12.dp,
                     brush=cssGradient(115f,listOf(Color(8,14,24,102),Color(17,26,40,51))),saturation=1.15f, border=Color.Transparent) {
                     Row(Modifier.fillMaxSize().padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically) {
-                        AksaraGlassSurface(Modifier.height(31.dp)
-                            .clickable { open("context-status") }
-                            .semantics { contentDescription="Lihat konteks sesi Aksara" },
-                            radius=13.dp) {
-                            Row(Modifier.align(Alignment.Center).padding(horizontal=7.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                                AksaraText("AKSARA A.I", size=10f,line=12f,weight=650)
-                                AksaraText("oleh Shaiful Ridhwan",size=8f,line=8.4f,weight=450,color=Color(233,198,141,212))
-                            }
-                        }
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                             AksaraButton("",{open("search-hub")},Modifier.width(44.dp)

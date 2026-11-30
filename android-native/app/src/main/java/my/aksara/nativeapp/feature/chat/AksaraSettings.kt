@@ -107,13 +107,12 @@ internal fun AksaraSettings(
                                     AksaraModuleObservatory("chat",state)
                                     Spacer(Modifier.height(7.dp))
                                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                                        AksaraButton("Eksport JSON",onExport,Modifier.weight(1f),
+                                        AksaraButton("Eksport JSON",{android.app.AlertDialog.Builder(context).setMessage("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.").setNegativeButton("Batal",null).setPositiveButton("Eksport"){_,_->onExport()}.show()},Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
                                         AksaraButton("Import JSON",onImport,Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
                                     }
-                                    AksaraText("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.",
-                                        size=10f,color=AksaraColors.muted)
+
 
                                     AksaraButton("Save",{
                                         scope.launch {

@@ -88,7 +88,7 @@ import my.aksara.nativeapp.feature.tools.*
         val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
         val wrapModal=kind=="thinking"||compactConnection
-        val height=when(kind){"external-home"->245.dp;"response-details"->375.dp;"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(500.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->394.dp;"voice-permission"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
+        val height=when(kind){"external-home"->245.dp;"response-details"->375.dp;"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides modalBackdrop) {
         AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).testTag("aksara-glass-modal").clickable(enabled=false){},
@@ -111,7 +111,7 @@ import my.aksara.nativeapp.feature.tools.*
                         AksaraButton("Aktifkan Mikrofon",{onNavigate("voice")},Modifier.weight(.63f))
                     }
                 } else {
-                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"AKSARA GAME";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Tambah lampiran";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
+                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"AKSARA GAME";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Attachments";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(isAgenticPanel){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             AksaraButton("‹",{expandedProviderId=""},Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
@@ -121,7 +121,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         Spacer(Modifier.height(6.dp))
                         AksaraText("Autonomous reasoning, adaptive learning and code execution.",size=11f,line=16f,color=Color(0xffc4bfba))
-                    }else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    }else Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             if(kind=="connection" && expandedProviderId.isBlank()){
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -129,7 +129,7 @@ import my.aksara.nativeapp.feature.tools.*
                                     AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
                                 }
                             }else AksaraText(title,size=16f,line=20.8f,weight=700,tracking=.4f)
-                            val subtitle=when(kind){"connection"->if(expandedProviderId.isBlank()) "Unified Intelligence · Adaptive Routing · Neural Core." else "";"code"->"Lima runtime untuk menjalankan kod termasuk C++20. Pratonton HTML/CSS diasingkan dalam sandbox. Runtime lain hanya disahkan selepas kod berjaya dijalankan.";"terminal"->"Terminal native dalam proses berasingan. Shell Android, bukan shell server.";"thinking"->"Strategi kognitif dan jejak permintaan sebenar.";"attachments"->"Pilih bahan untuk dihantar bersama mesej.";"game-hub"->"Pilih permainan";else->""}
+                            val subtitle=when(kind){"connection"->"";"code"->"Lima runtime untuk menjalankan kod termasuk C++20. Pratonton HTML/CSS diasingkan dalam sandbox. Runtime lain hanya disahkan selepas kod berjaya dijalankan.";"terminal"->"Terminal native dalam proses berasingan. Shell Android, bukan shell server.";"thinking"->"Strategi kognitif dan jejak permintaan sebenar.";"attachments"->"";"game-hub"->"Pilih permainan";else->""}
                             if(subtitle.isNotEmpty()){Spacer(Modifier.height(8.dp));AksaraText(subtitle,size=if(kind=="code")11.5f else 12f,line=18.6f,color=Color(0xffc4bfba))}
                         }
                         AksaraButton("×",onClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
@@ -212,21 +212,15 @@ import my.aksara.nativeapp.feature.tools.*
                                 AksaraIcon("shield",Modifier.size(29.dp),Color(0xffffa29c))
                                 AksaraText("KHAZANAH SASTERA AKSARA",size=12f,weight=700,color=AksaraColors.gold,tracking=.5f)
                             }
-                            Spacer(Modifier.height(16.dp))
-                            AksaraText("Ini adalah kawasan karya penulisan dan khazanah sastera Aksara.",size=13f,line=20f,weight=600)
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(12.dp))
                             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp) {
                                 Column(Modifier.fillMaxWidth().padding(13.dp)) {
                                     AksaraText("Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA, termasuk oleh Shaiful Ridhwan sendiri.",size=12.5f,line=20f,weight=650,color=Color(0xffffb1a8))
-                                    Spacer(Modifier.height(11.dp))
-                                    AksaraText("Kandungan penulisan, susunan karya, reka bentuk dan struktur perpustakaan tidak boleh diubah, dipadam, diganti atau dioptimumkan.",size=11.5f,line=18f)
                                 }
                             }
                             Spacer(Modifier.height(13.dp))
                             AksaraText("PERMANENT READ-ONLY · ACCESS DENIED",size=10.5f,line=16f,weight=700,color=AksaraColors.gold,tracking=.3f)
-                            Spacer(Modifier.height(10.dp))
-                            AksaraText("Perlindungan ini tidak menyekat akses membaca. Pembaca tetap dialu-alukan.",size=11f,line=18f,color=AksaraColors.muted)
-                            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(14.dp))
                             AksaraButton("Saya Faham · Masuk Perpustakaan",{onNavigate("library")},Modifier.fillMaxWidth(),height=48.dp)
                             Spacer(Modifier.height(8.dp))
                             AksaraButton("Kembali",onClose,Modifier.fillMaxWidth(),height=42.dp)
@@ -251,7 +245,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
-                            listOf(Triple("Foto","JPG, PNG, WebP","image"),Triple("Video","MP4, WebM","video"),Triple("Dokumen","PDF, DOCX, TXT, MD, CSV, JSON","file-text"),Triple("Audio","MP3, M4A, WAV, OGG, WebM","audio")).forEach { (name,desc,icon) -> FeatureRow(name,desc,icon,height=68.dp){onPickAttachment(name);onClose()};Spacer(Modifier.height(6.dp)) }
+                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEach { (label,category,icon) -> FeatureRow(label,"",icon,height=52.dp){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
                         }
                         "privacy" -> {
                             var draft by remember(state.memoryNotes) { mutableStateOf(state.memoryNotes) }
@@ -362,7 +356,6 @@ import my.aksara.nativeapp.feature.tools.*
                     AksaraText(desc,size=10.5f,line=15.75f,color=AksaraColors.muted)
                 }
             }
-            AksaraText("›",size=19f,color=AksaraColors.gold)
         }
     }
 }
