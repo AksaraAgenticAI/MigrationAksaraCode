@@ -267,7 +267,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(!busy&&s.status !in setOf("Idle","Online")){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Text(s.status,color=aksaraMotionColor(if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold),
-                    fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
+                    fontSize=11.sp,modifier=Modifier.weight(1f).aksaraMotionEntrance(s.status),maxLines=2,overflow=TextOverflow.Ellipsis)
                 val metrics=listOfNotNull(s.durationMs?.let{cortexElapsedLabel(it)},s.exit?.let{"Exit $it"}).joinToString(" · ")
                 if(metrics.isNotBlank())Text(metrics,color=agentMuted,fontSize=10.sp,maxLines=1)
             }
@@ -515,13 +515,14 @@ private fun CortexAgentOrbit(slot:CortexSlot,busy:Boolean,health:String,progress
             }
         }
     }
+    val easedProgress=aksaraMotionProgress(progress?:0f)
     val accent=when(health){"Verified","Online","Active"->agentGreen;"Degraded","Interrupted"->agentRed;else->agentGold}
     Box(modifier,contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()){
             val r=size.minDimension*.43f
             drawCircle(accent.copy(alpha=.18f),r,style=Stroke(1.dp.toPx()))
             drawCircle(accent.copy(alpha=.08f),r,style=Stroke(5.dp.toPx()))
-            if(progress!=null)drawArc(accent,-90f,360f*progress.coerceIn(0f,1f),false,Offset(center.x-r,center.y-r),Size(r*2,r*2),style=Stroke(2.dp.toPx()))
+            if(progress!=null)drawArc(accent,-90f,360f*easedProgress,false,Offset(center.x-r,center.y-r),Size(r*2,r*2),style=Stroke(2.dp.toPx()))
             for(angle in listOf(45f,-45f)) rotate(angle+if(busy&&allowed)phase else 0f,center){
                 drawOval(accent.copy(alpha=.65f),Offset(center.x-r,center.y-r*.48f),Size(r*2,r*.96f),style=Stroke(1.dp.toPx()))
                 drawCircle(accent,2.dp.toPx(),Offset(center.x+r,center.y))
