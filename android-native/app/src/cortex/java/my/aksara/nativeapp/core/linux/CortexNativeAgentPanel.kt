@@ -384,6 +384,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Tool Configuration Summary"){controller.inspect(slot,"tools")}
                 AgentButton("Hermes Execution Policy"){vm.showRaw(slot,"execution-policy")}
             }
+            AgentButton("Local Skill Audit"){controller.inspect(slot,"skill-audit")}
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
             AgentButton("Open Storage Manager",action=onArtifacts)
             }
