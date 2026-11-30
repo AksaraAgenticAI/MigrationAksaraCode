@@ -47,7 +47,7 @@ internal fun ReactiveThinkingButton(
     onClick: () -> Unit
 ) {
     // Android's animator scale is the system-level reduced-motion switch.
-    val allowMotion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val allowMotion = aksaraMotionAllowed()
     val pulse = if (processing && allowMotion) {
         val transition = rememberInfiniteTransition(label = "aksara-processing")
         val intensity by transition.animateFloat(
@@ -131,7 +131,7 @@ internal fun ReactiveVoiceChip(status: VoiceLinkState, compact: Boolean, motionV
 /** Draw-phase animation only: no per-frame layout or chat recomposition. */
 @Composable
 internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
-    val allowMotion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val allowMotion = aksaraMotionAllowed()
     if (!enabled || !allowMotion) return rememberUpdatedState(0f)
     val transition = rememberInfiniteTransition(label = "aksara-icon-motion")
     return transition.animateFloat(
@@ -143,7 +143,7 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
 
 @Composable
 private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motionVisible: Boolean) {
-    val animated = motionVisible && status != VoiceLinkState.ERROR
+    val animated = motionVisible && status in setOf(VoiceLinkState.LIVE,VoiceLinkState.CONNECTING)
     val duration = when(status) {
         VoiceLinkState.LIVE -> 800
         VoiceLinkState.CONNECTING -> 1200
@@ -172,7 +172,7 @@ private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motion
 internal fun ReactiveAdaptiveIcon(
     active: Boolean, motionVisible: Boolean, modifier: Modifier = Modifier.size(15.dp)
 ) {
-    val phase = iconPhase(motionVisible, if(active) 800 else 2400)
+    val phase = iconPhase(motionVisible && active, 800)
     Canvas(modifier) {
         val unit = size.minDimension
         val gold = AksaraColors.gold
