@@ -64,7 +64,7 @@ else
 fi
 
 tool_fail=0
-for tool in git gh python3 node npm gcc g++ clang rustc cargo go cmake make ffmpeg ffprobe convert sqlite3 curl dig tmux opencode hermes; do
+for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go cmake make ffmpeg ffprobe convert sqlite3 curl dig tmux opencode hermes; do
   if ! command -v "$tool" >/dev/null; then
     echo "TOOL FAIL $tool missing"
     tool_fail=1
@@ -73,6 +73,7 @@ done
 python3 --version
 node --version
 npm --version
+if pnpm --version; then :; else echo 'PNPM runtime probe failed'; tool_fail=1; fi
 gcc --version | sed -n '1p'
 ffmpeg -version | sed -n '1p'
 ffprobe -version | sed -n '1p'
