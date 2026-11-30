@@ -68,10 +68,10 @@ internal object CortexNativeAgentEngine {
                 val raw=j.optString("output")
                 val payload=runCatching{JSONObject(raw)}.getOrNull()
                 val exit=payload?.opt("exit_code") as? Int
-                val blocked=payload?.optString("status")=="blocked"
+                val blocked=payload?.optString("status")=="blocked"||classifyFailure(raw)=="Hermes Approval Required"
                 val failed=j.optBoolean("is_error")||blocked||exit?.let{it!=0}==true||payload?.optBoolean("success",true)==false
                 val detail=listOfNotNull(exit?.let{"Reported exit: $it"},raw.takeIf{it.isNotBlank()}?.let{redactLog(it.take(2000))+"\n"+if(it.length>2000)"Tail: "+redactLog(it.takeLast(500))else ""}).joinToString("\n")
-                CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(blocked)"Blocked" else if(failed)"Error" else "Returned",sid,exit,detail)
+                CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(blocked)"Approval / Policy Block" else if(failed)"Error" else "Returned",sid,exit,detail)
             }
             "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,(j.opt("exit_code") as? Int)?:-1,classifyFailure(j.optString("error")))
             else -> null
@@ -337,7 +337,7 @@ internal object CortexNativeAgentEngine {
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
-            "tools"->listOf("bash",script,"headless",id,"tools","--summary")
+            "tools"->if(id=="hermes")listOf("bash",script,"headless",id,"tools","list") else listOf("bash",script,"headless",id,"tools","--summary")
             "provider"->if(id=="opencode")listOf("bash",script,"headless",id,"auth","list") else listOf("bash",script,"headless",id,"status")
             "compatibility"->if(id=="opencode")listOf("bash",script,"headless",id,"run","--help") else listOf("bash",script,"headless",id,"chat","--help")
             else->error("Unknown inspector")
