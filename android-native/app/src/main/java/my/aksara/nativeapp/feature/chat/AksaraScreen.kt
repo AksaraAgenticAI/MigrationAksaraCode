@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.*
 import io.noties.markwon.Markwon
@@ -217,6 +218,16 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val keyboardOpen by remember(imeDensity,pagerImeInsets) {
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
+    val motionLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val motionBudget by produceState(true,context,motionLifecycle){
+        motionLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+            while(true){
+                value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
+                kotlinx.coroutines.delay(2500)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget){
     HorizontalPager(
         state=pagerState,
         modifier=Modifier.fillMaxSize(),
@@ -303,6 +314,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
       }
+    }
     }
 
     // A document-picker selection is not consent for uploading multi-megabyte
