@@ -121,14 +121,7 @@ internal fun AksaraSearchHub(
                     contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (terms.isBlank()) {
-                        item {
-                            AksaraText(
-                                "Sesi Terkini (" + sessions.size + ")",
-                                size = 12.5f, weight = 650, color = AksaraColors.gold
-                            )
-                        }
-                    } else {
+                    if (terms.isNotBlank()) {
                         item {
                             AksaraText(
                                 "Sesi sepadan (" + matches.sessions.size + ")",
