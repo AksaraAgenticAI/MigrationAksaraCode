@@ -199,8 +199,16 @@ def main():
                     key=payload.get("key","")
                     provider=payload.get("provider","")
                     model=payload.get("model","")
-                    expected={"nvidia":"NVIDIA_API_KEY","openrouter":"OPENROUTER_API_KEY","anthropic":"ANTHROPIC_API_KEY","gemini":"GOOGLE_API_KEY"}
-                    if not isinstance(provider,str) or expected.get(provider)!=variable:return config_failure(2)
+                    # Exact upstream registry identity, not arbitrary URLs or environment names.
+                    stage='provider_registry'
+                    from hermes_cli.auth import PROVIDER_REGISTRY
+                    if not isinstance(provider,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}",provider):
+                        return config_failure(2)
+                    config=PROVIDER_REGISTRY.get(provider)
+                    if (config is None or config.auth_type!='api_key'
+                            or not isinstance(variable,str) or variable not in config.api_key_env_vars):
+                        return config_failure(2)
+                    stage='payload'
                     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return config_failure(2)
                     if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return config_failure(2)
                     # Official profile writers handle stale route fields and credential mirrors.
