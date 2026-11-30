@@ -194,7 +194,7 @@ internal object CortexNativeAgentEngine {
                         continue
                     }
                     if(install&&e.type!="stage"||!install&&e.type=="stage")continue
-                    if(e.type=="approval"&&(test||e.approval?.job!=jobId||e.approval?.agent!=id))continue
+                    if(e.type=="approval"&&(test||e.approval?.job!=jobId||e.approval?.agent!=id||line!=rawLine))continue
                     if(e.type=="approval_closed"&&(test||e.label!=jobId))continue
                     count++
                     if(e.session.isNotEmpty())sid=e.session
@@ -216,7 +216,8 @@ internal object CortexNativeAgentEngine {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
             if(!install)credential?.applyTo(builder.environment())
             if(!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
-            if(operation=="run")builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
+            if(operation=="run"||id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
+            if(id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_TEST"]="1"
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
             val running=builder.start()
