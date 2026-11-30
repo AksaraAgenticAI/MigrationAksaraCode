@@ -271,7 +271,7 @@ internal object CortexNativeAgentEngine {
 
     // Return only allowlisted stage names; never surface provider stderr or credentials.
     suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential,provider:String,model:String):String?=withContext(Dispatchers.IO){
-        val log=File.createTempFile("cortex-config-",".txt",context.cacheDir)
+        val log=File.createTempFile("cortex-native-config-",".txt",context.cacheDir)
         var p:Process?=null
         try{
             val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(log).start()
