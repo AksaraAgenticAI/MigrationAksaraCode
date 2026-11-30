@@ -6,7 +6,7 @@ import kotlinx.coroutines.*
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
 
 internal data class CortexNativeRequest(val operation:String,val prompt:String="")
-internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String)
+internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String,val durationMs:Long?=null,val completedAtMs:Long?=null,val exitCode:Int?=null)
 internal data class CortexNativeState(
     val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
@@ -205,18 +205,22 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val status=if(missing.isNotEmpty())"Partial / Unverified" else engineStatus
                 val evidenceDiagnostic=if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else result.diagnostic
                 update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
-                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session})).takeLast(12) else s.turns)}
+                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),result.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){
                 update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->"Outcome Unknown"},
                     diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
                 if(req.operation=="run"){
-                    update(slot){s->s.copy(turns=(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,s.status,s.session.ifEmpty{old.session})).takeLast(12))}
+                    update(slot){s->s.copy(turns=(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,s.status,s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12))}
                     withContext(NonCancellable){persistHistory(slot)}
                 }
                 throw e
             }
-            catch(_:Exception){update(slot){it.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(it.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100))}}
+            catch(_:Exception){
+                update(slot){s->s.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(s.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100),
+                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,"Failed",s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12) else s.turns)}
+                if(req.operation=="run")persistHistory(slot)
+            }
             finally{
                 update(slot){it.copy(startedElapsedMs=0L,durationMs=(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L))}
                 jobs.remove(slot);changed();finished()
