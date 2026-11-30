@@ -187,38 +187,48 @@ def main():
                 return 0 if result['confirmed'] else 3 if result.get('terminal') else 75
             if mode=='configure':
                 # Explicit owner action; accept the secret over stdin, never argv or logs.
+                stage='payload'
+                def config_failure(code):
+                    print('CORTEX_CONFIG_STAGE='+stage,file=sys.stderr,flush=True)
+                    return code
                 try:
                     raw=sys.stdin.read(8193)
-                    if len(raw)>8192:return 2
+                    if len(raw)>8192:return config_failure(2)
                     payload=json.loads(raw)
                     variable=payload.get("variable","")
                     key=payload.get("key","")
                     provider=payload.get("provider","")
                     model=payload.get("model","")
                     expected={"nvidia":"NVIDIA_API_KEY","openrouter":"OPENROUTER_API_KEY","anthropic":"ANTHROPIC_API_KEY","gemini":"GOOGLE_API_KEY"}
-                    if not isinstance(provider,str) or expected.get(provider)!=variable:return 2
-                    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return 2
-                    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return 2
+                    if not isinstance(provider,str) or expected.get(provider)!=variable:return config_failure(2)
+                    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}",model):return config_failure(2)
+                    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}",key):return config_failure(2)
                     # Official profile writers handle stale route fields and credential mirrors.
+                    stage='official_writer'
                     from hermes_cli.credential_lifecycle import save_provider_env_credential
                     from hermes_cli.config import (set_config_value, unset_config_value, load_config,
                         get_config_path, require_readable_config_before_write)
                     # Explicit built-in selection means the official endpoint, not an old custom URL.
+                    stage='read_profile'
                     raw_config=require_readable_config_before_write(get_config_path())
                     previous=raw_config.get("model",{})
+                    stage='clear_stale_route'
                     if isinstance(previous,dict):
                         for field in ("base_url","api_mode","api_key","key_env","api_key_env"):
                             if field in previous:
                                 unset_config_value("model."+field)
+                    stage='save_credential'
                     save_provider_env_credential(variable,key)
+                    stage='save_route'
                     set_config_value("model.provider",provider)
                     set_config_value("model.default",model)
+                    stage='verify_route'
                     current=load_config().get("model",{})
                     if not isinstance(current,dict) or current.get("provider")!=provider or current.get("default")!=model:
-                        return 70
+                        return config_failure(70)
                     return 0
                 except Exception:
-                    return 70
+                    return config_failure(70)
             if mode!='run':return 2
             import hermes_cli.gateway_chat_view as view
             adapt_view(view,job)
