@@ -154,7 +154,8 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
  assert.match(bubble,/AksaraUnifiedGlass\.userBubble/);
  assert.match(bubble,/AksaraUnifiedGlass\.assistantBubble/);
- assert.match(bubble,/AksaraUnifiedGlass\.edge/);
+ assert.match(panel,/agentEdge=AksaraUnifiedGlass\.edge/);
+ assert.match(bubble,/\.border\(\.5.dp,agentEdge,bubbleShape\)/);
  assert.match(bubble,/else AgentMarkdown\(value.take\(100000\)\)/);
  assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true\)/);
  assert.match(panel,/CortexAgentBubble\(slot,turn.answer,fromUser=false,status=turn.status\)/);
