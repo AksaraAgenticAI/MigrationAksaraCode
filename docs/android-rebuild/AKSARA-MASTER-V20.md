@@ -36,3 +36,11 @@ Counts come from recursive GitHub trees at the pinned revisions in tools/officia
 6. Benchmark actual memory, prompt budget, rendering and streaming; do not call V20 passed without evidence.
 
 Status: partial implementation, review branch only. No merge, release or APK validation claimed.
+
+## Follow-up UI acceptance (December 1, 2026)
+- Search: removed recent-session count header. Thinking: removed slider dots, retained discrete three-mode input.
+- Studio: removed V3 and default canvas message, gallery/history counts and empty message; suppress pagination for a single page, retain controls for multiple pages, retain errors and successful generation notices. Settings label updated.
+- Cortex: clipped session selection to capsule, disabled default rectangular indication; removed four dialog title dividers; Storage file rows use shared glass with selection outline only. Removed Linux Child CPU display and denominator from active sessions; actual telemetry untouched. Meter stop dots removed.
+- Shared palette now also covers Main Chat composer icons; literary route text/icon palette protected. Runtime ANSI and execution code untouched.
+- Original CI audit at a95e617: 1,110 candidates, 648 packaged, 462 unresolved, 6,731,757 instruction bytes. License recognizer corrected for complete Apache texts without appendix, MIT License label and third-party notices; new audit required. No license assumed from public visibility.
+- Cortex QA now runs on the review branch without publishing a development release. APK acceptance verifies each bundled skill hash and license file. Official brand logo rights, remaining upstream licenses/assets, backend provider compatibility and device acceptance remain release gates.
