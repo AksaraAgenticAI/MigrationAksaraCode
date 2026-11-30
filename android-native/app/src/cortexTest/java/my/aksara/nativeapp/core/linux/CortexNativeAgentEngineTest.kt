@@ -41,7 +41,7 @@ class CortexNativeAgentEngineTest {
     }
     @Test fun hermesToolResultsExposeBlockedAndActualExit() {
         val blocked=CortexNativeAgentEngine.parse("hermes","""{"type":"tool_result","name":"terminal","output":"{\"status\":\"blocked\",\"exit_code\":-1}"}""")
-        assertEquals("Blocked",blocked?.text);assertEquals(-1,blocked?.code)
+        assertEquals("Approval / Policy Block",blocked?.text);assertEquals(-1,blocked?.code)
         val failed=CortexNativeAgentEngine.parse("hermes","""{"type":"tool_result","name":"terminal","output":"{\"exit_code\":1}"}""")
         assertEquals("Error",failed?.text);assertEquals(1,failed?.code)
         val success=CortexNativeAgentEngine.parse("hermes","""{"type":"tool_result","name":"terminal","output":"{\"exit_code\":0}"}""")
@@ -57,6 +57,10 @@ class CortexNativeAgentEngineTest {
         assertTrue(CortexTaskEvidence.expected("Audit environment Ubuntu. Semak FFmpeg dan Python.").isEmpty())
         assertEquals("GOOGLE_API_KEY",CortexAgentProviders.variable(CortexSlot.HERMES,"gemini"))
         assertNull(CortexAgentProviders.variable(CortexSlot.OPENCODE,"gemini"))
+        assertEquals("openrouter/free",CortexAgentProviders.defaultModel(CortexSlot.HERMES,"openrouter"))
+        assertEquals(28,CortexAgentProviders.ids(CortexSlot.HERMES).size)
+        assertTrue(CortexAgentProviders.ids(CortexSlot.HERMES).all{CortexAgentProviders.defaultModel(CortexSlot.HERMES,it).isNotBlank()})
+        assertEquals("DEEPSEEK_API_KEY",CortexAgentProviders.variable(CortexSlot.HERMES,"deepseek"))
     }
     @Test fun invalidModelAndSessionAreRejected() {
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}
