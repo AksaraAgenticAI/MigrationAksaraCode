@@ -144,6 +144,16 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun confirm(slot:CortexSlot,finished:()->Unit) {
         val old=state(slot);val req=old.pending?:return
         if(isBusy(slot))return
+        // Serialize writes to one shared workspace; distinct workspaces can execute concurrently.
+        val other=activeSlots().filter{it!=slot}
+        if(req.operation=="run"&&other.any{state(it).operation=="run"&&state(it).workspace==old.workspace}){
+            update(slot){it.copy(diagnostic="Workspace sedang digunakan agent lain. Tunggu ia selesai atau pilih workspace lain.")}
+            return
+        }
+        if(other.isNotEmpty()&&my.aksara.nativeapp.feature.chat.NativeResourceGovernor.parallelism(app)<2){
+            update(slot){it.copy(diagnostic="Resource pressure: satu agent sedang berjalan. Confirm semula apabila ia selesai.")}
+            return
+        }
         val warning=resourceWarning()
         val started=android.os.SystemClock.elapsedRealtime()
         update(slot){it.copy(startedElapsedMs=started,durationMs=null,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
