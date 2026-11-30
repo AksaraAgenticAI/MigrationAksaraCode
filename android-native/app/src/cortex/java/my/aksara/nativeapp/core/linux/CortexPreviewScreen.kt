@@ -537,10 +537,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Text(if(vm.status=="Ready") "Online" else vm.status,color=stateColor,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
                     Text("${vm.activeCount}/3 Active",color=muted,fontSize=9.sp,maxLines=1)
-                    Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Box {
+                        Canvas(Modifier.matchParentSize()) {
+                            drawLine(gold.copy(alpha=.30f),Offset(8.dp.toPx(),size.height/2f),Offset(size.width-8.dp.toPx(),size.height/2f),1.dp.toPx(),StrokeCap.Round)
+                        }
+                        Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                         CortexSlot.entries.forEach { slot ->
                             val health=vm.slotStatus(slot)
-                            CortexTriCoreIcon(slot,health,dialog.isEmpty() && browserRequest==null)
+                            CortexTriNode(slot,health,dialog.isEmpty() && browserRequest==null)
+                        }
                         }
                     }
                 }
@@ -939,7 +944,7 @@ private fun CortexRepoBranch(modifier:Modifier,color:Color) {
 }
 
 @Composable
-private fun CortexTriCoreIcon(slot:CortexSlot,health:String,animate:Boolean) {
+private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
     val color=when(health) {
         "Active" -> green
         "Installing","Checking","Setup" -> Color(0xFFE7B84D)
@@ -965,7 +970,11 @@ private fun CortexTriCoreIcon(slot:CortexSlot,health:String,animate:Boolean) {
             val intensity=.12f+.16f*(.5f+.5f*sin(phase.floatValue))
             drawCircle(color.copy(alpha=intensity),radius=size.minDimension*.5f)
         }
-        AksaraIcon(slot.icon,Modifier.size(13.dp),color)
+        Canvas(Modifier.size(13.dp)) {
+            drawCircle(color.copy(alpha=.16f),radius=size.minDimension*.45f)
+            drawCircle(color,radius=size.minDimension*.42f,style=Stroke(1.dp.toPx()))
+            drawCircle(color,radius=size.minDimension*.18f)
+        }
     }
 }
 
