@@ -706,17 +706,15 @@ private fun CortexStorageBrowser(
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
                         val active = selected?.relative == entry.relative
-                        Row(Modifier.fillMaxWidth().clip(shape)
-                            .background(if(active) Color(0x345E4240) else Color(0x22101014))
-                            .border(1.dp,if(active) gold else glassEdge.copy(alpha=.55f),shape)
-                            .clickable { if(entry.directory) onFolder(entry.relative) else selected=entry }
-                            .padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { if(entry.directory) onFolder(entry.relative) else selected=entry },radius=13.dp,role=LiquidGlassRole.Row,border=if(active)gold else Color.Transparent) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(entry.name,color=pale,fontSize=13.sp,maxLines=2)
                                 Text(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),color=gold,fontSize=11.sp)
                                 if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=muted,fontSize=10.sp)
                             }
                             if(!entry.directory) Text(if(active) "✓" else "·",color=gold)
+                        }
                         }
                     }
                 }
