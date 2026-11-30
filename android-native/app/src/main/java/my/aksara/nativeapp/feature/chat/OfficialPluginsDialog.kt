@@ -30,7 +30,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
     AksaraGlassModal(onClose=onClose,preferredHeight=520.dp) {
         Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(org!=null) AksaraButton("‹",{org=null;query=""},Modifier.width(36.dp),size=20f,height=36.dp)
+                if(org!=null) AksaraButton("Back",{org=null;query=""},Modifier.width(62.dp),size=11f,height=36.dp)
                 AksaraText(org?:"Plugins",Modifier.weight(1f),size=16f,weight=650)
                 AksaraButton("×",onClose,Modifier.width(36.dp),size=20f,height=36.dp)
             }
@@ -48,8 +48,8 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
                     items(OfficialSkillLibrary.organizations){ name ->
                         Row(Modifier.fillMaxWidth().height(40.dp).aksaraBouncyClick{org=name;query=""}.padding(horizontal=6.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            // No fabricated trademark: verified logo assets are a release acceptance item.
-                            AksaraText(name,size=13f,weight=500)
+                            OfficialOrganizationMark(name,Modifier.size(23.dp))
+                            AksaraText(name,size=13f,weight=500,color=AksaraUnifiedGlass.primary)
                         }
                     }
                 }
@@ -59,8 +59,8 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
                     items(matches,key={it.id}){skill->
                         Row(Modifier.fillMaxWidth().heightIn(min=40.dp).aksaraBouncyClick{onSelect(skill)}.padding(horizontal=6.dp,vertical=7.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            AksaraIcon("plugin",Modifier.size(19.dp),if(skill.id in selected)AksaraUnifiedGlass.accent else AksaraUnifiedGlass.primary)
-                            AksaraText(skill.name,size=13f,weight=500,color=AksaraUnifiedGlass.primary)
+                            OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))
+                            AksaraText(skill.name,size=13f,weight=500,color=if(skill.id in selected)AksaraUnifiedGlass.accent else AksaraUnifiedGlass.primary)
                         }
                     }
                 }
