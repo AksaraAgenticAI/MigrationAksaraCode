@@ -141,11 +141,14 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     if(approval.description.isNotBlank())Text(approval.description,color=agentText,fontSize=12.sp)
                     SelectionContainer{Text(approval.command,color=agentGold,fontSize=12.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
-                    Text(if(s.approvalSending)"Menunggu pengesahan Hermes…" else "Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan.",color=agentMuted,fontSize=11.sp)
+                    Text(if(s.approvalSending)"Menunggu pengesahan Hermes…" else if(approval.alwaysAllowed) "Always Allow mengingati peraturan yang Hermes tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu." else "Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan.",color=agentMuted,fontSize=11.sp)
                     if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
                 }
             },
-            confirmButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")}){Text("Allow Once",color=agentGold)}},
+            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")}){Text("Allow Once",color=agentGold)}
+                Button(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,if(approval.alwaysAllowed)"always" else "once")},colors=ButtonDefaults.buttonColors(containerColor=agentGold,contentColor=Color(0xFF171C23))){Text(if(approval.alwaysAllowed)"Always Allow" else "Allow Once")}
+            }},
             dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")}){Text("Deny",color=agentRed)}})
     }
     if(s.artifactNotice&&!busy){
