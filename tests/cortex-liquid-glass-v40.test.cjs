@@ -31,7 +31,11 @@ test('storage filtering and panel probes do not expose credentials',()=>{
 });
 test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/CortexPanelProbe.doctor\(context,network\)/);
- assert.match(s,/Device Test Required/);
+ assert.doesNotMatch(s,/Device Test Required/);
+ assert.match(s,/val grouped=checks.groupBy/);
+ assert.match(s,/not execution tested/);
+ assert.match(s,/Limited \/ observed/);
+ assert.match(s,/CortexPanelProbe.quickDoctor\(context\)/);
  assert.match(s,/Linux Child CPU","Not Sampled"/);
  assert.match(s,/NativeResourceGovernor.allowExtraWork\(context\)/);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);

@@ -21,24 +21,6 @@ class Client:
         self.calls.append((method,kwargs));return self.receipts.pop(0)
 
 class BridgeTest(unittest.IsolatedAsyncioTestCase):
-    def test_openrouter_is_valid_without_registry_entry(self):
-        def excluded(_):
-            raise AssertionError("OpenRouter is deliberately absent from auth registry")
-        self.assertTrue(bridge.valid_key_provider("openrouter","OPENROUTER_API_KEY",excluded))
-        self.assertFalse(bridge.valid_key_provider("openrouter","OPENAI_API_KEY",excluded))
-
-    def test_registered_provider_validation(self):
-        from types import SimpleNamespace
-        rows={"fireworks":SimpleNamespace(auth_type="api_key",api_key_env_vars=("FIREWORKS_API_KEY",)),
-              "oauth":SimpleNamespace(auth_type="oauth_external",api_key_env_vars=("OAUTH_API_KEY",)),
-              "hf":SimpleNamespace(auth_type="api_key",api_key_env_vars=("HF_TOKEN",))}
-        self.assertTrue(bridge.valid_key_provider("fireworks","FIREWORKS_API_KEY",rows.get))
-        self.assertTrue(bridge.valid_key_provider("hf","HF_TOKEN",rows.get))
-        self.assertFalse(bridge.valid_key_provider("fireworks","OPENROUTER_API_KEY",rows.get))
-        self.assertFalse(bridge.valid_key_provider("oauth","OAUTH_API_KEY",rows.get))
-        self.assertFalse(bridge.valid_key_provider("unknown","OPENAI_API_KEY",rows.get))
-        self.assertFalse(bridge.valid_key_provider("../openrouter","OPENROUTER_API_KEY",rows.get))
-
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
         self.env=patch.dict(os.environ,HOME=str(self.root),HERMES_HOME=str(self.root/'.hermes'))

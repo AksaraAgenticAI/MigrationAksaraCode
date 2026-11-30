@@ -195,7 +195,6 @@ internal object TutorialAvailability {
                 AksaraText(title,size=13f,line=17f,weight=650)
                 AksaraText(subtitle,size=10f,line=14f,color=AksaraColors.muted)
             }
-            AksaraText("›",size=20f,color=AksaraColors.gold)
         }
     }
 }

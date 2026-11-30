@@ -140,8 +140,7 @@ internal object CortexNativeAgentEngine {
         } else {
             if(workspacePath.isNotEmpty())args+=listOf("--in",workspacePath)
             args+=listOf("chat","--oneshot","--format","stream-json","--query-file","-")
-            if(model.isNotEmpty())args+=listOf("--model",model)
-            if(provider.isNotEmpty())args+=listOf("--provider",provider)
+            // Hermes model and provider are fixed by its managed Auto Free bridge.
             if(session.isNotEmpty())args+=listOf("--resume",session)
         }
         return args
@@ -214,7 +213,7 @@ internal object CortexNativeAgentEngine {
         }
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
-            if(!install)credential?.applyTo(builder.environment())
+            if(!install&&id=="opencode")credential?.applyTo(builder.environment())
             if(!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
             if(operation=="run"||id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
             if(id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_TEST"]="1"
@@ -225,7 +224,7 @@ internal object CortexNativeAgentEngine {
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
             var lastResourceCheck=start
-            val deadline=if(install) 3L*60*60*1000 else if(test) (if(provider=="antigravity-oauth") 360000L else 180000L) else Long.MAX_VALUE
+            val deadline=if(install) 3L*60*60*1000 else if(test) (if(id=="hermes") 300000L else 180000L) else Long.MAX_VALUE
             var reportedWait=false
             var resourcePressure=false
             while(running.isAlive) {
@@ -316,28 +315,6 @@ internal object CortexNativeAgentEngine {
             Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)
             true
         }finally{temp.delete()}
-    }
-
-    // Return only allowlisted stage names; never surface provider stderr or credentials.
-    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential,provider:String,model:String):String?=withContext(Dispatchers.IO){
-        val log=File.createTempFile("cortex-native-config-",".txt",context.cacheDir)
-        var p:Process?=null
-        try{
-            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(log).start()
-            p=running
-            running.outputStream.use{credential.writeHermesPayload(it,provider,model)}
-            val started=SystemClock.elapsedRealtime()
-            while(running.isAlive){
-                ensureActive()
-                if(SystemClock.elapsedRealtime()-started>90000||log.length()>65536L)return@withContext "Configuration timeout or output limit"
-                delay(150)
-            }
-            if(running.exitValue()==0)return@withContext null
-            val stages=mapOf("provider_registry" to "Provider unavailable in pinned Hermes registry","custom_route_conflict" to "Custom route conflicts with official provider; use official wizard","payload" to "Invalid provider payload","official_writer" to "Official writer unavailable","read_profile" to "Profile read failed","clear_stale_route" to "Stale route cleanup failed","save_credential" to "Credential save failed","save_route" to "Route save failed","verify_route" to "Route verification failed")
-            val stage=log.inputStream().use{String(it.readNBytes(65536),Charsets.UTF_8)}.lineSequence()
-                .mapNotNull{line->if(line.startsWith("CORTEX_CONFIG_STAGE="))stages[line.substringAfter('=')] else null}.lastOrNull()
-            stage ?: "Configuration exit "+running.exitValue()
-        }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroyForcibly();log.delete()}}
     }
 
     suspend fun inspect(context:Context,id:String,folder:File,kind:String):List<String> = withContext(Dispatchers.IO) {

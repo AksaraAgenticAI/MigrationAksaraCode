@@ -18,32 +18,25 @@ class P3P4SettingsUiTest {
         compose.onNodeWithText("Game").performClick()
         compose.onNodeWithText("Game • Chess").assertExists()
     }
-    @Test fun modelControlsLiveInAdvancedArchitecture(){
+    @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
         compose.onNodeWithText("Advanced Settings").performClick()
-        compose.onNodeWithText("System Architecture").performClick()
-        compose.onNodeWithText("Multi-AI & Provider Health").performClick()
-        compose.onNodeWithText("Model respons terakhir").assertExists()
-        compose.onNodeWithText("Provider terakhir").assertExists()
-        compose.onNodeWithText("‹ Kembali").performClick()
-        compose.onNodeWithText("Thinking & Verification").performClick()
-        compose.onNodeWithText("Thinking & Verification").assertExists()
+        compose.onNodeWithText("NETLIFY · ENVIRONMENT").assertExists()
+        listOf("System Architecture","Capabilities & Integrations","Diagnostics & Runtime","Refresh").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
     }
     @Test fun compactDirectoryAndProgressiveDetails(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
-        val groups=listOf("Chat & Lampiran","Voice & Audio","Memori & Privasi","Tentang Aksara","Advanced Settings")
+        val groups=listOf("Chat & Attachments","Voice & Audio","Memory & Privacy","Aksara Skill","Aksara Memory","About Aksara","Advanced Settings")
         groups.forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Kecerdasan & Model").assertDoesNotExist()
-        val intelligence=compose.onNodeWithText("Aksara Intelligence").fetchSemanticsNode().boundsInRoot.top
-        val about=compose.onNodeWithText("Tentang Aksara").fetchSemanticsNode().boundsInRoot.top
-        val advanced=compose.onNodeWithText("Advanced Settings").fetchSemanticsNode().boundsInRoot.top
-        org.junit.Assert.assertTrue(intelligence<about&&about<advanced)
+        compose.onNodeWithText("Aksara Intelligence").assertDoesNotExist()
         compose.onNodeWithText("Model Capability Registry").assertDoesNotExist()
         compose.onNodeWithText("Voice & Audio").performClick()
         compose.onNodeWithText("Buka Voice & pilih peranti").assertExists()
         compose.onNodeWithText("‹").performClick()
-        compose.onNodeWithText("Aksara Intelligence").performClick()
-        compose.onNodeWithText("Continuous Learning").performClick()
+        compose.onNodeWithText("Aksara Skill").performClick()
         compose.onNodeWithText("Learning activity").assertExists()
         compose.onNodeWithText("Learning audit · 8 peristiwa terakhir").assertExists()
     }

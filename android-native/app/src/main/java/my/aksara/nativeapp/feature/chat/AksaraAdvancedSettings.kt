@@ -254,10 +254,7 @@ internal object AksaraTechRegistry {
             }
             else -> {
                 AksaraNetlifyEnvironment(state,onRefresh)
-                Spacer(Modifier.height(4.dp))
-                AksaraTechRegistry.groups.forEach { (name,icon,description) ->
-                    AdvancedCard(icon,name,description){group=name}
-                }
+
             }
         }
     }

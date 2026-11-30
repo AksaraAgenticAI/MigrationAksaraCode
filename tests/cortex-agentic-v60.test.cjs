@@ -49,7 +49,8 @@ test('execution requires confirmation; native credentials are not regular model 
 test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(engine,/dir.canonicalFile.parentFile==base/);
  assert.match(engine,/Files.isSymbolicLink/);
- assert.match(panel,/Stage count, bukan peratus download/);
+ assert.match(panel,/Text\("\$completed \/ \$\{stages\.size\} stages"/);
+ assert.match(panel,/LinearProgressIndicator\(progress=\{completed\.toFloat\(\)\/stages\.size\}/);
  assert.match(panel,/completed=stages.count\{s.stages\[it.first\]=="completed"\}/);
  assert.match(controller,/event.type=="stage"\)s.stages\+\(event.label to event.text\)/);
 });
@@ -103,17 +104,17 @@ test('session provider configuration does not place keys in prompts, argv or che
 });
 
 
-test('Hermes provider uses pinned official profile writer and stdin instead of transient gateway environment',()=>{
+test('Hermes uses managed free-only profile and rejects legacy overrides',()=>{
  const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
- assert.match(bridge,/from hermes_cli.credential_lifecycle import save_provider_env_credential/);
- assert.match(bridge,/save_provider_env_credential\(variable,key\)/);
- assert.match(bridge,/set_config_value\("model.provider",provider\)/);
- assert.match(bridge,/set_config_value\("model.default",model\)/);
- assert.match(engine,/credential.writeHermesPayload\(it,provider,model\)/);
- assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
- assert.match(shell,/configure-provider/);
+ const router=fs.readFileSync(assets+'aksara_hermes_auto_free.py','utf8');
+ assert.match(bridge,/from aksara_hermes_auto_free import BASE, MODEL, prepare, serve/);
+ assert.match(bridge,/router\.last is None or router\.incomplete/);
+ assert.match(router,/ROUTES = \("Kilo", "OVHcloud", "AI Horde"\)/);
+ assert.match(router,/kilo-auto\/free/);
+ assert.doesNotMatch(engine,/fun configureHermes/);
+ assert.doesNotMatch(controller,/CortexNativeAgentEngine\.configureHermes/);
+ assert.match(shell,/manual provider setup is retired/);
 });
-
 
 test('ecosystem live status and artifact discovery use actual runtime events and filesystem observations',()=>{
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
@@ -168,13 +169,13 @@ test('project Python uses isolated workspace environment and gateway recovery is
 });
 
 
-test('integrated install and OAuth use explicit owner actions and preserve runtime policy',()=>{
+test('integrated install uses explicit owner actions; obsolete OAuth route is retired',()=>{
  assert.match(screen,/fun installNative\(slot:CortexSlot\)/);
  assert.match(panel,/Install & Verify Agent/);
  assert.match(shell,/ffprobe:ffmpeg sqlite3:sqlite3/);
- assert.match(shell,/setup_antigravity\(\)/);
- assert.match(panel,/Setup Antigravity OAuth/);
- assert.match(screen,/previous\.workspace,previous\.mode,model,"antigravity-oauth",""/);
+ assert.doesNotMatch(shell,/setup_antigravity\(\)/);
+ assert.doesNotMatch(panel,/Setup Antigravity OAuth/);
+ assert.match(shell,/Hermes Auto Free replaced manual OAuth setup/);
  assert.match(shell,/execution-policy-locked/);
 });
 

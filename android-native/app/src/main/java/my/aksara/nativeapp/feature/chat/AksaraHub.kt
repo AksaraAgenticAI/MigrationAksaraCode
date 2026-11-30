@@ -32,19 +32,18 @@ internal val AksaraHubDestinations=listOf(
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
 @Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
-    AksaraGlassModal(onClose=onClose,preferredHeight=370.dp){
+    AksaraGlassModal(onClose=onClose,preferredHeight=315.dp){
         BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)){
             AksaraModalPages(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){
                         AksaraText("AKSARA HUB",size=16f,weight=700,family=AksaraTypography.heading)
-                        AksaraText("Aplikasi & kreativiti",size=10f,color=AksaraColors.muted)
                     }
                     AksaraButton("×",onClose,Modifier.width(44.dp),height=44.dp,size=20f,radius=13.dp)
                 }
                 Spacer(Modifier.height(10.dp))
                 AksaraHubDestinations.forEach{destination->
-                        SettingsGroup(destination.title,destination.description,destination.icon,false,{onNavigate(destination.route)}){}
+                        SettingsGroup(destination.title,"",destination.icon,false,{onNavigate(destination.route)}){}
                     }
             }
         }

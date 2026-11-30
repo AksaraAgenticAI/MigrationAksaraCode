@@ -352,7 +352,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=700,color=todayGold)
                             AksaraText(TutorialRegistry.SUBTITLE,size=if(compact)9f else 11f,line=if(compact)12f else 15f,color=todayMuted)
                         }
-                        AksaraText("›",size=21f,line=24f,color=todayGold)
                     }
                 }
                 Row(Modifier.fillMaxWidth().weight(if(compact).26f else .23f),

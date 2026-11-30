@@ -75,12 +75,15 @@ if '--complete-native' in sys.argv:
     launcher.chmod(0o755)
 print("fixture runtime verification")
 ''')
+    bridge = tmp / 'managed-prepare.py'
+    bridge.write_text("import sys,pathlib,os\nassert sys.argv[1:] == ['prepare']\np=pathlib.Path(os.environ['HERMES_HOME'])\n(p/'.aksara-auto-free-token').write_text('a'*64+'\\n')\n(p/'config.yaml').write_text('model: aksara-auto-free\\n')\n")
     script = tmp / 'aksara-agents'
     source = (ASSETS / 'aksara-agents').read_text()
     source = source.replace('8fc0374447313e276f6b9a2764bfc750190c966a', pin)
     source = source.replace('/usr/local/bin/aksara-resilience', str(ASSETS / 'aksara-resilience'))
     source = source.replace('/usr/local/bin/aksara-agents', str(script))
     source = source.replace('/usr/local/bin/aksara-hermes-diagnose.py', str(diagnostic))
+    source = source.replace('/usr/local/bin/aksara_hermes_bridge.py', str(bridge))
     source = source.replace('https://github.com/NousResearch/hermes-agent.git', repo.as_uri())
     # Only the downloaded executable bootstrap is a fixture; production staging/locks/PIPESTATUS run intact.
     a = source.index('prepare_pinned_uv() (')
@@ -113,6 +116,7 @@ print("fixture runtime verification")
     r = install()
     assert r.returncode == 0, r.stdout + r.stderr
     assert (state / 'installed-hermes').read_text().strip() == 'verified'
+    assert (home / '.hermes/.aksara-auto-free-token').is_file()
     assert (checkpoints / 'products.ok').read_text().strip() == pin + ':native-core-v3'
     assert not (state / 'install-pending-hermes').exists()
     assert (checkpoints / 'python-deps.ok').stat().st_mtime_ns == deps_time

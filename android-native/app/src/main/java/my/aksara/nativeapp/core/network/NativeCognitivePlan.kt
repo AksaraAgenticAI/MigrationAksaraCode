@@ -28,6 +28,14 @@ internal object NativeCognitivePlan {
         return Strategy(continuity,correcting,budget,publicQuery,reasoning)
     }
     /** Adaptive local intent estimate; gateway independently validates the reasoning budget. */
+    fun resolveMode(mode:String,question:String,history:JSONArray?):String {
+        if(mode!="adaptive")return if(mode=="gelap")"gelap" else "cahaya"
+        val q=normalizeIntent(question)
+        val domain=domain(q)
+        val task=when{deep.containsMatchIn(q)->"critical";domain in setOf("coding","math","science","philosophy")->"technical";else->"general"}
+        val effort=adaptiveEffort(q,task,depth(q,history),format(q),mode)
+        return if(effort=="high" || (effort=="medium" && format(q)=="default" && (task!="general" || deep.containsMatchIn(q) || depth(q,history)=="deep"))) "gelap" else "cahaya"
+    }
     fun adaptiveEffort(question:String,task:String,depth:String,format:String,mode:String):String {
         val q=normalizeIntent(question)
         if(Regex("""^/agent\b|\b(audit|debug|root cause|analisis mendalam|deep research|prove|buktikan|hipotesis|trade.?off)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)||task in setOf("critical","research")&&depth=="deep")return "high"

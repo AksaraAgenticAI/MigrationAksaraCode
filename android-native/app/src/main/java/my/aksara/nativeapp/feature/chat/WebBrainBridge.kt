@@ -44,7 +44,7 @@ internal object WebBrainBridge {
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))
             .put("history", safeHistory(recent))
-            .put("thoughtMode", if (thoughtMode == "gelap") "gelap" else "cahaya")
+            .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,safeHistory(recent)))
             .put("contextFallback", false)
             .put("mediaFallback", false)
             .put("summary", summary.take(4000))

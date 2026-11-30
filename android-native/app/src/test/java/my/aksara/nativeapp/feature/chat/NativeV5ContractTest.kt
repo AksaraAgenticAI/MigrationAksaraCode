@@ -23,6 +23,14 @@ class NativeV5ContractTest{
   assertEquals("coding",NativeCognitivePlan.domain("Kotlin coroutines"))
   assertEquals("three_sentences",NativeCognitivePlan.format("Jawab 3 ayat"))
  }
+ @Test fun adaptiveModeSelectsExistingStrategyWithoutChangingExplicitModes(){
+  assertEquals("adaptive",ChatState().mode)
+  assertEquals("cahaya",NativeCognitivePlan.resolveMode("adaptive","hai",null))
+  assertEquals("gelap",NativeCognitivePlan.resolveMode("adaptive","audit Kotlin dan debug build",null))
+  assertEquals("cahaya",NativeCognitivePlan.resolveMode("cahaya","audit Kotlin",null))
+  assertEquals("gelap",NativeCognitivePlan.resolveMode("gelap","hai",null))
+  assertTrue(my.aksara.nativeapp.core.design.isKnownAksaraIcon("person-outline"))
+ }
  @Test fun latestMemoryWins(){
   val n="[Pengetahuan pengguna] projek => lama\n[Pengetahuan pengguna] projek => baharu"
   assertFalse(NativeMemoryIntegrity.consolidate(n).contains("lama"))

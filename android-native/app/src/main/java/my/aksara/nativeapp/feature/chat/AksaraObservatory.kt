@@ -132,7 +132,7 @@ internal object ObservatoryPolicy {
                 AksaraText("AKTIVITI TERKINI",size=10f,weight=650,color=AksaraColors.gold)
                 events.forEach{event->ObservationFact(event.module,ObservatoryPolicy.label(event.status)+" · "+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(event.at)))}
             }
-            AksaraText("Metrik proses setempat · bar menunjukkan nisbah hasil OK, bukan peratus kemajuan atau uptime. Tiada probe berbayar dijalankan oleh paparan.",size=9.5f,line=14f,color=AksaraColors.muted)
+            if(route!="chat") AksaraText("Metrik proses setempat · bar menunjukkan nisbah hasil OK, bukan peratus kemajuan atau uptime. Tiada probe berbayar dijalankan oleh paparan.",size=9.5f,line=14f,color=AksaraColors.muted)
         }
     }
 }

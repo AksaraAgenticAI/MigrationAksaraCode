@@ -134,6 +134,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
         if(nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot))return
+        if(slot==CortexSlot.HERMES&&operation in setOf("provider","antigravity"))return
         if(operation in setOf("provider","setup","update","repair","install","execution-policy","antigravity"))nativeAgents.invalidateVerification(slot)
         rawSlots[slot]=true
         if(!rawActive(slot)) launchAgent(slot,operation)
@@ -256,7 +257,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         launchAgent(slot,"resume-approval",session)
     }
     internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="") {
-        if(operation !in setOf("run","provider","execution-policy","antigravity","resume-approval") || (operation in setOf("execution-policy","antigravity","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        if(operation !in setOf("run","provider","execution-policy","resume-approval") || (operation in setOf("execution-policy","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -269,10 +270,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 val prepared=withContext(Dispatchers.IO) {
                     check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
-                    if(operation=="antigravity"){
-                        val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
-                        java.nio.file.Files.deleteIfExists(receipt.toPath())
-                    }
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
                         CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
                 }
@@ -413,20 +410,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             agentExit[entry.key]=code
             val finishedOperation=rawOperations.remove(entry.key)
             if(finishedOperation=="provider"&&code==0)rawSlots[entry.key]=false
-            if(finishedOperation=="antigravity"&&entry.key==CortexSlot.HERMES&&code==0){
-                val app=getApplication<Application>()
-                val receipt=File(CortexPreviewRuntime.home(app),".local/state/aksara-agents/antigravity-model")
-                val model=runCatching{
-                    require(!java.nio.file.Files.isSymbolicLink(receipt.toPath())&&receipt.isFile&&receipt.length() in 1L..200L)
-                    receipt.readText().trim().also{require(Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(it))}
-                }.getOrNull()
-                runCatching{java.nio.file.Files.deleteIfExists(receipt.toPath())}
-                val previous=nativeAgents.state(entry.key)
-                if(model!=null&&nativeAgents.settings(entry.key,previous.workspace,previous.mode,model,"antigravity-oauth","")){
-                    rawSlots[entry.key]=false
-                    agentErrors.remove(entry.key)
-                }else agentErrors[entry.key]="Antigravity setup completed, but model selection could not be applied. Use Workspace, Model & Session."
-            }
             if(session===finishedSession) terminal?.onScreenUpdated()
             refreshAgents()
         }
@@ -538,21 +521,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text("Cortex Engine · Shaiful Ridhwan",color=gold,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text("Ubuntu 26.04 · ARM64 · Native ELF Loader",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text(if(vm.status=="Ready") "Online" else vm.status,color=stateColor,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
-                    Text("${vm.activeCount}/3 Active",color=muted,fontSize=9.sp,maxLines=1)
-                    Box {
-                        Canvas(Modifier.matchParentSize()) {
-                            drawLine(gold.copy(alpha=.30f),Offset(8.dp.toPx(),size.height/2f),Offset(size.width-8.dp.toPx(),size.height/2f),1.dp.toPx(),StrokeCap.Round)
-                        }
-                        Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                        CortexSlot.entries.forEach { slot ->
-                            val health=vm.slotStatus(slot)
-                            CortexTriNode(slot,health,dialog.isEmpty() && browserRequest==null)
-                        }
-                        }
-                    }
-                }
             }
         }
         Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -567,12 +535,18 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=20.dp,blur=28.dp,brush=terminalTint,border=glassEdge) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
+                if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
                 Text(selectedSlot.label,color=gold,fontSize=12.sp,fontFamily=AksaraTypography.heading,modifier=Modifier.weight(1f))
                 if(!mainSelected && vm.raw(selectedSlot)) {
                     Text("Native UI",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
                     if(vm.rawActive(selectedSlot)) Text("Stop",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
                     else Text("Relaunch",color=gold,fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    CortexSlot.entries.forEach { slot ->
+                        val health=vm.slotStatus(slot)
+                        CortexTriNode(slot,health,dialog.isEmpty() && browserRequest==null)
+                    }
                 }
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
@@ -728,7 +702,7 @@ private fun CortexStorageBrowser(
                                 Text(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),color=gold,fontSize=11.sp)
                                 if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=muted,fontSize=10.sp)
                             }
-                            Text(if(entry.directory) "›" else if(active) "✓" else "·",color=gold)
+                            if(!entry.directory) Text(if(active) "✓" else "·",color=gold)
                         }
                     }
                 }
@@ -748,19 +722,14 @@ private fun CortexStorageBrowser(
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=if(selected) pale else muted
-    val statusColor=when(status) { "Active","Online","Verified" -> green; "Error","Degraded","Interrupted" -> Color(0xFFE07A88); "Checking","Installing","Setup","Setup Required","Installed" -> gold; else -> muted }
-    AksaraGlassSurface(modifier.height(65.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
-        radius=16.dp,blur=8.dp,brush=if(selected) selectedTabTint else inactiveTabTint,border=outline) {
+    AksaraGlassSurface(modifier.height(51.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
+        radius=14.dp,blur=9.dp,brush=if(selected) selectedTabTint else glassTint,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraIcon(slot.icon,Modifier.size(18.dp),if(selected) gold else muted)
+            AksaraIcon(slot.icon,Modifier.size(16.dp),if(selected) gold else muted)
             Text(slot.label,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(5.dp).background(statusColor,RoundedCornerShape(50)))
-                Text(status,color=statusColor,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }
         }
         if(selected) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.60f).height(2.dp)) {
             drawLine(Brush.horizontalGradient(listOf(Color.Transparent,gold,Color.Transparent)),
@@ -862,7 +831,6 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
                 Text("RAM "+freeRam,color=muted,fontSize=9.sp,maxLines=1)
                 Text("Disk "+freeDisk,color=muted,fontSize=9.sp,maxLines=1)
             }
-            Text("›",color=gold,fontSize=12.sp)
 
         }
     }
@@ -1073,7 +1041,6 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
         }
     }
     Text("Runtime Telemetry · Live",color=gold,fontSize=13.sp)
-    Text("CPU aplikasi Aksara sahaja; proses Linux anak tidak termasuk.",color=muted,fontSize=11.sp)
     val m=metrics
     if(m==null) Text("Menunggu bacaan runtime…",color=muted,fontSize=12.sp)
     else {
@@ -1247,7 +1214,6 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
                         Text(group.packages.joinToString(" · "),color=muted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     Text(if(count==null) "Checking" else "$count/${group.packages.size}",color=if(count==group.packages.size) green else gold,fontSize=11.sp)
-                    Text("›",color=gold)
                 }
             }
         }
@@ -1327,16 +1293,39 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=gold)
     if(checks.isEmpty()) {
-        for(label in listOf("RootFS & Native ELF","APT & Developer Toolchain","Agent Runtime","Storage & Lifecycle")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
+        for(label in listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
     } else {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=220.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            items(checks){line->
-                Text(line,color=when{line.startsWith("[PASS]")->green;line.startsWith("[FAIL")->Color(0xFFE07A88);else->pale},fontSize=11.sp)
+            val grouped=checks.groupBy { line ->
+                val label=line.substringAfter("]","").trim().lowercase()
+                when {
+                    line.startsWith("HTTP ") || label.contains("dns") || label.contains("https") -> "Network"
+                    label.contains("hermes") || label.contains("opencode") || line.startsWith("[AGENT]") -> "Agent Dependencies"
+                    label.contains("python") -> "Python Environment"
+                    label.contains("node") || label.contains("npm") || label.contains("pnpm") -> "Node Environment"
+                    label.contains("rootfs") || label.contains("arm64") || label.contains("storage") || label.contains("glibc") || label.contains("loader") -> "Runtime"
+                    else -> "Developer Tools"
+                }
+            }
+            val order=listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies","Network")
+            items(grouped.entries.sortedBy{order.indexOf(it.key).let{index->if(index<0)Int.MAX_VALUE else index}},key={it.key}){(label,entries)->
+                var expanded by remember(label){mutableStateOf(false)}
+                val failed=entries.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")}
+                val limited=entries.any{it.startsWith("[LIMITED]")||it.startsWith("[AGENT]")||it.contains("not execution tested",true)||it.startsWith("HTTP ")}
+                val allPassed=entries.all{it.startsWith("[PASS]")} && !limited
+                val presenceOnly=entries.all{it.startsWith("[PASS]")&&it.contains("not execution tested",true)}
+                val summary=when{failed->"Failed";running->"Running";presenceOnly->"Present";allPassed->"Passed";else->"Limited / observed"}
+                Column {
+                    Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(label,color=pale,fontSize=11.sp,modifier=Modifier.weight(1f))
+                        Text(summary,color=if(failed)Color(0xFFE07A88) else if(allPassed&&!running)green else gold,fontSize=10.sp)
+                    }
+                    if(expanded) entries.forEach{line->Text(line,color=when{line.startsWith("[FAIL")||line.startsWith("[MISSING]")->Color(0xFFE07A88);else->pale},fontSize=10.sp)}
+                }
             }
         }
     }
     if(exit!=null) CortexStatusLine("Diagnostic Result",if(exit==0) "Completed" else "Exit $exit",if(exit==0)green else gold)
-    CortexStatusLine("Interactive PTY / IME","Device Test Required")
     if(running) TextButton(onClick={request=0;running=false;exit=null}){Text("Cancel Diagnostics",color=gold)}
     else {
         CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}

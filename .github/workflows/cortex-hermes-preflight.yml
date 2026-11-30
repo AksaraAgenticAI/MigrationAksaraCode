@@ -29,6 +29,8 @@ jobs:
           python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-diagnose.py android-native/app/src/cortex/assets/cortex-foundation/aksara_hermes_bridge.py android-native/app/src/cortex/assets/cortex-foundation/aksara-hermes-acceptance.py
           python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara_opencode_bridge.py
           python3 android-native/ci/test-cortex-opencode-bridge.py
+          python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara_hermes_auto_free.py
+          python3 android-native/ci/test-cortex-hermes-auto-free.py
           python3 android-native/ci/test-cortex-hermes-bridge.py
           python3 android-native/ci/test-cortex-hermes-acceptance.py
       - name: Run native agent source and host orchestration regressions (no APK)
