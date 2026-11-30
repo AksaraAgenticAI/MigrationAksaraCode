@@ -52,7 +52,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: Verify Android source contracts
-        run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs android-native/game-tests/*.test.cjs
+        run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs android-native/game-tests/*.test.cjs
       - name: Check deployed Native V6 readiness
         if: github.ref_name != 'fix/main-chat-intelligence-checkpoint' && github.ref_name != 'fix/aksara-ecosystem-v31-v70'
         id: gateway
@@ -187,6 +187,10 @@ jobs:
           wheel='python_pptx-1.0.2-py3-none-any.whl'
           assert hashlib.sha256((src/wheel).read_bytes()).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
           shutil.copyfile(src/wheel,out/wheel)
+          pnpm='pnpm-10.34.7.tgz'
+          assert manifest['pnpmVersion']=='10.34.7'
+          assert hashlib.sha256((src/pnpm).read_bytes()).hexdigest()==manifest['pnpmSha256']
+          shutil.copyfile(src/pnpm,out/pnpm)
           PY
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
@@ -250,6 +254,7 @@ jobs:
               with z.open('assets/bootstrap-arm64.tar.zst') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
               assert digest==m['payloadSha256']
               assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
+              assert m['pnpmVersion']=='10.34.7' and hashlib.sha256(z.read('assets/pnpm-10.34.7.tgz')).hexdigest()==m['pnpmSha256']
               assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
           assert __import__('os').path.getsize(sys.argv[1]) < 2000000000, 'APK exceeds single-file delivery budget'
           PY
