@@ -269,16 +269,26 @@ internal object CortexNativeAgentEngine {
         }
     }
 
-    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential,provider:String,model:String):Boolean=withContext(Dispatchers.IO){
+    // Return only allowlisted stage names; never surface provider stderr or credentials.
+    suspend fun configureHermes(context:Context,folder:File,credential:CortexAgentCredential,provider:String,model:String):String?=withContext(Dispatchers.IO){
+        val log=File.createTempFile("cortex-config-",".txt",context.cacheDir)
         var p:Process?=null
         try{
-            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(File("/dev/null")).start()
+            val running=CortexAgentRuntime.builder(context,folder,listOf("bash",script,"headless","hermes","configure-provider")).redirectOutput(File("/dev/null")).redirectError(log).start()
             p=running
             running.outputStream.use{credential.writeHermesPayload(it,provider,model)}
             val started=SystemClock.elapsedRealtime()
-            while(running.isAlive){ensureActive();if(SystemClock.elapsedRealtime()-started>90000)return@withContext false;delay(150)}
-            running.exitValue()==0
-        }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroyForcibly()}}
+            while(running.isAlive){
+                ensureActive()
+                if(SystemClock.elapsedRealtime()-started>90000||log.length()>65536L)return@withContext "Configuration timeout or output limit"
+                delay(150)
+            }
+            if(running.exitValue()==0)return@withContext null
+            val stages=mapOf("payload" to "Invalid provider payload","official_writer" to "Official writer unavailable","read_profile" to "Profile read failed","clear_stale_route" to "Stale route cleanup failed","save_credential" to "Credential save failed","save_route" to "Route save failed","verify_route" to "Route verification failed")
+            val stage=log.inputStream().use{String(it.readNBytes(65536),Charsets.UTF_8)}.lineSequence()
+                .mapNotNull{line->if(line.startsWith("CORTEX_CONFIG_STAGE="))stages[line.substringAfter('=')] else null}.lastOrNull()
+            stage ?: "Configuration exit "+running.exitValue()
+        }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroyForcibly();log.delete()}}
     }
 
     suspend fun inspect(context:Context,id:String,folder:File,kind:String):List<String> = withContext(Dispatchers.IO) {
