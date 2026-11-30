@@ -47,8 +47,8 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             thinkingModeIds.forEachIndexed{index,id->
-                val tint by animateColorAsState(if(active==index)AksaraColors.gold else AksaraColors.muted,animationSpec=spring(dampingRatio=.78f,stiffness=650f),label="Thinking selection")
-                Column(Modifier.weight(1f).clickable(enabled=enabled){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                val tint=aksaraMotionColor(if(active==index)AksaraColors.gold else AksaraColors.muted)
+                Column(Modifier.weight(1f).aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Box(Modifier.size(42.dp).background(Brush.radialGradient(listOf(tint.copy(alpha=if(active==index).22f else 0f),Color.Transparent)),CircleShape),contentAlignment=Alignment.Center){
                         AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
                     }
