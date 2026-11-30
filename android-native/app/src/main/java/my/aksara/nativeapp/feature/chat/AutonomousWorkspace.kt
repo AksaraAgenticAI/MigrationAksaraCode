@@ -324,6 +324,7 @@ internal object AutonomousWorkspace {
             val id=j.getString("projectId")
             val steps=j.optJSONArray("steps")
             when{
+                state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; review Hermes belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
                 state=="partial"->"Projek separa siap; sambung dengan /agent projectresume: "+id
                 state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
                 state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" fail diimport. Semak README, keputusan ujian dan manifest."
