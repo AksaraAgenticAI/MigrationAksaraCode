@@ -155,7 +155,7 @@ test('Hermes execution policy remains an explicit owner choice with official pro
  assert.match(controller,/CortexTaskEvidence.missing/);
 });
 test('Main Session uses the canonical agent root path without globally changing shell identity',()=>{
- assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "-l", "-i"\), CortexPreviewRuntime.agentEnv\(app\)/);
+ assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"\), CortexPreviewRuntime.agentEnv\(app\)/);
 });
 
 test('project Python uses isolated workspace environment and gateway recovery is owner initiated',()=>{
