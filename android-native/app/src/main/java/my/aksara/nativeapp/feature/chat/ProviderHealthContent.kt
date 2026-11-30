@@ -112,7 +112,7 @@ import java.util.Date
                 val features=if(id=="opencode")listOf("Code generation","Debugging","Repository analysis","Terminal execution") else listOf("Persistent memory","Skill learning","Adaptive reasoning","Tool execution")
                 val accent=AksaraColors.gold
                 val pending=id=="hermes"&&hermesEvidence in setOf("Install pending","Setup required")
-                val pulse=if(active){
+                val pulse=if(active&&aksaraMotionAllowed()){
                     val transition=rememberInfiniteTransition(label="agent-pulse")
                     val opacity by transition.animateFloat(initialValue=.55f,targetValue=1f,animationSpec=infiniteRepeatable(tween(420),RepeatMode.Reverse),label="agent-icon")
                     opacity
