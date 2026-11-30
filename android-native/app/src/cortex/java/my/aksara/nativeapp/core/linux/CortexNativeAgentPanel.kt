@@ -372,7 +372,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(s.turns.isNotEmpty()){
                 TextButton(onClick={showHistory=!showHistory}){Text(if(showHistory)"Hide Local Turns" else "Local Turns (${s.turns.size})",color=agentGold)}
                 if(showHistory)s.turns.asReversed().forEach{turn->
-                    Text("${turn.workspace} · ${turn.status}",color=agentGold,fontSize=11.sp)
+                    Text(listOfNotNull(turn.workspace,turn.status,turn.durationMs?.let(::cortexElapsedLabel),turn.exitCode?.let{"Exit "+it}).joinToString(" · "),color=agentGold,fontSize=11.sp)
                     Text(turn.prompt.take(500),color=agentMuted,fontSize=11.sp)
                     AgentMarkdown(turn.answer.take(2000))
                 }
