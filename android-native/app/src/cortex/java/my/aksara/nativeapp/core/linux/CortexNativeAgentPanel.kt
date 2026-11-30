@@ -325,11 +325,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text(if(slot==CortexSlot.HERMES)"Native Provider · Hermes Profile" else "Native Provider · Session Only",color=agentGold,fontSize=13.sp)
             Box(Modifier.fillMaxWidth()){
                 AgentButton("Provider · "+selected){providerMenu=true}
-                DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false}){
-                    choices.forEach{id->DropdownMenuItem(text={Text(id)},onClick={
-                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
-                        providerMenu=false
-                    })}
+                DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false},
+                    modifier=Modifier.width(248.dp).heightIn(max=320.dp),
+                    shape=RoundedCornerShape(14.dp),containerColor=Color(0xFF182027),
+                    border=BorderStroke(1.dp,agentEdge)){
+                    choices.forEach{id->DropdownMenuItem(
+                        text={Text(id,color=if(id==selected)agentGold else agentText,fontSize=13.sp)},
+                        trailingIcon={if(id==selected)Text("✓",color=agentGold,fontSize=14.sp)},
+                        onClick={
+                            if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
+                            providerMenu=false
+                        })}
                 }
             }
             AgentLine("Model",model.ifBlank{"Engine Default"})
