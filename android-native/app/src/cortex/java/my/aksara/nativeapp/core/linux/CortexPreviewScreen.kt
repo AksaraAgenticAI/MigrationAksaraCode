@@ -582,8 +582,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         CortexRuntimeStrip(status=if(mainSelected) vm.status else vm.slotStatus(selectedSlot),
             activeCount=if(vm.session?.isRunning==true || vm.nativeAgents.isBusy(selectedSlot)) 1 else 0,
-            detail=if(mainSelected) vm.detail else "",slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
-            animate=dialog.isEmpty() && browserRequest==null)
+            detail=if(mainSelected) vm.detail else nativeState.liveOperation,slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
+            animate=dialog.isEmpty() && browserRequest==null,onMonitor={dialog="Runtime"})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Storage" to "file-text","GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
@@ -764,7 +764,9 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
 
 /** Decorative heartbeat: session presence only, never a synthetic CPU measurement. */
 @Composable
-private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean) {
+private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean,onMonitor:()->Unit) {
+    val context=LocalContext.current
+    var resources by remember{mutableStateOf<Pair<Long,Long>?>(null)}
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val live=activeCount>0 && status in setOf("Ready","Active")
     val moving=live || status=="Checking" || status=="Installing"
@@ -779,9 +781,24 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
             }
         }
     }
+    LaunchedEffect(lifecycle,animate){
+        if(animate) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while(true){
+                resources=withContext(Dispatchers.IO){
+                    runCatching{
+                        val manager=requireNotNull(context.getSystemService(android.app.ActivityManager::class.java))
+                        val info=android.app.ActivityManager.MemoryInfo().also{manager.getMemoryInfo(it)}
+                        info.availMem to android.os.StatFs(context.filesDir.absolutePath).availableBytes
+                    }.getOrNull()
+                }
+                delay(3000)
+            }
+        }
+    }
     val transfer=detail.startsWith("Export") || detail.startsWith("Import")
     val label=when {
         transfer -> detail
+        live && detail.isNotBlank() && slotLabel!="Cortex Runtime" -> detail
         live -> "$slotLabel · Live"
         status=="Checking" -> "$slotLabel · Checking"
         status=="Installing" -> "$slotLabel · Installing"
@@ -792,7 +809,7 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
         else -> "$slotLabel · Standby"
     }
     val accent=when { status=="Error" -> Color(0xFFE07A88); moving || activeCount>0 -> gold; else -> muted }
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp),radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp).clickable(onClick=onMonitor).semantics {contentDescription="Runtime resource monitor"},radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
         Row(Modifier.fillMaxSize().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Canvas(Modifier.size(23.dp,16.dp)) {
                 val p=phase.floatValue
@@ -806,21 +823,14 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
             }
             Text(label,color=if(status=="Error") accent else pale,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
                 modifier=Modifier.weight(if(transfer) 2f else 1.35f))
-            Canvas(Modifier.weight(1f).height(18.dp)) {
-                val p=phase.floatValue
-                val line=Path()
-                val mid=size.height/2
-                for(i in 0..48) {
-                    val fraction=i/48f
-                    val envelope=sin(fraction*Math.PI.toFloat())
-                    val y=mid+if(moving && motionAllowed) sin(fraction*12f-p)*mid*.58f*envelope else 0f
-                    val x=size.width*fraction
-                    if(i==0) line.moveTo(x,y) else line.lineTo(x,y)
-                }
-                drawPath(line,accent.copy(alpha=.12f),style=Stroke(width=5.dp.toPx(),cap=StrokeCap.Round))
-                drawPath(line,Brush.horizontalGradient(listOf(accent.copy(alpha=.1f),accent,accent.copy(alpha=.2f))),
-                    style=Stroke(width=1.3.dp.toPx(),cap=StrokeCap.Round))
+            resources?.let{(ram,disk)->
+                val freeRam=android.text.format.Formatter.formatShortFileSize(context,ram)
+                val freeDisk=android.text.format.Formatter.formatShortFileSize(context,disk)
+                Text("RAM "+freeRam,color=muted,fontSize=9.sp,maxLines=1)
+                Text("Disk "+freeDisk,color=muted,fontSize=9.sp,maxLines=1)
             }
+            Text("›",color=gold,fontSize=12.sp)
+
         }
     }
 }
