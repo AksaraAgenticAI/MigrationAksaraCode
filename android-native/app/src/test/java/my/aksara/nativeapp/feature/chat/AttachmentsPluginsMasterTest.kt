@@ -16,6 +16,12 @@ class AttachmentsPluginsMasterTest {
         assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[2].category))
     }
 
+    @Test fun allCatalogueOrganizationsHaveBundledBrandArtwork() {
+        assertEquals(9,OfficialSkillLibrary.organizations.size)
+        assertTrue(OfficialSkillLibrary.organizations.all { hasOfficialOrganizationMark(it) })
+        assertFalse(hasOfficialOrganizationMark("Unknown"))
+    }
+
     @Test fun popupAnchorsAboveButtonAndStaysOnScreen() {
         assertEquals(IntOffset(8,342),attachmentPopupPosition(IntRect(8,600,50,642),IntSize(400,700),IntSize(220,250),8))
         assertEquals(IntOffset(180,342),attachmentPopupPosition(IntRect(380,600,400,642),IntSize(400,700),IntSize(220,250),8))
