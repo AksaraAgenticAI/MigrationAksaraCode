@@ -128,6 +128,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var showLogs by remember(slot){mutableStateOf(false)}
     var showToolEvidence by remember(slot){mutableStateOf(false)}
     var showControls by remember(slot){mutableStateOf(false)}
+    var advanced by remember(slot){mutableStateOf(false)}
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
     if(s.artifactNotice&&!busy){
@@ -173,7 +174,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Text(s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f))
             Text(if(slot==CortexSlot.OPENCODE)s.mode.replaceFirstChar{it.uppercase()} else "Autonomous",color=agentMuted,fontSize=11.sp)
-            if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
+            if(usable&&!busy)TextButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false}){Text(if(showSettings)"Close Settings" else "Settings",color=agentGold,fontSize=11.sp)}
         }
         if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
@@ -285,9 +286,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(s.session.isNotEmpty())Text("Session: "+s.session,color=agentMuted,fontSize=10.sp)
         if(providerSetup){
             val choices=CortexAgentProviders.ids(slot)
-            var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:choices.first())}
+            var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:s.model.substringBefore("/").takeIf{slot==CortexSlot.OPENCODE&&it in choices}?:choices.first())}
             var model by remember(slot){mutableStateOf(s.model.takeIf{slot!=CortexSlot.HERMES||s.provider==selected}?.takeIf{it.isNotBlank()}?:CortexAgentProviders.defaultModel(slot,selected))}
             var providerMenu by remember(slot){mutableStateOf(false)}
+            var editModel by remember(slot){mutableStateOf(false)}
             var key by remember(slot){mutableStateOf("")}
             var error by remember{mutableStateOf(false)}
             Text(if(slot==CortexSlot.HERMES)"Native Provider · Hermes Profile" else "Native Provider · Session Only",color=agentGold,fontSize=13.sp)
@@ -295,20 +297,23 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Provider · "+selected){providerMenu=true}
                 DropdownMenu(expanded=providerMenu,onDismissRequest={providerMenu=false}){
                     choices.forEach{id->DropdownMenuItem(text={Text(id)},onClick={
-                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false}
+                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
                         providerMenu=false
                     })}
                 }
             }
-            AgentField(if(slot==CortexSlot.HERMES)"Model (default provided)" else "Exact Model ID",model){model=it}
-            if(slot==CortexSlot.HERMES && model!=CortexAgentProviders.defaultModel(slot,selected))
+            AgentLine("Model",model.ifBlank{"Engine Default"})
+            TextButton(onClick={editModel=!editModel}){Text(if(editModel)"Hide Model Override" else "Change Model (Optional)",color=agentGold,fontSize=11.sp)}
+            if(editModel){
+                AgentField("Model ID",model){model=it}
                 TextButton(onClick={model=CortexAgentProviders.defaultModel(slot,selected)}){Text("Use Default Model",color=agentGold)}
+            }
             Text(if(slot==CortexSlot.HERMES)"API key (Hermes menyimpan dalam profil rasmi)" else "API key (tidak disimpan)",color=agentMuted,fontSize=11.sp)
             BasicTextField(value=key,onValueChange={key=it.take(2048)},singleLine=true,visualTransformation=PasswordVisualTransformation(),
                 textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
                 modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp))
-            Text(if(slot==CortexSlot.HERMES)"Key disimpan oleh Hermes dalam .env profil rasmi, bukan Aksara. Key sedia ada untuk provider ini akan diganti. Model default mungkin menggunakan kredit berbayar; semak pelan provider. Gateway yang masih hidup mungkin perlu dimulakan semula melalui kawalan rasmi. Verify inference dahulu." else "Key hanya untuk proses standalone OpenCode, bukan prompt atau arkib. Tool yang dibenarkan mungkin mewarisi environment. Verify inference dahulu.",color=agentMuted,fontSize=11.sp)
-            AgentButton(if(slot==CortexSlot.HERMES)"Save to Hermes Profile" else "Apply Session Credential",key.isNotBlank()&&model.isNotBlank()){
+            Text(if(slot==CortexSlot.HERMES)"Disimpan dalam profil Hermes; menggantikan key provider yang dipilih. Inference mungkin menggunakan kredit." else "Key untuk sesi ini sahaja. Inference mungkin menggunakan kredit.",color=agentMuted,fontSize=11.sp)
+            AgentButton(if(slot==CortexSlot.HERMES)"Save to Hermes Profile" else "Connect Provider",key.isNotBlank()&&model.isNotBlank()){
                 if(controller.setSessionCredential(slot,selected,model.trim(),key.trim())){key="";providerSetup=false}else error=true
             }
             if(error)Text("Semak format key dan model ID. OpenCode memerlukan prefix provider/model.",color=agentRed,fontSize=11.sp)
@@ -333,10 +338,15 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(error)Text("Workspace atau format ID/model tidak sah.",color=agentRed,fontSize=11.sp)
             TextButton(onClick={settings=false}){Text("Cancel",color=agentGold)}
         }else{
+            AgentLine("Provider",s.provider.ifEmpty{if(slot==CortexSlot.OPENCODE)s.model.substringBefore("/").ifBlank{"Engine Default"} else "Engine Default"})
+            AgentButton("Configure Provider"){providerSetup=true}
+            AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
+            AgentButton("New Session"){controller.resumeSession(slot,"")}
+            AgentButton(if(advanced)"Hide Advanced Settings" else "Advanced Settings"){advanced=!advanced}
+            if(advanced){
             AgentButton("Workspace, Model & Session"){settings=true}
             AgentButton("Select Existing Workspace"){controller.inspect(slot,"workspaces")}
             if(slot==CortexSlot.OPENCODE)AgentButton("Available Models"){controller.inspect(slot,"models")}
-            AgentButton("Configure Provider"){providerSetup=true}
             if(controller.hasSessionCredential(slot)){
                 Text("Session credential supplied · inference belum semestinya verified",color=agentMuted,fontSize=10.sp)
                 AgentButton("Clear Session Credential"){controller.clearSessionCredential(slot)}
@@ -344,7 +354,6 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Official Provider Wizard (CLI fallback)"){vm.showRaw(slot,"provider")}
             if(slot==CortexSlot.HERMES)AgentButton("Setup Antigravity OAuth · Experimental"){vm.showRaw(slot,"antigravity")}
             AgentButton("Provider Status"){controller.inspect(slot,"provider")}
-            AgentButton("Verify Selected Provider Inference"){vm.requestNative(slot,"test")}
             AgentButton("Engine Session History"){controller.inspect(slot,"history")}
             TextButton(onClick={showControls=!showControls}){Text(if(showControls)"Hide Agent Tools" else "Agent Tools & Diagnostics",color=agentGold)}
             if(showControls){
@@ -368,15 +377,14 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                     AgentMarkdown(turn.answer.take(2000))
                 }
             }
-            AgentButton("New Session"){controller.resumeSession(slot,"")}
             if(clearHistory){
                 Text("Padam salinan sejarah dalam Aksara sahaja. Memori dan sejarah rasmi engine kekal.",color=agentMuted,fontSize=11.sp)
                 AgentButton("Confirm Clear Local History"){controller.clearHistory(slot);clearHistory=false}
                 AgentButton("Cancel"){clearHistory=false}
             }else AgentButton("Clear Local History"){clearHistory=true}
             AgentButton("Refresh Health"){vm.refreshNative()}
+            }
         }
-        Text("Native Interface menggunakan event rasmi engine. Tiada fasa planning, tool atau test yang direka. Credential OpenCode native bersifat session-only. Hermes menggunakan stor profil rasmi; OAuth dan provider lain menggunakan wizard rasmi.",color=agentMuted,fontSize=10.sp)
     }
     }
 }
