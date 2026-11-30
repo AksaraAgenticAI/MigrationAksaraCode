@@ -152,7 +152,8 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  const bubble=section(panel,'private fun CortexAgentBubble','private fun AgentButton');
  assert.match(bubble,/if\(fromUser\)"Aksara Agent" else if\(slot==CortexSlot.OPENCODE\)"OpenCode Agent" else "Hermes Agent"/);
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
- assert.match(bubble,/if\(fromUser\)Color\(0x26DFC18B\) else Color\(0x25101014\)/);
+ assert.match(bubble,/\.background\(if\(fromUser\)Color\(0x4D0A1925\) else Color\(0x330A1925\)\)/);
+ assert.doesNotMatch(bubble,/\.border\(/);
  assert.match(bubble,/else AgentMarkdown\(value.take\(100000\)\)/);
  assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true\)/);
  assert.match(panel,/CortexAgentBubble\(slot,turn.answer,fromUser=false,status=turn.status\)/);
