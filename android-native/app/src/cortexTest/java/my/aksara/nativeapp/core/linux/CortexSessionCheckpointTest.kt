@@ -43,4 +43,15 @@ class CortexSessionCheckpointTest {
         assertNull(CortexSessionCheckpoint.decode("""{"workspace":"safe","model":"--flag; shell"}"""))
         assertNull(CortexSessionCheckpoint.decode("""{"session":"../bad"}"""))
     }
+    @Test fun nativeQueueRoundtripAndRecoveryNeverReplayStartedTask() {
+        val state=CortexNativeState(workspace="project",model="provider/model",provider="provider")
+        val queue=CortexNativeQueue.create(state,"first task\nsecond task\nthird task").mark(0,"Completed").mark(1,"Running")
+        val restored=CortexNativeQueue.decode(queue.encode()).recover()
+        assertEquals(listOf("Completed","Interrupted","Queued"),restored.tasks.map{it.state})
+        assertEquals(2,restored.next())
+        assertTrue(restored.matches(state))
+        assertFalse(restored.matches(state.copy(workspace="other")))
+        assertFalse(restored.matches(state.copy(model="another/model")))
+        assertThrows(IllegalArgumentException::class.java){CortexNativeQueue.create(state,(1..13).joinToString("\n"){"task "+it})}
+    }
 }
