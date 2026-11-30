@@ -662,10 +662,15 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=7.dp),
                         verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                            .aksaraBouncyClick {open("attachments")}
-                            .semantics {contentDescription="Lampir fail"},
-                            contentAlignment=Alignment.Center) {AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)}
+                        Box(Modifier.size(42.dp),contentAlignment=Alignment.Center) {
+                            Box(Modifier.fillMaxSize().clip(CircleShape)
+                                .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
+                                .semantics {contentDescription="Attachments"},
+                                contentAlignment=Alignment.Center) {
+                                AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                            }
+                            if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")})
+                        }
                         BasicTextField(draft,{draft=it},Modifier.weight(1f)
                             .heightIn(min=42.dp,max=140.dp).padding(horizontal=3.dp,vertical=9.dp)
                             .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
@@ -686,7 +691,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
             }
             }
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
+            if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
