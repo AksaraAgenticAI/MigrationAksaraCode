@@ -18,6 +18,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -585,7 +586,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             detail=if(mainSelected) vm.detail else nativeState.liveOperation,slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
             animate=dialog.isEmpty() && browserRequest==null,onMonitor={dialog="Runtime"})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Storage" to "file-text","GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
+            listOf("Storage" to "cortex-folder","GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
             }
         }
@@ -886,10 +887,25 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
     AksaraGlassSurface(modifier.clickable(enabled=enabled,onClick=onClick),radius=14.dp,blur=9.dp,brush=glassTint,
         border=if(highlight) gold.copy(alpha=.8f) else glassEdge) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) gold else muted)
+            if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) gold else muted)
+            else if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) gold else muted)
             else if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
             if(label.isNotEmpty()) Text(label,color=if(enabled) gold else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1)
         }
+    }
+}
+
+@Composable
+private fun CortexFolderIcon(modifier:Modifier,color:Color) {
+    Canvas(modifier.semantics {contentDescription="Storage folder"}) {
+        val w=size.width;val h=size.height
+        val outline=Path().apply {
+            moveTo(w*.10f,h*.78f);lineTo(w*.10f,h*.25f);lineTo(w*.40f,h*.25f)
+            lineTo(w*.51f,h*.38f);lineTo(w*.89f,h*.38f);lineTo(w*.89f,h*.78f)
+            close()
+        }
+        drawPath(outline,color.copy(alpha=.10f))
+        drawPath(outline,color,style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
     }
 }
 
@@ -953,7 +969,8 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                if(title=="GitHub") CortexRepoBranch(Modifier.size(24.dp),gold)
+                if(title=="Storage") CortexFolderIcon(Modifier.size(24.dp),gold)
+                else if(title=="GitHub") CortexRepoBranch(Modifier.size(24.dp),gold)
                 else Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
                 Text(if(title=="Doctor") "Cortex Doctor" else if(title=="Runtime") "Cortex Runtime" else title,
                     color=gold,fontSize=19.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
