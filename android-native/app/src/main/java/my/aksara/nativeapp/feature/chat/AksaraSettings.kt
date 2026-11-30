@@ -49,9 +49,7 @@ internal fun AksaraSettings(
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var expanded by rememberSaveable { mutableStateOf("") }
     var advancedPage by rememberSaveable { mutableStateOf(false) }
-    var intelligencePage by rememberSaveable { mutableStateOf(false) }
     var advancedDetail by remember { mutableStateOf(false) }
-    var intelligenceDetail by remember { mutableStateOf(false) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -67,31 +65,29 @@ internal fun AksaraSettings(
         Triple("Tentang Aksara","Versi, identiti dan maklumat sistem",SettingsCategoryIcons.getValue("Tentang Aksara"))
     )
 
-    fun back(){notice="";when{privacyPage->privacyPage=false;intelligencePage->intelligencePage=false;advancedPage->advancedPage=false;expanded.isNotBlank()->expanded="";else->onClose()}}
-    androidx.activity.compose.BackHandler(expanded.isNotBlank()||advancedPage||privacyPage||intelligencePage){back()}
+    fun back(){notice="";when{privacyPage->privacyPage=false;advancedPage->advancedPage=false;expanded.isNotBlank()->expanded="";else->onClose()}}
+    androidx.activity.compose.BackHandler(expanded.isNotBlank()||advancedPage||privacyPage){back()}
     AksaraGlassModal(onClose = onClose,
-        preferredHeight = when { advancedPage->665.dp; intelligencePage&&!intelligenceDetail->665.dp; expanded.isBlank()&&!advancedPage&&!privacyPage&&!intelligencePage->520.dp; else->665.dp }) {
+        preferredHeight = when { advancedPage->665.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->440.dp; else->665.dp }) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    if((expanded.isNotBlank()||advancedPage||privacyPage||intelligencePage)&&!(advancedPage&&advancedDetail)&&!(intelligencePage&&intelligenceDetail)){
-                        AksaraButton("‹",{back()},Modifier.width(40.dp),height=40.dp,size=22f)
+                    if((expanded.isNotBlank()||advancedPage||privacyPage)&&!(advancedPage&&advancedDetail)){
+                        AksaraButton("‹",{back()},Modifier.width(44.dp),height=44.dp,size=22f,radius=13.dp)
                         Spacer(Modifier.width(9.dp))
                     }
                     Column(Modifier.weight(1f)){
-                        AksaraText(if(privacyPage)"Privasi & Data" else if(advancedPage)"Advanced Settings" else if(intelligencePage)"Aksara Intelligence" else when(expanded){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";"Tentang Aksara"->"About Aksara";else->expanded.ifBlank{"Settings"}},size=16f,weight=700,
+                        AksaraText(if(privacyPage)"Privasi & Data" else if(advancedPage)"Advanced Settings" else when(expanded){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";"Tentang Aksara"->"About Aksara";else->expanded.ifBlank{"Settings"}},size=16f,weight=700,
                             family=AksaraTypography.heading)
                     }
                     AksaraButton("×",onClose,Modifier.width(44.dp),height=44.dp,size=20f,radius=13.dp)
                 }
                 Spacer(Modifier.height(10.dp))
-                key(expanded,privacyPage,advancedPage,intelligencePage) {
-                AksaraModalPages(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp), enabled=privacyPage || expanded.isNotBlank() || (intelligencePage && intelligenceDetail)) {
+                key(expanded,privacyPage,advancedPage) {
+                AksaraModalPages(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp), enabled=privacyPage || expanded.isNotBlank()) {
                     if(privacyPage) {
                         AksaraPrivacyDataControl(onBack={privacyPage=false},onExport=onExport,onErase=onErase)
                     } else if(advancedPage) {
                         AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onDetail={advancedDetail=it},onMode=onMode)
-                    } else if(intelligencePage){
-                        AksaraIntelligencePanel(state,onBack={intelligencePage=false},onDetail={intelligenceDetail=it},onAsk=onAsk)
                     } else if(expanded.isBlank()) {
                         tabs.filter{it.first!="Tentang Aksara"}.forEach { (name,description,icon) ->
                             SettingsGroup(when(name){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";else->name},"",icon,false,{notice="";expanded=name}) {}

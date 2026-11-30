@@ -61,8 +61,6 @@ import java.util.Date
         return detail?.let{ProviderConnectionStatus.state(it.status,it.http?:0,it.reason)}
             ?:state.providers.firstOrNull{it.first==id}?.second?:"Unverified"
     }
-    val status=ProviderConnectionStatus.label(state.providers.filter{it.first=="backend"}+
-        ProviderConnectionStatus.expected.map{it to normalizedStatus(it)})
     fun label(id:String)=snapshot?.providers?.firstOrNull{it.id==id}?.name?:when(id){
         "gemini"->"Google Gemini";"groq"->"Groq";"workers_ai"->"Cloudflare Workers AI";"nvidia"->"NVIDIA NIM";else->ProviderIdentity.of(id)?.name?:id
     }
@@ -72,7 +70,6 @@ import java.util.Date
             ProviderConnectionStatus.expected.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
-                        val detail=snapshot?.providers?.firstOrNull{it.id==id}
                         val normalized=normalizedStatus(id)
                         AksaraGlassSurface(Modifier.weight(1f).height(47.dp).clickable{onExpandedChange(id)},radius=12.dp,blur=4.dp){
                             Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -94,7 +91,6 @@ import java.util.Date
                     }
                 }
             }
-            if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText("Ujian langsung dihadkan oleh gateway.",size=9f,line=12f,color=AksaraColors.muted)
         }else if(expandedId=="opencode"){
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -166,6 +162,7 @@ import java.util.Date
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
                     val reason=detail?.reason.orEmpty()
                     AksaraText(when(reason){"native_gateway_configured"->"Dikonfigurasi · belum diuji";"synthetic_inference_verified"->"Ujian inferens berjaya";"model_metadata_verified"->"Sambungan API disahkan · inferens belum diuji";"metadata_rate_limit"->"Had API metadata Google";"recent_reply"->"Inferens sebenar berjaya";"cooldown"->"Cooldown provider";"not_configured"->"Belum dikonfigurasi";else->healthReason(reason).ifBlank{backend?:"Belum disahkan"}},size=10f,line=14f,color=AksaraColors.muted)
+                    if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText("Ujian langsung dihadkan oleh gateway.",size=9f,line=12f,color=AksaraColors.muted)
                     detail?.connectionProbe?.let{probe->
                         AksaraText("Probe: "+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)
                     }

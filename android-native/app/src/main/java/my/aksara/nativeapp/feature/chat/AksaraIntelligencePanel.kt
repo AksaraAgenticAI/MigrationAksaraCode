@@ -44,7 +44,6 @@ internal object IntelligenceCatalogue{
                         AksaraText(entry.title,size=12f,weight=650)
                         AksaraText(entry.subtitle,size=9.5f,line=12f,color=AksaraColors.muted)
                     }
-                    AksaraText("›",size=18f,color=AksaraColors.gold)
                 }
             }
         }

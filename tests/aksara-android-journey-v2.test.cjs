@@ -99,3 +99,34 @@ test("Main Chat restore keeps inference scoped to one session and watchdog cover
  assert.match(api,/callTimeout\(ChatTransportBudget\.CALL_TIMEOUT_SECONDS, TimeUnit\.SECONDS\)/);
  assert.match(api,/COLLECTION_TIMEOUT_MS = \(CALL_TIMEOUT_SECONDS \+ 20L\) \* 1000L/);
 });
+
+
+test("locked minimal UI retains functionality without obsolete overview and settings entries",()=>{
+  const base=path.join(__dirname,"../android-native/app/src");
+  const readUi=(file)=>fs.readFileSync(path.join(base,file),"utf8");
+  const chat="main/java/my/aksara/nativeapp/feature/chat/";
+  const provider=readUi(chat+"ProviderHealthContent.kt");
+  const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
+  assert.doesNotMatch(overview,/AdaptiveNeuralOverview|OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
+  assert.match(overview,/ProviderConnectionStatus.expected.chunked\(2\)/);
+  assert.match(overview,/onExpandedChange\("opencode"\)/);
+  assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
+  const settings=readUi(chat+"AksaraSettings.kt");
+  assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
+  assert.match(settings,/AksaraSkillContent\(state\)/);
+  assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
+  assert.match(settings,/JSON eksport ialah teks biasa/);
+  const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
+  assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
+  assert.match(voice,/onAudioRoute\(device.id\)/);
+  assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
+  assert.match(voice,/AksaraButton\("×",\{modePicker=false\}/);
+  const cortex=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  assert.doesNotMatch(cortex,/Interactive PTY \/ IME|CPU aplikasi Aksara sahaja/);
+  assert.match(cortex,/presenceOnly->"Present"/);
+  assert.match(cortex,/CortexTriNode\(slot,health/);
+  const agent=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+  assert.doesNotMatch(agent,/Tool Results & Test Evidence/);
+  assert.match(agent,/s.toolEvidence.joinToString/);
+  assert.match(agent,/controller.cancel\(slot\)/);
+});

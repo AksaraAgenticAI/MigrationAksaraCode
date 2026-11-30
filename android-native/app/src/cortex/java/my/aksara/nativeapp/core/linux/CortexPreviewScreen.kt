@@ -1310,7 +1310,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=gold)
     if(checks.isEmpty()) {
-        for(label in listOf("RootFS & Native ELF","APT & Developer Toolchain","Agent Runtime","Storage & Lifecycle")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
+        for(label in listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
     } else {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=220.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             val grouped=checks.groupBy { line ->
@@ -1324,12 +1324,14 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
                     else -> "Developer Tools"
                 }
             }
-            items(grouped.entries.toList()){(label,entries)->
+            val order=listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies","Network")
+            items(grouped.entries.sortedBy{order.indexOf(it.key).let{index->if(index<0)Int.MAX_VALUE else index}},key={it.key}){(label,entries)->
                 var expanded by remember(label){mutableStateOf(false)}
                 val failed=entries.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")}
                 val limited=entries.any{it.startsWith("[LIMITED]")||it.startsWith("[AGENT]")||it.contains("not execution tested",true)||it.startsWith("HTTP ")}
                 val allPassed=entries.all{it.startsWith("[PASS]")} && !limited
-                val summary=when{failed->"Failed";running->"Running";allPassed->"Passed";else->"Limited / observed"}
+                val presenceOnly=entries.all{it.startsWith("[PASS]")&&it.contains("not execution tested",true)}
+                val summary=when{failed->"Failed";running->"Running";presenceOnly->"Present";allPassed->"Passed";else->"Limited / observed"}
                 Column {
                     Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                         Text(label,color=pale,fontSize=11.sp,modifier=Modifier.weight(1f))
