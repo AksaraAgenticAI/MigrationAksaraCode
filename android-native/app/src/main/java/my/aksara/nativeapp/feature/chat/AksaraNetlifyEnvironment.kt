@@ -11,6 +11,7 @@ import java.util.Date
 
 /** Read-only catalogue, sourced from the deployed native gateway's health response. */
 @Composable internal fun AksaraNetlifyEnvironment(state:ChatState,onRefresh:()->Unit){
+    androidx.compose.runtime.LaunchedEffect(Unit){onRefresh()}
     val snapshot=state.providerHealth?.environment
     val rows=snapshot?.rows.orEmpty()
     val groups=rows.groupBy{it.group}
@@ -24,15 +25,13 @@ import java.util.Date
             EnvironmentFact("Kategori",groups.size.toString())
             EnvironmentFact("Explicit / Default / Invalid","$explicit / $defaults / $invalid")
             EnvironmentFact("Snapshot",snapshot?.checkedAt?.let{DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(it))}?:"Belum disemak")
-            AksaraText("Read-only · konfigurasi Function yang sedang dideploy, bukan pengesahan setiap tool berjaya.",size=10f,line=14f,color=AksaraColors.muted)
-            AksaraButton(if(state.providerRefreshing)"Refreshing…" else "Refresh",onRefresh,Modifier.fillMaxWidth(),height=34.dp,size=11f,enabled=!state.providerRefreshing)
         }
     }
     if(snapshot==null){
-        AksaraText("Manifest belum diterima. Tekan Refresh selepas Native Gateway versi baharu dideploy.",size=11f,line=16f,color=AksaraColors.muted)
+        AksaraText("Manifest belum diterima.",size=11f,line=16f,color=AksaraColors.muted)
     }
     groups.forEach{(group,entries)->
-        AksaraText(group+" · "+entries.size,size=12f,weight=650,color=AksaraColors.gold)
+        AksaraText(group,size=12f,weight=650,color=AksaraColors.gold)
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 entries.forEach{entry->
@@ -48,7 +47,6 @@ import java.util.Date
             }
         }
     }
-    AksaraText("Nilai true/false ialah nilai variable, bukan status Online. Variable DISABLE menggunakan true untuk mematikan fungsi. Default ialah tingkah laku apabila variable tidak ditetapkan. API key, token, ID, URL dalaman dan nilai sensitif tidak dipaparkan.",size=10f,line=15f,color=AksaraColors.muted)
 }
 
 @Composable private fun EnvironmentFact(label:String,value:String){

@@ -12,10 +12,6 @@ import my.aksara.nativeapp.core.design.*
     val native=BuildConfig.NATIVE_CORE_ENABLED
     val context=LocalContext.current
     val runtime by NativeRuntimeBus.state.collectAsState()
-    AksaraText("AKSARA A.I.",size=22f,weight=700,color=AksaraColors.gold,family=AksaraTypography.heading)
-    AksaraText("oleh Shaiful Ridhwan · The Coder Poet",size=12f,color=AksaraColors.muted)
-    AksaraText("Antara Aksara dan Code",size=11f,color=AksaraColors.gold)
-    AksaraText("Ekosistem Android yang menyatukan sastera, kecerdasan adaptif dan runtime setempat.",size=11f,line=16f)
     AboutSection("BUILD & IDENTITY",listOf(
         "Versi APK" to BuildConfig.VERSION_NAME,
         "Intelligence" to if(native)"Native V9 · 150 Skill Playbooks" else "Legacy Web Gateway",
@@ -49,11 +45,6 @@ import my.aksara.nativeapp.core.design.*
         "Akses alat" to "Skop berjenis; tiada shell arbitrari secara autonomi",
         "Literature" to "Novel & Perpustakaan dilindungi"
     ))
-    AksaraText("Android mengurus polisi dan runtime, bukan berat model awan. Senarai integrasi ialah seni bina; status sebenar bergantung pada bukti runtime.",size=10f,line=15f,color=AksaraColors.muted)
-    AksaraButton("Salin identiti build",{
-        val clipboard=context.getSystemService(android.content.ClipboardManager::class.java)
-        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Aksara build",BuildConfig.VERSION_NAME+"\n"+BuildConfig.SOURCE_COMMIT_SHA))
-    },Modifier.fillMaxWidth(),height=36.dp,size=11f)
 }
 @Composable private fun AboutSection(title:String,rows:List<Pair<String,String>>){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=AksaraModalStyle.border){

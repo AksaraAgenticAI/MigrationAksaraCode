@@ -62,18 +62,13 @@ internal fun AksaraSearchHub(
     AksaraGlassModal(onClose = onClose, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                AksaraIcon(if (management) "settings" else "search", Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
+                if(management){AksaraIcon("settings", Modifier.size(22.dp));Spacer(Modifier.width(10.dp))}
                 Column(Modifier.weight(1f)) {
                     AksaraText(
                         if (management) "Urus Sesi & Memori" else "Carian & Sejarah",
                         size = 16f, weight = 700, family = AksaraTypography.heading
                     )
-                    AksaraText(
-                        if (management) "Pilihan selamat untuk sejarah perbualan."
-                        else "Cari, sambung dan urus perbualan.",
-                        size = 10.5f, color = AksaraColors.muted
-                    )
+                    if(management) AksaraText("Pilihan selamat untuk sejarah perbualan.",size=10.5f,color=AksaraColors.muted)
                 }
                 AksaraButton(
                     if (management) "‹" else "×",
@@ -109,10 +104,6 @@ internal fun AksaraSearchHub(
                             cursorBrush = SolidColor(AksaraColors.gold),
                             decorationBox = { inner ->
                                 Box {
-                                    if (query.isBlank()) AksaraText(
-                                        "Cari mesej, tajuk atau sesi...",
-                                        size = 11.5f, color = AksaraColors.muted
-                                    )
                                     inner()
                                 }
                             }
@@ -190,12 +181,7 @@ internal fun AksaraSearchHub(
                             }
                         }
                     }
-                    if (sessions.isEmpty()) item {
-                        AksaraText(
-                            "Belum ada sesi perbualan pada peranti ini.",
-                            size = 11f, color = AksaraColors.muted
-                        )
-                    } else if (terms.isNotBlank() && matches.sessions.isEmpty()) item {
+                    if (sessions.isNotEmpty() && terms.isNotBlank() && matches.sessions.isEmpty()) item {
                         AksaraText(
                             "Tiada tajuk atau sesi yang sepadan.",
                             size = 11f, color = AksaraColors.muted

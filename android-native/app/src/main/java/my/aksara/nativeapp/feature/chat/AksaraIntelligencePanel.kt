@@ -189,12 +189,11 @@ internal object IntelligenceCatalogue{
             IntelligenceFact("Diterima Gateway · permintaan terakhir",state.nativeTrace?.acceptedCoreSkills?.let{ids->registry.filter{it.id in ids}.joinToString{it.title}.ifBlank{"Tiada"}}?:"Belum dilaporkan")
             IntelligenceFact("Outcome request",state.nativeTrace?.outcome?:"Belum dilaporkan")
             val metrics=if(state.memoryEnabled)bus.metrics.filterKeys{it.startsWith("skill.v9.")}else emptyMap()
-            IntelligenceFact("Skill pernah dipilih (sesi proses)",metrics.size.toString()+" / "+registry.size)
+            IntelligenceFact("Skill pernah dipilih",metrics.size.toString()+" / "+registry.size)
             registry.groupBy{it.domain}.forEach{(domain,skills)->
                 val observed=skills.count{metrics.containsKey("skill.v9."+it.id)}
                 IntelligenceFact(domain,observed.toString()+" / "+skills.size+" pernah dipilih · "+skills.joinToString{it.title})
             }
             if(state.memoryEnabled)AksaraLearningLaboratory(state)
             else IntelligenceNote("Memori OFF: pembelajaran dihormati.")
-            IntelligenceNote("Adaptasi luar ialah panduan teks, bukan runtime NVIDIA/Hermes. Pemilihan dan penerimaan gateway bukan bukti hasil kemahiran berjaya. Pengukuran setempat ialah aktiviti proses; draf, kelulusan dan rollback guna ledger sedia ada.")
 }

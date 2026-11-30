@@ -69,11 +69,6 @@ import java.util.Date
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
-            AdaptiveNeuralOverview(
-                state=state, statuses=ProviderConnectionStatus.expected.associateWith{normalizedStatus(it)},
-                gatewayLabel=backend?:("Gateway · "+(snapshot?.checkedAt?.let{DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))}?: "Belum disemak")),
-                connectionStatus=status
-            )
             ProviderConnectionStatus.expected.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
@@ -86,7 +81,6 @@ import java.util.Date
                                     AksaraText(label(id),size=10.5f,line=13f,weight=650)
                                     AksaraText(healthLabel(normalized),size=9f,line=12f,color=ProviderStatusPalette.color(normalized))
                                 }
-                                AksaraText("›",size=14f,color=AksaraColors.gold)
                             }
                         }
                     }
@@ -97,10 +91,7 @@ import java.util.Date
                     AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
                     Column(Modifier.weight(1f)){
                         AksaraText("Agentic AI",size=11.5f,line=15f,weight=650)
-                        AksaraText("OpenCode · Hermes Agent",size=9f,line=12f,color=AksaraColors.muted)
                     }
-                    AksaraText("${installedAgents.size}/2 Installed",size=9.5f,color=if(installedAgents.size==2)ProviderStatusPalette.online else ProviderStatusPalette.ready,weight=600)
-                    AksaraText("›",size=16f,color=AksaraColors.gold)
                 }
             }
             if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText("Ujian langsung dihadkan oleh gateway.",size=9f,line=12f,color=AksaraColors.muted)

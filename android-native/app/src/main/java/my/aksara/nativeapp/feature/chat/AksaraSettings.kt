@@ -78,9 +78,8 @@ internal fun AksaraSettings(
                         Spacer(Modifier.width(9.dp))
                     }
                     Column(Modifier.weight(1f)){
-                        AksaraText(if(privacyPage)"Privasi & Data" else if(advancedPage)"Advanced Settings" else if(intelligencePage)"Aksara Intelligence" else expanded.ifBlank{"Settings"},size=16f,weight=700,
+                        AksaraText(if(privacyPage)"Privasi & Data" else if(advancedPage)"Advanced Settings" else if(intelligencePage)"Aksara Intelligence" else when(expanded){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";"Tentang Aksara"->"About Aksara";else->expanded.ifBlank{"Settings"}},size=16f,weight=700,
                             family=AksaraTypography.heading)
-                        if(expanded.isBlank()&&!advancedPage&&!privacyPage&&!intelligencePage) AksaraText("Di Sebalik Aksara · "+if(state.busy)"Aktiviti sedang berjalan" else "Pemerhatian sistem",size=10f,color=AksaraColors.muted)
                     }
                     AksaraButton("×",onClose,Modifier.width(44.dp),height=44.dp,size=20f,radius=13.dp)
                 }
@@ -95,19 +94,17 @@ internal fun AksaraSettings(
                         AksaraIntelligencePanel(state,onBack={intelligencePage=false},onDetail={intelligenceDetail=it},onAsk=onAsk)
                     } else if(expanded.isBlank()) {
                         tabs.filter{it.first!="Tentang Aksara"}.forEach { (name,description,icon) ->
-                            SettingsGroup(name,description,icon,false,{notice="";expanded=name}) {}
+                            SettingsGroup(when(name){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";else->name},"",icon,false,{notice="";expanded=name}) {}
                         }
-                        SettingsGroup("Aksara Intelligence","Pemerhatian kognitif dan evolusi kecerdasan","research",false,{notice="";expanded="";intelligenceDetail=false;intelligencePage=true}) {}
-                        SettingsGroup("Aksara Skill","Katalog playbook dan aktiviti pemilihan","grid",false,{notice="";expanded="Aksara Skill"}) {}
-                        SettingsGroup("Aksara Memory","Ringkasan diri, pilihan dan pengetahuan pengguna","book",false,{notice="";expanded="Aksara Memory"}) {}
-                        SettingsGroup("Tentang Aksara","Identiti, seni bina, versi dan status runtime","home",false,{notice="";expanded="Tentang Aksara"}) {}
-                        SettingsGroup("Advanced Settings","Seni bina, Explorer, Deep Research dan System Monitor","settings",false,{notice="";expanded="";advancedDetail=false;advancedPage=true}) {}
+                        SettingsGroup("Aksara Skill","","grid",false,{notice="";expanded="Aksara Skill"}) {}
+                        SettingsGroup("Aksara Memory","","book",false,{notice="";expanded="Aksara Memory"}) {}
+                        SettingsGroup("About Aksara","","home",false,{notice="";expanded="Tentang Aksara"}) {}
+                        SettingsGroup("Advanced Settings","","settings",false,{notice="";expanded="";advancedDetail=false;advancedPage=true}) {}
 
                     } else {
                         when(expanded) {
                                 "Chat & Lampiran" -> {
                                     AksaraModuleObservatory("chat",state)
-                                    SettingsFact("Sesi tersulit",state.sessionStarts.size.toString())
                                     Spacer(Modifier.height(7.dp))
                                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                         AksaraButton("Eksport JSON",onExport,Modifier.weight(1f),
@@ -117,13 +114,8 @@ internal fun AksaraSettings(
                                     }
                                     AksaraText("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.",
                                         size=10f,color=AksaraColors.muted)
-                                    Spacer(Modifier.height(10.dp))
-                                    AksaraText("Chat menghantar sejarah terpilih dalam sesi, bukan keseluruhan arkib. Lampiran dihantar apabila pengguna menekan Hantar. Aliran separa dikekalkan jika sambungan gagal.",size=11f,line=16f,color=AksaraColors.muted)
-                                    SettingsLabel("Draf offline · disulitkan")
-                                    AksaraText("Draf hanya dihantar apabila kau tekan Hantar.",
-                                        size=10f,color=AksaraColors.muted)
-                                    Spacer(Modifier.height(5.dp))
-                                    AksaraButton("Simpan teks kotak Chat",{
+
+                                    AksaraButton("Save",{
                                         scope.launch {
                                             if(onSaveDraft(composerDraft))notice="Draf disulitkan pada peranti."
                                             else notice="Teks kosong, request aktif, atau simpanan tidak berjaya."
@@ -150,7 +142,6 @@ internal fun AksaraSettings(
                                     }
                                 }
                                 "Voice & Audio" -> {
-                                    AksaraText("Gemini Live menggunakan sesi audio dupleks dan laluan input/output Android. Pilih peranti daripada skrin Voice.",size=11f,line=16f,color=AksaraColors.muted)
                                     SettingsLabel("Peranti komunikasi")
                                     Spacer(Modifier.height(5.dp))
                                     AksaraButton("Buka Voice & pilih peranti",onVoice,
@@ -174,18 +165,15 @@ internal fun AksaraSettings(
                                         pushToTalk=!pushToTalk
                                         preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
                                     },Modifier.fillMaxWidth(),height=35.dp,size=10.5f)
-                                    AksaraText("Digunakan pada sesi Voice seterusnya.",
-                                        size=10f,color=AksaraColors.muted)
+                                    
                                 }
                                 "Memori & Privasi" -> {
                                     val activity=context as? my.aksara.nativeapp.MainActivity
                                     val canEdit=state.loaded&&!state.busy
-                                    SettingsFact("Continuous Learning",if(!state.loaded)"Memuatkan" else if(state.memoryEnabled)"ON" else "OFF")
-                                    AksaraText("Memori ON secara lalai untuk pemasangan baharu. Nota relevan boleh dihantar kepada Gemini; pilihan OFF kekal dihormati.",size=10.5f,color=AksaraColors.muted)
                                     AksaraButton(if(state.memoryEnabled)"Matikan memori" else "Aktifkan memori",{
                                         onMemory(!state.memoryEnabled,state.memoryNotes)
                                     },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
-                                    SettingsGroup("Nota memori","Arahan dan maklumat pilihan pemilik", "file-text",false,{showNotes=!showNotes}) {}
+                                    SettingsGroup("Nota memori","", "file-text",false,{showNotes=!showNotes}) {}
                                     if(showNotes){
                                         AksaraGlassSurface(Modifier.fillMaxWidth().height(110.dp),radius=13.dp) {
                                             BasicTextField(notes,{notes=it.take(8000)},
@@ -201,12 +189,12 @@ internal fun AksaraSettings(
                                         },Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)
                                         if(confirmClear)AksaraButton("Batal",{confirmClear=false},Modifier.fillMaxWidth(),height=34.dp)
                                     }
+                                    SettingsGroup("Privasi & Data","","book",false,{privacyPage=true}) {}
                                     SettingsLabel("Kunci akses")
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                         AksaraButton("Tetapan kunci",{activity?.toggleVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
                                         AksaraButton("Kunci sekarang",{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
                                     }
-                                    SettingsGroup("Privasi & Data","Eksport dan pemadaman data setempat","book",false,{privacyPage=true}) {}
                                 }
                                 "Aksara Skill" -> { AksaraSkillContent(state) }
                                 "Aksara Memory" -> { AksaraMemoryContent(state,onMemory) }
@@ -253,7 +241,6 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
                     AksaraText(name,size=13f,weight=650)
                     if(description.isNotBlank()){Spacer(Modifier.height(3.dp));AksaraText(description,size=10.5f,color=AksaraColors.muted)}
                 }
-                AksaraText("›",size=19f,color=AksaraColors.gold)
             }
             if(open) {
                 Spacer(Modifier.height(10.dp))
