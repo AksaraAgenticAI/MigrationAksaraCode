@@ -71,19 +71,19 @@ import java.util.Date
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
                         val normalized=normalizedStatus(id)
-                        AksaraGlassSurface(Modifier.weight(1f).height(47.dp).clickable{onExpandedChange(id)},radius=12.dp,blur=4.dp){
+                        AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange(id)},radius=12.dp,blur=4.dp){
                             Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 AdaptiveProviderGlyph(id, normalized, state.providerRefreshing, state.lastProvider, state.busy, Modifier.size(15.dp))
                                 Column(Modifier.weight(1f)){
                                     AksaraText(label(id),size=10.5f,line=13f,weight=650)
-                                    AksaraText(healthLabel(normalized),size=9f,line=12f,color=ProviderStatusPalette.color(normalized))
+                                    AksaraText(healthLabel(normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
                                 }
                             }
                         }
                     }
                 }
             }
-            AksaraGlassSurface(Modifier.fillMaxWidth().height(47.dp).clickable{onExpandedChange("opencode")},radius=12.dp,blur=4.dp){
+            AksaraGlassSurface(Modifier.fillMaxWidth().height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=12.dp,blur=4.dp){
                 Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
                     Column(Modifier.weight(1f)){
@@ -154,11 +154,11 @@ import java.util.Date
                 AksaraButton("‹",{onExpandedChange("")},Modifier.width(36.dp),height=32.dp,size=17f)
                 AksaraIcon(ProviderIdentity.of(expandedId)?.icon?:"network",Modifier.size(19.dp))
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
-                AksaraText(healthLabel(normalized),size=10f,color=ProviderStatusPalette.color(normalized))
+                AksaraText(healthLabel(normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    AksaraText(healthSummary(detail,normalized),size=12f,line=16f,weight=650,color=ProviderStatusPalette.color(normalized))
+                    AksaraText(healthSummary(detail,normalized),size=12f,line=16f,weight=650,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
                     val reason=detail?.reason.orEmpty()
                     AksaraText(when(reason){"native_gateway_configured"->"Dikonfigurasi · belum diuji";"synthetic_inference_verified"->"Ujian inferens berjaya";"model_metadata_verified"->"Sambungan API disahkan · inferens belum diuji";"metadata_rate_limit"->"Had API metadata Google";"recent_reply"->"Inferens sebenar berjaya";"cooldown"->"Cooldown provider";"not_configured"->"Belum dikonfigurasi";else->healthReason(reason).ifBlank{backend?:"Belum disahkan"}},size=10f,line=14f,color=AksaraColors.muted)
