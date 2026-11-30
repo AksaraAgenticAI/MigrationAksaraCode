@@ -77,11 +77,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
             val job=scope.launch(start=CoroutineStart.LAZY){
                 try{
                     val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,current.workspace)}
-                    if(CortexNativeAgentEngine.configureHermes(app,folder,credential,provider,model)){
+                    val failure=CortexNativeAgentEngine.configureHermes(app,folder,credential,provider,model)
+                    if(failure==null){
                         hermesProfileConfigured[slot]=true
                         update(slot){it.configured(current.workspace,current.mode,model,provider,if(sameRoute)current.session else "").copy(status="Idle",diagnostic="",exit=null)}
-                    }else update(slot){it.copy(diagnostic="Hermes provider configuration failed; no inference verified.")}
-                }catch(e:CancellationException){throw e}catch(_:Exception){update(slot){it.copy(diagnostic="Hermes provider configuration unavailable.")}}
+                    }else {
+                        hermesProfileConfigured.remove(slot)
+                        update(slot){it.copy(diagnostic="Hermes setup: "+failure+". No inference verified.")}
+                    }
+                }catch(e:CancellationException){throw e}catch(_:Exception){
+                    hermesProfileConfigured.remove(slot)
+                    update(slot){it.copy(diagnostic="Hermes provider configuration unavailable.")}
+                }
                 finally{jobs.remove(slot);changed()}
             }
             jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start();return true
