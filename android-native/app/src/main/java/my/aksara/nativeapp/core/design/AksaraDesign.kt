@@ -95,12 +95,12 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
     val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
-    val ink=if(LocalFluidityEnabled.current) when(color) {
+    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current) when(color) {
         AksaraColors.text -> AksaraUnifiedGlass.primary
         AksaraColors.muted -> AksaraUnifiedGlass.secondary
         AksaraColors.gold -> AksaraUnifiedGlass.accent
         else -> color
-    } else color
+    } else if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
@@ -263,6 +263,6 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    val ink=if(LocalFluidityEnabled.current && color==AksaraColors.gold) AksaraUnifiedGlass.accent else color
+    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current && color==AksaraColors.gold) AksaraUnifiedGlass.accent else color
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
 }
