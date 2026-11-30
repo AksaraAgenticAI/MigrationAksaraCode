@@ -45,6 +45,21 @@ with zipfile.ZipFile(wheel) as archive:
                 os.unlink(temp)
 PY
 fi
+# Existing extracted workstations can recover from the APK-verified offline tarball.
+if [ "${1:-}" = "--runtime" ] && ! pnpm --version >/dev/null 2>&1; then
+  echo "PNPM repair: attempting bundled package"
+  if [ -r /opt/aksara/pnpm-10.34.7.tgz ]; then
+    cache="$(mktemp -d)"
+    if timeout --kill-after=5s 120 npm --cache "$cache" --offline install --global --prefix /usr/local --ignore-scripts --omit=optional --no-audit --no-fund /opt/aksara/pnpm-10.34.7.tgz; then
+      echo "PNPM repair completed"
+    else
+      echo "PNPM offline repair failed"
+    fi
+    rm -rf -- "$cache"
+  else
+    echo "PNPM repair asset missing"
+  fi
+fi
 # Probe every import independently; never stop at the first missing module.
 python_fail=0
 for module in numpy scipy pandas PIL matplotlib docx openpyxl pptx reportlab sqlite3; do
