@@ -55,6 +55,14 @@ internal object CortexAgentProviders {
     fun variable(slot:CortexSlot,provider:String):String? =
         if(provider in ids(slot))hermes[provider]?.variable else null
     fun defaultModel(slot:CortexSlot,provider:String):String =
-        if(slot==CortexSlot.HERMES)hermes[provider]?.model.orEmpty() else ""
+        when(slot){
+            CortexSlot.HERMES->hermes[provider]?.model.orEmpty()
+            CortexSlot.OPENCODE->when(provider){
+                "openrouter"->"openrouter/openrouter/free"
+                "anthropic"->"anthropic/claude-sonnet-4-6"
+                else->""
+            }
+            else->""
+        }
     fun isCredentialVariable(variable:String):Boolean = hermes.values.any{it.variable==variable}
 }
