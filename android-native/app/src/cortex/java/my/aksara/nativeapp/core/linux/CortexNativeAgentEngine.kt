@@ -284,7 +284,7 @@ internal object CortexNativeAgentEngine {
                 delay(150)
             }
             if(running.exitValue()==0)return@withContext null
-            val stages=mapOf("payload" to "Invalid provider payload","official_writer" to "Official writer unavailable","read_profile" to "Profile read failed","clear_stale_route" to "Stale route cleanup failed","save_credential" to "Credential save failed","save_route" to "Route save failed","verify_route" to "Route verification failed")
+            val stages=mapOf("provider_registry" to "Provider unavailable in pinned Hermes registry","custom_route_conflict" to "Custom route conflicts with official provider; use official wizard","payload" to "Invalid provider payload","official_writer" to "Official writer unavailable","read_profile" to "Profile read failed","clear_stale_route" to "Stale route cleanup failed","save_credential" to "Credential save failed","save_route" to "Route save failed","verify_route" to "Route verification failed")
             val stage=log.inputStream().use{String(it.readNBytes(65536),Charsets.UTF_8)}.lineSequence()
                 .mapNotNull{line->if(line.startsWith("CORTEX_CONFIG_STAGE="))stages[line.substringAfter('=')] else null}.lastOrNull()
             stage ?: "Configuration exit "+running.exitValue()
