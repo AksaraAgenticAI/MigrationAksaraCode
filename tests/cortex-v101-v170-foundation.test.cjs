@@ -93,3 +93,34 @@ test('team handoff shares workspace and unresolved review survives queue recover
  assert.match(controller,/state\(it\).workspace==old.workspace/);
  assert.match(screen,/onMonitor=\{dialog="Runtime"\}/);
 });
+
+test('simple settings and storage icon keep advanced functionality opt-in',()=>{
+ const c=read(kotlin+'CortexAgentCredential.kt');
+ assert.match(c,/openrouter\/openrouter\/free/);
+ assert.match(panel,/Change Model \(Optional\)/);
+ assert.match(panel,/Advanced Settings/);
+ assert.match(screen,/"Storage" to "cortex-folder"/);
+ assert.match(screen,/private fun CortexFolderIcon/);
+});
+test('native queue persists before admission and never replays an interrupted task',()=>{
+ const queue=read(kotlin+'CortexNativeQueue.kt');
+ const history=read(kotlin+'CortexAgentHistory.kt');
+ assert.match(queue,/if\(it.state=="Running"\)it.copy\(state="Interrupted"\)/);
+ assert.match(queue,/indexOfFirst\{it.state=="Queued"\}/);
+ assert.match(controller,/q=q.mark\(current,"Running"\)\s+persistQueue\(slot,q\)/);
+ assert.match(controller,/receipt.await\(\)/);
+ assert.match(controller,/if\(!success\)break/);
+ assert.match(history,/cipher.updateAAD\(\("queue:"\+slot.name\)/);
+ assert.match(history,/put\("durationMs",row.durationMs\)/);
+ assert.match(panel,/Continue Remaining/);
+});
+test('approval recovery resumes an exact official session and offline audit is scoped',()=>{
+ const agents=read(root+'assets/cortex-foundation/aksara-agents');
+ assert.match(agents,/resume-approval-locked/);
+ assert.match(agents,/exec hermes --resume "\$3"/);
+ assert.match(panel,/Review in Hermes Session/);
+ assert.match(doctor,/--skill-audit/);
+ assert.match(doctor,/Shell heredoc/);
+ assert.match(doctor,/--repair-workstation/);
+ assert.match(doctor,/session-opencode.lock.*session-hermes.lock/);
+});
