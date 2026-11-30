@@ -15,7 +15,7 @@ internal data class CortexNativeState(
     val artifacts:List<CortexPreviewRuntime.StorageEntry> = emptyList(),val artifactNotice:Boolean=false,val artifactPartial:Boolean=false,
     val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
     val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String="",
-    val startedElapsedMs:Long=0L,val durationMs:Long?=null
+    val startedElapsedMs:Long=0L,val durationMs:Long?=null,val approval:CortexNativeApproval?=null,val approvalSending:Boolean=false
 ) {
     fun configured(workspace:String,mode:String,model:String,provider:String,session:String):CortexNativeState {
         val changed=workspace!=this.workspace||mode!=this.mode||model!=this.model||provider!=this.provider||session!=this.session
@@ -162,7 +162,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         val warning=resourceWarning()
         val started=android.os.SystemClock.elapsedRealtime()
-        update(slot){it.copy(startedElapsedMs=started,durationMs=null,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        update(slot){it.copy(startedElapsedMs=started,durationMs=null,approval=null,approvalSending=false,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -182,6 +182,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
                         val operation=when(event.type){
                             "stage"->event.label+" · "+event.text
                             "start"->event.label.ifBlank{"Engine started"}
+                            "approval"->"Waiting for your approval"
+                            "approval_closed"->"Awaiting engine event"
                             "text"->"Receiving agent response"
                             "tool"->event.label.ifBlank{"Tool"}+event.text.takeIf{it.isNotBlank()}?.let{" · "+it}.orEmpty()
                             "tool_result"->event.label.ifBlank{"Tool"}+" · "+event.text.ifBlank{"Returned"}
@@ -197,7 +199,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             "log"->s.liveDetail
                             else->""
                         }
-                        s.copy(liveOperation=operation,liveDetail=detail,cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
+                        s.copy(approval=when(event.type){"approval"->event.approval;"approval_closed"->if(s.approval?.nonce==event.text)null else s.approval;else->s.approval},
+                            approvalSending=if(event.type=="approval"||event.type=="approval_closed"&&s.approval?.nonce==event.text)false else s.approvalSending,
+                            liveOperation=operation,liveDetail=detail,cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
                             activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
                             toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(req.operation=="run"&&event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
@@ -228,7 +232,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 if(req.operation=="run")persistHistory(slot)
             }
             finally{
-                update(slot){it.copy(startedElapsedMs=0L,durationMs=(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L))}
+                update(slot){it.copy(approval=null,approvalSending=false,startedElapsedMs=0L,durationMs=(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L))}
                 jobs.remove(slot);changed();finished()
             }
         }
@@ -327,6 +331,16 @@ internal class CortexNativeAgentController(private val app:Application,private v
             }finally{queueJobs.remove(slot);changed()}
         }
         queueJobs[slot]=job;changed();job.start();return true
+    }
+    fun respondApproval(slot:CortexSlot,nonce:String,choice:String){
+        val current=state(slot)
+        val approval=current.approval?:return
+        if(slot!=CortexSlot.HERMES||!isBusy(slot)||current.approvalSending||approval.nonce!=nonce||choice !in setOf("once","deny"))return
+        update(slot){it.copy(approvalSending=true)}
+        scope.launch{
+            val sent=try{CortexNativeAgentEngine.respondApproval(app,approval,choice)}catch(e:CancellationException){throw e}catch(_:Exception){false}
+            if(!sent&&state(slot).approval?.nonce==nonce)update(slot){it.copy(approvalSending=false,diagnostic="Approval response not delivered. Try again or stop the task.")}
+        }
     }
     fun cancel(slot:CortexSlot){
         queueJobs[slot]?.cancel()
