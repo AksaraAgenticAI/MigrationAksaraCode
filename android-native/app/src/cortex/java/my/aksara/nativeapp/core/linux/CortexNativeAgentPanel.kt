@@ -82,7 +82,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
 
 @Composable
 private fun AgentButton(label:String,enabled:Boolean=true,action:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=action),radius=13.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=action),radius=13.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
         Text(label,color=if(enabled)agentGold else agentMuted,fontSize=12.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=11.dp))
     }
 }
@@ -113,7 +113,7 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
         CortexArtifacts.interpreter(entry.name)!=null -> "Source"
         else -> "File"
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(onClick=onOpen),radius=12.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onOpen),radius=12.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
         Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon("file-text",Modifier.size(20.dp),agentGold)
             Column(Modifier.weight(1f)){
@@ -205,7 +205,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     Column(modifier.padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         if(busy){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2)
+                Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f).aksaraMotionChange(s.liveOperation),maxLines=2)
                 if(s.startedElapsedMs>0L) Text(cortexElapsedLabel(elapsed),color=agentMuted,fontSize=10.sp)
                 TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text("Stop",color=agentRed,fontSize=11.sp)}
             }
@@ -266,14 +266,14 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(!busy&&s.status !in setOf("Idle","Online")){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                Text(s.status,color=if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold,
+                Text(s.status,color=aksaraMotionColor(if(s.status in setOf("Completed","Verified","Installed"))agentGreen else if(s.status=="Failed")agentRed else agentGold),
                     fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
                 val metrics=listOfNotNull(s.durationMs?.let{cortexElapsedLabel(it)},s.exit?.let{"Exit $it"}).joinToString(" · ")
                 if(metrics.isNotBlank())Text(metrics,color=agentMuted,fontSize=10.sp,maxLines=1)
             }
         }
         if(s.diagnostic.isNotEmpty()){
-            Text(s.diagnostic,color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            Text(s.diagnostic,modifier=Modifier.aksaraMotionChange(s.diagnostic),color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
             if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text(if(slot==CortexSlot.HERMES)"Auto Free belum mendapat provider yang serasi. Cuba semula selepas cooldown; semak View Logs." else "Semak Provider Status atau Configure Provider sebelum cuba semula.",color=agentMuted,fontSize=11.sp)
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text("Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan.",color=agentMuted,fontSize=11.sp)
         }
