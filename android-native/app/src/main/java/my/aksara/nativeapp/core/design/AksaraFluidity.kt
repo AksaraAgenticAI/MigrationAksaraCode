@@ -25,8 +25,8 @@ internal object FluidityTypography {
     val mono by lazy { FontFamily(Font(R.font.jetbrains_mono_regular)) }
 }
 
-// Lens samples the actual filtered backdrop, not a painted gradient or glow.
-// Only applied to compact controls; cached by actual pixel size.
+// V3 samples the real scene with a low-radius backdrop filter. No decorative glow.
+// Cache the GPU effect per lens geometry; unsupported devices retain a readable fallback.
 internal class FluidityLens {
     private val shader = if(Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(SOURCE) }.getOrNull() else null
     private var width = -1f
@@ -57,20 +57,25 @@ internal class FluidityLens {
                 float2 q = abs(local) - (center-float2(corner));
                 float2 outside = max(q,float2(0.0));
                 float distance = -(length(outside)+min(max(q.x,q.y),0.0)-corner);
-                float band = max(2.0,min(extent.x,extent.y)*0.16);
+                float band = clamp(min(extent.x,extent.y)*0.23, 4.0, 36.0);
                 float falloff = 1.0-smoothstep(0.0,band,distance);
                 float2 normal = length(outside)>0.001 ? normalize(outside)*sign(local) :
                     (q.x>q.y ? float2(sign(local.x),0.0) : float2(0.0,sign(local.y)));
                 float2 direction = normal;
-                float2 samplePoint = clamp(p-direction*band*0.24*falloff, float2(0.5),extent-float2(0.5));
+                float bevel = falloff*falloff;
+                float2 samplePoint = clamp(p-direction*band*0.72*bevel, float2(0.5),extent-float2(0.5));
                 half4 color = backdrop.eval(samplePoint);
                 // Directional edge highlight, based on the sampled material luminance.
                 half light = dot(color.rgb,half3(0.2126,0.7152,0.0722));
                 // Limit glare under text on bright ocean pixels. Preserve alpha.
                 half glare = half(smoothstep(0.20,0.78,float(light)));
-                color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.43);
-                half spec = half(falloff*falloff*max(0.0,dot(direction,float2(-0.55,-0.83))))*0.15;
-                color.rgb = mix(color.rgb,half3(color.a),spec*(0.35+0.65*light));
+                color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.24);
+                float rim = 1.0-smoothstep(0.0,2.2,max(distance,0.0));
+                float lighting = dot(direction,float2(-0.55,-0.83));
+                half spec = half(rim*(0.13+0.58*max(0.0,lighting)) + bevel*max(0.0,lighting)*0.16);
+                color.rgb = mix(color.rgb,half3(color.a),spec*(0.6+0.4*light));
+                half shade = half(bevel*max(0.0,-lighting)*0.20);
+                color.rgb *= 1.0-shade;
                 return color;
             }
         """

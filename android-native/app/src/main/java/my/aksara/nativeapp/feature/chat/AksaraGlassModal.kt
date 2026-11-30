@@ -17,10 +17,10 @@ import my.aksara.nativeapp.core.design.*
  * Menu dialogs stay fixed; entered detail content may scroll inside the glass.
  */
 internal object AksaraModalStyle {
-    val radius = 19.dp
+    val radius = 27.dp
     val blur = 4.dp
     val border = Color(244, 217, 176, 94)
-    val scrim = Color(2, 6, 13, 64)
+    val scrim = Color(2, 6, 13, 54)
     val side = 21.dp
 }
 
@@ -33,22 +33,15 @@ internal fun AksaraGlassModal(
 ) {
     val margins = aksaraDeviceMargins()
     val haze = LocalBackdrop.current
-    val modalBackdrop = remember { HazeState() }
+    // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
         Box(
             Modifier.fillMaxSize()
-                .hazeSource(modalBackdrop)
-                .hazeEffect(haze, HazeStyle(
-                    tints = emptyList(),
-                    backgroundColor = Color(0xff070911),
-                    blurRadius = 14.dp,
-                    noiseFactor = 0f
-                ))
                 .background(AksaraModalStyle.scrim)
                 .clickable(onClick = onClose)
         )
-        CompositionLocalProvider(LocalBackdrop provides modalBackdrop) {
+        CompositionLocalProvider(LocalBackdrop provides haze) {
             AksaraGlassSurface(
                 Modifier.align(Alignment.Center)
                     .padding(horizontal = AksaraModalStyle.side)
@@ -64,7 +57,7 @@ internal fun AksaraGlassModal(
                     .clickable(enabled = false) {},
                 radius = AksaraModalStyle.radius,
                 blur = AksaraModalStyle.blur,
-                brush = DialogGradient,
+                role = LiquidGlassRole.Modal,
                 border = AksaraModalStyle.border
             ) {
                 content()

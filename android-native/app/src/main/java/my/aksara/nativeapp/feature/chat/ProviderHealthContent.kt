@@ -71,7 +71,7 @@ import java.util.Date
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
                         val normalized=normalizedStatus(id)
-                        AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange(id)},radius=12.dp,blur=4.dp){
+                        AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange(id)},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                             Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 AdaptiveProviderGlyph(id, normalized, state.providerRefreshing, state.lastProvider, state.busy, Modifier.size(15.dp))
                                 Column(Modifier.weight(1f)){
@@ -83,7 +83,7 @@ import java.util.Date
                     }
                 }
             }
-            AksaraGlassSurface(Modifier.fillMaxWidth().height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=12.dp,blur=4.dp){
+            AksaraGlassSurface(Modifier.fillMaxWidth().height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                 Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
                     Column(Modifier.weight(1f)){

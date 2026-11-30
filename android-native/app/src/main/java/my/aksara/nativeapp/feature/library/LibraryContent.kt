@@ -53,7 +53,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     Spacer(Modifier.height(14.dp))
     AksaraText("Arkib puisi · "+poems.size+" karya",size=12f,weight=600)
     Spacer(Modifier.height(8.dp))
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=14.dp){
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=22.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         BasicTextField(query,{query=it.take(100)},Modifier.fillMaxSize().padding(12.dp),
             singleLine=true,textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraColors.gold),
             decorationBox={inner->Box{if(query.isEmpty())AksaraText("Cari judul atau bait puisi",size=12f,color=AksaraColors.muted);inner()}})
@@ -65,7 +65,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     }
     Spacer(Modifier.height(9.dp))
     filtered.forEach{poem->
-        AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selected=if(selected==poem.id)-1 else poem.id},radius=14.dp){
+        AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selected=if(selected==poem.id)-1 else poem.id},radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(13.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     AksaraText(poem.title,Modifier.weight(1f),size=11.5f,weight=600)

@@ -64,10 +64,10 @@ internal fun ReactiveThinkingButton(
             stateDescription = thinkingModeLabel(mode) +
                 if (processing) " · Memproses" else " · Sedia"
             testTag = "thinking-glass-button"
-        }, radius = 13.dp, blur = 2.dp, brush = controlBrush,
+        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
         border = if (processing) brightEdge else controlEdge, saturation = 1f
     ) {
-        Box(
+        if(!LocalFluidityEnabled.current) Box(
             Modifier.align(Alignment.Center).size(32.dp)
                 .background(Brush.radialGradient(listOf(
                     AksaraColors.gold.copy(alpha = if(processing) .24f * pulse else .10f),
@@ -85,11 +85,11 @@ internal fun ReactiveSendButton(enabled: Boolean, onClick: () -> Unit) {
         Modifier.size(44.dp).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
             contentDescription = "Hantar soalan"
             testTag = "send-glass-button"
-        }, radius = 13.dp, blur = 2.dp, brush = controlBrush,
+        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
         // Idle never loses its glass outline; sending state increases emphasis.
         border = if(enabled) brightEdge else controlEdge, saturation = 1f
     ) {
-        Box(
+        if(!LocalFluidityEnabled.current) Box(
             Modifier.align(Alignment.Center).size(31.dp)
                 .background(Brush.radialGradient(listOf(
                     AksaraColors.gold.copy(alpha=if(enabled) .18f else .10f),
@@ -112,7 +112,7 @@ internal fun ReactiveVoiceChip(status: VoiceLinkState, compact: Boolean, motionV
                 testTag = "voice-status-chip"
             },
         radius=AksaraGlassTokens.capsuleRadius,
-        blur=AksaraGlassTokens.capsuleBlur
+        blur=1.dp,role=LiquidGlassRole.Floating
     ) {
         Row(
             Modifier.align(Alignment.Center),

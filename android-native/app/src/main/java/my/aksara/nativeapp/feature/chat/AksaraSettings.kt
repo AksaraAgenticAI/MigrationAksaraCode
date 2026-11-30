@@ -227,7 +227,7 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
     toggle:()->Unit,content:@Composable ()->Unit
 ) {
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=4.dp,
-        border=AksaraModalStyle.border) {
+        role=LiquidGlassRole.Row,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(9.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min=32.dp).aksaraBouncyClick(onClick=toggle).padding(vertical=3.dp),
                 horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {

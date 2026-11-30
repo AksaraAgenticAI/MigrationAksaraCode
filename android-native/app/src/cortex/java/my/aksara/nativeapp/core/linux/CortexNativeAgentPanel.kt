@@ -63,8 +63,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
             verticalArrangement=Arrangement.spacedBy(3.dp)){
             Text(name,color=agentGold,fontSize=11.sp,fontFamily=FluidityTypography.heading)
             Box(Modifier.clip(bubbleShape)
-                .background(if(fromUser)Color(0x26DFC18B) else Color(0x25101014))
-                .border(1.dp,if(fromUser)agentEdge else agentEdge.copy(alpha=.55f),bubbleShape)
+                .background(if(fromUser)Color(0x4D0A1925) else Color(0x330A1925))
                 .padding(horizontal=11.dp,vertical=8.dp)){
                 if(fromUser)SelectionContainer{Text(value,color=agentText,fontSize=13.sp)}
                 else AgentMarkdown(value.take(100000))
