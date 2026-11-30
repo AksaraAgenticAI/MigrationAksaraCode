@@ -34,14 +34,15 @@ internal class FluidityLens {
     private var radius = -1f
     private var cached: RenderEffect? = null
     fun effect(w:Float,h:Float,r:Float):RenderEffect? {
-        if(Build.VERSION.SDK_INT < 33 || w <= 1f || h <= 1f || shader == null) return null
+        if(Build.VERSION.SDK_INT < 33 || w <= 1f || h <= 1f) return null
+        val activeShader = shader ?: return null
         val corner=r.coerceIn(0f,minOf(w,h)*.5f)
         if(w == width && h == height && corner == radius) return cached
         width=w; height=h; radius=corner
         cached=runCatching {
-            shader.setFloatUniform("extent",w,h)
-            shader.setFloatUniform("corner",corner)
-            android.graphics.RenderEffect.createRuntimeShaderEffect(shader,"backdrop").asComposeRenderEffect()
+            activeShader.setFloatUniform("extent",w,h)
+            activeShader.setFloatUniform("corner",corner)
+            android.graphics.RenderEffect.createRuntimeShaderEffect(activeShader,"backdrop").asComposeRenderEffect()
         }.getOrNull()
         return cached
     }
