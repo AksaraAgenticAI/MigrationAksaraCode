@@ -62,7 +62,8 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
                 }
             }
         }
-        Slider(value=visualPosition,onValueChange={dragging=true;position=it},onValueChangeFinished={dragging=false;select(position.roundToInt().coerceIn(0,2))},valueRange=0f..2f,steps=1,enabled=enabled,modifier=Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},colors=SliderDefaults.colors(thumbColor=AksaraColors.gold,activeTrackColor=AksaraColors.gold,inactiveTrackColor=AksaraColors.muted.copy(alpha=.32f)),thumb={
+        val sliderColors=SliderDefaults.colors(thumbColor=AksaraColors.gold,activeTrackColor=AksaraColors.gold,inactiveTrackColor=AksaraColors.muted.copy(alpha=.32f),activeTickColor=Color.Transparent,inactiveTickColor=Color.Transparent,disabledActiveTickColor=Color.Transparent,disabledInactiveTickColor=Color.Transparent)
+        Slider(value=visualPosition,onValueChange={dragging=true;position=it},onValueChangeFinished={dragging=false;select(position.roundToInt().coerceIn(0,2))},valueRange=0f..2f,steps=1,enabled=enabled,modifier=Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},colors=sliderColors,track={sliderState->SliderDefaults.Track(sliderState=sliderState,enabled=enabled,colors=sliderColors,drawStopIndicator={})},thumb={
             Box(Modifier.size(20.dp).background(if(enabled) AksaraColors.gold else AksaraColors.muted,CircleShape))
         })
     }
