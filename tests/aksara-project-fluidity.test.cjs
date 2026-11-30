@@ -70,7 +70,7 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
 });
 
 test("Ocean optical material controls glare without altering wallpaper",()=>{
- assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.24/);
+ assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.48/);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
 

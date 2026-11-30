@@ -28,7 +28,7 @@ internal object FluidityTypography {
 // V3 samples the real scene with a low-radius backdrop filter. No decorative glow.
 // Cache the GPU effect per lens geometry; unsupported devices retain a readable fallback.
 internal class FluidityLens {
-    private val shader = if(Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(SOURCE) }.getOrNull() else null
+    private val shader = if(Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(SOURCE) }.onFailure { android.util.Log.w("AksaraOptics", "Optical shader unavailable", it) }.getOrNull() else null
     private var width = -1f
     private var height = -1f
     private var radius = -1f
@@ -68,14 +68,14 @@ internal class FluidityLens {
                 // Directional edge highlight, based on the sampled material luminance.
                 half light = dot(color.rgb,half3(0.2126,0.7152,0.0722));
                 // Limit glare under text on bright ocean pixels. Preserve alpha.
-                half glare = half(smoothstep(0.20,0.78,float(light)));
-                color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.24);
+                half glare = half(smoothstep(0.42,0.88,float(light)));
+                color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.48);
                 float rim = 1.0-smoothstep(0.0,2.2,max(distance,0.0));
                 float lighting = dot(direction,float2(-0.55,-0.83));
                 half spec = half(rim*(0.13+0.58*max(0.0,lighting)) + bevel*max(0.0,lighting)*0.16);
                 color.rgb = mix(color.rgb,half3(color.a),spec*(0.6+0.4*light));
                 half shade = half(bevel*max(0.0,-lighting)*0.20);
-                color.rgb *= 1.0-shade;
+                color.rgb *= half(1.0)-shade;
                 return color;
             }
         """
