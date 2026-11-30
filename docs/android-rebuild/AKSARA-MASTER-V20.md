@@ -44,3 +44,9 @@ Status: partial implementation, review branch only. No merge, release or APK val
 - Shared palette now also covers Main Chat composer icons; literary route text/icon palette protected. Runtime ANSI and execution code untouched.
 - Original CI audit at a95e617: 1,110 candidates, 648 packaged, 462 unresolved, 6,731,757 instruction bytes. License recognizer corrected for complete Apache texts without appendix, MIT License label and third-party notices; new audit required. No license assumed from public visibility.
 - Cortex QA now runs on the review branch without publishing a development release. APK acceptance verifies each bundled skill hash and license file. Official brand logo rights, remaining upstream licenses/assets, backend provider compatibility and device acceptance remain release gates.
+
+## Final Studio and brand-mark follow-up
+- Studio Gallery/History: removed pagination state, all counters and navigation arrows, replaced with bounded lazy continuous lists preserving all matching records, image thumbnails, delete/open/reuse and search. Aspect ratios (including 1:1) and meaningful provider safety and delete confirmations remain.
+- Settings: removed four section subtitles and the Backend Cloud footer. Seed hint and valid model metadata retained.
+- Plugins: nine local vector brand marks wired into organizations and skill rows, no invented letter badges, no decorative chevrons. Provenance and MIT/CC0 collection notices included at assets/brand-notices. Brand artwork is sourced from pinned LobeHub/Simple Icons, not a claim of direct publisher supply or trademark permission. Public release remains subject to brand rights checks.
+- Latest confirmed earlier audit: 650 candidate instructions packaged, 460 pending, 6,744,661 SKILL.md bytes; not final license clearance. New source contracts verify continuous lists, all marks and removal of redundant decorations. Physical-device visual verification and complete Android build remain pending.
