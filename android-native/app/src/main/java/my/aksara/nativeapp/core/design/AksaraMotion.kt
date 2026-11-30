@@ -138,7 +138,7 @@ fun Modifier.aksaraModalEntrance():Modifier {
         targetValue=if(entered || !motion)1f else .96f,
         animationSpec=if(!motion)snap() else spring(
             dampingRatio=if(locked)Spring.DampingRatioMediumBouncy else .8f,
-            stiffness=if(locked)Spring.StiffnessMediumLow else Spring.StiffnessMediumHigh
+            stiffness=if(locked)Spring.StiffnessMediumLow else 900f
         ),
         label="aksara-modal-scale"
     )
