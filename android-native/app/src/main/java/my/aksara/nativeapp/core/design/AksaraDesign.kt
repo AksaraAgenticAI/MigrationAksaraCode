@@ -70,6 +70,17 @@ object AksaraColors {
     val muted = Color(0xffb9c1cd)
     val border = Color(244, 225, 192, 79)
 }
+/** Shared visual palette for Main Chat and Cortex; literary palette stays unchanged. */
+object AksaraUnifiedGlass {
+    val primary = Color(0xFFF4F7FB)
+    val secondary = Color(0xFFD6DEE8)
+    val muted = Color(0xFFAEB9C7)
+    val accent = Color(0xFFD6B56E)
+    val ready = Color(0xFF9ED8B5)
+    val edge = Color.White.copy(alpha=.17f)
+    val assistantBubble = Color(0x6B1C2632)
+    val userBubble = Color(0x7A141C24)
+}
 @OptIn(ExperimentalTextApi::class)
 object AksaraTypography {
     // Explicit supported axes avoid relying on platform synthesis or an absent 'ital' axis.
@@ -84,7 +95,12 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
     val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
-    val ink=if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
+    val ink=if(LocalFluidityEnabled.current) when(color) {
+        AksaraColors.text -> AksaraUnifiedGlass.primary
+        AksaraColors.muted -> AksaraUnifiedGlass.secondary
+        AksaraColors.gold -> AksaraUnifiedGlass.accent
+        else -> color
+    } else color
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
@@ -119,7 +135,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
  * The Haze source remains the real scene, never a previous lens's tint. */
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
-    role: LiquidGlassRole = LiquidGlassRole.Auto, content: @Composable BoxScope.() -> Unit) {
+    role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val material = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
@@ -138,12 +154,13 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         LiquidGlassRole.Modal -> Color(0x650B1722)
         LiquidGlassRole.Floating -> Color(0x350A1722)
         LiquidGlassRole.Row -> Color(0x0DFFFFFF)
-        LiquidGlassRole.Bubble -> Color(0x65091320)
+        LiquidGlassRole.Bubble -> bubbleTint ?: Color(0x65091320)
         else -> Color.Transparent
     }
     val accent = LocalGlassOutlineAccent.current
     val selected = accent ?: border.takeIf { it.alpha >= .8f }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
+        else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier.border(.5.dp,AksaraUnifiedGlass.edge,shape)
         else if(optical && !useShader) Modifier.border(.5.dp,Color.White.copy(alpha=.25f),shape)
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
@@ -182,6 +199,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
 }
 private val iconPaths = mapOf(
+    "attachment-plus" to listOf("M12 5v14M5 12h14"),
+    "attachment-gallery" to listOf("M6 3h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z","M3 7v14h14","M8 15l4-4 3 3 2-2 4 4","M10 7a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z"),
+    "attachment-film" to listOf("M4 3h16v18H4Z","M8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4M8 12h8"),
+    "attachment-waveform" to listOf("M3 12h2l2-5 3 10 3-14 3 16 2-7h3"),
     "search" to listOf("M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z", "m16 16 5 5"),
     // Unique semantic identities, shared 24dp stroke treatment with all native icons.
     "settings" to listOf("M9.5 3h5l.5 2.4 1.7 1 2.3-.8 2.5 4.3-1.8 1.6v2l1.8 1.6-2.5 4.3-2.3-.8-1.7 1-.5 2.4h-5L9 19.6l-1.7-1-2.3.8-2.5-4.3 1.8-1.6v-2L2.5 9.9 5 5.6l2.3.8 1.7-1Z", "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z"),
@@ -242,5 +263,6 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, color, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(color,1.55f,it)} } }
+    val ink=if(LocalFluidityEnabled.current && color==AksaraColors.gold) AksaraUnifiedGlass.accent else color
+    Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
 }
