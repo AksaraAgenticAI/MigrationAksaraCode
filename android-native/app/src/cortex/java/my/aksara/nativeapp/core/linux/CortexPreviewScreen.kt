@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.Lifecycle
@@ -735,7 +736,7 @@ private fun CortexStorageBrowser(
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
     val foreground=aksaraMotionColor(if(selected) pale else muted)
-    AksaraGlassSurface(modifier.height(51.dp).selectable(selected=selected,role=Role.Tab,onClick=onSelect),
+    AksaraGlassSurface(modifier.height(51.dp).clip(RoundedCornerShape(24.dp)).selectable(selected=selected,interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Tab,onClick=onSelect),
         radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=outline) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
@@ -1005,7 +1006,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
                     color=gold,fontSize=19.sp,fontFamily=FluidityTypography.heading,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
                 Box(Modifier.size(44.dp).semantics { contentDescription="Close Dialog" }.clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
             }
-            HorizontalDivider(color=glassEdge.copy(alpha=.55f))
+            if(title !in setOf("GitHub","Packages","Doctor","Storage")) HorizontalDivider(color=glassEdge.copy(alpha=.55f))
             // Only overflows on small windows, large fonts or expanded detail.
             Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
         }
@@ -1065,10 +1066,9 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
         CortexStatusLine("Thermal Status",m.thermal)
         CortexStatusLine("Resource Governor",if(m.governor) "Normal" else "Restricted",if(m.governor) green else gold)
         CortexStatusLine("Runtime Uptime",if(readySince>0) android.text.format.DateUtils.formatElapsedTime(m.uptime/1000) else "—")
-        CortexStatusLine("Linux Child CPU","Not Sampled")
     }
     HorizontalDivider(color=glassEdge)
-    CortexStatusLine("Active Sessions","$active / $total",gold)
+    CortexStatusLine("Active Sessions",active.toString(),gold)
     CortexStatusLine("Native ELF Loader",if(status=="Ready") "Verified" else status,if(status=="Ready") green else gold)
     CortexStatusLine("Developer Overlay",when(overlayReady){true->"Verified";false->"Degraded";null->"Not Checked"},if(overlayReady==true) green else gold)
 }
@@ -1079,7 +1079,7 @@ private fun CortexMeter(label:String,value:Float?) {
         Text(label,color=pale,fontSize=12.sp,modifier=Modifier.weight(1f))
         Text(value?.let { "${(it*100).toInt()}%" } ?: "N/A",color=gold,fontSize=12.sp)
     }
-    if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=gold,trackColor=red.copy(alpha=.22f))
+    if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=gold,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f),drawStopIndicator={})
 }
 
 
