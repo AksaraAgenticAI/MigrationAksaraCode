@@ -104,17 +104,17 @@ test('session provider configuration does not place keys in prompts, argv or che
 });
 
 
-test('Hermes provider uses pinned official profile writer and stdin instead of transient gateway environment',()=>{
+test('Hermes uses managed free-only profile and rejects legacy overrides',()=>{
  const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
- assert.match(bridge,/from hermes_cli.credential_lifecycle import save_provider_env_credential/);
- assert.match(bridge,/save_provider_env_credential\(variable,key\)/);
- assert.match(bridge,/set_config_value\("model.provider",provider\)/);
- assert.match(bridge,/set_config_value\("model.default",model\)/);
- assert.match(engine,/credential.writeHermesPayload\(it,provider,model\)/);
- assert.match(controller,/CortexNativeAgentEngine.configureHermes/);
- assert.match(shell,/configure-provider/);
+ const router=fs.readFileSync(assets+'aksara_hermes_auto_free.py','utf8');
+ assert.match(bridge,/from aksara_hermes_auto_free import BASE, MODEL, prepare, serve/);
+ assert.match(bridge,/router\.last is None or router\.incomplete/);
+ assert.match(router,/ROUTES = \("Kilo", "OVHcloud", "AI Horde"\)/);
+ assert.match(router,/kilo-auto\/free/);
+ assert.doesNotMatch(engine,/fun configureHermes/);
+ assert.doesNotMatch(controller,/CortexNativeAgentEngine\.configureHermes/);
+ assert.match(shell,/manual provider setup is retired/);
 });
-
 
 test('ecosystem live status and artifact discovery use actual runtime events and filesystem observations',()=>{
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');

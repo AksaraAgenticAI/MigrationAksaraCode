@@ -223,7 +223,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                     if(health!="Online") Text(health,color=when(health){"Verified","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(if(slot==CortexSlot.HERMES)"Auto Free" else s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it in setOf("Kilo","OVHcloud","AI Horde")}?.let{"Auto Free · Last: "+it} ?: "Auto Free" else s.model.ifEmpty{"Engine Default"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
                     if(slot==CortexSlot.OPENCODE)Text(s.mode.replaceFirstChar{it.uppercase()},color=agentMuted,fontSize=10.sp)
                     if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
                 }

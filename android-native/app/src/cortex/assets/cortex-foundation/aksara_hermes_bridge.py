@@ -327,8 +327,14 @@ def main():
             cleaned += ['--model', MODEL, '--provider', 'custom', '--base-url', BASE, '--api-key', token]
             from hermes_cli.main import main as hermes_main
             sys.argv = ['hermes', *cleaned]
-            with serve(token, profile_home()):
-                result = hermes_main()
+            with serve(token, profile_home()) as router:
+                try:
+                    result = hermes_main()
+                except SystemExit as exc:
+                    result = exc.code if type(exc.code) is int else 1 if exc.code else 0
+                if mode == 'run' and (type(result) is not int or result == 0) and (router.last is None or router.incomplete):
+                    print('Hermes Auto Free: no verified complete upstream inference', file=sys.stderr, flush=True)
+                    return 70
             return result if type(result) is int else 0
         if arguments[:1]==['interrupt'] and len(arguments)==2:
             return bootstrap('interrupt',arguments[1],[])

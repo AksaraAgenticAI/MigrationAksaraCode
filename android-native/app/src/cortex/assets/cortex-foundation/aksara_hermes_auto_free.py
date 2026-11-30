@@ -195,6 +195,7 @@ class Router:
         self.cooldowns = {}
         self.lock = threading.Lock()
         self.last = None
+        self.incomplete = False
         if self.health_path and self.health_path.is_file() and not self.health_path.is_symlink():
             try:
                 saved = json.loads(self.health_path.read_text())
@@ -338,6 +339,7 @@ class Router:
                         if isinstance(error, urllib.error.HTTPError):
                             error.close()
                         if committed:
+                            router.incomplete = True
                             self.close_connection = True
                             return
                 return self.json_reply(503, {"error":{"message":"Hermes Auto Free: no compatible free provider available","type":"provider_unavailable"}})

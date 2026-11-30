@@ -67,12 +67,13 @@ class CortexNativeAgentEngineTest {
         assertTrue(CortexTaskEvidence.missing(video,listOf("animation.mp4")).isEmpty())
         assertEquals(setOf("csv","png"),CortexTaskEvidence.missing("Cipta dataset CSV dan hasilkan graf PNG",emptyList()))
         assertTrue(CortexTaskEvidence.expected("Audit environment Ubuntu. Semak FFmpeg dan Python.").isEmpty())
-        assertEquals("GOOGLE_API_KEY",CortexAgentProviders.variable(CortexSlot.HERMES,"gemini"))
+        assertNull(CortexAgentProviders.variable(CortexSlot.HERMES,"gemini"))
         assertNull(CortexAgentProviders.variable(CortexSlot.OPENCODE,"gemini"))
-        assertEquals("openrouter/free",CortexAgentProviders.defaultModel(CortexSlot.HERMES,"openrouter"))
-        assertEquals(28,CortexAgentProviders.ids(CortexSlot.HERMES).size)
-        assertTrue(CortexAgentProviders.ids(CortexSlot.HERMES).all{CortexAgentProviders.defaultModel(CortexSlot.HERMES,it).isNotBlank()})
-        assertEquals("DEEPSEEK_API_KEY",CortexAgentProviders.variable(CortexSlot.HERMES,"deepseek"))
+        assertEquals("aksara-auto-free",CortexAgentProviders.defaultModel(CortexSlot.HERMES,""))
+        assertTrue(CortexAgentProviders.ids(CortexSlot.HERMES).isEmpty())
+        assertEquals("OPENROUTER_API_KEY",CortexAgentProviders.variable(CortexSlot.OPENCODE,"openrouter"))
+        val h=CortexNativeAgentEngine.taskArgs("hermes","hi","build","legacy-model","legacy-provider","")
+        assertFalse(h.contains("--model"));assertFalse(h.contains("--provider"))
     }
     @Test fun invalidModelAndSessionAreRejected() {
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}

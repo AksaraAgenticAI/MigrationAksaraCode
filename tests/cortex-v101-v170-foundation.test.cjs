@@ -45,13 +45,13 @@ test('header maps each real slot individually and preserves animation gating',()
   assert.match(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
 });
-test('Hermes configuration stage is bounded, allowlisted and credentials stay out of UI',()=>{
-  assert.match(bridge,/CORTEX_CONFIG_STAGE=\x27\+stage/);
-  for(const stage of ['payload','official_writer','read_profile','clear_stale_route','save_credential','save_route','verify_route'])assert.ok(bridge.includes("stage='"+stage+"'"));
-  assert.match(engine,/log.length\(\)>65536L/);
-  assert.match(engine,/stages\[line.substringAfter\('='/);
-  assert.match(engine,/log.delete\(\)/);
-  assert.match(controller,/hermesProfileConfigured.remove\(slot\)/);
+test('Hermes automatic profile migration uses private atomic files and no manual keys',()=>{
+  const free=read(root+'assets/cortex-foundation/aksara_hermes_auto_free.py');
+  assert.match(free,/os\.replace\(tmp, path\)/);
+  assert.match(free,/secrets\.token_hex\(32\)/);
+  assert.match(free,/auth_data\.pop\("credential_pool", None\)/);
+  assert.match(bridge,/prepare\(profile_home\(\)\)/);
+  assert.doesNotMatch(controller,/hermesProfileConfigured/);
 });
 test('elapsed duration comes from monotonic task clock; cards use observed artifacts',()=>{
   assert.match(controller,/val started=android.os.SystemClock.elapsedRealtime\(\)/);
@@ -61,20 +61,12 @@ test('elapsed duration comes from monotonic task clock; cards use observed artif
   assert.match(panel,/lifecycle.repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
 });
 
-test('provider catalog contains 28 explicit presets and key-only native setup',()=>{
+test('Hermes has no manual provider catalog; OpenCode credentials stay independent',()=>{
  const catalog=read(kotlin+'CortexAgentCredential.kt');
- const rows=[...catalog.matchAll(/"([a-z0-9-]+)" to Preset\("([A-Z0-9_]+)","([^"]+)"\)/g)];
- assert.equal(rows.length,28);
- assert.equal(new Set(rows.map(r=>r[1])).size,28);
- assert.ok(rows.some(r=>r[1]==='openrouter'&&r[3]==='openrouter/free'));
- assert.match(bridge,/valid_key_provider\(provider,variable,registry_lookup\)/);
- assert.match(bridge,/if provider=="openrouter":\s+return variable=="OPENROUTER_API_KEY"/);
- assert.match(bridge,/variable in config.api_key_env_vars/);
- assert.match(bridge,/get_env_value_prefer_dotenv\(variable\)!=key/);
+ assert.match(catalog,/CortexSlot.HERMES->emptyList\(\)/);
+ assert.match(catalog,/CortexSlot.OPENCODE->listOf\("openrouter","anthropic"\)/);
+ assert.match(panel,/if\(providerSetup&&slot==CortexSlot.OPENCODE\)/);
  assert.match(panel,/AksaraGlassModal\(onClose=\{providerMenu=false\}/);
- assert.match(panel,/Column\(Modifier.weight\(1f\).verticalScroll/);
- assert.doesNotMatch(panel,/Disimpan dalam profil Hermes; menggantikan/);
- assert.match(panel,/Text\(id,color=if\(selected==id\)agentGold else agentText/);
  assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
 });
 test('PNPM bundled tarball is checked and offline repair is tested',()=>{
@@ -126,7 +118,7 @@ test('native queue persists before admission and never replays an interrupted ta
 test('approval recovery resumes an exact official session and offline audit is scoped',()=>{
  const agents=read(root+'assets/cortex-foundation/aksara-agents');
  assert.match(agents,/resume-approval-locked/);
- assert.match(agents,/exec hermes --resume "\$3"/);
+ assert.match(agents,/aksara_hermes_bridge\.py interactive --resume "\$3"/);
  assert.match(panel,/Review in Hermes Session/);
  assert.match(doctor,/--skill-audit/);
  assert.match(doctor,/Shell heredoc/);
