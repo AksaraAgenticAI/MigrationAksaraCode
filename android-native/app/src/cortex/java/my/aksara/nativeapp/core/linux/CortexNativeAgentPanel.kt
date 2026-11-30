@@ -194,6 +194,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 else->"Agent menggunakan provider dan permission polisi asal. Ia boleh menjalankan tools atau mengubah fail; workspace bukan sandbox tambahan. Caj provider mungkin berlaku. Tiada auto-approval atau bypass ditambah."
             },color=agentText,fontSize=12.sp)
             if(request.prompt.isNotEmpty())Text(request.prompt.take(1800),color=agentText,fontSize=12.sp)
+            if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
             AgentButton("Confirm"){vm.confirmNative(slot)}
             AgentButton("Cancel"){controller.dismiss(slot)}
             if(s.status=="Resource Restricted") Text("RAM atau suhu peranti tidak mengizinkan kerja berat.",color=agentRed,fontSize=11.sp)
