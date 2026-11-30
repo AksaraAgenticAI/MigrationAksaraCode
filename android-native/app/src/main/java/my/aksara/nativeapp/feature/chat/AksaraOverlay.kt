@@ -87,7 +87,7 @@ import my.aksara.nativeapp.feature.tools.*
         var expandedProviderId by remember(kind) { mutableStateOf("") }
         val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
-        val wrapModal=kind in setOf("thinking","attachments")||compactConnection
+        val wrapModal=kind in setOf("thinking","attachments","voice-permission","voice-permission-audio")||compactConnection
         val height=when(kind){"external-home"->245.dp;"response-details"->375.dp;"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides modalBackdrop) {
@@ -99,13 +99,11 @@ import my.aksara.nativeapp.feature.tools.*
                 if(kind in setOf("voice-permission","voice-permission-audio")) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
                         AksaraGlassSurface(Modifier.size(44.dp),radius=999.dp) { AksaraIcon("mic",Modifier.align(Alignment.Center).size(22.dp)) }
-                        Column { AksaraText("Aktifkan mikrofon",size=17f,line=22.1f,weight=600,family=AksaraTypography.heading);AksaraText("AKSARA VOICE CHAT",size=10f,tracking=1.2f,color=AksaraColors.muted) }
+                        AksaraText("Aktifkan mikrofon",size=17f,line=22.1f,weight=600,family=AksaraTypography.heading)
                     }
                     Spacer(Modifier.height(17.dp))
                     AksaraText("Aksara perlukan izin mikrofon untuk mendengar kau. Audio hanya dihantar ke Gemini Live apabila sesi suara aktif.",size=13f,line=21.45f,weight=500)
-                    Spacer(Modifier.height(17.dp))
-                    AksaraText("Android meminta kebenaran mikrofon selepas kau tekan Aktifkan Mikrofon.",size=11f,line=18.15f,color=AksaraColors.muted)
-                    Spacer(Modifier.weight(1f));Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(22.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraButton("Batal",onClose,Modifier.weight(.37f))
                         AksaraButton("Aktifkan Mikrofon",{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
