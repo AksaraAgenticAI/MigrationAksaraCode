@@ -27,7 +27,7 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexSessionChip\(/);
- assert.match(s,/selectable\(selected=selected,role=Role.Tab/);
+ assert.match(s,/selectable\(selected=selected,interactionSource=remember\{MutableInteractionSource\(\)\},indication=null,role=Role.Tab/);
  assert.match(s,/key\(slot\)/);
 });
 test('Runtime strip reflects state and stops animation outside resumed UI',()=>{

@@ -36,12 +36,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
 
-private val agentGold=Color(0xFFDFC18B)
-private val agentText=Color(0xFFF3F5F7)
-private val agentMuted=Color(0xFFCCD3DB)
-private val agentGreen=Color(0xFF77D3A0)
+private val agentGold=AksaraUnifiedGlass.accent
+private val agentText=AksaraUnifiedGlass.primary
+private val agentMuted=AksaraUnifiedGlass.secondary
+private val agentGreen=AksaraUnifiedGlass.ready
 private val agentRed=Color(0xFFE07A88)
-private val agentEdge=Color(0x669B7761)
+private val agentEdge=AksaraUnifiedGlass.edge
 
 @Composable
 private fun AgentMarkdown(value:String) {
@@ -61,9 +61,10 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
             .widthIn(max=maxWidth*(if(fromUser).85f else .94f)),
             horizontalAlignment=if(fromUser)Alignment.End else Alignment.Start,
             verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(name,color=agentGold,fontSize=11.sp,fontFamily=FluidityTypography.heading)
+            Text(name,color=agentText,fontSize=11.sp,fontFamily=FluidityTypography.heading)
             Box(Modifier.clip(bubbleShape)
-                .background(if(fromUser)Color(0x4D0A1925) else Color(0x330A1925))
+                .background(if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble)
+                .border(.5.dp,agentEdge,bubbleShape)
                 .padding(horizontal=11.dp,vertical=8.dp)){
                 if(fromUser)SelectionContainer{Text(value,color=agentText,fontSize=13.sp)}
                 else AgentMarkdown(value.take(100000))

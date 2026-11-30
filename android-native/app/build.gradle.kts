@@ -23,6 +23,16 @@ require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot us
 require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
     "Invalid AKSARA preview package suffix"
 }
+// Official skills are generated at build time from pinned upstream sources.
+// Android never contacts GitHub for skill installation.
+val officialSkillsOutput = layout.buildDirectory.dir("generated/officialSkills/assets/official-skills")
+val bundleOfficialSkills = tasks.register<Exec>("bundleOfficialSkills") {
+    val script = rootProject.file("tools/bundle_official_skills.py")
+    val pins = rootProject.file("tools/official-skills-sources.json")
+    inputs.files(script, pins)
+    outputs.dir(officialSkillsOutput)
+    commandLine("python3", script.absolutePath, "--output", officialSkillsOutput.get().asFile.absolutePath)
+}
 android {
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
@@ -76,6 +86,7 @@ android {
         }
     }
     sourceSets.getByName("main").apply {
+        assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
         if (enableCortexPreview) {
             java.srcDir("build/generated/cortex/java")
@@ -100,6 +111,7 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
+tasks.named("preBuild").configure { dependsOn(bundleOfficialSkills) }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":engine:chess"))

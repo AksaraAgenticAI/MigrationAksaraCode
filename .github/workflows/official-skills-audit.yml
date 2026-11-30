@@ -1,0 +1,29 @@
+name: Official Skills Audit
+on:
+  pull_request:
+    paths:
+      - 'android-native/tools/*official_skills*'
+      - 'android-native/tools/official-skills-sources.json'
+      - 'android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/OfficialSkill*.kt'
+      - '.github/workflows/official-skills-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test licensing fixture
+        run: python3 android-native/tools/test_bundle_official_skills.py
+      - name: Generate pinned built-in library without executing upstream scripts
+        run: python3 android-native/tools/bundle_official_skills.py --output "$RUNNER_TEMP/official-skills"
+      - name: Preserve evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-skills-audit
+          path: |
+            ${{ runner.temp }}/official-skills/audit.json
+            ${{ runner.temp }}/official-skills/registry.json
+          if-no-files-found: error
