@@ -2,7 +2,6 @@ package my.aksara.nativeapp.core.design
 
 import android.animation.ValueAnimator
 import android.os.Build
-import android.os.PowerManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
@@ -13,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -32,6 +30,7 @@ internal object AksaraMotionTokens {
 
 /** Literary screens keep their previous interaction behavior. */
 internal val LocalAksaraMotionLocked=staticCompositionLocalOf { false }
+internal val LocalAksaraMotionBudget=staticCompositionLocalOf { true }
 
 /** Android animator scale is authoritative. */
 internal fun aksaraAnimationsEnabled():Boolean =
@@ -39,9 +38,7 @@ internal fun aksaraAnimationsEnabled():Boolean =
 
 @Composable
 internal fun aksaraMotionAllowed():Boolean {
-    val context=LocalContext.current
-    val power=remember(context){context.getSystemService(PowerManager::class.java)}
-    return !LocalAksaraMotionLocked.current && aksaraAnimationsEnabled() && power?.isPowerSaveMode!=true
+    return !LocalAksaraMotionLocked.current && LocalAksaraMotionBudget.current && aksaraAnimationsEnabled()
 }
 
 /** Preserve the existing API and click semantics for all shared controls. */
