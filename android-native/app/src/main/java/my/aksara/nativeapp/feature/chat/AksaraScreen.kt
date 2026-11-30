@@ -234,6 +234,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         beyondViewportPageCount=1,
         userScrollEnabled=!overlayVisible && !todayDialogVisible && !linuxDialogVisible && !keyboardOpen
     ) { page ->
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && pagerState.currentPage==page && !keyboardOpen)) {
       if(todayEnabled && page==0) {
         TodayScreen(active=pagerState.currentPage==0,onBack={
             scope.launch {
@@ -313,6 +314,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
+      }
       }
     }
     }
@@ -524,7 +526,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=22.dp,blur=.5.dp,saturation=1.06f,
-                        brush=Brush.linearGradient(listOf(Color(15,17,25,51),Color(10,14,25,33),Color(7,10,18,56))),border=Color.Transparent) {
+                        brush=if(fluidity) SolidColor(Color(0x80101A22)) else Brush.linearGradient(listOf(Color(15,17,25,51),Color(10,14,25,33),Color(7,10,18,56))),border=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
                             BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).testTagCompat("conversation-head")) {
                                 val compact=maxWidth<390.dp
@@ -673,7 +675,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                             .heightIn(min=42.dp,max=140.dp).padding(horizontal=3.dp,vertical=9.dp)
                             .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
                             .testTagCompat("input"),
-                            textStyle=AksaraTypography.style(16f,24f),
+                            textStyle=AksaraTypography.style(16f,24f).copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body),
                             cursorBrush=SolidColor(AksaraColors.gold))
                         if(state.busy) AksaraButton("Henti",onStop,Modifier.width(56.dp)
                             .semantics {contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
@@ -738,7 +740,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                 // Ordinary assistant bubbles already occupy the available width.
                 val measure=rememberTextMeasurer();val density=LocalDensity.current
                 val padding=if(ai)26.dp else 24.dp
-                val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp)
+                val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
                 val textSize=remember(message.text,contentWidth,density,style) {
                     measure.measure(AnnotatedString(message.text),style,
                         constraints=Constraints(maxWidth=with(density){(contentWidth-padding).roundToPx()})).size
@@ -821,6 +823,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
     }
 }
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier) {
+    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {

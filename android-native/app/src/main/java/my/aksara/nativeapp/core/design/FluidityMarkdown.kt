@@ -1,0 +1,99 @@
+package my.aksara.nativeapp.core.design
+
+import android.text.Spanned
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.noties.markwon.Markwon
+import io.noties.markwon.ext.tables.TablePlugin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
+
+private data class MarkdownSegment(val text:String,val language:String?=null)
+
+/** Only extract closed top-level fenced blocks. Incomplete, indented or
+ * nested fences stay with the original Markdown parser. Preserve all content. */
+private val fencePattern=Regex("(?m)^(`{3,}|~{3,})([A-Za-z0-9_+.#-]*)[ \\t]*\\r?\\n")
+private fun markdownSegments(source:String):List<MarkdownSegment> {
+    val parts=mutableListOf<MarkdownSegment>()
+    var cursor=0
+    while(cursor<source.length) {
+        val open=fencePattern.find(source,cursor) ?: break
+        val fence=open.groupValues[1]
+        val close=Regex("(?m)^"+Regex.escape(fence)+"["+fence.first()+"]*[ \\t]*(?:\\r?\\n|$)").find(source,open.range.last+1) ?: break
+        if(open.range.first>cursor) parts.add(MarkdownSegment(source.substring(cursor,open.range.first)))
+        parts.add(MarkdownSegment(source.substring(open.range.last+1,close.range.first),open.groupValues[2].ifBlank{"Code"}))
+        cursor=close.range.last+1
+    }
+    if(cursor<source.length)parts.add(MarkdownSegment(source.substring(cursor)))
+    return parts.ifEmpty{listOf(MarkdownSegment(source))}
+}
+
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraColors.text) {
+    val parts=remember(value){markdownSegments(value)}
+    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        parts.forEachIndexed { index, part -> key(index,part.language) {
+            if(part.language==null) FluidityMarkdownText(part.text,size,line,color)
+            else {
+                val clipboard=LocalClipboardManager.current
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xD0141C24)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        AksaraText(part.language,size=10f,color=Color(0xFFE5E7EA),weight=500)
+                        Spacer(Modifier.weight(1f))
+                        AksaraText("Copy",Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=Color(0xFFE5E7EA))
+                    }
+                    SelectionContainer {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
+                            AksaraText(part.text,size=size-1f,line=(size-1f)*1.45f,color=Color(0xFFF1F3F5),family=FluidityTypography.mono)
+                        }
+                    }
+                }
+            }
+        } }
+    }
+}
+
+/** Conflated parsing off the main thread; UI application stays on the main thread
+ * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
+@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color) {
+    val context=LocalContext.current
+    val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
+    val latest=rememberUpdatedState(value)
+    var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
+    LaunchedEffect(renderer){
+        snapshotFlow{latest.value}.conflate().collect { source ->
+            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(source)}.getOrNull()}
+        }
+    }
+    AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
+        typeface=ctx.resources.getFont(my.aksara.nativeapp.R.font.inter_variable)
+        fontVariationSettings="'opsz' 14, 'wght' 400"
+        includeFontPadding=false
+        setPadding(0,0,0,0)
+        setTextIsSelectable(true)
+        setLinkTextColor(android.graphics.Color.rgb(230,197,139))
+        movementMethod=android.text.method.LinkMovementMethod.getInstance()
+    }},update={view->
+        view.textSize=size
+        view.setTextColor(color.toArgb())
+        view.setLineHeight((line*view.resources.displayMetrics.scaledDensity).toInt())
+        val content=parsed
+        if(content!=null) {
+            if(view.tag!==content){renderer.setParsedMarkdown(view,content);view.tag=content}
+        }else if(view.tag!=value){view.text=value;view.tag=value}
+    })
+}

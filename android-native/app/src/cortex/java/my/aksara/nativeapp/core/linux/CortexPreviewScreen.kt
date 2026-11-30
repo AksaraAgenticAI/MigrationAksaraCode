@@ -372,12 +372,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     fun attach(view: TerminalView) {
+        if(terminal === view && view.currentSession === session) return
         terminal = view
         view.setTerminalViewClient(this)
         session?.let { if (view.currentSession !== it) view.attachSession(it) }
         publishSessions()
     }
-    fun detach(view: TerminalView) { if (terminal === view) terminal = null }
+    fun detach(view: TerminalView) { if (terminal === view) terminal = null; if(pendingTerminalFrame === view) pendingTerminalFrame=null }
     fun dismissTerminalKeyboard() {
         terminal?.let { view ->
             (getApplication<Application>().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(view.windowToken,0)
@@ -396,7 +397,20 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             catch (e: CancellationException) { throw e } catch (e: Exception) { "Export gagal: " + e.message.orEmpty().take(150) } }
     }
     override fun onCleared() { stopSession(); AksaraRuntimeService.stopTerminal=null; super.onCleared() }
-    override fun onTextChanged(changedSession: TerminalSession) { if (session === changedSession) terminal?.onScreenUpdated() }
+    // PTY output is never dropped: only coalesce the screen invalidation to the next display frame.
+    private var pendingTerminalFrame: TerminalView? = null
+    override fun onTextChanged(changedSession: TerminalSession) {
+        if(session !== changedSession) return
+        val view=terminal ?: return
+        if(pendingTerminalFrame === view) return
+        pendingTerminalFrame=view
+        view.postOnAnimation {
+            if(pendingTerminalFrame === view) {
+                pendingTerminalFrame=null
+                if(terminal === view && view.currentSession === session) view.onScreenUpdated()
+            }
+        }
+    }
     override fun onTitleChanged(changedSession: TerminalSession) { if (session === changedSession) terminal?.invalidate() }
     override fun onSessionFinished(finishedSession: TerminalSession) {
         if (sessions[CortexSlot.MAIN] === finishedSession) {
@@ -867,7 +881,7 @@ private fun CortexCommandBar(
                     }
                     androidx.compose.ui.text.input.TransformedText(annotated.toAnnotatedString(),androidx.compose.ui.text.input.OffsetMapping.Identity)
                 } else androidx.compose.ui.text.input.VisualTransformation.None,
-                textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=FluidityTypography.mono),
+                textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=if(syntaxHighlight) FluidityTypography.mono else FluidityTypography.body),
                 cursorBrush=SolidColor(gold),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),

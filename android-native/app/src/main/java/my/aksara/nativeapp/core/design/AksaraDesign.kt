@@ -82,7 +82,8 @@ object AksaraTypography {
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
-    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, color).copy(letterSpacing = tracking.sp,fontFamily=family))
+    val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
+    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, color).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.
@@ -123,7 +124,7 @@ val DialogGradient: Brush get() = SharedDialogGradient
     val outlineAccent = LocalGlassOutlineAccent.current
     val outline = if (outlineAccent != null && border.alpha > 0f)
         outlineAccent.copy(alpha = border.alpha.coerceAtLeast(.82f)) else border
-    val materialModifier=if(fluidity&&outline.alpha>0f) {
+    val materialModifier=if(fluidity&&outline.alpha>0f&&outline.alpha<.8f&&outlineAccent==null) {
         Modifier.border(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=.55f),Color.White.copy(alpha=.12f),Color.White.copy(alpha=.30f))),shape)
     } else Modifier.border(1.dp,outline,shape)
     Box(modifier.clip(shape).then(materialModifier)) {
@@ -132,7 +133,7 @@ val DialogGradient: Brush get() = SharedDialogGradient
         // Keep the incoming filtered image outside the descendant source recording.
         Box(Modifier.matchParentSize()
             .graphicsLayer{
-                val compact=size.height <= 120.dp.toPx()
+                val compact=size.height <= 120.dp.toPx() && radius >= 17.dp
                 renderEffect=if(fluidity && !ime && compact) lens?.effect(size.width,size.height) ?: saturationEffect else if(fluidity&&ime) null else saturationEffect
             }.then(backdropEffects)
             .hazeSource(surfaceBackdrop).background(brush))

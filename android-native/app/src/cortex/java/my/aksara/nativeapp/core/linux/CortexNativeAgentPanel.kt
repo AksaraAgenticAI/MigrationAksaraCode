@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import androidx.compose.ui.Modifier
@@ -44,15 +45,7 @@ private val agentEdge=Color(0x669B7761)
 
 @Composable
 private fun AgentMarkdown(value:String) {
-    val context=LocalContext.current
-    val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
-    val markdown=value
-    val parsed by produceState<CharSequence>(markdown,renderer,markdown){this.value=withContext(Dispatchers.Default){runCatching<CharSequence>{renderer.toMarkdown(markdown)}.getOrElse{markdown}}}
-    AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply {
-        setTextColor(android.graphics.Color.rgb(232,229,223));textSize=13f
-        typeface=android.graphics.Typeface.create(ctx.resources.getFont(my.aksara.nativeapp.R.font.inter_variable),android.graphics.Typeface.NORMAL)
-        includeFontPadding=false;setPadding(0,0,0,0);setTextIsSelectable(true)
-    }},update={view->if(view.tag!==parsed){view.text=parsed;view.tag=parsed}})
+    FluidityMarkdown(value,size=13f,line=19f,color=agentText)
 }
 
 /** Lightweight translucent bubbles over the existing blurred Cortex surface.
@@ -130,7 +123,7 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
 private fun AgentField(label:String,value:String,onValue:(String)->Unit) {
     Text(label,color=agentMuted,fontSize=11.sp)
     BasicTextField(value=value,onValueChange={onValue(it.take(160))},singleLine=true,
-        textStyle=AksaraTypography.style(size=12f,color=agentText),cursorBrush=SolidColor(agentGold),
+        textStyle=AksaraTypography.style(size=12f,color=agentText).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(agentGold),
         modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
         decorationBox={inner->Box{if(value.isEmpty())Text("Default / Empty",color=agentMuted,fontSize=12.sp);inner()}})
 }
@@ -197,14 +190,27 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Native Core & Maintenance","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
     val completed=stages.count{s.stages[it.first]=="completed"}
     val scroll=rememberScrollState()
+    val scrollScope=rememberCoroutineScope()
+    var settingsReturn by remember(slot){mutableIntStateOf(-1)}
+    LaunchedEffect(showSettings){
+        if(showSettings)scroll.scrollTo(0) else if(settingsReturn>=0){withFrameNanos{};scroll.scrollTo(settingsReturn.coerceAtMost(scroll.maxValue));settingsReturn=-1}
+    }
     var previousMax by remember(slot){mutableIntStateOf(0)}
     LaunchedEffect(scroll.maxValue) {
         val next=scroll.maxValue
-        if(next!=Int.MAX_VALUE && busy && previousMax-scroll.value<160)scroll.scrollTo(next)
+        if(next!=Int.MAX_VALUE && busy && !showSettings && !scroll.isScrollInProgress && previousMax-scroll.value<160)scroll.scrollTo(next)
         if(next!=Int.MAX_VALUE)previousMax=next
     }
     LaunchedEffect(busy,s.prompt){if(busy&&s.operation=="run"&&scroll.maxValue!=Int.MAX_VALUE)scroll.scrollTo(scroll.maxValue)}
     Column(modifier.padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}
+            val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: "Adaptive Router"
+                else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
+            Text(providerLabel,color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(health!="Online") Text(health,color=when(health){"Verified","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
+            if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
+        }
         if(busy){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 Text(if(s.status=="Cancelling")"Cancelling…" else s.liveOperation.ifBlank{"Waiting for engine event"},color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f).aksaraMotionChange(s.liveOperation),maxLines=2)
@@ -215,14 +221,6 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=agentGold)
         }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}
-            val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: "Adaptive Router"
-                else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
-            Text(providerLabel,color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(health!="Online") Text(health,color=when(health){"Verified","Active"->agentGreen;"Error","Degraded","Interrupted"->agentRed;else->agentGold},fontSize=11.sp)
-            if(usable&&!busy&&!queueRunning) IconButton(onClick={showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
-        }
         if(!controller.historyReady(slot)){Text("Loading agent history…",color=agentMuted,fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
             Text("Initialize Ubuntu dalam Main Session dahulu.",color=agentMuted,fontSize=12.sp);return@content
@@ -275,6 +273,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Review in Hermes Session"){vm.resumeHermesApproval()}
         }
 
+        if(!showSettings){
         val conversation=s.turns.filter{it.workspace==s.workspace&&s.session.isNotEmpty()&&it.session==s.session}
         val previous=if(!busy&&s.operation=="run"&&conversation.lastOrNull()?.let{it.prompt==s.prompt&&it.answer==s.answer}==true)conversation.dropLast(1) else conversation
         previous.forEach{turn->
@@ -296,7 +295,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(!busy&&s.artifactPartial)Text("Artifact scan limited; verify files in Storage.",color=agentMuted,fontSize=10.sp)
         if(s.toolEvidence.isNotEmpty()){
             TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else listOfNotNull("Evidence · "+s.toolEvidence.size+" records",s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=agentGold)}
-            if(showToolEvidence){Text("Output sebenar yang dilaporkan engine; tidak semua tool melaporkan exit code. Tiada keputusan ujian disimpulkan daripada animasi.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.toolEvidence.joinToString("\n\n"),color=agentText,fontSize=11.sp)}}
+            if(showToolEvidence){
+                Text("Output engine · exit code dipaparkan apabila tersedia.",color=agentMuted,fontSize=10.sp)
+                SelectionContainer {
+                    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        s.toolEvidence.forEach { record ->
+                            Text(record,color=agentText,fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0x55101820)).padding(6.dp))
+                        }
+                    }
+                }
+            }
+        }
         }
         if(s.inspection.isNotEmpty()){
             Text(s.inspection.replaceFirstChar{it.uppercase()},color=agentGold,fontFamily=FluidityTypography.heading,fontSize=14.sp)
@@ -331,7 +340,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton("Official Provider Wizard"){vm.showRaw(slot,"provider")}
         }
         if(!showSettings)return@content
-        if(slot==CortexSlot.HERMES && s.logs.isNotEmpty()){
+        if(s.logs.isNotEmpty()){
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
         }
@@ -462,6 +471,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
         }
     }
+    if(!showSettings && scroll.maxValue != Int.MAX_VALUE && scroll.maxValue-scroll.value>160) TextButton(onClick={scrollScope.launch{scroll.scrollTo(scroll.maxValue)}}){Text("Jump to latest",color=agentGold,fontSize=11.sp)}
     }
 }
 
