@@ -149,3 +149,20 @@ fun Modifier.aksaraModalEntrance():Modifier {
     )
     return graphicsLayer { scaleX=scale;scaleY=scale;this.alpha=alpha }
 }
+
+/** Only passive dialogs use this exit; permission and runtime actions stay immediate. */
+@Composable
+internal fun Modifier.aksaraMotionDismiss(closing:Boolean):Modifier {
+    val allowed=aksaraMotionAllowed()
+    val opacity by animateFloatAsState(if(closing)0f else 1f,
+        animationSpec=if(allowed)tween(AksaraMotionTokens.exitMs) else snap(),label="aksara-modal-exit")
+    return graphicsLayer { alpha=opacity;scaleX=.98f+.02f*opacity;scaleY=.98f+.02f*opacity }
+}
+
+@Composable
+internal fun aksaraMotionProgress(target:Float):Float {
+    val allowed=aksaraMotionAllowed()
+    val progress by animateFloatAsState(target.coerceIn(0f,1f),
+        animationSpec=if(allowed)tween(AksaraMotionTokens.selectionMs) else snap(),label="aksara-real-progress")
+    return progress
+}
