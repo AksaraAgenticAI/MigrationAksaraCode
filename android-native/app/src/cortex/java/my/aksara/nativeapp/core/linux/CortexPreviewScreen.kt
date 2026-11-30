@@ -526,8 +526,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text(if(vm.status=="Ready") "Online" else vm.status,color=stateColor,fontSize=12.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold)
                     Text("${vm.activeCount}/3 Active",color=muted,fontSize=9.sp,maxLines=1)
                     Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                        repeat(MAX_CORTEX_SESSIONS) { index ->
-                            Box(Modifier.width(9.dp).height(2.dp).clip(RoundedCornerShape(50)).background(if(index < vm.activeCount) stateColor else glassEdge))
+                        CortexSlot.entries.forEach { slot ->
+                            val health=vm.slotStatus(slot)
+                            CortexTriCoreIcon(slot,health,dialog.isEmpty() && browserRequest==null)
                         }
                     }
                 }
@@ -584,7 +585,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             detail=if(mainSelected) vm.detail else "",slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
             animate=dialog.isEmpty() && browserRequest==null)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Storage" to "file-text","GitHub" to "code","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
+            listOf("Storage" to "file-text","GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
             }
         }
@@ -875,9 +876,59 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
     AksaraGlassSurface(modifier.clickable(enabled=enabled,onClick=onClick),radius=14.dp,blur=9.dp,brush=glassTint,
         border=if(highlight) gold.copy(alpha=.8f) else glassEdge) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
+            if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) gold else muted)
+            else if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
             if(label.isNotEmpty()) Text(label,color=if(enabled) gold else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1)
         }
+    }
+}
+
+@Composable
+private fun CortexRepoBranch(modifier:Modifier,color:Color) {
+    Canvas(modifier.semantics { contentDescription="GitHub repository branch" }) {
+        val a=Offset(size.width*.25f,size.height*.18f)
+        val b=Offset(size.width*.25f,size.height*.82f)
+        val c=Offset(size.width*.75f,size.height*.18f)
+        val radius=size.minDimension*.105f
+        val stroke=1.5.dp.toPx()
+        drawLine(color,a.copy(y=a.y+radius),b.copy(y=b.y-radius),stroke,StrokeCap.Round)
+        val branch=Path().apply {
+            moveTo(c.x,c.y+radius)
+            cubicTo(c.x,size.height*.54f,a.x,size.height*.32f,a.x,size.height*.65f)
+        }
+        drawPath(branch,color,style=Stroke(stroke,cap=StrokeCap.Round))
+        listOf(a,b,c).forEach { drawCircle(color,radius,it,style=Stroke(stroke)) }
+    }
+}
+
+@Composable
+private fun CortexTriCoreIcon(slot:CortexSlot,health:String,animate:Boolean) {
+    val color=when(health) {
+        "Active" -> green
+        "Installing","Checking","Setup" -> Color(0xFFE7B84D)
+        "Error","Degraded","Interrupted","Failed" -> Color(0xFFE07A88)
+        "Installed","Verified","Ready","Standby","Setup Required" -> gold
+        else -> muted
+    }
+    val phase=remember { mutableFloatStateOf(0f) }
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val motion=aksaraAnimationsEnabled() && CortexAnimationAllowed()
+    val pulsing=health in setOf("Active","Installing","Checking","Setup","Error","Degraded","Interrupted","Failed")
+    LaunchedEffect(health,animate,motion,lifecycle) {
+        phase.floatValue=0f
+        if(pulsing&&animate&&motion) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while(true) {
+                phase.floatValue=(phase.floatValue+.25f)%(2f*Math.PI.toFloat())
+                delay(32)
+            }
+        }
+    }
+    Box(Modifier.size(16.dp).semantics { contentDescription=slot.label+": "+health },contentAlignment=Alignment.Center) {
+        if(pulsing&&animate&&motion) Canvas(Modifier.matchParentSize()) {
+            val intensity=.12f+.16f*(.5f+.5f*sin(phase.floatValue))
+            drawCircle(color.copy(alpha=intensity),radius=size.minDimension*.5f)
+        }
+        AksaraIcon(slot.icon,Modifier.size(13.dp),color)
     }
 }
 
@@ -892,7 +943,8 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
+                if(title=="GitHub") CortexRepoBranch(Modifier.size(24.dp),gold)
+                else Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
                 Text(if(title=="Doctor") "Cortex Doctor" else if(title=="Runtime") "Cortex Runtime" else title,
                     color=gold,fontSize=19.sp,fontFamily=AksaraTypography.heading,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
                 Box(Modifier.size(44.dp).semantics { contentDescription="Close Dialog" }.clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
@@ -1085,16 +1137,12 @@ private val cortexPackageGroups=listOf(
 @Composable
 private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
     val context=LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
     var versions by remember { mutableStateOf<Map<String,String>?>(null) }
     var selected by remember { mutableStateOf<CortexPackageGroup?>(null) }
-    var showAll by remember { mutableStateOf(false) }
-    var allVersions by remember { mutableStateOf<Map<String,String>?>(null) }
-    var allIssue by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var issue by remember { mutableStateOf(false) }
     val resume = CortexResumeTick()
-    LaunchedEffect(refresh,runtime,resume) {
+    LaunchedEffect(runtime,resume) {
         versions=null
         issue=false
         if(runtime=="Ready") {
@@ -1108,33 +1156,12 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }
     }
-    LaunchedEffect(showAll,refresh,runtime,resume) {
-        if(showAll && runtime=="Ready") {
-            allVersions=null; allIssue=false
-            try {
-                val result=CortexPanelProbe.fullInventory(context)
-                allVersions=result.lines.mapNotNull{line->val c=line.split('\t');if(c.size==3 && c[1].trim()=="ii") c[0] to c[2] else null}.toMap()
-                allIssue=result.exit!=0
-            }catch(e:CancellationException){throw e}catch(_:Exception){allIssue=true}
-        }
-    }
     if(runtime!="Ready") {Text("Initialize Ubuntu sebelum mengurus packages.",color=muted,fontSize=12.sp);return}
     val inventory=versions
     Text("Developer Environment",color=gold,fontSize=13.sp,fontFamily=AksaraTypography.heading)
-    if(issue) Text("Inventory tidak tersedia. Cuba Refresh.",color=gold,fontSize=11.sp)
+    if(issue) Text("Inventory tidak tersedia. Buka semula dialog untuk cuba lagi.",color=gold,fontSize=11.sp)
     if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=gold)
-    if(showAll) {
-        TextButton(onClick={showAll=false;query=""}) { Text("Back to Packages",color=gold) }
-        CortexSearchField(query,{query=it},"Search Installed Packages…")
-        if(allVersions==null && !allIssue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=gold)
-        if(allIssue) Text("Inventory mungkin tidak lengkap. Cuba Refresh.",color=gold,fontSize=11.sp)
-        val visible=allVersions.orEmpty().entries.filter{it.key.contains(query,true)}.sortedBy{it.key}
-        CortexStatusLine("Installed Packages",allVersions?.size?.toString() ?: "Checking")
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max=235.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            items(visible,key={it.key}){entry->CortexStatusLine(entry.key,entry.value)}
-        }
-        TextButton(onClick={refresh++}){Text("Refresh",color=gold)}
-    } else if(selected==null) {
+    if(selected==null) {
         for(group in cortexPackageGroups) {
             val count=inventory?.let{m->group.packages.count{it in m}}
             AksaraGlassSurface(Modifier.fillMaxWidth().clickable {selected=group;query=""},radius=13.dp,blur=4.dp,brush=GlassGradient,border=glassEdge) {
@@ -1150,10 +1177,6 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             }
         }
         if(inventory==null || cortexPackageGroups.any{g->g.packages.any{inventory?.containsKey(it)!=true}}) CortexModalAction("Install All Developer Tools","terminal"){command(CortexPreviewRuntime.packageCommand)}
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(onClick={refresh++}){Text("Refresh",color=gold)}
-            TextButton(onClick={showAll=true;query=""}){Text("Full Inventory",color=gold)}
-        }
     } else {
         val group=selected!!
         TextButton(onClick={selected=null}){Text("Back to Packages",color=gold)}
@@ -1165,20 +1188,19 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         val missing=group.packages.filter{inventory?.containsKey(it)!=true}
         if(inventory!=null && missing.isNotEmpty()) CortexModalAction("Install Missing Packages","terminal"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
     }
-    Text("Status berdasarkan rekod dpkg, bukan bukti semua binary boleh dijalankan. Arahan pemasangan menunggu Enter.",color=muted,fontSize=10.sp)
 }
 
 @Composable
 private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     val context=LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
     var local by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var account by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var verify by remember { mutableIntStateOf(0) }
     val resume = CortexResumeTick()
-    LaunchedEffect(runtime,refresh,resume) {
+    LaunchedEffect(runtime,resume) {
         local=emptyMap()
+        account=null
         if(runtime=="Ready") try {
             local=CortexPanelProbe.github(context,false).lines.mapNotNull{line->line.split('\t',limit=2).takeIf{it.size==2}?.let{it[0] to it[1]}}.toMap()
         } catch(e:CancellationException){throw e} catch(_:Exception){local=mapOf("auth" to "Unknown")}
@@ -1205,23 +1227,22 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
         TextButton(enabled=!busy,onClick={verify++}){Text(if(busy)"Verifying…" else "Verify Connection",color=gold)}
         CortexModalAction("Logout GitHub","terminal"){command("gh auth logout --hostname github.com")}
     }
-    TextButton(onClick={refresh++;account=null}){Text("Refresh Status",color=gold)}
-    Text("Credential kekal dalam home Cortex. Local status tidak mengesahkan akses network; Verify Connection menggunakan GitHub API.",color=muted,fontSize=11.sp)
 }
 
 @Composable
 private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->Unit) {
     val context=LocalContext.current
-    var request by remember { mutableIntStateOf(0) }
+    var request by remember(runtime) { mutableIntStateOf(1) }
+    var quick by remember(runtime) { mutableStateOf(true) }
     var network by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
     var exit by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(request) {
+    LaunchedEffect(request,runtime) {
         if(request>0 && runtime=="Ready") {
             running=true;lines=emptyList();exit=null
             try {
-                val result=CortexPanelProbe.doctor(context,network){lines=it}
+                val result=if(quick) CortexPanelProbe.quickDoctor(context){lines=it} else CortexPanelProbe.doctor(context,network){lines=it}
                 lines=result.lines;exit=result.exit
             }catch(e:CancellationException){throw e}catch(_:Exception){exit=70}finally{running=false}
         }
@@ -1243,14 +1264,13 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     CortexStatusLine("Interactive PTY / IME","Device Test Required")
     if(running) TextButton(onClick={request=0;running=false;exit=null}){Text("Cancel Diagnostics",color=gold)}
     else {
-        CortexModalAction("Run Full Diagnostics","activity"){network=false;request++}
-        CortexModalAction("Network Diagnostics","terminal"){network=true;request++}
+        CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}
+        CortexModalAction("Network Diagnostics","terminal"){quick=false;network=true;request++}
         if(checks.any{it.contains("APT",true)||it.contains("Dpkg",true)} && checks.any{it.startsWith("[FAIL")&&(it.contains("APT",true)||it.contains("Dpkg",true))})
             CortexModalAction("Repair APT","terminal"){command("aksara-doctor --repair-apt")}
         if(checks.any{it.contains("Degraded")||it.contains("Interrupted")}) CortexModalAction("Recover Stale Readiness","terminal"){command("aksara-doctor --recover")}
         CortexModalAction("Dependency Inventory","terminal"){command("aksara-doctor --dependencies")}
     }
-    Text("Diagnostik lokal tidak menjalankan inference. Network Diagnostics hanya berjalan apabila kau pilih.",color=muted,fontSize=10.sp)
 }
 
 
