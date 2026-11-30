@@ -11,7 +11,8 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 
-internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="")
+internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String)
+internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
@@ -60,7 +61,17 @@ internal object CortexNativeAgentEngine {
         val part=j.optJSONObject("part")
         val sid=safeSession(j.optString("session_id",j.optString("sessionID",part?.optString("sessionID").orEmpty())))
         if(id=="hermes") return when(type) {
-            "system" -> if(j.optString("subtype")=="cortex_cancel") cancellationEvent(j) else CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
+            "system" -> when(j.optString("subtype")){
+                "cortex_cancel" -> cancellationEvent(j)
+                "cortex_approval" -> {
+                    val job=j.optString("job_id");val nonce=j.optString("nonce")
+                    val pid=safeSession(j.optString("prompt_id"));val command=j.optString("command");val description=j.optString("description")
+                    if(!Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||sid.isEmpty()||pid.isEmpty()||command.isBlank()||command.length>8000||description.length>2000||clean(command)!=command||clean(description)!=description)null
+                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description))
+                }
+                "cortex_approval_closed" -> if(Regex("[a-f0-9]{32}").matches(j.optString("nonce")))CortexAgentEvent("approval_closed",j.optString("job_id"),j.optString("nonce"),sid) else null
+                else -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
+            }
             "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
             "tool_use" -> CortexAgentEvent("tool",clean(j.optString("name")).take(100),session=sid,
                 detail=j.optJSONObject("input")?.optString("command").orEmpty().takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)}.orEmpty())
@@ -175,6 +186,8 @@ internal object CortexNativeAgentEngine {
                         continue
                     }
                     if(install&&e.type!="stage"||!install&&e.type=="stage")continue
+                    if(e.type=="approval"&&(test||id!="hermes"||e.approval?.job!=jobId))continue
+                    if(e.type=="approval_closed"&&(test||id!="hermes"||e.label!=jobId))continue
                     count++
                     if(e.session.isNotEmpty())sid=e.session
                     if(e.type in setOf("result","error")&&e.detail.isNotEmpty())diagnostic=e.detail
@@ -194,6 +207,7 @@ internal object CortexNativeAgentEngine {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
             if(!install)credential?.applyTo(builder.environment())
             if(id=="hermes"&&!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
+            if(id=="hermes"&&operation=="run")builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
             val running=builder.start()
@@ -267,6 +281,30 @@ internal object CortexNativeAgentEngine {
                 out.delete();err.delete()
             }
         }
+    }
+
+    suspend fun respondApproval(context:Context,approval:CortexNativeApproval,choice:String):Boolean=withContext(Dispatchers.IO){
+        require(choice in setOf("once","deny"))
+        require(Regex("[a-f0-9]{32}").matches(approval.job)&&Regex("[a-f0-9]{32}").matches(approval.nonce))
+        val home=CortexAgentRuntime.home(context).canonicalFile
+        var dir=home
+        for(part in listOf(".local","state","aksara-agents","jobs")){
+            val child=File(dir,part)
+            require(child.isDirectory&&!Files.isSymbolicLink(child.toPath())&&child.canonicalFile.parentFile==dir)
+            dir=child.canonicalFile
+        }
+        val job=File(dir,"hermes-"+approval.job+".json")
+        require(job.isFile&&!Files.isSymbolicLink(job.toPath())&&job.length() in 1..16384)
+        val record=JSONObject(job.readText())
+        require(record.optString("job_id")==approval.job&&record.optString("state")=="admitted")
+        val target=File(dir,"hermes-"+approval.job+"-decision-"+approval.nonce+".json")
+        if(target.exists()||Files.isSymbolicLink(target.toPath()))return@withContext false
+        val temp=File.createTempFile(".native-decision-",".json",dir)
+        try{
+            temp.writeText(JSONObject().put("job",approval.job).put("nonce",approval.nonce).put("choice",choice).toString())
+            Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            true
+        }finally{temp.delete()}
     }
 
     // Return only allowlisted stage names; never surface provider stderr or credentials.
