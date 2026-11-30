@@ -34,6 +34,54 @@ case "${1:-}" in
     cortex_dependency_report
     exit $?
     ;;
+  --execution)
+    # Test the existing supported Cortex runtime, not a permission bypass.
+    # No inference, account access, network, config changes, or package installs.
+    printf '\n=== Child process execution matrix ===\n'
+    execution_probe() {
+      local label="$1" rc output; shift
+      output=$(timeout --kill-after=3s 25 "$@" 2>&1)
+      rc=$?
+      if [ "$rc" -eq 0 ] && [ "$output" = 'CORTEX_CHILD_OK' ]; then
+        printf '[PASS] %s\n' "$label"
+      else
+        failed=1
+        case "$output" in
+          *'Permission denied'*|*'permission denied'*) reason='EACCES (permission denied)' ;;
+          *'Operation not permitted'*|*'operation not permitted'*) reason='EPERM (operation not permitted)' ;;
+          *'No such file'*|*'not found'*) reason='missing executable or interpreter' ;;
+          *) reason='unexpected output or nonzero exit' ;;
+        esac
+        [ "$rc" -ne 124 ] || reason='timeout'
+        printf '[FAIL %s] %s: %s\n' "$rc" "$label" "$reason"
+      fi
+    }
+    export LC_ALL=C
+    # Both the guest absolute path and the actual rootfs path seen by foreign launchers.
+    execution_probe 'Bash guest path' /bin/bash --noprofile --norc -c 'printf CORTEX_CHILD_OK'
+    if [ -n "${CORTEX_ROOT:-}" ]; then
+      execution_probe 'Bash rootfs path' "$CORTEX_ROOT/bin/bash" --noprofile --norc -c 'printf CORTEX_CHILD_OK'
+    else
+      printf '[LIMITED] Rootfs path not available in this environment.\n'
+    fi
+    execution_probe 'Bash nested child and pipeline' bash -o pipefail -c 'bash -c "printf CORTEX_CHILD_OK" | cat'
+    execution_probe 'Python subprocess -> Bash' python3 -c 'import subprocess; print(subprocess.check_output(["/bin/bash","--noprofile","--norc","-c","printf CORTEX_CHILD_OK"]).decode())'
+    execution_probe 'Node child_process -> Bash' node -e 'process.stdout.write(require("child_process").execFileSync("/bin/bash",["--noprofile","--norc","-c","printf CORTEX_CHILD_OK"]))'
+    execution_probe 'Python subprocess -> Git' python3 -c 'import subprocess; subprocess.run(["git","--version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
+    execution_probe 'Python subprocess -> FFmpeg' python3 -c 'import subprocess; subprocess.run(["ffmpeg","-version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
+    if command -v agy >/dev/null 2>&1; then
+      if timeout --kill-after=3s 25 agy --version >/dev/null 2>&1; then
+        printf '[PASS] Antigravity CLI launcher (version only)\n'
+      else
+        printf '[FAIL] Antigravity CLI launcher\n'; failed=1
+      fi
+      printf '[LIMITED] Antigravity internal command execution requires an authorized, direct CLI test; launcher success is not tool success.\n'
+    else
+      printf '[LIMITED] Antigravity CLI not installed (optional).\n'
+    fi
+    printf '[LIMITED] OpenCode and Hermes inference/tool execution require separate authorized agent tests.\n'
+    exit "$failed"
+    ;;
   --skill-audit)
     # Local functional tests; no provider requests, downloads or third-party skill execution.
     check_skill() {
@@ -75,7 +123,7 @@ PY
     case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
@@ -143,5 +191,5 @@ if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download;
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi
 printf 'Doctor completed. FAIL means installed does not imply runtime compatibility.\n'
-printf 'Network: aksara-doctor --network\nDependency graph: aksara-doctor --dependencies\nSafe metadata recovery: aksara-doctor --recover\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
+printf 'Child execution: aksara-doctor --execution\nNetwork: aksara-doctor --network\nDependency graph: aksara-doctor --dependencies\nSafe metadata recovery: aksara-doctor --recover\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
 exit "$failed"
