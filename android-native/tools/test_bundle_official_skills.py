@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bundle_official_skills import build_source, license_kind
+from bundle_official_skills import build_source, license_kind, declared_license_ok
 
 MIT = """MIT License
 Copyright (c) test fixture
@@ -16,6 +16,8 @@ class SkillsBundleTests(unittest.TestCase):
         self.assertEqual(license_kind(MIT), "MIT")
         self.assertIsNone(license_kind("All rights reserved"))
         self.assertIsNone(license_kind("MIT"))
+        self.assertTrue(declared_license_ok("---\nlicense: MIT License\n---\n", "MIT"))
+        self.assertFalse(declared_license_ok("---\nlicense: Apache-2.0\n---\n", "MIT"))
 
     def test_local_override_and_inert_resources(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -24,6 +26,7 @@ class SkillsBundleTests(unittest.TestCase):
             root.mkdir()
             target.mkdir()
             (root / "LICENSE").write_text(MIT)
+            (root / "THIRD_PARTY_NOTICES.md").write_text("Third-party attribution fixture")
             approved = root / "skills" / "approved"
             blocked = root / "skills" / "blocked"
             approved.mkdir(parents=True)
@@ -48,6 +51,7 @@ class SkillsBundleTests(unittest.TestCase):
             self.assertTrue((item / "references/notes.md").is_file())
             self.assertFalse((item / "references/binary.bin").exists())
             self.assertTrue((item / "LICENSE-0.txt").is_file())
+            self.assertEqual((item / "NOTICE-0.txt").read_text(), "Third-party attribution fixture")
             self.assertEqual(report[1]["status"], "license-review-required")
 
 if __name__ == "__main__":
