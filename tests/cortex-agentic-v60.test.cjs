@@ -50,7 +50,8 @@ test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(engine,/dir.canonicalFile.parentFile==base/);
  assert.match(engine,/Files.isSymbolicLink/);
  assert.match(panel,/Stage count, bukan peratus download/);
- assert.match(panel,/Tiada fasa planning, tool atau test yang direka/);
+ assert.match(panel,/completed=stages.count\{s.stages\[it.first\]=="completed"\}/);
+ assert.match(controller,/event.type=="stage"\)s.stages\+\(event.label to event.text\)/);
 });
 
 test('Hermes bootstrap retries do not invalidate verified dependency receipts merely for absent legacy venv',()=>{

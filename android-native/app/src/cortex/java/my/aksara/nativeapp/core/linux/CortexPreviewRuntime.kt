@@ -66,10 +66,33 @@ internal object CortexPreviewRuntime {
         } finally { temp.delete() }
     }
 
+    private fun stagePnpmRepair(context:Context) {
+        val archive="pnpm-10.34.7.tgz"
+        val manifest=context.assets.open("workstation-manifest.json").bufferedReader().use{org.json.JSONObject(it.readText())}
+        val expected=manifest.getString("pnpmSha256")
+        require(manifest.getString("pnpmVersion")=="10.34.7" && Regex("[a-f0-9]{64}").matches(expected))
+        val root=Environment.getCortexRoot(context).canonicalFile
+        val dir=File(root,"opt/aksara").canonicalFile
+        check(dir.path.startsWith(root.path+"/")&&dir.isDirectory)
+        val temp=File.createTempFile(".pnpm-repair-",".tgz",dir)
+        try {
+            val digest=java.security.MessageDigest.getInstance("SHA-256")
+            context.assets.open(archive).use{input->temp.outputStream().use{output->
+                val buffer=ByteArray(65536);var size=0L
+                while(true){val n=input.read(buffer);if(n<0)break;size+=n;check(size<=32L*1024*1024);digest.update(buffer,0,n);output.write(buffer,0,n)}
+            }}
+            check(digest.digest().joinToString(""){"%02x".format(it.toInt() and 0xff)}==expected){"PNPM repair asset checksum mismatch"}
+            Files.move(temp.toPath(),File(dir,archive).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }finally{temp.delete()}
+    }
+
     private fun verifyWorkstation(context:Context) {
         // An updated APK can repair an already extracted rootfs without wiping user data.
         runCatching { stageRepairWheel(context) }.onFailure {
             android.util.Log.w("AksaraCortex", "Offline PPTX repair asset unavailable", it)
+        }
+        runCatching { stagePnpmRepair(context) }.onFailure {
+            android.util.Log.w("AksaraCortex", "Offline PNPM repair asset unavailable", it)
         }
         val log=File.createTempFile("cortex-workstation-", ".log",context.cacheDir)
         var child:Process?=null
@@ -216,7 +239,7 @@ internal object CortexPreviewRuntime {
         val revision=File(root,"opt/aksara/workstation.revision").readText().trim()
         require(Regex("[a-f0-9]{40}").matches(revision))
         val stamp=File(root,".aksara-workstation-verified")
-        val expected=revision+":"+sourceRevision+":workstation-repair-v2"
+        val expected=revision+":"+sourceRevision+":workstation-repair-v2-pnpm-v1"
         if(stamp.isFile&&!Files.isSymbolicLink(stamp.toPath())&&stamp.readText().trim()==expected)return
         verifyWorkstation(context)
         val marker=android.util.AtomicFile(stamp)
@@ -231,7 +254,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation")) {
+        for (name in listOf("aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {

@@ -34,6 +34,36 @@ case "${1:-}" in
     cortex_dependency_report
     exit $?
     ;;
+  --skill-audit)
+    # Local functional tests; no provider requests, downloads or third-party skill execution.
+    check_skill() {
+      local label="$1"; shift
+      if timeout --kill-after=3s 25 "$@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
+      else printf '[FAIL] %s\n' "$label"; failed=1; fi
+    }
+    check_skill 'Python inline and subprocess' python3 -c 'import subprocess; assert subprocess.check_output(["printf","ok"])==b"ok"'
+    check_skill 'Shell heredoc' bash -c 'test "$(python3 - <<PY
+print(42)
+PY
+)" = 42'
+    check_skill 'Shell pipeline' bash -o pipefail -c 'printf "cortex\\n" | grep -qx cortex'
+    check_skill 'Node inline' node -e 'if(require("child_process").execFileSync("printf",["ok"]).toString()!=="ok")process.exit(1)'
+    check_skill 'Python data and document imports' /usr/bin/python3 -c 'import numpy,scipy,pandas,PIL,matplotlib,docx,openpyxl,pptx,reportlab,sqlite3'
+    check_skill 'FFmpeg local runtime' ffmpeg -version
+    check_skill 'PNPM local runtime' pnpm --version
+    check_skill 'OpenCode launcher' opencode --version
+    check_skill 'Hermes launcher' hermes --version
+    printf '\nHermes official tool registry (availability, not execution proof):\n'
+    HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 timeout --kill-after=5s 45 hermes tools list || failed=1
+    printf '\n[LIMITED] Provider inference, approval-gated commands and arbitrary external skills require task-specific authorization and validation.\n'
+    exit "$failed" ;;
+  --repair-workstation)
+    printf '%s\n' 'Offline repair uses bundled assets only. Close other agent sessions first.'
+    printf 'Proceed [SETUJU/BATAL]: '
+    IFS= read -r reply || exit 1
+    [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]] || exit 0
+    mkdir -p "$HOME/.local/state/aksara-agents" || exit 1
+    exec flock -n -E 75 "$HOME/.local/state/aksara-agents/install.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-opencode.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-hermes.lock" bash /usr/local/bin/aksara-workstation --runtime ;;
   --network)
     printf '%s\n' 'Public GitHub HTTPS probe; no provider credentials or inference.'
     timeout 15 getent ahosts github.com >/dev/null || { printf '%s\n' '[FAIL] DNS'; exit 1; }
@@ -45,13 +75,13 @@ case "${1:-}" in
     case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
 check() {
   label="$1"; shift
-  if ! command -v "$1" >/dev/null 2>&1; then printf '[MISSING] %s\n' "$label"; return; fi
+  if ! command -v "$1" >/dev/null 2>&1; then printf '[MISSING] %s\n' "$label"; failed=1; return; fi
   if timeout 15 "$@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
   else rc=$?; failed=1; printf '[FAIL %s] %s\n' "$rc" "$label"; fi
 }
@@ -108,7 +138,7 @@ if command -v gcc >/dev/null; then
       fi
     else rc=$?; failed=1; printf '[FAIL %s] C link\n' "$rc"; fi
   else rc=$?; failed=1; printf '[FAIL %s] C compile\n' "$rc"; fi
-else printf '[MISSING] GCC\n'; fi
+else printf '[MISSING] GCC\n'; failed=1; fi
 if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi

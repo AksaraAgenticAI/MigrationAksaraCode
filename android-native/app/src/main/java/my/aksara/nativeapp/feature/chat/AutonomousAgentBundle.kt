@@ -75,7 +75,7 @@ internal object AutonomousAgentBundle {
         if(Regex("""\b(?:graf|chart|plot|imej|gambar)\s+png\b|\bpng\s+(?:chart|plot|image)\b""").containsMatchIn(q))requested+="png"
         return requested
     }
-    suspend fun export(context:Context,id:String,workspace:File,objective:String=""):File {
+    suspend fun export(context:Context,id:String,workspace:File,objective:String="",reviewPassed:Boolean?=null):File {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
         require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"Agent belum menghasilkan folder deliverables."}
@@ -122,7 +122,7 @@ internal object AutonomousAgentBundle {
                     records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
                 }
                 z.putNextEntry(ZipEntry("manifest.json"))
-                z.write(JSONObject().put("projectId",id).put("state","imported").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
+                z.write(JSONObject().put("projectId",id).put("state",if(reviewPassed==false)"partial" else "imported").put("agentReview",when(reviewPassed){true->"pass";false->"unresolved";null->"not_requested"}).put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
                 z.closeEntry()
             }
             ZipFile(output).use{z->require(z.size()==files.size+1&&z.getEntry("manifest.json")!=null)}

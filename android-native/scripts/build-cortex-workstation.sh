@@ -59,6 +59,21 @@ test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
+# Version-pinned npm distribution, not the standalone executable with its own Node.
+# npm validates registry integrity; retain the exact published integrity in delivery evidence.
+pnpm_version=10.34.7
+pnpm_archive="pnpm-$pnpm_version.tgz"
+pnpm_integrity="$(inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org view "pnpm@$pnpm_version" dist.integrity)"
+case "$pnpm_integrity" in sha512-*) ;; *) echo "Missing pnpm registry integrity" >&2; exit 1;; esac
+inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org pack --ignore-scripts --pack-destination /tmp "pnpm@$pnpm_version"
+actual="sha512-$(sudo openssl dgst -sha512 -binary "$root/tmp/$pnpm_archive" | openssl base64 -A)"
+test "$actual" = "$pnpm_integrity"
+sudo install -m 644 "$root/tmp/$pnpm_archive" "$root/opt/aksara/$pnpm_archive"
+sudo cat "$root/opt/aksara/$pnpm_archive" > "$delivery/$pnpm_archive"
+inside npm --cache /tmp/aksara-pnpm-cache --offline install --global --prefix /usr/local --ignore-scripts --omit=optional --no-audit --no-fund "/opt/aksara/$pnpm_archive"
+test "$(inside pnpm --version)" = "$pnpm_version"
+printf 'pnpm\t%s\tnpm-registry\t%s\n' "$pnpm_version" "$pnpm_integrity" >> "$delivery/ubuntu-packages.tsv"
+sudo rm -rf -- "$root/tmp/aksara-pnpm-cache" "$root/tmp/$pnpm_archive"
 # Ubuntu resolute has no python3-pptx; install the exact upstream pure-Python wheel in CI.
 wheel=python_pptx-1.0.2-py3-none-any.whl
 curl -fL --retry 4 --connect-timeout 20 "https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/$wheel" -o "$work/$wheel"
@@ -237,12 +252,17 @@ grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
 # Simulate the owner-device missing module on the disposable re-extracted tree.
 # The shipped archive remains immutable. A repair must succeed without networking.
 sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
+# Simulate an older workstation that did not ship PNPM, in this disposable QA tree only.
+sudo rm -f -- "$root/usr/local/bin/pnpm" "$root/usr/local/bin/pnpx"
+sudo rm -rf -- "$root/usr/local/lib/node_modules/pnpm"
+if inside sh -c 'command -v pnpm'; then echo "Unexpected alternate PNPM installation" >&2; exit 1; fi
 if inside /usr/bin/python3 -c 'import pptx' 2>/dev/null; then
   echo "Repair fixture still has an alternate PPTX installation" >&2; exit 1
 fi
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin CORTEX_ROOT=/ HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation --runtime > "$delivery/offline-repair-smoke.txt"
 grep -q 'PPTX repair: attempting bundled wheel' "$delivery/offline-repair-smoke.txt"
 grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
+grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
@@ -251,6 +271,6 @@ import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
 with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','providerInferenceVerified':False},indent=2)+'\n')
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
 PY
 echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"

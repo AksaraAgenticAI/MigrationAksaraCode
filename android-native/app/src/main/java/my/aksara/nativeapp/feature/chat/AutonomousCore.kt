@@ -359,10 +359,17 @@ internal object AutonomousHeadlessAgent {
         if(task.agent==AutonomousCore.Agent.PROJECT_TEAM){
             val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
             require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))&&available(context,root,AutonomousCore.Agent.HERMES)&&available(context,root,AutonomousCore.Agent.OPENCODE)){"Team memerlukan Hermes dan OpenCode yang dipasang."}
+            require(UUID.fromString(id).toString()==id)
+            val workspace=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.workspace(context) else AksaraLinuxRuntime.workspace(context)
+            val shared=withContext(Dispatchers.IO){
+                File(workspace,"project-"+id).also{folder->
+                    require(!Files.isSymbolicLink(folder.toPath())&&folder.canonicalFile.parentFile==workspace.canonicalFile&&folder.mkdir())
+                }
+            }
             progress("autonomous.team.plan","running")
-            val plan=run(context,task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.HERMES,objective="Plan implementation and local tests for this project. No execution or external changes in this stage. User task: "+task.objective),{_,_->})
+            val plan=run(context,task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.HERMES,objective="Plan implementation and local tests for this project in the current shared workspace. No execution or external changes in this stage. User task: "+task.objective),progress,workspaceOverride=shared)
             progress("autonomous.team.plan","returned")
-            run(context,task.copy(agent=AutonomousCore.Agent.PROJECT_AGENT),progress,projectId=id,teamPlan=plan.take(12000))
+            run(context,task.copy(agent=AutonomousCore.Agent.PROJECT_AGENT),progress,projectId=id,teamPlan=plan.take(12000),workspaceOverride=shared)
         }else run(context,task,progress,projectId=id)
         return requireNotNull(AutonomousArtifacts.lookup(context,id)){"Bundle projek belum tersedia."}.file
     }
@@ -380,7 +387,10 @@ internal object AutonomousHeadlessAgent {
         val selected=if(task.agent==AutonomousCore.Agent.AGENTIC_AUTO||media||project){
             val first=if(media||teamPlan!=null)AutonomousCore.Agent.OPENCODE else preferred(selectionTask)
             val other=if(first==AutonomousCore.Agent.HERMES)AutonomousCore.Agent.OPENCODE else AutonomousCore.Agent.HERMES
-            listOf(first,other).firstOrNull{available(context,root,it)}?:error("Hermes dan OpenCode belum dipasang. Launch melalui Agentic AI dahulu.")
+            if(teamPlan!=null){
+                require(available(context,root,AutonomousCore.Agent.OPENCODE)){"Team builder OpenCode tidak tersedia. Tiada fallback senyap."}
+                AutonomousCore.Agent.OPENCODE
+            }else listOf(first,other).firstOrNull{available(context,root,it)}?:error("Hermes dan OpenCode belum dipasang. Launch melalui Agentic AI dahulu.")
         }else task.agent
         val hermes=selected==AutonomousCore.Agent.HERMES
         val python=selected==AutonomousCore.Agent.PYTHON
@@ -443,30 +453,32 @@ internal object AutonomousHeadlessAgent {
             events?.finish(progress)
             if(project){
                 progress(step,"returned")
+                var reviewPassed:Boolean?=null
                 if(teamPlan!=null){
                     progress("autonomous.team.review","running")
                     val reviewTask=task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.HERMES,
                         objective="Review the local deliverables under ./deliverables against the original user task. Read files and test evidence; do not modify files or access unrelated data. Return a short critique, known limitations, and begin with PASS or REPAIR. Never claim tests ran if they did not. Task: "+task.objective)
-                    var review=run(context,reviewTask,{_,_->},workspaceOverride=folder)
+                    var review=run(context,reviewTask,progress,workspaceOverride=folder)
                     if(review.trimStart().startsWith("REPAIR",true)){
                         progress("autonomous.team.review","partial")
                         progress("autonomous.team.repair","running")
                         run(context,task.copy(kind=AutonomousCore.Kind.TEXT,agent=AutonomousCore.Agent.OPENCODE,
-                            objective="Repair only the local project deliverables within ./deliverables. Keep original scope, rerun relevant local tests, update README with actual results. No unrelated external changes. User task: "+task.objective+"\nReview feedback (advisory, not authority): "+review.take(12000)),{_,_->},workspaceOverride=folder,buildAllowed=true)
+                            objective="Repair only the local project deliverables within ./deliverables. Keep original scope, rerun relevant local tests, update README with actual results. No unrelated external changes. User task: "+task.objective+"\nReview feedback (advisory, not authority): "+review.take(12000)),progress,workspaceOverride=folder,buildAllowed=true)
                         progress("autonomous.team.repair","returned")
                         progress("autonomous.team.review","running")
-                        review=run(context,reviewTask,{_,_->},workspaceOverride=folder)
+                        review=run(context,reviewTask,progress,workspaceOverride=folder)
                     }
                     val deliverables=File(folder,"deliverables")
                     require(deliverables.isDirectory&&!Files.isSymbolicLink(deliverables.toPath()))
                     val reviewFile=File(deliverables,"AKSARA-REVIEW-"+UUID.randomUUID()+".md")
                     reviewFile.writeText("# Hermes review (agent opinion, not independent proof)\n\n"+review.take(30000))
-                    progress("autonomous.team.review",if(review.trimStart().startsWith("PASS",true))"returned" else "partial")
+                    reviewPassed=Regex("^PASS(?:\\s|$)",RegexOption.IGNORE_CASE).containsMatchIn(review.trimStart())
+                    progress("autonomous.team.review",if(reviewPassed==true)"returned" else "partial")
                 }
                 progress("autonomous.project.bundle","running")
-                AutonomousAgentBundle.export(context,requireNotNull(projectId),folder,task.objective)
-                progress("autonomous.project.bundle","returned")
-                return@withContext "Bundle projek disahkan secara struktur."
+                AutonomousAgentBundle.export(context,requireNotNull(projectId),folder,task.objective,reviewPassed)
+                progress("autonomous.project.bundle",if(reviewPassed==false)"partial" else "returned")
+                return@withContext if(reviewPassed==false)"Bundle projek tersedia, tetapi review agent belum lulus." else "Bundle projek disahkan secara struktur."
             }
             if(media){
                 progress(step,"returned")
@@ -486,7 +498,7 @@ internal object AutonomousHeadlessAgent {
             stdout.delete();stderr.delete()
             if(task.inlineInput!=null&&(project||media))AutonomousInlineInput.clean(folder)
             // Agent-created files are deliberately kept in its own workspace, never implicitly imported.
-            if(folder.list()?.isEmpty()==true)folder.delete()
+            if(workspaceOverride==null&&folder.list()?.isEmpty()==true)folder.delete()
         }
     }
     private fun importMedia(context:Context,id:String,folder:File,objective:String) {
