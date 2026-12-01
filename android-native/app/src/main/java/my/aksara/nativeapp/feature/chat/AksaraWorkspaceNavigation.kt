@@ -3,13 +3,11 @@ package my.aksara.nativeapp.feature.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,8 +30,8 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
             listOf("Chat","Linux").forEachIndexed { index,label ->
                 val selected=(index==1)==linux
                 Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                    .background(if(selected)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent)
-                    .selectable(selected=selected,role=Role.Tab,onClick={
+                    .background(aksaraMotionColor(if(selected)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent,springSelection=true))
+                    .aksaraMotionClick(selected=selected,onClick={
                         if(index==0)navigation?.chat() else if(!linux)navigation?.linux()
                     }),contentAlignment=Alignment.Center) {
                     AksaraText(label,size=12f,weight=500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
