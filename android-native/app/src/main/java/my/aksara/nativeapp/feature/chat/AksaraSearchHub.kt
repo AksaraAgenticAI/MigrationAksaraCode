@@ -36,7 +36,8 @@ internal fun AksaraSearchHub(
     onExportSessions: () -> Unit,
     onExportSession: (String?) -> Unit,
     onImportSessions: () -> Unit,
-    onDeleteSession: suspend (String) -> Boolean
+    onDeleteSession: suspend (String) -> Boolean,
+    onNewMessage:()->Unit=onClear
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -59,30 +60,15 @@ internal fun AksaraSearchHub(
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
 
-    AksaraGlassModal(onClose = onClose, preferredHeight = 720.dp) {
+    fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;management->management=false;else->onClose()}}
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
+    CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
+    AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if(management){AksaraIcon("settings", Modifier.size(22.dp));Spacer(Modifier.width(10.dp))}
-                Column(Modifier.weight(1f)) {
-                    AksaraText(
-                        if (management) "Urus Sesi & Memori" else "Carian & Sejarah",
-                        size = 16f, weight = if(LocalFluidityEnabled.current)600 else 700, family = if(LocalFluidityEnabled.current)FluidityTypography.dialog else AksaraTypography.heading
-                    )
-                    if(management) AksaraText("Pilihan selamat untuk sejarah perbualan.",size=10.5f,color=AksaraColors.muted)
-                }
-                AksaraButton(
-                    if (management) "‹" else "×",
-                    onClick = {
-                        if (management) {
-                            management = false
-                            choosingSession = false
-                            confirmDelete = false
-                        } else onClose()
-                    }, modifier = Modifier.width(44.dp).semantics {
-                        contentDescription = if (management) "Kembali ke carian" else "Tutup carian"
-                    }, height = 44.dp, size = 21f, radius = 13.dp
-                )
-            }
+            AksaraDialogHeader(
+                if(management)uiLabel("Manage Sessions & Memory","Urus Sesi & Memori") else uiLabel("Search & History","Carian & Sejarah"),
+                onBack={back()}
+            )
             Spacer(Modifier.height(13.dp))
 
             if (!management) {
@@ -223,8 +209,10 @@ internal fun AksaraSearchHub(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                AksaraButton(uiLabel("New Message","Mesej Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
+                Spacer(Modifier.height(6.dp))
                 AksaraButton(
-                    "Urus Sesi & Memori", {
+                    uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {
                         management = true
                         choosingSession = false
                         confirmDelete = false
@@ -404,11 +392,6 @@ internal fun AksaraSearchHub(
                     )
                     Spacer(Modifier.height(4.dp))
                     AksaraButton(
-                        "Sesi baharu", { onClear(); onClose() },
-                        Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
-                        enabled = canManage
-                    )
-                    AksaraButton(
                         "Buka semua mesej", { onRestore(); onClose() },
                         Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
                         enabled = canManage && sessions.isNotEmpty()
@@ -416,6 +399,7 @@ internal fun AksaraSearchHub(
                 }
             }
         }
+    }
     }
 }
 
