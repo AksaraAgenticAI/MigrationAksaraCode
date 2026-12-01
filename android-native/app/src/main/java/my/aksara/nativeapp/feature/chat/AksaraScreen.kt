@@ -81,6 +81,13 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind in setOf(
 
 const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam bentuk, LUAS dalam pemikiran."
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
+    val context=LocalContext.current
+    val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
+    CompositionLocalProvider(LocalAksaraAppearance provides appearance) {
+        AksaraAppContent(vm,nativeRequest,onNativeConsumed)
+    }
+}
+@Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
