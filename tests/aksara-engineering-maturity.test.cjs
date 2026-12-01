@@ -52,8 +52,9 @@ test("Resource-aware inference admission and release preserve cancellation",()=>
 test("Today revival uses the existing pager and matches all three circular header buttons",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt");
   const top=s.split('testTagCompat("topbar")')[1].split('testTagCompat("conversation")')[0];
-  assert.match(s,/val todayEnabled = true/);
-  assert.match(s,/onOpenToday=\{scope.launch\{navigateDashboard\(0\)\}\}/);
+  assert.match(s,/val todayPage = 0/);
+  assert.doesNotMatch(s,/todayEnabled/);
+  assert.match(s,/onOpenToday=\{scope.launch\{navigateDashboard\(todayPage\)\}\}/);
   assert.match(s,/if\(motionBudget && aksaraAnimationsEnabled\(\)\)/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
   const icons=[...top.matchAll(/icon="(menu|search|grid|settings)",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary/g)].map(x=>x[1]);
