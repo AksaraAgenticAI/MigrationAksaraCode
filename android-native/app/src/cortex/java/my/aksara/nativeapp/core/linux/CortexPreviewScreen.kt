@@ -1001,7 +1001,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
                 else if(title=="GitHub") CortexRepoBranch(Modifier.size(24.dp),gold)
                 else Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
                 Text(if(title=="Doctor") "Cortex Doctor" else if(title=="Runtime") "Cortex Runtime" else title,
-                    color=gold,fontSize=19.sp,fontFamily=FluidityTypography.heading,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
+                    color=gold,fontSize=19.sp,fontFamily=FluidityTypography.dialog,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
                 Box(Modifier.size(44.dp).semantics { contentDescription="Close Dialog" }.clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
             }
             if(title !in setOf("GitHub","Packages","Doctor","Storage")) HorizontalDivider(color=glassEdge.copy(alpha=.55f))

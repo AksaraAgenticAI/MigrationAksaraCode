@@ -43,7 +43,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7)) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7),terminalOutput:Boolean=false) {
     val latestSource=rememberUpdatedState(value)
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
     LaunchedEffect(Unit) {
@@ -53,7 +53,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
-            if(part.language==null) FluidityMarkdownText(part.text,size,line,color)
+            if(part.language==null) FluidityMarkdownText(part.text,size,line,color,terminalOutput)
             else {
                 val clipboard=LocalClipboardManager.current
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xD0141C24)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -75,7 +75,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
-@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color) {
+@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean) {
     val context=LocalContext.current
     val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val latest=rememberUpdatedState(value)
@@ -86,8 +86,8 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         }
     }
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
-        typeface=ctx.resources.getFont(my.aksara.nativeapp.R.font.inter_variable)
-        fontVariationSettings="'opsz' 14, 'wght' 400"
+        typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else my.aksara.nativeapp.R.font.inter_variable)
+        if(!terminalOutput)fontVariationSettings="'opsz' 14, 'wght' 400"
         includeFontPadding=false
         setPadding(0,0,0,0)
         setTextIsSelectable(true)

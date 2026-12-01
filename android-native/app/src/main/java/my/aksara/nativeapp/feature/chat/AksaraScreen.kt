@@ -851,14 +851,14 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(9.dp),
                         verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         AksaraText((if(ai)"Diterima" else "Dihantar")+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,color=AksaraUnifiedGlass.muted,tracking=.15f)
+                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.muted,tracking=.15f)
                         if(!initial && !message.id.startsWith("welcome") && !message.incomplete) {
-                            if(onCopy!=null) AksaraText("Salin",Modifier.clickable{onCopy()},size=10f,line=14f,color=AksaraColors.gold)
-                            if(!ai && onReuse!=null) AksaraText("Guna semula",Modifier.clickable{onReuse(message.text)},size=10f,line=14f,color=AksaraColors.gold)
-                            if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,color=AksaraColors.gold)
-                            if(onDetails!=null) AksaraText("Butiran",Modifier.clickable{onDetails()},size=10f,line=14f,color=AksaraColors.gold)
-                            if(onBranch!=null) AksaraText("Cabang",Modifier.clickable{onBranch()},size=10f,line=14f,color=AksaraColors.gold)
-                            if(ai && onRetry!=null) AksaraText("Jana semula",Modifier.clickable{onRetry()},size=10f,line=14f,color=AksaraColors.gold)
+                            if(onCopy!=null) AksaraText("Salin",Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(!ai && onReuse!=null) AksaraText("Guna semula",Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(onDetails!=null) AksaraText("Butiran",Modifier.clickable{onDetails()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(onBranch!=null) AksaraText("Cabang",Modifier.clickable{onBranch()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(ai && onRetry!=null) AksaraText("Jana semula",Modifier.clickable{onRetry()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                         }
                     }
                 }

@@ -2,7 +2,7 @@ Brand artwork provenance (catalog identification only; not affiliation or endors
 
 Anthropic: https://github.com/lobehub/lobe-icons/blob/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons/anthropic.svg
 OpenAI: https://github.com/lobehub/lobe-icons/blob/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons/openai.svg
-Nous Research: https://github.com/lobehub/lobe-icons/blob/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons/nousresearch.svg
+Nous Research: https://github.com/NousResearch/hermes-agent/blob/main/website/static/img/nous-logo-dark.png (upstream Git blob f915fdcfd2a290f7096871643f3638dbd8a8912c; original PNG; prior LobeHub vector retained as legacy source)
 Google: https://github.com/lobehub/lobe-icons/blob/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons/google-color.svg
 Microsoft: https://github.com/lobehub/lobe-icons/blob/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons/microsoft-color.svg
 Hugging Face: https://github.com/lobehub/lobe-icons/blob/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons/huggingface-color.svg

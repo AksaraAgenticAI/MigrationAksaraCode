@@ -1,6 +1,10 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import my.aksara.nativeapp.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -62,6 +66,10 @@ internal fun hasOfficialOrganizationMark(name:String):Boolean = name in official
 
 @Composable
 internal fun OfficialOrganizationMark(name:String,modifier:Modifier=Modifier) {
+    if(name=="Nous Research") {
+        Image(painterResource(R.drawable.nous_research_mark),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
+        return
+    }
     val artwork=remember(name) {
         officialBrandPaths[name].orEmpty().map { item ->
             val p=PathParser().parsePathString(item.data).toPath()

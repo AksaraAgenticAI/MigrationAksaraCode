@@ -45,7 +45,7 @@ private val agentEdge=AksaraUnifiedGlass.edge
 
 @Composable
 private fun AgentMarkdown(value:String) {
-    FluidityMarkdown(value,size=13f,line=19f,color=agentText)
+    FluidityMarkdown(value,size=13f,line=19f,color=agentText,terminalOutput=true)
 }
 
 /** Lightweight translucent bubbles over the existing blurred Cortex surface.
@@ -369,7 +369,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 if(providerMenu) my.aksara.nativeapp.feature.chat.AksaraGlassModal(onClose={providerMenu=false},preferredHeight=440.dp) {
                     Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("Provider",color=agentGold,fontSize=19.sp,fontFamily=FluidityTypography.heading,modifier=Modifier.weight(1f))
+                            Text("Provider",color=agentGold,fontSize=19.sp,fontFamily=FluidityTypography.dialog,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,modifier=Modifier.weight(1f))
                             Box(Modifier.size(44.dp).clickable{providerMenu=false},contentAlignment=Alignment.Center){AksaraIcon("close",Modifier.size(17.dp),agentGold)}
                         }
                         HorizontalDivider(color=agentEdge)
