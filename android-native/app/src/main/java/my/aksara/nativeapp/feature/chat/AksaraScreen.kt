@@ -10,8 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -221,20 +220,26 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             else beginAttachmentRead(uris)
         }
     }
-    // Today is the left-hand dashboard in every build variant.
+    // Direct workspace navigation; no swipe or pager composition.
     val todayPage = 0
     val chatPage = 1
     val linuxPage = chatPage + 1
-    val pagerState = rememberPagerState(initialPage=chatPage,pageCount={linuxPage + 1})
+    var currentPage by rememberSaveable { mutableStateOf(chatPage) }
+    var lastWorkspace by rememberSaveable { mutableStateOf(chatPage) }
+    val workspaceState=rememberSaveableStateHolder()
+    val navigation=remember { WorkspaceNavigation { page ->
+        if(page!=todayPage) lastWorkspace=page
+        currentPage=page
+    } }
     var chatLaunch by remember { mutableStateOf<NativeLaunch?>(null) }
     var tutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(nativeRequest?.id) {
         val request=nativeRequest?:return@LaunchedEffect
         when(request.target){
-            "today"->{pagerState.scrollToPage(todayPage);onNativeConsumed(request.id)}
-            "linux"->{pagerState.scrollToPage(linuxPage);onNativeConsumed(request.id)}
+            "today"->{navigation.navigate(todayPage);onNativeConsumed(request.id)}
+            "linux"->{navigation.navigate(linuxPage);onNativeConsumed(request.id)}
             else -> {
-                pagerState.scrollToPage(chatPage)
+                navigation.navigate(chatPage)
                 if(request.uris.isNotEmpty()){
                     if(!attachmentLoading && pendingRemoteSelection.isEmpty() && attachments.size+request.uris.size<=4) pendingRemoteSelection=request.uris
                     else attachmentError="Lampiran kongsi tidak dimuatkan; selesaikan pilihan semasa dahulu."
@@ -263,47 +268,23 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             }
         }
     }
-    // Pager gestures remain native; programmatic transitions obey the same motion policy.
-    suspend fun navigateDashboard(page:Int) {
-        if(motionBudget && aksaraAnimationsEnabled()) pagerState.animateScrollToPage(
-            page,animationSpec=androidx.compose.animation.core.spring(
-                dampingRatio=.85f,stiffness=androidx.compose.animation.core.Spring.StiffnessMedium))
-        else pagerState.scrollToPage(page)
-    }
-    FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || pagerState.isScrollInProgress || (pagerState.currentPage==chatPage && state.busy)),permitted=motionBudget)
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget){
-    HorizontalPager(
-        state=pagerState,
-        modifier=Modifier.fillMaxSize(),
-        beyondViewportPageCount=1,
-        userScrollEnabled=!keyboardOpen && when(pagerState.currentPage) {
-            todayPage -> !todayDialogVisible
-            linuxPage -> !linuxDialogVisible
-            else -> !overlayVisible
-        }
-    ) { page ->
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && pagerState.currentPage==page && !keyboardOpen)) {
+    fun navigateDashboard(page:Int) = navigation.navigate(page)
+    FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget)
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation){
+    workspaceState.SaveableStateProvider(currentPage) {
+      val page=currentPage
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && !keyboardOpen)) {
       if(page==todayPage) {
-        TodayScreen(active=pagerState.settledPage==todayPage,onBack={
-            scope.launch { navigateDashboard(chatPage) }
+        TodayScreen(active=true,onBack={
+            navigateDashboard(lastWorkspace)
         },onDialogVisibilityChange={todayDialogVisible=it},memoryEnabled=state.memoryEnabled,tutorialProviders=state.providers,onTutorialTry={text->
             tutorialDraft=text
             scope.launch{navigateDashboard(chatPage)}
         })
       } else if (page == linuxPage) {
-        // HorizontalPager precomposes adjacent pages. Never start a native Linux
-        // PTY (or run Linux first-setup checks) during the initial Chat launch.
-        // Mount Linux as soon as a swipe towards it begins, or it is targeted.
-        // The activity-scoped ViewModel retains live PTYs when this page unmounts.
-        val linuxEntering = pagerState.currentPage == linuxPage ||
-            pagerState.targetPage == linuxPage ||
-            (pagerState.currentPage == chatPage && pagerState.currentPageOffsetFraction > 0f)
-        if (linuxEntering) {
-            if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
-                my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ scope.launch { pagerState.animateScrollToPage(chatPage) } }, onDialogVisibilityChange={ linuxDialogVisible=it })
-            } else AksaraLinuxScreen(onBack={ scope.launch { pagerState.animateScrollToPage(chatPage) } },
-                onDialogVisibilityChange={ linuxDialogVisible=it })
-        }
+        if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+            my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
+        } else AksaraLinuxScreen(onBack={ navigation.chat() },onDialogVisibilityChange={ linuxDialogVisible=it })
       } else {
         AksaraScreen(state.copy(error = attachmentError ?: state.error), onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
@@ -359,11 +340,11 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onPickAttachment = { category -> picker.launch(AttachmentSendPolicy.mimeTypes(category)) },
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
-        onOpenLinux={scope.launch{pagerState.animateScrollToPage(linuxPage)}},
+        onOpenLinux={navigation.linux()},
         onOpenToday={scope.launch{navigateDashboard(todayPage)}},
-        screenActive=pagerState.settledPage==chatPage,
-        tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
-        externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
+        screenActive=currentPage==chatPage,
+        tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
+        externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
       }
       }
@@ -519,9 +500,15 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     }
     val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
+    val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(value: String) {
         focus.clearFocus(); keyboard?.hide()
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
+        if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
+            overlay=null
+            workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
+            return
+        }
         if(value in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.CONNECTING
         overlay = value
     }
@@ -562,24 +549,12 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
-                AksaraGlassSurface(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"), radius=29.dp, blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.55f) {
-                    Row(Modifier.fillMaxSize().padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically) {
-                        AksaraButton("",{focus.clearFocus();keyboard?.hide();onOpenToday()},Modifier.width(44.dp)
-                            .semantics {contentDescription="Aksara Today"},
-                            icon="menu",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
-                        Spacer(Modifier.weight(1f))
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                            AksaraButton("",{open("search-hub")},Modifier.width(44.dp)
-                                .semantics {contentDescription="Carian, sesi dan memori"},
-                                icon="search",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
-                            AksaraButton("",{open("portal")},Modifier.width(44.dp)
-                                .semantics {contentDescription="Aksara Hub"},
-                                icon="grid",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
-                            AksaraButton("",{open("settings")},Modifier.width(44.dp)
-                                .semantics {contentDescription="Settings"},
-                                icon="settings",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
-                        }
-                    }
+                Row(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                    WorkspaceHeaderIcon("menu","Aksara Today",{focus.clearFocus();keyboard?.hide();onOpenToday()})
+                    AksaraWorkspaceSwitch(false,Modifier.weight(1f))
+                    WorkspaceHeaderIcon("search","Search",{open("search-hub")})
+                    WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
+                    WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
