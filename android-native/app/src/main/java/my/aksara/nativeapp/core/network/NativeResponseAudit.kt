@@ -5,6 +5,7 @@ import org.json.JSONObject
 /** Safe numerical/enum telemetry only. No claims, URL, prompts, or private text. */
 internal object NativeResponseAudit {
     fun parse(item:JSONObject):Map<String,String> = buildMap {
+        (item.opt("fallbackUsed") as? Boolean)?.let{put("Fallback used",it.toString())}
         val a=item.optJSONObject("nativeAnalysis")
         val prompt=a?.optJSONObject("prompt")
         fun number(label:String,obj:JSONObject?,key:String){if(obj!=null&&obj.has(key)&&!obj.isNull(key)){val n=obj.optInt(key,-1);if(n in 0..200000)put(label,n.toString())}}

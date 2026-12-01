@@ -233,7 +233,7 @@ internal fun AksaraExplorer() {
     }
     AksaraText(notice,size=10f,color=AksaraColors.muted)
     entries.filter { it.name.contains(search,ignoreCase=true) }.forEach { entry ->
-        AksaraButton((if(entry.directory)"▸ " else if(selected==entry.name)"✓ " else "")+entry.name+
+        AksaraButton((if(selected==entry.name)"✓ " else "")+entry.name+
             if(entry.directory)"" else " · "+bytesLabel(entry.bytes),{
             if(entry.directory){parts=parts+entry.name;selected=""}else{selected=entry.name;name=entry.name}
             confirmDelete=false

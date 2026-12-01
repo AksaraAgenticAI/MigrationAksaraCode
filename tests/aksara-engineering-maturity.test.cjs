@@ -50,20 +50,22 @@ test("Resource-aware inference admission and release preserve cancellation",()=>
 });
 
 
-test("Today revival uses the existing pager and matches all three circular header buttons",()=>{
-  const s=read(main+"feature/chat/AksaraScreen.kt");
-  const top=s.split('testTagCompat("topbar")')[1].split('testTagCompat("conversation")')[0];
+test("Today and workspace switches use direct navigation without slide or full header glass",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt"),n=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
+  const top=s.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
   assert.match(s,/val todayPage = 0/);
-  assert.doesNotMatch(s,/todayEnabled/);
-  assert.match(s,/onOpenToday=\{scope.launch\{navigateDashboard\(todayPage\)\}\}/);
-  assert.match(s,/if\(motionBudget && aksaraAnimationsEnabled\(\)\)/);
+  assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
+  assert.match(s,/val page=currentPage/);
+  assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
-  const icons=[...top.matchAll(/icon="(menu|search|grid|settings)",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary/g)].map(x=>x[1]);
-  assert.deepEqual(icons,["menu","search","grid","settings"]);
-  assert.doesNotMatch(top,/oleh Shaiful Ridhwan/);
-  const d=read(main+"core/design/AksaraDesign.kt");
-  assert.match(d,/"menu" to listOf\("M4 6h16M4 12h16M4 18h16"\)/);
-  assert.match(d,/icon!=null && label.isEmpty\(\)/);
+  assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
+  assert.match(top,/AksaraWorkspaceSwitch\(false/);
+  assert.doesNotMatch(top,/oleh Shaiful Ridhwan|AksaraGlassSurface/);
+  assert.match(n,/aksaraMotionClick\(selected=selected/);
+  assert.match(n,/springSelection=true/);
+  assert.match(n,/refractionScale=.35f/);
 });
 test("Dashboard retains all six destinations, ocean and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
@@ -81,8 +83,8 @@ test("Dashboard retains all six destinations, ocean and freshness; prayer countd
 test("Header lens is scoped and content backing is transparent without changing modal tint",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
+  assert.match(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=.35f/);
   for(const source of [s,c]){
-    assert.match(source,/refractionScale=.55f/);
     assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   }
   assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
@@ -103,7 +105,7 @@ test("Cortex sessions share actual press interaction with a spring-selected tint
 });
 
 
-test("Today has one permanent pager route, one overlay host and six shared glass tiles",()=>{
+test("Today has one direct workspace route, one overlay host and six shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
   assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,6);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
@@ -119,8 +121,8 @@ test("Today has one permanent pager route, one overlay host and six shared glass
   assert.match(s,/LaunchedEffect\(permissionLocation\)/);
   assert.match(s,/var dragDown=0f/);
   assert.doesNotMatch(s,/var dragDown by remember/);
-  assert.match(c,/TodayScreen\(active=pagerState.settledPage==todayPage/);
-  assert.match(c,/todayPage -> !todayDialogVisible/);
+  assert.match(c,/TodayScreen\(active=true/);
+  assert.match(c,/navigateDashboard\(lastWorkspace\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{
@@ -176,8 +178,8 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
 });
 test("New Message is above management and never clears an unsaved draft or pending attachment",()=>{
   const s=read(main+"feature/chat/AksaraSearchHub.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
-  assert.match(s,/AksaraButton\(uiLabel\("New Message","Mesej Baharu"\),onNewMessage/);
-  assert.ok(s.indexOf('AksaraButton(uiLabel("New Message"')<s.indexOf('uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {'));
+  assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
+  assert.ok(s.indexOf('AksaraButton(uiLabel("New Chat"')<s.indexOf('uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {'));
   assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
@@ -224,4 +226,31 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
   assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null/);
   assert.match(v,/LocalFluidityBackProgress provides pickerBack/);
   assert.match(v,/aksaraBouncyClick\(onClick=onClose\)/);
+});
+
+
+test("appearance separates icon color from accent and preserves semantic status",()=>{
+  const r=read(main+"feature/chat/ReactiveControls.kt"),d=read(main+"core/design/AksaraDesign.kt"),a=read(main+"core/design/AksaraAppearance.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt");
+  assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
+  assert.match(r,/drawLine\(ink,/);
+  assert.match(r,/val gold = uiIconAccent\(\)/);
+  assert.match(r,/else uiCustomIcon\(AksaraUnifiedGlass.primary\)/);
+  assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
+  assert.match(d,/LocalWorkspaceOpticsReady.current/);
+  assert.match(a,/!LocalAksaraMotionLocked.current/);
+  assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
+  assert.ok(q.includes('Triple("Customize","palette"'));
+  assert.ok(s.indexOf('AksaraSettingsRow(uiLabel("Aksara Engineering"')<s.indexOf('AksaraSettingsRow(uiLabel("About Aksara"'));
+  assert.ok(s.includes('AksaraSettingsRow(uiLabel("Account","Akaun"),"user"'));
+  assert.ok(q.includes('Triple("Account","user"'));
+});
+
+
+test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
+  const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  assert.ok(c.includes('Text(selectedSlot.label,color=uiAccent()'));
+  assert.ok(c.includes('CortexFolderIcon(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)'));
+  assert.ok(c.includes('cursorBrush=SolidColor(uiAccent())'));
+  assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
+  assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));
 });

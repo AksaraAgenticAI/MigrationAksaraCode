@@ -37,7 +37,8 @@ internal fun AksaraSearchHub(
     onExportSession: (String?) -> Unit,
     onImportSessions: () -> Unit,
     onDeleteSession: suspend (String) -> Boolean,
-    onNewMessage:()->Unit=onClear
+    onNewMessage:()->Unit=onClear,
+    onAction:(String)->Unit={}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -56,6 +57,37 @@ internal fun AksaraSearchHub(
         else stored
     }.asReversed()
     val terms = query.trim()
+    val commands=remember {
+        buildList {
+            if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+                add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
+                add(Triple("Launch OpenCode","code","launch-opencode"))
+                add(Triple("Launch Hermes","brain","launch-hermes"))
+            } else add(Triple("Launch Linux","terminal","linux-page"))
+            add(Triple("Studio Antara","image","studio"))
+            add(Triple("Novel & Perpustakaan","book","literary-notice"))
+            add(Triple("Settings","settings","settings"))
+            add(Triple("Account","user","settings:account"))
+            add(Triple("Customize","palette","settings:customize"))
+            add(Triple("Chat & Attachments","chat","settings:Chat & Lampiran"))
+            add(Triple("Voice & Audio","voice","settings:Voice & Audio"))
+            add(Triple("Memory & Privacy","shield","settings:Memori & Privasi"))
+            add(Triple("Aksara Skills","grid","settings:Aksara Skill"))
+            add(Triple("Aksara Memory","book","settings:Aksara Memory"))
+            add(Triple("Aksara Engineering","microchip","settings:engineering"))
+            add(Triple("About Aksara","info","settings:Tentang Aksara"))
+            add(Triple("Shared Workspace","file-text","explorer"))
+            add(Triple("System Monitor","activity","monitor"))
+        }
+    }
+    val matchingCommands=commands.filter { terms.isBlank() || it.first.contains(terms,ignoreCase=true) }
+    val profileName=LocalAksaraAccount.current?.name?:"Guest"
+    val poems by produceState<List<PoemSearchHit>>(emptyList(),context,terms) {
+        value=emptyList()
+        if(terms.isNotBlank()) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            searchPackagedPoems(context,terms)
+        }
+    }
     val matches = remember(sessions, terms) { findUnifiedHistory(sessions, terms) }
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
@@ -66,7 +98,7 @@ internal fun AksaraSearchHub(
     AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             AksaraDialogHeader(
-                if(management)uiLabel("Manage Sessions & Memory","Urus Sesi & Memori") else uiLabel("Search & History","Carian & Sejarah"),
+                if(management)uiLabel("Manage Sessions & Memory","Urus Sesi & Memori") else uiLabel("Search","Carian"),
                 onBack={back()}
             )
             Spacer(Modifier.height(13.dp))
@@ -107,6 +139,22 @@ internal fun AksaraSearchHub(
                     contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if(terms.isBlank()) item {
+                        AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
+                    }
+                    items(matchingCommands,key={"action-"+it.third}) { (title,icon,route) ->
+                        AksaraSettingsCluster {
+                            AksaraSettingsRow(title,icon,{onAction(route)})
+                        }
+                    }
+                    if(poems.isNotEmpty()) {
+                        item { AksaraText(uiLabel("Poems","Puisi"),size=12.5f,weight=650) }
+                        items(poems,key={"poem-"+it.id}) { hit ->
+                            AksaraSettingsCluster {
+                                AksaraSettingsRow(hit.title,"book",{onAction("literary-notice:"+hit.id)})
+                            }
+                        }
+                    }
                     if (terms.isNotBlank()) {
                         item {
                             AksaraText(
@@ -188,14 +236,9 @@ internal fun AksaraSearchHub(
                                     AksaraText(session.title, size = 10f, color = AksaraColors.gold)
                                     Spacer(Modifier.height(4.dp))
                                     AksaraText(
-                                        (if (message.role == "user") "Kau: " else "Aksara: ") +
+                                        (if (message.role == "user") profileName+": " else "Aksara: ") +
                                             matchingExcerpt(message.text, terms),
                                         size = 11.5f, line = 17f
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    AksaraText(
-                                        uiLabel("Tap to open the original message","Tekan untuk buka mesej asal"),
-                                        size = 9.5f, color = AksaraColors.muted
                                     )
                                 }
                             }
@@ -209,7 +252,6 @@ internal fun AksaraSearchHub(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                AksaraButton(uiLabel("New Message","Mesej Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
                 Spacer(Modifier.height(6.dp))
                 AksaraButton(
                     uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {

@@ -67,7 +67,8 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
- assert.match(s,/Text\("Ubuntu 26\.04 · ARM64 · Native ELF Loader"/);
+ assert.match(s,/AksaraWorkspaceSwitch\(true/);
+ assert.match(s,/CortexSlot.MAIN/);
  assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
 });
 

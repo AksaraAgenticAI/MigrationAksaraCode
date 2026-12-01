@@ -169,3 +169,14 @@ internal fun aksaraMotionProgress(target:Float):Float {
         animationSpec=if(allowed)tween(AksaraMotionTokens.selectionMs) else snap(),label="aksara-real-progress")
     return progress
 }
+
+/** Short spring fade on direct workspace changes. No offscreen pager or duplicate engine. */
+@Composable internal fun Modifier.aksaraWorkspaceEntrance(identity:Any):Modifier {
+    val allowed=aksaraMotionAllowed()
+    val progress=remember(identity){Animatable(if(allowed)0f else 1f)}
+    LaunchedEffect(identity,allowed) {
+        if(!allowed)progress.snapTo(1f)
+        else progress.animateTo(1f,spring(dampingRatio=.95f,stiffness=Spring.StiffnessHigh))
+    }
+    return graphicsLayer { alpha=if(allowed).82f+.18f*progress.value else 1f }
+}

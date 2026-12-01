@@ -50,6 +50,7 @@ fun AksaraLinuxScreen(
     onDialogVisibilityChange: (Boolean) -> Unit,
     vm: AksaraLinuxViewModel = viewModel()
 ) {
+    val navigation=my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation.current
     val backdrop = remember { HazeState() }
     val margins = aksaraDeviceMargins()
     val context = LocalContext.current
@@ -92,6 +93,14 @@ fun AksaraLinuxScreen(
                     .padding(top = margins.top, bottom = margins.bottom),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                    my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon("menu","Aksara Today",{navigation?.today()})
+                    Spacer(Modifier.width(40.dp))
+                    my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch(true,Modifier.weight(1f))
+                    Spacer(Modifier.width(40.dp))
+                    Spacer(Modifier.width(40.dp))
+                }
+                my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(true)
                 // Independent, matching Liquid Glass capsules: identity on the left,
                 // and a truly live PTY status on the right. No extra parent card.
                 Row(

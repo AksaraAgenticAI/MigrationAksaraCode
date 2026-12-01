@@ -48,7 +48,7 @@ import my.aksara.nativeapp.feature.tools.*
     onEraseLocal:suspend()->Boolean={false},
     onJumpToMessage:(String)->Unit={},
     onVoiceState:(String,Boolean)->Unit={_,_->},
-    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear) {
+    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear,literarySearchId:Int=-1,onAttachWorkspace:(android.net.Uri)->Unit={}) {
     // Android Lite: preserve the engines on disk, but expose no inactive entry points.
     if(kind=="code" || kind=="terminal" || kind=="engines") return
     if(kind=="chess"){
@@ -64,14 +64,18 @@ import my.aksara.nativeapp.feature.tools.*
             onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage=onNewMessage,
             onJumpToMessage=onJumpToMessage,onExportSessions=onExportSessions,
             onExportSession=onExportSession,onImportSessions=onImportSessions,
-            onDeleteSession=onDeleteSession)
+            onDeleteSession=onDeleteSession,onAction=onNavigate)
         return
     }
     if(kind=="portal") { AksaraHub(onClose,onNavigate); return }
-    if(kind=="settings"){
+    if(kind=="settings" || kind.startsWith("settings:")){
         AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk)
+            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""))
+        return
+    }
+    if(kind=="explorer" && my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+        my.aksara.nativeapp.core.linux.CortexSharedWorkspace(onClose,onAttachWorkspace)
         return
     }
     if(kind in setOf("explorer","monitor","research","media","linux-observe","studio-observe")){
@@ -106,7 +110,7 @@ import my.aksara.nativeapp.feature.tools.*
         val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
         val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
-        val height=when(kind){"external-home"->245.dp;"response-details"->375.dp;"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
+        val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
         AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
@@ -139,7 +143,7 @@ import my.aksara.nativeapp.feature.tools.*
                     } else {
                         val localizedTitle=when(kind){
                             "external-home"->uiLabel("Open Main Website?","Buka Laman Utama?")
-                            "response-details"->uiLabel("Response Details","Butiran Jawapan")
+                            "response-details"->uiLabel("Intelligence Inspector","Pemeriksa Intelligence")
                             "context-status"->uiLabel("Session Context","Konteks Sesi")
                             "game-hub"->uiLabel("Aksara Game","AKSARA GAME")
                             "sessions"->uiLabel("Sessions & History","Sesi & Sejarah")
@@ -170,8 +174,6 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "response-details" -> {
                             Spacer(Modifier.height(14.dp))
-                            AksaraText(uiLabel("Metadata belongs to the selected answer and is saved with its session. Older data may be incomplete; this is not a guarantee of accuracy.","Metadata milik jawapan yang dipilih, disimpan bersama sesi. Data lama mungkin tiada butiran penuh; ini bukan jaminan ketepatan."),size=11.5f,line=18f,color=AksaraColors.muted)
-                            Spacer(Modifier.height(13.dp))
                             val answer=selectedAnswer
                             val entries=listOf(
                                 "Penyedia" to (answer?.provider?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
@@ -185,7 +187,12 @@ import my.aksara.nativeapp.feature.tools.*
                                     "no_external_evidence" -> "Tiada bukti luaran"
                                     else -> "Belum disahkan"
                                 },
-                                "Alat digunakan" to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { "Tiada dilaporkan" }
+                                "Alat digunakan" to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { "Tiada dilaporkan" },
+                                "Routing mode" to (answer?.routingMode ?: "Not reported"),
+                                "Thinking target" to (answer?.thinkingTarget ?: "Not reported"),
+                                "First token" to (answer?.firstTokenMs?.let{"$it ms"} ?: "Not reported"),
+                                "Duration" to (answer?.durationMs?.let{"$it ms"} ?: "Not reported"),
+                                "Fallback" to (answer?.fallbackUsed?.let{if(it)"Yes" else "No"} ?: "Not reported")
                             )
                             entries.forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)
@@ -195,7 +202,6 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "context-status" -> {
                             Spacer(Modifier.height(14.dp))
-                            AksaraText(uiLabel("Shows the current conversation context. Does not grant new memory, location or dashboard permissions.","Ketelusan konteks perbualan semasa. Tidak memberi kebenaran baharu untuk memori, lokasi atau data Dashboard."),size=11.5f,line=18f,color=AksaraColors.muted)
                             Spacer(Modifier.height(14.dp))
                             val summaryText=when(state.summaryStatus) {
                                 "saved" -> "Ringkasan konteks tersimpan"
@@ -240,7 +246,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(8.dp))
                             AksaraButton("Kembali",onClose,Modifier.fillMaxWidth(),height=42.dp)
                         }
-                        "library" -> LibraryContent(onNavigate)
+                        "library" -> LibraryContent(onNavigate,initialPoemId=literarySearchId)
                         "novel" -> NovelContent()
                         "knowledge" -> KnowledgeContent(onAsk)
                         "metrics" -> MetricsContent(state,onRefresh)
@@ -373,10 +379,6 @@ import my.aksara.nativeapp.feature.tools.*
             AksaraIcon(icon,Modifier.size(28.dp),AksaraColors.gold)
             Column(Modifier.weight(1f)) {
                 AksaraText(name,size=12.5f,line=16.25f,weight=600)
-                if(desc.isNotEmpty()) {
-                    Spacer(Modifier.height(3.dp))
-                    AksaraText(desc,size=10.5f,line=15.75f,color=AksaraColors.muted)
-                }
             }
         }
     }

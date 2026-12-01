@@ -36,7 +36,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=prefs.getString("icon","D6B56E")?.takeIf{appearanceColor(it)!=null}?:"D6B56E",
         accentHex=prefs.getString("accent","D6B56E")?.takeIf{appearanceColor(it)!=null}?:"D6B56E",
-        wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it in setOf("ocean","midnight") || (it=="custom"&&photo.isFile)}?:"ocean"
+        wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it=="ocean" || (it=="custom"&&photo.isFile)}?:"ocean"
     ))
         private set
     private fun apply(value:AksaraAppearance) {
@@ -51,7 +51,7 @@ internal class AksaraAppearanceController(context:Context) {
         return true
     }
     fun wallpaper(value:String) {
-        if(value in setOf("ocean","midnight")||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
+        if(value=="ocean"||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
     }
     fun reset(){apply(AksaraAppearance(revision=state.revision+1))}
     suspend fun importPhoto(uri:Uri):Boolean {
@@ -82,3 +82,13 @@ internal class AksaraAppearanceController(context:Context) {
     if(LocalAksaraMotionLocked.current)AksaraUnifiedGlass.accent else LocalAksaraAppearance.current?.state?.accentHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
 @Composable internal fun uiIconAccent():Color =
     if(LocalAksaraMotionLocked.current)AksaraUnifiedGlass.accent else LocalAksaraAppearance.current?.state?.iconHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
+
+
+/** Preserve neutral defaults and status/brand colors, but honor an explicit icon choice. */
+@Composable internal fun uiCustomIcon(default:Color):Color {
+    val hex=LocalAksaraAppearance.current?.state?.iconHex
+    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="D6B56E") appearanceColor(hex)?:default else default
+}
+
+/** Optical shaders are deferred during the initial frames of a workspace transition. */
+internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

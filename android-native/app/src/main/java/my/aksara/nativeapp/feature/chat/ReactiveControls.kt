@@ -75,7 +75,7 @@ internal fun ReactiveThinkingButton(
                 )), RoundedCornerShape(999.dp))
         )
         AksaraIcon("brain", Modifier.align(Alignment.Center).size(23.dp),
-            if(processing) uiIconAccent().copy(alpha = .85f + .15f*pulse) else AksaraUnifiedGlass.primary)
+            if(processing) uiIconAccent().copy(alpha = .85f + .15f*pulse) else uiCustomIcon(AksaraUnifiedGlass.primary))
     }
 }
 
@@ -150,6 +150,8 @@ private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motion
         else -> 2600
     }
     val phase = iconPhase(animated, duration)
+    // Live and error are semantic; idle and connecting use the chosen icon color.
+    val ink=if(status==VoiceLinkState.IDLE || status==VoiceLinkState.CONNECTING) uiIconAccent() else status.tone
     val amplitude = when(status) {
         VoiceLinkState.LIVE -> .30f
         VoiceLinkState.CONNECTING -> .20f
@@ -162,7 +164,7 @@ private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motion
             val wave = kotlin.math.sin((phase.value * 2 * Math.PI + index * .85)).toFloat()
             val half = size.height * base * (1f + amplitude * wave) / 2f
             val x = size.width * (.13f + index * .185f)
-            drawLine(status.tone, Offset(x, center.y - half), Offset(x, center.y + half),
+            drawLine(ink, Offset(x, center.y - half), Offset(x, center.y + half),
                 strokeWidth = size.width * .063f, cap = StrokeCap.Round)
         }
     }
@@ -173,7 +175,7 @@ internal fun ReactiveAdaptiveIcon(
     active: Boolean, motionVisible: Boolean, modifier: Modifier = Modifier.size(15.dp)
 ) {
     val phase = iconPhase(motionVisible && active, 800)
-    val gold = uiAccent()
+    val gold = uiIconAccent()
     Canvas(modifier) {
         val unit = size.minDimension
         val p = phase.value

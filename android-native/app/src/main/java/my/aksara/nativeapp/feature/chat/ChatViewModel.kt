@@ -33,7 +33,8 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val modelRegistry: List<P3Intelligence.ModelInfo> = emptyList(),
     val pendingDrafts: List<PendingDraft> = emptyList(),
     val completedRequests: Int = 0, val failedRequests: Int = 0,
-    val executionTools:Map<String,String> = emptyMap(), val nativeTrace:NativeRequestTrace?=null, val responsePhase: String = "idle", val lastRequestMs:Long?=null, val lastFirstTokenMs:Long?=null, val healthRoundTripMs:Long?=null, val providerRefreshing:Boolean=false)
+    val executionTools:Map<String,String> = emptyMap(), val nativeTrace:NativeRequestTrace?=null, val responsePhase: String = "idle", val lastRequestMs:Long?=null, val lastFirstTokenMs:Long?=null, val healthRoundTripMs:Long?=null, val providerRefreshing:Boolean=false,
+    val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null)
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {
@@ -64,6 +65,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingReadable = true
     private val contextMutex = Mutex()
     private val archiveMutex = Mutex()
+    private val workspaceCheckpointMutex=Mutex()
+    private var workspaceCheckpointJob:Job?=null
+    private var workspaceCheckpointReadable=true
+    internal fun checkpointWorkspace(draft:String,index:Int,offset:Int,follow:Boolean,flush:Boolean=false) {
+        val current=state.value
+        if(!current.loaded||!storageReadable||!workspaceCheckpointReadable||archiveMutation)return
+        val justSent=current.busy && current.messages.lastOrNull{it.role=="user"}?.text?.substringBefore("\n\n[Lampiran: ")==draft
+        val checkpoint=my.aksara.nativeapp.core.storage.WorkspaceCheckpoint.capture(current.messages,if(justSent)"" else draft,index,offset,follow)
+        workspaceCheckpointJob?.cancel()
+        workspaceCheckpointJob=viewModelScope.launch {
+            try {
+                if(!flush)delay(220)
+                workspaceCheckpointMutex.withLock { withContext(NonCancellable){store.writeWorkspaceCheckpoint(checkpoint)} }
+            } catch(e:CancellationException){throw e}
+            catch(_:Exception){workspaceCheckpointReadable=false;mutable.update{it.copy(error="Workspace checkpoint could not be saved")}}
+        }
+    }
     private var savedContext = SavedConversationContext()
     private var contextReadable = true
     private val thinkingPrefs=app.getSharedPreferences("aksara_native_thinking",android.content.Context.MODE_PRIVATE)
@@ -97,7 +115,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{it.copy(error="Draf tersulit tidak dapat dibaca. Fail asal dikekalkan.")}
                     emptyList()
                 }
+                val workspace=try { store.readWorkspaceCheckpoint() }
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){workspaceCheckpointReadable=false;null}
+                val restored=workspace?.let{saved->groupSessions(archive,snapshot.sessionStarts).firstOrNull{it.startId==saved.sessionId}?.messages}.orEmpty()
+                val acceptedWorkspace=workspace?.takeIf{it.matches(restored,archive)}
                 mutable.update { it.copy(archive = archive, sessionStarts = snapshot.sessionStarts, loaded = true,
+                    messages=restored,restoredWorkspace=acceptedWorkspace,
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
                     pendingDrafts = drafts) }
@@ -900,7 +924,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 toolsUsed = event.toolsUsed.take(12),
                                 studioImageId = event.studioImageId,
                                 evidenceLevel = event.evidenceLevel,
-                                reviewApplied = event.reviewApplied)
+                                reviewApplied = event.reviewApplied,
+                                routingMode=value.nativeTrace?.mode?:value.mode,
+                                thinkingTarget=value.nativeTrace?.effort?.takeIf{it.isNotBlank()},
+                                firstTokenMs=value.lastFirstTokenMs,
+                                durationMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,
+                                fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull())
                         }
                     }, providers = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providers.map { (id,status) -> id to if(id==event.provider) "online" else status } else value.providers,
                         providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini") else row }) } else value.providerHealth,
@@ -1204,6 +1233,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         eraseEpoch++
         try {
             remoteEpoch++;remoteJob?.cancelAndJoin();linkJob?.cancelAndJoin();deviceLink.clearLocal()
+            workspaceCheckpointJob?.cancelAndJoin()
+            workspaceCheckpointMutex.withLock { store.clearWorkspaceCheckpoint() }
             archiveMutex.withLock {
                 contextMutex.withLock {
                     pendingMutex.withLock {
@@ -1225,7 +1256,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update { current ->
                             clearAnswerDiagnostics(current.copy(messages=emptyList(),archive=emptyList(),
                                 sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),
-                                pendingDrafts=emptyList(),resumedFromHistory=false,
+                                pendingDrafts=emptyList(),restoredWorkspace=null,resumedFromHistory=false,
                                 summaryStatus="not_requested",nextJourney=null,error=null))
                         }
                     }

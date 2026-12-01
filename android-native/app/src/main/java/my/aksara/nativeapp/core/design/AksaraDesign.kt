@@ -95,12 +95,14 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
     val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
-    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current) when(color) {
-        AksaraColors.text -> AksaraUnifiedGlass.primary
-        AksaraColors.muted -> AksaraUnifiedGlass.secondary
-        AksaraColors.gold -> uiAccent()
+    val fluid=LocalFluidityEnabled.current
+    val locked=LocalAksaraMotionLocked.current
+    val ink=when {
+        !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) -> uiAccent()
+        fluid && color==AksaraColors.text -> if(locked) Color(0xFFF3F5F7) else AksaraUnifiedGlass.primary
+        fluid && !locked && color==AksaraColors.muted -> AksaraUnifiedGlass.secondary
         else -> color
-    } else if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
+    }
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
@@ -142,7 +144,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     } else role
     val ime = LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
-    val useShader = optical && !ime && android.os.Build.VERSION.SDK_INT >= 33
+    val useShader = optical && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
     val lens = remember(useShader) { if(useShader) FluidityLens() else null }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
@@ -158,7 +160,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else -> Color.Transparent
     }
     val accent = LocalGlassOutlineAccent.current
-    val selected = accent ?: border.takeIf { it.alpha >= .8f }
+    val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null else accent ?: border.takeIf { it.alpha >= .8f }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier.border(.5.dp,AksaraUnifiedGlass.edge,shape)
         else if(optical && !useShader) Modifier.border(.5.dp,Color.White.copy(alpha=.25f),shape)
@@ -208,6 +210,10 @@ private val iconPaths = mapOf(
     "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
     "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
     "language" to listOf("M3 6h12M9 3v3M5 6c1 5 4 8 8 10M13 6c-1 5-4 9-9 12M13 21l4-11 4 11M15 17h4"),
+    "user" to listOf("M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8Z","M4 21v-2a8 8 0 0 1 16 0v2"),
+    "info" to listOf("M12 22a10 10 0 1 0 0-20a10 10 0 1 0 0 20Z","M12 11v6M12 7v.2"),
+    "microchip" to listOf("M6 6h12v12H6Z","M9 9h6v6H9Z","M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"),
+    "edit" to listOf("M4 20l4-1 12-12-3-3L5 16Z","M15 6l3 3"),
     "menu" to listOf("M4 6h16M4 12h16M4 18h16"),
     "search" to listOf("M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z", "m16 16 5 5"),
     // Unique semantic identities, shared 24dp stroke treatment with all native icons.
@@ -269,12 +275,13 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    val customize=LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current
+    val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
-    val customNav=LocalAksaraAppearance.current?.state?.iconHex!="D6B56E" && LocalAksaraAppearance.current!=null && name in setOf("menu","search","grid","settings","arrow-left","arrow-right","new-message") && (color==AksaraUnifiedGlass.primary||color==AksaraColors.text)
+    val neutralIcon=color==AksaraUnifiedGlass.primary||color==AksaraColors.text
     val ink=when {
         customize && brand && color==AksaraColors.gold->AksaraUnifiedGlass.accent
-        customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent || customNav)->uiIconAccent()
+        customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
+        customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color
     }
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
