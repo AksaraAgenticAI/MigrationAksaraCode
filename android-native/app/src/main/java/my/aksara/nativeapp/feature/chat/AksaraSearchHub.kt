@@ -133,13 +133,11 @@ internal fun AksaraSearchHub(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if(terms.isBlank()) item {
-                        AksaraSettingsRow(uiLabel("New Chat","Chat Baharu"),"new-message",onNewMessage)
+                        AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
                     }
-                    if(matchingCommands.isNotEmpty()) item {
+                    items(matchingCommands,key={"action-"+it.third}) { (title,icon,route) ->
                         AksaraSettingsCluster {
-                            matchingCommands.forEach { (title,icon,route) ->
-                                AksaraSettingsRow(title,icon,{onAction(route)})
-                            }
+                            AksaraSettingsRow(title,icon,{onAction(route)})
                         }
                     }
                     if (terms.isNotBlank()) {
@@ -244,7 +242,6 @@ internal fun AksaraSearchHub(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                AksaraButton(uiLabel("New Message","Mesej Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
                 Spacer(Modifier.height(6.dp))
                 AksaraButton(
                     uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {
