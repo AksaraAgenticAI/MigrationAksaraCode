@@ -279,7 +279,8 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
     val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
     val neutralIcon=color==AksaraUnifiedGlass.primary||color==AksaraColors.text
     val ink=when {
-        customize && brand && color==AksaraColors.gold->AksaraUnifiedGlass.accent
+        customize && brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
+        customize && brand->uiCustomIcon(color)
         customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color

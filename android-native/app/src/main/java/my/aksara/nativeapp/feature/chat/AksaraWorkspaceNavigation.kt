@@ -1,6 +1,9 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
@@ -32,11 +35,14 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     // Keep the allocated header slot and its center; narrow only the glass and its hit area.
     Box(modifier,contentAlignment=Alignment.Center) {
     AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
-        Row(Modifier.fillMaxSize().padding(3.dp),verticalAlignment=Alignment.CenterVertically) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
+        val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=spring(dampingRatio=.88f,stiffness=650f),label="workspace selection")
+        val thumbWidth=maxWidth/2
+        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*position }.clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.15f)))
+        Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
             listOf("Chat","Linux").forEachIndexed { index,label ->
                 val selected=(index==1)==linux
                 Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                    .background(aksaraMotionColor(if(selected)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent,springSelection=true))
                     .aksaraMotionClick(selected=selected,onClick={
                         if(!selected) {
                             focus.clearFocus(force=true)
@@ -47,6 +53,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
                     AksaraText(label,size=12f,weight=500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
                 }
             }
+        }
         }
     }
     }
