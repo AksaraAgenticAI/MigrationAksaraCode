@@ -558,3 +558,21 @@ test("Precision identity and optional emoji policy survive every native text rou
  }
  assert.match(B.attach("task"),/Emoji pilihan sahaja/);
 });
+
+test("Gemini HTTP 400 preserves safe credential rejection and never retries authentication errors",async()=>{
+ const old=process.env.GEMINI_API_KEY;
+ process.env.GEMINI_API_KEY="synthetic-test-only";
+ const payload={error:{status:"INVALID_ARGUMENT",message:"private-credential-test",details:[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",reason:"API_KEY_INVALID",metadata:{secret:"private-credential-test"}}]}};
+ try{
+  let calls=0;
+  const fetchFn=async()=>{calls++;return new Response(JSON.stringify(payload),{status:400});};
+  // Test the error classifier independently of any warm pool cooldown from earlier tests.
+  const details=G.geminiErrorDetails(payload,null);
+  assert.equal(details.upstreamReason,"API_KEY_INVALID");
+  assert.doesNotMatch(JSON.stringify(details),/private-credential-test/);
+  const Pool=require("../netlify/functions/lib/gemini-native-pool");
+  Pool.success(1,{});
+  await assert.rejects(G.gemini(G.validate(req()),"system","question",[],{deadline:Date.now()+10000,fetchFn}),e=>e.status===400&&e.geminiReason==="INVALID_ARGUMENT"&&e.geminiUpstreamReason==="API_KEY_INVALID");
+  assert.equal(calls,1);
+ }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;require("../netlify/functions/lib/gemini-native-pool").success(1,{});}
+});
