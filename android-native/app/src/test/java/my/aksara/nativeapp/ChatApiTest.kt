@@ -60,12 +60,15 @@ class ChatApiTest {
         assertTrue(empty.thoughtLedger.isEmpty())
     }
     @Test fun productionRoutesCannotUseWorkerFallback(){
+        assertEquals("https://aksara-native-gateway.netlify.app",BackendRoutes.PRODUCTION)
         assertEquals(BackendRoutes.PRODUCTION,my.aksara.nativeapp.BuildConfig.API_ORIGIN)
-        assertEquals("https://shaifulridhwan-penulispuisigayabebas.netlify.app",BackendRoutes.configuredOrigin)
+        assertEquals(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin)
+        assertEquals(BackendRoutes.PRODUCTION,BackendRoutes.nativeGatewayOrigin)
+        assertTrue(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)
         assertFalse(BackendRoutes.configuredOrigin.contains("workers.dev"))
-        assertEquals("/.netlify/functions/bilik-antara",BackendRoutes.CHAT)
-        assertEquals("/.netlify/functions/bilik-antara-stream",BackendRoutes.STREAM)
-        assertEquals("/.netlify/functions/bilik-antara-live-token",BackendRoutes.LIVE_TOKEN)
+        assertEquals("/.netlify/functions/aksara-native-chat",BackendRoutes.resolve(BackendRoutes.CHAT,true))
+        assertEquals("/.netlify/functions/aksara-native-stream",BackendRoutes.resolve(BackendRoutes.STREAM,true))
+        assertEquals("/.netlify/functions/bilik-antara-live-token",BackendRoutes.resolve(BackendRoutes.LIVE_TOKEN,true))
     }
     @Test fun providerHealthCallsExactEndpointAndOrigin()=runBlocking {
         MockWebServer().use{server->
