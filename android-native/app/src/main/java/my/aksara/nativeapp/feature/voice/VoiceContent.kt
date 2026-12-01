@@ -138,8 +138,11 @@ private fun voiceStyleInstruction(style:String):String=when(style){
             if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                 add(Manifest.permission.RECORD_AUDIO)
             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
-                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)
+                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED &&
+                (initialRoutePicker || !preferences.getBoolean("bluetooth_permission_requested",false))) {
                 add(Manifest.permission.BLUETOOTH_CONNECT)
+                preferences.edit().putBoolean("bluetooth_permission_requested",true).apply()
+            }
         }
         if(!ended){if(required.isEmpty())client.start() else permission.launch(required.toTypedArray())}
     }

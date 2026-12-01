@@ -323,10 +323,13 @@ internal class TodayRepository(context:Context) {
             TodayParsers.prayer(raw,zone,today)
             return JSONObject(raw).put("aksaraSource",source).toString()
         }
-        try {
-            return candidate("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+zone,"JAKIM e-Solat")
-        } catch(e:Exception) { if(e is CancellationException)throw e }
-        val monthly=candidate("https://solat.my/api/monthly/$zone/"+today.monthValue,"JAKIM melalui Solat.my")
+        val official=try {
+            candidate("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+zone,"JAKIM e-Solat")
+        } catch(e:Exception) { if(e is CancellationException)throw e;null }
+        if(official!=null && TodayParsers.prayer(official,zone,today).nextDaySubuh!=null)return official
+        val monthly=try {
+            candidate("https://solat.my/api/monthly/$zone/"+today.monthValue,"JAKIM melalui Solat.my")
+        } catch(e:Exception){if(e is CancellationException)throw e;return official ?: throw e}
         val root=JSONObject(monthly)
         val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data")
         if(rows!=null && today.plusDays(1).month!=today.month) {
@@ -342,7 +345,9 @@ internal class TodayRepository(context:Context) {
                 }
             } catch(e:Exception){if(e is CancellationException)throw e}
         }
-        return root.toString().also { TodayParsers.prayer(it,zone,today) }
+        val combined=root.toString()
+        val parsed=TodayParsers.prayer(combined,zone,today)
+        return if(parsed.nextDaySubuh==null && official!=null)official else combined
     }
 
     suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {
