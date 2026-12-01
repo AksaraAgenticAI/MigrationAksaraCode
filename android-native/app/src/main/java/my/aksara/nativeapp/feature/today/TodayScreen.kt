@@ -33,6 +33,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
@@ -123,7 +124,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     } ?: "masa tidak tersedia"
     return when(freshness) {
         TodayFreshness.LIVE -> "Dikemas kini "+time
-        TodayFreshness.CACHED -> "Cache segar • "+time
+        TodayFreshness.CACHED -> "Dikemas kini "+time
         TodayFreshness.STALE -> "Data lama • "+time
         TodayFreshness.UNAVAILABLE -> "Data tidak tersedia"
     }
@@ -147,7 +148,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
     onDialogVisibilityChange:(Boolean)->Unit={},
-    memoryEnabled:Boolean=false,onTutorialTry:(String)->Unit={},tutorialProviders:List<Pair<String,String>> = emptyList()
+    memoryEnabled:Boolean=false,onTutorialTry:(String)->Unit={},tutorialProviders:List<Pair<String,String>> = emptyList(),
+    modalBackdrop:HazeState?=null
 ) {
     val context=LocalContext.current
     val repo=remember(context) { TodayRepository(context) }
@@ -183,7 +185,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
     LaunchedEffect(active,detailWindow) {
         if(!active)detailWindow=null
-        reportDialog(active && detailWindow!=null)
+        reportDialog(active)
     }
     DisposableEffect(Unit) {
         onDispose { reportDialog(false) }
@@ -314,7 +316,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             }
         }
     }
-    val wallpaperBackdrop=remember { HazeState() }
+    val fallbackBackdrop=remember { HazeState() }
+    val wallpaperBackdrop=modalBackdrop ?: fallbackBackdrop
     val scene=remember { HazeState() }
     val imeInsets=WindowInsets.ime
     val density=LocalDensity.current
@@ -324,7 +327,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         Box(Modifier.fillMaxSize()) {
             // Capture the dashboard only when a modal needs it; never capture its own overlay.
             Box(Modifier.fillMaxSize().then(if(active && detailWindow!=null)Modifier.hazeSource(scene) else Modifier)) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
+            if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
             val refreshModifier=Modifier.pointerInput(active,detailWindow) {
                 if(active && detailWindow==null) {
                     var dragDown=0f
@@ -343,19 +346,21 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     )
                 }
             }
+            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact=maxHeight<560.dp
             // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.
-            Column(Modifier.fillMaxWidth().safeDrawingPadding().heightIn(max=520.dp).then(refreshModifier)
+            Column(Modifier.fillMaxSize().then(refreshModifier)
                 .padding(horizontal=15.dp,vertical=if(compact)4.dp else 8.dp),
                 verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
 
 
+                AksaraDialogHeader("Aksara Today",onBack=onBack)
                 // Six cards in five rows. Clock and weather are independent side-by-side glass surfaces.
                 TodayCard(Modifier.fillMaxWidth().weight(if(compact).15f else .11f),"Aksara AI Tutorial",onClick={ detailWindow="tutorial" }) {
                     Row(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),todayGold)
+                        TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),uiIconAccent())
                         Column(Modifier.weight(1f)){
                             AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=600,color=AksaraUnifiedGlass.primary)
                             AksaraText(TutorialRegistry.SUBTITLE,size=if(compact)9f else 11f,line=if(compact)12f else 15f,color=todayMuted)
@@ -452,7 +457,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                     weight=600)
                             }
                         }
-                        if(!compact || dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
+                        if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
                             dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
                             size=8.6f,line=11f,color=todayMuted)
                     }
@@ -492,6 +497,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 }
             }
             }
+            } // Today modal
             if(gestureMessage!=null && active && detailWindow==null && !showLocationDialog) {
                 AksaraGlassSurface(Modifier.align(Alignment.TopCenter)
                     .safeDrawingPadding().padding(top=8.dp),radius=999.dp,blur=12.dp) {

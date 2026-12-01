@@ -44,6 +44,22 @@ class AutoFree(unittest.TestCase):
         self.server.shutdown();self.server.server_close();self.thread.join(2)
     def call(self,payload=None,key="local-test-token"):
         return urllib.request.urlopen(urllib.request.Request(self.base+"/chat/completions",data=json.dumps(payload or self.payload).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"}),timeout=5)
+    def test_personal_route_uses_explicit_model_and_no_fallback(self):
+        self.router.personal=free.PersonalRoute("openrouter","openrouter/free","test-key-123")
+        with patch.object(free,"request",return_value=body(completion())) as mock:
+            with self.call() as response:self.assertEqual(json.load(response)["choices"][0]["message"]["content"],"hello")
+            self.assertEqual(mock.call_args.args[0],"https://openrouter.ai/api/v1/chat/completions")
+            self.assertEqual(mock.call_args.args[1]["model"],"openrouter/free")
+            self.assertEqual(mock.call_args.kwargs["bearer"],"test-key-123")
+        with patch.object(free,"request",side_effect=error(401)) as mock:
+            with self.assertRaises(urllib.error.HTTPError) as raised:self.call()
+            self.assertEqual(raised.exception.code,401);raised.exception.close()
+            self.assertEqual(mock.call_count,1)
+            self.assertEqual(self.router.candidates(),[])
+        self.assertNotIn("test-key-123",repr(self.router.personal))
+    def test_personal_endpoint_is_allowlisted(self):
+        with self.assertRaises(ValueError):
+            free.PersonalRoute("https://evil.example","model","test-key-123")
     def test_kilo_primary_and_exact_history(self):
         self.payload["messages"]+=[{"role":"assistant","content":"before"},{"role":"user","content":"next"}]
         with patch.object(free,"request",return_value=body(completion())) as mock:

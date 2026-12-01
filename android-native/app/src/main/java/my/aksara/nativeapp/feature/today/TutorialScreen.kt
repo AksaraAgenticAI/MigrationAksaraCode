@@ -114,7 +114,7 @@ internal object TutorialAvailability {
                                 row.forEach{(id,label)->
                                     AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){
                                         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                            TutorialIcon(id,Modifier.size(17.dp),AksaraColors.gold)
+                                            TutorialIcon(id,Modifier.size(17.dp),uiIconAccent())
                                             AksaraText(label,Modifier.weight(1f),size=10f,line=12f)
                                         }
                                     }
@@ -183,7 +183,7 @@ internal object TutorialAvailability {
 @Composable private fun TutorialRow(title:String,subtitle:String,icon:String,onClick:()->Unit){
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp){
         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            TutorialIcon(icon,Modifier.size(24.dp),AksaraColors.gold)
+            TutorialIcon(icon,Modifier.size(24.dp),uiIconAccent())
             Column(Modifier.weight(1f)){
                 AksaraText(title,size=13f,line=17f,weight=650)
                 AksaraText(subtitle,size=10f,line=14f,color=AksaraColors.muted)

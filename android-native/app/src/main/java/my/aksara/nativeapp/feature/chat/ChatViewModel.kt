@@ -89,6 +89,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val state = mutable.asStateFlow()
     private var requestJob: Job? = null
     private var archiveMutation = false
+    private var journeyGeneration=0L
     @Volatile private var eraseEpoch = 0L
     private var activeRequestId: String? = null
     private var observedAutonomousId:String?=null
@@ -220,14 +221,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
+        journeyGeneration++
         activeAttachment=null
         mutable.update { current ->
             val latest = groupSessions(current.archive, current.sessionStarts).maxByOrNull { it.lastAt }
-            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), resumedFromHistory = false))
+            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), nextJourney=null, resumedFromHistory = false))
         }
     } }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
+        journeyGeneration++
         activeAttachment=null
         val selected = groupSessions(state.value.archive, state.value.sessionStarts)
             .firstOrNull { it.startId == startId } ?: return
@@ -237,9 +240,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun clearScreen():Boolean {
         if (!state.value.loaded || state.value.busy || archiveMutation) return false
         activeAttachment=null
+        journeyGeneration++
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
-            summaryStatus = "not_requested", resumedFromHistory = false)) }
+            summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null)) }
         viewModelScope.launch { runCatching { persistContext() } }
         return true
     }
@@ -300,34 +304,40 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun journey(question: String) {
         if(state.value.busy || !state.value.loaded||archiveMutation)return
         val original=state.value.messages.map{it.id}
+        val generation=++journeyGeneration
         val epoch=eraseEpoch
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { JSONArray(getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-journey.json" else "journey.json").bufferedReader().use {it.readText()}) }
-            val questions = (0 until rows.length()).map { rows.getJSONObject(it).getString("question") }
+            val rows = try { withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW) } }
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){mutable.update{it.copy(error="Local Journey tidak dapat dibaca.")};return@launch}
+            val questions = rows.map { it.question }
             val corrected = LocalReasoningEngine.correctionQuery(question)
             val previousUser = state.value.messages.lastOrNull { it.role == "user" }?.text
             val contextual = LocalReasoningEngine.contextualQuery(question, previousUser)
             val lookupQuestion = corrected ?: contextual ?: question
-            val direct = LocalJourneyMatcher.match(lookupQuestion, questions)
+            val exact=questions.indexOfFirst{it.equals(question.trim(),ignoreCase=true)}.takeIf{it>=0}
+            val direct = exact ?: LocalJourneyMatcher.match(lookupQuestion, questions)
             val priorAssistant = state.value.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
             val selectedOption = if (direct == null) LocalJourneyMatcher.followUpChoice(question, priorAssistant) else null
             val i = direct ?: selectedOption?.let { LocalJourneyMatcher.match(it, questions) }
             val knowledge = if (i == null) runCatching {
-                val json = getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json")
-                    .bufferedReader().use { it.readText() }
-                LocalKnowledgeEngine.retrieve(lookupQuestion, json)
+                withContext(Dispatchers.IO) {
+                    val json = getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json")
+                        .bufferedReader().use { it.readText() }
+                    LocalKnowledgeEngine.retrieve(lookupQuestion, json)
+                }
             }.getOrNull() else null
             if (i == null && knowledge == null) return@launch
-            val row = i?.let { rows.getJSONObject(it) }
-            val answer = row?.getString("answer") ?: knowledge!!.answer
-            if(state.value.busy||archiveMutation||epoch!=eraseEpoch||state.value.messages.map{it.id}!=original)return@launch
+            val row = i?.let { rows[it] }
+            val answer = row?.answer ?: knowledge!!.answer
+            if(state.value.busy||archiveMutation||epoch!=eraseEpoch||generation!=journeyGeneration||state.value.messages.map{it.id}!=original)return@launch
             val prior=state.value.messages
-            val user=Message(UUID.randomUUID().toString(),"user",row?.getString("question") ?: question)
+            val user=Message(UUID.randomUUID().toString(),"user",row?.question ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
             mutable.update {it.copy(messages=messages,
                 sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
                 resumedFromHistory=false,
-                nextJourney=i?.takeIf { it < 29 }?.let { rows.optJSONObject(it+1)?.optString("question") })}
+                nextJourney=i?.let { localJourneyNext(rows,it) })}
             if(storageReadable)try{persistArchive()}catch(_:Exception){mutable.update{it.copy(error="Sesi belum berjaya disimpan.")}}
         }
     }

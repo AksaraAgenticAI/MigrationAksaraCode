@@ -304,6 +304,14 @@ def main():
                 prepare(profile_home())
                 return 0
             if mode not in ('run', 'interactive'): return 2
+            personal_key = os.environ.pop('AKSARA_BYOK_KEY', '')
+            personal_provider = os.environ.pop('AKSARA_BYOK_PROVIDER', '')
+            personal_model = os.environ.pop('AKSARA_BYOK_MODEL', '')
+            personal = None
+            if any((personal_key, personal_provider, personal_model)):
+                from aksara_hermes_auto_free import PersonalRoute
+                personal = PersonalRoute(personal_provider, personal_model, personal_key)
+            del personal_key
             token = prepare(profile_home())
             # Reject old overrides even for restored Android checkpoints.
             cleaned = []
@@ -327,13 +335,13 @@ def main():
             cleaned += ['--model', MODEL, '--provider', 'custom', '--base-url', BASE, '--api-key', token]
             from hermes_cli.main import main as hermes_main
             sys.argv = ['hermes', *cleaned]
-            with serve(token, profile_home()) as router:
+            with serve(token, profile_home(), **({"personal": personal} if personal is not None else {})) as router:
                 try:
                     result = hermes_main()
                 except SystemExit as exc:
                     result = exc.code if type(exc.code) is int else 1 if exc.code else 0
                 if mode == 'run' and (type(result) is not int or result == 0) and (router.last is None or router.incomplete):
-                    print('Hermes Auto Free: no verified complete upstream inference', file=sys.stderr, flush=True)
+                    print('Hermes: no verified complete upstream inference', file=sys.stderr, flush=True)
                     return 70
             return result if type(result) is int else 0
         if arguments[:1]==['interrupt'] and len(arguments)==2:

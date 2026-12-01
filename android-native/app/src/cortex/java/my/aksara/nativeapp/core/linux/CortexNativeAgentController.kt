@@ -9,7 +9,7 @@ import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 internal data class CortexNativeRequest(val operation:String,val prompt:String="")
 internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String,val durationMs:Long?=null,val completedAtMs:Long?=null,val exitCode:Int?=null)
 internal data class CortexNativeState(
-    val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",
+    val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",val profileId:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
     val liveOperation:String="",val liveDetail:String="",
@@ -36,7 +36,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
     private val history=CortexAgentHistory(app)
     private val credentials=mutableStateMapOf<CortexSlot,CortexAgentCredential>()
+    private val profileActive=mutableStateMapOf<CortexSlot,Boolean>()
     private val inferenceOnline=mutableStateMapOf<CortexSlot,Boolean>()
+    private val providerReceipts=mutableStateMapOf<CortexSlot,CortexProviderEvidence>()
+    fun providerEvidence(slot:CortexSlot)=providerReceipts[slot]
     fun isOnline(slot:CortexSlot)=inferenceOnline[slot]==true
     private val historyReady=mutableStateMapOf<CortexSlot,Boolean>()
     private val historyReadable=mutableStateMapOf<CortexSlot,Boolean>()
@@ -46,9 +49,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     init {
         for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
             checkpoints.getString(slot.name,null)?.let{CortexSessionCheckpoint.decode(it)}?.let{restored->
-                val migrated=if(slot==CortexSlot.HERMES&&(restored.model!="aksara-auto-free"||restored.provider.isNotBlank())) restored.copy(model="aksara-auto-free",provider="",session="",diagnostic=if(restored.status=="Interrupted")restored.diagnostic else "",status=if(restored.status=="Interrupted")"Interrupted" else "Idle") else restored
-                states[slot]=migrated
-                checkpoints.edit().putString(slot.name,CortexSessionCheckpoint.encode(migrated,migrated.status=="Interrupted")).apply()
+                states[slot]=restored // Reconcile the route only after reading the encrypted profile selection.
             }
         }
     }
@@ -60,12 +61,22 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val logs=CortexDiagnosticJournal(java.io.File(app.filesDir,"cortex-diagnostics"),id(slot)).tail()
                 val saved=runCatching{history.load(slot)}
                 val savedQueue=runCatching{history.loadQueue(slot)}
+                val profileLoad=runCatching{CortexProfileVault.snapshot(app,slot)}
                 withContext(Dispatchers.Main) {
                     historyReadable[slot]=saved.isSuccess
                     queueReadable[slot]=savedQueue.isSuccess
                     savedQueue.getOrNull()?.let{queues[slot]=it}
                     update(slot){s->s.copy(turns=saved.getOrDefault(emptyList()),logs=if(s.logs.isEmpty())logs else s.logs,
                         diagnostic=if(saved.isFailure)"Local history could not be decrypted; existing file retained." else s.diagnostic)}
+                    val profile=profileLoad.getOrNull()?.let{snapshot->snapshot.profiles.firstOrNull{it.id==snapshot.active}}
+                    profileActive[slot]=profile!=null
+                    if(profileLoad.isSuccess)update(slot){old->
+                        when{
+                            profile!=null && (old.profileId!=profile.id||old.model!=profile.model||old.provider!=profile.provider)->old.copy(profileId=profile.id,model=profile.model,provider=profile.provider,session="")
+                            profile==null && (old.profileId.isNotBlank()||slot==CortexSlot.HERMES&&(old.model!="aksara-auto-free"||old.provider.isNotBlank()))->old.copy(profileId="",model=if(slot==CortexSlot.HERMES)"aksara-auto-free" else "",provider="",session="")
+                            else->old
+                        }
+                    }else update(slot){it.copy(diagnostic="Credential Vault unavailable; profile selection not verified.")}
                     historyReady[slot]=true
                 }
             }
@@ -74,21 +85,27 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun state(slot:CortexSlot)=states[slot]?:CortexNativeState()
     fun historyReady(slot:CortexSlot)=historyReady[slot]==true
     fun hasSessionCredential(slot:CortexSlot)=credentials.containsKey(slot)
-    fun hasNativeProvider(slot:CortexSlot)=slot==CortexSlot.HERMES||hasSessionCredential(slot)
+    fun hasNativeProvider(slot:CortexSlot)=slot==CortexSlot.HERMES||hasSessionCredential(slot)||profileActive[slot]==true
     fun setSessionCredential(slot:CortexSlot,provider:String,model:String,key:String):Boolean {
-        if(slot!=CortexSlot.OPENCODE||isBusy(slot)||queueRunning(slot)||state(slot).pending!=null)return false
+        if(slot!=CortexSlot.OPENCODE||profileActive[slot]==true||isBusy(slot)||queueRunning(slot)||state(slot).pending!=null)return false
         val current=state(slot)
         val variable=CortexAgentProviders.variable(slot,provider)?:return false
         if(!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||(slot==CortexSlot.OPENCODE&&!model.startsWith(provider+"/")))return false
         val credential=runCatching{CortexAgentCredential(variable,key)}.getOrNull()?:return false
         val sameRoute=if(slot==CortexSlot.OPENCODE)current.model==model else current.model==model&&current.provider==provider
-        inferenceOnline.remove(slot)
+        inferenceOnline.remove(slot);providerReceipts.remove(slot)
         if(!settings(slot,current.workspace,current.mode,model,"",if(sameRoute)current.session else ""))return false
         credentials[slot]=credential
         update(slot){it.copy(status="Idle",diagnostic="",exit=null)}
         return true
     }
     fun clearSessionCredential(slot:CortexSlot){if(!isBusy(slot)&&!queueRunning(slot)&&state(slot).pending==null){credentials.remove(slot);invalidateVerification(slot)}}
+    fun profileChanged(slot:CortexSlot,profile:CortexProfileInfo?){
+        if(slot==CortexSlot.MAIN)return
+        profileActive[slot]=profile!=null
+        credentials.remove(slot);inferenceOnline.remove(slot);providerReceipts.remove(slot)
+        update(slot){it.copy(profileId=profile?.id.orEmpty(),model=profile?.model?:if(slot==CortexSlot.HERMES)"aksara-auto-free" else "",provider=profile?.provider.orEmpty(),session="",status="Idle",diagnostic="",exit=null)}
+    }
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
     private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){
@@ -113,7 +130,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     fun dismissArtifactNotice(slot:CortexSlot){update(slot){it.copy(artifactNotice=false)}}
     fun showArtifactNotice(slot:CortexSlot){if(!isBusy(slot)&&state(slot).artifacts.isNotEmpty())update(slot){it.copy(artifactNotice=true)}}
     fun invalidateVerification(slot:CortexSlot){
-        inferenceOnline.remove(slot)
+        inferenceOnline.remove(slot);providerReceipts.remove(slot)
         if(!isBusy(slot)&&state(slot).status=="Verified")update(slot){it.copy(status="Idle",answer="",exit=null,diagnostic="")}
     }
     fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
@@ -124,8 +141,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(mode !in setOf("plan","build")||model.isNotEmpty()&&!Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model)||
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
         val old=state(slot)
-        if(slot==CortexSlot.OPENCODE&&(old.model!=model||old.provider!=provider)){inferenceOnline.remove(slot);credentials.remove(slot)}
-        update(slot){if(slot==CortexSlot.HERMES) it.configured(workspace,mode,"aksara-auto-free","",session).copy(session=if(workspace==old.workspace)session else "") else it.configured(workspace,mode,model,provider,session)}
+        if(slot==CortexSlot.OPENCODE&&(old.model!=model||old.provider!=provider)){inferenceOnline.remove(slot);providerReceipts.remove(slot);credentials.remove(slot)}
+        update(slot){if(profileActive[slot]==true)it.configured(workspace,mode,old.model,old.provider,session) else if(slot==CortexSlot.HERMES) it.configured(workspace,mode,"aksara-auto-free","",session).copy(session=if(workspace==old.workspace)session else "") else it.configured(workspace,mode,model,provider,session)}
         return true
     }
     private fun resourceWarning():String? {
@@ -150,17 +167,24 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         val warning=resourceWarning()
         val started=android.os.SystemClock.elapsedRealtime()
+        if(req.operation in setOf("run","test"))providerReceipts.remove(slot)
         update(slot){it.copy(startedElapsedMs=started,durationMs=null,approval=null,approvalSending=false,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
                 val before=if(req.operation=="run")try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
-                val resolvedModel=if(slot==CortexSlot.HERMES) "aksara-auto-free" else if(slot==CortexSlot.OPENCODE&&req.operation in setOf("run","test")&&old.model.isBlank()&&old.session.isBlank()){
+                val profile=if(req.operation=="install")null else withContext(Dispatchers.IO){CortexProfileVault.selected(app,slot)}
+                val resolvedModel=if(profile!=null)profile.info.model else if(slot==CortexSlot.HERMES) "aksara-auto-free" else if(slot==CortexSlot.OPENCODE&&req.operation in setOf("run","test")&&old.model.isBlank()&&old.session.isBlank()){
                     val models=CortexNativeAgentEngine.inspect(app,id(slot),folder,"models")
                     models.firstOrNull{it=="opencode/big-pickle"} ?: ""
                 }else old.model
-                if(resolvedModel!=old.model)update(slot){it.copy(model=resolvedModel,provider=if(slot==CortexSlot.HERMES)"" else it.provider)}
-                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,if(slot==CortexSlot.HERMES)"" else old.provider,old.session,credentials[slot]){event->
+                val resolvedProvider=profile?.info?.provider?:if(slot==CortexSlot.HERMES)"" else old.provider
+                val routeChanged=resolvedModel!=old.model||resolvedProvider!=old.provider||profile?.info?.id.orEmpty()!=old.profileId
+                if(routeChanged&&req.operation!="install")update(slot){it.copy(profileId=profile?.info?.id.orEmpty(),model=resolvedModel,provider=resolvedProvider,session="")}
+                var textEvents=0;var toolEvents=0
+                val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,resolvedProvider,if(routeChanged)"" else old.session,profile?.credential()?:credentials[slot]){event->
+                    if(event.type=="text")textEvents++
+                    if(event.type=="tool_result" || event.type=="tool" && event.text=="completed")toolEvents++
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
@@ -195,7 +219,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
-                if(req.operation in setOf("test","run"))inferenceOnline[slot]=result.exit==0&&result.answer.isNotBlank()
+                if(req.operation in setOf("test","run")){
+                    inferenceOnline[slot]=result.exit==0&&result.answer.isNotBlank()
+                    providerReceipts[slot]=CortexProviderEvidence(req.operation,inferenceOnline[slot]==true,result.exit,(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),result.events,textEvents,toolEvents,result.diagnostic.takeIf{it in setOf("Provider Authentication Failed","Provider Quota / Rate Limit","Provider Billing / Credits","Network / TLS Failure","Model / Provider Configuration","Model / Provider Configuration (HTTP 404)")}.orEmpty())
+                }
                 val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->if(result.diagnostic=="Native Runtime / Dependency Failure")"Runtime / Dependency Failure" else "Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
                 val after=if(req.operation=="run"&&before!=null)try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()

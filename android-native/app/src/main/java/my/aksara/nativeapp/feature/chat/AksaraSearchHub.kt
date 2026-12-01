@@ -80,7 +80,7 @@ internal fun AksaraSearchHub(
             add(Triple("System Monitor","activity","monitor"))
         }
     }
-    val matchingCommands=commands.filter { terms.isBlank() || it.first.contains(terms,ignoreCase=true) }
+    val matchingCommands=commands.filter { terms.isNotBlank() && it.first.contains(terms,ignoreCase=true) }
     val profileName=LocalAksaraAccount.current?.name?:"Guest"
     val poems by produceState<List<PoemSearchHit>>(emptyList(),context,terms) {
         value=emptyList()
@@ -98,7 +98,7 @@ internal fun AksaraSearchHub(
     AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             AksaraDialogHeader(
-                if(management)uiLabel("Manage Sessions & Memory","Urus Sesi & Memori") else uiLabel("Search","Carian"),
+                if(management)uiLabel("Manage Memory & Session","Urus Sesi & Memori") else uiLabel("Search","Carian"),
                 onBack={back()}
             )
             Spacer(Modifier.height(13.dp))
@@ -254,7 +254,7 @@ internal fun AksaraSearchHub(
                 Spacer(Modifier.height(8.dp))
                 Spacer(Modifier.height(6.dp))
                 AksaraButton(
-                    uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {
+                    uiLabel("Manage Memory & Session","Urus Sesi & Memori"), {
                         management = true
                         choosingSession = false
                         confirmDelete = false
@@ -284,10 +284,6 @@ internal fun AksaraSearchHub(
                             }, icon="settings",height = 39.dp, size = 20f)
                         }
                     }
-                    AksaraText(
-                        uiLabel("Search & History does not change memory settings.","Tetapan memori tidak diubah oleh Carian & Sejarah."),
-                        size = 10f, color = AksaraColors.muted
-                    )
                     Spacer(Modifier.height(3.dp))
                     AksaraText(uiLabel("Selected session","Sesi dipilih"), size = 12f, weight = 650, color = AksaraColors.gold)
                     AksaraGlassSurface(

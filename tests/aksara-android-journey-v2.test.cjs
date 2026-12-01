@@ -38,7 +38,7 @@ const chapterQuestions = [
   "Apa Fungsi Studio dan Deep Research?",
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
-const chapterFingerprint = "c4724eb9";
+const chapterFingerprint = "ce05108b";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -47,7 +47,7 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answers and ten native-only extras", () => {
+test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturity answers and ten native-only extras", () => {
   const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
   assert.equal(rows.length,40);
   assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
@@ -60,7 +60,7 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answ
   assert.equal(rows[30].question,"Apa Itu Aksara Local?");
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
   assert.match(rows[16].answer,/Aksara Memory/);
-  assert.match(rows[17].answer,/ON secara lalai/);
+  assert.match(rows[17].answer,/status memory mengikut tetapan yang disimpan/);
   assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
   assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
   assert.match(rows[6].answer,/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
@@ -76,8 +76,12 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answ
 
 test("The 30-chapter next button ends at chapter 30 without deleting additional Android local answers",() => {
   const vm = fs.readFileSync(vmPath,"utf8");
-  assert.match(vm,/nextJourney=i\?\.takeIf \{ it < 29 \}/);
-  assert.match(vm,/assets\.open\(if\(BuildConfig.CORTEX_PREVIEW\) "cortex-journey.json" else "journey.json"\)/);
+  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
+  assert.match(vm,/nextJourney=i\?\.let \{ localJourneyNext\(rows,it\) \}/);
+  assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
+  assert.match(catalog,/if\(current.group=="legacy"\)return null/);
+  assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
+  assert.match(catalog,/read\(if\(cortex\)"cortex-journey.json" else "journey.json"\)/);
 });
 
 test("Cortex has 40 build-specific journey answers and no stale active Kali claim",()=>{

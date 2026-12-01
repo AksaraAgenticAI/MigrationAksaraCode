@@ -23,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
+import my.aksara.nativeapp.feature.chat.LocalAccountAvatar
+import my.aksara.nativeapp.feature.chat.LocalAksaraAccount
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,18 +55,20 @@ private fun AgentMarkdown(value:String) {
 @Composable
 private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)"Aksara Agent" else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
-    val bubbleShape=if(fromUser) RoundedCornerShape(topStart=15.dp,topEnd=15.dp,bottomStart=15.dp,bottomEnd=4.dp)
-        else RoundedCornerShape(topStart=15.dp,topEnd=15.dp,bottomStart=4.dp,bottomEnd=15.dp)
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
+    val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart)
             .widthIn(max=maxWidth*(if(fromUser).85f else .94f)),
-            horizontalAlignment=if(fromUser)Alignment.End else Alignment.Start,
+            horizontalAlignment=Alignment.Start,
             verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(name,color=agentText,fontSize=11.sp,fontFamily=FluidityTypography.heading)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
+                Text(name,color=agentText,fontSize=11.sp,fontFamily=FluidityTypography.heading)
+            }
             Box(Modifier.clip(bubbleShape)
                 .background(if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble)
-                .border(.5.dp,agentEdge,bubbleShape)
+                
                 .padding(horizontal=11.dp,vertical=8.dp)){
                 if(fromUser)SelectionContainer{Text(value,color=agentText,fontSize=13.sp)}
                 else AgentMarkdown(value.take(100000))
@@ -204,7 +208,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     LaunchedEffect(busy,s.prompt){if(busy&&s.operation=="run"&&scroll.maxValue!=Int.MAX_VALUE)scroll.scrollTo(scroll.maxValue)}
     Column(modifier.padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}
+            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
             val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: "Adaptive Router"
                 else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
             Text(providerLabel,color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -344,7 +348,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
         }
-        val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}?.substringAfter(" model=","").orEmpty() else s.model
+        val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}?.substringAfter(" model=","").orEmpty() else s.model
         if(lastModel.isNotBlank())AgentLine("Model",lastModel)
         if(slot==CortexSlot.HERMES){
             AgentLine("Last operation",s.durationMs?.let(::cortexElapsedLabel) ?: "Not reported")

@@ -215,6 +215,7 @@ internal object CortexNativeAgentEngine {
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
             if(!install&&id=="opencode")credential?.applyTo(builder.environment())
+            if(!install&&id=="hermes"&&credential!=null)credential.applyHermes(builder.environment(),provider,model)
             if(!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
             if(operation=="run"||id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
             if(id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_TEST"]="1"

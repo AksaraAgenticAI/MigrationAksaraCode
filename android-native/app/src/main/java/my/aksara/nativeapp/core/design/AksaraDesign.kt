@@ -75,7 +75,7 @@ object AksaraUnifiedGlass {
     val primary = Color(0xFFF4F7FB)
     val secondary = Color(0xFFD6DEE8)
     val muted = Color(0xFFAEB9C7)
-    val accent = Color(0xFFD6B56E)
+    val accent = Color(0xFFFFFFFF) // Distinct semantic token from primary text; user default remains #F4F7FB.
     val ready = Color(0xFF9ED8B5)
     val edge = Color.White.copy(alpha=.17f)
     val assistantBubble = Color(0x6B1C2632)
@@ -162,7 +162,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val accent = LocalGlassOutlineAccent.current
     val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null else accent ?: border.takeIf { it.alpha >= .8f }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
-        else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier.border(.5.dp,AksaraUnifiedGlass.edge,shape)
+        else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
         else if(optical && !useShader) Modifier.border(.5.dp,Color.White.copy(alpha=.25f),shape)
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
@@ -185,7 +185,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val controlShape=RoundedCornerShape(controlRadius)
     val material=remember(icon) { when{engine->cssGradient(180f,listOf(Color(255,255,255,11),Color(5,8,16,41)));icon=="brain"||icon=="sun"||icon=="moon"->cssGradient(145f,listOf(Color(238,201,140,22),Color(19,31,49,31)));icon=="send"->cssGradient(145f,listOf(Color(244,216,171,14),Color(64,87,112,9)));else->GlassGradient} }
     val edge=when{engine->Color(233,205,158,87);icon=="brain"||icon=="sun"||icon=="moon"->Color(245,208,157,110);icon=="send"->Color(244,213,166,77);else->AksaraColors.border}
-    AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=edge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
+    val neutralEdge=if(LocalAksaraMotionLocked.current)edge else uiAccent().copy(alpha=edge.alpha)
+    AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=neutralEdge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
         Row(Modifier.align(Alignment.Center).padding(horizontal = if(leadingText!=null)11.dp else if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(leadingText!=null)7.dp else if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if(leadingText!=null)AksaraText(leadingText,size=size,line=size*1.4f,weight=500,color=AksaraColors.gold)
             if (icon != null) AksaraIcon(icon, Modifier.size(iconSize?:if(icon=="code")15.dp else if(icon=="terminal")17.dp else if(icon=="brain")23.dp else if(icon=="send")19.dp else if(icon=="voice"&&size<10)12.dp else if(size<10)15.dp else 18.dp), contentColor)
@@ -279,7 +280,8 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
     val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
     val neutralIcon=color==AksaraUnifiedGlass.primary||color==AksaraColors.text
     val ink=when {
-        customize && brand && color==AksaraColors.gold->AksaraUnifiedGlass.accent
+        customize && brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
+        customize && brand->uiCustomIcon(color)
         customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color

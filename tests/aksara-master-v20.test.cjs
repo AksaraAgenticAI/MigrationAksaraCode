@@ -15,7 +15,7 @@ test("Cortex installer has exact locked copy and no redundant subtitle",()=>{
  const c=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt").split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
  const expected=["Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution"];
  assert.ok(c.includes(expected.map(x=>'"'+x+'"').join(",")));
- assert.ok(c.includes('Text("Taip setuju untuk mula.",color=gold,fontSize=12.sp'));
+ assert.ok(c.includes('Text("Taip SETUJU untuk mula.",color=uiAccent(),fontSize=12.sp'));
  assert.ok(c.includes('Text("Awaiting Consent",color=gold,fontSize=12.sp'));
  for(const s of ["CortexOrbit(","Initialization Status","Native Execution · Developer Environment","Developer package dan agent","Linux berkongsi sandbox"])assert.ok(!c.includes(s),s);
 });

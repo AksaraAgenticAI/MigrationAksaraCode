@@ -19,7 +19,7 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
 test("Cortex removes only onboarding heading, retains consent and content; quick labels use white Inter", () => {
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
-  for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip setuju untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
+  for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) pale/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium/);
 });
@@ -57,14 +57,16 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
   assert.match(s,/val page=currentPage/);
   assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
-  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
   assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
   assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
   assert.match(top,/AksaraWorkspaceSwitch\(false/);
   assert.doesNotMatch(top,/oleh Shaiful Ridhwan|AksaraGlassSurface/);
   assert.match(n,/aksaraMotionClick\(selected=selected/);
-  assert.match(n,/springSelection=true/);
+  assert.match(n,/sharedPosition\?\.value/);
+  assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
+  assert.match(s,/if\(todayOpen\) TodayScreen/);
   assert.match(n,/refractionScale=.35f/);
 });
 test("Dashboard retains all six destinations, ocean and freshness; prayer countdown is detail-only",()=>{
@@ -122,7 +124,9 @@ test("Today has one direct workspace route, one overlay host and six shared glas
   assert.match(s,/var dragDown=0f/);
   assert.doesNotMatch(s,/var dragDown by remember/);
   assert.match(c,/TodayScreen\(active=true/);
-  assert.match(c,/navigateDashboard\(lastWorkspace\)/);
+  assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
+  assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);
+  assert.match(s,/AksaraDialogHeader\("Aksara Today",onBack=onBack\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{
@@ -142,12 +146,14 @@ test("Today tutorial and calendar use the new interaction system and current nav
 test("Unified experience keeps appearance preferences isolated and protected foundation fixed",()=>{
   const a=read(main+"core/design/AksaraAppearance.kt"),u=read(main+"feature/chat/AksaraCustomize.kt"),d=read(main+"core/design/AksaraDesign.kt"),w=read(main+"feature/chat/ChatWallpaper.kt");
   assert.match(a,/language:String="en"/);
-  assert.match(a,/iconHex:String="D6B56E"/);
-  assert.match(a,/accentHex:String="D6B56E"/);
+  assert.match(a,/iconHex:String="F4F7FB"/);
+  assert.match(a,/accentHex:String="F4F7FB"/);
   assert.match(a,/wallpaper:String="ocean"/);
   assert.match(a,/getSharedPreferences\("aksara_appearance_v1"/);
   assert.match(a,/Regex\("\[0-9A-F\]\{6\}"\)/);
-  assert.match(a,/luminance\(\)>=.32f/);
+  assert.match(a,/clean=="000000" \|\| it.luminance\(\)>=.32f/);
+   assert.match(a,/migratedAppearanceHex/);
+   assert.match(u,/"000000","F4F7FB"/);
   assert.match(a,/AtomicFile\(photo\)/);
   assert.match(a,/inJustDecodeBounds=true/);
   assert.match(a,/maxOf\(bounds.outWidth,bounds.outHeight\)\/sample>2400/);
@@ -179,7 +185,7 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
 test("New Message is above management and never clears an unsaved draft or pending attachment",()=>{
   const s=read(main+"feature/chat/AksaraSearchHub.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
-  assert.ok(s.indexOf('AksaraButton(uiLabel("New Chat"')<s.indexOf('uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {'));
+  assert.ok(s.indexOf('AksaraButton(uiLabel("New Chat"')<s.indexOf('uiLabel("Manage Memory & Session","Urus Sesi & Memori"), {'));
   assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
@@ -253,4 +259,25 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   assert.ok(c.includes('cursorBrush=SolidColor(uiAccent())'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));
+});
+
+test("Maturity provider evidence, runtime journal and pressure-aware optics have explicit boundaries",()=>{
+  const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+  const catalog=read(base+"CortexProviderCatalog.kt"),vault=read(base+"CortexProfileVault.kt"),controller=read(base+"CortexNativeAgentController.kt"),checkpoint=read(base+"CortexSessionCheckpoint.kt");
+  const diag=read(main+"feature/chat/AksaraRuntimeDiagnostics.kt"),screen=read(main+"feature/chat/AksaraScreen.kt"),design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(catalog,/instanceFollowRedirects=false/);
+  assert.match(catalog,/Catalog observed · inference not tested/);
+  assert.match(catalog,/if\(slot==CortexSlot.OPENCODE\)info.model.removePrefix/);
+  assert.match(vault,/AndroidKeyStore/);
+  assert.match(vault,/AES\/GCM\/NoPadding/);
+  assert.match(vault,/CortexProfileRoutes.validate/);
+  assert.match(controller,/result.exit==0&&result.answer.isNotBlank\(\)/);
+  assert.match(controller,/profile\?\.info\?\.id.orEmpty\(\)!=old.profileId/);
+  assert.match(checkpoint,/put\("profileId",s.profileId\)/);
+  assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
+  assert.match(diag,/it.module in modules&&it.status in statuses/);
+  assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
+  assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
+  assert.match(design,/val primary = Color\(0xFFF4F7FB\)/);
+  assert.match(design,/val accent = Color\(0xFFFFFFFF\)/);
 });
