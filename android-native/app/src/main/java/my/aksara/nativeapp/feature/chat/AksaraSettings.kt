@@ -51,6 +51,7 @@ internal fun AksaraSettings(
     var customizePage by rememberSaveable { mutableStateOf("") }
     var advancedPage by rememberSaveable { mutableStateOf(false) }
     var advancedDetail by remember { mutableStateOf(false) }
+    var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -66,8 +67,8 @@ internal fun AksaraSettings(
         Triple("Tentang Aksara","Versi, identiti dan maklumat sistem",SettingsCategoryIcons.getValue("Tentang Aksara"))
     )
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";privacyPage->privacyPage=false;advancedPage->advancedPage=false;expanded.isNotBlank()->expanded="";else->onClose()}}
-    val backProgress=fluidityBackProgress(enabled=!advancedDetail,animated=aksaraMotionAllowed(),onBack={back()})
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
+    val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose = {back()},
         preferredHeight = when { advancedPage->665.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->500.dp; else->665.dp }) {
@@ -93,7 +94,7 @@ internal fun AksaraSettings(
                     } else if(privacyPage) {
                         AksaraPrivacyDataControl(onBack={privacyPage=false},onExport=onExport,onErase=onErase)
                     } else if(advancedPage) {
-                        AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onDetail={advancedDetail=it},onMode=onMode)
+                        AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onDetail={advancedDetail=it},onMode=onMode,registerBack={advancedBack=it})
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize Aksara","Personalisasi Aksara"),"palette",{expanded="customize";customizePage=""})
