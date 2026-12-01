@@ -9,7 +9,7 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 9
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -41,7 +41,15 @@ jobs:
           assert.equal(health.providerHealthRevision,3);
           assert.equal(health.nativeParityRevision,3);
           assert.ok(Array.isArray(health.providers));
-          console.log('Health: '+health.providers.map(p=>p.id+':'+p.status).join(', '));
+          const healthRows=health.providers.filter(p=>providers.includes(p.id)||p.id==='ai_horde').map(p=>({id:p.id,status:p.status,http:Number(p.http||p.lastInference?.http)||0,retryAfterSeconds:Number(p.retryAfterSeconds)||0,reason:['cooldown','rate_limit','recent_inference_failure','not_configured','native_gateway_configured','recent_reply','free_quota_exhausted','gemini_slots_degraded'].includes(p.reason)?p.reason:'other'}));
+          console.log('Health detail: '+JSON.stringify(healthRows));
+          const textRows=healthRows.filter(p=>providers.includes(p.id));
+          if(textRows.length&&textRows.every(p=>p.retryAfterSeconds>0)){
+            const wait=Math.min(...textRows.map(p=>p.retryAfterSeconds));
+            if(wait>310)throw Error('Cooldown exceeds bounded acceptance window');
+            console.log('Respecting gateway cooldown: '+wait+'s');
+            await new Promise(resolve=>setTimeout(resolve,(wait+2)*1000));
+          }
           const payload={nativeProtocol:1,nativePlan:plan('chat'),question:'Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.',history:[],memoryNotes:'',summary:'',thoughtMode:'cahaya',contextFallback:false,mediaFallback:false};
           function check(x){
             assert.equal(x.nativeProtocol,1);
