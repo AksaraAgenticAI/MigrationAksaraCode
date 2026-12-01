@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+      - name: Fast engineering regression preflight
+        run: node --test tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs
       - name: Prepare ARM64 host tooling and source contracts
         run: |
           sudo apt-get update

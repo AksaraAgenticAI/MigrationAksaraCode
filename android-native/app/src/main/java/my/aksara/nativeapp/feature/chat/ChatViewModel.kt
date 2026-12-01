@@ -80,6 +80,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var storageReadable = true
     private var activeAttachment: ActiveAttachment? = null
     init {
+        NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
         viewModelScope.launch {
             try {
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
