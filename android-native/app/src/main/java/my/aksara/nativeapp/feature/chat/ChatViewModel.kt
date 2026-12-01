@@ -832,6 +832,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     while(isActive){
                         delay(5000)
                         if(activeRequestId!=requestId)break
+                        pending.flush() // Include all received text in the durable checkpoint.
                         val current=state.value.messages.lastOrNull{it.id==assistant.id}
                         if(current!=null&&current.incomplete&&current.text.length>savedChars){
                             try{persistArchive();savedChars=current.text.length}
