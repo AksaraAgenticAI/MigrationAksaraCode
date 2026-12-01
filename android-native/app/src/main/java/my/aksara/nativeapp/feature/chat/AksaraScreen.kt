@@ -324,7 +324,7 @@ const val WelcomeText = "Good to see you, curious mind."
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize().then(Modifier)) {
+      Box(Modifier.fillMaxSize()) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })

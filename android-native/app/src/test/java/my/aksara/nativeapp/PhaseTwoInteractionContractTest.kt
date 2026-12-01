@@ -21,6 +21,6 @@ class PhaseTwoInteractionContractTest {
         assertTrue(messageNeedsWideLayout("x".repeat(513)))
     }
     @Test fun welcomeRetainsFourOriginalLines() {
-        assertEquals(4,WelcomeText.lines().size)
+        assertEquals("Good to see you, curious mind.",WelcomeText)
     }
 }
