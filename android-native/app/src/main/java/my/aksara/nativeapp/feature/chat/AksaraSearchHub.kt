@@ -37,7 +37,8 @@ internal fun AksaraSearchHub(
     onExportSession: (String?) -> Unit,
     onImportSessions: () -> Unit,
     onDeleteSession: suspend (String) -> Boolean,
-    onNewMessage:()->Unit=onClear
+    onNewMessage:()->Unit=onClear,
+    onAction:(String)->Unit={}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -56,6 +57,30 @@ internal fun AksaraSearchHub(
         else stored
     }.asReversed()
     val terms = query.trim()
+    val commands=remember {
+        buildList {
+            if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+                add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
+                add(Triple("Launch OpenCode","code","launch-opencode"))
+                add(Triple("Launch Hermes","brain","launch-hermes"))
+            } else add(Triple("Launch Linux","terminal","linux-page"))
+            add(Triple("Studio Antara","image","studio"))
+            add(Triple("Novel & Perpustakaan","book","literary-notice"))
+            add(Triple("Settings","settings","settings"))
+            add(Triple("Account","user","settings:account"))
+            add(Triple("Customize Aksara","palette","settings:customize"))
+            add(Triple("Chat & Attachments","chat","settings:Chat & Lampiran"))
+            add(Triple("Voice & Audio","voice","settings:Voice & Audio"))
+            add(Triple("Memory & Privacy","shield","settings:Memori & Privasi"))
+            add(Triple("Aksara Skills","grid","settings:Aksara Skill"))
+            add(Triple("Aksara Memory","book","settings:Aksara Memory"))
+            add(Triple("About Aksara","info","settings:Tentang Aksara"))
+            add(Triple("Aksara Engineering","microchip","settings:engineering"))
+            add(Triple("Shared Workspace","file-text","explorer"))
+            add(Triple("System Monitor","activity","monitor"))
+        }
+    }
+    val matchingCommands=commands.filter { terms.isBlank() || it.first.contains(terms,ignoreCase=true) }
     val matches = remember(sessions, terms) { findUnifiedHistory(sessions, terms) }
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
@@ -66,7 +91,7 @@ internal fun AksaraSearchHub(
     AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             AksaraDialogHeader(
-                if(management)uiLabel("Manage Sessions & Memory","Urus Sesi & Memori") else uiLabel("Search & History","Carian & Sejarah"),
+                if(management)uiLabel("Manage Sessions & Memory","Urus Sesi & Memori") else uiLabel("Search","Carian"),
                 onBack={back()}
             )
             Spacer(Modifier.height(13.dp))
@@ -107,6 +132,16 @@ internal fun AksaraSearchHub(
                     contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if(terms.isBlank()) item {
+                        AksaraSettingsRow(uiLabel("New Chat","Chat Baharu"),"new-message",onNewMessage)
+                    }
+                    if(matchingCommands.isNotEmpty()) item {
+                        AksaraSettingsCluster {
+                            matchingCommands.forEach { (title,icon,route) ->
+                                AksaraSettingsRow(title,icon,{onAction(route)})
+                            }
+                        }
+                    }
                     if (terms.isNotBlank()) {
                         item {
                             AksaraText(
