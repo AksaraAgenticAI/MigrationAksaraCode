@@ -384,7 +384,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),size=9.2f,line=12f,color=todayMuted)
                                 }
-                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText("Data lama",size=9f,line=11f,color=todayGold)
+                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
                         }
                     }
@@ -395,7 +395,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         verticalArrangement=Arrangement.SpaceEvenly) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText("Waktu Solat",Modifier.weight(1f),
+                            AksaraText(uiLabel("Prayer Times","Waktu Solat"),Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                             AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) " · Cache lama" else "",size=9f,line=12f,color=todayMuted)
                         }
@@ -425,10 +425,10 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
-                        AksaraText("Pasaran Kripto · USD",size=12.5f,line=16f,
+                        AksaraText(uiLabel("Crypto Market · USD","Pasaran Kripto · USD"),size=12.5f,line=16f,
                             weight=600,color=AksaraUnifiedGlass.primary)
                         val coins=dashboard.crypto?.value.orEmpty()
-                        if(coins.isEmpty())TodayPending("Harga belum tersedia.")
+                        if(coins.isEmpty())TodayPending(uiLabel("Prices unavailable.","Harga belum tersedia."))
                         else coins.take(3).forEach { coin ->
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                 Row(Modifier.weight(.22f),
@@ -462,7 +462,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             AksaraIcon("activity",Modifier.size(14.dp),todayGold)
                             AksaraText("GitHub",Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            if(dashboard.github?.freshness==TodayFreshness.STALE)AksaraText("Cache lama",size=9f,line=12f,color=todayMuted)
+                            if(dashboard.github?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale cache","Cache lama"),size=9f,line=12f,color=todayMuted)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
@@ -482,7 +482,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 else "APK "+BuildConfig.VERSION_NAME.take(17)
                             AksaraText(apkIdentity+" · CI: "+commit.ci,
                                 size=9.5f,line=13f,color=ciColor)
-                        } else TodayPending("Aktiviti GitHub belum tersedia.")
+                        } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }
                 }
             }
@@ -524,19 +524,19 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 AksaraIcon("location",Modifier.align(Alignment.Center).size(23.dp),todayGold)
                             }
                             Column(Modifier.weight(1f)) {
-                                AksaraText("Kebenaran Lokasi",size=17f,weight=600,family=FluidityTypography.dialog)
+                                AksaraText(uiLabel("Location Permission","Kebenaran Lokasi"),size=17f,weight=600,family=FluidityTypography.dialog)
                             }
                         }
-                        AksaraText("Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka.",
+                        AksaraText(uiLabel("Location is used for weather, prayer zones, maps and GPS navigation. Other permissions are requested only when those features are opened.","Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka."),
                             size=12.5f,line=19f)
                         AksaraText("Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan.",
                             size=10.5f,line=17f,color=todayMuted)
                         Spacer(Modifier.weight(1f))
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            AksaraButton("Bukan sekarang",{detailWindow=null},
+                            AksaraButton(uiLabel("Not now","Bukan sekarang"),{detailWindow=null},
                                 Modifier.weight(1f),height=42.dp,size=10.5f)
-                            AksaraButton("Benarkan lokasi",{
+                            AksaraButton(uiLabel("Allow location","Benarkan lokasi"),{
                                 detailWindow=null
                                 todayPermissionPrompt.launch(arrayOf(
                                     Manifest.permission.ACCESS_COARSE_LOCATION,
