@@ -98,7 +98,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current) when(color) {
         AksaraColors.text -> AksaraUnifiedGlass.primary
         AksaraColors.muted -> AksaraUnifiedGlass.secondary
-        AksaraColors.gold -> AksaraUnifiedGlass.accent
+        AksaraColors.gold -> uiAccent()
         else -> color
     } else if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
@@ -203,6 +203,11 @@ private val iconPaths = mapOf(
     "attachment-gallery" to listOf("M6 3h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z","M3 7v14h14","M8 15l4-4 3 3 2-2 4 4","M10 7a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z"),
     "attachment-film" to listOf("M4 3h16v18H4Z","M8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4M8 12h8"),
     "attachment-waveform" to listOf("M3 12h2l2-5 3 10 3-14 3 16 2-7h3"),
+    "arrow-left" to listOf("M19 12H5m7-7-7 7 7 7"),
+    "arrow-right" to listOf("M5 12h14m-7-7 7 7-7 7"),
+    "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
+    "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
+    "language" to listOf("M3 6h12M9 3v3M5 6c1 5 4 8 8 10M13 6c-1 5-4 9-9 12M13 21l4-11 4 11M15 17h4"),
     "menu" to listOf("M4 6h16M4 12h16M4 18h16"),
     "search" to listOf("M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z", "m16 16 5 5"),
     // Unique semantic identities, shared 24dp stroke treatment with all native icons.
@@ -264,6 +269,6 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current && color==AksaraColors.gold) AksaraUnifiedGlass.accent else color
+    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) && name !in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")) uiIconAccent() else color
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
 }
