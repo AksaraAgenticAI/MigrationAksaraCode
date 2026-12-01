@@ -382,8 +382,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 if(!compact){
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),size=9.2f,line=12f,color=todayMuted)
-                                    if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText("Data lama",size=9f,line=11f,color=todayGold)
                                 }
+                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText("Data lama",size=9f,line=11f,color=todayGold)
                             }else AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
                         }
                     }
@@ -397,7 +397,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraText("Waktu Solat",Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            AksaraText(value?.zone ?: "—",size=9f,line=12f,color=todayMuted)
+                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) " · Cache lama" else "",size=9f,line=12f,color=todayMuted)
                         }
                         if(value!=null) {
                             if(!compact && value.hijri.isNotBlank())AksaraText(value.hijri,
@@ -430,7 +430,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             weight=600,color=AksaraUnifiedGlass.primary)
                         val coins=dashboard.crypto?.value.orEmpty()
                         if(coins.isEmpty())TodayPending("Harga belum tersedia.")
-                        else coins.take(if(compact)1 else 3).forEach { coin ->
+                        else coins.take(3).forEach { coin ->
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                 Row(Modifier.weight(.22f),
                                     verticalAlignment=Alignment.CenterVertically,
@@ -448,7 +448,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                     weight=600)
                             }
                         }
-                        if(!compact)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
+                        if(!compact || dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
                             dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
                             size=8.6f,line=11f,color=todayMuted)
                     }
@@ -462,8 +462,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraIcon("activity",Modifier.size(14.dp),todayGold)
-                            AksaraText("GitHub",
+                            AksaraText("GitHub",Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
+                            if(dashboard.github?.freshness==TodayFreshness.STALE)AksaraText("Cache lama",size=9f,line=12f,color=todayMuted)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
@@ -481,7 +482,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             val buildId=BuildConfig.SOURCE_COMMIT_SHA
                             val apkIdentity=if(buildId.isNotBlank()) "APK "+buildId.take(7)
                                 else "APK "+BuildConfig.VERSION_NAME.take(17)
-                            if(!compact)AksaraText(apkIdentity+" · CI Android: "+commit.ci,
+                            AksaraText(apkIdentity+" · CI: "+commit.ci,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending("Aktiviti GitHub belum tersedia.")
                     }
