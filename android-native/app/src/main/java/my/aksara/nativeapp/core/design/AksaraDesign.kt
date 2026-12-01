@@ -158,7 +158,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else -> Color.Transparent
     }
     val accent = LocalGlassOutlineAccent.current
-    val selected = accent ?: border.takeIf { it.alpha >= .8f }
+    val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null else accent ?: border.takeIf { it.alpha >= .8f }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier.border(.5.dp,AksaraUnifiedGlass.edge,shape)
         else if(optical && !useShader) Modifier.border(.5.dp,Color.White.copy(alpha=.25f),shape)
