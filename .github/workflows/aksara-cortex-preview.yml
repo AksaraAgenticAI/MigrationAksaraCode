@@ -46,11 +46,13 @@ jobs:
           payload="$RUNNER_TEMP/workstation"
           valid=false
           if [[ "$CACHE_HIT" == true ]] && (
-            cd "$payload"
-            test -s WORKSTATION-SHA256SUMS
-            sha256sum -c WORKSTATION-SHA256SUMS
-            grep -qx WORKSTATION_LOCAL_OK final-archive-smoke.txt
-            grep -qx WORKSTATION_LOCAL_OK offline-repair-smoke.txt
+            cd "$payload" &&
+            test -s WORKSTATION-SHA256SUMS &&
+            test "$(wc -l < WORKSTATION-SHA256SUMS)" -eq 10 &&
+            sha256sum --strict -c WORKSTATION-SHA256SUMS &&
+            grep -qx WORKSTATION_LOCAL_OK final-archive-smoke.txt &&
+            grep -qx WORKSTATION_LOCAL_OK offline-repair-smoke.txt &&
+            test -f dpkg-audit.txt &&
             test ! -s dpkg-audit.txt
           ); then
             valid=true
