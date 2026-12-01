@@ -173,9 +173,9 @@ internal fun ReactiveAdaptiveIcon(
     active: Boolean, motionVisible: Boolean, modifier: Modifier = Modifier.size(15.dp)
 ) {
     val phase = iconPhase(motionVisible && active, 800)
+    val gold = uiAccent()
     Canvas(modifier) {
         val unit = size.minDimension
-        val gold = uiAccent()
         val p = phase.value
         val beat = (.5 + .5 * kotlin.math.sin(p * 2 * Math.PI)).toFloat()
         val rx = unit * .42f
