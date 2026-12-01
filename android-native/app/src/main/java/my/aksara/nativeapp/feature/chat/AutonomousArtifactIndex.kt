@@ -92,6 +92,7 @@ internal object AutonomousExecutionDiagnostics {
             append("\nThermal: ").append(runtime.thermal).append("\nNetwork: ").append(runtime.network)
             append("\n\n").append(AutonomousProcessSupervisor.report())
             append("\n\n").append(AutonomousRuntimeCatalog.metrics())
+            append("\n\n").append(NativeRuntimeBus.agentReport())
         }
     }
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
+import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 
 internal data class CortexNativeRequest(val operation:String,val prompt:String="")
 internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String,val durationMs:Long?=null,val completedAtMs:Long?=null,val exitCode:Int?=null)
@@ -94,6 +95,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val old=state(slot)
         val next=f(old)
         states[slot]=next
+        if(slot!=CortexSlot.MAIN&&old.status!=next.status){
+            NativeRuntimeBus.publishAgentState(id(slot),next.status,next.durationMs?:0L)
+        }
         fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,s.status in setOf("Running","Installing","Cancelling","Outcome Unknown"))
         val encoded=checkpoint(next)
         if(encoded!=checkpoint(old))checkpoints.edit().putString(slot.name,encoded).apply()

@@ -28,6 +28,21 @@ internal object NativeRuntimeBus {
                 metrics=if(count)old.metrics+(module to metric.copy(calls=metric.calls+1,success=metric.success+if(status=="ok")1 else 0,lastMs=signal.elapsedMs))else old.metrics)
         }
     }
+    /** Shared metadata only: agents retain independent lifecycle and credentials. */
+    fun publishAgentState(agent:String,status:String,elapsedMs:Long=0){
+        if(agent !in setOf("opencode","hermes"))return
+        val normalized=when(status){
+            "Idle"->"idle";"Installing"->"installing";"Running"->"running";"Cancelling"->"cancelling"
+            "Completed","Verified","Completed Before Stop"->"ok"
+            "Partial / Unverified"->"partial";"Interrupted"->"interrupted";"Cancelled"->"cancelled"
+            "Failed","Failed Before Stop"->"failed";"Outcome Unknown"->"unknown";else->"unverified"
+        }
+        publish("cortex.agent."+agent,normalized,elapsedMs,count=normalized in setOf("ok","partial","failed","cancelled","unknown"))
+    }
+    fun agentReport():String = listOf("opencode","hermes").joinToString("\n"){id->
+        val signal=state.value.latest["cortex.agent."+id]
+        id+" · "+(signal?.status?:"not observed")+(signal?.let{" · "+it.elapsedMs+" ms"}?:"")
+    }
     fun clearSkillMetrics(){mutable.update{old->old.copy(latest=old.latest.filterKeys{!it.startsWith("skill.v9.")},metrics=old.metrics.filterKeys{!it.startsWith("skill.v9.")},recent=old.recent.filterNot{it.module.startsWith("skill.v9.")})}}
     fun reset(){mutable.value=Snapshot()}
 }
