@@ -192,12 +192,12 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     GlassSection("Kalendar bulanan") {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.SpaceBetween) {
-            AksaraButton("‹",{month=month.minusMonths(1);selected=month.atDay(1)},
-                Modifier.width(42.dp),height=36.dp,size=18f)
+            AksaraButton("",{month=month.minusMonths(1);selected=month.atDay(1)},
+                Modifier.size(44.dp),icon="arrow-left",height=44.dp,iconSize=19.dp)
             AksaraText(month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy",ms)),
                 size=13f,weight=650)
-            AksaraButton("›",{month=month.plusMonths(1);selected=month.atDay(1)},
-                Modifier.width(42.dp),height=36.dp,size=18f)
+            AksaraButton("",{month=month.plusMonths(1);selected=month.atDay(1)},
+                Modifier.size(44.dp),icon="arrow-right",height=44.dp,iconSize=19.dp)
         }
         Row {
             listOf("Is","Se","Ra","Kh","Ju","Sa","Ah").forEach {
