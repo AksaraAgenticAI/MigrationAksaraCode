@@ -353,7 +353,12 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(repo,/const val ANDROID_BRANCH="development"/);
  assert.match(repo,/head_sha="\+commits.getJSONObject/);
  assert.match(repo,/prayer-zone:\$lat:\$lon/);
- assert.match(repo,/TodayParsers.prayer\(raw,zone,today\)/);
+ assert.match(repo,/TodayParsers\.normalizePrayerPayload\(request\(url\),zone,date\)/);
+ assert.match(repo,/TodayParsers\.prayer\(root\.toString\(\),zone,date\)/);
+ assert.match(repo,/TodayParsers\.prayer\(it,zone,today\)/);
+ assert.match(repo,/require\(time\.toLocalDate\(\)==day\)/);
+ assert.match(repo,/root\.optInt\("year"\)==requested\.year && root\.optInt\("month_number"\)==requested\.monthValue/);
+ assert.match(repo,/api\.waktusolat\.app\/v2\/solat/);
  assert.match(repo,/solat.my\/api\/monthly/);
  assert.doesNotMatch(repo,/indexed.singleOrNull/);
  assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
