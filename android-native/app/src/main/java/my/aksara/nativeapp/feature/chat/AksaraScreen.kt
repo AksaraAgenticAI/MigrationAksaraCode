@@ -214,8 +214,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         }
     }
     // Today is the left-hand dashboard in every build variant.
-    val todayEnabled = true
-    val chatPage = if (todayEnabled) 1 else 0
+    val todayPage = 0
+    val chatPage = 1
     val linuxPage = chatPage + 1
     val pagerState = rememberPagerState(initialPage=chatPage,pageCount={linuxPage + 1})
     var chatLaunch by remember { mutableStateOf<NativeLaunch?>(null) }
@@ -223,7 +223,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     LaunchedEffect(nativeRequest?.id) {
         val request=nativeRequest?:return@LaunchedEffect
         when(request.target){
-            "today"->{pagerState.scrollToPage(if (todayEnabled) 0 else chatPage);onNativeConsumed(request.id)}
+            "today"->{pagerState.scrollToPage(todayPage);onNativeConsumed(request.id)}
             "linux"->{pagerState.scrollToPage(linuxPage);onNativeConsumed(request.id)}
             else -> {
                 pagerState.scrollToPage(chatPage)
@@ -268,11 +268,15 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         state=pagerState,
         modifier=Modifier.fillMaxSize(),
         beyondViewportPageCount=1,
-        userScrollEnabled=!overlayVisible && !todayDialogVisible && !linuxDialogVisible && !keyboardOpen
+        userScrollEnabled=!keyboardOpen && when(pagerState.currentPage) {
+            todayPage -> !todayDialogVisible
+            linuxPage -> !linuxDialogVisible
+            else -> !overlayVisible
+        }
     ) { page ->
       CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && pagerState.currentPage==page && !keyboardOpen)) {
-      if(todayEnabled && page==0) {
-        TodayScreen(active=pagerState.currentPage==0,onBack={
+      if(page==todayPage) {
+        TodayScreen(active=pagerState.settledPage==todayPage,onBack={
             scope.launch { navigateDashboard(chatPage) }
         },onDialogVisibilityChange={todayDialogVisible=it},memoryEnabled=state.memoryEnabled,tutorialProviders=state.providers,onTutorialTry={text->
             tutorialDraft=text
@@ -344,7 +348,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
         onOpenLinux={scope.launch{pagerState.animateScrollToPage(linuxPage)}},
-        onOpenToday={scope.launch{navigateDashboard(0)}},
+        onOpenToday={scope.launch{navigateDashboard(todayPage)}},
+        screenActive=pagerState.settledPage==chatPage,
         tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
@@ -395,7 +400,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onRemoveDraft: suspend(String)->Boolean = { false },
     onEraseLocal: suspend()->Boolean = { false },
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
-    onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},
+    onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={}) {
     val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
@@ -521,7 +526,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onExternalConsumed(request.id)
     }
     val fluidity=overlay !in setOf("library","novel","literary-notice")
-    val backProgress=fluidityBackProgress(enabled=overlay!=null,animated=fluidity&&aksaraMotionAllowed()) {
+    val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed()) {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         overlay = when(overlay){"explorer","monitor","research"->"settings";"media","game-hub"->"portal";"plugins"->"attachments";else->null}
     }
