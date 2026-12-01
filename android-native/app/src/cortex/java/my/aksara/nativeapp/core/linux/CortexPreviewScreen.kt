@@ -1338,7 +1338,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
             } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
         } else {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("Taip setuju untuk mula.",color=gold,fontSize=12.sp,modifier=Modifier.weight(1f))
+                Text("Taip SETUJU untuk mula.",color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
                 Text("Awaiting Consent",color=gold,fontSize=12.sp,maxLines=1)
             }
         }

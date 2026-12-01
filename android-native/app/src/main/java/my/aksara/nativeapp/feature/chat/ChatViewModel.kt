@@ -89,6 +89,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val state = mutable.asStateFlow()
     private var requestJob: Job? = null
     private var archiveMutation = false
+    private var journeyGeneration=0L
     @Volatile private var eraseEpoch = 0L
     private var activeRequestId: String? = null
     private var observedAutonomousId:String?=null
@@ -223,7 +224,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         activeAttachment=null
         mutable.update { current ->
             val latest = groupSessions(current.archive, current.sessionStarts).maxByOrNull { it.lastAt }
-            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), resumedFromHistory = false))
+            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), nextJourney=null, resumedFromHistory = false))
         }
     } }
     fun restoreSession(startId: String) {
@@ -237,9 +238,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun clearScreen():Boolean {
         if (!state.value.loaded || state.value.busy || archiveMutation) return false
         activeAttachment=null
+        journeyGeneration++
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
-            summaryStatus = "not_requested", resumedFromHistory = false)) }
+            summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null)) }
         viewModelScope.launch { runCatching { persistContext() } }
         return true
     }
@@ -300,6 +302,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun journey(question: String) {
         if(state.value.busy || !state.value.loaded||archiveMutation)return
         val original=state.value.messages.map{it.id}
+        val generation=++journeyGeneration
         val epoch=eraseEpoch
         viewModelScope.launch {
             val rows = try { withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW) } }
@@ -325,7 +328,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if (i == null && knowledge == null) return@launch
             val row = i?.let { rows[it] }
             val answer = row?.answer ?: knowledge!!.answer
-            if(state.value.busy||archiveMutation||epoch!=eraseEpoch||state.value.messages.map{it.id}!=original)return@launch
+            if(state.value.busy||archiveMutation||epoch!=eraseEpoch||generation!=journeyGeneration||state.value.messages.map{it.id}!=original)return@launch
             val prior=state.value.messages
             val user=Message(UUID.randomUUID().toString(),"user",row?.question ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")

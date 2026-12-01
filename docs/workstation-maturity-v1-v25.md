@@ -33,3 +33,9 @@ This is the requested scope, not a claim of completed acceptance. Preserve the d
 
 ## Global Design Parity (mandatory)
 All new UI, including Smart Clipboard, uses shared Aksara Liquid Glass, matching motion, typography, padding, transparency, colors and icon strokes. No classic Android dialog, right chevron, decorative footer, redundant explanation, or generic replacement design. Use shared components. Keep ocean wallpaper, literary UI, core runtime and existing OAuth intact. No terminal appearance customization. Primary settings/dialog layouts fixed; entered details scroll. Do not confuse configuration with verified connectivity. Never label a fake or untested provider as ready. No automatic paid routing. Do not merge until source/build/runtime acceptance is complete.
+
+## Additional locked appearance and session amendments (V26–V29)
+- V26: Remove gold from selectable preset palette, replace it with black (#000000); default icon and accent #F4F7FB. Migrate legacy gold preferences to white; preserve official raster logos, semantic status, ANSI and protected literary palette. Black is an explicit choice; contrast needs device testing.
+- V27: First setup instruction uses SETUJU in capitals; case-insensitive parser remains unchanged.
+- V28: Who am i, Quote Filsafat and Puisi Gaya Bebas share the existing next-chapter capsule (37dp height, 11.5sp, content width; wrap on narrow screens).
+- V29: Clear nextJourney on New Chat, suppress next chapter on empty session, invalidate in-flight local journey generation when clearing.

@@ -23,3 +23,14 @@ test('Journey capsules and source assets retain intended scope',()=>{
  assert.ok(c.includes('val bubbleShape=RoundedCornerShape(22.dp)'));
  assert.ok(c.includes('LocalAccountAvatar(Modifier.size(20.dp))'));
 });
+
+test('new session clears old journey and uses the same capsule as next chapter',()=>{
+ const vm=read(main+'feature/chat/ChatViewModel.kt');
+ const clear=vm.split('fun clearScreen():Boolean')[1].split('fun refreshProviders')[0];
+ assert.match(clear,/nextJourney=null/);
+ assert.match(clear,/journeyGeneration\+\+/);
+ assert.match(vm,/generation!=journeyGeneration/);
+ const s=read(main+'feature/chat/AksaraScreen.kt');
+ assert.ok(s.includes('if(state.messages.isNotEmpty() && state.nextJourney!=null)'));
+ assert.ok(s.includes('AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")'));
+});

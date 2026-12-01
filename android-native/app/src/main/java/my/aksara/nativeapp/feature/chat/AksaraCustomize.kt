@@ -34,7 +34,7 @@ import my.aksara.nativeapp.core.design.*
     }
 }
 private val appearancePresets=listOf(
-    "D6B56E","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
+    "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -121,7 +121,7 @@ private val appearancePresets=listOf(
             appearancePresets.forEach { preset->
                 val color=appearanceColor(preset)?:Color.White
                 Box(Modifier.size(27.dp).clip(CircleShape).background(color)
-                    .border(if(current==preset)2.dp else 0.dp,Color.White,CircleShape)
+                    .border(if(current==preset)2.dp else if(preset=="000000")1.dp else 0.dp,Color.White,CircleShape)
                     .semantics{contentDescription="#"+preset}.aksaraBouncyClick {onApply(preset);invalid=false})
             }
         }
@@ -132,6 +132,6 @@ private val appearancePresets=listOf(
                 singleLine=true,cursorBrush=SolidColor(uiAccent()))
             AksaraButton(uiLabel("Apply HEX","Guna HEX"),{invalid=!onApply(hex)},height=36.dp,size=10f)
         }
-        if(invalid)AksaraText(uiLabel("Use a valid, light six-digit HEX color.","Gunakan warna HEX enam digit yang cukup cerah."),size=10f,color=AksaraUnifiedGlass.secondary)
+        if(invalid)AksaraText(uiLabel("Use black or a legible six-digit HEX color.","Gunakan hitam atau warna HEX enam digit yang cukup cerah."),size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }

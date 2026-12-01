@@ -15,8 +15,8 @@ import java.io.File
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
 internal data class AksaraAppearance(
     val language:String="en",
-    val iconHex:String="D6B56E",
-    val accentHex:String="D6B56E",
+    val iconHex:String="F4F7FB",
+    val accentHex:String="F4F7FB",
     val wallpaper:String="ocean",
     val revision:Long=0L
 )
@@ -26,7 +26,11 @@ internal fun appearanceColor(hex:String):Color? {
     if(!clean.matches(Regex("[0-9A-F]{6}")))return null
     val color=Color((0xFF000000L or clean.toLong(16)).toInt())
     // Keep text/icons legible against the shared dark glass base.
-    return color.takeIf{it.luminance()>=.32f}
+    return color.takeIf{clean=="000000" || it.luminance()>=.32f}
+}
+internal fun migratedAppearanceHex(raw:String?):String {
+    val hex=raw?.trim()?.removePrefix("#")?.uppercase(java.util.Locale.ROOT)
+    return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
@@ -34,8 +38,8 @@ internal class AksaraAppearanceController(context:Context) {
     val photo=File(app.filesDir,"aksara_wallpaper.jpg")
     var state by mutableStateOf(AksaraAppearance(
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
-        iconHex=prefs.getString("icon","D6B56E")?.takeIf{appearanceColor(it)!=null}?:"D6B56E",
-        accentHex=prefs.getString("accent","D6B56E")?.takeIf{appearanceColor(it)!=null}?:"D6B56E",
+        iconHex=migratedAppearanceHex(prefs.getString("icon",null)),
+        accentHex=migratedAppearanceHex(prefs.getString("accent",null)),
         wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it=="ocean" || (it=="custom"&&photo.isFile)}?:"ocean"
     ))
         private set
@@ -79,15 +83,15 @@ internal class AksaraAppearanceController(context:Context) {
 @Composable internal fun uiLabel(english:String,malay:String):String =
     if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
 @Composable internal fun uiAccent():Color =
-    if(LocalAksaraMotionLocked.current)AksaraUnifiedGlass.accent else LocalAksaraAppearance.current?.state?.accentHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
+    if(LocalAksaraMotionLocked.current)AksaraColors.gold else LocalAksaraAppearance.current?.state?.accentHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
 @Composable internal fun uiIconAccent():Color =
-    if(LocalAksaraMotionLocked.current)AksaraUnifiedGlass.accent else LocalAksaraAppearance.current?.state?.iconHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
+    if(LocalAksaraMotionLocked.current)AksaraColors.gold else LocalAksaraAppearance.current?.state?.iconHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
 
 
 /** Preserve neutral defaults and status/brand colors, but honor an explicit icon choice. */
 @Composable internal fun uiCustomIcon(default:Color):Color {
     val hex=LocalAksaraAppearance.current?.state?.iconHex
-    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="D6B56E") appearanceColor(hex)?:default else default
+    return if(!LocalAksaraMotionLocked.current && hex!=null) appearanceColor(hex)?:default else default
 }
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */

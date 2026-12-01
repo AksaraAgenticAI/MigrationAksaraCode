@@ -19,7 +19,7 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
 test("Cortex removes only onboarding heading, retains consent and content; quick labels use white Inter", () => {
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
-  for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip setuju untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
+  for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) pale/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium/);
 });
@@ -146,12 +146,14 @@ test("Today tutorial and calendar use the new interaction system and current nav
 test("Unified experience keeps appearance preferences isolated and protected foundation fixed",()=>{
   const a=read(main+"core/design/AksaraAppearance.kt"),u=read(main+"feature/chat/AksaraCustomize.kt"),d=read(main+"core/design/AksaraDesign.kt"),w=read(main+"feature/chat/ChatWallpaper.kt");
   assert.match(a,/language:String="en"/);
-  assert.match(a,/iconHex:String="D6B56E"/);
-  assert.match(a,/accentHex:String="D6B56E"/);
+  assert.match(a,/iconHex:String="F4F7FB"/);
+  assert.match(a,/accentHex:String="F4F7FB"/);
   assert.match(a,/wallpaper:String="ocean"/);
   assert.match(a,/getSharedPreferences\("aksara_appearance_v1"/);
   assert.match(a,/Regex\("\[0-9A-F\]\{6\}"\)/);
-  assert.match(a,/luminance\(\)>=.32f/);
+  assert.match(a,/clean=="000000" \|\| it.luminance\(\)>=.32f/);
+   assert.match(a,/migratedAppearanceHex/);
+   assert.match(u,/"000000","F4F7FB"/);
   assert.match(a,/AtomicFile\(photo\)/);
   assert.match(a,/inJustDecodeBounds=true/);
   assert.match(a,/maxOf\(bounds.outWidth,bounds.outHeight\)\/sample>2400/);

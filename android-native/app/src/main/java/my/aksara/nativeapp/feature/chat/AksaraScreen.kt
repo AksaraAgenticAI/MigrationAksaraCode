@@ -715,22 +715,15 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                     size=10f,height=35.dp,radius=999.dp)
                             }
                             }
-                            if(state.messages.isEmpty()) Row(
-                                Modifier.fillMaxWidth().height(60.dp).padding(horizontal=12.dp,vertical=4.dp),
-                                horizontalArrangement=Arrangement.spacedBy(9.dp),
-                                verticalAlignment=Alignment.CenterVertically) {
+                            if(state.messages.isEmpty()) FlowRow(
+                                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
+                                horizontalArrangement=Arrangement.spacedBy(6.dp),
+                                verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
-                                    AksaraGlassSurface(Modifier.weight(1f).height(44.dp).aksaraBouncyClick { onJourney(question) },
-                                        radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating) {
-                                        Row(Modifier.align(Alignment.Center).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,
-                                            horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                                            AksaraText("↗",size=11f,color=AksaraColors.gold)
-                                            AksaraText(title,size=10f,line=13f)
-                                        }
-                                    }
+                                    AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
                                 }
                             }
-                            if(state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)},Modifier.padding(horizontal=12.dp,vertical=4.dp),size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
+                            if(state.messages.isNotEmpty() && state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)},Modifier.padding(horizontal=12.dp,vertical=4.dp),size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
                             if(state.error!=null) Row(Modifier.fillMaxWidth().aksaraMotionEntrance(state.error,enabled=!state.busy).padding(horizontal=8.dp,vertical=3.dp),
                                 verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(7.dp)) {
