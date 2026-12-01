@@ -11,9 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -46,18 +43,16 @@ private val brightEdge = Color(244,213,166,148)
 
 /** Keep the existing API for previews and other callers. */
 @Composable internal fun ReactiveThinkingButton(processing:Boolean,mode:String,onClick:()->Unit) =
-    ReactiveThinkingButton(processing,mode,44.dp,null,onClick)
+    ReactiveThinkingButton(processing,mode,44.dp,onClick)
 @Composable internal fun ReactiveSendButton(enabled:Boolean,onClick:()->Unit) =
     ReactiveSendButton(enabled,44.dp,onClick)
 
 /** Responds to a pending assistant turn only; does not claim access to hidden reasoning. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReactiveThinkingButton(
     processing: Boolean,
     mode: String,
     controlSize:Dp,
-    onAdaptive:(()->Unit)?=null,
     onClick: () -> Unit
 ) {
     // Android's animator scale is the system-level reduced-motion switch.
@@ -73,9 +68,7 @@ internal fun ReactiveThinkingButton(
         intensity
     } else if (processing) .75f else .25f
     AksaraGlassSurface(
-        Modifier.size(controlSize).then(if(onAdaptive==null)Modifier.aksaraBouncyClick(onClick=onClick) else Modifier.combinedClickable(
-            interactionSource=remember{MutableInteractionSource()},indication=null,onClick=onClick,
-            onLongClickLabel="Adaptive AI",onLongClick=onAdaptive)).semantics {
+        Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
             contentDescription = "Thinking Mode"
             stateDescription = thinkingModeLabel(mode) +
                 if (processing) " · Memproses" else " · Sedia"

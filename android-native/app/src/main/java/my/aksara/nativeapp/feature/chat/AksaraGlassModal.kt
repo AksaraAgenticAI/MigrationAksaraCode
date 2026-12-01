@@ -72,7 +72,9 @@ internal fun AksaraGlassModal(
     val backDescription=uiLabel("Back","Kembali")
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraText(title,size=size,line=size*1.3f,weight=600,family=FluidityTypography.dialog)
+            AksaraText(title,size=size,line=size*1.3f,weight=600,
+                color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
+                family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }
         AksaraButton("",onBack,Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
             contentDescription=backDescription

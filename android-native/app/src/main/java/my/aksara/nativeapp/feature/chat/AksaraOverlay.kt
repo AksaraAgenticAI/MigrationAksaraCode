@@ -136,7 +136,7 @@ import my.aksara.nativeapp.feature.tools.*
                         // Preserve the locked literary header and its dismissal behavior.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.dialog else if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
+                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else if(LocalFluidityEnabled.current)FluidityTypography.literaryHeading else AksaraTypography.body)
                             }
                             AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                         }

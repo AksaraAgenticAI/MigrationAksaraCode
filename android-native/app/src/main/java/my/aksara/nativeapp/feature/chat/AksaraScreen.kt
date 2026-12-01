@@ -794,7 +794,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                     .semantics { contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
                                 ReactiveThinkingButton(
                                     processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,
-                                    controlSize=40.dp,onAdaptive={open("connection")},onClick={open("thinking")})
+                                    controlSize=40.dp,onClick={open("thinking")})
                                 ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-permission")}
                                 ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
