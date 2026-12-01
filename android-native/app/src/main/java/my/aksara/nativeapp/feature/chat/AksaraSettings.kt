@@ -42,7 +42,7 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String=""
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -107,6 +107,7 @@ internal fun AksaraSettings(
                                 AksaraText(uiLabel("Account","Akaun"),Modifier.weight(1f),size=13f,weight=500)
                                 AksaraText(account.name,size=10.5f,color=AksaraUnifiedGlass.secondary)
                             }
+                            AdaptiveEntryRow(state,showStatus=true,onClick=onAdaptive)
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})

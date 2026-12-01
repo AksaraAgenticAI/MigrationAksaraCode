@@ -71,7 +71,7 @@ import my.aksara.nativeapp.feature.tools.*
     if(kind=="settings" || kind.startsWith("settings:")){
         AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""))
+            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")})
         return
     }
     if(kind=="explorer" && my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
@@ -263,6 +263,7 @@ import my.aksara.nativeapp.feature.tools.*
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
                             NativeThinkingContent(state,onMode)
+                            AdaptiveEntryRow(state,showStatus=false){onNavigate("connection")}
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))

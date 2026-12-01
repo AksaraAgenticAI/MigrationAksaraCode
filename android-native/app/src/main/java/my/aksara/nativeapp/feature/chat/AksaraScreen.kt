@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
@@ -446,6 +447,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
+    var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(overlay) { onOverlayVisibilityChange(overlay!=null) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
@@ -596,6 +598,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             return
         }
         if(value in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.CONNECTING
+        if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"}
+        else connectionParent=null
         overlay = value
     }
     LaunchedEffect(externalRequest?.id) {
@@ -619,6 +623,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             "explorer","monitor","research"->"settings"
             "media","game-hub","linux-observe","studio-observe","studio"->"portal"
             "plugins"->"attachments"
+            "connection"->connectionParent.also{connectionParent=null}
             else->null
         }
     }
@@ -647,32 +652,6 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
-                            BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).testTagCompat("conversation-head")) {
-                                val compact=maxWidth<390.dp
-                                CompositionLocalProvider(LocalBackdropPaints provides emptyList()) {
-                                Row(Modifier.fillMaxSize().padding(horizontal=if(compact)5.dp else 8.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)3.dp else 4.dp)) {
-                                    ReactiveVoiceChip(voiceIndicator,compact,motionVisible=overlay==null) {open("voice-permission")}
-                                    Spacer(Modifier.weight(1f))
-                                    AksaraGlassSurface(Modifier.width(if(compact)151.dp else 167.dp).height(AksaraGlassTokens.capsuleHeight).aksaraBouncyClick {open("connection")}.semantics {contentDescription="Connection"},radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating) {
-                                        val connectionStatus = ProviderConnectionStatus.label(state.providers)
-                                        val compactStatus = when(connectionStatus) {
-                                            "Backend unreachable" -> "Unreachable"
-                                            "Status unavailable" -> "Unavailable"
-                                            else -> connectionStatus
-                                        }
-                                        Row(Modifier.align(Alignment.Center),
-                                            horizontalArrangement=Arrangement.spacedBy(5.dp),
-                                            verticalAlignment=Alignment.CenterVertically) {
-                                            ReactiveAdaptiveIcon(active=state.providerRefreshing || state.busy,motionVisible=overlay==null,modifier=Modifier.size(if(compact) 19.dp else 21.dp))
-                                            AksaraText("Adaptive AI",size=9.5f,line=12f,weight=600)
-                                            AksaraText(compactStatus,size=if(compactStatus.length>10)8.5f else 9.5f,line=12f,weight=600,
-                                                color=aksaraMotionColor(ProviderStatusPalette.color(connectionStatus)))
-                                        }
-                                    }
-                                }
-                                }
-                                // No decorative divider between conversation and controls.
-                            }
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                             LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 if(state.messages.isEmpty()) item { AksaraChatBubble(Message("welcome","assistant",WelcomeText,fixedTimestamp?:System.currentTimeMillis()),fixedTimestamp=fixedTimestamp,initial=true) }
@@ -781,38 +760,50 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
+                val composerStyle=AksaraTypography.style(16f,24f,color=if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text)
+                    .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
-                    Modifier.fillMaxWidth().heightIn(min=58.dp,max=164.dp).testTagCompat("composer-form"),
-                    radius=29.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=7.dp),
-                        verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.size(42.dp),contentAlignment=Alignment.Center) {
-                            Box(Modifier.fillMaxSize().clip(CircleShape)
-                                .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
-                                .semantics {contentDescription="Attachments"},
-                                contentAlignment=Alignment.Center) {
-                                AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                    Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
+                    radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                    AdaptiveComposerLayout(
+                        draft=draft,style=composerStyle,animate=fluidity && aksaraAnimationsEnabled(),
+                        attachment={
+                            Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
+                                Box(Modifier.fillMaxSize().clip(CircleShape)
+                                    .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
+                                    .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
+                                    AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                                }
+                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")})
                             }
-                            if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")})
+                        },
+                        editor={
+                            BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
+                                .onFocusChanged{if(it.isFocused)autoFollow=true}
+                                .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
+                                .testTagCompat("input"),
+                                textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
+                                cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box {
+                                    if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),size=16f,line=24f,color=AksaraUnifiedGlass.muted)
+                                    inner()
+                                }})
+                        },
+                        actions={
+                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                if(state.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.width(56.dp)
+                                    .semantics { contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
+                                ReactiveThinkingButton(
+                                    processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,
+                                    controlSize=40.dp,onAdaptive={open("connection")},onClick={open("thinking")})
+                                ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-permission")}
+                                ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
+                                    val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
+                                    val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
+                                    if(accepted) {draft="";editingId=null;autoFollow=true}
+                                }
+                            }
                         }
-                        BasicTextField(draft,{draft=it},Modifier.weight(1f)
-                            .heightIn(min=42.dp,max=140.dp).padding(horizontal=3.dp,vertical=9.dp)
-                            .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
-                            .testTagCompat("input"),
-                            textStyle=AksaraTypography.style(16f,24f,color=if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text).copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body),
-                            cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box { if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),size=16f,line=24f,color=AksaraUnifiedGlass.muted); inner() } })
-                        if(state.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.width(56.dp)
-                            .semantics {contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
-                        ReactiveThinkingButton(
-                            processing=ThinkingActivity.awaitingFirstReply(state),
-                            mode=state.mode,onClick={open("thinking")})
-                        ReactiveSendButton(enabled=canSubmit) {
-                            val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
-                            val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
-                            if(accepted) {draft="";editingId=null;autoFollow=true}
-                        }
-                    }
+                    )
                 }
             }
             }
