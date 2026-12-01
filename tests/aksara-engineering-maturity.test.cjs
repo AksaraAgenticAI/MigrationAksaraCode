@@ -346,3 +346,19 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
  assert.match(c,/onInterrupt=\{vm.interrupt\(\)\}/);
 });
+
+test("Phase III keeps verified prayer dates and shared runtime samples; voice bypasses redundant disclosure",()=>{
+ const repo=read(main+"feature/today/TodayRepository.kt"),chat=read(main+"feature/chat/AksaraScreen.kt"),voice=read(main+"feature/voice/VoiceContent.kt"),screen=read(cortex);
+ assert.match(repo,/const val ANDROID_BRANCH="development"/);
+ assert.match(repo,/head_sha="\+commits.getJSONObject/);
+ assert.match(repo,/prayer-zone:\$lat:\$lon/);
+ assert.match(repo,/TodayParsers.prayer\(raw,zone,today\)/);
+ assert.match(repo,/solat.my\/api\/monthly/);
+ assert.doesNotMatch(repo,/indexed.singleOrNull/);
+ assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
+ assert.match(voice,/onClose=endSession/);
+ assert.match(voice,/if\(!ended\)\{ended=true;client.close\(\);latestClose\(\)\}/);
+ assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
+ assert.match(screen,/metrics=runtimeMetrics,onMonitor/);
+ assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
+});

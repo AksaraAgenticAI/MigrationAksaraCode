@@ -429,7 +429,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             }
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
                             "Aktifkan lokasi atau pilih zon dalam butiran."
-                            else "Waktu solat tidak tersedia.")
+                            else if(dashboard.prayer==null)"Memuatkan jadual solat…"
+                            else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
                 TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .18f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
@@ -519,6 +520,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     onNavigate={ detailWindow=it },
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }
+                        if(manualPrayerZone!=selected)dashboard.prayer=null
                         manualPrayerZone=selected
                         zonePrefs.edit().apply {
                             if(selected==null)remove("manual_zone")

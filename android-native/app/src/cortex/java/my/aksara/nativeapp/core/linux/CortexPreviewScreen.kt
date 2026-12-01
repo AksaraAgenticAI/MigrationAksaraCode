@@ -570,6 +570,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     var storageFolder by rememberSaveable { mutableStateOf("") }
     var browserRequest by remember { mutableStateOf<String?>(null) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val runtimeMetrics=rememberCortexMetrics(vm.readySince)
     LaunchedEffect(vm.activeCount, lifecycle) {
         while (vm.activeCount > 0) {
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && browserRequest==null) {
@@ -668,7 +669,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         CortexRuntimeStrip(status=if(mainSelected) vm.status else vm.slotStatus(selectedSlot),
             activeCount=if(vm.session?.isRunning==true || vm.nativeAgents.isBusy(selectedSlot)) 1 else 0,
             detail=if(mainSelected) vm.detail else nativeState.liveOperation,slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
-            animate=dialog.isEmpty() && browserRequest==null,onMonitor={dialog="Runtime"})
+            animate=dialog.isEmpty() && browserRequest==null,metrics=runtimeMetrics,onMonitor={dialog="Runtime"})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity","Storage" to "cortex-folder").forEach { (item,icon) ->
                 CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
@@ -765,7 +766,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                 }
                 "Runtime" -> {
-                    CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady)
+                    CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady,runtimeMetrics)
                     if(!transcriptBusy && vm.session?.emulator!=null) CortexModalAction("Save Output","save") {
                         val output=vm.session?.emulator?.screen?.transcriptText
                         if(output!=null) {
@@ -963,10 +964,9 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
 
 /** Decorative heartbeat: session presence only, never a synthetic CPU measurement. */
 @Composable
-private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean,onMonitor:()->Unit) {
+private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean,metrics:CortexMetrics?,onMonitor:()->Unit) {
     val context=LocalContext.current
-    var resources by remember{mutableStateOf<Pair<Long,Long>?>(null)}
-    var cpuPercent by remember{mutableStateOf<Int?>(null)}
+    val cpuPercent=metrics?.cpu?.let{(it*100).toInt()}
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val live=activeCount>0 && status in setOf("Ready","Active")
     val moving=live || status=="Checking" || status=="Installing"
@@ -978,30 +978,6 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
             while(true) {
                 phase.floatValue=(phase.floatValue+.14f)%(2f*Math.PI.toFloat())
                 delay(33)
-            }
-        }
-    }
-    LaunchedEffect(lifecycle,animate){
-        if(animate) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var previousCpu=android.os.Process.getElapsedCpuTime()
-            var previousTime=android.os.SystemClock.elapsedRealtime()
-            cpuPercent=null
-            while(true){
-                val now=android.os.SystemClock.elapsedRealtime()
-                val cpu=android.os.Process.getElapsedCpuTime()
-                if(now-previousTime>=500){
-                    val cores=Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-                    cpuPercent=((cpu-previousCpu).toDouble()*100/((now-previousTime)*cores)).toInt().coerceIn(0,100)
-                    previousCpu=cpu;previousTime=now
-                }
-                resources=withContext(Dispatchers.IO){
-                    runCatching{
-                        val manager=requireNotNull(context.getSystemService(android.app.ActivityManager::class.java))
-                        val info=android.app.ActivityManager.MemoryInfo().also{manager.getMemoryInfo(it)}
-                        info.availMem to android.os.StatFs(context.filesDir.absolutePath).availableBytes
-                    }.getOrNull()
-                }
-                delay(3000)
             }
         }
     }
@@ -1034,12 +1010,10 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
             Text(label,color=if(status=="Error") accent else pale,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
                 modifier=Modifier.weight(if(transfer) 2f else 1.35f))
             Text("CPU "+(cpuPercent?.let{"$it%"}?:"—"),color=uiTextColor(muted),fontSize=9.sp,maxLines=1,modifier=Modifier.semantics{contentDescription="Aksara app CPU, excludes Linux child processes"})
-            resources?.let{(ram,disk)->
-                val freeRam=android.text.format.Formatter.formatShortFileSize(context,ram)
-                val freeDisk=android.text.format.Formatter.formatShortFileSize(context,disk)
-                Text("RAM "+freeRam,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
-                Text("Disk "+freeDisk,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
-            }
+            val freeRam=metrics?.availableRam?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
+            val freeDisk=metrics?.availableStorage?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
+            Text("RAM "+freeRam,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
+            Text("Disk "+freeDisk,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
 
         }
     }
@@ -1212,37 +1186,51 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
     }
 }
 
-private data class CortexMetrics(val cpu: Float?,val memory:Float?,val storage:Float?,val availableRam:Long,val availableStorage:Long,val thermal:String,val governor:Boolean,val uptime:Long)
-@Composable
-private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,overlayReady:Boolean?) {
-    val context=LocalContext.current
+private data class CortexMetrics(val cpu:Float?,val memory:Float?,val storage:Float?,val availableRam:Long?,val availableStorage:Long?,val thermal:String,val governor:Boolean,val uptime:Long,val sampledAt:Long)
+internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
+    if(cpuDelta<0 || elapsed<500L || cores<1)null else (cpuDelta.toDouble()/(elapsed.toDouble()*cores)).coerceIn(0.0,1.0).toFloat()
+
+/** One lifecycle-scoped measurement shared by the strip and Runtime dialog. */
+@Composable private fun rememberCortexMetrics(readySince:Long):CortexMetrics? {
+    val context=LocalContext.current.applicationContext
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var metrics by remember { mutableStateOf<CortexMetrics?>(null) }
     LaunchedEffect(lifecycle,readySince) {
-        var previousCpu=android.os.Process.getElapsedCpuTime()
-        var previousTime=android.os.SystemClock.elapsedRealtime()
-        while(true) {
-            delay(1000)
-            val now=android.os.SystemClock.elapsedRealtime()
-            val cpu=android.os.Process.getElapsedCpuTime()
-            if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                val cores=Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-                val cpuLoad=((cpu-previousCpu).toFloat()/((now-previousTime).coerceAtLeast(1)*cores)).coerceIn(0f,1f)
-                metrics=withContext(Dispatchers.IO) {
-                    runCatching {
-                        val manager=context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-                        val memory=android.app.ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-                        val disk=android.os.StatFs(context.filesDir.absolutePath)
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var previousCpu=android.os.Process.getElapsedCpuTime()
+                var previousTime=android.os.SystemClock.elapsedRealtime()
+                metrics=null
+                while(true) {
+                    delay(1000)
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    val cpu=android.os.Process.getElapsedCpuTime()
+                    val cpuLoad=cortexAppCpuFraction(cpu-previousCpu,now-previousTime,Runtime.getRuntime().availableProcessors())
+                    previousCpu=cpu;previousTime=now
+                    metrics=withContext(Dispatchers.IO) {
+                        val memory=runCatching {
+                            val manager=requireNotNull(context.getSystemService(android.app.ActivityManager::class.java))
+                            android.app.ActivityManager.MemoryInfo().also{manager.getMemoryInfo(it)}
+                        }.getOrNull()
+                        val disk=runCatching{android.os.StatFs(context.filesDir.absolutePath)}.getOrNull()
                         CortexMetrics(cpuLoad,
-                            if(memory.totalMem>0) (1f-memory.availMem.toFloat()/memory.totalMem).coerceIn(0f,1f) else null,
-                            if(disk.totalBytes>0) (1f-disk.availableBytes.toFloat()/disk.totalBytes).coerceIn(0f,1f) else null,
-                            memory.availMem,disk.availableBytes,CortexThermalLabel(context),NativeResourceGovernor.allowExtraWork(context),if(readySince>0) (now-readySince).coerceAtLeast(0L) else 0L)
-                    }.getOrNull()
+                            memory?.takeIf{it.totalMem>0}?.let{(1f-it.availMem.toFloat()/it.totalMem).coerceIn(0f,1f)},
+                            disk?.takeIf{it.totalBytes>0}?.let{(1f-it.availableBytes.toFloat()/it.totalBytes).coerceIn(0f,1f)},
+                            memory?.availMem,disk?.availableBytes,
+                            runCatching{CortexThermalLabel(context)}.getOrDefault("Unknown"),
+                            NativeResourceGovernor.allowExtraWork(context),if(readySince>0)(now-readySince).coerceAtLeast(0L) else 0L,
+                            System.currentTimeMillis())
+                    }
+                    delay(2000)
                 }
             }
-            previousCpu=cpu;previousTime=now
-        }
+        } finally { metrics=null }
     }
+    return metrics
+}
+@Composable
+private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,overlayReady:Boolean?,metrics:CortexMetrics?) {
+    val context=LocalContext.current
     Text("Runtime Telemetry · Live",color=uiAccent(),fontSize=13.sp)
     val m=metrics
     if(m==null) Text("Menunggu bacaan runtime…",color=uiTextColor(muted),fontSize=12.sp)
@@ -1250,8 +1238,9 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
         CortexMeter("Aksara CPU",m.cpu)
         CortexMeter("Device RAM",m.memory)
         CortexMeter("Storage Usage",m.storage)
-        CortexStatusLine("Available RAM",android.text.format.Formatter.formatFileSize(context,m.availableRam))
-        CortexStatusLine("Free Storage",android.text.format.Formatter.formatFileSize(context,m.availableStorage))
+        CortexStatusLine("Available RAM",m.availableRam?.let{android.text.format.Formatter.formatFileSize(context,it)} ?: "—")
+        CortexStatusLine("Free Storage",m.availableStorage?.let{android.text.format.Formatter.formatFileSize(context,it)} ?: "—")
+        CortexStatusLine("Sampled",java.text.DateFormat.getTimeInstance().format(java.util.Date(m.sampledAt)))
         CortexStatusLine("Thermal Status",m.thermal)
         CortexStatusLine("Resource Governor",if(m.governor) "Normal" else "Restricted",if(m.governor) green else gold)
         CortexStatusLine("Runtime Uptime",if(readySince>0) android.text.format.DateUtils.formatElapsedTime(m.uptime/1000) else "—")

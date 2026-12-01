@@ -331,7 +331,10 @@ internal class TodayRepository(context:Context) {
         val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data")
         if(rows!=null && today.plusDays(1).month!=today.month) {
             try {
-                val next=JSONObject(request("https://solat.my/api/monthly/$zone/"+today.plusDays(1).monthValue))
+                val tomorrow=today.plusDays(1)
+                val nextUrl=if(tomorrow.year!=today.year)"https://solat.my/api/yearly/$zone/"+tomorrow.year else "https://solat.my/api/monthly/$zone/"+tomorrow.monthValue
+                val next=JSONObject(request(nextUrl))
+                TodayParsers.prayer(next.toString(),zone,tomorrow)
                 val nextRows=next.optJSONArray("prayerTime") ?: next.optJSONObject("data")?.optJSONArray("prayerTime") ?: next.optJSONArray("data")
                 if(nextRows!=null) for(i in 0 until nextRows.length()) {
                     val row=nextRows.optJSONObject(i) ?: continue
@@ -352,7 +355,7 @@ internal class TodayRepository(context:Context) {
         val zone=detected.value ?: return TodayFeed(null,false,null,error=detected.error)
         val result=prayerByZone(zone,force)
         return if(detected.freshness==TodayFreshness.STALE && result.value!=null)
-            result.copy(freshness=TodayFreshness.STALE,error=detected.error) else result
+            result.copy(fromCache=true,freshness=TodayFreshness.STALE,error=detected.error) else result
     }
 
     suspend fun prayerByZone(input:String,force:Boolean=false):TodayFeed<TodayPrayer> {

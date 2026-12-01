@@ -359,7 +359,7 @@ private val reminders=listOf(
 ) {
     val data=prayer?.value
     GlassSection("Jadual waktu solat hari ini") {
-        if(data==null)DetailNote("Waktu solat tidak tersedia. Benarkan lokasi dan semak sumber JAKIM.")
+        if(data==null){DetailNote("Waktu solat tidak tersedia. Benarkan lokasi atau pilih zon JAKIM.");prayer?.error?.let{DetailNote(it)}}
         else {
             DetailNote("Zon "+data.zone+" • Hijrah "+data.hijri)
             data.times.forEach { (name,time)->WindowLine(name,time) }
