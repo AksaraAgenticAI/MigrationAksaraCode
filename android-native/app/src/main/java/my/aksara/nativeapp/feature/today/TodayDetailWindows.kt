@@ -2,6 +2,9 @@ package my.aksara.nativeapp.feature.today
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -114,8 +117,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    AksaraText(title,size=16f,weight=700,color=gold)
-                    AksaraText("AKSARA TODAY • Butiran",size=9.5f,color=muted)
+                    AksaraText(title,size=16f,weight=600,color=gold,family=FluidityTypography.dialog)
                 }
                 AksaraButton("×",onClose,Modifier.width(40.dp),height=40.dp,size=19f)
             }
@@ -158,7 +160,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         "clock" -> ClockCalendarDetail(clock,prayer?.value?.hijri,location)
                         "weather" -> WeatherDetail(weather,forecast,city,location!=null,
                             onOpenMap={ onNavigate("map") })
-                        "prayer" -> PrayerDetail(prayer,monthly,onPrayerZoneSelected)
+                        "prayer" -> PrayerDetail(prayer,monthly,clock.toLocalTime(),onPrayerZoneSelected)
                         "crypto" -> CryptoDetail(coins,market,btcTrend)
                         "development" -> DevelopmentDetail(github,dev)
                     }
@@ -354,7 +356,7 @@ private val reminders=listOf(
 )
 @Composable private fun PrayerDetail(
     prayer:TodayFeed<TodayPrayer>?,month:TodayFeed<List<TodayPrayerDate>>?,
-    onManualZone:(String)->Unit
+    now:java.time.LocalTime,onManualZone:(String)->Unit
 ) {
     val data=prayer?.value
     GlassSection("Jadual waktu solat hari ini") {
@@ -362,6 +364,13 @@ private val reminders=listOf(
         else {
             DetailNote("Zon "+data.zone+" • Hijrah "+data.hijri)
             data.times.forEach { (name,time)->WindowLine(name,time) }
+            val next=nextPrayer(data,now)
+            AksaraText(next?.let { "Seterusnya: "+it.first+" · "+it.second+" lagi" } ?: "Waktu seterusnya tidak tersedia",size=11f,weight=600,color=gold)
+            prayerTimelineProgress(data,now)?.let { fraction ->
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x443D5470))) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(gold))
+                }
+            }
             DetailNote("Sumber: jadual JAKIM melalui e-Solat.")
         }
     }
