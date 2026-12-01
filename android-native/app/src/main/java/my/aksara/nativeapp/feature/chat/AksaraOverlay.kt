@@ -64,14 +64,14 @@ import my.aksara.nativeapp.feature.tools.*
             onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage=onNewMessage,
             onJumpToMessage=onJumpToMessage,onExportSessions=onExportSessions,
             onExportSession=onExportSession,onImportSessions=onImportSessions,
-            onDeleteSession=onDeleteSession)
+            onDeleteSession=onDeleteSession,onAction=onNavigate)
         return
     }
     if(kind=="portal") { AksaraHub(onClose,onNavigate); return }
-    if(kind=="settings"){
+    if(kind=="settings" || kind.startsWith("settings:")){
         AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk)
+            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""))
         return
     }
     if(kind in setOf("explorer","monitor","research","media","linux-observe","studio-observe")){
