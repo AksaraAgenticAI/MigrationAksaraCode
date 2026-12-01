@@ -133,7 +133,7 @@ internal object AksaraTechRegistry {
     }
 }
 
-@Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}) {
+@Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}, registerBack:((()->Unit)?)->Unit={}) {
     var group by rememberSaveable { mutableStateOf("") }
     var moduleId by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -142,21 +142,13 @@ internal object AksaraTechRegistry {
     }
     val selected = AksaraTechRegistry.groups.flatMap{AksaraTechRegistry.presentationModules(it.first)}.firstOrNull { it.id == moduleId }
     LaunchedEffect(group,moduleId){onDetail(group.isNotBlank()||moduleId.isNotBlank())}
-    BackHandler {
-        when {
-            selected != null -> moduleId = ""
-            group.isNotBlank() -> group = ""
-            else -> onBack()
-        }
-    }
+    fun back(){when {selected!=null->moduleId="";group.isNotBlank()->group="";else->onBack()}}
+    val currentBack by rememberUpdatedState<()->Unit>({back()})
+    DisposableEffect(Unit){registerBack{currentBack()};onDispose{registerBack(null)}}
+    fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     val rootScroll=rememberScrollState()
     val detailScroll=key(group,moduleId){rememberScrollState()}
     Column(Modifier.fillMaxWidth().verticalScroll(if(group.isBlank()&&moduleId.isBlank())rootScroll else detailScroll),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if(selected!=null || group.isNotBlank()){
-            AksaraButton("‹ Kembali",{
-                when{selected!=null->moduleId="";else->group=""}
-            },Modifier.fillMaxWidth(),height=33.dp,size=11f)
-        }
 
         when {
             selected != null -> {
