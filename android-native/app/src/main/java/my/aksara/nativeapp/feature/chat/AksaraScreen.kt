@@ -538,10 +538,17 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onExternalConsumed(request.id)
     }
     val fluidity=overlay !in setOf("library","novel","literary-notice")
-    val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed()) {
+    fun dismissOverlay() {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
-        overlay = when(overlay){"explorer","monitor","research"->"settings";"media","game-hub"->"portal";"plugins"->"attachments";else->null}
+        if(overlay=="tutorial-draft")pendingTutorialDraft=null
+        overlay = when(overlay){
+            "explorer","monitor","research"->"settings"
+            "media","game-hub","linux-observe","studio-observe","studio"->"portal"
+            "plugins"->"attachments"
+            else->null
+        }
     }
+    val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
@@ -679,8 +686,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                         }
                                     },height=31.dp,size=10f,radius=12.dp)
                                 }
-                                AksaraText("×",Modifier.clickable(onClick=onDismissError)
-                                    .padding(3.dp),size=17f,color=AksaraColors.gold)
+                                AksaraButton("",onDismissError,Modifier.size(30.dp),icon="close",height=30.dp,iconSize=15.dp)
                             }
                         }
                     }
@@ -759,7 +765,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="plugins") OfficialPluginsDialog(onClose={overlay=null},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
+                if(overlay=="plugins") OfficialPluginsDialog(onClose={dismissOverlay()},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
@@ -772,10 +778,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                             AksaraButton(uiLabel("Replace","Gantikan"),{pendingTutorialDraft?.let{draft=it;editingId=null};pendingTutorialDraft=null;overlay=null},Modifier.weight(1f),height=38.dp)
                         }
                     }
-                }else AksaraOverlay(overlay!!, state, onClose={
-                    if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
-                    overlay=null
-                }, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage={
+                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage={
                         if(!startingNewSession && state.loaded && !state.busy) {
                             startingNewSession=true
                             jumpScope.launch {
