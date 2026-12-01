@@ -199,8 +199,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             if (refreshPending) { refreshPending = false; refreshAgents() }
         }
     }
-    var busy by mutableStateOf(false)
-        private set
+    private var runtimeBusy by mutableStateOf(false)
+    var busy:Boolean
+        get()=runtimeBusy
+        private set(value){
+            runtimeBusy=value
+            my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.agent.ubuntu",if(value)"checking" else "idle")
+        }
     private var terminal: TerminalView? = null
     private var ctrl = false
     // Metadata only: never persist commands, transcript, credentials or replay an agent.
@@ -339,6 +344,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         } else if (status=="Setup" && text.trim().equals("setuju", true)) {
             busy = true
             status = "Installing"
+            my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.agent.ubuntu","installing")
             initializationStage = 1
             progress = 0
             detail = "Cortex Initialization · Installing"
@@ -1398,6 +1404,16 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
     var error by remember { mutableStateOf("") }
     var staging by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
+    var artifactView by remember { mutableStateOf(false) }
+    val artifacts by produceState<List<Pair<String,my.aksara.nativeapp.feature.chat.AutonomousArtifacts.Artifact>>>(emptyList(),artifactView,revision) {
+        if(artifactView)value=withContext(Dispatchers.IO){
+            val root=File(context.filesDir,"autonomous-artifacts")
+            if(java.nio.file.Files.isSymbolicLink(root.toPath())) emptyList()
+            else root.listFiles().orEmpty().sortedByDescending{it.lastModified()}.take(100).mapNotNull{entry->
+                my.aksara.nativeapp.feature.chat.AutonomousArtifacts.lookup(context,entry.name)?.let{entry.name to it}
+            }
+        }
+    }
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(vm::importDocument);revision++}
     val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->uri?.let{vm.exportDocument(exportPath,it)}}
     AksaraGlassModal(onClose=onClose,preferredHeight=650.dp) {
@@ -1405,7 +1421,48 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
             AksaraDialogHeader("Shared Workspace",onClose)
             if(error.isNotBlank())Text(error,color=pale,fontSize=12.sp)
             if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
-            key(revision){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick={artifactView=false}) { Text("Linux Files",color=if(!artifactView)gold else muted) }
+                TextButton(onClick={artifactView=true}) { Text("Chat Artifacts",color=if(artifactView)gold else muted) }
+            }
+            if(artifactView) {
+                if(artifacts.isEmpty())Text("No artifacts",color=muted,fontSize=12.sp)
+                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    items(artifacts,key={it.first}){(id,artifact)->
+                        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                            Column(Modifier.fillMaxWidth().padding(10.dp)){
+                                Text(artifact.file.name,color=pale,fontSize=12.sp)
+                                Text(android.text.format.Formatter.formatFileSize(context,artifact.file.length()),color=muted,fontSize=10.sp)
+                                Row {
+                                    TextButton(enabled=!staging&&artifact.file.length()<=256L*1024*1024,onClick={
+                                        scope.launch {
+                                            staging=true
+                                            try {
+                                                val verified=requireNotNull(my.aksara.nativeapp.feature.chat.AutonomousArtifacts.lookup(context,id))
+                                                val uri=androidx.core.content.FileProvider.getUriForFile(context,context.packageName+".autonomous.files",verified.file)
+                                                onAttach(uri)
+                                            }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to attach"}
+                                            finally{staging=false}
+                                        }
+                                    }){Text("Attach to Chat",color=gold)}
+                                    TextButton(enabled=!staging&&artifact.file.length()<=256L*1024*1024,onClick={
+                                        scope.launch {
+                                            staging=true
+                                            try {
+                                                val verified=requireNotNull(my.aksara.nativeapp.feature.chat.AutonomousArtifacts.lookup(context,id))
+                                                val uri=androidx.core.content.FileProvider.getUriForFile(context,context.packageName+".autonomous.files",verified.file)
+                                                error=CortexPreviewRuntime.importFile(context,uri)
+                                                folder="aksara-imports";artifactView=false;revision++
+                                            }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to import"}
+                                            finally{staging=false}
+                                        }
+                                    }){Text("Import to Linux",color=gold)}
+                                }
+                            }
+                        }
+                    }
+                }
+            } else key(revision){
                 CortexStorageBrowser(vm,folder,{folder=it},{importer.launch(arrayOf("*/*"))},{entry->
                     exportPath=entry.relative;exporter.launch(entry.name)
                 },onAttach={entry->

@@ -68,13 +68,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val workspaceCheckpointMutex=Mutex()
     private var workspaceCheckpointJob:Job?=null
     private var workspaceCheckpointReadable=true
-    internal fun checkpointWorkspace(draft:String,index:Int,offset:Int,follow:Boolean) {
+    internal fun checkpointWorkspace(draft:String,index:Int,offset:Int,follow:Boolean,flush:Boolean=false) {
         val current=state.value
         if(!current.loaded||!storageReadable||!workspaceCheckpointReadable||archiveMutation)return
-        val checkpoint=my.aksara.nativeapp.core.storage.WorkspaceCheckpoint.capture(current.messages,draft,index,offset,follow)
+        val justSent=current.busy && current.messages.lastOrNull{it.role=="user"}?.text?.substringBefore("\n\n[Lampiran: ")==draft
+        val checkpoint=my.aksara.nativeapp.core.storage.WorkspaceCheckpoint.capture(current.messages,if(justSent)"" else draft,index,offset,follow)
         workspaceCheckpointJob?.cancel()
         workspaceCheckpointJob=viewModelScope.launch {
             try {
+                if(!flush)delay(220)
                 workspaceCheckpointMutex.withLock { withContext(NonCancellable){store.writeWorkspaceCheckpoint(checkpoint)} }
             } catch(e:CancellationException){throw e}
             catch(_:Exception){workspaceCheckpointReadable=false;mutable.update{it.copy(error="Workspace checkpoint could not be saved")}}

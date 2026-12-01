@@ -381,10 +381,6 @@ import my.aksara.nativeapp.feature.tools.*
             AksaraIcon(icon,Modifier.size(28.dp),AksaraColors.gold)
             Column(Modifier.weight(1f)) {
                 AksaraText(name,size=12.5f,line=16.25f,weight=600)
-                if(desc.isNotEmpty()) {
-                    Spacer(Modifier.height(3.dp))
-                    AksaraText(desc,size=10.5f,line=15.75f,color=AksaraColors.muted)
-                }
             }
         }
     }

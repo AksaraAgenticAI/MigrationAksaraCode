@@ -277,6 +277,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     workspaceState.SaveableStateProvider(currentPage) {
       val page=currentPage
       CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && !keyboardOpen)) {
+      Box(Modifier.fillMaxSize().aksaraWorkspaceEntrance(page)) {
       if(page==todayPage) {
         TodayScreen(active=true,onBack={
             navigateDashboard(lastWorkspace)
@@ -359,6 +360,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
       }
       }
+      }
     }
     }
 
@@ -403,7 +405,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onSaveDraft: suspend(String)->Boolean = { false },
     onRemoveDraft: suspend(String)->Boolean = { false },
     onEraseLocal: suspend()->Boolean = { false },
-    onWorkspaceCheckpoint:(String,Int,Int,Boolean)->Unit={_,_,_,_->},
+    onWorkspaceCheckpoint:(String,Int,Int,Boolean,Boolean)->Unit={_,_,_,_,_->},
     onAttachWorkspace:(Uri)->Unit={},
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
@@ -449,11 +451,20 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     LaunchedEffect(list,checkpointRestored) {
         if(checkpointRestored) snapshotFlow { listOf(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow,checkpointMessageId) }
             .distinctUntilChanged().collect {
-                checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow)
+                checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow,false)
             }
     }
+    val checkpointLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(checkpointLifecycle,checkpointRestored) {
+        val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if(checkpointRestored && event==androidx.lifecycle.Lifecycle.Event.ON_STOP)
+                checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow,true)
+        }
+        checkpointLifecycle.addObserver(observer)
+        onDispose { checkpointLifecycle.removeObserver(observer) }
+    }
     DisposableEffect(checkpointRestored) {
-        onDispose { if(checkpointRestored)checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow) }
+        onDispose { if(checkpointRestored)checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow,true) }
     }
     // Track only visibility transitions; the keyboard animates its insets every frame.
     // Pixel-by-pixel effect restarts caused expensive repeated LazyColumn scrolling.
