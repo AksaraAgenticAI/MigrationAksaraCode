@@ -269,6 +269,13 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) && name !in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")) uiIconAccent() else color
+    val customize=LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current
+    val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
+    val customNav=LocalAksaraAppearance.current?.state?.iconHex!="D6B56E" && LocalAksaraAppearance.current!=null && name in setOf("menu","search","grid","settings","arrow-left","arrow-right","new-message") && (color==AksaraUnifiedGlass.primary||color==AksaraColors.text)
+    val ink=when {
+        customize && brand && color==AksaraColors.gold->AksaraUnifiedGlass.accent
+        customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent || customNav)->uiIconAccent()
+        else->color
+    }
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
 }
