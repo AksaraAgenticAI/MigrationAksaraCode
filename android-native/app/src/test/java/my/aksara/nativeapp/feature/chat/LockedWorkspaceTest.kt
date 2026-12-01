@@ -23,6 +23,13 @@ class LockedWorkspaceTest {
         assertEquals(listOf("Chat","Hermes"),active.map{it.label})
         assertEquals("Running",active.last().status)
     }
+    @Test fun leavingLinuxClearsStaleSlotRequests() {
+        val nav=WorkspaceNavigation{}
+        nav.linux("hermes");nav.chat()
+        assertNull(nav.requestedSlot)
+        nav.linux("opencode");nav.today()
+        assertNull(nav.requestedSlot)
+    }
     @Test fun routeSelectionNeverRunsCommands() {
         val pages=mutableListOf<Int>()
         val nav=WorkspaceNavigation{pages.add(it)}

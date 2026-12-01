@@ -40,10 +40,16 @@ internal class AksaraLocalAccount(context:Context) {
     private val photo = AtomicFile(File(app.filesDir,"aksara_local_avatar.jpg"))
     var name by mutableStateOf(localDisplayName(prefs.getString("display_name","Guest") ?: "Guest"))
         private set
-    var avatar by mutableStateOf<ImageBitmap?>(runCatching {
-        photo.openRead().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-    }.getOrNull())
+    var avatar by mutableStateOf<ImageBitmap?>(null)
         private set
+    private var pictureRevision=0
+    suspend fun restorePicture() {
+        val revision=pictureRevision
+        val restored=withContext(Dispatchers.IO) { runCatching {
+            photo.openRead().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+        }.getOrNull() }
+        if(revision==pictureRevision) avatar=restored
+    }
     fun changeName(value:String) {
         val clean = localDisplayName(value)
         prefs.edit().putString("display_name",clean).apply()
@@ -71,6 +77,7 @@ internal class AksaraLocalAccount(context:Context) {
                 scaled.asImageBitmap()
             }.getOrNull()
         } ?: return false
+        pictureRevision++
         avatar=updated
         return true
     }

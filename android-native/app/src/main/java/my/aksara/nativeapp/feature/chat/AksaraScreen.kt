@@ -83,6 +83,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
     val account=remember(context.applicationContext){AksaraLocalAccount(context)}
+    LaunchedEffect(account) { account.restorePicture() }
     CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account) {
         AksaraAppContent(vm,nativeRequest,onNativeConsumed)
     }
@@ -263,8 +264,10 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
     val motionLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val motionBudget by produceState(true,context,motionLifecycle){
+    val motionBudget by produceState(false,context,motionLifecycle){
         motionLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+            // Let the initial workspace draw before scheduling optional motion work.
+            withFrameNanos { }
             while(true){
                 value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
                 kotlinx.coroutines.delay(2500)
@@ -412,7 +415,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
     val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
-    var overlay by rememberSaveable { mutableStateOf(initialOverlay) }
+    // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
+    var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(overlay) { onOverlayVisibilityChange(overlay!=null) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
@@ -596,7 +600,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         // Only the actual content (and open overlays) follows the keyboard inset.
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
-            Box(Modifier.fillMaxSize().hazeSource(scene)) {
+            // Capture the full foreground only while a modal actually samples it.
+            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene) else Modifier)) {
             ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
@@ -692,9 +697,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 verticalAlignment=Alignment.CenterVertically) {
                                 AksaraGlassSurface(
                                     Modifier.width(103.dp).height(44.dp).aksaraBouncyClick { onJourney("Siapa Aku") },
-                                    radius=999.dp,blur=9.dp,
-                                    brush=cssGradient(145f,listOf(Color(244,216,171,9),Color(12,20,35,16))),
-                                    border=AksaraColors.border
+                                    radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating
                                 ) {
                                     Row(Modifier.align(Alignment.Center),verticalAlignment=Alignment.CenterVertically,
                                         horizontalArrangement=Arrangement.spacedBy(6.dp)) {

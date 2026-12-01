@@ -341,7 +341,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact=maxHeight<560.dp
-            Column(Modifier.fillMaxSize().safeDrawingPadding().then(refreshModifier)
+            // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.
+            Column(Modifier.fillMaxWidth().safeDrawingPadding().heightIn(max=520.dp).then(refreshModifier)
                 .padding(horizontal=15.dp,vertical=if(compact)4.dp else 8.dp),
                 verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
 
@@ -402,8 +403,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         if(value!=null) {
                             if(!compact && value.hijri.isNotBlank())AksaraText(value.hijri,
                                 size=9.4f,line=12f,color=todayMuted)
-                            // Compact displays use two columns; the full dashboard never scrolls.
-                            value.times.chunked(if(compact)2 else 1).forEach { row ->
+                            // Two columns keep the compact dashboard readable without a full-height stack.
+                            value.times.chunked(2).forEach { row ->
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     row.forEach { (name,time) ->
                                         val upcoming=name==countdown?.first
