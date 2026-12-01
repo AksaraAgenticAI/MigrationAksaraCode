@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraModalStyle
 import java.time.Instant
 import java.time.LocalDate
@@ -114,12 +115,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     AksaraGlassModal(onClose=onClose,preferredHeight=if(kind=="map")840.dp else 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    AksaraText(title,size=16f,weight=600,color=AksaraUnifiedGlass.primary,family=FluidityTypography.dialog)
-                }
-                AksaraButton("×",onClose,Modifier.width(40.dp),height=40.dp,size=19f)
-            }
+            AksaraDialogHeader(title,onClose)
             if(kind=="map") {
                 TodayFullMap(location,city,Modifier.weight(1f))
             } else {
