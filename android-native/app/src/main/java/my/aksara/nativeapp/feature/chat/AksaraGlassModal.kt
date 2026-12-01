@@ -65,3 +65,16 @@ internal fun AksaraGlassModal(
         }
     }
 }
+
+/** Center the title independently of the back control; no redundant close X. */
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f,subtitle:String?=null) {
+    Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            AksaraText(title,size=size,line=size*1.3f,weight=600,family=FluidityTypography.dialog)
+            if(!subtitle.isNullOrBlank())AksaraText(subtitle,size=10.5f,line=14f,color=AksaraUnifiedGlass.secondary)
+        }
+        AksaraButton("",onBack,Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
+            contentDescription=uiLabel("Back","Kembali")
+        },icon="arrow-left",height=44.dp,iconSize=19.dp)
+    }
+}
