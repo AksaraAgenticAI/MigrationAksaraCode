@@ -129,17 +129,12 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     }
 }
 
+/** All six Today tiles use one glass material and the same press interaction. */
 @Composable private fun TodayCard(
-    title:String,onClick:(()->Unit)?=null,content:@Composable ()->Unit
+    modifier:Modifier,label:String,onClick:()->Unit,content:@Composable BoxScope.()->Unit
 ) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().then(
-        if(onClick!=null)Modifier.aksaraBouncyClick(onClick=onClick) else Modifier
-    ),radius=20.dp,blur=12.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            AksaraText(title,size=14f,weight=700,color=todayGold)
-            content()
-        }
-    }
+    AksaraGlassSurface(modifier.aksaraBouncyClick(onClick=onClick).semantics { contentDescription=label },
+        radius=19.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,content=content)
 }
 
 @Composable private fun TodayPending(message:String) {
@@ -167,7 +162,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         mutableStateOf(zonePrefs.getString("manual_zone",null))
     }
     var permissionLocation by remember { mutableStateOf(hasTodayLocationPermission(context)) }
-    var introShown by remember { mutableStateOf(permissionPrefs.getBoolean("today_all_permissions_intro_shown",false)) }
     // Exactly one Today destination: permission, tutorial, or a detail window.
     var detailWindow by rememberSaveable { mutableStateOf<String?>(null) }
     val showLocationDialog=detailWindow=="location-permission"
@@ -195,7 +189,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         onDispose { reportDialog(false) }
     }
     fun explainLocation() {
-        introShown=true
         permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
         detailWindow="location-permission"
     }
@@ -224,8 +217,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         epoch++
     }
     // Startup owns the automatic permission prompt; the weather card remains a manual retry.
-    LaunchedEffect(feedActive) {
-        if(feedActive) permissionLocation=hasTodayLocationPermission(context)
+    LaunchedEffect(resumed) {
+        if(resumed) permissionLocation=hasTodayLocationPermission(context)
     }
 
     LaunchedEffect(feedActive,detailWindow) {
@@ -279,8 +272,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         }
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
-    LaunchedEffect(feedActive,permissionLocation) {
-        if(feedActive && !permissionLocation) {
+    LaunchedEffect(permissionLocation) {
+        if(!permissionLocation) {
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE)
                 .edit().clear().apply()
             repo.clearLocationData()
@@ -354,8 +347,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 
 
                 // Six cards in five rows. Clock and weather are independent side-by-side glass surfaces.
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).15f else .11f)
-                    .aksaraBouncyClick { detailWindow="tutorial" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).15f else .11f),"Aksara AI Tutorial",onClick={ detailWindow="tutorial" }) {
                     Row(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),todayGold)
@@ -367,8 +359,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 }
                 Row(Modifier.fillMaxWidth().weight(if(compact).26f else .23f),
                     horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
-                    AksaraGlassSurface(Modifier.weight(1f).fillMaxHeight()
-                        .aksaraBouncyClick { detailWindow="clock" },radius=19.dp,blur=12.dp){
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),"Jam dan kalendar",onClick={ detailWindow="clock" }) {
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
@@ -378,8 +369,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             AksaraText(malaysiaEvent,size=if(compact)8f else 9.5f,line=12f,color=todayMuted)
                         }
                     }
-                    AksaraGlassSurface(Modifier.weight(1f).fillMaxHeight()
-                        .aksaraBouncyClick { if(!permissionLocation)explainLocation() else detailWindow="weather" },radius=19.dp,blur=12.dp){
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),"Cuaca dan lokasi",onClick={ if(!permissionLocation)explainLocation() else detailWindow="weather" }) {
                         val value=dashboard.weather?.value
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
@@ -399,8 +389,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }
                     }
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).25f else .29f)
-                    .aksaraBouncyClick { detailWindow="prayer" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).25f else .29f),"Waktu solat",onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -432,8 +421,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             else "Waktu solat tidak tersedia.")
                     }
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).17f else .18f)
-                    .aksaraBouncyClick { detailWindow="crypto" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .18f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -464,8 +452,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             size=8.6f,line=11f,color=todayMuted)
                     }
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).17f else .19f)
-                    .aksaraBouncyClick { detailWindow="development" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .19f),"GitHub",onClick={ detailWindow="development" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
