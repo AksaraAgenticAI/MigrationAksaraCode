@@ -76,11 +76,28 @@ def main():
         out = dest / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / rel, out)
+    # Keep source-relative paths intact for tests and private helper modules.
+    # Only explicit adapter entrypoints are exposed to Netlify.
+    public_functions = dest / "entrypoints"
+    public_functions.mkdir()
+    for name in ENTRY:
+        target = public_functions / name
+        spec = "../netlify/functions/" + name
+        if name.endswith(".mjs"):
+            wrapper = 'export {default} from "' + spec + '";\n'
+            if name == "aksara-native-stream.mjs":
+                wrapper = 'import stream from "' + spec + '";\nexport {config} from "' + spec + '";\nexport default request => stream(request);\n'
+        else:
+            wrapper = 'module.exports = require("' + spec + '");\n'
+        target.write_text(wrapper, encoding="utf-8")
+    package = json.loads((dest / "package.json").read_text(encoding="utf-8"))
+    package["scripts"] = {"test": "node --test " + " ".join(TESTS)}
+    (dest / "package.json").write_text(json.dumps(package, indent=2)+"\n", encoding="utf-8")
     (dest / "public").mkdir()
     (dest / "public/index.html").write_text("<!doctype html><title>Aksara Dedicated Gateway</title>", encoding="utf-8")
     (dest / "netlify.toml").write_text(
         '[build]\n  publish = "public"\n  command = "npm ci --omit=dev"\n'
-        '[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n'
+        '[functions]\n  directory = "entrypoints"\n  node_bundler = "esbuild"\n'
         '  external_node_modules = ["@netlify/blobs"]\n', encoding="utf-8")
     (dest / "migration-manifest.json").write_text(json.dumps({
         "source_commit": SOURCE, "entrypoints": ENTRY, "tests": TESTS,
