@@ -42,14 +42,14 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={}
+    onAsk:(String)->Unit={},initialSection:String=""
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable { mutableStateOf("") }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(initialSection.takeUnless{it=="engineering"}.orEmpty()) }
     var customizePage by rememberSaveable { mutableStateOf("") }
-    var advancedPage by rememberSaveable { mutableStateOf(false) }
+    var advancedPage by rememberSaveable(initialSection) { mutableStateOf(initialSection=="engineering") }
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
