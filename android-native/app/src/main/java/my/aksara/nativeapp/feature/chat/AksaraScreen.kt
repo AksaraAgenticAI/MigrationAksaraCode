@@ -718,14 +718,14 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 Modifier.fillMaxWidth().height(60.dp).padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(9.dp),
                                 verticalAlignment=Alignment.CenterVertically) {
-                                AksaraGlassSurface(
-                                    Modifier.width(103.dp).height(44.dp).aksaraBouncyClick { onJourney("Siapa Aku") },
-                                    radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating
-                                ) {
-                                    Row(Modifier.align(Alignment.Center),verticalAlignment=Alignment.CenterVertically,
-                                        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        AksaraText("↗",size=12f,color=AksaraColors.gold)
-                                        AksaraText("whoami",size=11.5f)
+                                listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
+                                    AksaraGlassSurface(Modifier.weight(1f).height(44.dp).aksaraBouncyClick { onJourney(question) },
+                                        radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating) {
+                                        Row(Modifier.align(Alignment.Center).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,
+                                            horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                                            AksaraText("↗",size=11f,color=AksaraColors.gold)
+                                            AksaraText(title,size=10f,line=13f)
+                                        }
                                     }
                                 }
                             }
@@ -922,7 +922,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                     role=LiquidGlassRole.Bubble,border=if(highlighted)Color(255,216,140,235) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
                     val pad=Modifier.padding(horizontal=if(ai)13.dp else 12.dp,vertical=if(initial)12.dp else if(ai)11.dp else 10.dp)
                     if(message.text.isEmpty()) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
-                    else if(message.id.startsWith("welcome")||message.text.none {it in "*#`|["}) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
+                    else if(message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["}) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
                     else Column(Modifier.fillMaxWidth()) {
                         NativeMarkdown(message.text,pad)
                         if(ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null)

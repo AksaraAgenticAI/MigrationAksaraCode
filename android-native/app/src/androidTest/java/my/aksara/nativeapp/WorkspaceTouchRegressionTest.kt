@@ -17,6 +17,7 @@ class WorkspaceTouchRegressionTest {
         repeat(2) {
             compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
             compose.onNodeWithContentDescription("Aksara AI Tutorial").assertIsDisplayed()
+            compose.onNodeWithText("Aksara Today").assertIsDisplayed()
             device.pressBack()
             compose.onNodeWithText("Linux").assertIsDisplayed()
             compose.onNodeWithText("Linux").performTouchInput { click() }
@@ -39,7 +40,7 @@ class WorkspaceTouchRegressionTest {
         compose.runOnIdle { assertEquals(2,page) }
         compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,today) }
-        compose.onNodeWithText("whoami").performTouchInput { click() }
+        compose.onNodeWithText("Who am i").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,journeys) }
         compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").performTouchInput { click() }
         compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsFocused()

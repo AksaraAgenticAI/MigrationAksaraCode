@@ -302,32 +302,35 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val original=state.value.messages.map{it.id}
         val epoch=eraseEpoch
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { JSONArray(getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-journey.json" else "journey.json").bufferedReader().use {it.readText()}) }
-            val questions = (0 until rows.length()).map { rows.getJSONObject(it).getString("question") }
+            val rows = withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW) }
+            val questions = rows.map { it.question }
             val corrected = LocalReasoningEngine.correctionQuery(question)
             val previousUser = state.value.messages.lastOrNull { it.role == "user" }?.text
             val contextual = LocalReasoningEngine.contextualQuery(question, previousUser)
             val lookupQuestion = corrected ?: contextual ?: question
-            val direct = LocalJourneyMatcher.match(lookupQuestion, questions)
+            val exact=questions.indexOfFirst{it.equals(question.trim(),ignoreCase=true)}.takeIf{it>=0}
+            val direct = exact ?: LocalJourneyMatcher.match(lookupQuestion, questions)
             val priorAssistant = state.value.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
             val selectedOption = if (direct == null) LocalJourneyMatcher.followUpChoice(question, priorAssistant) else null
             val i = direct ?: selectedOption?.let { LocalJourneyMatcher.match(it, questions) }
             val knowledge = if (i == null) runCatching {
-                val json = getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json")
-                    .bufferedReader().use { it.readText() }
-                LocalKnowledgeEngine.retrieve(lookupQuestion, json)
+                withContext(Dispatchers.IO) {
+                    val json = getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json")
+                        .bufferedReader().use { it.readText() }
+                    LocalKnowledgeEngine.retrieve(lookupQuestion, json)
+                }
             }.getOrNull() else null
             if (i == null && knowledge == null) return@launch
-            val row = i?.let { rows.getJSONObject(it) }
-            val answer = row?.getString("answer") ?: knowledge!!.answer
+            val row = i?.let { rows[it] }
+            val answer = row?.answer ?: knowledge!!.answer
             if(state.value.busy||archiveMutation||epoch!=eraseEpoch||state.value.messages.map{it.id}!=original)return@launch
             val prior=state.value.messages
-            val user=Message(UUID.randomUUID().toString(),"user",row?.getString("question") ?: question)
+            val user=Message(UUID.randomUUID().toString(),"user",row?.question ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
             mutable.update {it.copy(messages=messages,
                 sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
                 resumedFromHistory=false,
-                nextJourney=i?.takeIf { it < 29 }?.let { rows.optJSONObject(it+1)?.optString("question") })}
+                nextJourney=i?.let { localJourneyNext(rows,it) })}
             if(storageReadable)try{persistArchive()}catch(_:Exception){mutable.update{it.copy(error="Sesi belum berjaya disimpan.")}}
         }
     }
