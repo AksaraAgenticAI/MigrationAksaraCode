@@ -139,7 +139,7 @@ import my.aksara.nativeapp.feature.tools.*
                     } else {
                         val localizedTitle=when(kind){
                             "external-home"->uiLabel("Open Main Website?","Buka Laman Utama?")
-                            "response-details"->uiLabel("Response Details","Butiran Jawapan")
+                            "response-details"->uiLabel("Intelligence Inspector","Pemeriksa Intelligence")
                             "context-status"->uiLabel("Session Context","Konteks Sesi")
                             "game-hub"->uiLabel("Aksara Game","AKSARA GAME")
                             "sessions"->uiLabel("Sessions & History","Sesi & Sejarah")
@@ -170,7 +170,6 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "response-details" -> {
                             Spacer(Modifier.height(14.dp))
-                            AksaraText(uiLabel("Metadata belongs to the selected answer and is saved with its session. Older data may be incomplete; this is not a guarantee of accuracy.","Metadata milik jawapan yang dipilih, disimpan bersama sesi. Data lama mungkin tiada butiran penuh; ini bukan jaminan ketepatan."),size=11.5f,line=18f,color=AksaraColors.muted)
                             Spacer(Modifier.height(13.dp))
                             val answer=selectedAnswer
                             val entries=listOf(
