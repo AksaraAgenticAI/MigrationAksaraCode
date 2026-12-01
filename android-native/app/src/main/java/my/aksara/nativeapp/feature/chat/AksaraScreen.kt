@@ -213,9 +213,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             else beginAttachmentRead(uris)
         }
     }
-    // Temporary Cortex QA focus: keep Today source intact, but remove its pager slot.
-    // Re-enable by setting todayEnabled=true when the runtime QA phase is complete.
-    val todayEnabled = !my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
+    // Today is the left-hand dashboard in every build variant.
+    val todayEnabled = true
     val chatPage = if (todayEnabled) 1 else 0
     val linuxPage = chatPage + 1
     val pagerState = rememberPagerState(initialPage=chatPage,pageCount={linuxPage + 1})
@@ -345,6 +344,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
         onOpenLinux={scope.launch{pagerState.animateScrollToPage(linuxPage)}},
+        onOpenToday={scope.launch{pagerState.animateScrollToPage(0,animationSpec=androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=androidx.compose.animation.core.Spring.StiffnessMedium))}},
         tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
@@ -395,7 +395,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onRemoveDraft: suspend(String)->Boolean = { false },
     onEraseLocal: suspend()->Boolean = { false },
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
-    onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},
+    onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={}) {
     val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
@@ -537,14 +537,11 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
-                AksaraGlassSurface(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"), radius=29.dp, blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                AksaraGlassSurface(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"), radius=29.dp, blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.55f) {
                     Row(Modifier.fillMaxSize().padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically) {
-                        AksaraGlassSurface(Modifier.height(31.dp), radius=16.dp,role=LiquidGlassRole.Row) {
-                            Row(Modifier.align(Alignment.Center).padding(horizontal=7.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                                AksaraText("AKSARA A.I", size=10f,line=12f,weight=650,family=AksaraTypography.body)
-                                AksaraText("oleh Shaiful Ridhwan",size=8f,line=8.4f,weight=450,color=AksaraUnifiedGlass.secondary,family=AksaraTypography.body)
-                            }
-                        }
+                        AksaraButton("",onOpenToday,Modifier.width(44.dp)
+                            .semantics {contentDescription="Aksara Today"},
+                            icon="menu",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                             AksaraButton("",{open("search-hub")},Modifier.width(44.dp)
@@ -560,7 +557,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                     }
                 }
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
-                    AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent) {
+                    AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
                             BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).testTagCompat("conversation-head")) {
                                 val compact=maxWidth<390.dp
