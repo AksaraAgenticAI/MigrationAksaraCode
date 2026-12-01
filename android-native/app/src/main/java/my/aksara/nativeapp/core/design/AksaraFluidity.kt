@@ -22,6 +22,8 @@ internal object FluidityTypography {
     })
     val body by lazy { family(14) }
     val heading by lazy { family(24) }
+    val dialog by lazy { FontFamily(Font(R.font.manrope_variable,weight=FontWeight.SemiBold,
+        variationSettings=FontVariation.Settings(FontVariation.weight(600)))) }
     val mono by lazy { FontFamily(Font(R.font.jetbrains_mono_regular)) }
 }
 

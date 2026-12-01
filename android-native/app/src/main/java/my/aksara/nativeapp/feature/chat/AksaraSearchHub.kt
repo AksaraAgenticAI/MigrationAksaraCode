@@ -66,7 +66,7 @@ internal fun AksaraSearchHub(
                 Column(Modifier.weight(1f)) {
                     AksaraText(
                         if (management) "Urus Sesi & Memori" else "Carian & Sejarah",
-                        size = 16f, weight = 700, family = AksaraTypography.heading
+                        size = 16f, weight = if(LocalFluidityEnabled.current)600 else 700, family = if(LocalFluidityEnabled.current)FluidityTypography.dialog else AksaraTypography.heading
                     )
                     if(management) AksaraText("Pilihan selamat untuk sejarah perbualan.",size=10.5f,color=AksaraColors.muted)
                 }

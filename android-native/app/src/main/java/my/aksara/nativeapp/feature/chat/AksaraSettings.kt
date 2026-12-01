@@ -76,8 +76,8 @@ internal fun AksaraSettings(
                         Spacer(Modifier.width(9.dp))
                     }
                     Column(Modifier.weight(1f)){
-                        AksaraText(if(privacyPage)"Privasi & Data" else if(advancedPage)"Advanced Settings" else when(expanded){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";"Tentang Aksara"->"About Aksara";else->expanded.ifBlank{"Settings"}},size=16f,weight=700,
-                            family=AksaraTypography.heading)
+                        AksaraText(if(privacyPage)"Privasi & Data" else if(advancedPage)"Advanced Settings" else when(expanded){"Chat & Lampiran"->"Chat & Attachments";"Memori & Privasi"->"Memory & Privacy";"Tentang Aksara"->"About Aksara";else->expanded.ifBlank{"Settings"}},size=16f,weight=if(LocalFluidityEnabled.current)600 else 700,
+                            family=if(LocalFluidityEnabled.current)FluidityTypography.dialog else AksaraTypography.heading)
                     }
                     AksaraButton("×",onClose,Modifier.width(44.dp),height=44.dp,size=20f,radius=13.dp)
                 }
