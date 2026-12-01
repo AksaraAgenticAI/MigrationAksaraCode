@@ -163,7 +163,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     var permissionLocation by remember { mutableStateOf(hasTodayLocationPermission(context)) }
     // Exactly one Today destination: permission, tutorial, or a detail window.
-    var detailWindow by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailWindow by remember { mutableStateOf<String?>(null) }
     val showLocationDialog=detailWindow=="location-permission"
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var resumed by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
@@ -229,6 +229,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone) {
         if(!feedActive)return@LaunchedEffect
+        withFrameNanos { }
         val forceReload=epoch>consumedRefreshEpoch
         consumedRefreshEpoch=epoch
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
@@ -273,7 +274,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
     LaunchedEffect(permissionLocation) {
-        if(!permissionLocation) {
+        if(!permissionLocation) withContext(Dispatchers.IO) {
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE)
                 .edit().clear().apply()
             repo.clearLocationData()
@@ -303,11 +304,14 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         if(feedActive) {
             val weather=dashboard.weather
             val prayer=dashboard.prayer
-            my.aksara.nativeapp.AksaraTodayWidget.publish(context,
-                weather?.value?.takeIf{permissionLocation}?.let{"Cuaca "+it.celsius.toInt()+" °C · cache"},
-                prayer?.value?.takeIf{permissionLocation||manualPrayerZone!=null}?.let{p->
-                    p.times.joinToString("  "){it.first+" "+it.second}.take(180)
-                },weather?.updatedAt,prayer?.updatedAt)
+            val weatherLabel=weather?.value?.takeIf{permissionLocation}?.let{"Cuaca "+it.celsius.toInt()+" °C · cache"}
+            val prayerLabel=prayer?.value?.takeIf{permissionLocation||manualPrayerZone!=null}?.let{p->
+                p.times.joinToString("  "){it.first+" "+it.second}.take(180)
+            }
+            withContext(Dispatchers.IO) {
+                my.aksara.nativeapp.AksaraTodayWidget.publish(context.applicationContext,weatherLabel,
+                    prayerLabel,weather?.updatedAt,prayer?.updatedAt)
+            }
         }
     }
     val wallpaperBackdrop=remember { HazeState() }

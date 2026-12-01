@@ -40,7 +40,7 @@ private val appearancePresets=listOf(
     "language"->uiLabel("App Language","Bahasa Aplikasi")
     "colors"->uiLabel("Colors","Warna")
     "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
-    else->uiLabel("Customize Aksara","Personalisasi Aksara")
+    else->uiLabel("Customize","Personalisasi")
 }
 @Composable internal fun AksaraCustomize(page:String,onPage:(String)->Unit) {
     val controller=LocalAksaraAppearance.current?:return

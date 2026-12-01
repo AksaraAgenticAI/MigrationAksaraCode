@@ -97,15 +97,19 @@ internal fun AksaraSettings(
                         AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onMode=onMode,registerBack={advancedBack=it},onTitle={advancedTitle=it})
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster {
-                            Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick {expanded="account"}.padding(vertical=5.dp),
+                            val account=LocalAksaraAccount.current
+                            if(account?.avatar==null) {
+                                // The default Account icon matches the Search command exactly.
+                                AksaraSettingsRow(uiLabel("Account","Akaun"),"user",{expanded="account"},account?.name?:"Guest")
+                            } else Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick {expanded="account"}.padding(vertical=5.dp),
                                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 LocalAccountAvatar(Modifier.size(28.dp))
                                 AksaraText(uiLabel("Account","Akaun"),Modifier.weight(1f),size=13f,weight=500)
-                                AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=10.5f,color=AksaraUnifiedGlass.secondary)
+                                AksaraText(account.name,size=10.5f,color=AksaraUnifiedGlass.secondary)
                             }
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Customize Aksara","Personalisasi Aksara"),"palette",{expanded="customize";customizePage=""})
+                            AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
@@ -117,8 +121,8 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Aksara Memory","Memori Aksara"),"book",{notice="";expanded="Aksara Memory"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                             AksaraSettingsRow(uiLabel("Aksara Engineering","Kejuruteraan Aksara"),"microchip",{notice="";expanded="";advancedTitle=null;advancedPage=true})
+                            AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
                     } else {

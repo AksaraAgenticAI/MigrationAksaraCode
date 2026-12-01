@@ -10,6 +10,21 @@ import org.junit.Test
 
 class WorkspaceTouchRegressionTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
+    @Test fun actualWorkspaceHostCanRoundTripThroughTodayAndLinux() {
+        compose.setContent { AksaraApp() }
+        val device=androidx.test.uiautomator.UiDevice.getInstance(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
+        repeat(2) {
+            compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
+            compose.onNodeWithContentDescription("Aksara AI Tutorial").assertIsDisplayed()
+            device.pressBack()
+            compose.onNodeWithText("Linux").assertIsDisplayed()
+            compose.onNodeWithText("Linux").performTouchInput { click() }
+            compose.onNodeWithText("Chat").assertIsDisplayed()
+            compose.onNodeWithText("Chat").performTouchInput { click() }
+            compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
+        }
+    }
     @Test fun workspaceHeaderAndComposerReceivePhysicalTaps() {
         var page by mutableIntStateOf(1)
         var journeys=0

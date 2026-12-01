@@ -231,10 +231,18 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     var currentPage by rememberSaveable { mutableStateOf(chatPage) }
     var lastWorkspace by rememberSaveable { mutableStateOf(chatPage) }
     val workspaceState=rememberSaveableStateHolder()
-    val navigation=remember { WorkspaceNavigation { page ->
-        if(page!=todayPage) lastWorkspace=page
-        currentPage=page
-    } }
+    var requestedPage by remember { mutableIntStateOf(currentPage) }
+    val navigation=remember { WorkspaceNavigation { page -> requestedPage=page } }
+    // Finish the input event before disposing the old view tree. Only one
+    // destination is mounted, with a stable saveable-state key.
+    LaunchedEffect(requestedPage) {
+        if(requestedPage==currentPage)return@LaunchedEffect
+        withFrameNanos { }
+        val destination=requestedPage
+        if(destination!=todayPage)lastWorkspace=destination
+        android.util.Log.d("AksaraWorkspace","route $currentPage -> $destination")
+        currentPage=destination
+    }
     var chatLaunch by remember { mutableStateOf<NativeLaunch?>(null) }
     var tutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(nativeRequest?.id) {
@@ -277,10 +285,19 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget)
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity){
-    workspaceState.SaveableStateProvider(currentPage) {
-      val page=currentPage
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && !keyboardOpen)) {
-      Box(Modifier.fillMaxSize().aksaraWorkspaceEntrance(page)) {
+    val page=currentPage
+    workspaceState.SaveableStateProvider(page) {
+      var destinationReady by remember(page) { mutableStateOf(false) }
+      LaunchedEffect(page) {
+          withFrameNanos { }
+          withFrameNanos { }
+          destinationReady=true
+          android.util.Log.d("AksaraWorkspace","destination composed: $page")
+      }
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget && !keyboardOpen)) {
+      // Never alpha-composite an entire Haze scene or embedded TerminalView
+      // during routing. Local capsule and modal motion remain unchanged.
+      Box(Modifier.fillMaxSize()) {
       if(page==todayPage) {
         TodayScreen(active=true,onBack={
             navigateDashboard(lastWorkspace)
@@ -356,7 +373,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
         onOpenLinux={navigation.linux()},
-        onOpenToday={scope.launch{navigateDashboard(todayPage)}},
+        onOpenToday={navigateDashboard(todayPage)},
         screenActive=currentPage==chatPage,
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},

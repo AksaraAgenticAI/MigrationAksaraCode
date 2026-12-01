@@ -8,6 +8,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,8 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 
 @Composable internal fun AksaraWorkspaceSwitch(linux:Boolean,modifier:Modifier=Modifier) {
     val navigation=LocalWorkspaceNavigation.current
+    val focus=LocalFocusManager.current
+    val keyboard=LocalSoftwareKeyboardController.current
     // Keep the allocated header slot and its center; narrow only the glass and its hit area.
     Box(modifier,contentAlignment=Alignment.Center) {
     AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
@@ -34,7 +38,11 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
                 Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                     .background(aksaraMotionColor(if(selected)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent,springSelection=true))
                     .aksaraMotionClick(selected=selected,onClick={
-                        if(!selected) { if(index==0)navigation?.chat() else navigation?.linux() }
+                        if(!selected) {
+                            focus.clearFocus(force=true)
+                            keyboard?.hide()
+                            if(index==0)navigation?.chat() else navigation?.linux()
+                        }
                     }),contentAlignment=Alignment.Center) {
                     AksaraText(label,size=12f,weight=500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
                 }
