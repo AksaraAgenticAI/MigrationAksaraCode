@@ -38,6 +38,7 @@ internal fun AksaraGlassModal(
     // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
+        val usableHeight=(availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(
             Modifier.fillMaxSize()
                 .background(AksaraModalStyle.scrim)
@@ -49,10 +50,8 @@ internal fun AksaraGlassModal(
                     .padding(horizontal = AksaraModalStyle.side)
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    .heightIn(max = availableHeight - maxOf(
-                        28.dp, margins.top + margins.bottom + 16.dp
-                    ))
-                    .height(minOf(preferredHeight, availableHeight - 60.dp))
+                    .heightIn(max = usableHeight)
+                    .height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp)))
                     .aksaraModalEntrance()
                     .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
@@ -69,12 +68,11 @@ internal fun AksaraGlassModal(
 }
 
 /** Center the title independently of the back control; no redundant close X. */
-@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f,subtitle:String?=null) {
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f) {
     val backDescription=uiLabel("Back","Kembali")
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraText(title,size=size,line=size*1.3f,weight=600,family=FluidityTypography.dialog)
-            if(!subtitle.isNullOrBlank())AksaraText(subtitle,size=10.5f,line=14f,color=AksaraUnifiedGlass.secondary)
         }
         AksaraButton("",onBack,Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
             contentDescription=backDescription
