@@ -46,6 +46,8 @@ internal object NativeCognitivePlan {
         .replace(Regex("""\b(?:camne|cane|cmne|mcm mana)\b""",RegexOption.IGNORE_CASE),"macam mana")
         .replace(Regex("""\b(?:sambg|smbung)\b""",RegexOption.IGNORE_CASE),"sambung")
         .replace(Regex("""\b(?:ringkaskn|pendekkn)\b""",RegexOption.IGNORE_CASE),"ringkaskan")
+        .replace(Regex("""\b(?:skrg|skang|sekrang)\b""",RegexOption.IGNORE_CASE),"sekarang")
+        .replace(Regex("""\b(?:bole|blh)\b""",RegexOption.IGNORE_CASE),"boleh")
     fun domain(question:String):String = when {
         Regex("""\b(kotlin|python|linux|gradle|compiler|kod|code|debug|programming|javascript)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"coding"
         Regex("""\b(matematik|math|persamaan|kira|algebra|integral)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"math"

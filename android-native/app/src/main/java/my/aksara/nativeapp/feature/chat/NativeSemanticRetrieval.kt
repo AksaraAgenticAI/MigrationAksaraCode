@@ -16,9 +16,9 @@ internal object NativeSemanticRetrieval{
         if(topics.isEmpty())return emptyList()
         val result=api.post(BackendRoutes.CHAT,JSONObject().put("semanticQuery",q).put("semanticTopics",JSONArray(topics)))
         val matches=result.optJSONArray("matches")?:return emptyList()
-        return (0 until minOf(2,matches.length())).mapNotNull{i->matches.optJSONObject(i)?.let{m->
+        return (0 until minOf(16,matches.length())).mapNotNull{i->matches.optJSONObject(i)?.let{m->
             val topic=m.optString("topic");val score=m.optDouble("similarity",0.0)
-            topic.takeIf{it in topics&&score>=0.62&&score<=1.0}
-        }}
+            if(topic in topics&&score.isFinite()&&score in 0.62..1.0) topic to score else null
+        }}.sortedByDescending{it.second}.distinctBy{it.first}.take(2).map{it.first}
     }
 }

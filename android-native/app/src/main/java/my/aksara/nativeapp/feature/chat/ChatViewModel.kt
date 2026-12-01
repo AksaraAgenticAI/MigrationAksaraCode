@@ -981,8 +981,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext=AksaraContinuousLearning.failed(savedContext,if(e is ApiFailure)"backend" else "transport-or-storage")
                 }
                 mutable.update { it.copy(failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext)) }
-                val retry = (e as? ApiFailure)?.retryAfter?.toIntOrNull()
-                val recovery=when((e as? ApiFailure)?.status){429->"Provider mencapai had kadar. Tunggu sebelum cuba semula.";401,403->"Semak konfigurasi atau kebenaran gateway.";503,502,504->"Gateway atau provider tidak tersedia. Teks separa dikekalkan.";else->"Tiada pengulangan automatik inferens; gunakan Retry jika perlu."}
+                val retry = ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter)
+                val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
                 mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
                 val publicHint = if(!publicOnly && (e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
                 val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +

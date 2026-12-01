@@ -34,7 +34,7 @@ internal object NativeRuntimeBus {
 
 internal object NativeRuntimePlanner {
     data class Plan(val requests:List<NativeToolRouter.Request>,val readiness:Boolean=false,val sequential:Boolean=false)
-    private fun norm(q:String)=q.trim().lowercase(Locale.ROOT).trimEnd('?','!','.')
+    private fun norm(q:String)=my.aksara.nativeapp.core.network.NativeCognitivePlan.normalizeIntent(q).lowercase(Locale.ROOT).trimEnd('?','!','.')
     private val blocked=Regex("\\b(padam|hapus|ubah|overwrite|install|pasang|jalankan skrip|sudo|root|hack|serang|puisi|caption|cerita|terjemah)\\b")
     private val follow=Regex("^(?:semak(?:kan)?|check|cek|refresh|segar semula|ulang semakan|cuba lagi)(?: (?:lagi|semula|sekali lagi|balik|yang tadi|tu|itu))?$")
     fun plan(question:String,previous:List<Message> = emptyList()):Plan?{
