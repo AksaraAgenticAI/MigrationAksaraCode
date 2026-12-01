@@ -110,7 +110,7 @@ internal fun AksaraSearchHub(
                     if (terms.isNotBlank()) {
                         item {
                             AksaraText(
-                                "Sesi sepadan (" + matches.sessions.size + ")",
+                                uiLabel("Matching sessions (","Sesi sepadan (") + matches.sessions.size + ")",
                                 size = 12.5f, weight = 650, color = AksaraColors.gold
                             )
                         }
@@ -162,7 +162,7 @@ internal fun AksaraSearchHub(
                     }
                     if (sessions.isNotEmpty() && terms.isNotBlank() && matches.sessions.isEmpty()) item {
                         AksaraText(
-                            "Tiada tajuk atau sesi yang sepadan.",
+                            uiLabel("No matching titles or sessions.","Tiada tajuk atau sesi yang sepadan."),
                             size = 11f, color = AksaraColors.muted
                         )
                     }
@@ -170,7 +170,7 @@ internal fun AksaraSearchHub(
                         item {
                             Spacer(Modifier.height(6.dp))
                             AksaraText(
-                                "Mesej sepadan (" + matches.messages.size + ")",
+                                uiLabel("Matching messages (","Mesej sepadan (") + matches.messages.size + ")",
                                 size = 12.5f, weight = 650, color = AksaraColors.gold
                             )
                         }
@@ -194,7 +194,7 @@ internal fun AksaraSearchHub(
                                     )
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(
-                                        "Tekan untuk buka mesej asal",
+                                        uiLabel("Tap to open the original message","Tekan untuk buka mesej asal"),
                                         size = 9.5f, color = AksaraColors.muted
                                     )
                                 }
@@ -202,7 +202,7 @@ internal fun AksaraSearchHub(
                         }
                         if (matches.messages.isEmpty()) item {
                             AksaraText(
-                                "Tiada kandungan mesej yang sepadan.",
+                                uiLabel("No matching messages.","Tiada kandungan mesej yang sepadan."),
                                 size = 11f, color = AksaraColors.muted
                             )
                         }
@@ -231,7 +231,7 @@ internal fun AksaraSearchHub(
                             AksaraIcon("brain", Modifier.size(21.dp))
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f)) {
-                                AksaraText("Memori Aksara", size = 12f, weight = 650)
+                                AksaraText(uiLabel("Aksara Memory","Memori Aksara"), size = 12f, weight = 650)
                                 AksaraText(
                                     if (state.memoryEnabled) "Diaktifkan" else "Dimatikan",
                                     size = 10.5f, color = AksaraColors.muted
@@ -243,11 +243,11 @@ internal fun AksaraSearchHub(
                         }
                     }
                     AksaraText(
-                        "Tetapan memori tidak diubah oleh Carian & Sejarah.",
+                        uiLabel("Search & History does not change memory settings.","Tetapan memori tidak diubah oleh Carian & Sejarah."),
                         size = 10f, color = AksaraColors.muted
                     )
                     Spacer(Modifier.height(3.dp))
-                    AksaraText("Sesi dipilih", size = 12f, weight = 650, color = AksaraColors.gold)
+                    AksaraText(uiLabel("Selected session","Sesi dipilih"), size = 12f, weight = 650, color = AksaraColors.gold)
                     AksaraGlassSurface(
                         Modifier.fillMaxWidth().aksaraBouncyClick {
                             choosingSession = !choosingSession
@@ -276,7 +276,7 @@ internal fun AksaraSearchHub(
                     }
                     if (choosingSession) {
                         if (sessions.isEmpty()) AksaraText(
-                            "Tiada sesi untuk dipilih.", size = 11f,
+                            uiLabel("No session to select.","Tiada sesi untuk dipilih."), size = 11f,
                             color = AksaraColors.muted
                         )
                         else AksaraFixedLazyPages(
@@ -304,7 +304,7 @@ internal fun AksaraSearchHub(
                     }
                     Spacer(Modifier.height(3.dp))
                     AksaraButton(
-                        "Buka sesi dipilih", {
+                        uiLabel("Open selected session","Buka sesi dipilih"), {
                             selected?.let {
                                 onRestoreSession(it.startId)
                                 onClose()
@@ -319,20 +319,20 @@ internal fun AksaraSearchHub(
                         height = 43.dp, size = 11f, enabled = canManage
                     )
                     AksaraButton(
-                        "Eksport JSON · semua sesi", onExportSessions,
+                        uiLabel("Export JSON · all sessions","Eksport JSON · semua sesi"), onExportSessions,
                         Modifier.fillMaxWidth(), icon = "file-text",
                         height = 43.dp, size = 11f,
                         enabled = canManage && sessions.isNotEmpty()
                     )
                     AksaraButton(
-                        "Eksport JSON · sesi dipilih", {
+                        uiLabel("Export JSON · selected session","Eksport JSON · sesi dipilih"), {
                             selected?.let { onExportSession(it.startId) }
                         }, Modifier.fillMaxWidth(), icon = "file-text",
                         height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
                     AksaraButton(
-                        "Kongsi sesi dipilih", {
+                        uiLabel("Share selected session","Kongsi sesi dipilih"), {
                             val selectedMessages = selected?.messages.orEmpty()
                             val body = selectedMessages.joinToString("\n\n") { message ->
                                 (if (message.role == "user") "Kau" else "Aksara") + ": " + message.text
@@ -349,17 +349,17 @@ internal fun AksaraSearchHub(
                         AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp) {
                             Column(Modifier.fillMaxWidth().padding(11.dp)) {
                                 AksaraText(
-                                    "Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan.",
+                                    uiLabel("Permanently delete this session from local storage? This cannot be undone.","Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan."),
                                     size = 11f, line = 17f
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AksaraButton(
-                                        "Batal", { confirmDelete = false },
+                                        uiLabel("Cancel","Batal"), { confirmDelete = false },
                                         Modifier.weight(1f), height = 39.dp, size = 11f
                                     )
                                     AksaraButton(
-                                        "Ya, padam", {
+                                        uiLabel("Yes, delete","Ya, padam"), {
                                             val target = selectedSessionId ?: return@AksaraButton
                                             deleting = true
                                             scope.launch {
@@ -382,17 +382,17 @@ internal fun AksaraSearchHub(
                             }
                         }
                     } else AksaraButton(
-                        "Padam sesi dipilih", { confirmDelete = true },
+                        uiLabel("Delete selected session","Padam sesi dipilih"), { confirmDelete = true },
                         Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
                     AksaraText(
-                        "Eksport dan perkongsian menggunakan teks biasa. Fail JSON tidak mengandungi nota memori atau rahsia API.",
+                        uiLabel("Exports and shared files use plain text. JSON does not include memory notes or API secrets.","Eksport dan perkongsian menggunakan teks biasa. Fail JSON tidak mengandungi nota memori atau rahsia API."),
                         size = 10f, line = 15f, color = AksaraColors.muted
                     )
                     Spacer(Modifier.height(4.dp))
                     AksaraButton(
-                        "Buka semua mesej", { onRestore(); onClose() },
+                        uiLabel("Open all messages","Buka semua mesej"), { onRestore(); onClose() },
                         Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
                         enabled = canManage && sessions.isNotEmpty()
                     )
