@@ -231,7 +231,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(18.dp))
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 AksaraIcon("shield",Modifier.size(29.dp),Color(0xffffa29c))
-                                AksaraText("KHAZANAH SASTERA AKSARA",size=12f,weight=700,color=AksaraColors.gold,tracking=.5f)
+                                AksaraText("KHAZANAH SASTERA AKSARA",size=12f,weight=700,color=AksaraUnifiedGlass.primary,tracking=.5f)
                             }
                             Spacer(Modifier.height(12.dp))
                             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp) {
@@ -240,7 +240,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 }
                             }
                             Spacer(Modifier.height(13.dp))
-                            AksaraText("PERMANENT READ-ONLY · ACCESS DENIED",size=10.5f,line=16f,weight=700,color=AksaraColors.gold,tracking=.3f)
+                            AksaraText("PERMANENT READ-ONLY · ACCESS DENIED",size=10.5f,line=16f,weight=700,color=AksaraUnifiedGlass.secondary,tracking=.3f)
                             Spacer(Modifier.height(14.dp))
                             AksaraButton("Saya Faham · Masuk Perpustakaan",{onNavigate("library")},Modifier.fillMaxWidth(),height=48.dp)
                             Spacer(Modifier.height(8.dp))

@@ -44,6 +44,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 }
 
 @Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7),terminalOutput:Boolean=false) {
+    val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
     LaunchedEffect(Unit) {
@@ -53,7 +54,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
-            if(part.language==null) FluidityMarkdownText(part.text,size,line,color,terminalOutput)
+            if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput)
             else {
                 val clipboard=LocalClipboardManager.current
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xD0141C24)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){

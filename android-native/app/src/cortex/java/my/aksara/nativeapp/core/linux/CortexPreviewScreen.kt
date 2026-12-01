@@ -1101,9 +1101,7 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
     AksaraGlassSurface(modifier.aksaraBouncyClick(enabled=enabled,onClick=onClick),radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,
         border=if(highlight) uiAccent().copy(alpha=.8f) else glassEdge) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)
-            else if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)
-            else if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
+            if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
             if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) uiTextColor(pale) else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
         }
     }
@@ -1480,7 +1478,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         }
     }
     Text("Runtime Health Diagnostics",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text("Runtime belum Ready.",color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","terminal",recheck);return}
+    if(runtime!="Ready"){Text("Runtime belum Ready.",color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","refresh",recheck);return}
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
     if(checks.isEmpty()) {
