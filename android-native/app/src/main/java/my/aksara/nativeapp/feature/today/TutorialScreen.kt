@@ -8,9 +8,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -80,14 +78,15 @@ internal object TutorialAvailability {
     val category=TutorialRegistry.categories.firstOrNull{it.id==categoryId}
     val lesson=TutorialRegistry.lessons.firstOrNull{it.id==lessonId}
     fun back(){when{toolPage!=null->toolPage=null;lessonId!=null->lessonId=null;categoryId!=null->categoryId=null;query.isNotBlank()->query="";else->onClose()}}
-    BackHandler{back()}
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     LaunchedEffect(copied){if(copied!=null){kotlinx.coroutines.delay(1500);copied=null}}
+    CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose=onClose,preferredHeight=690.dp){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 if(toolPage!=null||category!=null||lesson!=null||query.isNotBlank())AksaraButton("‹",{back()},Modifier.width(35.dp),height=35.dp,size=17f)
                 Column(Modifier.weight(1f)){
-                    AksaraText(TutorialRegistry.TITLE,size=16f,line=20f,weight=700,color=AksaraColors.gold)
+                    AksaraText(TutorialRegistry.TITLE,size=16f,line=20f,weight=600,color=AksaraUnifiedGlass.primary,family=FluidityTypography.dialog)
                     AksaraText(TutorialRegistry.SUBTITLE,size=10.5f,line=14f,color=AksaraColors.muted)
                 }
                 AksaraButton("×",onClose,Modifier.width(35.dp),height=35.dp,size=19f)
@@ -102,11 +101,11 @@ internal object TutorialAvailability {
                     Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         AksaraIcon("search",Modifier.size(18.dp),AksaraColors.gold)
                         BasicTextField(query,{query=it.take(160)},Modifier.weight(1f).testTag("tutorial-search"),singleLine=true,
-                            textStyle=AksaraTypography.style(13f,18f).copy(color=AksaraColors.text),
+                            textStyle=AksaraTypography.style(13f,18f).copy(color=AksaraUnifiedGlass.primary,fontFamily=FluidityTypography.body),
                             cursorBrush=SolidColor(AksaraColors.gold),decorationBox={inner->
                                 Box{if(query.isBlank())AksaraText("Cari fungsi atau arahan…",size=12f,color=AksaraColors.muted);inner()}
                             })
-                        if(query.isNotBlank())AksaraText("×",Modifier.clickable{query=""}.padding(3.dp),size=16f,color=AksaraColors.gold)
+                        if(query.isNotBlank())AksaraText("×",Modifier.aksaraBouncyClick{query=""}.padding(3.dp),size=16f,color=AksaraColors.gold)
                     }
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -119,7 +118,7 @@ internal object TutorialAvailability {
                             AksaraText("Intelligence Toolkit",size=12f,weight=650,color=AksaraColors.gold)
                             tutorialTools.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 row.forEach{(id,label)->
-                                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).clickable{toolPage=id},radius=12.dp){
+                                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){
                                         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                             TutorialIcon(id,Modifier.size(17.dp),AksaraColors.gold)
                                             AksaraText(label,Modifier.weight(1f),size=10f,line=12f)
@@ -186,9 +185,10 @@ internal object TutorialAvailability {
             AksaraText("Tutorial "+TutorialRegistry.VERSION+" · Offline · Panduan berdasarkan kod, bukan keputusan ujian peranti.",size=9f,line=12f,color=AksaraColors.muted)
         }
     }
+    }
 }
 @Composable private fun TutorialRow(title:String,subtitle:String,icon:String,onClick:()->Unit){
-    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(onClick=onClick),radius=13.dp){
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp){
         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             TutorialIcon(icon,Modifier.size(24.dp),AksaraColors.gold)
             Column(Modifier.weight(1f)){
