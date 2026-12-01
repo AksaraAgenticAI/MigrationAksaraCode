@@ -32,7 +32,8 @@ test("Typography uses bundled Manrope for dialog headings and JetBrains Mono for
   const font=fs.readFileSync(path.join(root,"android-native/app/src/main/res/font/manrope_variable.ttf"));
   assert.ok(font.length>100000);
   assert.match(read(main+"core/design/AksaraFluidity.kt"),/R\.font\.manrope_variable/);
-  assert.match(read(main+"feature/chat/OfficialPluginsDialog.kt"),/weight=600,family=FluidityTypography.dialog/);
+  assert.match(read(main+"feature/chat/OfficialPluginsDialog.kt"),/AksaraDialogHeader\(/);
+  assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,family=FluidityTypography.dialog/);
   assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
 });
 test("Nous mark uses original upstream artwork",()=>{
@@ -128,8 +129,8 @@ test("Today tutorial and calendar use the new interaction system and current nav
   assert.doesNotMatch(d,/\bclickable\(/);
   assert.match(t,/aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(d,/aksaraBouncyClick\(enabled=date!=null\)/);
-  assert.match(t,/family=FluidityTypography.dialog/);
-  assert.match(d,/family=FluidityTypography.dialog/);
+  assert.match(t,/AksaraDialogHeader\(/);
+  assert.match(d,/AksaraDialogHeader\(/);
   assert.match(t,/fluidityBackProgress\(enabled=true/);
   assert.match(r,/Tekan ikon tiga baris di kiri header Main Chat/);
   assert.match(r,/Buka kad waktu solat untuk countdown, progress/);
