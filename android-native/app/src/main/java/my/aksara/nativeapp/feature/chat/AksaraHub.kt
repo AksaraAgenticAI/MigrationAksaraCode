@@ -55,7 +55,7 @@ internal fun AksaraUtilityPage(route:String,state:ChatState,onBack:()->Unit,onCl
     Box(Modifier.fillMaxSize().background(Color(6,10,17,205)).safeDrawingPadding().padding(9.dp)){
         AksaraGlassSurface(Modifier.fillMaxSize(),radius=20.dp,blur=8.dp,border=AksaraModalStyle.border){
             Column(Modifier.fillMaxSize().padding(14.dp)){
-                AksaraDialogHeader(tool.title,onBack={if(workspace)workspace=false else onBack()},size=18f,subtitle=tool.description)
+                AksaraDialogHeader(tool.title,onBack={if(workspace)workspace=false else onBack()},size=18f)
                 Spacer(Modifier.height(14.dp))
                 key(route){
                     AksaraModalPages(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
