@@ -353,7 +353,12 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(repo,/const val ANDROID_BRANCH="development"/);
  assert.match(repo,/head_sha="\+commits.getJSONObject/);
  assert.match(repo,/prayer-zone:\$lat:\$lon/);
- assert.match(repo,/TodayParsers.prayer\(raw,zone,today\)/);
+ assert.match(repo,/TodayParsers\.normalizePrayerPayload\(request\(url\),zone,date\)/);
+ assert.match(repo,/TodayParsers\.prayer\(root\.toString\(\),zone,date\)/);
+ assert.match(repo,/TodayParsers\.prayer\(it,zone,today\)/);
+ assert.match(repo,/require\(time\.toLocalDate\(\)==day\)/);
+ assert.match(repo,/root\.optInt\("year"\)==requested\.year && root\.optInt\("month_number"\)==requested\.monthValue/);
+ assert.match(repo,/api\.waktusolat\.app\/v2\/solat/);
  assert.match(repo,/solat.my\/api\/monthly/);
  assert.doesNotMatch(repo,/indexed.singleOrNull/);
  assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
@@ -371,7 +376,8 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
  assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
  assert.match(thinking,/ProviderHealthContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
- assert.match(p,/AdaptiveNeuralOverview\(state,/);
+ assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
+ assert.match(p,/ProviderConnectionStatus.expected.chunked\(2\)/);
  const action=s.slice(s.indexOf('if(ai && onListen!=null)'),s.indexOf('if(ai && onRetry!=null)')+30);
  assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);

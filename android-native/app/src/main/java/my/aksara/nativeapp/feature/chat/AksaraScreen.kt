@@ -79,7 +79,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins"
 )
 
-const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam bentuk,\nLUAS dalam pemikiran."
+const val WelcomeText = "Good to see you, curious mind."
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
@@ -324,7 +324,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=1f) else Modifier)) {
+      Box(Modifier.fillMaxSize()) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
@@ -706,7 +706,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I.",message.text))
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I",message.text))
                                         },
                                         onReuse={draft=it.substringBefore("\n\n[Lampiran: ");editingId=null;autoFollow=true},
                                         onEdit=if(message.role=="user" && !message.incomplete &&
@@ -821,10 +821,10 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
                         editor={
                             BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
                                 .onFocusChanged{if(it.isFocused)autoFollow=true}
-                                .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
+                                .semantics {contentDescription="Tulis mesej untuk Aksara A.I"}
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
-                                cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box {
+                                cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(contentAlignment=Alignment.CenterStart) {
                                     if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."))
                                     inner()
                                 }})
@@ -914,7 +914,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
             Column(Modifier.weight(1f),horizontalAlignment=if(ai)Alignment.Start else Alignment.End) {
                 if(ai) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     AksaraBrandAvatar()
-                    AksaraText("Aksara A.I.",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
+                    AksaraText("Aksara A.I",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
                     if(!initial && message.id!="welcome-expanded") {
                         AksaraText("→",size=12f,color=AksaraColors.gold)
                         val provider=ProviderIdentity.of(message.provider)
@@ -978,7 +978,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
     val shape=CircleShape
     Box(Modifier.size(29.dp).clip(shape)) {
         Image(painter=painterResource(R.drawable.aksara_icon_transparent),
-            contentDescription="Aksara A.I. circular avatar",modifier=Modifier.fillMaxSize(),
+            contentDescription="Aksara A.I circular avatar",modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
     }
 }
