@@ -259,7 +259,6 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
                 AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = "Ikon " + name },AksaraColors.gold)
                 Column(Modifier.weight(1f)) {
                     AksaraText(name,size=13f,weight=650)
-                    if(description.isNotBlank()){Spacer(Modifier.height(3.dp));AksaraText(description,size=10.5f,color=AksaraColors.muted)}
                 }
             }
             if(open) {

@@ -25,12 +25,12 @@ internal fun novelIndexOrNull(requested:Int,sectionCount:Int):Int? =
 private data class Poem(val id:Int,val title:String,val lines:List<String>)
 private data class Section(val title:String,val paragraphs:List<String>)
 
-@Composable fun LibraryContent(onNavigate:(String)->Unit) {
+@Composable fun LibraryContent(onNavigate:(String)->Unit,initialPoemId:Int=-1) {
     val context=LocalContext.current
     var poems by remember{mutableStateOf<List<Poem>>(emptyList())}
     var error by remember{mutableStateOf<String?>(null)}
     var query by rememberSaveable{mutableStateOf("")}
-    var selected by rememberSaveable{mutableIntStateOf(-1)}
+    var selected by rememberSaveable(initialPoemId){mutableIntStateOf(initialPoemId)}
     LaunchedEffect(Unit){
         try{
             poems=withContext(Dispatchers.IO){
@@ -59,6 +59,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
             decorationBox={inner->Box{if(query.isEmpty())AksaraText("Cari judul atau bait puisi",size=12f,color=AksaraColors.muted);inner()}})
     }
     if(error!=null)AksaraText(error.orEmpty(),size=11f,color=Color(0xffffaa9d))
+    LaunchedEffect(poems,initialPoemId){ if(initialPoemId>=0 && query.isBlank()) poems.firstOrNull{it.id==initialPoemId}?.let{query=it.title} }
     val filtered=remember(poems,query){
         val q=query.trim().lowercase()
         if(q.isBlank())poems else poems.filter{it.title.lowercase().contains(q)||it.lines.any{line->line.lowercase().contains(q)}}

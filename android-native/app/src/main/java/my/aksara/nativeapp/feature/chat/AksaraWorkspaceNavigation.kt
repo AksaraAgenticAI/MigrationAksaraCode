@@ -52,16 +52,18 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 
-internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot):List<WorkspaceActivity> = buildList {
+internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
-    for((id,label) in listOf("opencode" to "OpenCode","hermes" to "Hermes")) {
+    if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
+    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating"))
+    for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status
         if(status in setOf("installing","running","cancelling")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
     }
 }
 
 @Composable internal fun WorkspaceLiveActivity(linux:Boolean) {
-    val operations=LocalWorkspaceActivity.current.filter { if(linux) it.label=="Chat" else it.label!="Chat" }
+    val operations=LocalWorkspaceActivity.current.filter { if(linux) it.label in setOf("Chat","Autonomous","Studio") else it.label !in setOf("Chat","Autonomous","Studio") }
     if(operations.isEmpty())return
     val navigation=LocalWorkspaceNavigation.current
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {

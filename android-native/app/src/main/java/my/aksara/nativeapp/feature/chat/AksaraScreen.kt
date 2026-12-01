@@ -400,6 +400,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
     val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
     var overlay by rememberSaveable { mutableStateOf(initialOverlay) }
+    var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(overlay) { onOverlayVisibilityChange(overlay!=null) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
@@ -506,6 +507,12 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(value: String) {
         focus.clearFocus(); keyboard?.hide()
+        if(value.startsWith("literary-notice:")){
+            literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
+            overlay="literary-notice"
+            return
+        }
+        if(value=="literary-notice")literarySearchId=-1
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
@@ -782,7 +789,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                     onJumpToMessage={id->pendingJumpId=id},
                     onVoiceState={phase,ready->voiceIndicator=VoiceLinkState.from(phase,ready)},
                     selectedAnswer=state.messages.firstOrNull { it.id==selectedResponseId },
-                    selectedAttachmentNames=attachmentName)
+                    selectedAttachmentNames=attachmentName,literarySearchId=literarySearchId)
                 }
             }
         }

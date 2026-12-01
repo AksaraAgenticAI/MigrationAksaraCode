@@ -255,6 +255,7 @@ fun StudioContent() {
             StudioGateway.HordeEdit(hordeMode,source,mask)
         }else null
         busy=true;message="Studio Cloud sedang menghasilkan imej…"
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.generate","running")
         job=scope.launch{
             val began=SystemClock.elapsedRealtime()
             try{
@@ -267,7 +268,7 @@ fun StudioContent() {
                 catch(e:CancellationException){throw e}catch(_:Exception){message="Imej siap; simpanan sejarah gagal."}
             }catch(e:CancellationException){message="Permintaan dihentikan. Draf dikekalkan.";throw e}
             catch(e:Exception){message=e.message?:"Penjanaan gagal."}
-            finally{busy=false}
+            finally{busy=false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.generate","idle")}
         }
     }
     fun open(record:StudioRecord){scope.launch{try{

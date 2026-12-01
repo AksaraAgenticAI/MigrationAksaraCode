@@ -81,6 +81,13 @@ internal fun AksaraSearchHub(
         }
     }
     val matchingCommands=commands.filter { terms.isBlank() || it.first.contains(terms,ignoreCase=true) }
+    val profileName=LocalAksaraAccount.current?.name?:"Guest"
+    val poems by produceState<List<PoemSearchHit>>(emptyList(),context,terms) {
+        value=emptyList()
+        if(terms.isNotBlank()) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            searchPackagedPoems(context,terms)
+        }
+    }
     val matches = remember(sessions, terms) { findUnifiedHistory(sessions, terms) }
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
@@ -138,6 +145,14 @@ internal fun AksaraSearchHub(
                     items(matchingCommands,key={"action-"+it.third}) { (title,icon,route) ->
                         AksaraSettingsCluster {
                             AksaraSettingsRow(title,icon,{onAction(route)})
+                        }
+                    }
+                    if(poems.isNotEmpty()) {
+                        item { AksaraText(uiLabel("Poems","Puisi"),size=12.5f,weight=650) }
+                        items(poems,key={"poem-"+it.id}) { hit ->
+                            AksaraSettingsCluster {
+                                AksaraSettingsRow(hit.title,"book",{onAction("literary-notice:"+hit.id)})
+                            }
                         }
                     }
                     if (terms.isNotBlank()) {
@@ -221,14 +236,9 @@ internal fun AksaraSearchHub(
                                     AksaraText(session.title, size = 10f, color = AksaraColors.gold)
                                     Spacer(Modifier.height(4.dp))
                                     AksaraText(
-                                        (if (message.role == "user") "Kau: " else "Aksara: ") +
+                                        (if (message.role == "user") profileName+": " else "Aksara: ") +
                                             matchingExcerpt(message.text, terms),
                                         size = 11.5f, line = 17f
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    AksaraText(
-                                        uiLabel("Tap to open the original message","Tekan untuk buka mesej asal"),
-                                        size = 9.5f, color = AksaraColors.muted
                                     )
                                 }
                             }

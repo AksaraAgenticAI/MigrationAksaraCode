@@ -52,7 +52,7 @@ test("Resource-aware inference admission and release preserve cancellation",()=>
 
 test("Today and workspace switches use direct navigation without slide or full header glass",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),n=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
-  const top=s.split('testTagCompat("topbar")')[1].split('testTagCompat("conversation")')[0];
+  const top=s.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
   assert.match(s,/val todayPage = 0/);
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
   assert.match(s,/workspaceState.SaveableStateProvider\(currentPage\)/);

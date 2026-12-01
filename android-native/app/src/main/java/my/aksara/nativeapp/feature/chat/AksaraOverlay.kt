@@ -48,7 +48,7 @@ import my.aksara.nativeapp.feature.tools.*
     onEraseLocal:suspend()->Boolean={false},
     onJumpToMessage:(String)->Unit={},
     onVoiceState:(String,Boolean)->Unit={_,_->},
-    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear) {
+    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear,literarySearchId:Int=-1) {
     // Android Lite: preserve the engines on disk, but expose no inactive entry points.
     if(kind=="code" || kind=="terminal" || kind=="engines") return
     if(kind=="chess"){
@@ -184,7 +184,12 @@ import my.aksara.nativeapp.feature.tools.*
                                     "no_external_evidence" -> "Tiada bukti luaran"
                                     else -> "Belum disahkan"
                                 },
-                                "Alat digunakan" to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { "Tiada dilaporkan" }
+                                "Alat digunakan" to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { "Tiada dilaporkan" },
+                                "Routing mode" to (answer?.routingMode ?: "Not reported"),
+                                "Thinking target" to (answer?.thinkingTarget ?: "Not reported"),
+                                "First token" to (answer?.firstTokenMs?.let{"$it ms"} ?: "Not reported"),
+                                "Duration" to (answer?.durationMs?.let{"$it ms"} ?: "Not reported"),
+                                "Fallback" to (answer?.fallbackUsed?.let{if(it)"Yes" else "No"} ?: "Not reported")
                             )
                             entries.forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)
@@ -239,7 +244,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(8.dp))
                             AksaraButton("Kembali",onClose,Modifier.fillMaxWidth(),height=42.dp)
                         }
-                        "library" -> LibraryContent(onNavigate)
+                        "library" -> LibraryContent(onNavigate,initialPoemId=literarySearchId)
                         "novel" -> NovelContent()
                         "knowledge" -> KnowledgeContent(onAsk)
                         "metrics" -> MetricsContent(state,onRefresh)

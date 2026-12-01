@@ -22,7 +22,9 @@ data class Message(
     // Optional per-answer backend facts. Defaults preserve older encrypted archives.
     val model: String? = null, val researchStatus: String? = null,
     val toolsUsed: List<String> = emptyList(), val evidenceLevel: String? = null,
-    val reviewApplied: Boolean? = null, val studioImageId:String?=null
+    val reviewApplied: Boolean? = null, val studioImageId:String?=null,
+    val routingMode:String?=null,val thinkingTarget:String?=null,val firstTokenMs:Long?=null,
+    val durationMs:Long?=null,val fallbackUsed:Boolean?=null
 )
 data class SessionSnapshot(val messages: List<Message>, val sessionStarts: List<String> = emptyList())
 
@@ -120,7 +122,12 @@ class SessionStore(context: Context) {
                     }
                 } ?: emptyList(),
                 it.optString("evidenceLevel").takeIf { v -> v.isNotBlank() && v != "null" },
-                it.opt("reviewApplied") as? Boolean, it.optString("studioImageId").takeIf{v->v.matches(Regex("[a-f0-9-]{36}"))})
+                it.opt("reviewApplied") as? Boolean, it.optString("studioImageId").takeIf{v->v.matches(Regex("[a-f0-9-]{36}"))},
+                it.optString("routingMode").takeIf{v->v in setOf("cahaya","adaptive","gelap")},
+                it.optString("thinkingTarget").takeIf{v->v.isNotBlank()&&v!="null"}?.take(64),
+                it.optLong("firstTokenMs",-1).takeIf{v->v>=0},
+                it.optLong("durationMs",-1).takeIf{v->v>=0},
+                it.opt("fallbackUsed") as? Boolean)
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -143,7 +150,10 @@ class SessionStore(context: Context) {
                 .put("researchStatus", it.researchStatus ?: JSONObject.NULL)
                 .put("toolsUsed", JSONArray(it.toolsUsed.take(12)))
                 .put("evidenceLevel", it.evidenceLevel ?: JSONObject.NULL)
-                .put("reviewApplied", it.reviewApplied ?: JSONObject.NULL).put("studioImageId",it.studioImageId ?: JSONObject.NULL)) }
+                .put("reviewApplied", it.reviewApplied ?: JSONObject.NULL).put("studioImageId",it.studioImageId ?: JSONObject.NULL)
+                .put("routingMode",it.routingMode?:JSONObject.NULL).put("thinkingTarget",it.thinkingTarget?:JSONObject.NULL)
+                .put("firstTokenMs",it.firstTokenMs?:JSONObject.NULL).put("durationMs",it.durationMs?:JSONObject.NULL)
+                .put("fallbackUsed",it.fallbackUsed?:JSONObject.NULL)) }
         }
         // Finish any previous committed journal before replacing it.
         if(exists(journal)){

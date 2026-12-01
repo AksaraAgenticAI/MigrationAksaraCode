@@ -900,7 +900,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 toolsUsed = event.toolsUsed.take(12),
                                 studioImageId = event.studioImageId,
                                 evidenceLevel = event.evidenceLevel,
-                                reviewApplied = event.reviewApplied)
+                                reviewApplied = event.reviewApplied,
+                                routingMode=value.nativeTrace?.mode?:value.mode,
+                                thinkingTarget=value.nativeTrace?.effort?.takeIf{it.isNotBlank()},
+                                firstTokenMs=value.lastFirstTokenMs,
+                                durationMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,
+                                fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull())
                         }
                     }, providers = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providers.map { (id,status) -> id to if(id==event.provider) "online" else status } else value.providers,
                         providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini") else row }) } else value.providerHealth,
