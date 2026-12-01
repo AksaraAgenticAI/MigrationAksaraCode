@@ -79,9 +79,11 @@ internal class FluidityLens {
                 float rim = 1.0-smoothstep(0.0,2.2,max(distance,0.0));
                 float lighting = dot(direction,float2(-0.55,-0.83));
                 half spec = half(rim*(0.13+0.58*max(0.0,lighting)) + bevel*max(0.0,lighting)*0.16);
-                color.rgb = mix(color.rgb,half3(color.a),spec*(0.6+0.4*light));
+                // Give lower-refraction headers a restrained optical rim without changing modal tint.
+                half depthStrength = half(1.0+(1.0-strength)*0.22);
+                color.rgb = mix(color.rgb,half3(color.a),clamp(spec*(0.6+0.4*light)*depthStrength,half(0.0),half(1.0)));
                 half shade = half(bevel*max(0.0,-lighting)*0.20);
-                color.rgb *= half(1.0)-shade;
+                color.rgb *= half(1.0)-shade*depthStrength;
                 return color;
             }
         """
