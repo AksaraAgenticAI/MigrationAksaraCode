@@ -47,7 +47,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var style by rememberSaveable {mutableStateOf(if(BuildConfig.NATIVE_CORE_ENABLED)"Bahasa Santai" else preferences.getString("language_style","Bahasa Santai")?.takeIf{it in VoiceLanguageStyles}?:"Bahasa Santai")}
-    var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",true))}
+    var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
     val startPtt=remember(context) {preferences.getBoolean("push_to_talk",false)}
     // A Gemini Live system instruction is fixed for the socket lifetime.
     // Reconnect cleanly after a style / Thinking Mode change.

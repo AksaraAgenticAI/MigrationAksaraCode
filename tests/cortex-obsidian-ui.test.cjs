@@ -27,7 +27,9 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexSessionChip\(/);
- assert.match(s,/selectable\(selected=selected,interactionSource=remember\{MutableInteractionSource\(\)\},indication=null,role=Role.Tab/);
+ assert.match(s,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
+ const motion=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt','utf8');
+ assert.match(motion,/pressLayer\.selectable\([\s\S]*?role=Role.Tab/);
  assert.match(s,/key\(slot\)/);
 });
 test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
@@ -43,6 +45,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/OPENCODE\("OpenCode","code"/);
  assert.match(s,/HERMES\("Hermes Agent","brain"/);
  assert.match(s,/CortexSlot.entries.forEach/);
+ assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);

@@ -22,6 +22,8 @@ internal object FluidityTypography {
     })
     val body by lazy { family(14) }
     val heading by lazy { family(24) }
+    val dialog by lazy { FontFamily(Font(R.font.manrope_variable,weight=FontWeight.SemiBold,
+        variationSettings=FontVariation.Settings(FontVariation.weight(600)))) }
     val mono by lazy { FontFamily(Font(R.font.jetbrains_mono_regular)) }
 }
 
@@ -32,16 +34,19 @@ internal class FluidityLens {
     private var width = -1f
     private var height = -1f
     private var radius = -1f
+    private var strength = -1f
     private var cached: RenderEffect? = null
-    fun effect(w:Float,h:Float,r:Float):RenderEffect? {
+    fun effect(w:Float,h:Float,r:Float,refractionScale:Float=1f):RenderEffect? {
         if(Build.VERSION.SDK_INT < 33 || w <= 1f || h <= 1f) return null
         val activeShader = shader ?: return null
         val corner=r.coerceIn(0f,minOf(w,h)*.5f)
-        if(w == width && h == height && corner == radius) return cached
-        width=w; height=h; radius=corner
+        val amount=refractionScale.coerceIn(0f,1f)
+        if(w == width && h == height && corner == radius && amount == strength) return cached
+        width=w; height=h; radius=corner; strength=amount
         cached=runCatching {
             activeShader.setFloatUniform("extent",w,h)
             activeShader.setFloatUniform("corner",corner)
+            activeShader.setFloatUniform("strength",amount)
             android.graphics.RenderEffect.createRuntimeShaderEffect(activeShader,"backdrop").asComposeRenderEffect()
         }.getOrNull()
         return cached
@@ -51,6 +56,7 @@ internal class FluidityLens {
             uniform shader backdrop;
             uniform float2 extent;
             uniform float corner;
+            uniform float strength;
             half4 main(float2 p) {
                 float2 center = extent*0.5;
                 float2 local = p-center;
@@ -63,7 +69,7 @@ internal class FluidityLens {
                     (q.x>q.y ? float2(sign(local.x),0.0) : float2(0.0,sign(local.y)));
                 float2 direction = normal;
                 float bevel = falloff*falloff;
-                float2 samplePoint = clamp(p-direction*band*0.72*bevel, float2(0.5),extent-float2(0.5));
+                float2 samplePoint = clamp(p-direction*band*0.72*bevel*strength, float2(0.5),extent-float2(0.5));
                 half4 color = backdrop.eval(samplePoint);
                 // Directional edge highlight, based on the sampled material luminance.
                 half light = dot(color.rgb,half3(0.2126,0.7152,0.0722));
@@ -73,9 +79,11 @@ internal class FluidityLens {
                 float rim = 1.0-smoothstep(0.0,2.2,max(distance,0.0));
                 float lighting = dot(direction,float2(-0.55,-0.83));
                 half spec = half(rim*(0.13+0.58*max(0.0,lighting)) + bevel*max(0.0,lighting)*0.16);
-                color.rgb = mix(color.rgb,half3(color.a),spec*(0.6+0.4*light));
+                // Give lower-refraction headers a restrained optical rim without changing modal tint.
+                half depthStrength = half(1.0+(1.0-strength)*0.22);
+                color.rgb = mix(color.rgb,half3(color.a),clamp(spec*(0.6+0.4*light)*depthStrength,half(0.0),half(1.0)));
                 half shade = half(bevel*max(0.0,-lighting)*0.20);
-                color.rgb *= half(1.0)-shade;
+                color.rgb *= half(1.0)-shade*depthStrength;
                 return color;
             }
         """

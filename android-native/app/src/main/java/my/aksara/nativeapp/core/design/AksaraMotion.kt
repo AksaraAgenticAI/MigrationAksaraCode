@@ -5,6 +5,8 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.*
@@ -19,10 +21,10 @@ import kotlinx.coroutines.delay
 
 /** V1 motion tokens. No animation modifies measured size or application state. */
 internal object AksaraMotionTokens {
-    const val pressMs=95
+    const val pressMs=90
     const val selectionMs=150
-    const val entranceMs=200
-    const val exitMs=120
+    const val entranceMs=220
+    const val exitMs=180
     const val staggerMs=24
     const val pressScale=.96f
     fun duration(base:Int,allowed:Boolean)=if(allowed)base else 0
@@ -50,6 +52,7 @@ fun Modifier.aksaraBouncyClick(enabled:Boolean=true,onClick:()->Unit):Modifier =
 internal fun Modifier.aksaraMotionClick(
     enabled:Boolean=true,
     hapticFeedback:Boolean=true,
+    selected:Boolean?=null,
     onClick:()->Unit
 ):Modifier {
     val interaction=remember { MutableInteractionSource() }
@@ -70,12 +73,15 @@ internal fun Modifier.aksaraMotionClick(
         },
         label="aksara-press-scale"
     )
-    return graphicsLayer { scaleX=scale;scaleY=scale }.clickable(
-        enabled=enabled,interactionSource=interaction,indication=null,
-        onClick={
-            if(!locked&&hapticFeedback)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
-        }
+    val activate:()->Unit = {
+        if(!locked&&hapticFeedback&&selected!=true)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onClick()
+    }
+    val pressLayer=graphicsLayer { scaleX=scale;scaleY=scale }
+    return if(selected!=null) pressLayer.selectable(
+        selected=selected,enabled=enabled,interactionSource=interaction,indication=null,role=Role.Tab,onClick=activate
+    ) else pressLayer.clickable(
+        enabled=enabled,interactionSource=interaction,indication=null,onClick=activate
     )
 }
 
@@ -117,10 +123,10 @@ internal fun Modifier.aksaraMotionChange(identity:Any?,enabled:Boolean=true):Mod
 }
 
 @Composable
-internal fun aksaraMotionColor(target:Color,enabled:Boolean=true):Color {
+internal fun aksaraMotionColor(target:Color,enabled:Boolean=true,springSelection:Boolean=false):Color {
     val allowed=aksaraMotionAllowed()&&enabled
     val color by animateColorAsState(targetValue=target,
-        animationSpec=if(allowed)tween(AksaraMotionTokens.selectionMs) else snap(),label="aksara-state-color")
+        animationSpec=when { !allowed -> snap(); springSelection -> spring(dampingRatio=.9f,stiffness=Spring.StiffnessMedium); else -> tween(AksaraMotionTokens.selectionMs) },label="aksara-state-color")
     return color
 }
 

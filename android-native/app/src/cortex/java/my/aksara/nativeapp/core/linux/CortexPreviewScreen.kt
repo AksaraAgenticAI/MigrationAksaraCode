@@ -53,6 +53,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -531,7 +532,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.55f) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 CortexOrbit(vm.status,stateColor,Modifier.size(48.dp),dialog.isEmpty() && browserRequest==null)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -546,11 +547,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 key(slot) {
                     CortexSessionChip(slot=slot,selected=slot==selectedSlot,
                         status=vm.slotStatus(slot),modifier=Modifier.weight(1f),
-                        onSelect={if(vm.selectedSlot!=slot) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.selectSlot(slot)})
+                        onSelect={vm.selectSlot(slot)})
                 }
             }
         }
-        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             if(!nativeSelected) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -732,20 +733,16 @@ private fun CortexStorageBrowser(
 
 @Composable
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
-    val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
+    val selectedTint=aksaraMotionColor(if(selected) Color(0x625F7C90) else Color(0x350A1722),springSelection=true)
     val foreground=aksaraMotionColor(if(selected) pale else muted)
-    AksaraGlassSurface(modifier.height(51.dp).clip(RoundedCornerShape(24.dp)).selectable(selected=selected,interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Tab,onClick=onSelect),
-        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=outline) {
+    AksaraGlassSurface(modifier.height(51.dp).aksaraMotionClick(selected=selected,onClick=onSelect),
+        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,surfaceTint=selectedTint) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(16.dp),aksaraMotionColor(if(selected) gold else muted))
             Text(slot.label,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
-        }
-        if(selected) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.60f).height(2.dp)) {
-            drawLine(Brush.horizontalGradient(listOf(Color.Transparent,gold,Color.Transparent)),
-                start=Offset(0f,size.height/2),end=Offset(size.width,size.height/2),strokeWidth=2.dp.toPx(),cap=StrokeCap.Round)
         }
     }
 }
@@ -914,7 +911,7 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
             if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) gold else muted)
             else if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) gold else muted)
             else if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
-            if(label.isNotEmpty()) Text(label,color=if(enabled) gold else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1)
+            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) pale else if(enabled) gold else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
         }
     }
 }
@@ -996,15 +993,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                if(title=="Storage") CortexFolderIcon(Modifier.size(24.dp),gold)
-                else if(title=="GitHub") CortexRepoBranch(Modifier.size(24.dp),gold)
-                else Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
-                Text(if(title=="Doctor") "Cortex Doctor" else if(title=="Runtime") "Cortex Runtime" else title,
-                    color=gold,fontSize=19.sp,fontFamily=FluidityTypography.heading,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
-                Box(Modifier.size(44.dp).semantics { contentDescription="Close Dialog" }.clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
-            }
-            if(title !in setOf("GitHub","Packages","Doctor","Storage")) HorizontalDivider(color=glassEdge.copy(alpha=.55f))
+            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Only overflows on small windows, large fonts or expanded detail.
             Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
         }
@@ -1149,9 +1138,6 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text("Cortex Initialization",color=gold,fontSize=20.sp,fontFamily=FluidityTypography.heading,fontWeight=FontWeight.SemiBold)
-        }
         Text("Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader.",color=pale,fontSize=13.sp)
         for (label in listOf("Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
             Text("• $label",color=pale,fontSize=12.sp)

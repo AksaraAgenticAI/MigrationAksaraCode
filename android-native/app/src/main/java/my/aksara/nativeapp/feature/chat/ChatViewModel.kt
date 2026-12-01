@@ -80,6 +80,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var storageReadable = true
     private var activeAttachment: ActiveAttachment? = null
     init {
+        NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
         viewModelScope.launch {
             try {
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
@@ -209,13 +210,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update { clearAnswerDiagnostics(it.copy(messages = selected.messages,
             nextJourney = null, error = null, resumedFromHistory = true)) }
     }
-    fun clearScreen() { if (!state.value.busy&&!archiveMutation) {
+    fun clearScreen():Boolean {
+        if (!state.value.loaded || state.value.busy || archiveMutation) return false
         activeAttachment=null
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
             summaryStatus = "not_requested", resumedFromHistory = false)) }
         viewModelScope.launch { runCatching { persistContext() } }
-    } }
+        return true
+    }
     fun refreshProviders(probe:Boolean=false): Job {
         // Only the latest health refresh may publish status; a late older request
         // must never undo a newer verified result or outage report.
@@ -831,9 +834,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     while(isActive){
                         delay(5000)
                         if(activeRequestId!=requestId)break
+                        pending.flush() // Include all received text in the durable checkpoint.
                         val current=state.value.messages.lastOrNull{it.id==assistant.id}
                         if(current!=null&&current.incomplete&&current.text.length>savedChars){
-                            try{persistArchive();savedChars=current.text.length}
+                            try{archiveMutex.withLock{check(storageReadable);store.saveStreamingCheckpoint(current)};savedChars=current.text.length}
                             catch(e:CancellationException){throw e}catch(_:Exception){} // final save retains visible text
                         }
                     }
@@ -980,8 +984,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext=AksaraContinuousLearning.failed(savedContext,if(e is ApiFailure)"backend" else "transport-or-storage")
                 }
                 mutable.update { it.copy(failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext)) }
-                val retry = (e as? ApiFailure)?.retryAfter?.toIntOrNull()
-                val recovery=when((e as? ApiFailure)?.status){429->"Provider mencapai had kadar. Tunggu sebelum cuba semula.";401,403->"Semak konfigurasi atau kebenaran gateway.";503,502,504->"Gateway atau provider tidak tersedia. Teks separa dikekalkan.";else->"Tiada pengulangan automatik inferens; gunakan Retry jika perlu."}
+                val retry = ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter)
+                val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
                 mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
                 val publicHint = if(!publicOnly && (e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
                 val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +

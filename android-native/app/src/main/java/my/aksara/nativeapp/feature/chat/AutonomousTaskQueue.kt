@@ -48,8 +48,16 @@ internal object AutonomousTaskQueue {
         try{stream.write(q.json().toString().toByteArray());atomic.finishWrite(stream)}catch(e:Exception){atomic.failWrite(stream);throw e}
     }
     @Synchronized fun load(c:Context,id:String):Queue{
-        val f=file(c,id);require(f.isFile&&f.length() in 1..2_000_000)
-        val j=JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8));require(j.getString("id")==id)
+        val f=file(c,id)
+        // AtomicFile may recover its backup even if the base file was interrupted.
+        for(suffix in listOf(".bak",".new"))require(!Files.isSymbolicLink(File(f.path+suffix).toPath()))
+        val bytes=AtomicFile(f).openRead().use{input->
+            val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+            while(true){val n=input.read(buffer);if(n<0)break;require(output.size()+n<=2_000_000);output.write(buffer,0,n)}
+            output.toByteArray()
+        }
+        require(bytes.isNotEmpty())
+        val j=JSONObject(String(bytes,Charsets.UTF_8));require(j.getString("id")==id)
         val a=j.getJSONArray("entries");require(a.length() in 1..64)
         val entries=List(a.length()){i->val e=a.getJSONObject(i);Entry(e.getString("id"),e.getString("command"),e.getInt("priority"),e.getString("state"),e.optLong("elapsed"),e.optString("error"))}
         require(entries.map{it.id}.distinct().size==entries.size&&entries.all{valid(it.id)&&it.priority in 0..2})

@@ -8,7 +8,13 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
@@ -20,6 +26,27 @@ import my.aksara.nativeapp.R
 
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
+    if(ocean && !LocalAksaraMotionLocked.current) {
+        val appearance=LocalAksaraAppearance.current
+        val state=appearance?.state
+        if(state?.wallpaper=="midnight") {
+            Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101C2B),Color(0xFF060B12)))))
+            return
+        }
+        if(state?.wallpaper=="custom" && appearance!=null) {
+            val photo by produceState<ImageBitmap?>(null,state.revision) {
+                value=withContext(Dispatchers.IO){runCatching{BitmapFactory.decodeFile(appearance.photo.absolutePath)?.asImageBitmap()}.getOrNull()}
+            }
+            if(photo!=null) {
+                Box(modifier.fillMaxSize()) {
+                    Image(photo!!,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    // A fixed legibility floor, not an exposed glass-physics slider.
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f)))
+                }
+                return
+            }
+        }
+    }
     if(ocean) {
         // Source photograph is unmodified. One draw, no duplicate bitmap or offscreen feather layer.
         Image(painterResource(R.drawable.aksara_ocean),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)

@@ -6,6 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.*
@@ -36,6 +38,7 @@ internal fun AksaraGlassModal(
     // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
+        val usableHeight=(availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(
             Modifier.fillMaxSize()
                 .background(AksaraModalStyle.scrim)
@@ -47,10 +50,8 @@ internal fun AksaraGlassModal(
                     .padding(horizontal = AksaraModalStyle.side)
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    .heightIn(max = availableHeight - maxOf(
-                        28.dp, margins.top + margins.bottom + 16.dp
-                    ))
-                    .height(minOf(preferredHeight, availableHeight - 60.dp))
+                    .heightIn(max = usableHeight)
+                    .height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp)))
                     .aksaraModalEntrance()
                     .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
@@ -63,5 +64,18 @@ internal fun AksaraGlassModal(
                 content()
             }
         }
+    }
+}
+
+/** Center the title independently of the back control; no redundant close X. */
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f) {
+    val backDescription=uiLabel("Back","Kembali")
+    Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            AksaraText(title,size=size,line=size*1.3f,weight=600,family=FluidityTypography.dialog)
+        }
+        AksaraButton("",onBack,Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
+            contentDescription=backDescription
+        },icon="arrow-left",height=44.dp,iconSize=19.dp)
     }
 }

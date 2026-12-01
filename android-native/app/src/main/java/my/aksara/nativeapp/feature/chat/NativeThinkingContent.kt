@@ -52,7 +52,7 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             thinkingModeIds.forEachIndexed{index,id->
-                val tint=aksaraMotionColor(if(active==index)AksaraColors.gold else AksaraColors.muted)
+                val tint=aksaraMotionColor(if(active==index)uiAccent() else AksaraColors.muted)
                 Column(Modifier.weight(1f).aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Box(Modifier.size(42.dp).background(Brush.radialGradient(listOf(tint.copy(alpha=if(active==index).22f else 0f),Color.Transparent)),CircleShape),contentAlignment=Alignment.Center){
                         AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
@@ -62,9 +62,9 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
                 }
             }
         }
-        val sliderColors=SliderDefaults.colors(thumbColor=AksaraColors.gold,activeTrackColor=AksaraColors.gold,inactiveTrackColor=AksaraColors.muted.copy(alpha=.32f),activeTickColor=Color.Transparent,inactiveTickColor=Color.Transparent,disabledActiveTickColor=Color.Transparent,disabledInactiveTickColor=Color.Transparent)
+        val sliderColors=SliderDefaults.colors(thumbColor=uiAccent(),activeTrackColor=uiAccent(),inactiveTrackColor=AksaraColors.muted.copy(alpha=.32f),activeTickColor=Color.Transparent,inactiveTickColor=Color.Transparent,disabledActiveTickColor=Color.Transparent,disabledInactiveTickColor=Color.Transparent)
         Slider(value=visualPosition,onValueChange={dragging=true;position=it},onValueChangeFinished={dragging=false;select(position.roundToInt().coerceIn(0,2))},valueRange=0f..2f,steps=1,enabled=enabled,modifier=Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},colors=sliderColors,track={sliderState->SliderDefaults.Track(sliderState=sliderState,enabled=enabled,colors=sliderColors,drawStopIndicator={})},thumb={
-            Box(Modifier.size(20.dp).background(if(enabled) AksaraColors.gold else AksaraColors.muted,CircleShape))
+            Box(Modifier.size(20.dp).background(if(enabled) uiAccent() else AksaraColors.muted,CircleShape))
         })
     }
 }

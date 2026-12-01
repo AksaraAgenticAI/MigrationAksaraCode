@@ -281,7 +281,7 @@ internal object TodayMapConfig {
                         BasicTextField(searchTerm,{searchTerm=it.take(90)},
                             Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=10.dp),
                             singleLine=true,
-                            textStyle=AksaraTypography.style(11f,16f),
+                            textStyle=AksaraTypography.style(11f,16f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                             cursorBrush=SolidColor(AksaraColors.gold),
                             decorationBox={inner->Box {
                                 if(searchTerm.isBlank())AksaraText("Cari tempat atau alamat",
@@ -373,7 +373,7 @@ internal object TodayMapConfig {
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(39.dp),radius=12.dp) {
                         BasicTextField(trafficKey,{trafficKey=it.take(128)},
                             Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=9.dp),
-                            singleLine=true,visualTransformation=PasswordVisualTransformation(),textStyle=AksaraTypography.style(11f,16f),
+                            singleLine=true,visualTransformation=PasswordVisualTransformation(),textStyle=AksaraTypography.style(11f,16f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                             cursorBrush=SolidColor(AksaraColors.gold),
                             decorationBox={inner->Box {
                                 if(trafficKey.isBlank())AksaraText("Masukkan TomTom API key (tidak disimpan)",

@@ -22,7 +22,7 @@ internal object TutorialRegistry {
     private val media=kali+Need.FFMPEG
     private val legacyCategories=listOf(
         Category("start","Getting Started","start",listOf(
-            l("navigation","Navigasi Aksara","Tiga ruang utama tanpa menu berlebihan.","Swipe dari Bilik Antara ke Aksara Today atau Kali Linux. Gunakan Back untuk kembali. Tutorial dibuka daripada kad paling atas Today.","Native UI",trouble="Jika dialog terbuka, tutup sebelum swipe.",keywords="home dashboard gesture"),
+            l("navigation","Navigasi Aksara","Tiga ruang utama tanpa menu berlebihan.","Tekan ikon tiga baris di kiri header Main Chat atau swipe ke kanan untuk Aksara Today. Swipe ke kiri untuk kembali; swipe ke kiri dari chat untuk Kali Linux. Tutorial berada pada kad pertama.","Native UI",trouble="Jika dialog terbuka, tutup sebelum swipe.",keywords="home dashboard gesture"),
             l("first-chat","Mula berbual","Tanya dalam bahasa santai atau teknikal.","Tulis soalan dan tekan Send. Chat memilih laluan mengikut tugasan.","Adaptive AI",cloud,listOf(e("Terangkan relativiti dalam bahasa santai",Route.CHAT)),"Semak sambungan dan status provider."),
             l("quick","Akses pantas","Gunakan kapsul, Portal, carian dan Settings.","Buka ikon pada header atau chatbox. Gunakan widget Android untuk akses dari home screen.","Native navigation",keywords="portal hub settings widget")
         )),
@@ -118,8 +118,8 @@ internal object TutorialRegistry {
             l("runtime-status","Runtime & Native Bridge","Lihat capability dan prestasi yang dilaporkan.","Gunakan arahan status, metrics dan native bridge; refresh provider jika perlu.","Runtime telemetry",native,listOf(e("/agent status",Route.STATUS),e("/agent metrics",Route.STATUS),e("/agent capabilities",Route.STATUS),e("status native bridge",Route.CHAT)),"Tiada sampel bermaksud belum diukur, bukan semestinya offline.")
         )),
         Category("today","Aksara Today & Widgets","today",listOf(
-            l("clock-weather","Masa, kalendar & cuaca","Kad gabungan masa dan cuaca dengan dua sasaran sentuhan.","Tekan bahagian jam untuk kalendar, bahagian cuaca untuk ramalan. Tarik bawah untuk refresh.","Today dashboard",setOf(Need.LOCATION),trouble="Jam berfungsi tanpa izin lokasi. Cuaca memerlukan lokasi dan Internet."),
-            l("prayer","Waktu Solat & Hijrah","Waktu solat, zon, Hijrah, kiraan dan tazkirah.","Buka kad waktu solat, pilih zon manual atau automatik. Semak waktu daripada JAKIM.","Today / e-Solat",cloud),
+            l("clock-weather","Masa, kalendar & cuaca","Dua kad bersebelahan untuk masa dan cuaca.","Tekan kad jam untuk kalendar dan kad cuaca untuk ramalan. Tarik bawah untuk refresh.","Today dashboard",setOf(Need.LOCATION),trouble="Jam berfungsi tanpa izin lokasi. Cuaca memerlukan lokasi dan Internet."),
+            l("prayer","Waktu Solat & Hijrah","Waktu solat, zon, Hijrah, kiraan dan tazkirah.","Buka kad waktu solat untuk countdown, progress, zon manual atau automatik dan tazkirah. Jadual daripada JAKIM.","Today / e-Solat",cloud),
             l("market","Pasaran Kripto & GitHub","Harga, trend dan aktiviti pembangunan.","Tekan kad untuk butiran; semak freshness dan label cache. Penapis Syariah bergantung sumber yang dilaporkan.","Today feeds",cloud,trouble="Harga bukan nasihat pelaburan."),
             l("widgets","Android Widgets","Today, Clock, Weather, Prayer dan Quick Access.","Tekan lama home screen Android, pilih Widgets, cari Aksara dan tambah widget yang diperlukan.","AppWidget",trouble="Refresh lokasi/cuaca bergantung izin, cache dan OS.")
         )),
@@ -129,7 +129,6 @@ internal object TutorialRegistry {
         ))
     )
     private fun cortexText(value:String):String = value
-        .replace("Swipe dari Bilik Antara ke Aksara Today atau Kali Linux. Gunakan Back untuk kembali. Tutorial dibuka daripada kad paling atas Today.","Swipe dari Bilik Antara ke Cortex. Akses swipe Today ditangguhkan dalam build ini.")
         .replace("Agentic AI → Launch Hermes","Cortex → Hermes Agent → Launch")
         .replace("Agentic AI → Launch OpenCode","Cortex → OpenCode → Launch")
         .replace("Buka Agentic AI dan Launch Hermes","Buka slot Hermes Agent dan tekan Launch")

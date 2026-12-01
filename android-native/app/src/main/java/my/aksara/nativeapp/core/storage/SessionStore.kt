@@ -41,10 +41,28 @@ internal object SessionIndexJournal {
     }
 }
 
+/** One encrypted progress sidecar; canonical v1 remains downgrade compatible. */
+internal data class StreamingCheckpoint(val id:String,val at:Long,val text:String) {
+    fun appliesTo(message:Message):Boolean = message.id==id&&message.at==at&&message.role=="assistant"&&
+        message.incomplete&&text.length>message.text.length&&text.startsWith(message.text)
+    fun encode():String=JSONObject().put("schema",1).put("id",id).put("at",at).put("text",text).toString()
+    companion object {
+        fun decode(value:String):StreamingCheckpoint {
+            val j=JSONObject(value)
+            require(j.getInt("schema")==1)
+            val id=j.getString("id")
+            val text=j.getString("text")
+            require(id.length in 1..200&&text.length in 1..100_000)
+            return StreamingCheckpoint(id,j.getLong("at"),text)
+        }
+    }
+}
+
 class SessionStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "conversation.enc"))
     private val index = AtomicFile(File(context.noBackupFilesDir, "session-index-v1.enc"))
     private val journal = AtomicFile(File(context.noBackupFilesDir, "session-index-pending-v1.enc"))
+    private val streamCheckpoint = AtomicFile(File(context.noBackupFilesDir, "session-stream-checkpoint-v1.enc"))
     private fun exists(target:AtomicFile)=target.baseFile.exists()||File(target.baseFile.path+".bak").exists()
     private fun journalStarts(payload:String):List<String>? = if(exists(journal))SessionIndexJournal.matching(payload,readEncrypted(journal))else null
     private fun key(): SecretKey {
@@ -67,6 +85,16 @@ class SessionStore(context: Context) {
         val stream = target.startWrite()
         try { stream.write(encrypted); target.finishWrite(stream) }
         catch (e: Exception) { target.failWrite(stream); throw e }
+    }
+    private fun readCheckpoint():StreamingCheckpoint? = if(exists(streamCheckpoint))
+        runCatching{StreamingCheckpoint.decode(readEncrypted(streamCheckpoint))}.getOrNull() else null
+    internal suspend fun saveStreamingCheckpoint(message:Message) = withContext(Dispatchers.IO) {
+        require(exists(file)&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..100_000)
+        val previous=readCheckpoint()
+        if(previous==null||previous.id!=message.id||previous.at!=message.at||
+            (message.text.length>previous.text.length&&message.text.startsWith(previous.text))) {
+            writeEncrypted(streamCheckpoint,StreamingCheckpoint(message.id,message.at,message.text).encode())
+        }
     }
     suspend fun load(): List<Message> = loadSnapshot().messages
     suspend fun loadSnapshot(): SessionSnapshot = withContext(Dispatchers.IO) {
@@ -102,7 +130,9 @@ class SessionStore(context: Context) {
         }.getOrDefault(emptyList())
         val pending=runCatching{journalStarts(payload)}.getOrNull()
         val validIds = messages.mapTo(HashSet()) { it.id }
-        SessionSnapshot(messages, (pending ?: (embedded + fromIndex)).distinct().filter { it in validIds })
+        val checkpoint=readCheckpoint()
+        val recovered=if(checkpoint==null)messages else messages.map{m->if(checkpoint.appliesTo(m))m.copy(text=checkpoint.text)else m}
+        SessionSnapshot(recovered, (pending ?: (embedded + fromIndex)).distinct().filter { it in validIds })
     }
     suspend fun save(messages: List<Message>, starts: List<String>? = null) = withContext(Dispatchers.IO) {
         val data = JSONArray().apply {
@@ -134,6 +164,11 @@ class SessionStore(context: Context) {
             // An index write failure after the archive commit is recoverable via
             // the journal. Do not roll back the visible archive or claim it failed.
             runCatching{writeEncrypted(index,JSONArray(selected).toString())}.onSuccess{journal.delete()}
+        }
+        // Only discard the sidecar after the canonical commit succeeds.
+        if(exists(streamCheckpoint)){
+            val checkpoint=readCheckpoint()
+            if(checkpoint==null||messages.none{checkpoint.appliesTo(it)})streamCheckpoint.delete()
         }
     }
 }

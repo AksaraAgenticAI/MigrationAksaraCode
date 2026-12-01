@@ -27,13 +27,12 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
         catch(e:CancellationException){throw e}
         catch(e:Exception){failure="Katalog skills belum tersedia dalam binaan ini."}
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=520.dp) {
+    fun back(){if(org!=null){org=null;query=""}else onClose()}
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
+    CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
+    AksaraGlassModal(onClose={back()},preferredHeight=520.dp) {
         Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(org!=null) AksaraButton("Back",{org=null;query=""},Modifier.width(62.dp),size=11f,height=36.dp)
-                AksaraText(org?:"Plugins",Modifier.weight(1f),size=16f,weight=650)
-                AksaraButton("×",onClose,Modifier.width(36.dp),size=20f,height=36.dp)
-            }
+            AksaraDialogHeader(org?:uiLabel("Plugins","Plugin"),onBack={back()})
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=17.dp,role=LiquidGlassRole.Row) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon("search",Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
@@ -67,4 +66,5 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
             }
         }
     }
+}
 }

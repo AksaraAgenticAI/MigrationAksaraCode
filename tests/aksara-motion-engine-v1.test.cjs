@@ -121,7 +121,7 @@ const checks=[
     "Today cards",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt",
     [
-      "if(onClick!=null)Modifier.aksaraBouncyClick(onClick=onClick) else Modifier"
+      "modifier.aksaraBouncyClick(onClick=onClick)"
     ]
   ],
   [

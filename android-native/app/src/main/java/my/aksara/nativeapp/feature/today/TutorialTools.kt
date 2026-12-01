@@ -28,7 +28,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
 @Composable private fun ToolInput(value:String,onChange:(String)->Unit,placeholder:String,singleLine:Boolean=true){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         BasicTextField(value,onChange,Modifier.fillMaxWidth().padding(12.dp),singleLine=singleLine,
-            textStyle=AksaraTypography.style(12f,18f).copy(color=AksaraColors.text),cursorBrush=SolidColor(AksaraColors.gold),
+            textStyle=AksaraTypography.style(12f,18f).copy(color=AksaraUnifiedGlass.primary,fontFamily=FluidityTypography.body),cursorBrush=SolidColor(AksaraColors.gold),
             decorationBox={inner->Box{if(value.isBlank())AksaraText(placeholder,size=12f,color=AksaraColors.muted);inner()}})
     }
 }
