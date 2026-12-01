@@ -123,10 +123,10 @@ internal fun Modifier.aksaraMotionChange(identity:Any?,enabled:Boolean=true):Mod
 }
 
 @Composable
-internal fun aksaraMotionColor(target:Color,enabled:Boolean=true):Color {
+internal fun aksaraMotionColor(target:Color,enabled:Boolean=true,springSelection:Boolean=false):Color {
     val allowed=aksaraMotionAllowed()&&enabled
     val color by animateColorAsState(targetValue=target,
-        animationSpec=if(allowed)tween(AksaraMotionTokens.selectionMs) else snap(),label="aksara-state-color")
+        animationSpec=when { !allowed -> snap(); springSelection -> spring(dampingRatio=.9f,stiffness=Spring.StiffnessMedium); else -> tween(AksaraMotionTokens.selectionMs) },label="aksara-state-color")
     return color
 }
 
