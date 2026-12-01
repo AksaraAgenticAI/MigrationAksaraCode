@@ -102,7 +102,7 @@ import my.aksara.nativeapp.feature.tools.*
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
         Box(Modifier.fillMaxSize().background(AksaraModalStyle.scrim).clickable(onClick=requestClose))
-        val providerBack=fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
+        fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
         val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
         val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
@@ -129,29 +129,13 @@ import my.aksara.nativeapp.feature.tools.*
                 } else {
                     val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"AKSARA GAME";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(kind in setOf("library","novel","literary-notice")) {
-                    if(isAgenticPanel){
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            AksaraButton("‹",{expandedProviderId=""},Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
-                            AksaraIcon("terminal",Modifier.size(19.dp),AksaraColors.gold)
-                            AksaraText("Agentic AI",Modifier.weight(1f),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.dialog else if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
+                        // Preserve the locked literary header and its dismissal behavior.
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.dialog else if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
+                            }
                             AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                         }
-                        Spacer(Modifier.height(6.dp))
-                        AksaraText("Autonomous reasoning, adaptive learning and code execution.",size=11f,line=16f,color=Color(0xffc4bfba))
-                    }else Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind in setOf("literary-notice","thinking","attachments","plugins","connection"))Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            if(kind=="connection" && expandedProviderId.isBlank()){
-                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                                    ReactiveAdaptiveIcon(state.providerRefreshing || state.busy,true,Modifier.size(23.dp))
-                                    AksaraText(title,size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.dialog else if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
-                                }
-                            }else AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.dialog else if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
-                            val subtitle=when(kind){"connection"->"";"code"->"Lima runtime untuk menjalankan kod termasuk C++20. Pratonton HTML/CSS diasingkan dalam sandbox. Runtime lain hanya disahkan selepas kod berjaya dijalankan.";"terminal"->"Terminal native dalam proses berasingan. Shell Android, bukan shell server.";"thinking"->"";"attachments"->"";"game-hub"->"Pilih permainan";else->""}
-                            if(subtitle.isNotEmpty()){Spacer(Modifier.height(8.dp));AksaraText(subtitle,size=if(kind=="code")11.5f else 12f,line=18.6f,color=Color(0xffc4bfba))}
-                        }
-                        AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
-                    }
-
                     } else {
                         val localizedTitle=when(kind){
                             "external-home"->uiLabel("Open Main Website?","Buka Laman Utama?")
