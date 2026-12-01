@@ -29,10 +29,6 @@ import my.aksara.nativeapp.R
     if(ocean && !LocalAksaraMotionLocked.current) {
         val appearance=LocalAksaraAppearance.current
         val state=appearance?.state
-        if(state?.wallpaper=="midnight") {
-            Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101C2B),Color(0xFF060B12)))))
-            return
-        }
         if(state?.wallpaper=="custom" && appearance!=null) {
             val photo by produceState<ImageBitmap?>(null,state.revision) {
                 value=withContext(Dispatchers.IO){runCatching{BitmapFactory.decodeFile(appearance.photo.absolutePath)?.asImageBitmap()}.getOrNull()}
