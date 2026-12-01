@@ -20,10 +20,12 @@ test("file sizes and destination URIs are validated",()=>{
  assert.throws(()=>Large.validatedFile({name:"files/aksaraabc001",uri:"https://example.org/f",mimeType:"application/pdf",sizeBytes:10}));
 });
 test("Gemini resumable start, ACTIVE verification and signed receipt work without leaking API key",async()=>{
- const oldFetch=global.fetch,oldKey=process.env.GEMINI_API_KEY,oldSecret=process.env.AKSARA_UPLOAD_SIGNING_SECRET;
+ const oldFetch=global.fetch,oldKey=process.env.GEMINI_API_KEY,oldSecret=process.env.AKSARA_UPLOAD_SIGNING_SECRET,oldOrigin=process.env.ALLOWED_ORIGIN;
+ const origin="https://aksara-native-gateway.netlify.app";
  try{
   process.env.GEMINI_API_KEY=env.GEMINI_API_KEY;
   delete process.env.AKSARA_UPLOAD_SIGNING_SECRET;
+  process.env.ALLOWED_ORIGIN=origin;
   let n=0;
   global.fetch=async(url,opts={})=>{
     assert.equal(opts.headers["x-goog-api-key"],env.GEMINI_API_KEY);
@@ -32,9 +34,13 @@ test("Gemini resumable start, ACTIVE verification and signed receipt work withou
     if(url.endsWith("/v1beta/files/aksaraabc001"))return new Response(JSON.stringify({name:"files/aksaraabc001",uri,mimeType:"application/pdf",sizeBytes:"5000000",state:"ACTIVE"}),{status:200});
     throw Error("Unexpected URL "+url);
   };
-  const post=b=>handler({httpMethod:"POST",headers:{origin:"https://shaifulridhwan-penulispuisigayabebas.netlify.app","x-forwarded-for":"198.51.100.20"},body:JSON.stringify(b)});
+  const post=b=>handler({httpMethod:"POST",headers:{origin,"x-forwarded-for":"198.51.100.20"},body:JSON.stringify(b)});
   const a=await post({action:"start",mimeType:"application/pdf",name:"book.pdf",sizeBytes:5000000});
   assert.equal(a.statusCode,200);
+  assert.equal(a.headers["Access-Control-Allow-Origin"],origin);
+  const denied=await handler({httpMethod:"POST",headers:{origin:"https://example.org"},body:"{}"});
+  assert.equal(denied.statusCode,403);
+  assert.equal(denied.headers["Access-Control-Allow-Origin"],origin);
   assert.ok(!a.body.includes(env.GEMINI_API_KEY));
   const started=JSON.parse(a.body);
   assert.ok(started.uploadUrl.includes("upload_id="));
@@ -47,6 +53,7 @@ test("Gemini resumable start, ACTIVE verification and signed receipt work withou
   assert.equal(n,2);
  }finally{
   global.fetch=oldFetch;
+  if(oldOrigin===undefined)delete process.env.ALLOWED_ORIGIN;else process.env.ALLOWED_ORIGIN=oldOrigin;
   if(oldKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=oldKey;
   if(oldSecret===undefined)delete process.env.AKSARA_UPLOAD_SIGNING_SECRET;else process.env.AKSARA_UPLOAD_SIGNING_SECRET=oldSecret;
  }
