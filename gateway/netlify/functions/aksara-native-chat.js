@@ -170,7 +170,7 @@ function geminiErrorDetails(payload,header,now=Date.now()){
  const delays=details.filter(d=>d?.["@type"]==="type.googleapis.com/google.rpc.RetryInfo").map(d=>String(d.retryDelay||"")).filter(x=>/^\d+(?:\.\d+)?s$/.test(x)).map(x=>Math.ceil(parseFloat(x)));
  const n=Number(header),headerDelay=Number.isFinite(n)&&n>0?n:header?Math.ceil((Date.parse(header)-now)/1000):0;
  const retry=Math.max(0,Number.isFinite(headerDelay)?headerDelay:0,...delays);
- return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,upstreamReason:safeUpstreamReason,quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
+ return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,...(safeUpstreamReason?{upstreamReason:safeUpstreamReason}:{}),quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
 }
 async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudget=18000,fetchFn=fetch}){
  let model=modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
