@@ -94,9 +94,11 @@ object AksaraTypography {
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
-    val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
     val fluid=LocalFluidityEnabled.current
     val locked=LocalAksaraMotionLocked.current
+    val selectedFamily=if(fluid && family==AksaraTypography.heading) {
+        if(locked)FluidityTypography.literaryHeading else FluidityTypography.body
+    } else family
     val ink=when {
         !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) -> uiAccent()
         fluid && color==AksaraColors.text -> if(locked) Color(0xFFF3F5F7) else AksaraUnifiedGlass.primary

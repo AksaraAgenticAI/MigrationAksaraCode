@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import my.aksara.nativeapp.core.design.*
 
 private val controlBrush get() = cssGradient(145f, listOf(
@@ -39,11 +41,18 @@ private val controlBrush get() = cssGradient(145f, listOf(
 private val controlEdge = Color(244,213,166,77)
 private val brightEdge = Color(244,213,166,148)
 
+/** Keep the existing API for previews and other callers. */
+@Composable internal fun ReactiveThinkingButton(processing:Boolean,mode:String,onClick:()->Unit) =
+    ReactiveThinkingButton(processing,mode,44.dp,onClick)
+@Composable internal fun ReactiveSendButton(enabled:Boolean,onClick:()->Unit) =
+    ReactiveSendButton(enabled,44.dp,onClick)
+
 /** Responds to a pending assistant turn only; does not claim access to hidden reasoning. */
 @Composable
 internal fun ReactiveThinkingButton(
     processing: Boolean,
     mode: String,
+    controlSize:Dp,
     onClick: () -> Unit
 ) {
     // Android's animator scale is the system-level reduced-motion switch.
@@ -59,7 +68,7 @@ internal fun ReactiveThinkingButton(
         intensity
     } else if (processing) .75f else .25f
     AksaraGlassSurface(
-        Modifier.size(44.dp).aksaraBouncyClick(onClick = onClick).semantics {
+        Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
             contentDescription = "Thinking Mode"
             stateDescription = thinkingModeLabel(mode) +
                 if (processing) " · Memproses" else " · Sedia"
@@ -80,9 +89,9 @@ internal fun ReactiveThinkingButton(
 }
 
 @Composable
-internal fun ReactiveSendButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
     AksaraGlassSurface(
-        Modifier.size(44.dp).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
+        Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
             contentDescription = "Hantar soalan"
             testTag = "send-glass-button"
         }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
@@ -197,5 +206,27 @@ internal fun ReactiveAdaptiveIcon(
         }
         drawCircle(gold.copy(alpha=(if(active) .30f else .16f)+beat*.10f),unit*.18f,center)
         drawCircle(gold,unit*(.082f+.012f*beat),center)
+    }
+}
+
+/** V39: Voice remains a real permission/session entry, without a second glass capsule. */
+@Composable internal fun ComposerVoiceButton(status:VoiceLinkState,motionVisible:Boolean,onClick:()->Unit){
+    Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onClick).semantics{
+        contentDescription="Voice Chat";stateDescription=status.description;testTag="voice-composer-button"
+    },contentAlignment=Alignment.Center){
+        ReactiveVoiceWave(status,Modifier.size(21.dp),motionVisible)
+    }
+}
+
+/** The same entry and live health source in both Settings and Thinking. */
+@Composable internal fun AdaptiveEntryRow(state:ChatState,showStatus:Boolean,onClick:()->Unit){
+    val status=ProviderConnectionStatus.label(state.providers)
+    val short=when(status){"Backend unreachable"->"Unreachable";"Status unavailable"->"Unavailable";else->status}
+    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick)
+        .semantics{contentDescription="Adaptive AI";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}
+        .padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        ReactiveAdaptiveIcon(active=state.providerRefreshing||state.busy,motionVisible=true,modifier=Modifier.size(20.dp))
+        AksaraText("Adaptive AI",Modifier.weight(1f),size=13f,weight=500)
+        if(showStatus)AksaraText(short,size=10.5f,color=ProviderStatusPalette.color(status))
     }
 }

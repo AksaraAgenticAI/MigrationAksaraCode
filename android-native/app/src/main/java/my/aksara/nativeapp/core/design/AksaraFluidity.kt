@@ -21,8 +21,12 @@ internal object FluidityTypography {
             variationSettings=FontVariation.Settings(FontVariation.weight(it),FontVariation.opticalSizing(optical.sp)))
     })
     val body by lazy { family(14) }
-    val heading by lazy { family(24) }
-    val dialog by lazy { FontFamily(Font(R.font.manrope_variable,weight=FontWeight.SemiBold,
+    // V40: UI titles use the very same Inter family and optical settings as body copy.
+    val heading get() = body
+    val dialog get() = body
+    // Retain the former title families for explicitly protected literary surfaces.
+    val literaryHeading by lazy { family(24) }
+    val literaryDialog by lazy { FontFamily(Font(R.font.manrope_variable,weight=FontWeight.SemiBold,
         variationSettings=FontVariation.Settings(FontVariation.weight(600)))) }
     val mono by lazy { FontFamily(Font(R.font.jetbrains_mono_regular)) }
 }

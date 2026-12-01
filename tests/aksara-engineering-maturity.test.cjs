@@ -28,12 +28,12 @@ test("Motion timing retains shared tokens and protected literary scope", () => {
   for(const text of ["pressMs=90","entranceMs=220","exitMs=180","LocalAksaraMotionLocked","aksaraAnimationsEnabled()"]) assert.ok(s.includes(text));
 });
 
-test("Typography uses bundled Manrope for dialog headings and JetBrains Mono for agent output",()=>{
-  const font=fs.readFileSync(path.join(root,"android-native/app/src/main/res/font/manrope_variable.ttf"));
+test("V40 uses shared Inter for UI headers and preserves literary typography and terminal mono",()=>{
+  const font=fs.readFileSync(path.join(root,"android-native/app/src/main/res/font/inter_variable.ttf"));
   assert.ok(font.length>100000);
-  assert.match(read(main+"core/design/AksaraFluidity.kt"),/R\.font\.manrope_variable/);
+  assert.match(read(main+"core/design/AksaraFluidity.kt"),/R\.font\.inter_variable/);
   assert.match(read(main+"feature/chat/OfficialPluginsDialog.kt"),/AksaraDialogHeader\(/);
-  assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,family=FluidityTypography.dialog/);
+  assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
 });
 test("Nous mark uses original upstream artwork",()=>{
@@ -172,7 +172,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
 test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
   assert.match(m,/Modifier.align\(Alignment.Center\).padding\(horizontal=48.dp\)/);
-  assert.match(m,/weight=600,family=FluidityTypography.dialog/);
+  assert.match(m,/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(m,/icon="arrow-left",height=44.dp,iconSize=19.dp/);
   assert.match(s,/AksaraDialogHeader\(/);
   assert.match(s,/AksaraSettingsCluster \{/);
@@ -280,4 +280,42 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
   assert.match(design,/val primary = Color\(0xFFF4F7FB\)/);
   assert.match(design,/val accent = Color\(0xFFFFFFFF\)/);
+});
+
+test("V38 composer keeps one editor across measured inline and expanded modes",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt"),c=read(main+"feature/chat/AdaptiveComposerLayout.kt");
+  const form=s.split('testTagCompat("composer-form")')[1].split('if(overlay!=null && overlay!="attachments")')[0];
+  assert.match(s,/heightIn\(min=48.dp,max=164.dp\).testTagCompat\("composer-form"\)/);
+  assert.match(form,/radius=24.dp/);
+  assert.equal((form.match(/BasicTextField\(/g)||[]).length,1);
+  assert.match(form,/singleLine=false,minLines=1,maxLines=Int.MAX_VALUE/);
+  assert.match(c,/val inlineWidth=/);
+  assert.match(c,/it.lineCount>1\|\|it.hasVisualOverflow/);
+  assert.match(c,/if\(expanded\)w else inlineWidth/);
+  assert.match(c,/field.placeRelative\(0,0\)/);
+  assert.match(c,/maxH-controlsH-gap/);
+  assert.match(c,/animateContentSize/);
+});
+test("V39 removes second header and moves voice and adaptive entry points without engine changes",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),u=read(main+"feature/chat/AksaraSettings.kt"),r=read(main+"feature/chat/ReactiveControls.kt");
+  assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
+  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-permission"\)\}/);
+  assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
+  assert.match(s,/"connection"->connectionParent.also/);
+  assert.match(o,/NativeThinkingContent\(state,onMode\)\s+AdaptiveEntryRow\(state,showStatus=false\)/);
+  const account=u.split("val account=LocalAksaraAccount.current")[1].split('uiLabel("Customize"')[0];
+  assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
+  assert.match(r,/ProviderConnectionStatus.label\(state.providers\)/);
+  assert.doesNotMatch(r,/onLongClickLabel="Adaptive AI"|onAdaptive:\(/);
+});
+
+test("V40 unifies UI heading families while protecting literature",()=>{
+ const f=read(main+"core/design/AksaraFluidity.kt"),h=read(main+"feature/chat/AksaraGlassModal.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
+ assert.match(f,/val heading get\(\) = body/);
+ assert.match(f,/val dialog get\(\) = body/);
+ assert.match(f,/val literaryDialog by lazy/);
+ assert.match(h,/weight=600/);
+ assert.match(h,/else AksaraUnifiedGlass.primary/);
+ assert.match(o,/FluidityTypography.literaryDialog/);
+ assert.match(f,/R\.font\.jetbrains_mono_regular/);
 });

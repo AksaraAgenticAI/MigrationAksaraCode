@@ -1,0 +1,8 @@
+# Visual Simplicity V38–V40 — locked scope
+
+- V38: 48dp minimum / 164dp maximum outer composer, 24dp radius, 4dp vertical padding, unchanged 16sp font and 24sp line height. Stable editor measured against the inline width for typing and paste; expanded full-width editor with controls underneath, bounded editor scroll. Spring resize respects Android animation setting. No new engine or layout changes outside these controls.
+- V39: remove the old conversation header's Voice Chat and Adaptive AI capsules. Waveform-only voice control in the composer opens the existing permission/Live path. Adaptive AI row under the existing Thinking selector, single-tap Thinking only (no long-press shortcut), and direct Settings entry immediately below Account with health status aligned at the right. Back returns to the originating dialog. No dot or new header. Existing provider status semantics retained.
+- V30–V37 are not part of this PR. Preserve protected literary screens, wallpaper, runtime, existing top header and current V1–V29 implementation.
+- Source regression checks and APK compile are required; test typing/paste, deletion, cursor, IME, long text scrolling, accessibility, attachments, stop/send, voice permission and back stack on the actual phone. The specific difference between typing and paste is reported by the user and not reproduced locally; this removes the old fixed Row constraint and unifies the layout path, not a claim of device verification.
+
+- V40: unified Inter body family for non-literary UI header titles, existing sizes and positions, shared dialog titles at weight 600 and primary white. Preserve literary title families and terminal mono output. No navigation or execution engine changes.

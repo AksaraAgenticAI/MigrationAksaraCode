@@ -71,7 +71,7 @@ import my.aksara.nativeapp.feature.tools.*
     if(kind=="settings" || kind.startsWith("settings:")){
         AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""))
+            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")})
         return
     }
     if(kind=="explorer" && my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
@@ -136,7 +136,7 @@ import my.aksara.nativeapp.feature.tools.*
                         // Preserve the locked literary header and its dismissal behavior.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.dialog else if(LocalFluidityEnabled.current)FluidityTypography.heading else AksaraTypography.body)
+                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else if(LocalFluidityEnabled.current)FluidityTypography.literaryHeading else AksaraTypography.body)
                             }
                             AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                         }
@@ -263,6 +263,7 @@ import my.aksara.nativeapp.feature.tools.*
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
                             NativeThinkingContent(state,onMode)
+                            AdaptiveEntryRow(state,showStatus=false){onNavigate("connection")}
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
