@@ -555,9 +555,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             WorkspaceHeaderIcon("menu","Aksara Today",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
+            Spacer(Modifier.width(40.dp))
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
+            Spacer(Modifier.width(40.dp))
             CortexOrbit(vm.status,stateColor,Modifier.size(40.dp),dialog.isEmpty() && browserRequest==null)
         }
         WorkspaceLiveActivity(true)

@@ -604,8 +604,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 Spacer(Modifier.height(5.dp))
                 Row(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
                     WorkspaceHeaderIcon("menu","Aksara Today",{focus.clearFocus();keyboard?.hide();onOpenToday()})
-                    AksaraWorkspaceSwitch(false,Modifier.weight(1f))
                     WorkspaceHeaderIcon("search","Search",{open("search-hub")})
+                    AksaraWorkspaceSwitch(false,Modifier.weight(1f))
                     WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
                     WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }

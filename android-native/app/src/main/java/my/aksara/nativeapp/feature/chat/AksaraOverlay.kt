@@ -174,7 +174,6 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "response-details" -> {
                             Spacer(Modifier.height(14.dp))
-                            Spacer(Modifier.height(13.dp))
                             val answer=selectedAnswer
                             val entries=listOf(
                                 "Penyedia" to (answer?.provider?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
@@ -203,7 +202,6 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "context-status" -> {
                             Spacer(Modifier.height(14.dp))
-                            AksaraText(uiLabel("Shows the current conversation context. Does not grant new memory, location or dashboard permissions.","Ketelusan konteks perbualan semasa. Tidak memberi kebenaran baharu untuk memori, lokasi atau data Dashboard."),size=11.5f,line=18f,color=AksaraColors.muted)
                             Spacer(Modifier.height(14.dp))
                             val summaryText=when(state.summaryStatus) {
                                 "saved" -> "Ringkasan konteks tersimpan"
