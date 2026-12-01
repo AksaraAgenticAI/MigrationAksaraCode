@@ -34,7 +34,7 @@ jobs:
           python3 android-native/ci/test-cortex-hermes-bridge.py
           python3 android-native/ci/test-cortex-hermes-acceptance.py
       - name: Run native agent source and host orchestration regressions (no APK)
-        run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-full-workstation.test.cjs tests/cortex-child-execution.test.cjs
+        run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-full-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-obsidian-ui.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs
       - name: Verify completion verdict against exact pinned Hermes upstream
         run: |
           set -euo pipefail
