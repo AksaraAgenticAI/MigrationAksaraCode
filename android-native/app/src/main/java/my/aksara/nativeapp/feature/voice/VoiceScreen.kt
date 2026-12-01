@@ -27,7 +27,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Bahasa Santai",
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
-    captionsEnabled:Boolean=true,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false){
+    captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false){
     val margins=aksaraDeviceMargins()
     val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
