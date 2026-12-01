@@ -95,12 +95,14 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
     val selectedFamily=if(LocalFluidityEnabled.current && family==AksaraTypography.heading) FluidityTypography.heading else family
-    val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current) when(color) {
-        AksaraColors.text -> AksaraUnifiedGlass.primary
-        AksaraColors.muted -> AksaraUnifiedGlass.secondary
-        AksaraColors.gold, AksaraUnifiedGlass.accent -> uiAccent()
+    val fluid=LocalFluidityEnabled.current
+    val locked=LocalAksaraMotionLocked.current
+    val ink=when {
+        !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) -> uiAccent()
+        fluid && color==AksaraColors.text -> if(locked) Color(0xFFF3F5F7) else AksaraUnifiedGlass.primary
+        fluid && !locked && color==AksaraColors.muted -> AksaraUnifiedGlass.secondary
         else -> color
-    } else if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
+    }
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
