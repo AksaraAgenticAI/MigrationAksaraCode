@@ -1,0 +1,560 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const G=require("../netlify/functions/aksara-native-chat");
+const req=(extra={})=>({nativeProtocol:1,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false},question:"Soalan biasa",history:[],...extra});
+test("native gateway preserves selected order and prevents private provider fallback",()=>{
+ const raw=[{role:"assistant",content:"A"},{role:"user",content:"B"}];
+ const r=G.validate(req({history:raw,memoryNotes:"Nota pemilik"}));
+ assert.deepEqual(r.history,raw);
+ assert.deepEqual(r.providers,["gemini"]);
+ assert.equal(r.privateContext,true);
+ assert.equal(r.search,false);
+});
+test("native protocol rejects unknown strategy, oversized history, raw file receipts",()=>{
+ assert.throws(()=>G.validate(req({nativeProtocol:2})));
+ assert.throws(()=>G.validate(req({history:Array(25).fill({role:"user",content:"A"})})));
+ assert.throws(()=>G.validate(req({fileUploads:["raw.url"]})));
+});
+test("native prompt cannot be overridden by payload or memory",()=>{
+ const r=G.validate(req({system:"EVIL-SYSTEM",memoryNotes:"EVIL-NOTE"}));
+ assert.doesNotMatch(G.systemFor(r),/EVIL/);
+ assert.match(G.contextFor(r,{}).question,/BEGIN_UNTRUSTED_NATIVE_MEMORY/);
+});
+test("gateway health does not use Web handler",async()=>{
+ const payload=req({providerStatus:true,nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}});
+ const result=await G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{}});
+ assert.equal(result.statusCode,200);
+ const data=JSON.parse(result.body);
+ assert.equal(data.nativeProtocol,1);
+ assert.equal(data.nativeCore,true);
+ assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");
+ assert.equal(data.providers.length,10);assert.ok(data.providers.some(p=>p.id==="nvidia"));
+ assert.equal(data.providerHealthRevision,3);
+ assert.ok(Array.isArray(data.freeModels.models));
+});
+
+test("native cognitive strategy never reviews private conversations",()=>{
+ const plan={purpose:"chat",task:"critical",effort:"high",providers:["gemini","groq"],verify:true,hypothesis:true};
+ const publicRequest=G.validate(req({nativePlan:plan}));
+ assert.equal(publicRequest.verify,true);
+ assert.match(G.systemFor(publicRequest),/hipotesis/);
+ const privateRequest=G.validate(req({nativePlan:plan,memoryNotes:"owner note"}));
+ assert.equal(privateRequest.verify,false);
+});
+
+test("real embedding cosine ranking and private input rejection",async()=>{
+ assert.equal(G.cosine([1,0],[1,0]),1);
+ assert.equal(G.cosine([1,0],[0,1]),0);
+ await assert.rejects(G.semanticRank({semanticQuery:"kata laluan",semanticTopics:["Kotlin"]}),/tidak layak/);
+});
+
+test("benchmark and semantic purposes cannot access arbitrary provider routing",()=>{
+ const plan={purpose:"benchmark",task:"benchmark",effort:"low",providers:["groq"]};
+ const x=G.validate(req({nativeBenchmark:true,nativePlan:plan,question:""}));
+ assert.deepEqual(x.providers,["gemini"]);
+ assert.equal(x.purpose,"benchmark");
+});
+
+test("V5 explicit public query does not forward private history to research",()=>{
+ const plan={purpose:"chat",task:"research",effort:"high",providers:["gemini","groq"],publicQuery:"sejarah komputer",reasoning:"continuity",outputBudget:99999};
+ const r=G.validate(req({question:"cari sumber awam: sejarah komputer",nativePlan:plan,history:[{role:"user",content:"private note"}]}));
+ assert.equal(r.publicQuery,"sejarah komputer");assert.equal(r.search,true);assert.deepEqual(r.providers,["gemini"]);assert.equal(r.outputBudget,2500);
+ assert.equal(G.validate(req({question:"cari sumber awam: kata laluan",nativePlan:{...plan,publicQuery:"kata laluan"}})).publicQuery,null);
+});
+test("V5 observed routing and excerpt audit are not truth scores",()=>{
+ const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();R.observe("gemini",false,10,429,1000);assert.deepEqual(R.order(["gemini","groq"],"low",1001),["groq"]);
+ const E=require("../netlify/functions/aksara-native-research-v5");const refs=E.rank("komputer",[{title:"komputer",url:"https://example.org/a",extract:"komputer"},{title:"lain",url:"https://example.com/b",extract:"lain"}]);assert.equal(refs[0].title,"komputer");assert.equal(E.coverage("https://example.org/a https://fake.test/",refs).unmatchedCitations,1);
+});
+
+test("ordinary history can use native fallback only with explicit consent; tools remain private",()=>{
+ const history=[{role:"user",content:"Concurrency Kotlin"},{role:"assistant",content:"Coroutines"}];
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true,search:true,verify:true};
+ const allowed=G.validate(req({question:"Pendekkan kepada tiga ayat",history,nativePlan:plan,contextFallback:true}));
+ assert.deepEqual(allowed.providers,["gemini","groq"]);assert.equal(allowed.privateContext,true);assert.equal(allowed.search,false);assert.equal(allowed.verify,false);
+ assert.deepEqual(G.validate(req({history,nativePlan:plan,contextFallback:false})).providers,["gemini"]);
+ for(const extra of [{memoryNotes:"owner note"},{summary:"session summary"},{thoughtLedger:[{idea:"owner idea"}]},{history:[{role:"user",content:"kata laluan"}]}]){
+  const full=G.validate(req({history,nativePlan:plan,contextFallback:true,...extra}));
+  assert.deepEqual(full.providers,["gemini","groq"]);assert.equal(full.safeContextFallback,false);assert.equal(full.search,false);assert.equal(full.verify,false);
+ }
+});
+
+test("native reserve and quota cooldown are bounded",()=>{
+ assert.equal(G.providerWindow(24000,true),16000);assert.equal(G.providerWindow(24000,false),18000);assert.equal(G.providerWindow(800,false),800);
+ const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();R.observe("gemini",false,5,429,1000,300);assert.equal(R.get("gemini",1001).until,301000);assert.deepEqual(R.order(["gemini","groq"],"low",1001),["groq"]);assert.deepEqual(R.order(["gemini"],"low",301001),["gemini"]);
+});
+test("explicit full text fallback preserves old turns without enabling public tools",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true};
+ for(const content of ["OTP 123456","private key","kad pengenalan","hello 123456789"]){const history=[{role:"assistant",content}];const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.history,history);assert.equal(r.search,false);assert.equal(r.verify,false);}
+});
+
+test("native plan only accepts bounded domain, format and eligible continuity preference",()=>{
+ const history=[{role:"user",content:"Kotlin"},{role:"assistant",content:"Coroutines"}];
+ const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true,domain:"coding",format:"three_sentences",preferredProvider:"groq"};
+ const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.equal(r.preferred,"groq");assert.match(G.systemFor(r),/Tepat tiga ayat/);
+ const restricted=G.validate(req({history,nativePlan:plan,contextFallback:false}));assert.equal(restricted.preferred,"");
+ assert.equal(G.validate(req({nativePlan:{...plan,domain:"arbitrary",format:"arbitrary"}})).domain,"general");
+});
+test("research synthesis cannot enable search or URL tools",()=>{
+ const plan={purpose:"chat",task:"research",effort:"high",providers:["gemini"],search:true,url:true};
+ const r=G.validate(req({nativePlan:plan,nativeSynthesis:true,question:"https://example.org"}));assert.equal(r.search,false);assert.equal(r.url,null);
+});
+
+test("native identity is consistent across routing and cannot be replaced by request data",()=>{
+ const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY"}));
+ const s=G.systemFor(r);
+ assert.match(s,/Shaiful Ridhwan/);assert.match(s,/The Coder Poet/);assert.match(s,/aku\/kau/);assert.match(s,/bukan pencipta genre/);assert.doesNotMatch(s,/FAKE_IDENTITY/);
+});
+test("session affinity respects adaptive priority and cooldown",()=>{
+ const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ assert.equal(r.order(["gemini","groq"],"low",1000,"groq")[0],"groq");
+ r.observe("gemini",false,5,404,1000);assert.deepEqual(r.order(["gemini","groq"],"low",1001,"groq"),["groq"]);
+});
+
+test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
+ const P=require("../netlify/functions/aksara-native-parity-v5");
+ assert.deepEqual(P.plan({depth:"deep",skills:["debug","arbitrary","writing","data"]}),{depth:"deep",skills:["debug","writing"]});
+ assert.deepEqual(P.plan({skills:["debug"]},"summary").skills,[]);
+ assert.match(P.guidance({purpose:"chat",depth:"deep",skills:["debug"],history:[]}),/rollback/);
+ assert.deepEqual(P.audit("not JSON",{format:"json"}).issues,["invalid_json"]);
+ assert.equal(P.recovery(429,""),"respect_quota_retry_after");
+});
+
+test("native analysis computes bounded text properties and evidence links, not truth",()=>{
+ const A=require("../netlify/functions/aksara-native-analysis-v5");
+ const p=A.literary("Cahaya dan rindu\nMalam\n\nCahaya");assert.equal(p.lines,3);assert.equal(p.stanzas,2);assert.equal(p.motifs[0].id,"cahaya");assert.equal(p.motifs[0].count,2);
+ const d=A.document("coroutine", "x ".repeat(900)+"coroutine Kotlin");assert.ok(d.selected.length);assert.ok(d.selected.every(x=>x.end<=d.characters));
+ const ledger=A.decisionLedger([{role:"user",content:"memori default OFF"},{role:"user",content:"memori default ON"}]);assert.equal(ledger.length,1);assert.match(ledger[0].excerpt,/ON/);
+ const g=A.graph("Kotlin coroutine concurrency manages multiple tasks.",[{url:"https://example.org",title:"Source",extract:"Kotlin coroutine concurrency manages multiple tasks"}]);assert.equal(g.linkedClaims,1);assert.match(g.scope,/not_entailment/);
+ assert.deepEqual(A.prompt(["x","x"," y "]).stats,{inputSections:3,outputSections:2,duplicates:1,characters:3});
+});
+
+test("V5.7 episodic references cannot leave protected Gemini route",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,search:true,verify:true};
+ const r=G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
+ assert.deepEqual(r.providers,["gemini"]);assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.match(G.contextFor(r,{}).question,/NATIVE_EPISODIC/);
+ assert.throws(()=>G.validate(req({episodicContext:"private archive"})));
+});
+test("table profile preserves quoted CSV and missing cells",()=>{
+ const A=require("../netlify/functions/aksara-native-analysis-v5");
+ const x=A.table('name,score\n"a,b",2\nc,\nd,4');
+ assert.equal(x.rows,3);assert.equal(x.columns,2);assert.equal(x.stats[1].missing,1);assert.equal(x.stats[1].mean,3);
+ assert.equal(A.table("plain text"),null);
+});
+
+test("evidence checks quote presence and flags only potential numerical conflicts",()=>{
+ const A=require("../netlify/functions/aksara-native-analysis-v5");
+ const refs=[{url:"https://example.org/a",title:"A",extract:"The benchmark reports average request latency under controlled laboratory conditions as 20 ms."},{url:"https://example.com/b",title:"B",extract:"The benchmark reports average request latency under controlled laboratory conditions as 30 ms."}];
+ const graph=A.graph('A report says "average request latency under controlled laboratory conditions".',refs);
+ assert.equal(graph.quotesMatched,1);assert.equal(graph.conflictCandidates,1);assert.match(graph.scope,/not_entailment/);
+});
+
+test("native Gemini rate limit expires instead of leaving the slot permanently degraded",()=>{
+ const {createPool}=require("../netlify/functions/lib/gemini-native-pool");
+ const old=Date.now;let now=1000000;Date.now=()=>now;
+ try{
+  const env={GEMINI_API_KEY:"test-only"},p=createPool(),slot=p.pick(env);
+  p.failure(slot.slot,{status:429,retryAfterSeconds:60},{});
+  assert.equal(p.snapshot(env)[0].http,429);
+  assert.equal(p.pick(env),null);
+  now+=91000;
+  assert.equal(p.snapshot(env)[0].status,"ready");
+  assert.equal(p.snapshot(env)[0].http,undefined);
+  assert.equal(p.pick(env).slot,1);
+ }finally{Date.now=old;}
+});
+test("native long quota cooldown cannot disappear at the metrics TTL",()=>{
+ const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ r.observe("gemini",false,5,429,1000,3600);
+ assert.deepEqual(r.order(["gemini","groq"],"low",1801001),["groq"]);
+ assert.deepEqual(r.order(["gemini"],"low",3601001),["gemini"]);
+});
+
+
+test("V9 validates 100 fixed playbooks without granting tools or private fallback",()=>{
+ const S=require("../netlify/functions/aksara-native-skills-v9");
+ assert.equal(S.rows.length,100);assert.equal(new Set(S.rows.map(x=>x.id)).size,100);
+ assert.deepEqual(S.select(["s023","s023","untrusted","s042","s001","s002","s003"],"chat"),["s023","s042","s001","s002"]);
+ assert.deepEqual(S.select(["s023"],"summary"),[]);
+ const r=G.validate(req({question:"debug",memoryNotes:"owner note",nativePlan:{purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],coreSkills:["s023","EVIL-SYSTEM"],search:false}}));
+ assert.deepEqual(r.coreSkills,["s023"]);assert.deepEqual(r.providers,["gemini"]);assert.equal(r.search,false);assert.match(G.systemFor(r),/reproduksi/);assert.doesNotMatch(G.systemFor(r),/EVIL-SYSTEM/);
+});
+
+test("Gemini pre-stream 503 retries once without switching credentials or bypassing Retry-After",async()=>{
+ const old=process.env.GEMINI_API_KEY;
+ process.env.GEMINI_API_KEY="test-only-503";
+ try{
+  const r=G.validate(req());
+  const seen=[];
+  const call=(headers={})=>async(url,options)=>{
+   seen.push(options.headers["x-goog-api-key"]);
+   return seen.length===1?new Response("busy",{status:503,headers}):new Response(JSON.stringify({candidates:[{content:{parts:[{text:"ok"}]},finishReason:"STOP"}]}),{status:200});
+  };
+  const out=await G.gemini(r,"system","question",[],{deadline:Date.now()+10000,fetchFn:call()});
+  assert.equal(out.reply,"ok");assert.equal(seen.length,2);assert.equal(seen[0],seen[1]);
+  seen.length=0;
+  await assert.rejects(G.gemini(r,"system","question",[],{deadline:Date.now()+10000,fetchFn:call({"retry-after":"30"})}),e=>e.status===503);
+  assert.equal(seen.length,1);
+ }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;}
+});
+
+test("manual provider refresh defaults enabled and retains explicit opt-out",()=>{
+ assert.equal(G.manualProbeAllowed({}),true);
+ assert.equal(G.manualProbeAllowed({AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"true"}),true);
+ assert.equal(G.manualProbeAllowed({AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"false"}),false);
+});
+
+test("configured quota cooldown reports 429 without attempting another inference",()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ runtime.observe("gemini",false,1,429,1000,60);
+ assert.deepEqual(G.providerFailure(["gemini"],[],503,runtime,2000),{status:429,retryAfterSeconds:59});
+ assert.deepEqual(G.providerFailure([],[],503,runtime,2000),{status:503,retryAfterSeconds:0});
+ assert.deepEqual(G.providerFailure(["gemini"],[],503,runtime,62000),{status:503,retryAfterSeconds:0});
+});
+test("standalone public question can use backup providers, private question cannot",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:false};
+ const standalone=G.validate(req({question:"Terangkan konsep compiler",history:[],nativePlan:plan,contextFallback:true}));
+ assert.deepEqual(standalone.providers,["gemini","groq"]);
+ const privateQuery=G.validate(req({question:"kata laluan aku",history:[],nativePlan:plan,contextFallback:true}));
+ assert.deepEqual(privateQuery.providers,["gemini"]);
+});
+
+
+test("Phase 4: sensitive language variants cannot enter contextual fallback or public search",()=>{
+ const plan={purpose:"chat",task:"research",effort:"low",providers:["gemini","groq"],search:true,contextFallback:true};
+ for(const question of ["semak gaji aku","ubat aku","seed phrase","recovery code","kata sandi","nombor akaun"]){
+  const r=G.validate(req({question,history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
+  assert.deepEqual(r.providers,["gemini"],question);
+  assert.equal(r.search,false,question);
+ }
+});
+test("Phase 4: Retry-After survives transient cooldown",()=>{
+ const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ R.observe("gemini",false,10,503,1000,90);
+ assert.equal(R.get("gemini",2000).until,91000);
+ assert.deepEqual(R.order(["gemini","groq"],"low",2000),["groq"]);
+ assert.ok(R.order(["gemini"],"low",91000).includes("gemini"));
+});
+test("Phase 4: Gemini recovery cannot chain multiple speculative retries",async()=>{
+ const old=process.env.GEMINI_API_KEY;
+ process.env.GEMINI_API_KEY="test-phase4-only";
+ try{
+  let calls=0;
+  const fetchFn=async()=>++calls===1?new Response(JSON.stringify({error:{message:"thinking level not supported"}}),{status:400}):new Response("busy",{status:503});
+  await assert.rejects(G.gemini(G.validate(req()),"system","question",[],{deadline:Date.now()+10000,fetchFn}),e=>e.status===503);
+  assert.equal(calls,2);
+ }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;}
+});
+
+test("Phase 7: streaming ingress bounds bytes before JSON materialization",async()=>{
+ const {readNativeBody}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const request=(chunks)=>new Request("https://example.invalid/",{method:"POST",duplex:"half",body:new ReadableStream({start(c){for(const chunk of chunks)c.enqueue(chunk);c.close();}})});
+ const bytes=new TextEncoder().encode("A漢");
+ assert.equal(await readNativeBody(request([bytes.slice(0,2),bytes.slice(2)]),4),"A漢");
+ await assert.rejects(readNativeBody(request([bytes]),3),e=>e.status===413);
+ await assert.rejects(readNativeBody(request([new Uint8Array([0xc3,0x28])]),8));
+});
+test("Phase 7: aborted request releases pending ingress reader",async()=>{
+ const {readNativeBody}=await import("../netlify/functions/aksara-native-stream.mjs");
+ let cancelled=false;
+ const abort=new AbortController();
+ const request=new Request("https://example.invalid/",{method:"POST",duplex:"half",signal:abort.signal,body:new ReadableStream({cancel(){cancelled=true;}})});
+ const reading=readNativeBody(request,100);
+ abort.abort();
+ await assert.rejects(reading,e=>e.status===499);
+ assert.equal(cancelled,true);
+});
+
+test("Gemini Refresh uses metadata GET and never spends generation quota or claims inference",async()=>{
+ const calls=[];
+ const env={GEMINI_API_KEY:"test-only"};
+ const fetchFn=async(url,options)=>{calls.push({url,options});return new Response("{}",{status:200});};
+ const row=await G.probeGeminiConnection({env,fetchFn});
+ assert.equal(calls.length,1);
+ assert.match(calls[0].url,/\/v1beta\/models\/[^:/]+$/);
+ assert.equal(calls[0].options.method,"GET");
+ assert.equal(calls[0].options.body,undefined);
+ assert.equal(row.http,200);
+ assert.equal(row.status,"ready");
+ assert.equal(row.reason,"model_metadata_verified");
+ assert.doesNotMatch(JSON.stringify(row),/test-only/);
+});
+test("Gemini metadata 429 is honest; it does not become HTTP 200",async()=>{
+ const row=await G.probeGeminiConnection({env:{GEMINI_API_KEY:"test-only"},fetchFn:async()=>new Response("{}",{status:429})});
+ assert.equal(row.http,429);
+ assert.equal(row.status,"offline");
+ assert.equal(row.reason,"metadata_rate_limit");
+ assert.equal(await G.probeGeminiConnection({env:{},fetchFn:async()=>{throw Error("must not call");}}),null);
+});
+
+test("Master reliability: chat budget is isolated from auxiliary work and manual health",()=>{
+ const buckets=new Map(),now=100000;
+ for(let i=0;i<4;i++)assert.equal(G.throttle("client","summary",now,buckets),false);
+ assert.equal(G.throttle("client","reflection",now,buckets),true);
+ for(let i=0;i<3;i++)assert.equal(G.throttle("client","health",now,buckets),false);
+ assert.equal(G.throttle("client","health",now,buckets),true);
+ for(let i=0;i<12;i++)assert.equal(G.throttle("client","chat",now,buckets),false);
+ assert.equal(G.throttle("client","chat",now,buckets),true);
+ assert.equal(G.throttle("client","chat",now+60000,buckets),false);
+});
+test("Master reliability: first provider leaves a bounded recovery window",()=>{
+ assert.equal(G.providerWindow(24000,4),12000);
+ assert.equal(G.providerWindow(24000,2),16000);
+ assert.equal(G.providerWindow(24000,0),18000);
+});
+
+test("Gemini becomes eligible after cooldown without overriding measured fast routing",()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ for(let i=0;i<4;i++){runtime.observe("gemini",false,12000,504,1000+i*20000);runtime.observe("groq",true,300,200,1001+i*20000);}
+ assert.deepEqual(runtime.order(["gemini","groq","workers_ai"],"low",61001,"groq","technical"),["groq","workers_ai"]);
+ assert.ok(runtime.order(["gemini","groq","workers_ai"],"low",76001,"groq","technical").includes("gemini"));
+ runtime.observe("gemini",false,100,429,80000,300);
+ assert.equal(runtime.order(["gemini","groq"],"low",100000,"groq")[0],"groq");
+ assert.ok(runtime.order(["gemini","groq"],"low",380001,"groq").includes("gemini"));
+});
+
+test("Gemini quota diagnostics respect RetryInfo without exposing project or quota identifiers",()=>{
+ const data=G.geminiErrorDetails({error:{status:"RESOURCE_EXHAUSTED",message:"private-project",details:[
+  {"@type":"type.googleapis.com/google.rpc.QuotaFailure",violations:[{quotaId:"GenerateRequestsPerDayPerProjectPerModel",quotaDimensions:{project:"private-project"}},{quotaId:"GenerateRequestsPerMinutePerProjectPerModel"}]},
+  {"@type":"type.googleapis.com/google.rpc.RetryInfo",retryDelay:"43.2s"}
+ ]}},"15");
+ assert.deepEqual(data,{reason:"RESOURCE_EXHAUSTED",quotaKinds:["daily","minute"],retryAfterSeconds:44});
+ assert.doesNotMatch(JSON.stringify(data),/private-project|GenerateRequests/);
+});
+
+test("health probe classifies missing HTTP without fabricating provider rejection",()=>{
+ const timeout=G.healthProbeResult("nvidia",{attempts:[{provider:"nvidia",status:"unavailable",reason:"timeout"}]},1000,16000);
+ assert.equal(timeout.status,"timeout");assert.equal(timeout.reason,"probe_timeout");assert.equal(timeout.http,undefined);
+ const skipped=G.healthProbeResult("openrouter",{attempts:[]},1000,1001);
+ assert.equal(skipped.status,"unverified");assert.equal(skipped.http,undefined);
+ const quota=G.healthProbeResult("openrouter",{attempts:[{provider:"openrouter",status:429,retryAfterSeconds:60}]},1000,1100);
+ assert.equal(quota.http,429);assert.equal(quota.reason,"probe_rate_limit");
+});
+test("metadata success cannot hide real inference quota or displace a real reply",()=>{
+ const probe={id:"gemini",status:"ready",http:200,reason:"model_metadata_verified",checkedAt:1200};
+ const state={id:"gemini",enabled:true,observed:{at:1100,status:429,ms:0},cooldown:60,probe,now:1300,pool:[]};
+ const row=G.resolveProviderHealth(state);
+ assert.equal(row.http,429);assert.equal(row.connectionProbe.http,200);assert.equal(row.lastInference.http,429);
+ const success=G.resolveProviderHealth({...state,observed:{at:1100,status:200,ms:55},cooldown:0,old:{at:1100,model:"test"},probe:{...probe,status:"timeout",http:undefined}});
+ assert.equal(success.status,"online");assert.equal(success.http,200);
+});
+test("synthetic router failure never opens the real inference cooldown",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const names=["AKSARA_FREE_FALLBACKS","NVIDIA_FREE_CONFIRMED","NVIDIA_API_KEY"];
+ const saved=names.map(k=>process.env[k]);const original=global.fetch;
+ try{
+  process.env.AKSARA_FREE_FALLBACKS="true";process.env.NVIDIA_FREE_CONFIRMED="true";process.env.NVIDIA_API_KEY="test-only";
+  global.fetch=async()=>{throw Object.assign(new Error("test transport failure"),{name:"AbortError"});};
+  const args={system:"Test",question:"OK",history:[],only:["nvidia"],synthetic:true,deadline:Date.now()+5000};
+  await Router.complete(args);await Router.complete(args);
+  assert.equal(Router.availability().find(x=>x.provider==="nvidia").retryAfterSeconds,0);
+  global.fetch=async()=>Response.json({model:"test-model",choices:[{message:{content:"OK"},finish_reason:"stop"}]});
+  const actual=await Router.complete({...args,synthetic:false,deadline:Date.now()+5000});
+  assert.equal(actual.provider,"nvidia");assert.equal(actual.reply,"OK");
+ }finally{global.fetch=original;names.forEach((k,i)=>{if(saved[i]===undefined)delete process.env[k];else process.env[k]=saved[i]});}
+});
+
+test("safe context fallback retains ordinary history but never sends protected memory",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","nvidia","openrouter"],private:true,contextFallback:false,safeContextFallback:true};
+ const history=[{role:"user",content:"hello"},{role:"assistant",content:"Hai"}];
+ const input={question:"kontena",history,nativePlan:plan,contextFallback:true,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]};
+ const r=G.validate(req(input));
+ assert.equal(r.safeContextFallback,true);
+ assert.equal(r.providers.length,5);
+ const reduced=G.safeFallbackContext(r);
+ assert.deepEqual(reduced.history,history);
+ assert.equal(reduced.notes,"");assert.equal(reduced.summary,"");assert.deepEqual(reduced.ideas,[]);
+ assert.equal(reduced.search,false);assert.equal(reduced.verify,false);
+ const rendered=G.contextFor(reduced,{sources:[]}).question;
+ assert.doesNotMatch(rendered,/OWNER_NOTE|OWNER_SUMMARY|OWNER_IDEA/);
+ assert.deepEqual(G.safeFallbackContext(G.validate(req({...input,history:[{role:"user",content:"kata laluan 123456"}]}))).history,[]);
+ for(const extra of [{contextFallback:false},{question:"kata laluan aku"},{documentText:"private document"},{nativeSynthesis:true},{question:"rujuk sesi lama: Kotlin",episodicContext:"private archive"}]){
+  const blocked=G.validate(req({...input,...extra}));
+  assert.equal(blocked.safeContextFallback,false);assert.deepEqual(blocked.providers,["gemini"]);
+ }
+});
+
+ test("updated client sends memory, summary and thought context intact on consented text fallback",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","nvidia","openrouter"],private:true,contextFallback:true,safeContextFallback:false};
+ const history=[{role:"user",content:"projek Kotlin"},{role:"assistant",content:"Coroutines"}];
+ const r=G.validate(req({question:"sambung tadi",nativePlan:plan,contextFallback:true,history,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]}));
+ assert.equal(r.providers.length,5);assert.equal(r.safeContextFallback,false);assert.deepEqual(r.history,history);
+ const rendered=G.contextFor(r,{sources:[]}).question;for(const marker of ["OWNER_NOTE","OWNER_SUMMARY","OWNER_IDEA"])assert.ok(rendered.includes(marker));
+ assert.equal(r.search,false);assert.equal(r.verify,false);
+ });
+
+
+test("MAX web: public URL survives history and provider switching",()=>{
+ const url="https://shaifulridhwan-penulispuisigayabebas.netlify.app/";
+ const history=[{role:"user",content:"ni web dia "+url},{role:"assistant",content:"OK"}];
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true};
+ const r=G.validate(req({question:"make sure ingat, cuba masuk web tu",history,nativePlan:plan,contextFallback:true}));
+ assert.equal(r.url,url);assert.notEqual(r.effort,"high");assert.deepEqual(r.history,history);assert.deepEqual(r.providers,["gemini","groq"]);
+ const c=G.validate(req({question:"crawl pun tak boleh ke?",history,nativePlan:plan,contextFallback:true}));
+ assert.equal(c.url,url);assert.equal(c.crawl,true);
+ const official=G.validate(req({question:"masuk web tu",history:[{role:"assistant",content:"Laman rasmi "+url}],nativePlan:plan}));
+ assert.equal(official.url,url);
+ assert.equal(G.validate(req({question:"jangan buka web tu",history,nativePlan:plan})).url,null);
+ assert.equal(G.validate(req({question:"buka web tu",history,nativePlan:plan,documentText:"private"})).url,null);
+ assert.match(G.systemFor(r),/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
+});
+test("MAX web: same origin bounded crawl and private address rejection",async()=>{
+ const W=require("../netlify/functions/aksara-native-web-reader");
+ for(const ip of ["127.0.0.1","10.0.0.1","169.254.169.254","192.168.1.1","100.64.0.1","172.16.0.1","198.18.0.1"])assert.equal(W.publicIp(ip),false,ip);
+ assert.equal(W.publicIp("8.8.8.8"),true);
+ assert.equal(W.safeTarget("https://127.0.0.1/"),null);
+ assert.equal(W.safeTarget("https://example.org/?token=abc"),null);
+ const url="https://example.org/";
+ const page=W.extract('<title>Test</title><main>Public page content <script>hidden</script><a href="/a">A</a><a href="/b">B</a><a href="/c">C</a><a href="/d">D</a><a href="https://other.org/">Other</a></main>',url);
+ assert.equal(page.links.length,4);assert.doesNotMatch(page.extract,/hidden/);
+ const seen=[];
+ const result=await W.read(url,{crawl:true,maxPages:4,readImpl:async u=>{seen.push(u);return u===url?page:{...page,url:u,links:[]};}});
+ assert.equal(result.sources.length,4);assert.equal(seen.length,4);assert.ok(seen.every(u=>u.startsWith(url)));
+ assert.equal(require("../netlify/functions/aksara-evidence-audit").summarize({sources:result.sources,toolsUsed:["native_web_crawl"]}).level,"page_text");
+});
+
+const Potential=require("../netlify/functions/aksara-native-provider-potential");
+test("provider potential manifest reports configuration without credentials or false live verification",()=>{
+ const env={GEMINI_API_KEY:"secret-test-only",AKSARA_GOOGLE_SEARCH_GROUNDING:"true",TAVILY_API_KEY:"secret-tavily",AKSARA_TAVILY_ENABLED:"true"};
+ const m=Potential.manifest({env,providers:[{id:"groq"}]});
+ assert.equal(m.providers.length,10);assert.equal(m.shared.geminiSlots,1);assert.equal(m.shared.tavily,true);
+ assert.equal(m.providers[0].features.googleSearch.configured,true);
+ assert.equal(m.providers[0].features.googleSearch.verified,false);
+ assert.doesNotMatch(JSON.stringify(m),/secret-test-only|secret-tavily/);
+});
+test("native deterministic arithmetic and allowlisted function reject arbitrary expressions",()=>{
+ for(const [expression,result] of [["(37+3)*24",960],["2+3*4",14],["-(3+2)",-5],["1/0",null],["2**3",null],["process.env",null],["2 3",null]])assert.equal(Potential.arithmetic(expression),result);
+ const r=G.validate(req({question:"guna function calling: kira 37*24"}));
+ const expected=Potential.functionRequest(r);assert.equal(expected.expression,"37*24");
+ assert.deepEqual(Potential.executeFunction("aksara_calculate",'{"expression":"37*24"}',expected),{expression:"37*24",value:888});
+ assert.equal(Potential.executeFunction("shell",{expression:"37*24"},expected),null);
+ assert.equal(Potential.executeFunction("aksara_calculate",{expression:"7*24"},expected),null);
+ assert.equal(Potential.executeFunction("aksara_calculate",{expression:"37*24",file:"/etc/passwd"},expected),null);
+});
+test("explicit code tools and function calling are separately gated",()=>{
+ const r=G.validate(req({question:"jalankan Python untuk kira 37*24"}));
+ assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{}),[{code_execution:{}}]);
+ assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:false},{}),[]);
+ assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{ENABLE_CODE_EXECUTION:"false"}),[]);
+ assert.equal(Potential.codeEvidence({content:{parts:[{executableCode:{code:"print(1)"}}]}}),false);
+ assert.equal(Potential.codeEvidence({content:{parts:[{codeExecutionResult:{outcome:"OUTCOME_OK"}}]}}),true);
+ assert.equal(Potential.validJson('{"ok":true}'),true);assert.equal(Potential.validJson("not JSON"),false);
+});
+test("Google grounding only uses explicitly enabled public query and verified metadata",async()=>{
+ const env={GEMINI_API_KEY:"test-only",AKSARA_GOOGLE_SEARCH_GROUNDING:"true"};
+ let calls=0;
+ const search=async args=>{calls++;assert.equal(args.question,"berita teknologi terkini");return {status:"success",reply:"Grounded answer",sources:[{title:"Test",url:"https://example.org/article"}]};};
+ const options={env,search,deadline:Date.now()+10000};
+ assert.equal(await Potential.googleFallback("kata laluan saya",options),null);
+ assert.equal(await Potential.googleFallback("berita teknologi terkini",{...options,env:{...env,AKSARA_GOOGLE_SEARCH_GROUNDING:"false"}}),null);
+ const result=await Potential.googleFallback("berita teknologi terkini",options);
+ assert.equal(calls,1);assert.equal(result.tool,"google_search");assert.equal(result.sources[0].extract,"");
+ assert.equal(result.groundedSummary,"Grounded answer");
+});
+test("public reranker rejects private input and malformed scores",async()=>{
+ const sources=[{kind:"search-snippet",extract:"A"},{kind:"search-snippet",extract:"B"}];
+ const ai={rerankPublic:async()=>[{id:0,score:0.1},{id:1,score:0.9}]};
+ const options={env:{AKSARA_WORKERS_RERANK_ENABLED:"true"},ai};
+ assert.equal(await Potential.rerankPublic("kata laluan",sources,options),sources);
+ assert.equal((await Potential.rerankPublic("berita teknologi",sources,options))[0].extract,"B");
+ assert.equal(await Potential.rerankPublic("berita teknologi",sources,{...options,ai:{rerankPublic:async()=>[{id:0,score:1},{id:0,score:2}]}}),sources);
+});
+test("Workers REST high reasoning budget survives the adapter",async()=>{
+ const Rest=require("../netlify/functions/aksara-cloudflare-rest");
+ const env={AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_API_TOKEN:"test-only-token"};
+ let payload;
+ const ai=Rest.create({env,fetchFn:async(_url,options)=>{payload=JSON.parse(options.body);return Response.json({success:true,result:{response:"OK"}});}});
+ await ai.run(Rest.MODEL,{messages:[{role:"user",content:"OK"}],max_completion_tokens:4400,chat_template_kwargs:{enable_thinking:true}});
+ assert.equal(payload.max_completion_tokens,4400);
+});
+test("Groq function call round trip sends only allowlisted result and records execution",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const names=["AKSARA_FREE_FALLBACKS","GROQ_API_KEY","GROQ_FREE_CONFIRMED"],saved=names.map(k=>process.env[k]),original=global.fetch;let count=0;
+ try{
+  process.env.AKSARA_FREE_FALLBACKS="true";process.env.GROQ_API_KEY="test-only";process.env.GROQ_FREE_CONFIRMED="true";
+  global.fetch=async(_url,options)=>{
+   const b=JSON.parse(options.body);count++;
+   assert.equal(b.reasoning_effort,"high");assert.equal(b.stream,undefined);
+   if(count===1){assert.equal(b.tool_choice,"required");return Response.json({choices:[{message:{role:"assistant",content:null,tool_calls:[{id:"c1",type:"function",function:{name:"aksara_calculate",arguments:'{"expression":"37*24"}'}}]},finish_reason:"tool_calls"}]});}
+   assert.equal(b.tool_choice,"none");assert.deepEqual(JSON.parse(b.messages.at(-1).content),{expression:"37*24",value:888});
+   return Response.json({choices:[{message:{content:"888"},finish_reason:"stop"}]});
+  };
+  const out=await Router.complete({system:"BM",history:[],question:"guna function calling: kira 37*24",only:["groq"],reasoningLevel:"high",functionTask:{expression:"37*24"},deadline:Date.now()+12000,timeoutMs:10000});
+  assert.equal(count,2);assert.equal(out.reply,"888");assert.ok(out.toolsUsed.includes("native_function_calculator"));
+ }finally{global.fetch=original;names.forEach((k,i)=>saved[i]===undefined?delete process.env[k]:process.env[k]=saved[i]);}
+});
+
+test("web reader V2 recursively visits same-origin HTML and reports partial failures",async()=>{
+ const W=require("../netlify/functions/aksara-native-web-reader"),base="https://example.org/";
+ const html=new Map([[base,'<title>Root</title><main>Root page with useful public text. <a href=/a>A</a><a href="/missing">Missing</a><a href="https://external.org/">External</a></main>'],[base+"a",'<main>Child page with useful public text. <a href="/b">B</a></main>'],[base+"b",'<main>Grandchild page with useful public text. <a href="/">Root</a></main>']]);
+ const seen=[];
+ const result=await W.read(base,{crawl:true,readImpl:async u=>{seen.push(u);return html.has(u)?W.extract(html.get(u),u):null;}});
+ assert.deepEqual(result.sources.map(x=>x.url),[base,base+"a",base+"b"]);
+ assert.equal(result.webReadReport.failed,1);
+ assert.equal(result.webReadReport.attempted,4);
+ assert.equal(result.webReadReport.pages.find(x=>x.url===base+"b").depth,2);
+ assert.ok(seen.every(x=>x.startsWith(base)));
+ assert.match(W.reportText(result.webReadReport),/3 halaman dibaca/);
+});
+test("web reader V2 discovers sitemap and respects robots restrictions",async()=>{
+ const W=require("../netlify/functions/aksara-native-web-reader"),base="https://example.org/";
+ const seen=[];
+ const result=await W.read(base,{crawl:true,fetchImpl:async(url,options)=>{
+  seen.push(url);
+  if(options.accept==="robots")return {http:200,body:"User-agent: *\nDisallow: /private\nSitemap: https://example.org/sitemap.xml",url};
+  if(options.accept==="xml")return {http:200,body:"<urlset><url><loc>https://example.org/from-map</loc></url><url><loc>https://other.org/offsite</loc></url></urlset>",url};
+  return {http:200,url,body:"<main>Useful public content for testing purposes. "+(url===base?'<a href="/private">Private</a>':"")+"</main>"};
+ }});
+ assert.equal(result.webReadReport.sitemap,"read");
+ assert.equal(result.webReadReport.robots,"read");
+ assert.deepEqual(result.sources.map(x=>x.url),[base,base+"from-map"]);
+ assert.equal(result.webReadReport.pages.find(x=>x.url===base+"private").reason,"robots_disallowed");
+ assert.ok(!seen.includes(base+"private")&&!seen.includes("https://other.org/offsite"));
+});
+test("web reader V2 sitemap only accepts safe same-origin URLs",()=>{
+ const W=require("../netlify/functions/aksara-native-web-reader");
+ const s=W.parseSitemap("<urlset><url><loc>https://example.org/a</loc></url><url><loc>https://other.org/a</loc></url><url><loc>https://example.org/a?token=secret</loc></url></urlset>","https://example.org");
+ assert.deepEqual(s.urls,["https://example.org/a"]);
+ assert.equal(W.robotsPolicy("User-agent: *\nDisallow: /private\nAllow: /private/public").allow("https://example.org/private/public"),true);
+ assert.equal(W.robotsPolicy("User-agent: *\nDisallow: /private").allow("https://example.org/private/hidden"),false);
+});
+
+
+test("all native provider prompts distinguish app tools from text inference",()=>{
+ const s=G.systemFor(G.validate(req({question:"jana image wanita bergaun ayu"})));
+ assert.match(s,/Studio Antara menjana imej melalui Cloud FLUX/);
+ assert.match(s,/Provider fallback tidak menghapuskan keupayaan aplikasi/);
+ assert.match(s,/laluan Studio belum dilaksanakan/);
+ assert.match(s,/tanpa bukti runtime/);
+});
+
+
+test("Z.AI cold health retry is bounded and never retries HTTP rejection",()=>{
+ const G=require("../netlify/functions/aksara-native-chat");
+ assert.equal(G.healthProbeBudget("zai"),19000);
+ assert.equal(G.healthProbeBudget("groq"),11000);
+ assert.equal(G.healthProbeCacheTtl([{id:"zai",status:"timeout"}]),15000);
+ assert.equal(G.healthProbeCacheTtl([{id:"zai",status:"online"}]),90000);
+ assert.equal(G.shouldRetryZaiHealth("zai",{status:"timeout"},3000,false),true);
+ assert.equal(G.shouldRetryZaiHealth("zai",{status:"offline",http:401},3000,false),false);
+ assert.equal(G.shouldRetryZaiHealth("zai",{status:"offline",http:429},3000,false),false);
+ assert.equal(G.shouldRetryZaiHealth("zai",{status:"timeout"},1000,false),false);
+ assert.equal(G.shouldRetryZaiHealth("zai",{status:"timeout"},3000,true),false);
+ assert.equal(G.shouldRetryZaiHealth("groq",{status:"timeout"},3000,false),false);
+});
+
+
+test("Precision identity and optional emoji policy survive every native text route",()=>{
+ const B=require("../netlify/functions/aksara-shared-brain");
+ const M=require("../netlify/functions/aksara-adaptive-mesh");
+ assert.match(B.IDENTITY,/Aksara A\.I(?!\.)/);
+ for(const id of M.CHAT_PROVIDERS){
+  const r=G.validate(req({nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}}));
+  const prompt=G.systemFor(r);
+  assert.match(prompt,/Emoji pilihan sahaja/);
+  assert.match(prompt,/tiada bilangan wajib/);
+  assert.doesNotMatch(prompt,/Dua emoji ringan|tepat dua emoji|Aksara A\.I\./i);
+ }
+ assert.match(B.attach("task"),/Emoji pilihan sahaja/);
+});
