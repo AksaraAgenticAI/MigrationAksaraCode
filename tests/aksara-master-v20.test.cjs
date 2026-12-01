@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Cortex header is static and Runtime entry remains",()=>{
  const c=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  assert.ok(!c.includes('Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp'));
- assert.ok(c.includes('AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp'));
+ assert.ok(c.includes('AksaraWorkspaceSwitch(true,Modifier.weight(1f))'));
  assert.ok(c.includes('dialog="Runtime"')||c.includes('dialog = "Runtime"'));
 });
 test("Cortex installer has exact locked copy and no redundant subtitle",()=>{
