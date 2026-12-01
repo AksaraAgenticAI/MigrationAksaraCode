@@ -53,6 +53,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
+import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
+import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
@@ -121,6 +124,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     // Fixed identities: each slot owns its own lazily launched PTY.
     private val sessions = mutableStateMapOf<CortexSlot,TerminalSession>()
+    // Keep command drafts in memory only across workspace switches, never in saved-instance state.
+    internal var mainDraft by mutableStateOf("")
+    internal var openDraft by mutableStateOf("")
+    internal var hermesDraft by mutableStateOf("")
+    internal val mainHistory=mutableStateListOf<String>()
     internal var selectedSlot by mutableStateOf(CortexSlot.MAIN)
         private set
     val session: TerminalSession? get() = sessions[selectedSlot]
@@ -479,16 +487,24 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val context = LocalContext.current
     val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
     // Drafts may contain secrets: retain across tabs, not saved-instance-state/process death.
-    var mainDraft by remember { mutableStateOf("") }
-    val mainHistory=remember{mutableStateListOf<String>()}
-    var openDraft by remember { mutableStateOf("") }
-    var hermesDraft by remember { mutableStateOf("") }
+    val mainHistory=vm.mainHistory
+    val navigation=LocalWorkspaceNavigation.current
+    val requestedSlot=navigation?.requestedSlot
+    LaunchedEffect(requestedSlot) {
+        val target=when(requestedSlot){
+            "ubuntu"->CortexSlot.MAIN
+            "opencode"->CortexSlot.OPENCODE
+            "hermes"->CortexSlot.HERMES
+            else->null
+        }
+        if(target!=null){vm.selectSlot(target);navigation?.consumeSlot()}
+    }
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
     val nativeSelected=!mainSelected && !vm.raw(selectedSlot)
     val nativeState=vm.nativeAgents.state(selectedSlot)
-    val input=when(selectedSlot){CortexSlot.MAIN->mainDraft;CortexSlot.OPENCODE->openDraft;CortexSlot.HERMES->hermesDraft}
-    fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->mainDraft=value;CortexSlot.OPENCODE->openDraft=value;CortexSlot.HERMES->hermesDraft=value}}
+    val input=when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
+    fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
     var exportPath by rememberSaveable { mutableStateOf("") }
     var storageFolder by rememberSaveable { mutableStateOf("") }
@@ -514,7 +530,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) dialog="" else onBack() }
-    fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); mainDraft = value; dialog="" }
+    fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); vm.mainDraft = value; dialog="" }
     val backdrop = remember { HazeState() }
     val scene = remember { HazeState() }
     val margins = aksaraDeviceMargins()
@@ -532,15 +548,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.55f) {
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                CortexOrbit(vm.status,stateColor,Modifier.size(48.dp),dialog.isEmpty() && browserRequest==null)
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text("Aksara Linux",color=pale,fontSize=19.sp,maxLines=1,fontFamily=FluidityTypography.heading,fontWeight=FontWeight.SemiBold)
-                    Text("Cortex Engine · Shaiful Ridhwan",color=muted,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text("Ubuntu 26.04 · ARM64 · Native ELF Loader",color=muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                }
-            }
+        Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            WorkspaceHeaderIcon("menu","Aksara Today",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
+            AksaraWorkspaceSwitch(true,Modifier.weight(1f))
+            CortexOrbit(vm.status,stateColor,Modifier.size(40.dp),dialog.isEmpty() && browserRequest==null)
         }
         Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             CortexSlot.entries.forEach { slot ->
