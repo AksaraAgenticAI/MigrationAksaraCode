@@ -107,13 +107,15 @@ test('session provider configuration does not place keys in prompts, argv or che
 });
 
 
-test('Hermes uses managed free-only profile and rejects legacy overrides',()=>{
+test('Hermes defaults to managed free routing, explicit personal route cannot fallback, and rejects legacy overrides',()=>{
  const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
  const router=fs.readFileSync(assets+'aksara_hermes_auto_free.py','utf8');
  assert.match(bridge,/from aksara_hermes_auto_free import BASE, MODEL, prepare, serve/);
  assert.match(bridge,/router\.last is None or router\.incomplete/);
  assert.match(router,/ROUTES = \("Kilo", "OVHcloud", "AI Horde"\)/);
  assert.match(router,/kilo-auto\/free/);
+ assert.match(bridge,/PersonalRoute\(personal_provider, personal_model, personal_key\)/);
+ assert.match(router,/routes = \(self.personal.provider,\) if self.personal is not None else ROUTES/);
  assert.doesNotMatch(engine,/fun configureHermes/);
  assert.doesNotMatch(controller,/CortexNativeAgentEngine\.configureHermes/);
  assert.match(shell,/manual provider setup is retired/);

@@ -299,7 +299,7 @@ def main():
                 except Exception:result={'confirmed':False,'terminal':False,'outcome':'unknown','reason':'Cancellation could not be confirmed'}
                 print(json.dumps({'type':'cortex_cancel','job_id':job,**result}),flush=True)
                 return 0 if result['confirmed'] else 3 if result.get('terminal') else 75
-            from aksara_hermes_auto_free import BASE, MODEL, PersonalRoute, prepare, serve
+            from aksara_hermes_auto_free import BASE, MODEL, prepare, serve
             if mode == 'prepare':
                 prepare(profile_home())
                 return 0
@@ -307,7 +307,10 @@ def main():
             personal_key = os.environ.pop('AKSARA_BYOK_KEY', '')
             personal_provider = os.environ.pop('AKSARA_BYOK_PROVIDER', '')
             personal_model = os.environ.pop('AKSARA_BYOK_MODEL', '')
-            personal = PersonalRoute(personal_provider, personal_model, personal_key) if any((personal_key, personal_provider, personal_model)) else None
+            personal = None
+            if any((personal_key, personal_provider, personal_model)):
+                from aksara_hermes_auto_free import PersonalRoute
+                personal = PersonalRoute(personal_provider, personal_model, personal_key)
             del personal_key
             token = prepare(profile_home())
             # Reject old overrides even for restored Android checkpoints.
@@ -332,7 +335,7 @@ def main():
             cleaned += ['--model', MODEL, '--provider', 'custom', '--base-url', BASE, '--api-key', token]
             from hermes_cli.main import main as hermes_main
             sys.argv = ['hermes', *cleaned]
-            with serve(token, profile_home(), personal=personal) as router:
+            with serve(token, profile_home(), **({"personal": personal} if personal is not None else {})) as router:
                 try:
                     result = hermes_main()
                 except SystemExit as exc:
