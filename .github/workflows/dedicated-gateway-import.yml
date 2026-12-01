@@ -1,0 +1,67 @@
+name: Dedicated Gateway one-time import
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths:
+      - '.github/workflows/dedicated-gateway-import.yml'
+      - 'scripts/import-dedicated-gateway.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: dedicated-gateway-one-time-import
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    if: github.repository == 'AksaraAgenticAI/MigrationAksaraCode' && github.ref == 'refs/heads/migration/dedicated-gateway-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ShaifulRidhwan/shaifulridhwan-penulispuisigayabebas
+          ref: 88051344101c9d13e0dd9943aaaebb62d679e30d
+          path: _gateway_source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extract pinned runtime dependency closure
+        run: |
+          test ! -e gateway
+          python3 scripts/import-dedicated-gateway.py _gateway_source gateway
+          test -f gateway/migration-manifest.json
+      - name: Install locked dependencies
+        working-directory: gateway
+        run: npm ci --ignore-scripts
+      - name: Native gateway regression
+        working-directory: gateway
+        run: npm test
+      - name: Load six isolated public adapters
+        working-directory: gateway
+        run: |
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          for(const name of ['aksara-native-chat.js','aksara-large-upload.js','bilik-antara-live-token.js','aksara-native-stream.mjs','studio-image.mjs','studio-enhance.mjs']){
+            const m=await import('./entrypoints/'+name);
+            assert.equal(typeof (m.handler||m.default?.handler||m.default),'function',name);
+          }
+          JS
+      - name: Commit tested candidate to draft migration branch only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add gateway
+          git diff --cached --stat
+          git commit -m "Import pinned dedicated gateway runtime and validated dependency closure"
+          git push origin HEAD:refs/heads/migration/dedicated-gateway-preflight
+      - name: Preserve candidate manifest for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-migration-manifest
+          path: gateway/migration-manifest.json
+          if-no-files-found: ignore
