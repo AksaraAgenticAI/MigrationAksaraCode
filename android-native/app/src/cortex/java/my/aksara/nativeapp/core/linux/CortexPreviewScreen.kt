@@ -732,7 +732,7 @@ private fun CortexStorageBrowser(
 
 @Composable
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
-    val selectedTint=aksaraMotionColor(if(selected) Color(0x625F7C90) else Color(0x350A1722))
+    val selectedTint=aksaraMotionColor(if(selected) Color(0x625F7C90) else Color(0x350A1722),springSelection=true)
     val foreground=aksaraMotionColor(if(selected) pale else muted)
     AksaraGlassSurface(modifier.height(51.dp).aksaraMotionClick(selected=selected,onClick=onSelect),
         radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,surfaceTint=selectedTint) {
