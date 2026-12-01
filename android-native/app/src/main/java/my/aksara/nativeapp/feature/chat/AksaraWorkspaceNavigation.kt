@@ -47,3 +47,33 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
         AksaraIcon(icon,Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }
 }
+
+/** Status-only bridge. An open but idle terminal is not a running task. */
+internal data class WorkspaceActivity(val label:String,val status:String)
+internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
+
+internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot):List<WorkspaceActivity> = buildList {
+    if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
+    for((id,label) in listOf("opencode" to "OpenCode","hermes" to "Hermes")) {
+        val status=runtime.latest["cortex.agent."+id]?.status
+        if(status in setOf("installing","running","cancelling")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
+    }
+}
+
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean) {
+    val operations=LocalWorkspaceActivity.current.filter { if(linux) it.label=="Chat" else it.label!="Chat" }
+    if(operations.isEmpty())return
+    val navigation=LocalWorkspaceNavigation.current
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            operations.forEach { operation ->
+                Row(Modifier.fillMaxWidth().aksaraBouncyClick { if(linux)navigation?.chat() else navigation?.linux(operation.label.lowercase()) },
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
+                    AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
+                    AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                }
+            }
+        }
+    }
+}
