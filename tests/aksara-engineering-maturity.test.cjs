@@ -136,3 +136,53 @@ test("Today tutorial and calendar use the new interaction system and current nav
   assert.match(r,/Buka kad waktu solat untuk countdown, progress/);
   assert.doesNotMatch(r,/Akses swipe Today ditangguhkan/);
 });
+
+test("Unified experience keeps appearance preferences isolated and protected foundation fixed",()=>{
+  const a=read(main+"core/design/AksaraAppearance.kt"),u=read(main+"feature/chat/AksaraCustomize.kt"),d=read(main+"core/design/AksaraDesign.kt"),w=read(main+"feature/chat/ChatWallpaper.kt");
+  assert.match(a,/language:String="en"/);
+  assert.match(a,/iconHex:String="D6B56E"/);
+  assert.match(a,/accentHex:String="D6B56E"/);
+  assert.match(a,/wallpaper:String="ocean"/);
+  assert.match(a,/getSharedPreferences\("aksara_appearance_v1"/);
+  assert.match(a,/Regex\("\[0-9A-F\]\{6\}"\)/);
+  assert.match(a,/luminance\(\)>=.32f/);
+  assert.match(a,/AtomicFile\(photo\)/);
+  assert.match(a,/inJustDecodeBounds=true/);
+  assert.match(a,/maxOf\(bounds.outWidth,bounds.outHeight\)\/sample>2400/);
+  assert.match(a,/bitmap.recycle\(\)/);
+  assert.match(a,/fun reset\(\)\{apply\(AksaraAppearance/);
+  assert.match(u,/AksaraCustomizeTitle\("language"\)/);
+  assert.match(u,/AksaraCustomizeTitle\("colors"\)/);
+  assert.match(u,/AksaraCustomizeTitle\("wallpaper"\)/);
+  assert.match(u,/controller.importPhoto\(uri\)/);
+  assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
+  assert.match(w,/state\?\.wallpaper=="custom"/);
+  assert.match(w,/R.drawable.aksara_ocean/);
+  assert.match(d,/LocalAksaraMotionLocked.current/);
+  assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
+});
+test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
+  const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
+  assert.match(m,/Modifier.align\(Alignment.Center\).padding\(horizontal=48.dp\)/);
+  assert.match(m,/weight=600,family=FluidityTypography.dialog/);
+  assert.match(m,/icon="arrow-left",height=44.dp,iconSize=19.dp/);
+  assert.match(s,/AksaraDialogHeader\(/);
+  assert.match(s,/AksaraSettingsCluster \{/);
+  assert.match(s,/AksaraCustomize\(customizePage,onPage=/);
+  assert.doesNotMatch(s,/AksaraButton\("×"|AksaraButton\("‹"/);
+  const row=u.split("fun AksaraSettingsRow(")[1].split("private val appearancePresets")[0];
+  assert.match(row,/aksaraBouncyClick\(onClick=onClick\)/);
+  assert.doesNotMatch(row,/arrow-right|HorizontalDivider/);
+});
+test("New Message is above management and never clears an unsaved draft or pending attachment",()=>{
+  const s=read(main+"feature/chat/AksaraSearchHub.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
+  assert.match(s,/AksaraButton\(uiLabel\("New Message","Mesej Baharu"\),onNewMessage/);
+  assert.ok(s.indexOf('AksaraButton(uiLabel("New Message"')<s.indexOf('uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {'));
+  assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
+  assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
+  assert.match(c,/else if\(onNewSession\(\)\)/);
+  assert.match(c,/attachments.isNotEmpty\(\) \|\| attachmentLoading \|\| pendingRemoteSelection.isNotEmpty\(\)/);
+  assert.match(v,/fun clearScreen\(\):Boolean/);
+  assert.match(v,/if \(!state.value.loaded \|\| state.value.busy \|\| archiveMutation\) return false/);
+  assert.match(v,/savedContext = savedContext.copy\(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList\(\)\)/);
+});

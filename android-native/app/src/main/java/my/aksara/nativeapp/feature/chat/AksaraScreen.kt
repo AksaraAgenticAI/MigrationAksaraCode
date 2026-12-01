@@ -740,7 +740,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                             .semantics {contentDescription="Tulis mesej untuk Aksara A.I."}
                             .testTagCompat("input"),
                             textStyle=AksaraTypography.style(16f,24f,color=if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text).copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body),
-                            cursorBrush=SolidColor(AksaraUnifiedGlass.accent),decorationBox={inner -> Box { if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),size=16f,line=24f,color=AksaraUnifiedGlass.muted); inner() } })
+                            cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box { if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),size=16f,line=24f,color=AksaraUnifiedGlass.muted); inner() } })
                         if(state.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.width(56.dp)
                             .semantics {contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
                         ReactiveThinkingButton(

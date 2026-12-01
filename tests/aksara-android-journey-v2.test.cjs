@@ -120,7 +120,9 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
   assert.match(voice,/onAudioRoute\(device.id\)/);
   assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
-  assert.match(voice,/AksaraButton\("×",\{modePicker=false\}/);
+  assert.match(voice,/AksaraDialogHeader\(/);
+  assert.match(voice,/onBack=\{modePicker=false;stylePicker=false;routePicker=false;captionEditor=false\}/);
+  assert.doesNotMatch(voice,/AksaraButton\("×",\{modePicker=false\}/);
   const cortex=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   assert.doesNotMatch(cortex,/Interactive PTY \/ IME|CPU aplikasi Aksara sahaja/);
   assert.match(cortex,/presenceOnly->"Present"/);

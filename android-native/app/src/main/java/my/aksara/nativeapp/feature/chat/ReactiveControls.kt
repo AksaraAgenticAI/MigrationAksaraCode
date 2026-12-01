@@ -70,12 +70,12 @@ internal fun ReactiveThinkingButton(
         if(!LocalFluidityEnabled.current) Box(
             Modifier.align(Alignment.Center).size(32.dp)
                 .background(Brush.radialGradient(listOf(
-                    AksaraUnifiedGlass.accent.copy(alpha = if(processing) .24f * pulse else .10f),
+                    uiAccent().copy(alpha = if(processing) .24f * pulse else .10f),
                     Color.Transparent
                 )), RoundedCornerShape(999.dp))
         )
         AksaraIcon("brain", Modifier.align(Alignment.Center).size(23.dp),
-            if(processing) AksaraUnifiedGlass.accent.copy(alpha = .85f + .15f*pulse) else AksaraUnifiedGlass.primary)
+            if(processing) uiIconAccent().copy(alpha = .85f + .15f*pulse) else AksaraUnifiedGlass.primary)
     }
 }
 
@@ -92,12 +92,12 @@ internal fun ReactiveSendButton(enabled: Boolean, onClick: () -> Unit) {
         if(!LocalFluidityEnabled.current) Box(
             Modifier.align(Alignment.Center).size(31.dp)
                 .background(Brush.radialGradient(listOf(
-                    AksaraUnifiedGlass.accent.copy(alpha=if(enabled) .18f else .10f),
+                    uiAccent().copy(alpha=if(enabled) .18f else .10f),
                     Color.Transparent
                 )), RoundedCornerShape(999.dp))
         )
         AksaraIcon("send", Modifier.align(Alignment.Center).size(21.dp),
-            if(enabled) AksaraUnifiedGlass.accent else AksaraUnifiedGlass.secondary)
+            if(enabled) uiIconAccent() else AksaraUnifiedGlass.secondary)
     }
 }
 
@@ -175,7 +175,7 @@ internal fun ReactiveAdaptiveIcon(
     val phase = iconPhase(motionVisible && active, 800)
     Canvas(modifier) {
         val unit = size.minDimension
-        val gold = AksaraUnifiedGlass.accent
+        val gold = uiAccent()
         val p = phase.value
         val beat = (.5 + .5 * kotlin.math.sin(p * 2 * Math.PI)).toFloat()
         val rx = unit * .42f
