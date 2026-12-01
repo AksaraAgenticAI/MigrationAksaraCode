@@ -56,6 +56,7 @@ import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
+import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
@@ -553,6 +554,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
             CortexOrbit(vm.status,stateColor,Modifier.size(40.dp),dialog.isEmpty() && browserRequest==null)
         }
+        WorkspaceLiveActivity(true)
         Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             CortexSlot.entries.forEach { slot ->
                 key(slot) {
