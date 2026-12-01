@@ -1,0 +1,101 @@
+name: Dedicated Gateway auxiliary acceptance
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths: ['.github/workflows/dedicated-gateway-auxiliary.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auxiliary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify synthetic voice token, Studio and upload lifecycle
+        run: |
+          node --input-type=module - <<'JS'
+          import {createRequire} from 'node:module';
+          const require=createRequire(import.meta.url);
+          const {imageInfo}=require('./gateway/netlify/functions/lib/studio-http.js');
+          const base='https://aksara-native-gateway.netlify.app';
+          let failures=0;
+          function check(ok,stage){if(!ok)throw new Error(stage);}
+          async function post(path,payload){
+            const r=await fetch(base+'/.netlify/functions/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify(payload),signal:AbortSignal.timeout(50000),redirect:'error'});
+            const d=await r.json().catch(()=>({}));
+            return {http:r.status,d,origin:r.headers.get('access-control-allow-origin')};
+          }
+          function report(id,passed,info){console.log('AUX_RESULT '+JSON.stringify({id,passed,...info}));}
+          async function run(id,fn){
+            const start=Date.now();
+            try{report(id,true,{...await fn(),ms:Date.now()-start});}
+            catch(e){failures++;report(id,false,{stage:/^[a-zA-Z0-9_ -]{1,90}$/.test(e.message)?e.message:'network_or_invalid_response',ms:Date.now()-start});}
+          }
+          await run('voice_token',async()=>{
+            const {http,d}=await post('bilik-antara-live-token',{mode:'standard'});
+            check(http===200,'voice HTTP '+http+' '+(/^TOKEN_HTTP_[0-9]+$/.test(d.reason)?d.reason:''));
+            check(typeof d.token==='string'&&d.token.startsWith('auth_tokens/'),'token format');
+            check(/^gemini-[a-z0-9.-]+$/.test(d.model),'model format');
+            check(Number(d.durationSeconds)>0,'token expiry');
+            return {http,model:d.model,durationSeconds:d.durationSeconds,scope:'token_broker_only'};
+          });
+          await run('studio_enhance',async()=>{
+            const {http,d}=await post('studio-enhance',{prompt:'A single blue circle on a plain white background'});
+            check(http===200,'enhance HTTP '+http);
+            check(d.ok&&typeof d.prompt==='string'&&d.prompt.length>=4,'enhance invalid response');
+            check(['ai','light'].includes(d.method),'enhance unknown method');
+            return {http,method:d.method};
+          });
+          await run('studio_image',async()=>{
+            const {http,d}=await post('studio-image',{prompt:'A single blue circle on a plain white background',style:'none',model:'schnell',ratio:'1:1',quality:'fast'});
+            check(http===200,'image HTTP '+http);
+            check(d.ok&&typeof d.image==='string','image missing');
+            const bytes=Buffer.from(d.image,'base64'),info=imageInfo(bytes);
+            check(info.width===d.width&&info.height===d.height&&info.mime===d.mime,'image metadata mismatch');
+            check(info.width>=256&&info.height>=256,'image size');
+            return {http,model:d.modelName,...info,bytes:bytes.length};
+          });
+          await run('large_upload',async()=>{
+            const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jA1sAAAAASUVORK5CYII=','base64');
+            const start=await post('aksara-large-upload',{action:'start',mimeType:'image/png',sizeBytes:bytes.length,name:'aksara-synthetic-probe.png'});
+            check(start.http===200,'upload start HTTP '+start.http);
+            check(typeof start.d.ticket==='string'&&start.d.maxBytes===bytes.length,'upload start contract');
+            const u=new URL(start.d.uploadUrl);
+            check(u.protocol==='https:'&&u.hostname==='generativelanguage.googleapis.com'&&!u.username&&!u.password,'upload URL origin');
+            const put=await fetch(u,{method:'POST',headers:{'Content-Length':String(bytes.length),'X-Goog-Upload-Offset':'0','X-Goog-Upload-Command':'upload, finalize'},body:bytes,signal:AbortSignal.timeout(25000),redirect:'error'});
+            check(put.ok,'upload finalize HTTP '+put.status);
+            const file=(await put.json()).file;
+            check(/^files\/[A-Za-z0-9_-]{8,180}$/.test(file?.name||''),'upload file name');
+            let receipt;
+            let deleted=false;
+            try{
+              for(let i=0;i<6;i++){
+                const v=await post('aksara-large-upload',{action:'verify',ticket:start.d.ticket,name:file.name});
+                check(v.http===200,'upload verify HTTP '+v.http);
+                if(v.d.status==='ready'){
+                  receipt=v.d.receipt;
+                  check(typeof receipt==='string'&&v.d.mimeType==='image/png'&&v.d.sizeBytes===bytes.length,'upload receipt metadata');
+                  break;
+                }
+                check(v.d.status==='processing','upload verify state');
+                await new Promise(r=>setTimeout(r,2000));
+              }
+              check(typeof receipt==='string','upload not ready');
+            }finally{
+              if(typeof receipt==='string'){
+                const d=await post('aksara-large-upload',{action:'delete',receipt});
+                deleted=d.http===200&&d.d.deleted===true;
+              }
+              console.log('UPLOAD_CLEANUP '+JSON.stringify({deleted}));
+            }
+            check(deleted,'upload delete failed');
+            check(start.origin===base,'upload CORS mismatch');
+            return {http:200,bytes:bytes.length,verified:true,deleted};
+          });
+          console.log('AUX_TOTAL '+JSON.stringify({passed:4-failures,failed:failures}));
+          process.exitCode=failures?1:0;
+          JS

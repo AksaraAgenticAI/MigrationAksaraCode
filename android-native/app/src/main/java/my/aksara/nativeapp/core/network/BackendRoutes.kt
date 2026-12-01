@@ -9,7 +9,7 @@ import my.aksara.nativeapp.BuildConfig
 
 /** Netlify is the production backend; no automatic Cloudflare fallback. */
 object BackendRoutes {
-    const val PRODUCTION = "https://shaifulridhwan-penulispuisigayabebas.netlify.app"
+    const val PRODUCTION = "https://aksara-native-gateway.netlify.app"
     const val CHAT = "/.netlify/functions/bilik-antara"
     const val STREAM = "/.netlify/functions/bilik-antara-stream"
     const val NATIVE_CHAT = "/.netlify/functions/aksara-native-chat"

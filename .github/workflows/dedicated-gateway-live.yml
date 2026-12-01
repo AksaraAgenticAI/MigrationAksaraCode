@@ -1,0 +1,70 @@
+name: Dedicated Gateway live acceptance
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths: ['.github/workflows/dedicated-gateway-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Synthetic production health, inference and streaming
+        run: |
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://aksara-native-gateway.netlify.app';
+          const providers=['gemini','groq','workers_ai','nvidia','openrouter','zai','typhoon','sealion','crowllm'];
+          const plan=purpose=>({purpose,task:purpose==='health'?'health':'general',effort:'low',providers,search:false,url:false,private:false});
+          async function post(path,payload){
+            const r=await fetch(base+'/.netlify/functions/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000),redirect:'error'});
+            console.log(path+' HTTP '+r.status);
+            if(!r.ok){
+              let d={}; try{d=await r.json()}catch{}
+              const knownCodes=['NATIVE_SHARED_GUARD_UNAVAILABLE','NATIVE_SHARED_RATE_LIMIT','NATIVE_INGRESS_RATE_LIMIT','NATIVE_UNAVAILABLE','STREAM_INTERRUPTED'];
+              const errorClass=d.error?.includes('penyelenggaraan')?'maintenance':d.error?.includes('kuota tidak tersedia')?'shared_guard':d.error?.includes('Tiada provider Native berjaya')?'provider_failure':'other';
+              console.log(JSON.stringify({code:knownCodes.includes(d.code)?d.code:null,errorClass,attempts:Array.isArray(d.attempts)?d.attempts.map(a=>({provider:providers.includes(a.provider)?a.provider:'unknown',status:Number(a.status)||0})):[],retryAfterSeconds:Number(d.retryAfterSeconds)||0}));
+              throw Error(path+' HTTP '+r.status);
+            }
+            return r;
+          }
+          const health=await (await post('aksara-native-chat',{nativeProtocol:1,nativePlan:plan('health'),providerStatus:true})).json();
+          assert.equal(health.nativeProtocol,1);
+          assert.equal(health.nativeCore,true);
+          assert.equal(health.nativePatch,'adaptive-mesh-v1-v5');
+          assert.equal(health.identityRevision,11);
+          assert.equal(health.providerHealthRevision,3);
+          assert.equal(health.nativeParityRevision,3);
+          assert.ok(Array.isArray(health.providers));
+          const healthRows=health.providers.filter(p=>providers.includes(p.id)||p.id==='ai_horde').map(p=>({id:p.id,status:p.status,http:Number(p.http||p.lastInference?.http)||0,retryAfterSeconds:Number(p.retryAfterSeconds)||0,reason:['cooldown','rate_limit','recent_inference_failure','not_configured','native_gateway_configured','recent_reply','free_quota_exhausted','gemini_slots_degraded'].includes(p.reason)?p.reason:'other'}));
+          console.log('Health detail: '+JSON.stringify(healthRows));
+          const textRows=healthRows.filter(p=>providers.includes(p.id));
+          if(textRows.length&&textRows.every(p=>p.retryAfterSeconds>0)){
+            const wait=Math.min(...textRows.map(p=>p.retryAfterSeconds));
+            if(wait>310)throw Error('Cooldown exceeds bounded acceptance window');
+            console.log('Respecting gateway cooldown: '+wait+'s');
+            await new Promise(resolve=>setTimeout(resolve,(wait+2)*1000));
+          }
+          const payload={nativeProtocol:1,nativePlan:plan('chat'),question:'Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.',history:[],memoryNotes:'',summary:'',thoughtMode:'cahaya',contextFallback:false,mediaFallback:false};
+          function check(x){
+            assert.equal(x.nativeProtocol,1);
+            assert.ok(providers.includes(x.provider),'provider attribution missing');
+            assert.ok(typeof x.model==='string'&&x.model.length>0,'model attribution missing');
+            assert.match(x.reply,/AKSARA_NATIVE_OK/i);
+            console.log('Inference OK: '+x.provider);
+          }
+          check(await (await post('aksara-native-chat',payload)).json());
+          const stream=await post('aksara-native-stream',payload);
+          assert.match(stream.headers.get('content-type')||'',/application\/x-ndjson/i);
+          const frames=(await stream.text()).trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+          assert.equal(frames[0]?.type,'start');
+          assert.ok(!frames.some(f=>f.type==='error'),'stream error');
+          assert.equal(frames.filter(f=>f.type==='done').length,1);
+          check(frames.find(f=>f.type==='done'));
+          console.log('NDJSON stream OK');
+          JS

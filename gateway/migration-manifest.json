@@ -1,0 +1,318 @@
+{
+  "source_commit": "88051344101c9d13e0dd9943aaaebb62d679e30d",
+  "entrypoints": [
+    "aksara-native-chat.js",
+    "aksara-native-stream.mjs",
+    "bilik-antara-live-token.js",
+    "aksara-large-upload.js",
+    "studio-image.mjs",
+    "studio-enhance.mjs"
+  ],
+  "tests": [
+    "tests/aksara-native-gateway.test.cjs",
+    "tests/aksara-native-external-skills.test.cjs",
+    "tests/aksara-native-nvidia.test.cjs",
+    "tests/aksara-adaptive-mesh.test.cjs",
+    "tests/aksara-mesh-shared-brain.test.cjs",
+    "tests/aksara-large-upload.test.cjs"
+  ],
+  "files_sha256": {
+    "package-lock.json": "18181d09949d6b402a1241797194e1af3f7a828185475a6cec89150db22d8852",
+    "package.json": "3c5f7422ce3d95f887addff9a44b780e57727538c17b4a358df2d54a27d1979a",
+    "tests/aksara-large-upload.test.cjs": "5d44d03c96834d7f216624e90f6bb82ff3d081051a3cc75c74ea6d9c04335e5b",
+    "netlify/functions/aksara-large-upload.js": "10636b18e353d1d6b3513e96584ca1d4ddb4208ca8bfa09d6a8710a0fdfcf19c",
+    "netlify/functions/lib/aksara-large-upload.js": "14f090c280c2c81d0aa93b85509ea9fd51ec0bf45620067ce0290661882f3fdf",
+    "tests/aksara-mesh-shared-brain.test.cjs": "8f633016ec481d98d3d0574aa22e68ccadd84377250bcedf7c851bcfb0e3f669",
+    "netlify/functions/aksara-adaptive-mesh.js": "83a9b2b634b129bb8c707e02c594c13528922c31a1f5f446f936efe98d1c64e2",
+    "netlify/functions/lib/studio-image-handler.js": "72045500376a4f6d143d72adabd544b8d6c3be5e8618a1517c4ae71db25870a3",
+    "netlify/functions/lib/studio-speech.js": "29cd1a5284519ed354c8f053d0f4adc9588379b38bdcc6fa447e516f5b8752f9",
+    "netlify/functions/lib/studio-http.js": "61c01a9eeb9ce673752cc8cc4d73a4cb77ba34307eabdf5d44c839e8075a046d",
+    "netlify/functions/lib/aksara-horde-queue.js": "995cff78911643d5575102dba11db0dc39c2da2c8e84b0e18e81db559eb1c3d6",
+    "netlify/functions/lib/studio-quota.js": "f1267be665c060699e0706c16e6824884f64a61b71ec8433659625e60f1b2340",
+    "studio-antara-config.js": "2d9272d0a7c85d639fc3087a5cdea9d45120a41364138bf0baeacde200476cfc",
+    "netlify/functions/aksara-native-chat.js": "77c1d5af8b25c1d027cdbd8d534bbead99fbe531a99d87d70a3cc7d2755cb0f3",
+    "netlify/functions/aksara-native-skills-v9.js": "e74421b5f922adde25cfcb60dd066a7f511639b651f9a8641d27450b995ffa0f",
+    "netlify/functions/aksara-native-external-skills.js": "f9977aaa15901d23fbf7a409c44c4f4befc2a13557120e825b7b9fad57e02556",
+    "netlify/functions/aksara-native-analysis-v5.js": "a64936f4f0fd60236b6381629e3990ec4d615a9c87ff3cf82013aa727cc307fb",
+    "netlify/functions/aksara-native-parity-v5.js": "34191ffe961f6ba9388f2aba7dafb05a6c3022069c6c0760d224dcb3d980539c",
+    "netlify/functions/aksara-native-research-v5.js": "1f020114e44bb5437f870abec61d2f2889993539b124e1f1c489e284daf28b2f",
+    "netlify/functions/aksara-security-shield.js": "83871c01faf6cde77b235e06c48ef2048f5bd03c9cb056124af2a417f9463708",
+    "netlify/functions/aksara-evidence-audit.js": "caa3e8362abf5d8dbff54d3321bace04aca031142673927ddc6f12b452f8b3a4",
+    "netlify/functions/aksara-native-runtime-v5.js": "69a5bce638397cabfb1d9fae9d26c1525ab463b2de3ff0ae1c13a860a9e480bc",
+    "netlify/functions/aksara-shared-brain.js": "57239dcd2bdf1efd393479d10db7300bea7cd9486089f01ad7e6f81136cac175",
+    "netlify/functions/aksara-global-guard-v5.js": "67d1587c7766f46daf51261b3e812f1d414dac2fff8757fdeb786adbc104ca7c",
+    "netlify/functions/aksara-live-facts.js": "ee1ef83d420983b2c45a7914ad099673f65e8f67b4c5ed7f07bbe0476a3ecfdd",
+    "netlify/functions/aksara-native-web-reader.js": "e17465fe7da80dd3ac822fb984215e2d9c17a5385ea7cc9972cf5289974cbb71",
+    "netlify/functions/aksara-tavily.js": "50b62a278f29fc318b584bed876ebbd8b70d8128388be9626358a02b0ecdc294",
+    "netlify/functions/lib/aksara-tavily-budget.js": "a1cc8d850d94a6b5580d272343b581bb320139e794fbbd25500cc5ceb28529da",
+    "netlify/functions/aksara-research-workflow.js": "a0ae07f2955f191ca758d130569a78a2c33788dfd95d3a8d6095609bfbdb198a",
+    "netlify/functions/aksara-web-search.js": "bfb019180f8ac6b9a5302d3669d14f43e18ec2b2b98ba6d5b238b4c9aaa9c8e0",
+    "netlify/functions/antara-free-research.js": "7086608db3f0afb1525be8d9c41625be8f5879718a3ca7ae28261d6c6084f12f",
+    "netlify/functions/aksara-native-intent.js": "c9bad9e58f36fa5476754374c01d093cc483b4216d7f3cd9a162b44ba7c33f23",
+    "netlify/functions/aksara-environment-catalogue.js": "c2d89f91473dae371d8dbea0eb35b2c4996d078faa85e52217f58af936255929",
+    "netlify/functions/aksara-native-provider-potential.js": "f35489d3416e5d9dc6b828044c4a35caba62ea7eec6fb61b1580b1b52da6862b",
+    "netlify/functions/aksara-cloudflare-rest.js": "9b1d70eeac76ea6d71903f265659f3592221b41c77057e55214287bc64479103",
+    "netlify/functions/aksara-google-grounding.js": "0c557772a73a37f147ef2e85bbba6fa6c32919bceae20cec7354333a65f88e5d",
+    "netlify/functions/antara-intelligence.js": "878b631c2e51b5d1649013574a845027b98ea2d87f7060103aa4138fb39ec476",
+    "karya-index.json": "0fdd5b02160931c1d7ab416614b9266902dd2b030c054017483bc56ec9572aa3",
+    "netlify/functions/lib/aksara-transport.js": "750e83d3b81a4acdf63b6a52b9eea62063a1ebc50e28830e110e3675ec95c0f9",
+    "netlify/functions/aksara-capabilities.js": "35da5c28650ad548dd23139164682b22fd7162306edded4057b7999053cd8b00",
+    "netlify/functions/aksara-native-provider-router.js": "e790c581be7f21271c4285d8fa7f2f77122adba7a7f0c26129a3691c318389be",
+    "netlify/functions/aksara-circuit-breaker-v7.js": "32961d60784170f64c8a34f6d2636cd34d28157e18889de209ee9bbc633c3f5f",
+    "netlify/functions/aksara-native-model-registry-v5.js": "a67ad473a3063275e96eb93f7d02a9bac046fbfcc1b2b864ab86d03781ef31d2",
+    "netlify/functions/lib/gemini-native-pool.js": "0d16694ef45beb57e8b08fbf5f293b84a4dca1071776aeaac08eaf6f823934f2",
+    "tests/aksara-adaptive-mesh.test.cjs": "0f4fa63c947d03598835216c4f8037fcbcaf4e3856e1b62bfe5bae5d07956af1",
+    "tests/aksara-native-nvidia.test.cjs": "2a1fba045a77eeef499b5e4444cbadd81c7ffc71ac9ca5fa4c1057542406716a",
+    "tests/aksara-native-external-skills.test.cjs": "ef90f1079e55800001714cede1a13a74d6f32236f807265c17c92a07755a2eb5",
+    "tests/aksara-native-gateway.test.cjs": "3b053cd8fa05997c77e61aa2b1df87f7919def086cb324e6fe06e5bda6803cd1",
+    "netlify/functions/aksara-native-stream.mjs": "ba33a0ac9f2d445b650e83be08bd2e18e901927c64e68445bafd2ce0203eeb87",
+    "netlify/functions/studio-enhance.mjs": "bf447f091eb5c78a6ba773b2a9a62d01f46658b05c5e131229e3ba310099e5de",
+    "netlify/functions/lib/studio-request.js": "ba86cab755e0b4a667c4658a0c7f172d56b66ccb9aefa37b1721a72d04a0e4c9",
+    "netlify/functions/lib/studio-enhance-handler.js": "274f0aa1382166ed9b2b39a7b0e80bb863a9d4caefd1b9bee0e8d0b47d424251",
+    "netlify/functions/studio-image.mjs": "a09eefa381db54b9300d7cdcfc3d22cbb958417526d5ae346172bf148899e28d",
+    "netlify/functions/bilik-antara-live-token.js": "cc810edbb3d65274e7ca53f3c7113b2cf6b76b8acd9e4dd23ce5f12a496438b0"
+  },
+  "static_relative_imports": {
+    "tests/aksara-large-upload.test.cjs": [
+      "netlify/functions/lib/aksara-large-upload.js",
+      "netlify/functions/aksara-large-upload.js"
+    ],
+    "netlify/functions/aksara-large-upload.js": [
+      "netlify/functions/lib/aksara-large-upload.js"
+    ],
+    "netlify/functions/lib/aksara-large-upload.js": [],
+    "tests/aksara-mesh-shared-brain.test.cjs": [
+      "netlify/functions/aksara-shared-brain.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "studio-antara-config.js",
+      "netlify/functions/aksara-native-chat.js",
+      "netlify/functions/aksara-adaptive-mesh.js",
+      "netlify/functions/lib/studio-image-handler.js",
+      "netlify/functions/aksara-adaptive-mesh.js"
+    ],
+    "netlify/functions/aksara-adaptive-mesh.js": [],
+    "netlify/functions/lib/studio-image-handler.js": [
+      "studio-antara-config.js",
+      "netlify/functions/lib/studio-quota.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/lib/studio-http.js",
+      "netlify/functions/lib/studio-speech.js"
+    ],
+    "netlify/functions/lib/studio-speech.js": [
+      "netlify/functions/lib/studio-http.js"
+    ],
+    "netlify/functions/lib/studio-http.js": [],
+    "netlify/functions/lib/aksara-horde-queue.js": [
+      "netlify/functions/lib/studio-http.js"
+    ],
+    "netlify/functions/lib/studio-quota.js": [],
+    "studio-antara-config.js": [],
+    "netlify/functions/aksara-native-chat.js": [
+      "netlify/functions/lib/aksara-transport.js",
+      "netlify/functions/aksara-security-shield.js",
+      "netlify/functions/lib/aksara-large-upload.js",
+      "netlify/functions/lib/gemini-native-pool.js",
+      "netlify/functions/aksara-native-provider-router.js",
+      "netlify/functions/aksara-cloudflare-rest.js",
+      "netlify/functions/aksara-capabilities.js",
+      "netlify/functions/aksara-native-provider-potential.js",
+      "netlify/functions/aksara-environment-catalogue.js",
+      "netlify/functions/aksara-native-intent.js",
+      "netlify/functions/aksara-evidence-audit.js",
+      "netlify/functions/aksara-research-workflow.js",
+      "netlify/functions/aksara-native-web-reader.js",
+      "netlify/functions/aksara-live-facts.js",
+      "netlify/functions/aksara-global-guard-v5.js",
+      "netlify/functions/aksara-adaptive-mesh.js",
+      "netlify/functions/aksara-shared-brain.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-research-v5.js",
+      "netlify/functions/aksara-native-parity-v5.js",
+      "netlify/functions/aksara-native-analysis-v5.js",
+      "netlify/functions/aksara-native-skills-v9.js"
+    ],
+    "netlify/functions/aksara-native-skills-v9.js": [
+      "netlify/functions/aksara-native-external-skills.js"
+    ],
+    "netlify/functions/aksara-native-external-skills.js": [],
+    "netlify/functions/aksara-native-analysis-v5.js": [],
+    "netlify/functions/aksara-native-parity-v5.js": [],
+    "netlify/functions/aksara-native-research-v5.js": [
+      "netlify/functions/aksara-evidence-audit.js",
+      "netlify/functions/aksara-security-shield.js"
+    ],
+    "netlify/functions/aksara-security-shield.js": [],
+    "netlify/functions/aksara-evidence-audit.js": [],
+    "netlify/functions/aksara-native-runtime-v5.js": [
+      "netlify/functions/aksara-adaptive-mesh.js"
+    ],
+    "netlify/functions/aksara-shared-brain.js": [],
+    "netlify/functions/aksara-global-guard-v5.js": [],
+    "netlify/functions/aksara-live-facts.js": [],
+    "netlify/functions/aksara-native-web-reader.js": [
+      "netlify/functions/aksara-tavily.js"
+    ],
+    "netlify/functions/aksara-tavily.js": [
+      "netlify/functions/lib/aksara-tavily-budget.js"
+    ],
+    "netlify/functions/lib/aksara-tavily-budget.js": [],
+    "netlify/functions/aksara-research-workflow.js": [
+      "netlify/functions/antara-free-research.js",
+      "netlify/functions/aksara-security-shield.js",
+      "netlify/functions/aksara-web-search.js",
+      "netlify/functions/aksara-tavily.js"
+    ],
+    "netlify/functions/aksara-web-search.js": [],
+    "netlify/functions/antara-free-research.js": [],
+    "netlify/functions/aksara-native-intent.js": [],
+    "netlify/functions/aksara-environment-catalogue.js": [],
+    "netlify/functions/aksara-native-provider-potential.js": [
+      "netlify/functions/aksara-google-grounding.js",
+      "netlify/functions/aksara-security-shield.js",
+      "netlify/functions/aksara-tavily.js",
+      "netlify/functions/aksara-evidence-audit.js",
+      "netlify/functions/aksara-cloudflare-rest.js",
+      "netlify/functions/aksara-adaptive-mesh.js",
+      "netlify/functions/aksara-adaptive-mesh.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/aksara-adaptive-mesh.js"
+    ],
+    "netlify/functions/aksara-cloudflare-rest.js": [],
+    "netlify/functions/aksara-google-grounding.js": [
+      "netlify/functions/lib/aksara-transport.js",
+      "netlify/functions/antara-intelligence.js"
+    ],
+    "netlify/functions/antara-intelligence.js": [
+      "netlify/functions/lib/aksara-transport.js",
+      "karya-index.json"
+    ],
+    "netlify/functions/lib/aksara-transport.js": [],
+    "netlify/functions/aksara-capabilities.js": [
+      "netlify/functions/aksara-tavily.js"
+    ],
+    "netlify/functions/aksara-native-provider-router.js": [
+      "netlify/functions/lib/aksara-transport.js",
+      "netlify/functions/aksara-native-model-registry-v5.js",
+      "netlify/functions/aksara-adaptive-mesh.js",
+      "netlify/functions/aksara-shared-brain.js",
+      "netlify/functions/aksara-circuit-breaker-v7.js",
+      "netlify/functions/aksara-capabilities.js",
+      "netlify/functions/aksara-native-provider-potential.js"
+    ],
+    "netlify/functions/aksara-circuit-breaker-v7.js": [],
+    "netlify/functions/aksara-native-model-registry-v5.js": [
+      "netlify/functions/aksara-native-runtime-v5.js"
+    ],
+    "netlify/functions/lib/gemini-native-pool.js": [],
+    "tests/aksara-adaptive-mesh.test.cjs": [
+      "netlify/functions/aksara-adaptive-mesh.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/lib/aksara-horde-queue.js",
+      "netlify/functions/aksara-native-provider-potential.js",
+      "netlify/functions/aksara-native-provider-potential.js",
+      "netlify/functions/aksara-native-provider-potential.js",
+      "netlify/functions/aksara-native-provider-potential.js",
+      "netlify/functions/lib/studio-speech.js"
+    ],
+    "tests/aksara-native-nvidia.test.cjs": [
+      "netlify/functions/aksara-native-provider-router.js",
+      "netlify/functions/aksara-native-chat.js"
+    ],
+    "tests/aksara-native-external-skills.test.cjs": [
+      "netlify/functions/aksara-native-skills-v9.js"
+    ],
+    "tests/aksara-native-gateway.test.cjs": [
+      "netlify/functions/aksara-native-chat.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-research-v5.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-parity-v5.js",
+      "netlify/functions/aksara-native-analysis-v5.js",
+      "netlify/functions/aksara-native-analysis-v5.js",
+      "netlify/functions/aksara-native-analysis-v5.js",
+      "netlify/functions/lib/gemini-native-pool.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-skills-v9.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-stream.mjs",
+      "netlify/functions/aksara-native-stream.mjs",
+      "netlify/functions/aksara-native-runtime-v5.js",
+      "netlify/functions/aksara-native-provider-router.js",
+      "netlify/functions/aksara-native-web-reader.js",
+      "netlify/functions/aksara-evidence-audit.js",
+      "netlify/functions/aksara-native-provider-potential.js",
+      "netlify/functions/aksara-cloudflare-rest.js",
+      "netlify/functions/aksara-native-provider-router.js",
+      "netlify/functions/aksara-native-web-reader.js",
+      "netlify/functions/aksara-native-web-reader.js",
+      "netlify/functions/aksara-native-web-reader.js",
+      "netlify/functions/aksara-native-chat.js",
+      "netlify/functions/aksara-shared-brain.js",
+      "netlify/functions/aksara-adaptive-mesh.js"
+    ],
+    "netlify/functions/aksara-native-stream.mjs": [
+      "netlify/functions/aksara-native-chat.js"
+    ],
+    "netlify/functions/studio-enhance.mjs": [
+      "netlify/functions/lib/studio-enhance-handler.js",
+      "netlify/functions/lib/studio-quota.js",
+      "netlify/functions/lib/studio-request.js"
+    ],
+    "netlify/functions/lib/studio-request.js": [
+      "netlify/functions/lib/studio-http.js"
+    ],
+    "netlify/functions/lib/studio-enhance-handler.js": [
+      "studio-antara-config.js",
+      "netlify/functions/lib/studio-http.js",
+      "netlify/functions/lib/studio-quota.js"
+    ],
+    "netlify/functions/studio-image.mjs": [
+      "netlify/functions/lib/studio-image-handler.js",
+      "netlify/functions/lib/studio-quota.js",
+      "netlify/functions/lib/studio-request.js"
+    ],
+    "netlify/functions/bilik-antara-live-token.js": []
+  },
+  "environment_variable_names_only": [
+    "AKSARA_CLOUD_MIGRATION",
+    "AKSARA_CROSS_REVIEW",
+    "AKSARA_FREE_FALLBACKS",
+    "AKSARA_GEMINI_FUNCTIONS_ENABLED",
+    "AKSARA_GOOGLE_SEARCH_GROUNDING",
+    "AKSARA_HYBRID_ROUTER",
+    "AKSARA_NATIVE_EMBEDDINGS",
+    "AKSARA_TAVILY_ENABLED",
+    "AKSARA_UPLOAD_SIGNING_SECRET",
+    "AKSARA_V5_GLOBAL_GUARD",
+    "ALLOWED_ORIGIN",
+    "CLOUDFLARE_API_TOKEN",
+    "ENABLE_CODE_EXECUTION",
+    "ENABLE_FREE_WIKIMEDIA",
+    "ENABLE_URL_CONTEXT",
+    "GEMINI_API_KEY",
+    "GEMINI_LIVE_MODEL",
+    "GEMINI_MODEL",
+    "GEMINI_MODEL_COMPLEX",
+    "GEMINI_MODEL_FAST",
+    "GROQ_API_KEY",
+    "GROQ_FREE_CONFIRMED",
+    "NVIDIA_API_KEY",
+    "NVIDIA_FREE_CONFIRMED",
+    "OPENROUTER_API_KEY",
+    "STUDIO_DAILY_NEURONS"
+  ],
+  "review_required": [
+    "dynamic imports and file reads",
+    "all Android endpoint callers",
+    "deploy only intended functions",
+    "CORS and origin assumptions",
+    "Netlify Blobs, quotas and server-side environment settings",
+    "run tests and synthetic live acceptance before changing Android origin"
+  ]
+}
