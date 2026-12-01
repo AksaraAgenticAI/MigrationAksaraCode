@@ -85,9 +85,11 @@ import my.aksara.nativeapp.feature.tools.*
     val passiveDialog=kind in setOf("thinking","attachments","plugins","connection")
     val animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy
     var closing by remember(kind){mutableStateOf(false)}
+    var expandedProviderId by remember(kind){mutableStateOf("")}
     val latestClose by rememberUpdatedState(onClose)
     val requestClose:()->Unit={
-        if(!closing){
+        if(expandedProviderId.isNotBlank())expandedProviderId=""
+        else if(!closing){
             if(animateClose)closing=true else onClose()
         }
     }
@@ -100,7 +102,7 @@ import my.aksara.nativeapp.feature.tools.*
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
         Box(Modifier.fillMaxSize().background(AksaraModalStyle.scrim).clickable(onClick=requestClose))
-        var expandedProviderId by remember(kind) { mutableStateOf("") }
+        val providerBack=fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
         val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
         val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
@@ -126,6 +128,7 @@ import my.aksara.nativeapp.feature.tools.*
                     }
                 } else {
                     val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"AKSARA GAME";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
+                    if(kind in setOf("library","novel","literary-notice")) {
                     if(isAgenticPanel){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             AksaraButton("‹",{expandedProviderId=""},Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
@@ -147,6 +150,24 @@ import my.aksara.nativeapp.feature.tools.*
                             if(subtitle.isNotEmpty()){Spacer(Modifier.height(8.dp));AksaraText(subtitle,size=if(kind=="code")11.5f else 12f,line=18.6f,color=Color(0xffc4bfba))}
                         }
                         AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
+                    }
+
+                    } else {
+                        val localizedTitle=when(kind){
+                            "external-home"->uiLabel("Open Main Website?","Buka Laman Utama?")
+                            "response-details"->uiLabel("Response Details","Butiran Jawapan")
+                            "context-status"->uiLabel("Session Context","Konteks Sesi")
+                            "game-hub"->uiLabel("Aksara Game","AKSARA GAME")
+                            "sessions"->uiLabel("Sessions & History","Sesi & Sejarah")
+                            "knowledge"->uiLabel("Knowledge & Sources","Pusat Pengetahuan & Rujukan")
+                            "metrics"->uiLabel("AI Performance","Prestasi A.I.")
+                            else->title
+                        }
+                        AksaraDialogHeader(if(isAgenticPanel)"Agentic AI" else localizedTitle,onBack=requestClose)
+                        if(isAgenticPanel) {
+                            Spacer(Modifier.height(6.dp))
+                            AksaraText("Autonomous reasoning, adaptive learning and code execution.",size=11f,line=16f,color=Color(0xffc4bfba))
+                        } else if(kind=="game-hub")AksaraText(uiLabel("Select a game","Pilih permainan"),size=11f,color=AksaraColors.muted)
                     }
                     when(kind) {
                         "external-home" -> {
