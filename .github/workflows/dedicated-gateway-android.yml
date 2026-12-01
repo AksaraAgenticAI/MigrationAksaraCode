@@ -1,0 +1,129 @@
+name: Dedicated Gateway Android contract
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths: ['.github/workflows/dedicated-gateway-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gateway-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Gateway unit regression
+        working-directory: gateway
+        run: |
+          npm ci --omit=dev
+          npm test
+      - name: Verify release CI against dedicated production gateway
+        env:
+          AKSARA_REQUIRE_NATIVE_REVISION: "5"
+        run: node scripts/verify-native-gateway.cjs
+  android-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      AKSARA_CI_COMPILER_REPOSITORY: /tmp/aksara-compiler-repository
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bootstrap checksum-pinned Gradle with official mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/aksara-gradle.zip"
+          expected="20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"
+          downloaded=false
+          for url in "https://downloads.gradle.org/distributions/gradle-8.13-bin.zip" "https://services.gradle.org/distributions/gradle-8.13-bin.zip"; do
+            rm -f "$archive"
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 300 "$url" -o "$archive" \
+              && printf '%s  %s\n' "$expected" "$archive" | sha256sum --check; then
+              downloaded=true
+              break
+            fi
+          done
+          if [ "$downloaded" != true ]; then
+            rm -f "$archive"
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 300 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              'https://api.github.com/repos/gradle/gradle-distributions/releases/assets/232373824' -o "$archive"
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum --check
+          fi
+          unzip -q "$archive" -d "$RUNNER_TEMP/aksara-gradle"
+          echo "$RUNNER_TEMP/aksara-gradle/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Prepare verified compiler repository with checksum-pinned mirrors
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          compiler_dir="$AKSARA_CI_COMPILER_REPOSITORY/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21"
+          mkdir -p "$compiler_dir"
+          jar="$compiler_dir/kotlin-compiler-embeddable-2.1.21.jar"
+          expected="67a2e3673765f097725608cc7c843b0d8fdd94bd9af41327211361614aa57d49"
+          found=false
+          for url in "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.jar" "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.jar"; do
+            rm -f "$jar"
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 "$url" -o "$jar" \
+              && printf '%s  %s\n' "$expected" "$jar" | sha256sum --check; then
+              found=true
+              break
+            fi
+          done
+          if [ "$found" != true ]; then
+            rm -f "$jar"
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' \
+              'https://api.github.com/repos/JetBrains/kotlin/releases/assets/598630357' -o "$jar"
+            printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
+          fi
+          # Public Maven endpoints may transiently return HTTP 429 on shared CI runners.
+          # Verify exactly the official POM checksum when available; use the already
+          # verified compiler JAR with Gradle artifact metadata as a rate-limit fallback.
+          pom="$compiler_dir/kotlin-compiler-embeddable-2.1.21.pom"
+          expected_pom="dbbf8ac2550d5b1ae2a627f204f28b16f9271e36c44d8994aa3b139cbf70e45a"
+          relative="org/jetbrains/kotlin/kotlin-compiler-embeddable/2.1.21/kotlin-compiler-embeddable-2.1.21.pom"
+          verified_pom=false
+          for base in \
+            "https://repo.maven.apache.org/maven2" \
+            "https://maven-central.storage-download.googleapis.com/maven2" \
+            "https://repo.huaweicloud.com/repository/maven" \
+            "https://maven.aliyun.com/repository/central" \
+            "https://cache-redirector.jetbrains.com/repo1.maven.org"; do
+            rm -f "$pom"
+            if curl --fail --location --retry 1 --connect-timeout 12 --max-time 50 \
+              "$base/$relative" -o "$pom" && \
+              printf '%s  %s\n' "$expected_pom" "$pom" | sha256sum --check; then
+              verified_pom=true
+              break
+            fi
+            echo "::notice::Verified Kotlin POM not available from $base; trying another official/mirror source"
+          done
+          if [ "$verified_pom" != true ]; then
+            rm -f "$pom"
+            echo "::warning::Kotlin POM mirrors rate-limited; using SHA-256 verified compiler JAR via Gradle artifact() metadata. Full Kotlin/Android tests remain mandatory."
+          fi
+          printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
+      - name: Compile and exercise native gateway Android contract
+        working-directory: android-native
+        run: |
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle :app:testDebugUnitTest --tests 'my.aksara.nativeapp.NativeGatewayContractTest'
+          python3 - <<'PY'
+          from pathlib import Path
+          files=list(Path('app/build/generated').rglob('BuildConfig.java'))
+          candidates=[f.read_text() for f in files if 'my.aksara.nativeapp' in f.read_text()]
+          assert any('API_ORIGIN = "https://aksara-native-gateway.netlify.app"' in c and 'NATIVE_API_ORIGIN = "https://aksara-native-gateway.netlify.app"' in c and 'NATIVE_CORE_ENABLED = true' in c for c in candidates), 'Dedicated default BuildConfig not generated'
+          print('ANDROID_DEDICATED_CONFIG_PASS')
+          PY
