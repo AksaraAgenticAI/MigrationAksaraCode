@@ -1,0 +1,138 @@
+package my.aksara.nativeapp.feature.chat
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import my.aksara.nativeapp.core.design.*
+
+/** Navigation rows have one shared glass parent, no dividers or redundant next icons. */
+@Composable internal fun AksaraSettingsCluster(content:@Composable ColumnScope.()->Unit) {
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=17.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),content=content)
+    }
+}
+@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null) {
+    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        AksaraIcon(icon,Modifier.size(20.dp),AksaraColors.gold)
+        AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
+        if(value!=null) AksaraText(value,size=10.5f,color=AksaraUnifiedGlass.secondary)
+    }
+}
+private val appearancePresets=listOf(
+    "D6B56E","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
+)
+@Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
+    "language"->uiLabel("App Language","Bahasa Aplikasi")
+    "colors"->uiLabel("Colors","Warna")
+    "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
+    else->uiLabel("Customize Aksara","Personalisasi Aksara")
+}
+@Composable internal fun AksaraCustomize(page:String,onPage:(String)->Unit) {
+    val controller=LocalAksaraAppearance.current?:return
+    val appearance=controller.state
+    val scope=rememberCoroutineScope()
+    var importing by remember {mutableStateOf(false)}
+    var notice by remember {mutableStateOf("")}
+    var resetConfirm by rememberSaveable {mutableStateOf(false)}
+    val failed=uiLabel("Unable to import this photo.","Gambar ini tidak dapat diimport.")
+    val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
+        if(uri!=null&&!importing) {
+            importing=true
+            scope.launch {
+                try {notice=if(controller.importPhoto(uri))"" else failed}
+                finally {importing=false}
+            }
+        }
+    }
+    when(page) {
+        "language"->AksaraSettingsCluster {
+            AksaraSettingsRow("English","language",{controller.language("en")},if(appearance.language=="en")uiLabel("Selected","Dipilih") else null)
+            AksaraSettingsRow("Bahasa Melayu","language",{controller.language("ms")},if(appearance.language=="ms")uiLabel("Selected","Dipilih") else null)
+        }
+        "colors"->{
+            AppearancePreview()
+            ColorEditor(uiLabel("Icon Color","Warna Ikon"),appearance.iconHex){controller.colors(it,controller.state.accentHex)}
+            ColorEditor(uiLabel("Accent Color","Warna Aksen"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
+        }
+        "wallpaper"->{
+            AppearancePreview()
+            AksaraSettingsCluster {
+                AksaraSettingsRow("Deep Ocean","image",{controller.wallpaper("ocean")},if(appearance.wallpaper=="ocean")uiLabel("Selected","Dipilih") else null)
+                AksaraSettingsRow("Midnight","image",{controller.wallpaper("midnight")},if(appearance.wallpaper=="midnight")uiLabel("Selected","Dipilih") else null)
+                if(controller.photo.isFile)AksaraSettingsRow(uiLabel("Imported Photo","Gambar Diimport"),"image",{controller.wallpaper("custom")},if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null)
+            }
+            AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="image",enabled=!importing)
+            if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
+        }
+        else->{
+            AksaraSettingsCluster {
+                AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
+                AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
+                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"midnight"->"Midnight";"custom"->uiLabel("Imported Photo","Gambar Diimport");else->"Deep Ocean"})
+            }
+            if(resetConfirm) {
+                AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    AksaraButton(uiLabel("Cancel","Batal"),{resetConfirm=false},Modifier.weight(1f))
+                    AksaraButton(uiLabel("Reset","Pulihkan"),{controller.reset();resetConfirm=false},Modifier.weight(1f))
+                }
+            } else AksaraButton(uiLabel("Reset to Default","Pulihkan Tetapan Asal"),{resetConfirm=true},Modifier.fillMaxWidth())
+        }
+    }
+}
+@Composable private fun AppearancePreview() {
+    Box(Modifier.fillMaxWidth().height(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))) {
+        ChatWallpaper(Modifier.fillMaxSize(),ocean=true)
+        Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.gold) }
+            }
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row) {
+                Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    AksaraIcon("brain",Modifier.size(20.dp),AksaraColors.gold)
+                    AksaraText("Adaptive AI",Modifier.weight(1f).padding(start=8.dp),size=12f,color=uiAccent(),weight=500)
+                    AksaraText(uiLabel("Ready","Sedia"),size=10f,color=AksaraUnifiedGlass.ready)
+                }
+            }
+        }
+    }
+}
+@Composable private fun ColorEditor(title:String,current:String,onApply:(String)->Boolean) {
+    var hex by remember(current){mutableStateOf(current)}
+    var invalid by remember {mutableStateOf(false)}
+    AksaraSettingsCluster {
+        AksaraText(title,size=12f,weight=600)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            appearancePresets.forEach { preset->
+                val color=appearanceColor(preset)?:Color.White
+                Box(Modifier.size(27.dp).clip(CircleShape).background(color)
+                    .border(if(current==preset)2.dp else 0.dp,Color.White,CircleShape)
+                    .semantics{contentDescription="#"+preset}.aksaraBouncyClick {onApply(preset);invalid=false})
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            BasicTextField(hex,{hex=it.take(7);invalid=false},Modifier.weight(1f).padding(8.dp),
+                textStyle=AksaraTypography.style(13f,18f,color=AksaraUnifiedGlass.primary).copy(fontFamily=FluidityTypography.body),
+                singleLine=true,cursorBrush=SolidColor(uiAccent()))
+            AksaraButton(uiLabel("Apply HEX","Guna HEX"),{invalid=!onApply(hex)},height=36.dp,size=10f)
+        }
+        if(invalid)AksaraText(uiLabel("Use a valid, light six-digit HEX color.","Gunakan warna HEX enam digit yang cukup cerah."),size=10f,color=AksaraUnifiedGlass.secondary)
+    }
+}
