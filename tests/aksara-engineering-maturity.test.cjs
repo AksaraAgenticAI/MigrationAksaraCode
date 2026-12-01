@@ -47,3 +47,55 @@ test("Resource-aware inference admission and release preserve cancellation",()=>
   assert.match(s,/ensureActive\(\)/);
   assert.match(read(main+"feature/chat/ChatViewModel.kt"),/NativeInferenceScheduler.configure \{ NativeResourceGovernor.parallelism\(app\) \}/);
 });
+
+
+test("Today revival uses the existing pager and matches all three circular header buttons",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt");
+  const top=s.split('testTagCompat("topbar")')[1].split('testTagCompat("conversation")')[0];
+  assert.match(s,/val todayEnabled = true/);
+  assert.match(s,/onOpenToday=\{scope.launch\{navigateDashboard\(0\)\}\}/);
+  assert.match(s,/if\(motionBudget && aksaraAnimationsEnabled\(\)\)/);
+  assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
+  const icons=[...top.matchAll(/icon="(menu|search|grid|settings)",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary/g)].map(x=>x[1]);
+  assert.deepEqual(icons,["menu","search","grid","settings"]);
+  assert.doesNotMatch(top,/oleh Shaiful Ridhwan/);
+  const d=read(main+"core/design/AksaraDesign.kt");
+  assert.match(d,/"menu" to listOf\("M4 6h16M4 12h16M4 18h16"\)/);
+  assert.match(d,/icon!=null && label.isEmpty\(\)/);
+});
+test("Dashboard retains all six destinations, ocean and freshness; prayer countdown is detail-only",()=>{
+  const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
+  for(const key of ["tutorial","clock","weather","prayer","crypto","development"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\),ocean=true\)/);
+  assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
+  assert.match(s,/val upcoming=name==countdown\?\.first/);
+  assert.match(s,/detectVerticalDragGestures/);
+  assert.match(s,/coins.take\(3\)/);
+  assert.match(s,/TodayFreshness.STALE/);
+  assert.match(d,/PrayerDetail\(prayer,monthly,clock.toLocalTime\(\),onPrayerZoneSelected\)/);
+  assert.match(d,/nextPrayer\(data,now\)/);
+  assert.match(d,/prayerTimelineProgress\(data,now\)/);
+});
+test("Header lens is scoped and content backing is transparent without changing modal tint",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
+  const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
+  for(const source of [s,c]){
+    assert.match(source,/refractionScale=.55f/);
+    assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
+  }
+  assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
+  assert.match(d,/refractionScale:Float=1f/);
+  assert.match(f,/band\*0.72\*bevel\*strength/);
+});
+test("Cortex sessions share actual press interaction with a spring-selected tint and no gold line",()=>{
+  const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
+  const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
+  assert.match(chip,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
+  assert.match(chip,/springSelection=true/);
+  assert.match(chip,/border=Color.Transparent,surfaceTint=selectedTint/);
+  assert.doesNotMatch(chip,/drawLine\(|border=outline/);
+  assert.match(m,/val pressed by interaction.collectIsPressedAsState\(\)/);
+  assert.match(m,/pressLayer.selectable\([\s\S]*?interactionSource=interaction/);
+  assert.match(m,/pressLayer.clickable\([\s\S]*?interactionSource=interaction/);
+  assert.match(m,/hapticFeedback&&selected!=true/);
+});
