@@ -5,8 +5,8 @@ plugins {
 }
 // Studio V3 is Cloud-only; obsolete SD-Turbo flags no longer package JNI.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
-// Opt-in dedicated gateway QA; preserve legacy production until live acceptance passes.
-val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull == "true"
+// Dedicated gateway accepted by live protocol and auxiliary probes. Legacy is explicit build-time rollback only.
+val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull?.let { it.toBooleanStrict() } ?: true
 val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
