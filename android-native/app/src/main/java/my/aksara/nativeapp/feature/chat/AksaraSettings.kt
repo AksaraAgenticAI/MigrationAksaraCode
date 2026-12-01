@@ -119,7 +119,7 @@ internal fun AksaraSettings(
                                     AksaraModuleObservatory("chat",state)
                                     Spacer(Modifier.height(7.dp))
                                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                                        AksaraButton("Eksport JSON",{android.app.AlertDialog.Builder(context).setMessage("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.").setNegativeButton("Batal",null).setPositiveButton("Eksport"){_,_->onExport()}.show()},Modifier.weight(1f),
+                                        AksaraButton(uiLabel("Export JSON","Eksport JSON"),{android.app.AlertDialog.Builder(context).setMessage("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.").setNegativeButton("Batal",null).setPositiveButton("Eksport"){_,_->onExport()}.show()},Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
                                         AksaraButton("Import JSON",onImport,Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
@@ -140,9 +140,9 @@ internal fun AksaraSettings(
                                                 AksaraText(item.text.take(130),size=10.5f,line=16f)
                                                 Spacer(Modifier.height(6.dp))
                                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                                    AksaraButton("Guna draf",{onUseDraft(item.text)},
+                                                    AksaraButton(uiLabel("Use draft","Guna draf"),{onUseDraft(item.text)},
                                                         Modifier.weight(1f),height=31.dp,size=9.5f)
-                                                    AksaraButton("Padam",{
+                                                    AksaraButton(uiLabel("Delete","Padam"),{
                                                         scope.launch {
                                                             if(!onRemoveDraft(item.id))notice="Gagal memadam draf."
                                                         }
@@ -153,12 +153,12 @@ internal fun AksaraSettings(
                                     }
                                 }
                                 "Voice & Audio" -> {
-                                    SettingsLabel("Peranti komunikasi")
+                                    SettingsLabel(uiLabel("Communication device","Peranti komunikasi"))
                                     Spacer(Modifier.height(5.dp))
-                                    AksaraButton("Buka Voice & pilih peranti",onVoice,
+                                    AksaraButton(uiLabel("Open Voice & select device","Buka Voice & pilih peranti"),onVoice,
                                         Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
                                     Spacer(Modifier.height(9.dp))
-                                    SettingsLabel("Gaya bahasa")
+                                    SettingsLabel(uiLabel("Language style","Gaya bahasa"))
                                     VoiceLanguageStyles.forEach { item ->
                                         AksaraButton((if(style==item)"✓  " else "")+item,{
                                             style=item
@@ -192,19 +192,19 @@ internal fun AksaraSettings(
                                                 textStyle=AksaraTypography.style(12f,17f),
                                                 cursorBrush=SolidColor(AksaraColors.gold))
                                         }
-                                        AksaraButton("Simpan nota",{onMemory(state.memoryEnabled,notes)},
+                                        AksaraButton(uiLabel("Save notes","Simpan nota"),{onMemory(state.memoryEnabled,notes)},
                                             Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)
                                         var confirmClear by remember { mutableStateOf(false) }
                                         AksaraButton(if(confirmClear)"Sahkan kosongkan semua memori" else "Kosongkan memori",{
                                             if(confirmClear){notes="";onMemory(false,"");confirmClear=false}else confirmClear=true
                                         },Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)
-                                        if(confirmClear)AksaraButton("Batal",{confirmClear=false},Modifier.fillMaxWidth(),height=34.dp)
+                                        if(confirmClear)AksaraButton(uiLabel("Cancel","Batal"),{confirmClear=false},Modifier.fillMaxWidth(),height=34.dp)
                                     }
                                     SettingsGroup("Privasi & Data","","book",false,{privacyPage=true}) {}
-                                    SettingsLabel("Kunci akses")
+                                    SettingsLabel(uiLabel("Access lock","Kunci akses"))
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                        AksaraButton("Tetapan kunci",{activity?.toggleVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
-                                        AksaraButton("Kunci sekarang",{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
+                                        AksaraButton(uiLabel("Lock settings","Tetapan kunci"),{activity?.toggleVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
+                                        AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
                                     }
                                 }
                                 "Aksara Skill" -> { AksaraSkillContent(state) }
@@ -267,44 +267,44 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
 internal fun AksaraIntelligenceDiagnostics(state:ChatState){
     Spacer(Modifier.height(10.dp))
     SettingsLabel("Model Capability Registry")
-    if(state.modelRegistry.isEmpty())AksaraText("Model aktif belum dilaporkan.",size=10f,color=AksaraColors.muted)
+    if(state.modelRegistry.isEmpty())AksaraText(uiLabel("Active models have not been reported.","Model aktif belum dilaporkan."),size=10f,color=AksaraColors.muted)
     state.modelRegistry.forEach { info ->
         SettingsFact(info.provider+" · "+info.model,info.status)
     }
     Spacer(Modifier.height(7.dp))
-    AksaraText("Berdasarkan manifest konfigurasi backend, bukan jaminan model berjaya menjawab.",
+    AksaraText(uiLabel("Based on backend configuration, not a guarantee of a successful model response.","Berdasarkan manifest konfigurasi backend, bukan jaminan model berjaya menjawab."),
         size=10f,color=AksaraColors.muted)
     Spacer(Modifier.height(5.dp))
-    if(state.capabilities.isEmpty())AksaraText("Belum ada manifest. Tekan Semak semula.",size=10.5f)
+    if(state.capabilities.isEmpty())AksaraText(uiLabel("No manifest yet. Refresh to check.","Belum ada manifest. Tekan Semak semula."),size=10.5f)
     state.capabilities.take(18).forEach {
         SettingsFact(it.provider+" · "+it.name,
             if(it.configured)"Dikonfigurasi" else "Dimatikan")
     }
     Spacer(Modifier.height(8.dp))
-    SettingsLabel("Task Planner · pratonton sahaja")
+    SettingsLabel(uiLabel("Task Planner · preview only","Task Planner · pratonton sahaja"))
     val lastRequest=state.messages.lastOrNull{it.role=="user"}?.text.orEmpty()
     val plan=P3Intelligence.previewPlan(lastRequest)
-    if(plan.isEmpty())AksaraText("Tiada permintaan berbilang langkah untuk dipratonton.",
+    if(plan.isEmpty())AksaraText(uiLabel("No multi-step request to preview.","Tiada permintaan berbilang langkah untuk dipratonton."),
         size=10.5f,color=AksaraColors.muted)
     else plan.forEachIndexed { index,step ->
         AksaraText((index+1).toString()+". "+step.label,
             size=11f,line=16f)
     }
-    AksaraText("Langkah ini tidak dijalankan secara automatik. Planner, alat dan verifikasi sebenar berada pada backend Web.",
+    AksaraText(uiLabel("These steps are not executed automatically. Actual planning, tools and verification run on the web backend.","Langkah ini tidak dijalankan secara automatik. Planner, alat dan verifikasi sebenar berada pada backend Web."),
         size=10f,color=AksaraColors.muted)
     Spacer(Modifier.height(8.dp))
-    SettingsLabel("Pengesahan jawapan terkini")
+    SettingsLabel(uiLabel("Latest response verification","Pengesahan jawapan terkini"))
     AksaraText(P3Intelligence.reviewLabel(state.lastReviewApplied,state.lastEvidenceLevel),
         size=10.5f,line=15f)
     Spacer(Modifier.height(8.dp))
-    SettingsLabel("Peta kaitan topik · setempat")
+    SettingsLabel(uiLabel("Local topic connections","Peta kaitan topik · setempat"))
     val links=P3Intelligence.topicLinks(state.archive+state.messages)
-    if(links.isEmpty())AksaraText("Tiada kaitan topik eksplisit dikesan.",
+    if(links.isEmpty())AksaraText(uiLabel("No explicit topic connections detected.","Tiada kaitan topik eksplisit dikesan."),
         size=10f,color=AksaraColors.muted)
     links.take(6).forEach { edge ->
         SettingsFact(edge.first+" + "+edge.second,
             edge.mentions.toString()+" sebutan bersama")
     }
-    AksaraText("Hanya mengira sebutan bersama dalam mesej pengguna. Bukan pengetahuan yang terbukti.",
+    AksaraText(uiLabel("Counts co-occurrences in user messages only; not verified knowledge.","Hanya mengira sebutan bersama dalam mesej pengguna. Bukan pengetahuan yang terbukti."),
         size=9.5f,color=AksaraColors.muted)
 }
