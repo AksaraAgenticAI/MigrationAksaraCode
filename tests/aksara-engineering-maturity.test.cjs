@@ -260,3 +260,24 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));
 });
+
+test("Maturity provider evidence, runtime journal and pressure-aware optics have explicit boundaries",()=>{
+  const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+  const catalog=read(base+"CortexProviderCatalog.kt"),vault=read(base+"CortexProfileVault.kt"),controller=read(base+"CortexNativeAgentController.kt"),checkpoint=read(base+"CortexSessionCheckpoint.kt");
+  const diag=read(main+"feature/chat/AksaraRuntimeDiagnostics.kt"),screen=read(main+"feature/chat/AksaraScreen.kt"),design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(catalog,/instanceFollowRedirects=false/);
+  assert.match(catalog,/Catalog observed · inference not tested/);
+  assert.match(catalog,/if\(slot==CortexSlot.OPENCODE\)info.model.removePrefix/);
+  assert.match(vault,/AndroidKeyStore/);
+  assert.match(vault,/AES\/GCM\/NoPadding/);
+  assert.match(vault,/CortexProfileRoutes.validate/);
+  assert.match(controller,/result.exit==0&&result.answer.isNotBlank\(\)/);
+  assert.match(controller,/profile\?\.info\?\.id.orEmpty\(\)!=old.profileId/);
+  assert.match(checkpoint,/put\("profileId",s.profileId\)/);
+  assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
+  assert.match(diag,/it.module in modules&&it.status in statuses/);
+  assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
+  assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
+  assert.match(design,/val primary = Color\(0xFFF4F7FB\)/);
+  assert.match(design,/val accent = Color\(0xFFFFFFFF\)/);
+});

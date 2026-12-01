@@ -75,7 +75,7 @@ object AksaraUnifiedGlass {
     val primary = Color(0xFFF4F7FB)
     val secondary = Color(0xFFD6DEE8)
     val muted = Color(0xFFAEB9C7)
-    val accent = Color(0xFFF4F7FB)
+    val accent = Color(0xFFFFFFFF) // Distinct semantic token from primary text; user default remains #F4F7FB.
     val ready = Color(0xFF9ED8B5)
     val edge = Color.White.copy(alpha=.17f)
     val assistantBubble = Color(0x6B1C2632)

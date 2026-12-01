@@ -17,7 +17,7 @@ internal data class CortexProfileInfo(val id:String,val name:String,val provider
 internal class CortexSavedProfile(val info:CortexProfileInfo,private val key:String) {
     init { require(key.matches(Regex("[A-Za-z0-9._~+/=:-]{8,2048}"))) }
     fun credential():CortexAgentCredential = CortexAgentCredential(CortexProfileRoutes.variable(info.provider),key)
-    fun probe():CortexModelProbe = CortexProviderCatalog.check(info,key)
+    fun probe(slot:CortexSlot):CortexModelProbe = CortexProviderCatalog.check(slot,info,key)
     fun encode()=JSONObject().put("id",info.id).put("name",info.name).put("provider",info.provider).put("model",info.model).put("secret",key)
     override fun toString()="[Encrypted provider profile]"
 }
@@ -85,7 +85,7 @@ internal object CortexProfileVault {
     fun probe(context:Context,slot:CortexSlot,expectedId:String):CortexModelProbe {
         val profile=selected(context,slot)?:error("No active profile")
         check(profile.info.id==expectedId)
-        return profile.probe()
+        return profile.probe(slot)
     }
     @Synchronized fun selected(context:Context,slot:CortexSlot):CortexSavedProfile? {
         val stored=read(context,slot)

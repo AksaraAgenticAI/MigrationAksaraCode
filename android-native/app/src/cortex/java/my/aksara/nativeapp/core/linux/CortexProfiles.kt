@@ -32,7 +32,8 @@ import kotlinx.coroutines.*
     suspend fun refresh(){snapshot=withContext(Dispatchers.IO){CortexProfileVault.snapshot(context,slot)}}
     LaunchedEffect(slot){try{refresh()}catch(e:CancellationException){throw e}catch(_:Exception){notice="Credential Vault unavailable"}}
     fun mutate(action:()->Unit,activated:Boolean=false){
-        if(busy||!canChange())return
+        if(busy)return
+        if(!canChange()){notice="Stop the active runtime or pending task before changing profiles.";return}
         busy=true;notice=""
         scope.launch{
             try{
@@ -51,7 +52,10 @@ import kotlinx.coroutines.*
             AksaraSettingsRow("Free Tier","terminal",{mutate({CortexProfileVault.activate(context,slot,null)},true)},if(data.active==null)"Active" else null)
             data.profiles.forEach{profile->
                 AksaraSettingsRow(profile.name,"user",{mutate({CortexProfileVault.activate(context,slot,profile.id)},true)},if(profile.id==data.active)"Active" else null)
-                if(profile.id==data.active)AksaraText(profile.provider+" · "+profile.model,size=10.5f,color=AksaraUnifiedGlass.secondary)
+                if(profile.id==data.active){
+                    AksaraText(profile.provider+" · "+profile.model,size=10.5f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(when(profile.provider){"anthropic"->"https://api.anthropic.com/v1";else->CortexProfileRoutes.endpoint(profile.provider)},size=10f,color=AksaraUnifiedGlass.secondary)
+                }
                 else AksaraSettingsRow("Remove "+profile.name,"trash",{mutate({CortexProfileVault.remove(context,slot,profile.id)})})
             }
         }

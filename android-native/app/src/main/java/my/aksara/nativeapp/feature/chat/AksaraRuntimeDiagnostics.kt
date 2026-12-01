@@ -12,8 +12,8 @@ import my.aksara.nativeapp.core.design.*
 
 /** Only known metadata channels are displayed. Never display prompts, tool arguments or output. */
 internal fun safeRuntimeEvents(snapshot:NativeRuntimeBus.Snapshot):List<NativeRuntimeBus.Signal> {
-    val modules=setOf("cortex.agent.ubuntu","cortex.agent.opencode","cortex.agent.hermes","studio.generate")
-    val statuses=setOf("idle","checking","installing","running","cancelling","ok","partial","interrupted","cancelled","failed","unknown","unverified","queued")
+    val modules=setOf("chat.lifecycle","provider.health","cortex.agent.ubuntu","cortex.agent.opencode","cortex.agent.hermes","studio.generate")
+    val statuses=setOf("idle","checking","installing","running","cancelling","ok","partial","interrupted","cancelled","failed","unknown","unverified","queued","unavailable")
     return snapshot.recent.filter{it.module in modules&&it.status in statuses}.takeLast(32).asReversed()
 }
 @Composable internal fun AksaraRuntimeJournal(){

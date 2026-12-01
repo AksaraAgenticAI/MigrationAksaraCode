@@ -91,6 +91,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.loaded,state.busy){
+        if(state.loaded)NativeRuntimeBus.publish("chat.lifecycle",if(state.busy)"running" else "idle")
+    }
     val mediaActivity by AutonomousMediaService.updates.collectAsStateWithLifecycle()
     val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity)
     val context = LocalContext.current
@@ -915,7 +918,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                 Spacer(Modifier.height(if(initial)6.dp else 8.dp))
                 AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble").then(if(ai && onDetails!=null) Modifier.combinedClickable(onClick={},onLongClick=onDetails) else Modifier),radius=22.dp,
                     shape=RoundedCornerShape(22.dp),
-                    role=LiquidGlassRole.Bubble,border=if(highlighted)Color(255,216,140,235) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
+                    role=LiquidGlassRole.Bubble,border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
                     val pad=Modifier.padding(horizontal=if(ai)13.dp else 12.dp,vertical=if(initial)12.dp else if(ai)11.dp else 10.dp)
                     if(message.text.isEmpty()) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
                     else if(message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["}) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)

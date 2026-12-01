@@ -10,7 +10,7 @@ internal data class CortexModelProbe(val http:Int?,val elapsedMs:Long,val status
 
 /** Explicit catalog observation only; never follows redirects, sends prompts or persists a key. */
 internal object CortexProviderCatalog {
-    fun check(info:CortexProfileInfo,key:String):CortexModelProbe {
+    fun check(slot:CortexSlot,info:CortexProfileInfo,key:String):CortexModelProbe {
         val start=SystemClock.elapsedRealtime()
         var connection:HttpsURLConnection?=null
         var http:Int?=null
@@ -37,7 +37,7 @@ internal object CortexProviderCatalog {
                 val raw=connection.inputStream.use{it.readNBytes(limit+1)}
                 require(raw.size<=limit)
                 val rows=JSONObject(String(raw,Charsets.UTF_8)).getJSONArray("data")
-                val selected=if(info.provider=="openrouter"&&info.model.startsWith("openrouter/"))info.model.removePrefix("openrouter/") else if(info.provider=="anthropic")info.model.removePrefix("anthropic/") else info.model
+                val selected=if(slot==CortexSlot.OPENCODE)info.model.removePrefix(info.provider+"/") else info.model
                 val found=(0 until rows.length()).any{rows.optJSONObject(it)?.optString("id")==selected}
                 report("Catalog observed · inference not tested",rows.length(),found)
             }
