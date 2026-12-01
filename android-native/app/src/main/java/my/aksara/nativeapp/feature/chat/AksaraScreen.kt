@@ -344,7 +344,11 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 scope.launch { uploader.delete(receipt) }
             }
         },
-        onRestore = {clearPlugins();vm.restore()}, onRestoreSession = {id->clearPlugins();vm.restoreSession(id)}, onClear = {clearPlugins();vm.clearScreen()},
+        onRestore = {clearPlugins();vm.restore()}, onRestoreSession = {id->clearPlugins();vm.restoreSession(id)}, onClear = {if(vm.clearScreen())clearPlugins()},
+        onNewSession={
+            if(attachments.isNotEmpty() || attachmentLoading || pendingRemoteSelection.isNotEmpty() || pluginLoading)false
+            else if(vm.clearScreen()){clearPlugins();true}else false
+        },
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
         attachmentLoading = attachmentLoading,
         selectedPlugins=activePlugins.map{it.skill},pluginLoading=pluginLoading,
@@ -409,7 +413,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
-    onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={}) {
+    onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
     val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
     var overlay by rememberSaveable { mutableStateOf(initialOverlay) }
     LaunchedEffect(overlay) { onOverlayVisibilityChange(overlay!=null) }
@@ -425,6 +429,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     }
     var selectedResponseId by remember { mutableStateOf<String?>(null) }
     val jumpScope = rememberCoroutineScope()
+    var startingNewSession by remember { mutableStateOf(false) }
     var pendingJumpId by remember { mutableStateOf<String?>(null) }
     var highlightedMessageId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -770,7 +775,22 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }else AksaraOverlay(overlay!!, state, onClose={
                     if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
                     overlay=null
-                }, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;onSend(question);Unit},onVoiceTurns=onVoiceTurns,
+                }, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage={
+                        if(!startingNewSession && state.loaded && !state.busy) {
+                            startingNewSession=true
+                            jumpScope.launch {
+                                try {
+                                    if(attachmentLoading || attachmentName!=null || pluginLoading) {
+                                        android.widget.Toast.makeText(context,"Finish or remove pending attachments first.",android.widget.Toast.LENGTH_SHORT).show()
+                                    } else if(draft.isNotBlank()&&!onSaveDraft(draft)) {
+                                        android.widget.Toast.makeText(context,"Draft could not be saved. Current session kept.",android.widget.Toast.LENGTH_SHORT).show()
+                                    } else if(onNewSession()) {
+                                        draft="";editingId=null;pendingTutorialDraft=null;pendingJumpId=null;highlightedMessageId=null;selectedResponseId=null;autoFollow=true;overlay=null
+                                    } else android.widget.Toast.makeText(context,"Session is busy. Try again.",android.widget.Toast.LENGTH_SHORT).show()
+                                } finally {startingNewSession=false}
+                            }
+                        }
+                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;onSend(question);Unit},onVoiceTurns=onVoiceTurns,
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,
