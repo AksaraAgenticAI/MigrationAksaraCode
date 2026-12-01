@@ -1082,7 +1082,7 @@ private fun CortexCommandBar(
                 },
                 actions={
                     Box(Modifier.size(44.dp).semantics{contentDescription=if(canInterrupt)"Enter; long press to interrupt session" else "Enter"}
-                        .combinedClickable(enabled=enabled||canInterrupt,onClickLabel="Enter",
+                        .aksaraMotionCombinedClick(enabled=enabled||canInterrupt,onClickLabel="Enter",
                             onLongClickLabel=if(canInterrupt)"Interrupt session" else null,
                             onLongClick=if(canInterrupt)onInterrupt else null,onClick={if(enabled)onEnter()}),
                         contentAlignment=Alignment.Center){AksaraSendGlyph(enabled||canInterrupt)}
@@ -1126,7 +1126,7 @@ private fun CortexCommandBar(
                 })
             Box(Modifier.size(44.dp)
                 .semantics { contentDescription=if(canInterrupt) "Enter; long press to interrupt session" else "Enter" }
-                .combinedClickable(enabled=enabled || canInterrupt,onClickLabel="Enter",
+                .aksaraMotionCombinedClick(enabled=enabled || canInterrupt,onClickLabel="Enter",
                     onLongClickLabel=if(canInterrupt) "Interrupt session" else null,
                     onLongClick=if(canInterrupt) onInterrupt else null,
                     onClick={if(enabled) onEnter()}),contentAlignment=Alignment.Center) {

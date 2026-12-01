@@ -31,8 +31,8 @@ internal fun messageNeedsWideLayout(value:String):Boolean =
     value:String, cap:Dp, padding:Dp, style:TextStyle,
     wide:Boolean=false, minimum:Dp=0.dp
 ):Dp {
-    if(value.isEmpty())return minOf(cap,53.dp)
     if(wide || messageNeedsWideLayout(value))return cap
+    if(value.isEmpty())return minOf(cap,53.dp)
     val density=LocalDensity.current
     val measure=rememberTextMeasurer(cacheSize=4)
     return remember(value,cap,padding,style,density,minimum) {

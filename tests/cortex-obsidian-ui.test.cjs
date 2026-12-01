@@ -59,7 +59,9 @@ test('Fixed agent slots launch native sessions only on request',()=>{
 test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.match(s,/private fun CortexCommandBar\(/);
  assert.match(s,/R.drawable.aksara_cortex_paste/);
- assert.match(s,/AksaraIcon\("send",Modifier.size\(23.dp\)/);
+ assert.match(s,/AksaraSendGlyph\(enabled \|\| canInterrupt\)/);
+ const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt","utf8");
+ assert.match(shared,/AksaraIcon\("send",modifier.size\(21.dp\)/);
  assert.match(s,/onInterrupt=\{vm.interrupt\(\)\}/);
  assert.match(s,/onLongClick=if\(canInterrupt\) onInterrupt else null/);
  assert.match(s,/onSend=\{if\(enabled\) onEnter\(\)\}/);
@@ -75,9 +77,11 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
 test('Enter icon has no separate circle, border or background',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
  const enter=dock.slice(dock.lastIndexOf('Box(Modifier.size(44.dp)'));
- assert.match(enter,/AksaraIcon\("send"/);
+ assert.match(enter,/AksaraSendGlyph\(/);
  assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
- assert.match(enter,/\.combinedClickable\(/);
+ assert.match(enter,/\.aksaraMotionCombinedClick\(/);
+ const motion=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt","utf8");
+ assert.match(motion,/pressLayer\.combinedClickable\(/);
 });
 
 test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{

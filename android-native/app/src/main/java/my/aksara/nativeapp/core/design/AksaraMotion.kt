@@ -5,6 +5,8 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,6 +56,17 @@ internal fun Modifier.aksaraMotionClick(
     hapticFeedback:Boolean=true,
     selected:Boolean?=null,
     onClick:()->Unit
+):Modifier = aksaraMotionControl(enabled,hapticFeedback,selected,null,null,null,onClick)
+
+@Composable internal fun Modifier.aksaraMotionCombinedClick(
+    enabled:Boolean=true,onClickLabel:String?=null,onLongClickLabel:String?=null,
+    onLongClick:(()->Unit)?=null,onClick:()->Unit
+):Modifier = aksaraMotionControl(enabled,true,null,onClickLabel,onLongClickLabel,onLongClick,onClick)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun Modifier.aksaraMotionControl(
+    enabled:Boolean,hapticFeedback:Boolean,selected:Boolean?,onClickLabel:String?,
+    onLongClickLabel:String?,onLongClick:(()->Unit)?,onClick:()->Unit
 ):Modifier {
     val interaction=remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -80,8 +93,11 @@ internal fun Modifier.aksaraMotionClick(
     val pressLayer=graphicsLayer { scaleX=scale;scaleY=scale }
     return if(selected!=null) pressLayer.selectable(
         selected=selected,enabled=enabled,interactionSource=interaction,indication=null,role=Role.Tab,onClick=activate
+    ) else if(onLongClick!=null) pressLayer.combinedClickable(
+        enabled=enabled,interactionSource=interaction,indication=null,onClickLabel=onClickLabel,
+        onLongClickLabel=onLongClickLabel,onLongClick=onLongClick,onClick=activate
     ) else pressLayer.clickable(
-        enabled=enabled,interactionSource=interaction,indication=null,onClick=activate
+        enabled=enabled,interactionSource=interaction,indication=null,onClickLabel=onClickLabel,onClick=activate
     )
 }
 

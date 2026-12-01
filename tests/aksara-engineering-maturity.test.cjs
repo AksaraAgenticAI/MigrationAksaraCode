@@ -324,3 +324,22 @@ test("Global foundation unifies UI heading families while preserving literary ac
  assert.match(o,/AksaraIcon\("shield",Modifier.size\(29.dp\),Color\(0xffffa29c\)\)/);
  assert.match(f,/R\.font\.jetbrains_mono_regular/);
 });
+
+test("Phase II shares bounded adaptive message and composer geometry without changing terminal execution",()=>{
+ const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const c=read(cortex),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+ assert.match(layout,/val draft=currentDraft.value/);
+ assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
+ assert.match(c,/adaptive=nativeSelected/);
+ assert.match(c,/heightIn\(min=54.dp,max=164.dp\)/);
+ assert.match(c,/height\(54.dp\)/);
+ assert.match(c,/enabled=enabled,singleLine=true/);
+ assert.match(chat,/adaptiveMessageWidth\(message.text/);
+ assert.match(agent,/adaptiveMessageWidth\(value,cap/);
+ assert.match(agent,/Box\(Modifier.width\(bubbleWidth\).clip\(bubbleShape\)/);
+ assert.match(metrics,/messageNeedsWideLayout/);
+ assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
+ assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
+ assert.match(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
+ assert.match(c,/onInterrupt=\{vm.interrupt\(\)\}/);
+});
