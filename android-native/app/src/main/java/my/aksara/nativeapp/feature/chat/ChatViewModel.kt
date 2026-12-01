@@ -210,13 +210,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update { clearAnswerDiagnostics(it.copy(messages = selected.messages,
             nextJourney = null, error = null, resumedFromHistory = true)) }
     }
-    fun clearScreen() { if (!state.value.busy&&!archiveMutation) {
+    fun clearScreen():Boolean {
+        if (!state.value.loaded || state.value.busy || archiveMutation) return false
         activeAttachment=null
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
             summaryStatus = "not_requested", resumedFromHistory = false)) }
         viewModelScope.launch { runCatching { persistContext() } }
-    } }
+        return true
+    }
     fun refreshProviders(probe:Boolean=false): Job {
         // Only the latest health refresh may publish status; a late older request
         // must never undo a newer verified result or outage report.
