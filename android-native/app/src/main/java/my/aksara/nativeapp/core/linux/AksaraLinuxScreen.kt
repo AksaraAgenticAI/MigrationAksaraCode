@@ -96,7 +96,7 @@ fun AksaraLinuxScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                    my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon("menu","Aksara Today",{navigation?.today()})
+                    my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon("menu","Dashboard",{navigation?.today()})
                     Spacer(Modifier.width(40.dp))
                     my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch(true,Modifier.weight(1f))
                     Spacer(Modifier.width(40.dp))

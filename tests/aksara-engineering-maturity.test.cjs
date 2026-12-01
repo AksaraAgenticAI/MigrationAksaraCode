@@ -119,14 +119,14 @@ test("Today has one direct workspace route, one overlay host and six shared glas
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);
-  assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone\)/);
+  assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate\(\)\)/);
   assert.match(s,/LaunchedEffect\(permissionLocation\)/);
   assert.match(s,/var dragDown=0f/);
   assert.doesNotMatch(s,/var dragDown by remember/);
   assert.match(c,/TodayScreen\(active=true/);
   assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
   assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);
-  assert.match(s,/AksaraDialogHeader\("Aksara Today",onBack=onBack\)/);
+  assert.match(s,/AksaraDialogHeader\("Dashboard",onBack=onBack\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{

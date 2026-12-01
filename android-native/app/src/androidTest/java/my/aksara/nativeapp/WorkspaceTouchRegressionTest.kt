@@ -15,9 +15,9 @@ class WorkspaceTouchRegressionTest {
         val device=androidx.test.uiautomator.UiDevice.getInstance(
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
         repeat(2) {
-            compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
+            compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
             compose.onNodeWithContentDescription("Aksara AI Tutorial").assertIsDisplayed()
-            compose.onNodeWithText("Aksara Today").assertIsDisplayed()
+            compose.onNodeWithText("Dashboard").assertIsDisplayed()
             device.pressBack()
             compose.onNodeWithText("Linux").assertIsDisplayed()
             compose.onNodeWithText("Linux").performTouchInput { click() }
@@ -67,7 +67,7 @@ class WorkspaceTouchRegressionTest {
         }
         compose.onNodeWithText("Linux").performTouchInput { click() }
         compose.runOnIdle { assertEquals(2,page) }
-        compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
+        compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,today) }
         compose.onNodeWithText("Who am i").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,journeys) }

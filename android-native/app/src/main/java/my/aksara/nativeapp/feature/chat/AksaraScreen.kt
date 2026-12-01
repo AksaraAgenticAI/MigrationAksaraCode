@@ -603,7 +603,13 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
     val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
-    fun open(value: String) {
+    fun open(requested: String) {
+        val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
+        val value=when {
+            microphoneGranted && requested=="voice-permission" -> "voice"
+            microphoneGranted && requested=="voice-permission-audio" -> "voice-audio"
+            else -> requested
+        }
         focus.clearFocus(); keyboard?.hide()
         if(value.startsWith("literary-notice:")){
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
@@ -662,7 +668,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
                 Row(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                    WorkspaceHeaderIcon("menu","Aksara Today",{focus.clearFocus();keyboard?.hide();onOpenToday()})
+                    WorkspaceHeaderIcon("menu","Dashboard",{focus.clearFocus();keyboard?.hide();onOpenToday()})
                     WorkspaceHeaderIcon("search","Search",{open("search-hub")})
                     AksaraWorkspaceSwitch(false,Modifier.weight(1f))
                     WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})

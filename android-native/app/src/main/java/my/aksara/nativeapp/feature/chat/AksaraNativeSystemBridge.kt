@@ -194,7 +194,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         if(rows.isEmpty())return unavailable(r,"CoinPaprika dan CoinGecko tidak membekalkan harga aset diminta").copy(toolsUsed=listOf(r.tool.id,"market.coingecko"))
         val missing=requested.filterNot{primary.containsKey(it)}
         val text=buildString{
-            append("**Pasaran kripto · Aksara Today**\n\n")
+            append("**Pasaran kripto · Dashboard**\n\n")
             rows.forEach{q->
                 append("**"+q.symbol+"/USD:** US$"+number(q.price))
                 q.change?.let{append(" · 24j "+(if(it>=0)"+" else "")+number(it)+"%")}
@@ -209,13 +209,13 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         return answer(r,text).copy(researchStatus=status,toolsUsed=if(attempted)listOf(r.tool.id,"market.coingecko") else listOf(r.tool.id))
     }
     private suspend fun location(r:NativeToolRouter.Request):ChatEvent.Done{
-        if(!hasTodayLocationPermission(context))return unavailable(r,"kebenaran lokasi belum diberikan; gunakan tetapan lokasi Aksara Today")
+        if(!hasTodayLocationPermission(context))return unavailable(r,"kebenaran lokasi belum diberikan; gunakan tetapan lokasi Dashboard")
         val loc=withTimeoutOrNull(3_500L){todayLocation(context)}?:return unavailable(r,"lokasi semasa tidak tersedia")
         return when(r.tool){
             NativeToolRouter.Tool.WEATHER->{
                 val f=today.weather(loc,r.refresh);val v=f.value?:return unavailable(r,"cuaca tidak tersedia")
                 if(f.freshness==TodayFreshness.STALE)return unavailable(r,"cache cuaca lapuk; cuaca semasa tidak dapat disahkan")
-                answer(r,"**Cuaca semasa · Aksara Today**\n\nSuhu: "+number(v.celsius,1)+" °C\nAngin: "+number(v.windKmh,1)+" km/j\nKebarangkalian hujan: "+(v.rainChance?.let{"$it%"}?:"tidak tersedia")+"\n\n"+freshness(f)+"\nSumber: [Open-Meteo](https://open-meteo.com/)")
+                answer(r,"**Cuaca semasa · Dashboard**\n\nSuhu: "+number(v.celsius,1)+" °C\nAngin: "+number(v.windKmh,1)+" km/j\nKebarangkalian hujan: "+(v.rainChance?.let{"$it%"}?:"tidak tersedia")+"\n\n"+freshness(f)+"\nSumber: [Open-Meteo](https://open-meteo.com/)")
             }
             NativeToolRouter.Tool.FORECAST->{
                 val f=detail.forecast(loc.latitude,loc.longitude,r.refresh);val v=f.value?:return unavailable(r,"ramalan tidak tersedia")
@@ -225,7 +225,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
                 val hours=when(r.argument){"petang"->12..18;"malam"->19..23;else->null}
                 val rows=if(hours!=null)v.hours.filter{it.time.take(10) in dates&&(it.time.drop(11).take(2).toIntOrNull()?:-1) in hours}.take(7).map{it.time.replace('T',' ')+" · "+number(it.celsius,1)+" °C · hujan "+it.rain+"%"}else v.days.filter{it.date in dates}.map{it.date+" · "+number(it.low,1)+"–"+number(it.high,1)+" °C · hujan maksimum "+it.rain+"%"}
                 if(rows.isEmpty())return unavailable(r,"tempoh ramalan diminta tiada")
-                answer(r,"**Ramalan · Aksara Today**\n\n"+rows.joinToString("\n")+"\n\n"+freshness(f)+"\nSumber: [Open-Meteo](https://open-meteo.com/)")
+                answer(r,"**Ramalan · Dashboard**\n\n"+rows.joinToString("\n")+"\n\n"+freshness(f)+"\nSumber: [Open-Meteo](https://open-meteo.com/)")
             }
             else->{
                 val f=today.prayer(loc,r.refresh);val v=f.value?:return unavailable(r,"jadual waktu solat tidak tersedia")
@@ -249,7 +249,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         val branch=if(r.argument==TodayDevelopmentSource.GATEWAY_BRANCH)TodayDevelopmentSource.GATEWAY_BRANCH else TodayDevelopmentSource.ANDROID_BRANCH
         val f=today.github(r.refresh,branch);val v=f.value?:return unavailable(r,"GitHub tidak tersedia untuk "+branch)
         val safe=v.message.replace(Regex("[\\r\\n]+")," ").take(400)
-        return answer(r,"**Aktiviti pembangunan · Aksara Today**\n\nBranch dipantau: "+branch+"\nCommit: "+v.sha+"\nMesej: "+safe+"\nTarikh: "+v.date+"\nCI: "+v.ci+"\n\n"+freshness(f)+"\nSumber: [GitHub]("+v.url+")")
+        return answer(r,"**Aktiviti pembangunan · Dashboard**\n\nBranch dipantau: "+branch+"\nCommit: "+v.sha+"\nMesej: "+safe+"\nTarikh: "+v.date+"\nCI: "+v.ci+"\n\n"+freshness(f)+"\nSumber: [GitHub]("+v.url+")")
     }
     private suspend fun monitor(r:NativeToolRouter.Request)=withContext(Dispatchers.IO){
         val s=AksaraRuntimeSampler.sample(context)

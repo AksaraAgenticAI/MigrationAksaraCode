@@ -610,7 +610,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         .padding(top=margins.top+5.dp,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-            WorkspaceHeaderIcon("menu","Aksara Today",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
+            WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
             Spacer(Modifier.width(40.dp))
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
             Spacer(Modifier.width(40.dp))

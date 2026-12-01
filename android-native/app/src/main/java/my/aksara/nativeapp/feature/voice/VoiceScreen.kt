@@ -29,6 +29,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false){
     val margins=aksaraDeviceMargins()
+    val latestVolume by rememberUpdatedState(onVolume)
     val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
     // UI only: a single exclusive Voice picker, without changing audio/session behavior.
@@ -160,7 +161,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
                         Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             val volumeAccent=uiAccent()
-                            Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription="Volume suara Aksara";progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={onVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();onVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
+                            Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription="Volume suara Aksara";progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();if(size.width>0)latestVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
                                 val cy=size.height/2;drawLine(Color(180,185,189,90),Offset(0f,cy),Offset(size.width,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawLine(volumeAccent,Offset(0f,cy),Offset(size.width*state.volume,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawCircle(volumeAccent.copy(alpha=.8f),8.dp.toPx(),Offset(size.width*state.volume,cy));drawCircle(volumeAccent,6.dp.toPx(),Offset(size.width*state.volume,cy))
                             }
                             AksaraText("${(state.volume*100).toInt()}%",Modifier.width(35.dp),size=12f,line=15.6f)

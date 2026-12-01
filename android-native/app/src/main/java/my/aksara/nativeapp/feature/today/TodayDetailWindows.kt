@@ -370,7 +370,7 @@ private val reminders=listOf(
                     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(gold))
                 }
             }
-            DetailNote("Sumber: jadual JAKIM melalui e-Solat.")
+            DetailNote("Sumber: "+data.source)
         }
     }
     var zoneInput by remember { mutableStateOf(prayer?.value?.zone.orEmpty()) }
