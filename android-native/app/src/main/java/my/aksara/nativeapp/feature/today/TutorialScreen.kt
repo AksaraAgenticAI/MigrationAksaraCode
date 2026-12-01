@@ -84,7 +84,7 @@ internal object TutorialAvailability {
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose={back()},preferredHeight=690.dp){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            AksaraDialogHeader(TutorialRegistry.TITLE,onBack={back()},subtitle=TutorialRegistry.SUBTITLE)
+            AksaraDialogHeader(TutorialRegistry.TITLE,onBack={back()})
             if(toolPage!=null){
                 TutorialToolPage(toolPage!!,signals,providers,{refresh++},onTry,{id->
                     val found=TutorialRegistry.categories.firstOrNull{cat->cat.lessons.any{it.id==id}}
@@ -99,7 +99,7 @@ internal object TutorialAvailability {
                             cursorBrush=SolidColor(AksaraColors.gold),decorationBox={inner->
                                 Box{if(query.isBlank())AksaraText("Cari fungsi atau arahan…",size=12f,color=AksaraColors.muted);inner()}
                             })
-                        if(query.isNotBlank())AksaraText("×",Modifier.aksaraBouncyClick{query=""}.padding(3.dp),size=16f,color=AksaraColors.gold)
+                        if(query.isNotBlank())AksaraButton("",{query=""},Modifier.width(30.dp),icon="close",height=30.dp,iconSize=15.dp)
                     }
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -176,7 +176,6 @@ internal object TutorialAvailability {
                     }
                 }
             }
-            AksaraText("Tutorial "+TutorialRegistry.VERSION+" · Offline · Panduan berdasarkan kod, bukan keputusan ujian peranti.",size=9f,line=12f,color=AksaraColors.muted)
         }
     }
     }
