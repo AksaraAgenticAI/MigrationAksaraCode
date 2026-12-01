@@ -45,8 +45,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val todayMuted=Color(0xFFD2DCEB)
-private val todayGold=Color(0xFFE5C388)
+private val todayMuted=AksaraUnifiedGlass.secondary
+private val todayGold=AksaraUnifiedGlass.accent
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
 private fun todayCondition(code:Int)=when(code) {
@@ -314,9 +314,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     val wallpaperBackdrop=remember { HazeState() }
 
-    CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop) {
+    CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true) {
         Box(Modifier.fillMaxSize()) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop))
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
             var dragDown by remember { mutableFloatStateOf(0f) }
             val refreshModifier=Modifier.pointerInput(active,detailWindow,showLocationDialog) {
                 if(active && detailWindow==null && !showLocationDialog) {
@@ -349,7 +349,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),todayGold)
                         Column(Modifier.weight(1f)){
-                            AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=700,color=todayGold)
+                            AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=600,color=AksaraUnifiedGlass.primary)
                             AksaraText(TutorialRegistry.SUBTITLE,size=if(compact)9f else 11f,line=if(compact)12f else 15f,color=todayMuted)
                         }
                     }
@@ -364,7 +364,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             AksaraText(if(compact)clock.format(DateTimeFormatter.ofPattern("d MMM yyyy",malay))else dateLabel,
                                 size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                            AksaraText("Kalendar Malaysia",size=if(compact)8f else 9f,line=11f,weight=650,color=todayGold)
                             AksaraText(malaysiaEvent,size=if(compact)8f else 9.5f,line=12f,color=todayMuted)
                         }
                     }
@@ -373,18 +372,17 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         val value=dashboard.weather?.value
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
-                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                AksaraIcon("location",Modifier.size(12.dp),todayGold)
-                                AksaraText("Cuaca & Lokasi",Modifier.weight(1f),size=if(compact)9f else 10.5f,line=13f,weight=650,color=todayGold)
-                            }
                             if(value!=null&&permissionLocation){
                                 Spacer(Modifier.height(if(compact)2.dp else 4.dp))
-                                AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)18f else 23f,line=if(compact)22f else 28f,weight=650)
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                    AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),Modifier.weight(1f),size=if(compact)18f else 23f,line=if(compact)22f else 28f,weight=600)
+                                    AksaraIcon("location",Modifier.size(12.dp),todayGold)
+                                }
                                 AksaraText((dashboard.city?:"Lokasi semasa").take(38),size=9.5f,line=12f,color=todayMuted)
                                 if(!compact){
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),size=9.2f,line=12f,color=todayMuted)
-                                    AksaraText(value.rainNext3Hours?.let{"3j · Hujan $it%"}?: "Hujan: "+(value.rainChance?.let{"$it%"}?:"tiada data"),size=9f,line=11f,color=todayMuted)
+                                    if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText("Data lama",size=9f,line=11f,color=todayGold)
                                 }
                             }else AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
                         }
@@ -397,40 +395,25 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         verticalArrangement=Arrangement.SpaceEvenly) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText("Waktu Solat & Hijrah",Modifier.weight(1f),
-                                size=12.5f,line=16f,weight=700,color=todayGold)
+                            AksaraText("Waktu Solat",Modifier.weight(1f),
+                                size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                             AksaraText(value?.zone ?: "—",size=9f,line=12f,color=todayMuted)
                         }
                         if(value!=null) {
-                            if(!compact)AksaraText("Zon "+value.zone+
-                                (if(value.hijri.isNotBlank())" · Hijrah "+value.hijri else ""),
+                            if(!compact && value.hijri.isNotBlank())AksaraText(value.hijri,
                                 size=9.4f,line=12f,color=todayMuted)
-                            (if(compact)emptyList() else value.times).forEach { (name,time) ->
-                                val upcoming=name==countdown?.first
-                                Row(Modifier.fillMaxWidth(),
-                                    verticalAlignment=Alignment.CenterVertically,
-                                    horizontalArrangement=Arrangement.SpaceBetween) {
-                                    AksaraText(name,size=10.4f,line=14f,
-                                        weight=if(upcoming)650 else 450,
-                                        color=if(upcoming)todayGold else AksaraColors.text)
-                                    AksaraText(time,size=10.7f,line=14f,weight=600,
-                                        color=if(upcoming)todayGold else todayMuted)
-                                }
-                            }
-                            Row(verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                AksaraIcon("clock",Modifier.size(13.dp),todayGold)
-                                AksaraText(countdown?.let {
-                                    "Seterusnya: "+it.first+" · "+it.second+" lagi"
-                                } ?: "Waktu seterusnya tidak tersedia",
-                                    size=10.2f,line=14f,weight=600,color=todayGold)
-                            }
-                            if(!compact)prayerTimelineProgress(value,prayerNow)?.let { fraction ->
-                                Box(Modifier.fillMaxWidth().height(3.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0x443D5470))) {
-                                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight()
-                                        .background(todayGold))
+                            // Compact displays use two columns; the full dashboard never scrolls.
+                            value.times.chunked(if(compact)2 else 1).forEach { row ->
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { (name,time) ->
+                                        val upcoming=name==countdown?.first
+                                        Row(Modifier.weight(1f),horizontalArrangement=Arrangement.SpaceBetween) {
+                                            AksaraText(name,size=10.4f,line=14f,weight=if(upcoming)600 else 400,
+                                                color=if(upcoming)todayGold else AksaraUnifiedGlass.primary)
+                                            AksaraText(time,size=10.7f,line=14f,weight=600,
+                                                color=if(upcoming)todayGold else todayMuted)
+                                        }
+                                    }
                                 }
                             }
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
@@ -444,7 +427,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
                         AksaraText("Pasaran Kripto · USD",size=12.5f,line=16f,
-                            weight=700,color=todayGold)
+                            weight=600,color=AksaraUnifiedGlass.primary)
                         val coins=dashboard.crypto?.value.orEmpty()
                         if(coins.isEmpty())TodayPending("Harga belum tersedia.")
                         else coins.take(if(compact)1 else 3).forEach { coin ->
@@ -465,7 +448,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                     weight=600)
                             }
                         }
-                        if(!compact)AksaraText("CoinPaprika · "+updatedLabel(dashboard.crypto?.updatedAt,
+                        if(!compact)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
                             dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
                             size=8.6f,line=11f,color=todayMuted)
                     }
@@ -479,8 +462,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraIcon("activity",Modifier.size(14.dp),todayGold)
-                            AksaraText("Aktiviti Pembangunan · GitHub",
-                                size=12.5f,line=16f,weight=700,color=todayGold)
+                            AksaraText("GitHub",
+                                size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
@@ -489,10 +472,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 size=9.7f,line=13f,color=todayMuted)
                             AksaraText(commit.message.take(90),
                                 size=10.8f,line=14f,weight=600)
-                            if(!compact)AksaraText(commit.pushedBy?.let { "Push oleh "+it.take(34) }
-                                ?: commit.author?.let { "Commit oleh "+it.take(34) }
-                                ?: "Penyumbang tidak tersedia",
-                                size=9.3f,line=12f,color=todayMuted)
                             val ciColor=when(commit.ci) {
                                 "Lulus" -> Color(0xFF87D6AD)
                                 "Gagal" -> Color(0xFFF1A5A1)
