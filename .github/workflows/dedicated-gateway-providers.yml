@@ -1,0 +1,72 @@
+name: Dedicated Gateway full provider acceptance
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths: ['.github/workflows/dedicated-gateway-providers.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  providers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Individually validate all nine chat providers and one image queue
+        shell: bash
+        run: |
+          node --input-type=module - <<'JS'
+          import {appendFileSync} from 'node:fs';
+          const base='https://aksara-native-gateway.netlify.app';
+          const ids=['gemini','groq','workers_ai','nvidia','openrouter','zai','typhoon','sealion','crowllm'];
+          const safeModel=x=>typeof x==='string'&&/^[a-zA-Z0-9_./:@+ -]{1,160}$/.test(x)?x:'unreported';
+          const rows=[];
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          async function post(path,payload,ms=40000){
+            const t=Date.now();
+            const r=await fetch(base+'/.netlify/functions/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify(payload),signal:AbortSignal.timeout(ms),redirect:'error'});
+            let d={};try{d=await r.json()}catch{}
+            return {http:r.status,d,ms:Date.now()-t};
+          }
+          function report(row){
+            rows.push(row);console.log('AUDIT_RESULT '+JSON.stringify(row));
+          }
+          for(const id of ids){
+            try{
+              const {http,d,ms}=await post('aksara-native-chat',{nativeProtocol:1,nativePlan:{purpose:'chat',task:'general',effort:'low',providers:[id],search:false,url:false,private:false,outputBudget:500},question:'Balas dengan teks AKSARA_NATIVE_OK sahaja.',history:[],thoughtMode:'cahaya',contextFallback:false,mediaFallback:false});
+              const attempt=(Array.isArray(d.attempts)?d.attempts:[]).find(a=>a.provider===id);
+              const passed=http===200&&d.nativeProtocol===1&&d.provider===id&&typeof d.model==='string'&&d.model.length>0&&/AKSARA_NATIVE_OK/i.test(d.reply||'');
+              const upstream=Number(attempt?.status)||null;
+              const reason=passed?'verified':http===200?'unexpected_response':upstream===401?'authentication_rejected':upstream===403?'access_denied':upstream===400?'bad_request_or_key':upstream===429||http===429?'rate_or_quota_limit':upstream===402?'payment_or_quota_required':upstream===404?'model_or_endpoint_missing':upstream?'upstream_failure':d.retryAfterSeconds?'cooldown_or_guard':'unverified_failure';
+              report({id,status:passed?'PASS':'FAIL',http,upstream,model:passed?safeModel(d.model):null,ms,reason});
+            }catch(e){report({id,status:'FAIL',http:null,upstream:null,model:null,ms:null,reason:e.name==='TimeoutError'?'timeout':'transport_failure'});}
+            await sleep(350);
+          }
+          const start=Date.now();let ticket;let hordeRow;
+          try{
+            const submit=await post('studio-image',{model:'horde',ratio:'1:1',quality:'fast',style:'none',prompt:'Minimal blue circle on plain white background'},20000);
+            console.log('HORDE_SUBMIT_HTTP '+submit.http);
+            if(submit.http!==202||!submit.d.pending||typeof submit.d.ticket!=='string'){
+              hordeRow={id:'ai_horde',status:'FAIL',http:submit.http,reason:'queue_submission_failed',ms:Date.now()-start};
+            }else{
+              ticket=submit.d.ticket;
+              const end=Date.now()+65000;
+              do{
+                await sleep(5000);
+                const p=await post('studio-image',{hordeAction:'status',ticket},15000);
+                if(p.http===200&&p.d.ok===true&&typeof p.d.image==='string'&&p.d.width===512&&p.d.height===512){
+                  hordeRow={id:'ai_horde',status:'PASS',http:200,model:safeModel(p.d.modelName?.replace(' · ',' / ')),ms:Date.now()-start,reason:'image_verified'};ticket=null;break;
+                }
+                if(p.http!==202||!p.d.pending){hordeRow={id:'ai_horde',status:'FAIL',http:p.http,ms:Date.now()-start,reason:'queue_result_failed'};break;}
+              }while(Date.now()<end);
+              if(!hordeRow)hordeRow={id:'ai_horde',status:'PENDING',http:202,ms:Date.now()-start,reason:'queue_accepted_completion_unverified'};
+            }
+          }catch(e){hordeRow={id:'ai_horde',status:'FAIL',http:null,ms:Date.now()-start,reason:'transport_or_timeout'};}
+          finally{
+            if(ticket){try{const c=await post('studio-image',{hordeAction:'cancel',ticket},15000);console.log('HORDE_CANCEL_HTTP '+c.http);}catch{console.log('HORDE_CANCEL_UNVERIFIED');}}
+          }
+          report(hordeRow);
+          const summary=['### Full provider acceptance','| Provider | Status | Gateway HTTP | Upstream HTTP | Model | Elapsed ms | Reason |','|---|---|---|---|---|---:|---|',...rows.map(x=>'| '+[x.id,x.status,x.http??'-',x.upstream??'-',x.model??'-',x.ms??'-',x.reason].join(' | ')+' |')].join('\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary+'\n');
+          console.log('AUDIT_TOTAL '+rows.filter(x=>x.status==='PASS').length+'/'+rows.length);
+          if(rows.some(x=>x.status!=='PASS'))process.exitCode=1;
+          JS
