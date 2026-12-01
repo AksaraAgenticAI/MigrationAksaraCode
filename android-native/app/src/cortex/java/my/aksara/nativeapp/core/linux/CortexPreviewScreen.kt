@@ -513,6 +513,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val input=when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
     fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
+    val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
+    val transcriptScope=rememberCoroutineScope()
+    var transcriptBusy by remember {mutableStateOf(false)}
+    var transcriptNotice by remember {mutableStateOf("")}
+    var savedOutput by remember {mutableStateOf<my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint?>(null)}
+    var outputSlot by remember {mutableStateOf(CortexSlot.MAIN)}
     var exportPath by rememberSaveable { mutableStateOf("") }
     var storageFolder by rememberSaveable { mutableStateOf("") }
     var browserRequest by remember { mutableStateOf<String?>(null) }
@@ -646,7 +652,56 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         onClose={dialog=""}
     ) {
             when(dialog) {
-                "Runtime" -> CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady)
+                "Runtime" -> {
+                    CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady)
+                    if(!transcriptBusy && vm.session?.emulator!=null) CortexModalAction("Save Output","file-text") {
+                        val output=vm.session?.emulator?.screen?.transcriptText
+                        if(output!=null) {
+                            val snapshot=my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint.capture(selectedSlot.name,output)
+                            transcriptBusy=true
+                            transcriptScope.launch {
+                                try {transcriptStore.saveTerminalOutput(snapshot);transcriptNotice="Output saved"}
+                                catch(e:CancellationException){throw e}
+                                catch(_:Exception){transcriptNotice="Save failed"}
+                                finally{transcriptBusy=false}
+                            }
+                        }
+                    }
+                    if(!transcriptBusy) CortexModalAction("Saved Output","file-text") {
+                        outputSlot=selectedSlot;savedOutput=null;transcriptNotice="";dialog="Saved Output"
+                    }
+                    if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=muted,fontSize=11.sp)
+                }
+                "Saved Output" -> {
+                    LaunchedEffect(outputSlot) {
+                        transcriptBusy=true
+                        try {savedOutput=transcriptStore.loadTerminalOutput(outputSlot.name)}
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){transcriptNotice="Read failed"}
+                        finally{transcriptBusy=false}
+                    }
+                    Text(outputSlot.label,color=gold,fontSize=12.sp)
+                    val output=savedOutput
+                    if(transcriptBusy)Text("Loading…",color=muted,fontSize=11.sp)
+                    else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=muted,fontSize=11.sp)
+                    else {
+                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=muted,fontSize=10.sp)
+                        if(output.truncated)Text("Latest 65,536 characters",color=muted,fontSize=10.sp)
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(output.text,color=pale,fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)),fontSize=11.sp)
+                        }
+                        CortexModalAction("Delete Saved Output","trash") {
+                            transcriptBusy=true
+                            transcriptScope.launch {
+                                try {transcriptStore.deleteTerminalOutput(outputSlot.name);savedOutput=null;transcriptNotice=""}
+                                catch(e:CancellationException){throw e}
+                                catch(_:Exception){transcriptNotice="Delete failed"}
+                                finally{transcriptBusy=false}
+                            }
+                        }
+                        if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=muted,fontSize=11.sp)
+                    }
+                }
                 "Doctor" -> CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
                 "Storage" -> {
                     val storage = CortexStorageStatus()
@@ -1010,7 +1065,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     val preferred = when(title) {
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
-        "Runtime","GitHub" -> 445.dp
+        "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {

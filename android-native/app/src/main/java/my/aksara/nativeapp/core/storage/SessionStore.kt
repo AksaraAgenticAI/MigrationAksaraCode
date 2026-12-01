@@ -65,6 +65,19 @@ class SessionStore(context: Context) {
     private val index = AtomicFile(File(context.noBackupFilesDir, "session-index-v1.enc"))
     private val journal = AtomicFile(File(context.noBackupFilesDir, "session-index-pending-v1.enc"))
     private val workspaceCheckpoint=AtomicFile(File(context.noBackupFilesDir,"workspace-checkpoint-v1.enc"))
+    private val outputDirectory=context.noBackupFilesDir
+    private fun terminalOutput(slot:String):AtomicFile {
+        require(slot in TerminalOutputCheckpoint.slots)
+        return AtomicFile(File(outputDirectory,"cortex-output-"+slot.lowercase(java.util.Locale.ROOT)+"-v1.enc"))
+    }
+    internal suspend fun saveTerminalOutput(value:TerminalOutputCheckpoint)=withContext(Dispatchers.IO) {
+        writeEncrypted(terminalOutput(value.slot),value.encode())
+    }
+    internal suspend fun loadTerminalOutput(slot:String):TerminalOutputCheckpoint?=withContext(Dispatchers.IO) {
+        val target=terminalOutput(slot)
+        if(!exists(target))null else TerminalOutputCheckpoint.decode(readEncrypted(target)).also{require(it.slot==slot)}
+    }
+    internal suspend fun deleteTerminalOutput(slot:String)=withContext(Dispatchers.IO) {terminalOutput(slot).delete()}
     internal suspend fun readWorkspaceCheckpoint():WorkspaceCheckpoint? = withContext(Dispatchers.IO) {
         if(!exists(workspaceCheckpoint))null else WorkspaceCheckpoint.decode(readEncrypted(workspaceCheckpoint))
     }
