@@ -194,7 +194,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     // Tutorial owns its inner back stack. Never install two active back handlers.
     val backProgress=fluidityBackProgress(enabled=active && detailWindow!="tutorial",animated=aksaraMotionAllowed()) {
-        if(detailWindow!=null)detailWindow=null else onBack()
+        if(detailWindow=="map")detailWindow="weather" else if(detailWindow!=null)detailWindow=null else onBack()
     }
     var epoch by remember { mutableIntStateOf(0) }
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -500,7 +500,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 TutorialScreen(memoryEnabled,onClose={detailWindow=null},onTry={text->detailWindow=null;onTutorialTry(text)},providers=tutorialProviders)
             }else if(!showLocationDialog) {
                 TodayDetailWindow(
-                    kind=detailWindow!!,onClose={detailWindow=null},clock=clock,
+                    kind=detailWindow!!,onClose={detailWindow=if(detailWindow=="map")"weather" else null},clock=clock,
                     weather=dashboard.weather,prayer=dashboard.prayer,
                     coins=dashboard.crypto,github=dashboard.github,
                     location=dashboard.latestLocation,city=dashboard.city,detailRepo=detailRepo,
