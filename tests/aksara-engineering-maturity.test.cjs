@@ -329,6 +329,9 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
  const c=read(cortex),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
  assert.match(layout,/val draft=currentDraft.value/);
+ assert.match(layout,/AksaraTypography.style\(11f,18f/);
+ assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."/);
+ assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=nativeSelected/);
  assert.match(c,/heightIn\(min=54.dp,max=164.dp\)/);

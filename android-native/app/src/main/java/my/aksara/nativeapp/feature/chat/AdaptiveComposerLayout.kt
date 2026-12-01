@@ -4,6 +4,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.style.TextOverflow
+import my.aksara.nativeapp.core.design.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -67,4 +70,10 @@ import androidx.compose.ui.unit.dp
             }
         }
     }
+}
+
+/** Match the established Linux placeholder typography without changing entered text size. */
+@Composable internal fun AksaraComposerPlaceholder(text:String) {
+    BasicText(text,style=AksaraTypography.style(11f,18f,color=uiTextColor(AksaraUnifiedGlass.secondary))
+        .copy(fontFamily=FluidityTypography.body),maxLines=1,overflow=TextOverflow.Ellipsis)
 }

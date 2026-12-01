@@ -804,7 +804,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box {
-                                    if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),size=16f,line=24f,color=AksaraUnifiedGlass.muted)
+                                    if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."))
                                     inner()
                                 }})
                         },

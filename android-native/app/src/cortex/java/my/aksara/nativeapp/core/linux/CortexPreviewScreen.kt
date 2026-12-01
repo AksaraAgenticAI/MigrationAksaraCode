@@ -54,6 +54,7 @@ import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AdaptiveComposerLayout
+import my.aksara.nativeapp.feature.chat.AksaraComposerPlaceholder
 import my.aksara.nativeapp.feature.chat.AksaraSendGlyph
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
@@ -1076,7 +1077,7 @@ private fun CortexCommandBar(
                         textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiAccent()),
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
                         decorationBox={inner->Box{
-                            if(value.isEmpty())Text(placeholder,fontSize=12.sp,fontFamily=FluidityTypography.body,color=uiTextColor(muted),maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if(value.isEmpty())AksaraComposerPlaceholder(placeholder)
                             inner()
                         }})
                 },
@@ -1116,7 +1117,7 @@ private fun CortexCommandBar(
                 keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),
                 decorationBox={inner ->
                     Box(Modifier.fillMaxSize().padding(horizontal=11.dp),contentAlignment=Alignment.CenterStart) {
-                        if(value.isEmpty()) Text(placeholder,fontSize=11.sp,color=uiTextColor(muted),maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if(value.isEmpty()) AksaraComposerPlaceholder(placeholder)
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Box(Modifier.weight(1f)){inner()}
                             if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),color=muted.copy(alpha=.8f),fontSize=12.sp,fontFamily=FluidityTypography.mono,maxLines=1,overflow=TextOverflow.Ellipsis,

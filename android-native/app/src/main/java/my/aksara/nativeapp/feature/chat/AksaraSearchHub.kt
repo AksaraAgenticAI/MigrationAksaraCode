@@ -232,7 +232,7 @@ internal fun AksaraSearchHub(
                                 }, radius = 14.dp
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(11.dp)) {
-                                    AksaraText(session.title, size = 10f, color = AksaraColors.gold)
+                                    AksaraText(plainMessagePreview(session.title), size = 10f, color = AksaraColors.gold)
                                     Spacer(Modifier.height(4.dp))
                                     AksaraText(
                                         (if (message.role == "user") profileName+": " else "Aksara: ") +
@@ -299,7 +299,7 @@ internal fun AksaraSearchHub(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 AksaraText(
-                                    selected?.title ?: "Pilih sesi untuk diurus",
+                                    selected?.title?.let(::plainMessagePreview) ?: "Pilih sesi untuk diurus",
                                     size = 12f, weight = 600
                                 )
                                 AksaraText(
@@ -331,7 +331,7 @@ internal fun AksaraSearchHub(
                                         AksaraColors.gold else AksaraColors.border
                                 ) {
                                     AksaraText(
-                                        session.title,
+                                        plainMessagePreview(session.title),
                                         Modifier.fillMaxWidth().padding(10.dp),
                                         size = 11f
                                     )
