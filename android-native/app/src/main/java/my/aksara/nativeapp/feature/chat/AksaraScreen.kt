@@ -255,6 +255,13 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             }
         }
     }
+    // Pager gestures remain native; programmatic transitions obey the same motion policy.
+    suspend fun navigateDashboard(page:Int) {
+        if(motionBudget && aksaraAnimationsEnabled()) pagerState.animateScrollToPage(
+            page,animationSpec=androidx.compose.animation.core.spring(
+                dampingRatio=.85f,stiffness=androidx.compose.animation.core.Spring.StiffnessMedium))
+        else pagerState.scrollToPage(page)
+    }
     FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || pagerState.isScrollInProgress || (pagerState.currentPage==chatPage && state.busy)),permitted=motionBudget)
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget){
     HorizontalPager(
@@ -266,17 +273,10 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
       CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && pagerState.currentPage==page && !keyboardOpen)) {
       if(todayEnabled && page==0) {
         TodayScreen(active=pagerState.currentPage==0,onBack={
-            scope.launch {
-                pagerState.animateScrollToPage(
-                    chatPage,animationSpec=androidx.compose.animation.core.spring(
-                        dampingRatio=.85f,
-                        stiffness=androidx.compose.animation.core.Spring.StiffnessMedium
-                    )
-                )
-            }
+            scope.launch { navigateDashboard(chatPage) }
         },onDialogVisibilityChange={todayDialogVisible=it},memoryEnabled=state.memoryEnabled,tutorialProviders=state.providers,onTutorialTry={text->
             tutorialDraft=text
-            scope.launch{pagerState.animateScrollToPage(chatPage)}
+            scope.launch{navigateDashboard(chatPage)}
         })
       } else if (page == linuxPage) {
         // HorizontalPager precomposes adjacent pages. Never start a native Linux
@@ -344,7 +344,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
         onOpenLinux={scope.launch{pagerState.animateScrollToPage(linuxPage)}},
-        onOpenToday={scope.launch{pagerState.animateScrollToPage(0,animationSpec=androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=androidx.compose.animation.core.Spring.StiffnessMedium))}},
+        onOpenToday={scope.launch{navigateDashboard(0)}},
         tutorialDraft=tutorialDraft?.takeIf{pagerState.currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{pagerState.currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
@@ -539,7 +539,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 Spacer(Modifier.height(5.dp))
                 AksaraGlassSurface(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"), radius=29.dp, blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.55f) {
                     Row(Modifier.fillMaxSize().padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically) {
-                        AksaraButton("",onOpenToday,Modifier.width(44.dp)
+                        AksaraButton("",{focus.clearFocus();keyboard?.hide();onOpenToday()},Modifier.width(44.dp)
                             .semantics {contentDescription="Aksara Today"},
                             icon="menu",height=44.dp,radius=13.dp,iconSize=19.dp,contentColor=AksaraUnifiedGlass.primary)
                         Spacer(Modifier.weight(1f))
