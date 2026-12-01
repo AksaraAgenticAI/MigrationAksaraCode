@@ -335,7 +335,7 @@ internal fun AksaraSearchHub(
                         uiLabel("Share selected session","Kongsi sesi dipilih"), {
                             val selectedMessages = selected?.messages.orEmpty()
                             val body = selectedMessages.joinToString("\n\n") { message ->
-                                (if (message.role == "user") (LocalAksaraAccount.current?.name?:"Guest") else "Aksara" + ": " + message.text
+                                (if (message.role == "user") "Kau" else "Aksara") + ": " + message.text
                             }
                             val intent = Intent(Intent.ACTION_SEND)
                                 .setType("text/plain")
