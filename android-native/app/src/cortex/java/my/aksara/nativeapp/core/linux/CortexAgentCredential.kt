@@ -8,6 +8,7 @@ internal class CortexAgentCredential(val variable:String,private val secret:Stri
         require(secret.matches(Regex("[A-Za-z0-9._~+/=:-]{8,2048}")))
     }
     fun applyTo(env:MutableMap<String,String>){env[variable]=secret;env["AKSARA_NATIVE_PROVIDER_ENV"]="1"}
+    fun applyHermes(env:MutableMap<String,String>,provider:String,model:String){env["AKSARA_BYOK_KEY"]=secret;env["AKSARA_BYOK_PROVIDER"]=provider;env["AKSARA_BYOK_MODEL"]=model}
     fun redact(value:String):String=value.replace(secret,"<redacted>")
     override fun toString()="[Session credential]"
 }
@@ -30,5 +31,5 @@ internal object CortexAgentProviders {
             }
             else->""
         }
-    fun isCredentialVariable(variable:String):Boolean = variable in openCodeCredentials.values
+    fun isCredentialVariable(variable:String):Boolean = variable in openCodeCredentials.values || variable=="OPENAI_API_KEY"
 }

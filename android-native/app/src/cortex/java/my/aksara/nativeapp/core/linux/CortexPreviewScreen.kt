@@ -392,14 +392,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         } else checkRuntime()
     }
 
-    private fun startSession(developerReady: Boolean) {
+    private suspend fun startSession(developerReady: Boolean) {
         val app = getApplication<Application>()
         AksaraRuntimeService.start(app)
         if (sessions[CortexSlot.MAIN]?.isRunning==true) return
         sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
+        val profile=withContext(Dispatchers.IO){CortexProfileVault.selected(app,CortexSlot.MAIN)}
+        val shellEnv=CortexPreviewRuntime.agentEnv(app).associate{it.substringBefore("=") to it.substringAfter("=","")}.toMutableMap()
+        profile?.credential()?.applyTo(shellEnv)
+        shellEnv.remove("AKSARA_NATIVE_PROVIDER_ENV")
+        if(profile!=null)shellEnv["AKSARA_MODEL"]=profile.info.model
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
             CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
-            CortexPreviewRuntime.agentArgv(app, "--rcfile", "/usr/local/bin/aksara-signature-terminal", "-i"), CortexPreviewRuntime.agentEnv(app), 3000, this)
+            CortexPreviewRuntime.agentArgv(app, "--rcfile", "/usr/local/bin/aksara-signature-terminal", "-i"), shellEnv.map{(k,v)->"$k=$v"}.toTypedArray(), 3000, this)
         sessions[CortexSlot.MAIN] = next
         if(selectedSlot==CortexSlot.MAIN) terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         status = "Ready"
@@ -728,9 +733,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Ubuntu","OpenCode","Hermes" -> {
                     val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
-                    AksaraSettingsCluster {
-                        AksaraSettingsRow("Free Tier","terminal",{vm.selectSlot(slot);closeDialog();dialog=""},vm.slotStatus(slot))
-                    }
+                    CortexProfiles(slot,canChange={slot==CortexSlot.MAIN || (!vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null)},onActivated={vm.nativeAgents.profileChanged(slot,it)})
                     CortexModalAction("Open "+slot.label,"terminal"){vm.selectSlot(slot);dialog=""}
                     if(slot!=CortexSlot.MAIN) CortexModalAction("Test Connection","activity"){
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
