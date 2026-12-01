@@ -275,7 +275,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     val low=values.minOf { it.celsius }
     val high=values.maxOf { it.celsius }
     val span=(high-low).coerceAtLeast(1.0)
-    AksaraText("Graf suhu "+values.size+" jam terdekat",size=10.5f,color=muted)
+    AksaraText(uiLabel("Temperature chart ","Graf suhu ")+values.size+" jam terdekat",size=10.5f,color=muted)
     Canvas(Modifier.fillMaxWidth().height(58.dp)) {
         val chart=Path()
         values.forEachIndexed { index,hour ->
@@ -309,7 +309,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         } else DetailNote(if(!hasLocation)"Lokasi belum dibenarkan." else "Bacaan semasa belum tersedia.")
         DetailNote("Sumber: Open-Meteo. Ramalan, bukan amaran rasmi METMalaysia.")
         if(hasLocation) {
-            AksaraButton("Buka peta & navigasi",onOpenMap,
+            AksaraButton(uiLabel("Open map & navigation","Buka peta & navigasi"),onOpenMap,
                 Modifier.fillMaxWidth(),icon="location",height=38.dp,size=11f)
         }
     }
@@ -379,18 +379,18 @@ private val reminders=listOf(
                 textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                 cursorBrush=SolidColor(gold),
                 decorationBox={inner->Box {
-                    if(zoneInput.isBlank())AksaraText("Kod zon JAKIM",size=11f,color=muted)
+                    if(zoneInput.isBlank())AksaraText(uiLabel("JAKIM zone code","Kod zon JAKIM"),size=11f,color=muted)
                     inner()
                 }})
         }
         if(manualError)DetailNote("Kod zon perlu berbentuk SGR01, WLY01 dan sebagainya.")
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            AksaraButton("Guna zon",{
+            AksaraButton(uiLabel("Apply zone","Guna zon"),{
                 val code=zoneInput.trim()
                 manualError=!code.matches(Regex("[A-Z]{3}0[1-9]"))
                 if(!manualError)onManualZone(code)
             },Modifier.weight(1f),height=36.dp,size=10f)
-            AksaraButton("Zon automatik",{
+            AksaraButton(uiLabel("Automatic zone","Zon automatik"),{
                 manualError=false
                 onManualZone("")
             },Modifier.weight(1f),height=36.dp,size=10f)
@@ -400,7 +400,7 @@ private val reminders=listOf(
     GlassSection("Tazkirah ringkas") {
         AksaraText(reminders[verseIndex],size=12f,line=19f)
         DetailNote("Renungan editorial Aksara. Bukan ayat al-Quran, hadis atau fatwa.")
-        AksaraButton("Renungan lain",{
+        AksaraButton(uiLabel("Another reflection","Renungan lain"),{
             verseIndex=(verseIndex+1+Random.nextInt(reminders.size-1))%reminders.size
         },Modifier.fillMaxWidth(),height=35.dp,size=10f)
     }
@@ -438,7 +438,7 @@ private val reminders=listOf(
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
         AksaraText(String.format(Locale.US,"USD %.0f",low),size=9f,color=muted)
-        AksaraText("BTC/USD · 24 jam",size=9f,color=gold)
+        AksaraText(uiLabel("BTC/USD · 24 hours","BTC/USD · 24 jam"),size=9f,color=gold)
         AksaraText(String.format(Locale.US,"USD %.0f",high),size=9f,color=muted)
     }
 }
@@ -458,7 +458,7 @@ private val reminders=listOf(
                 textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                 cursorBrush=SolidColor(gold),
                 decorationBox={inner->Box {
-                    if(search.isBlank())AksaraText("Cari nama atau simbol",size=11f,color=muted)
+                    if(search.isBlank())AksaraText(uiLabel("Search name or symbol","Cari nama atau simbol"),size=11f,color=muted)
                     inner()
                 }})
         }
