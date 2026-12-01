@@ -37,9 +37,16 @@ internal val AksaraHubDestinations=listOf(
             AksaraModalPages(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 AksaraDialogHeader("Aksara Hub",onClose)
                 Spacer(Modifier.height(10.dp))
-                AksaraHubDestinations.forEach{destination->
-                        SettingsGroup(destination.title,"",destination.icon,false,{onNavigate(destination.route)}){}
+                AksaraSettingsCluster {
+                    AksaraHubDestinations.forEach{destination->
+                        val label=when(destination.route){
+                            "external-home"->uiLabel("Main Website","Laman Utama")
+                            "studio"->uiLabel("Studio · Image Generation","Studio · Jana Imej")
+                            else->destination.title
+                        }
+                        AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)})
                     }
+                }
             }
         }
     }
@@ -51,7 +58,7 @@ internal val AksaraHubDestinations=listOf(
 internal fun AksaraUtilityPage(route:String,state:ChatState,onBack:()->Unit,onClose:()->Unit,onNavigate:(String)->Unit){
     val tool=tools.firstOrNull{it.route==route}?:if(route=="studio-observe")HubTool("Studio Antara","Creative Intelligence","image",route)else return
     var workspace by remember(route){mutableStateOf(false)}
-    androidx.activity.compose.BackHandler(workspace){workspace=false}
+    fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()){if(workspace)workspace=false else onBack()}
     Box(Modifier.fillMaxSize().background(Color(6,10,17,205)).safeDrawingPadding().padding(9.dp)){
         AksaraGlassSurface(Modifier.fillMaxSize(),radius=20.dp,blur=8.dp,border=AksaraModalStyle.border){
             Column(Modifier.fillMaxSize().padding(14.dp)){
