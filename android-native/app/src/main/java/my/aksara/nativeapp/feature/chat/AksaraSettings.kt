@@ -58,7 +58,7 @@ internal fun AksaraSettings(
     var notes by remember(state.memoryNotes) { mutableStateOf(state.memoryNotes) }
     var style by rememberSaveable { mutableStateOf(
         preferences.getString("language_style","Bahasa Santai") ?: "Bahasa Santai") }
-    var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",true)) }
+    var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
     fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
