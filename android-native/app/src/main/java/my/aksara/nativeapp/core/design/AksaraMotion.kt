@@ -5,6 +5,8 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.*
@@ -50,6 +52,7 @@ fun Modifier.aksaraBouncyClick(enabled:Boolean=true,onClick:()->Unit):Modifier =
 internal fun Modifier.aksaraMotionClick(
     enabled:Boolean=true,
     hapticFeedback:Boolean=true,
+    selected:Boolean?=null,
     onClick:()->Unit
 ):Modifier {
     val interaction=remember { MutableInteractionSource() }
@@ -70,12 +73,15 @@ internal fun Modifier.aksaraMotionClick(
         },
         label="aksara-press-scale"
     )
-    return graphicsLayer { scaleX=scale;scaleY=scale }.clickable(
-        enabled=enabled,interactionSource=interaction,indication=null,
-        onClick={
-            if(!locked&&hapticFeedback)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
-        }
+    val activate:()->Unit = {
+        if(!locked&&hapticFeedback&&selected!=true)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onClick()
+    }
+    val pressLayer=graphicsLayer { scaleX=scale;scaleY=scale }
+    return if(selected!=null) pressLayer.selectable(
+        selected=selected,enabled=enabled,interactionSource=interaction,indication=null,role=Role.Tab,onClick=activate
+    ) else pressLayer.clickable(
+        enabled=enabled,interactionSource=interaction,indication=null,onClick=activate
     )
 }
 
