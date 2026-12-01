@@ -4,24 +4,21 @@ import android.Manifest
 import android.content.Context
 import android.location.Geocoder
 import android.location.Location
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -171,8 +168,17 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     var permissionLocation by remember { mutableStateOf(hasTodayLocationPermission(context)) }
     var introShown by remember { mutableStateOf(permissionPrefs.getBoolean("today_all_permissions_intro_shown",false)) }
-    var showLocationDialog by rememberSaveable { mutableStateOf(false) }
+    // Exactly one Today destination: permission, tutorial, or a detail window.
     var detailWindow by rememberSaveable { mutableStateOf<String?>(null) }
+    val showLocationDialog=detailWindow=="location-permission"
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    var resumed by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+    DisposableEffect(lifecycle) {
+        val observer=LifecycleEventObserver { _,_->resumed=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val feedActive=active && resumed
     var gestureMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(gestureMessage) {
         if(gestureMessage!=null) {
@@ -180,28 +186,27 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             gestureMessage=null
         }
     }
-    LaunchedEffect(active,showLocationDialog,detailWindow) {
-        onDialogVisibilityChange(active && (showLocationDialog || detailWindow!=null))
+    val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
+    LaunchedEffect(active,detailWindow) {
+        if(!active)detailWindow=null
+        reportDialog(active && detailWindow!=null)
     }
     DisposableEffect(Unit) {
-        onDispose { onDialogVisibilityChange(false) }
+        onDispose { reportDialog(false) }
     }
     fun explainLocation() {
         introShown=true
         permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
-        showLocationDialog=true
+        detailWindow="location-permission"
     }
-    BackHandler(enabled=active) {
-        when {
-            detailWindow!=null -> detailWindow=null
-            showLocationDialog -> showLocationDialog=false
-            else -> onBack()
-        }
+    // Tutorial owns its inner back stack. Never install two active back handlers.
+    val backProgress=fluidityBackProgress(enabled=active && detailWindow!="tutorial",animated=aksaraMotionAllowed()) {
+        if(detailWindow!=null)detailWindow=null else onBack()
     }
     var epoch by remember { mutableIntStateOf(0) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(active) {
-        while(active) {
+    LaunchedEffect(feedActive) {
+        while(feedActive) {
             delay(TodayRefreshCoordinator.ACTIVE_TICK_MS)
             refreshTick++
         }
@@ -219,18 +224,18 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         epoch++
     }
     // Startup owns the automatic permission prompt; the weather card remains a manual retry.
-    LaunchedEffect(active) {
-        if(active) permissionLocation=hasTodayLocationPermission(context)
+    LaunchedEffect(feedActive) {
+        if(feedActive) permissionLocation=hasTodayLocationPermission(context)
     }
 
-    LaunchedEffect(active,detailWindow) {
-        while(active) {
+    LaunchedEffect(feedActive,detailWindow) {
+        while(feedActive) {
             clock=ZonedDateTime.now(malaysiaZone)
             delay(if(detailWindow=="clock")1_000L else 30_000L)
         }
     }
-    LaunchedEffect(active,epoch,refreshTick,permissionLocation,manualPrayerZone) {
-        if(!active)return@LaunchedEffect
+    LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone) {
+        if(!feedActive)return@LaunchedEffect
         val forceReload=epoch>consumedRefreshEpoch
         consumedRefreshEpoch=epoch
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
@@ -274,8 +279,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         }
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
-    LaunchedEffect(permissionLocation) {
-        if(!permissionLocation) {
+    LaunchedEffect(feedActive,permissionLocation) {
+        if(feedActive && !permissionLocation) {
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE)
                 .edit().clear().apply()
             repo.clearLocationData()
@@ -287,8 +292,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val timeFormatter=remember { DateTimeFormatter.ofPattern("HH:mm") }
     val dateLabel=remember(clock.toLocalDate()) { clock.format(dateFormatter) }
     val calendarDay=clock.toLocalDate()
-    val malaysiaEvent by produceState<String>("Memuat kalendar Malaysia…",active,calendarDay,epoch){
-        if(!active)return@produceState
+    val malaysiaEvent by produceState<String>("Memuat kalendar Malaysia…",feedActive,calendarDay,epoch){
+        if(!feedActive)return@produceState
         val local=MalaysiaCalendarEvents.deviceEvents(context,calendarDay)
         val localNext=MalaysiaCalendarEvents.next(local,calendarDay)
         val feed=if(localNext==null)detailRepo.malaysiaCalendar(force=epoch>0)else null
@@ -301,8 +306,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     val prayerNow=LocalTime.now(malaysiaZone)
     val countdown=nextPrayer(dashboard.prayer?.value,prayerNow)
-    LaunchedEffect(active, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
-        if(active) {
+    LaunchedEffect(feedActive, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
+        if(feedActive) {
             val weather=dashboard.weather
             val prayer=dashboard.prayer
             my.aksara.nativeapp.AksaraTodayWidget.publish(context,
@@ -313,13 +318,19 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         }
     }
     val wallpaperBackdrop=remember { HazeState() }
+    val scene=remember { HazeState() }
+    val imeInsets=WindowInsets.ime
+    val density=LocalDensity.current
+    val imeOpen by remember(imeInsets,density){derivedStateOf{imeInsets.getBottom(density)>0}}
 
-    CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true) {
+    CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
         Box(Modifier.fillMaxSize()) {
+            // Capture the dashboard only when a modal needs it; never capture its own overlay.
+            Box(Modifier.fillMaxSize().then(if(active && detailWindow!=null)Modifier.hazeSource(scene) else Modifier)) {
             ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
-            var dragDown by remember { mutableFloatStateOf(0f) }
-            val refreshModifier=Modifier.pointerInput(active,detailWindow,showLocationDialog) {
-                if(active && detailWindow==null && !showLocationDialog) {
+            val refreshModifier=Modifier.pointerInput(active,detailWindow) {
+                if(active && detailWindow==null) {
+                    var dragDown=0f
                     val threshold=100.dp.toPx()
                     detectVerticalDragGestures(
                         onDragStart={dragDown=0f},
@@ -496,9 +507,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         size=10.5f,color=todayGold)
                 }
             }
-            if(detailWindow=="tutorial" && active) {
+            } // Dashboard scene ends before the overlay.
+            if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
+            if(detailWindow=="tutorial") {
                 TutorialScreen(memoryEnabled,onClose={detailWindow=null},onTry={text->detailWindow=null;onTutorialTry(text)},providers=tutorialProviders)
-            }else if(detailWindow!=null && active) {
+            }else if(!showLocationDialog) {
                 TodayDetailWindow(
                     kind=detailWindow!!,onClose={detailWindow=null},clock=clock,
                     weather=dashboard.weather,prayer=dashboard.prayer,
@@ -514,9 +527,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }.apply()
                     }
                 )
-            }
-            if(showLocationDialog && active) {
-                AksaraGlassModal(onClose={ showLocationDialog=false },preferredHeight=365.dp) {
+            }else {
+                AksaraGlassModal(onClose={ detailWindow=null },preferredHeight=365.dp) {
                     Column(Modifier.fillMaxSize().padding(18.dp),
                         verticalArrangement=Arrangement.spacedBy(11.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically,
@@ -525,9 +537,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 AksaraIcon("location",Modifier.align(Alignment.Center).size(23.dp),todayGold)
                             }
                             Column(Modifier.weight(1f)) {
-                                AksaraText("Kebenaran AKSARA TODAY",size=17f,weight=700)
-                                AksaraText("AKSARA TODAY • KEBENARAN LOKASI",
-                                    size=9.5f,color=todayGold)
+                                AksaraText("Kebenaran Lokasi",size=17f,weight=600,family=FluidityTypography.dialog)
                             }
                         }
                         AksaraText("Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka.",
@@ -537,10 +547,10 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Spacer(Modifier.weight(1f))
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            AksaraButton("Bukan sekarang",{showLocationDialog=false},
+                            AksaraButton("Bukan sekarang",{detailWindow=null},
                                 Modifier.weight(1f),height=42.dp,size=10.5f)
                             AksaraButton("Benarkan lokasi",{
-                                showLocationDialog=false
+                                detailWindow=null
                                 todayPermissionPrompt.launch(arrayOf(
                                     Manifest.permission.ACCESS_COARSE_LOCATION,
                                     Manifest.permission.ACCESS_FINE_LOCATION
@@ -550,6 +560,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     }
                 }
             }
+            } // Single overlay host.
         }
     }
 }
