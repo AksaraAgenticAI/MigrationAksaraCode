@@ -83,7 +83,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
-    CompositionLocalProvider(LocalAksaraAppearance provides appearance) {
+    val account=remember(context.applicationContext){AksaraLocalAccount(context)}
+    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account) {
         AksaraAppContent(vm,nativeRequest,onNativeConsumed)
     }
 }
@@ -859,7 +860,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                         } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraColors.muted)
                     }
                 }
-                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){Box(Modifier.width(18.dp).height(1.dp).background(AksaraColors.gold));AksaraText("KAU",size=10f,line=13f,weight=700,color=AksaraUnifiedGlass.primary,tracking=1.4f)}
+                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){LocalAccountAvatar(Modifier.size(20.dp));AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=500,color=AksaraUnifiedGlass.primary)}
                 Spacer(Modifier.height(if(initial)6.dp else 8.dp))
                 AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble"),radius=13.dp,
                     shape=if(ai)RoundedCornerShape(13.dp,13.dp,13.dp,4.dp) else RoundedCornerShape(17.dp,17.dp,5.dp,17.dp),
