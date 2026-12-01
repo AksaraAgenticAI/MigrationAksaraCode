@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,8 +36,8 @@ import java.util.Locale
 import kotlin.random.Random
 import android.location.Location
 
-private val gold=Color(0xFFE5C388)
-private val muted=Color(0xFFD2DCEB)
+private val gold=AksaraUnifiedGlass.accent
+private val muted=AksaraUnifiedGlass.secondary
 private val ms=Locale("ms","MY")
 private val kl=ZoneId.of("Asia/Kuala_Lumpur")
 
@@ -57,7 +56,7 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
         border=AksaraModalStyle.border) {
         Column(Modifier.fillMaxWidth().padding(12.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            AksaraText(title,size=12.5f,weight=700,color=gold)
+            AksaraText(title,size=12.5f,weight=600,color=AksaraUnifiedGlass.primary)
             content()
         }
     }
@@ -117,7 +116,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    AksaraText(title,size=16f,weight=600,color=gold,family=FluidityTypography.dialog)
+                    AksaraText(title,size=16f,weight=600,color=AksaraUnifiedGlass.primary,family=FluidityTypography.dialog)
                 }
                 AksaraButton("×",onClose,Modifier.width(40.dp),height=40.dp,size=19f)
             }
@@ -218,7 +217,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                     val date=if(day>0)month.atDay(day) else null
                     val holiday=date?.let { d -> holidays?.entries?.any {it.date==d} }==true
                     AksaraGlassSurface(Modifier.weight(1f).height(37.dp)
-                        .clickable(enabled=date!=null) { if(date!=null)selected=date },
+                        .aksaraBouncyClick(enabled=date!=null) { if(date!=null)selected=date },
                         radius=10.dp,border=if(date==selected)gold else AksaraColors.border) {
                         if(day>0)AksaraText(day.toString(),Modifier.align(Alignment.Center),
                             size=11f,color=if(date==selected || holiday)gold
@@ -381,7 +380,7 @@ private val reminders=listOf(
         AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=12.dp) {
             BasicTextField(zoneInput,{zoneInput=it.uppercase(Locale.US).take(5)},
                 Modifier.fillMaxSize().padding(12.dp),singleLine=true,
-                textStyle=AksaraTypography.style(12f,17f),
+                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                 cursorBrush=SolidColor(gold),
                 decorationBox={inner->Box {
                     if(zoneInput.isBlank())AksaraText("Kod zon JAKIM",size=11f,color=muted)
@@ -460,7 +459,7 @@ private val reminders=listOf(
             BasicTextField(search,{search=it.take(60)},
                 Modifier.fillMaxSize().padding(12.dp),
                 singleLine=true,
-                textStyle=AksaraTypography.style(12f,17f),
+                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                 cursorBrush=SolidColor(gold),
                 decorationBox={inner->Box {
                     if(search.isBlank())AksaraText("Cari nama atau simbol",size=11f,color=muted)
