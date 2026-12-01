@@ -26,6 +26,7 @@ internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     fun linux(slot:String?=null) { requestedSlot=slot; navigate(2) }
     fun consumeSlot(){requestedSlot=null}
 }
+internal val LocalWorkspaceSelection=staticCompositionLocalOf<State<Float>?>{null}
 internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigation?>{null}
 
 @Composable internal fun AksaraWorkspaceSwitch(linux:Boolean,modifier:Modifier=Modifier) {
@@ -36,9 +37,10 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     Box(modifier,contentAlignment=Alignment.Center) {
     AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
+        val sharedPosition=LocalWorkspaceSelection.current
         val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=spring(dampingRatio=.88f,stiffness=650f),label="workspace selection")
         val thumbWidth=maxWidth/2
-        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*position }.clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.15f)))
+        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.15f)))
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
             listOf("Chat","Linux").forEachIndexed { index,label ->
                 val selected=(index==1)==linux

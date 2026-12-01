@@ -23,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
+import my.aksara.nativeapp.feature.chat.LocalAccountAvatar
+import my.aksara.nativeapp.feature.chat.LocalAksaraAccount
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,18 +55,20 @@ private fun AgentMarkdown(value:String) {
 @Composable
 private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)"Aksara Agent" else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
-    val bubbleShape=if(fromUser) RoundedCornerShape(topStart=15.dp,topEnd=15.dp,bottomStart=15.dp,bottomEnd=4.dp)
-        else RoundedCornerShape(topStart=15.dp,topEnd=15.dp,bottomStart=4.dp,bottomEnd=15.dp)
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
+    val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart)
             .widthIn(max=maxWidth*(if(fromUser).85f else .94f)),
-            horizontalAlignment=if(fromUser)Alignment.End else Alignment.Start,
+            horizontalAlignment=Alignment.Start,
             verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(name,color=agentText,fontSize=11.sp,fontFamily=FluidityTypography.heading)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
+                Text(name,color=agentText,fontSize=11.sp,fontFamily=FluidityTypography.heading)
+            }
             Box(Modifier.clip(bubbleShape)
                 .background(if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble)
-                .border(.5.dp,agentEdge,bubbleShape)
+                
                 .padding(horizontal=11.dp,vertical=8.dp)){
                 if(fromUser)SelectionContainer{Text(value,color=agentText,fontSize=13.sp)}
                 else AgentMarkdown(value.take(100000))
