@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
@@ -189,15 +191,17 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         DetailNote("Waktu peranti • "+clock.zone.id)
         if(!hijri.isNullOrBlank())DetailNote("Hijrah (sumber jadual solat): "+hijri)
     }
-    GlassSection("Kalendar bulanan") {
+    GlassSection(uiLabel("Monthly Calendar","Kalendar bulanan")) {
+        val previousMonth=uiLabel("Previous month","Bulan sebelumnya")
+        val nextMonth=uiLabel("Next month","Bulan seterusnya")
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.SpaceBetween) {
             AksaraButton("",{month=month.minusMonths(1);selected=month.atDay(1)},
-                Modifier.size(44.dp),icon="arrow-left",height=44.dp,iconSize=19.dp)
+                Modifier.size(44.dp).semantics{contentDescription=previousMonth},icon="arrow-left",height=44.dp,iconSize=19.dp)
             AksaraText(month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy",ms)),
                 size=13f,weight=650)
             AksaraButton("",{month=month.plusMonths(1);selected=month.atDay(1)},
-                Modifier.size(44.dp),icon="arrow-right",height=44.dp,iconSize=19.dp)
+                Modifier.size(44.dp).semantics{contentDescription=nextMonth},icon="arrow-right",height=44.dp,iconSize=19.dp)
         }
         Row {
             listOf("Is","Se","Ra","Kh","Ju","Sa","Ah").forEach {
