@@ -160,6 +160,8 @@ function providerWindow(remaining,pending){
 function geminiErrorDetails(payload,header,now=Date.now()){
  const error=payload?.error||{},details=Array.isArray(error.details)?error.details:[];
  const code=String(error.status||"");
+ const upstreamReason=details.find(d=>d?.["@type"]==="type.googleapis.com/google.rpc.ErrorInfo")?.reason;
+ const safeUpstreamReason=["API_KEY_INVALID","API_KEY_EXPIRED","API_KEY_SERVICE_BLOCKED","API_KEY_HTTP_REFERRER_BLOCKED","API_KEY_IP_ADDRESS_BLOCKED","ACCESS_TOKEN_TYPE_UNSUPPORTED","CREDENTIALS_MISSING","SERVICE_DISABLED","CONSUMER_INVALID"].includes(upstreamReason)?upstreamReason:undefined;
  const quota=details.filter(d=>d?.["@type"]==="type.googleapis.com/google.rpc.QuotaFailure").flatMap(d=>Array.isArray(d.violations)?d.violations:[]);
  const quotaKinds=[...new Set(quota.slice(0,8).map(v=>{
   const id=String(v?.quotaId||"")+" "+String(v?.quotaMetric||"");
@@ -168,7 +170,7 @@ function geminiErrorDetails(payload,header,now=Date.now()){
  const delays=details.filter(d=>d?.["@type"]==="type.googleapis.com/google.rpc.RetryInfo").map(d=>String(d.retryDelay||"")).filter(x=>/^\d+(?:\.\d+)?s$/.test(x)).map(x=>Math.ceil(parseFloat(x)));
  const n=Number(header),headerDelay=Number.isFinite(n)&&n>0?n:header?Math.ceil((Date.parse(header)-now)/1000):0;
  const retry=Math.max(0,Number.isFinite(headerDelay)?headerDelay:0,...delays);
- return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
+ return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,upstreamReason:safeUpstreamReason,quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
 }
 async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudget=18000,fetchFn=fetch}){
  let model=modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
@@ -196,7 +198,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
   let response=await call();
   // Retry only a rejected optional thinking parameter, not quota, auth, timeouts or an answer.
   if(response.status===400&&!retried&&!control.signal.aborted){
-   const detail=await response.json().catch(()=>({}));
+   const detail=await response.clone().json().catch(()=>({}));
    if(/thinking(?:config|level|_config|_level| budget)|thinking level/i.test(String(detail?.error?.message||""))){
     retried=true;
     const alternate=[process.env.GEMINI_MODEL_COMPLEX,process.env.GEMINI_MODEL,process.env.GEMINI_MODEL_FAST,"gemini-3.1-flash-lite","gemini-3.5-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
@@ -219,7 +221,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
   if(!response.ok){
    const error=fail(response.status,"Gemini HTTP "+response.status);
    const detail=geminiErrorDetails(await response.json().catch(()=>({})),response.headers?.get("retry-after"));
-   error.geminiReason=detail.reason;error.geminiQuotaKinds=detail.quotaKinds;
+   error.geminiReason=detail.reason;error.geminiUpstreamReason=detail.upstreamReason;error.googleStatus=detail.reason;error.googleReason=detail.upstreamReason;error.googleCategory=detail.upstreamReason?.startsWith("API_KEY_")?"credential_or_access":undefined;error.geminiQuotaKinds=detail.quotaKinds;
    if(detail.retryAfterSeconds)error.retryAfterSeconds=detail.retryAfterSeconds;
    throw error;
   }
@@ -555,7 +557,7 @@ async function handler(event){
     if(answer?.reply){attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat")Runtime.observe(provider,true,Date.now()-started);break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);
     if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds);}}
-   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds);}if(emitted)throw e;}
+   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds);}if(emitted)throw e;}
    answer=null;
   }
   if(!answer?.reply){
