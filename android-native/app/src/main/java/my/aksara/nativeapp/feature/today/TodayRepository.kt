@@ -329,7 +329,10 @@ internal class TodayRepository(context:Context) {
         if(official!=null && TodayParsers.prayer(official,zone,today).nextDaySubuh!=null)return official
         val monthly=try {
             candidate("https://solat.my/api/monthly/$zone/"+today.monthValue,"JAKIM melalui Solat.my")
-        } catch(e:Exception){if(e is CancellationException)throw e;return official ?: throw e}
+        } catch(e:Exception){
+            if(e is CancellationException)throw e
+            official ?: candidate("https://api.waktusolat.app/solat/$zone?year=${today.year}&month=${today.monthValue}","JAKIM melalui Waktu Solat API")
+        }
         val root=JSONObject(monthly)
         val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data")
         if(rows!=null && today.plusDays(1).month!=today.month) {
