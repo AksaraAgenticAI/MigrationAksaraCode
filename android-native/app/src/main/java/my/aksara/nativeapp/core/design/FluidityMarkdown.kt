@@ -17,6 +17,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
+import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import io.noties.markwon.ext.tables.TablePlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -78,7 +79,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean) {
     val context=LocalContext.current
-    val renderer=remember(context){Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
+    val renderer=remember(context){Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context)).build()}
     val latest=rememberUpdatedState(value)
     var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
     LaunchedEffect(renderer){

@@ -79,7 +79,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins"
 )
 
-const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam bentuk, LUAS dalam pemikiran."
+const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam bentuk,\nLUAS dalam pemikiran."
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
@@ -675,7 +675,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                             LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 if(state.messages.isEmpty()) item { AksaraChatBubble(Message("welcome","assistant",WelcomeText,fixedTimestamp?:System.currentTimeMillis()),fixedTimestamp=fixedTimestamp,initial=true) }
-                                if(state.messages.isNotEmpty()) item { AksaraChatBubble(Message("welcome-expanded","assistant","Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam bentuk,\nLUAS dalam pemikiran.",fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp) }
+                                if(state.messages.isNotEmpty()) item { AksaraChatBubble(Message("welcome-expanded","assistant",WelcomeText,fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp) }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     if(state.busy && message.role=="assistant" && message.id==state.messages.lastOrNull()?.id) LiveExecutionCard(state)
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
@@ -804,7 +804,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box {
-                                    if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),size=16f,line=24f,color=AksaraUnifiedGlass.muted)
+                                    if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),size=16f,line=24f,color=AksaraUnifiedGlass.muted)
                                     inner()
                                 }})
                         },
@@ -884,22 +884,11 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
     val ai=message.role!="user"
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
-        val bubbleWidth=when {
-            message.text.isEmpty()->53.dp
-            !ai||message.id=="welcome-expanded"->{
-                // Only content-sized bubbles need this additional width measurement.
-                // Ordinary assistant bubbles already occupy the available width.
-                val measure=rememberTextMeasurer();val density=LocalDensity.current
-                val padding=if(ai)26.dp else 24.dp
-                val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
-                val textSize=remember(message.text,contentWidth,density,style) {
-                    measure.measure(AnnotatedString(message.text),style,
-                        constraints=Constraints(maxWidth=with(density){(contentWidth-padding).roundToPx()})).size
-                }
-                minOf(contentWidth,maxOf(if(ai)0.dp else 96.dp,with(density){textSize.width.toDp()}+padding))
-            }
-            else->contentWidth
-        }
+        val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,
+            fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
+        val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
+        val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
+        val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,wide=studio||video)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f),horizontalAlignment=if(ai)Alignment.Start else Alignment.End) {
                 if(ai) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -925,19 +914,18 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                         } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraColors.muted)
                     }
                 }
-                else Row(Modifier.width(bubbleWidth),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){LocalAccountAvatar(Modifier.size(20.dp));AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=500,color=AksaraUnifiedGlass.primary)}
+                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){LocalAccountAvatar(Modifier.size(20.dp));AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=500,color=AksaraUnifiedGlass.primary)}
                 Spacer(Modifier.height(if(initial)6.dp else 8.dp))
                 AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble").then(if(ai && onDetails!=null) Modifier.combinedClickable(onClick={},onLongClick=onDetails) else Modifier),radius=22.dp,
                     shape=RoundedCornerShape(22.dp),
                     role=LiquidGlassRole.Bubble,border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
                     val pad=Modifier.padding(horizontal=if(ai)13.dp else 12.dp,vertical=if(initial)12.dp else if(ai)11.dp else 10.dp)
-                    if(message.text.isEmpty()) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
-                    else if(message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["}) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
+                    if(message.text.isEmpty() && !studio && !video) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
+                    else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
                     else Column(Modifier.fillMaxWidth()) {
-                        NativeMarkdown(message.text,pad)
-                        if(ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null)
-                            my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId)
-                        if(ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")})
+                        if(message.text.isNotEmpty()) NativeMarkdown(message.text,pad)
+                        if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
+                        if(video)
                             AutonomousVideoCard(message.id)
                     }
                 }

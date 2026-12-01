@@ -58,19 +58,22 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
     val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
+        val cap=maxWidth*(if(fromUser).85f else .94f)
+        val style=AksaraTypography.style(13f,19f).copy(fontFamily=if(fromUser)FluidityTypography.body else FluidityTypography.mono)
+        val bubbleWidth=adaptiveMessageWidth(value,cap,22.dp,style)
         Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart)
-            .widthIn(max=maxWidth*(if(fromUser).85f else .94f)),
+            .widthIn(max=cap),
             horizontalAlignment=Alignment.Start,
             verticalArrangement=Arrangement.spacedBy(3.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
                 Text(name,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.heading)
             }
-            Box(Modifier.clip(bubbleShape)
+            Box(Modifier.width(bubbleWidth).clip(bubbleShape)
                 .background(if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble)
                 
                 .padding(horizontal=11.dp,vertical=8.dp)){
-                if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp)}
+                if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp,fontFamily=FluidityTypography.body)}
                 else AgentMarkdown(value.take(100000))
             }
             if(status!=null&&status !in setOf("Completed","Verified"))

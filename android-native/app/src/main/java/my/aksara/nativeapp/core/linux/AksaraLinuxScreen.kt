@@ -92,7 +92,7 @@ fun AksaraLinuxScreen(
             Column(
                 Modifier.fillMaxSize().safeDrawingPadding()
                     .padding(horizontal = margins.horizontal)
-                    .padding(top = margins.top, bottom = margins.bottom),
+                    .padding(top = margins.top+5.dp, bottom = margins.bottom),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {

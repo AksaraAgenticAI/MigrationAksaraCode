@@ -105,9 +105,13 @@ internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () ->
                     Color.Transparent
                 )), RoundedCornerShape(999.dp))
         )
-        AksaraIcon("send", Modifier.align(Alignment.Center).size(21.dp),
-            if(enabled) uiIconAccent() else AksaraUnifiedGlass.secondary)
+        AksaraSendGlyph(enabled,Modifier.align(Alignment.Center))
     }
+}
+
+/** Shared Send glyph. Keep individual composer touch targets and execution paths. */
+@Composable internal fun AksaraSendGlyph(enabled:Boolean,modifier:Modifier=Modifier) {
+    AksaraIcon("send",modifier.size(21.dp),if(enabled)uiIconAccent() else AksaraUnifiedGlass.secondary)
 }
 
 @Composable

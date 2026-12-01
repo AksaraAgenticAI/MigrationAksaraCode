@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
@@ -22,6 +23,8 @@ import androidx.compose.ui.unit.dp
     attachment:@Composable ()->Unit,editor:@Composable ()->Unit,actions:@Composable ()->Unit
 ){
     val textMeasurer=rememberTextMeasurer(cacheSize=2)
+    // Observe the current editor value in the measure phase, even while IME updates arrive.
+    val currentDraft=rememberUpdatedState(draft)
     Layout(
         content={Box{attachment()};Box{editor()};Box{actions()}},
         modifier=Modifier.fillMaxWidth()
@@ -37,13 +40,19 @@ import androidx.compose.ui.unit.dp
         val right=measurables[2].measure(loose.copy(maxWidth=(w-left.width-gap).coerceAtLeast(0)))
         val inlineWidth=(w-left.width-right.width-gap*2).coerceAtLeast(0)
         val probeWidth=(inlineWidth-textPadding).coerceAtLeast(1)
+        val draft=currentDraft.value
         val expanded=draft.isNotEmpty() && (draft.contains('\n')||draft.length>512||
             textMeasurer.measure(AnnotatedString(draft),style,softWrap=true,maxLines=2,
                 constraints=Constraints(maxWidth=probeWidth)).let{it.lineCount>1||it.hasVisualOverflow})
         val controlsH=maxOf(left.height,right.height)
         val editorW=if(expanded)w else inlineWidth
         val editorH=if(expanded)(maxH-controlsH-gap).coerceAtLeast(0) else maxH
-        val field=measurables[1].measure(Constraints(minWidth=editorW,maxWidth=editorW,maxHeight=editorH))
+        val measuredHeight=if(expanded && editorH>0) textMeasurer.measure(
+            AnnotatedString(draft),style,softWrap=true,
+            constraints=Constraints(maxWidth=(editorW-textPadding).coerceAtLeast(1),maxHeight=editorH)
+        ).size.height.coerceAtMost(editorH) else 0
+        val field=measurables[1].measure(Constraints(minWidth=editorW,maxWidth=editorW,
+            minHeight=measuredHeight,maxHeight=editorH))
         val desired=if(expanded)field.height+gap+controlsH else maxOf(controlsH,field.height)
         val h=desired.coerceIn(constraints.minHeight,constraints.maxHeight)
         layout(w,h){

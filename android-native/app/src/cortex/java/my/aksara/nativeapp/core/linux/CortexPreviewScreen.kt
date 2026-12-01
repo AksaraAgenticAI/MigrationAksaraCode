@@ -53,6 +53,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.AdaptiveComposerLayout
+import my.aksara.nativeapp.feature.chat.AksaraSendGlyph
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
@@ -604,7 +606,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
     if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
-        .padding(top=margins.top,bottom=margins.bottom),
+        .padding(top=margins.top+5.dp,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             WorkspaceHeaderIcon("menu","Aksara Today",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
@@ -690,6 +692,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && !vm.nativeAgents.queueRunning(selectedSlot) && nativeState.pending==null && vm.readyForNativeRun(selectedSlot) else vm.session?.isRunning==true)),
             placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             syntaxHighlight=mainSelected,
+            adaptive=nativeSelected,
             suggestion=if(mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
             onValueChange={setInput(it)},
             onPaste={clipboardPreview=vm.clipboard().filter { it == '\n' || it == '\t' || !Character.isISOControl(it) };dialog="Smart Clipboard"},
@@ -1048,11 +1051,45 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
 private fun CortexCommandBar(
     value:String,enabled:Boolean,placeholder:String,onValueChange:(String)->Unit,
     onPaste:()->Unit,onEnter:()->Unit,onInterrupt:()->Unit,canInterrupt:Boolean,
-    syntaxHighlight:Boolean=false,suggestion:String=""
+    syntaxHighlight:Boolean=false,suggestion:String="",adaptive:Boolean=false
 ) {
     var focused by remember { mutableStateOf(false) }
     val edge by animateColorAsState(if(focused && enabled) uiAccent().copy(alpha=.88f) else glassEdge,
         animationSpec=tween(140),label="Command focus")
+    if(adaptive) {
+        val style=AksaraTypography.style(12f,18f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body)
+        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=54.dp,max=164.dp),radius=27.dp,blur=1.dp,
+            role=LiquidGlassRole.Floating,border=edge) {
+            AdaptiveComposerLayout(draft=value,style=style,animate=aksaraAnimationsEnabled(),
+                attachment={
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+                        .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
+                        contentAlignment=Alignment.Center) {
+                        Icon(painterResource(R.drawable.aksara_cortex_paste),contentDescription=null,
+                            tint=if(enabled)uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
+                    }
+                },
+                editor={
+                    BasicTextField(value=value,onValueChange=onValueChange,enabled=enabled,
+                        modifier=Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
+                            .onFocusChanged{focused=it.isFocused}.semantics{contentDescription="Agent message"},
+                        textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiAccent()),
+                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
+                        decorationBox={inner->Box{
+                            if(value.isEmpty())Text(placeholder,fontSize=12.sp,fontFamily=FluidityTypography.body,color=uiTextColor(muted),maxLines=1,overflow=TextOverflow.Ellipsis)
+                            inner()
+                        }})
+                },
+                actions={
+                    Box(Modifier.size(44.dp).semantics{contentDescription=if(canInterrupt)"Enter; long press to interrupt session" else "Enter"}
+                        .combinedClickable(enabled=enabled||canInterrupt,onClickLabel="Enter",
+                            onLongClickLabel=if(canInterrupt)"Interrupt session" else null,
+                            onLongClick=if(canInterrupt)onInterrupt else null,onClick={if(enabled)onEnter()}),
+                        contentAlignment=Alignment.Center){AksaraSendGlyph(enabled||canInterrupt)}
+                })
+        }
+        return
+    }
     AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=1.dp,
         role=LiquidGlassRole.Floating,border=edge) {
         Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -1093,7 +1130,7 @@ private fun CortexCommandBar(
                     onLongClickLabel=if(canInterrupt) "Interrupt session" else null,
                     onLongClick=if(canInterrupt) onInterrupt else null,
                     onClick={if(enabled) onEnter()}),contentAlignment=Alignment.Center) {
-                AksaraIcon("send",Modifier.size(23.dp),if(enabled || canInterrupt) gold else muted.copy(alpha=.45f))
+                AksaraSendGlyph(enabled || canInterrupt)
             }
         }
     }

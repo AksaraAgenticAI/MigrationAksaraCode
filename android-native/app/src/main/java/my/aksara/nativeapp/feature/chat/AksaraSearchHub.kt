@@ -182,14 +182,13 @@ internal fun AksaraSearchHub(
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f)) {
                                     AksaraText(
-                                        session.title, size = 12f, weight = 650,
+                                        plainMessagePreview(session.title), size = 12f, weight = 650,
                                         line = 16f
                                     )
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(
                                         session.messages.size.toString() + " mesej · " +
-                                            session.messages.lastOrNull()?.text.orEmpty()
-                                                .replace("\n", " ").take(65),
+                                            plainMessagePreview(session.messages.lastOrNull()?.text.orEmpty()).take(65),
                                         size = 10f, line = 14f,
                                         color = AksaraColors.muted
                                     )
@@ -442,7 +441,7 @@ internal fun AksaraSearchHub(
 }
 
 private fun matchingExcerpt(source: String, term: String): String {
-    val clean = source.replace(Regex("\\s+"), " ").trim()
+    val clean = plainMessagePreview(source)
     if (term.isEmpty()) return clean.take(180)
     val at = clean.indexOf(term, ignoreCase = true).coerceAtLeast(0)
     val from = (at - 65).coerceAtLeast(0)
