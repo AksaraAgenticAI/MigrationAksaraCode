@@ -75,7 +75,8 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
                     }catch(e:CancellationException){throw e}
                     catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;speakLocal(text)}
                 }else speakLocal(text)
-            }catch(e:CancellationException){throw e}
+            }catch(e:TimeoutCancellationException){if(generation==token)error="Speech engine initialization timed out"}
+            catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token)error=e.message?:"Listen unavailable"}
             finally{if(generation==token){release();activeId=null;job=null}}
         }
@@ -94,9 +95,9 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         }
     }
     private suspend fun speakLocal(text:String) {
-        val status=suspendCancellableCoroutine<Int>{continuation->
+        val status=withTimeout(15_000L){suspendCancellableCoroutine<Int>{continuation->
             tts=TextToSpeech(app){result->if(continuation.isActive)continuation.resume(result)}
-        }
+        }}
         val engine=tts?:error("Speech engine unavailable")
         check(status==TextToSpeech.SUCCESS){"Speech engine unavailable"}
         engine.setAudioAttributes(attrs)

@@ -29,7 +29,9 @@ internal data class AksaraWallpaperPhoto(val bitmap:ImageBitmap?=null,val failed
 internal val LocalAksaraWallpaperPhoto=compositionLocalOf { AksaraWallpaperPhoto() }
 @Composable internal fun rememberAksaraWallpaperPhoto(controller:AksaraAppearanceController):AksaraWallpaperPhoto {
     val revision=controller.state.revision
-    val cached by produceState(AksaraWallpaperPhoto(),controller,revision) {
+    val custom=controller.state.wallpaper=="custom"
+    val cached by produceState(AksaraWallpaperPhoto(),controller,revision,custom) {
+        if(!custom){value=AksaraWallpaperPhoto(revision=revision);return@produceState}
         val decoded=withContext(Dispatchers.IO) {
             runCatching {
                 if(!controller.photo.isFile)null
@@ -47,7 +49,7 @@ internal val LocalAksaraWallpaperPhoto=compositionLocalOf { AksaraWallpaperPhoto
         value=AksaraWallpaperPhoto(decoded,decoded==null,revision)
     }
     // A first import must not use the stale "missing" result from the previous revision.
-    return if(cached.revision!=revision && cached.bitmap==null) AksaraWallpaperPhoto() else cached
+    return if(!custom || cached.revision!=revision && cached.bitmap==null) AksaraWallpaperPhoto() else cached
 }
 internal fun appearanceColor(hex:String):Color? {
     val clean=hex.trim().removePrefix("#").uppercase(java.util.Locale.ROOT)

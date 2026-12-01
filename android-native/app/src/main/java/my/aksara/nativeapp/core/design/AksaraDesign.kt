@@ -152,7 +152,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     val useShader = optical && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
-    val lens = remember(useShader) { if(useShader) FluidityLens() else null }
+    // Do not recreate a compiled shader after each IME or workspace budget transition.
+    val lens = remember { if(android.os.Build.VERSION.SDK_INT >= 33) lazy { FluidityLens() } else null }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
@@ -177,13 +178,13 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else if(optical) Modifier.border(.5.dp,AksaraUnifiedGlass.edge.copy(alpha=if(useShader).17f else .25f),shape)
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
-    Box(modifier.shadow(elevation,shape,clip=false).clip(shape).then(edge)) {
+    Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
         if(optical) {
-            Box(Modifier.matchParentSize()
-                .graphicsLayer {
-                    renderEffect=if(useShader) lens?.effect(size.width,size.height,radiusPx,refractionScale) else null
-                }
-                .hazeEffect(haze,effectStyle))
+            // Fallback still samples the real backdrop; no unused extra render-effect layer.
+            val opticalLayer=if(useShader) Modifier.graphicsLayer {
+                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
+            } else Modifier
+            Box(Modifier.matchParentSize().then(opticalLayer).hazeEffect(haze,effectStyle))
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         Box(Modifier.matchParentSize().background(tone))

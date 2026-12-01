@@ -51,7 +51,8 @@ import androidx.compose.ui.unit.dp
         val editorW=if(expanded)w else inlineWidth
         val editorH=if(expanded)(maxH-controlsH-gap).coerceAtLeast(0) else maxH
         val measuredHeight=if(expanded && editorH>0) textMeasurer.measure(
-            AnnotatedString(draft),style,softWrap=true,
+            // A bounded probe only determines height; the actual editor retains every character.
+            AnnotatedString(draft.take(4096)),style,softWrap=true,
             constraints=Constraints(maxWidth=(editorW-textPadding).coerceAtLeast(1),maxHeight=editorH)
         ).size.height.coerceAtMost(editorH) else 0
         val field=measurables[1].measure(Constraints(minWidth=editorW,maxWidth=editorW,
