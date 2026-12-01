@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,7 +48,6 @@ private data class Section(val title:String,val paragraphs:List<String>)
         }catch(e:Exception){error=e.message?:"Arkib puisi gagal dibaca."}
     }
     Spacer(Modifier.height(14.dp))
-    Spacer(Modifier.height(12.dp))
     AksaraButton("Baca novel · Antara Cahaya dan Gelap",{onNavigate("novel")},Modifier.fillMaxWidth(),height=49.dp,icon="book")
     Spacer(Modifier.height(14.dp))
     AksaraText("Arkib puisi · "+poems.size+" karya",size=12f,weight=600)
@@ -55,7 +56,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
         Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
         AksaraIcon("search",Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
-        BasicTextField(query,{query=it.take(100)},Modifier.weight(1f),
+        BasicTextField(query,{query=it.take(100)},Modifier.weight(1f).semantics { contentDescription="Cari karya" },
             singleLine=true,textStyle=AksaraTypography.style(12f,19f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(AksaraColors.gold))
         }
     }
@@ -129,5 +130,4 @@ private data class Section(val title:String,val paragraphs:List<String>)
             Spacer(Modifier.height(13.dp))
         }
     }
-    Spacer(Modifier.height(16.dp))
 }

@@ -88,6 +88,31 @@ internal object TodayParsers {
         runCatching { LocalDate.parse(text.trim(),format) }.getOrNull()
     }
 
+    /** Normalize Waktu Solat v2 epoch-second rows to the existing strict dated schema.
+     * Never derive a date from the request alone; verify returned zone, month and epoch dates. */
+    internal fun normalizePrayerPayload(text:String,zone:String,requested:LocalDate):String {
+        val root=JSONObject(text)
+        val entries=root.optJSONArray("prayers") ?: return text
+        require(root.optString("zone").uppercase(Locale.US)==zone) { "Zon jadual tidak sepadan" }
+        require(root.optInt("year")==requested.year && root.optInt("month_number")==requested.monthValue) {
+            "Bulan atau tahun jadual tidak sepadan"
+        }
+        val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
+        val rows=JSONArray()
+        for(i in 0 until entries.length()){
+            val entry=entries.getJSONObject(i)
+            val day=LocalDate.of(requested.year,requested.monthValue,entry.getInt("day"))
+            val row=JSONObject().put("date",day.toString()).put("hijri",entry.optString("hijri"))
+            for(key in listOf("fajr","dhuhr","asr","maghrib","isha")){
+                val time=java.time.Instant.ofEpochSecond(entry.getLong(key)).atZone(malaysia)
+                require(time.toLocalDate()==day) { "Tarikh epoch jadual tidak sepadan" }
+                row.put(key,time.format(DateTimeFormatter.ofPattern("HH:mm",Locale.US)))
+            }
+            rows.put(row)
+        }
+        return JSONObject().put("zone",zone).put("prayerTime",rows).toString()
+    }
+
     fun prayer(text:String,zone:String,today:LocalDate=LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"))):TodayPrayer {
         val root=JSONObject(text)
         val reportedZone=root.optString("zone").uppercase(Locale.US)
@@ -318,39 +343,42 @@ internal class TodayRepository(context:Context) {
     // Prefer official e-Solat; the existing Solat.my provider mirrors JAKIM data.
     // Each candidate must pass the same date, zone and five-prayer validation.
     private suspend fun prayerTimetable(zone:String,today:LocalDate):String {
-        suspend fun candidate(url:String,source:String):String {
-            val raw=request(url)
-            TodayParsers.prayer(raw,zone,today)
-            return JSONObject(raw).put("aksaraSource",source).toString()
+        suspend fun candidate(url:String,source:String,date:LocalDate):JSONObject {
+            val root=JSONObject(TodayParsers.normalizePrayerPayload(request(url),zone,date)).put("aksaraSource",source)
+            TodayParsers.prayer(root.toString(),zone,date)
+            return root
         }
-        val official=try {
-            candidate("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+zone,"JAKIM e-Solat")
-        } catch(e:Exception) { if(e is CancellationException)throw e;null }
-        if(official!=null && TodayParsers.prayer(official,zone,today).nextDaySubuh!=null)return official
-        val monthly=try {
-            candidate("https://solat.my/api/monthly/$zone/"+today.monthValue,"JAKIM melalui Solat.my")
-        } catch(e:Exception){
-            if(e is CancellationException)throw e
-            official ?: candidate("https://api.waktusolat.app/solat/$zone?year=${today.year}&month=${today.monthValue}","JAKIM melalui Waktu Solat API")
-        }
-        val root=JSONObject(monthly)
-        val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data")
-        if(rows!=null && today.plusDays(1).month!=today.month) {
+        fun rows(root:JSONObject)=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data")
+        val official="JAKIM e-Solat"
+        val solatMy="JAKIM melalui Solat.my"
+        val waktu="JAKIM melalui Waktu Solat API"
+        fun officialUrl()="https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+zone
+        fun solatUrl(date:LocalDate)=if(date.year!=today.year) "https://solat.my/api/yearly/$zone/"+date.year else "https://solat.my/api/monthly/$zone/"+date.monthValue
+        fun waktuUrl(date:LocalDate)="https://api.waktusolat.app/v2/solat/$zone?year=${date.year}&month=${date.monthValue}"
+        val tomorrow=today.plusDays(1)
+        var best:String?=null
+        var lastError:Exception?=null
+        for(source in listOf(official,solatMy,waktu)){
             try {
-                val tomorrow=today.plusDays(1)
-                val nextUrl=if(tomorrow.year!=today.year)"https://solat.my/api/yearly/$zone/"+tomorrow.year else "https://solat.my/api/monthly/$zone/"+tomorrow.monthValue
-                val next=JSONObject(request(nextUrl))
-                TodayParsers.prayer(next.toString(),zone,tomorrow)
-                val nextRows=next.optJSONArray("prayerTime") ?: next.optJSONObject("data")?.optJSONArray("prayerTime") ?: next.optJSONArray("data")
-                if(nextRows!=null) for(i in 0 until nextRows.length()) {
-                    val row=nextRows.optJSONObject(i) ?: continue
-                    if(TodayParsers.jakimDate(row.optString("date"))==today.plusDays(1))rows.put(row)
+                val url=when(source){official->officialUrl();solatMy->solatUrl(today);else->waktuUrl(today)}
+                val root=candidate(url,source,today)
+                if(best==null)best=root.toString()
+                if(TodayParsers.prayer(root.toString(),zone,today).nextDaySubuh!=null)return root.toString()
+                if(source!=official && tomorrow.month!=today.month){
+                    try {
+                        val next=candidate(if(source==solatMy)solatUrl(tomorrow) else waktuUrl(tomorrow),source,tomorrow)
+                        val target=rows(root)
+                        val extra=rows(next)
+                        if(target!=null && extra!=null)for(i in 0 until extra.length()){
+                            val row=extra.optJSONObject(i)?:continue
+                            if(TodayParsers.jakimDate(row.optString("date"))==tomorrow)target.put(row)
+                        }
+                        if(TodayParsers.prayer(root.toString(),zone,today).nextDaySubuh!=null)return root.toString()
+                    }catch(e:Exception){if(e is CancellationException)throw e;lastError=e}
                 }
-            } catch(e:Exception){if(e is CancellationException)throw e}
+            }catch(e:Exception){if(e is CancellationException)throw e;lastError=e}
         }
-        val combined=root.toString()
-        val parsed=TodayParsers.prayer(combined,zone,today)
-        return if(parsed.nextDaySubuh==null && official!=null)official else combined
+        return best ?: throw (lastError ?: IllegalStateException("Jadual solat tidak tersedia"))
     }
 
     suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {

@@ -1051,7 +1051,7 @@ private fun CortexCommandBar(
                             .onFocusChanged{focused=it.isFocused}.semantics{contentDescription="Agent message"},
                         textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiAccent()),
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
-                        decorationBox={inner->Box{
+                        decorationBox={inner->Box(contentAlignment=Alignment.CenterStart){
                             if(value.isEmpty())AksaraComposerPlaceholder(placeholder)
                             inner()
                         }})
