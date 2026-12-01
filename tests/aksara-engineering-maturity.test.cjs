@@ -186,3 +186,42 @@ test("New Message is above management and never clears an unsaved draft or pendi
   assert.match(v,/if \(!state.value.loaded \|\| state.value.busy \|\| archiveMutation\) return false/);
   assert.match(v,/savedContext = savedContext.copy\(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList\(\)\)/);
 });
+
+
+test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
+  const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),t=read(main+"feature/today/TutorialScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
+  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=16f\)/);
+  assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
+  assert.doesNotMatch(h,/subtitle=tool\.description/);
+  assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
+  assert.doesNotMatch(o,/Autonomous reasoning, adaptive learning and code execution/);
+  assert.match(o,/Preserve the locked literary header/);
+});
+test("one shared header and one parent route replace overlapping navigation chrome",()=>{
+  const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),a=read(main+"feature/chat/AksaraAdvancedSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
+  assert.match(c,/fun dismissOverlay\(\)/);
+  assert.match(c,/onBack=\{dismissOverlay\(\)\}/);
+  assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
+  assert.match(c,/OfficialPluginsDialog\(onClose=\{dismissOverlay\(\)\}/);
+  assert.doesNotMatch(s,/val tabs=listOf/);
+  assert.match(s,/advancedPage->advancedTitle\?:/);
+  assert.match(a,/onTitle\(selected\?\.title\?:group\.takeIf/);
+  assert.doesNotMatch(a,/AksaraText\(selected\.title|AksaraText\(selected\.subtitle|AksaraText\(group,size=16f/);
+  assert.match(t,/if\(detailWindow=="map"\)detailWindow="weather"/);
+  assert.match(t,/onClose=\{detailWindow=if\(detailWindow=="map"\)"weather" else null\}/);
+  assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
+  assert.match(d,/contentDescription=previousMonth\},icon="arrow-left"/);
+  assert.match(d,/contentDescription=nextMonth\},icon="arrow-right"/);
+});
+test("Studio and Voice pickers have exclusive presentation state",()=>{
+  const s=read(main+"feature/studio/StudioWorkspace.kt"),v=read(main+"feature/voice/VoiceScreen.kt");
+  assert.match(s,/var studioDialog by remember/);
+  assert.match(s,/when\(studioDialog\)/);
+  assert.doesNotMatch(s,/\b(showIdeas|showTemplates|showViewer|showSpeech|confirmClear)\b/);
+  assert.match(s,/AksaraDialogHeader\(uiLabel\("Image Templates","Templat Imej"\)/);
+  assert.match(v,/var voiceDialog by remember/);
+  assert.doesNotMatch(v,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
+  assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null/);
+  assert.match(v,/LocalFluidityBackProgress provides pickerBack/);
+  assert.match(v,/aksaraBouncyClick\(onClick=onClose\)/);
+});
