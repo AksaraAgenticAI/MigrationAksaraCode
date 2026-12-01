@@ -151,7 +151,7 @@ import my.aksara.nativeapp.feature.tools.*
                             "metrics"->uiLabel("AI Performance","Prestasi A.I.")
                             else->title
                         }
-                        AksaraDialogHeader(if(isAgenticPanel)"Agentic AI" else if(expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
+                        AksaraDialogHeader(if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
                     }
                     when(kind) {
                         "external-home" -> {
@@ -221,9 +221,10 @@ import my.aksara.nativeapp.feature.tools.*
                                 Spacer(Modifier.height(10.dp))
                             }
                         }
-                        "connection" -> ProviderHealthContent(state,onRefresh,if(compactConnection) Modifier.fillMaxWidth() else Modifier.weight(1f),
-                            expandedId=expandedProviderId,
-                            onExpandedChange={ expandedProviderId=it },onOpenLinux={onNavigate("linux-page")})
+                        "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
+                            ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
+                                onExpandedChange={expandedProviderId=it},onOpenLinux={onNavigate("linux-page")})
+                        }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
                         "studio" -> StudioContent()
@@ -263,8 +264,7 @@ import my.aksara.nativeapp.feature.tools.*
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
                             NativeThinkingContent(state,onMode)
-                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                                if(expandedProviderId.isNotBlank()) AksaraButton("Back to providers",{expandedProviderId=""},Modifier.fillMaxWidth(),height=32.dp)
+                            Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
                                 ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
                                     onExpandedChange={expandedProviderId=it},onOpenLinux={onNavigate("linux-page")})
                             }

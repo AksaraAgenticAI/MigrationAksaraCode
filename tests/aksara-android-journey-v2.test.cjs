@@ -111,7 +111,8 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const chat="main/java/my/aksara/nativeapp/feature/chat/";
   const provider=readUi(chat+"ProviderHealthContent.kt");
   const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
-  assert.doesNotMatch(overview,/AdaptiveNeuralOverview|OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
+  assert.match(overview,/AdaptiveNeuralOverview\(state,/);
+  assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
   assert.match(overview,/ProviderConnectionStatus.expected.chunked\(2\)/);
   assert.match(overview,/onExpandedChange\("opencode"\)/);
   assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);

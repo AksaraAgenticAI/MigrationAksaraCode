@@ -490,6 +490,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
     val listenScope=rememberCoroutineScope()
     val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
     LaunchedEffect(listen.error){listen.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()}}
+    LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(listen,listenLifecycle){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
@@ -957,14 +958,14 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(9.dp),
                         verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         AksaraText((if(ai)"Diterima" else "Dihantar")+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.muted,tracking=.15f)
+                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.muted,tracking=.15f,readable=true)
                         if(!initial && !message.id.startsWith("welcome") && !message.incomplete) {
-                            if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",Modifier.clickable{onListen()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(onCopy!=null) AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(!ai && onReuse!=null) AksaraText(uiLabel("Reuse","Guna semula"),Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(onBranch!=null) AksaraText(uiLabel("Branch","Cabang"),Modifier.clickable{onBranch()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),Modifier.clickable{onRetry()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",Modifier.clickable{onListen()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(onCopy!=null) AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(!ai && onReuse!=null) AksaraText(uiLabel("Reuse","Guna semula"),Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(onBranch!=null) AksaraText(uiLabel("Branch","Cabang"),Modifier.clickable{onBranch()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),Modifier.clickable{onRetry()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
                         }
                     }
                 }

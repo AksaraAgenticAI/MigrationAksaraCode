@@ -363,3 +363,24 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(screen,/metrics=runtimeMetrics,onMonitor/);
  assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
 });
+
+test("Phase IV shares provider overview, inline Listen and simplified display-only Cortex facts",()=>{
+ const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
+ const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
+ assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
+ assert.match(thinking,/ProviderHealthContent\(state,onRefresh/);
+ assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
+ assert.match(p,/AdaptiveNeuralOverview\(state,/);
+ const action=s.slice(s.indexOf('if(ai && onListen!=null)'),s.indexOf('if(ai && onRetry!=null)')+30);
+ assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
+ assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
+ assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
+ assert.match(listen,/TextToSpeech\(app\)/);
+ assert.match(listen,/abandonAudioFocusRequest/);
+ assert.match(s,/listen.stop\(\);voiceIndicator=VoiceLinkState.CONNECTING/);
+ assert.ok(search.indexOf('AksaraButton(uiLabel("New Chat"')>search.indexOf('AksaraFixedLazyPages('));
+ assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
+ assert.match(counts,/count==total\) total.toString\(\)/);
+ assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);
+});

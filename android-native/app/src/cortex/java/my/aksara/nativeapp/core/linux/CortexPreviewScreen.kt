@@ -408,6 +408,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val shellEnv=CortexPreviewRuntime.agentEnv(app).associate{it.substringBefore("=") to it.substringAfter("=","")}.toMutableMap()
         profile?.credential()?.applyTo(shellEnv)
         shellEnv.remove("AKSARA_NATIVE_PROVIDER_ENV")
+        shellEnv["AKSARA_ANDROID_RELEASE"]=android.os.Build.VERSION.RELEASE
         if(profile!=null)shellEnv["AKSARA_MODEL"]=profile.info.model
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,
             CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),

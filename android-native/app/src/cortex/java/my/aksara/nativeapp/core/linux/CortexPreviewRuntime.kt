@@ -138,7 +138,7 @@ internal object CortexPreviewRuntime {
         return arrayOf(loader(context).absolutePath, "--argv0", target.name, target.absolutePath, *args)
     }
 
-    fun env(context: Context): Array<String> = Environment.buildEnvironment(context) + "AKSARA_ANDROID_RELEASE=${android.os.Build.VERSION.RELEASE}"
+    fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
         .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
         arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
             "BROWSER=" + File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath,

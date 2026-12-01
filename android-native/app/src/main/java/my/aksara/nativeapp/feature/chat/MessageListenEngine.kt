@@ -14,6 +14,7 @@ import my.aksara.nativeapp.core.design.plainMessagePreview
 import my.aksara.nativeapp.feature.studio.StudioGateway
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
 internal fun listenText(source:String):String = plainMessagePreview(
@@ -72,7 +73,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
                         val audio=StudioGateway.speech(text,"gemini","ms")
                         playWav(audio.bytes)
                     }catch(e:CancellationException){throw e}
-                    catch(e:Exception){player?.release();player=null;temp?.delete();temp=null;speakLocal(text)}
+                    catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;speakLocal(text)}
                 }else speakLocal(text)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token)error=e.message?:"Listen unavailable"}
@@ -103,15 +104,17 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         val limit=TextToSpeech.getMaxSpeechInputLength().coerceAtLeast(1)
         val chunks=text.chunked(limit)
         suspendCancellableCoroutine<Unit>{continuation->
+            val finished=AtomicBoolean(false)
+            fun complete(result:Result<Unit>){if(finished.compareAndSet(false,true)&&continuation.isActive)continuation.resumeWith(result)}
             val last="listen-${generation}-${chunks.lastIndex}"
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?)=Unit
-                override fun onDone(id:String?){if(id==last&&continuation.isActive)continuation.resume(Unit)}
-                override fun onError(id:String?){if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Speech playback failed")))}
+                override fun onDone(id:String?){if(id==last)complete(Result.success(Unit))}
+                override fun onError(id:String?){complete(Result.failure(IllegalStateException("Speech playback failed")))}
             })
             chunks.forEachIndexed{index,chunk->
                 val result=engine.speak(chunk,if(index==0)TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,"listen-${generation}-$index")
-                if(result==TextToSpeech.ERROR&&continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Speech unavailable")))
+                if(result==TextToSpeech.ERROR)complete(Result.failure(IllegalStateException("Speech unavailable")))
             }
         }
     }
