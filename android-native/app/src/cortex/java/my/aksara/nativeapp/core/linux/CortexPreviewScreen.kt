@@ -53,6 +53,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -992,15 +993,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                if(title=="Storage") CortexFolderIcon(Modifier.size(24.dp),gold)
-                else if(title=="GitHub") CortexRepoBranch(Modifier.size(24.dp),gold)
-                else Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=gold,modifier=Modifier.size(24.dp))
-                Text(if(title=="Doctor") "Cortex Doctor" else if(title=="Runtime") "Cortex Runtime" else title,
-                    color=gold,fontSize=19.sp,fontFamily=FluidityTypography.dialog,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f).padding(start=8.dp))
-                Box(Modifier.size(44.dp).semantics { contentDescription="Close Dialog" }.clickable(onClick=onClose),contentAlignment=Alignment.Center) { AksaraIcon("close",Modifier.size(17.dp),gold) }
-            }
-            if(title !in setOf("GitHub","Packages","Doctor","Storage")) HorizontalDivider(color=glassEdge.copy(alpha=.55f))
+            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Only overflows on small windows, large fonts or expanded detail.
             Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
         }
