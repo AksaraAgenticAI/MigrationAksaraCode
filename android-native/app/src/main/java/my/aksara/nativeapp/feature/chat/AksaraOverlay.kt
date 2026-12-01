@@ -48,7 +48,7 @@ import my.aksara.nativeapp.feature.tools.*
     onEraseLocal:suspend()->Boolean={false},
     onJumpToMessage:(String)->Unit={},
     onVoiceState:(String,Boolean)->Unit={_,_->},
-    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null) {
+    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear) {
     // Android Lite: preserve the engines on disk, but expose no inactive entry points.
     if(kind=="code" || kind=="terminal" || kind=="engines") return
     if(kind=="chess"){
@@ -61,7 +61,7 @@ import my.aksara.nativeapp.feature.tools.*
     if(kind=="voice-fixture"){VoiceScreen(VoiceState(phase="preview"),onClose,preview=true);return}
     if(kind=="search-hub") {
         AksaraSearchHub(state,onClose,onSettings={onNavigate("settings")},
-            onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,
+            onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage=onNewMessage,
             onJumpToMessage=onJumpToMessage,onExportSessions=onExportSessions,
             onExportSession=onExportSession,onImportSessions=onImportSessions,
             onDeleteSession=onDeleteSession)
