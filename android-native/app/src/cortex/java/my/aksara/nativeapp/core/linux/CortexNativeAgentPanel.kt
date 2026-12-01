@@ -366,13 +366,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             Text("Native Provider · Session Only",color=agentGold,fontSize=13.sp)
             Box(Modifier.fillMaxWidth()){
                 AgentButton("Provider · "+selected){providerMenu=true}
+                androidx.activity.compose.BackHandler(providerMenu){providerMenu=false}
                 if(providerMenu) my.aksara.nativeapp.feature.chat.AksaraGlassModal(onClose={providerMenu=false},preferredHeight=440.dp) {
                     Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("Provider",color=agentGold,fontSize=19.sp,fontFamily=FluidityTypography.dialog,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,modifier=Modifier.weight(1f))
-                            Box(Modifier.size(44.dp).clickable{providerMenu=false},contentAlignment=Alignment.Center){AksaraIcon("close",Modifier.size(17.dp),agentGold)}
-                        }
-                        HorizontalDivider(color=agentEdge)
+                        my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Provider",onBack={providerMenu=false},size=19f)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
                             choices.forEach{id->
                                 DropdownMenuItem(
