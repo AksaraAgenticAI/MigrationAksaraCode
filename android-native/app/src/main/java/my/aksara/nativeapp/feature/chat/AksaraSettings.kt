@@ -50,7 +50,7 @@ internal fun AksaraSettings(
     var expanded by rememberSaveable { mutableStateOf("") }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var advancedPage by rememberSaveable { mutableStateOf(false) }
-    var advancedDetail by remember { mutableStateOf(false) }
+    var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
@@ -60,12 +60,6 @@ internal fun AksaraSettings(
         preferences.getString("language_style","Bahasa Santai") ?: "Bahasa Santai") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",true)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
-    val tabs=listOf(
-        Triple("Chat & Lampiran","Konteks sesi, fail, eksport dan draf",SettingsCategoryIcons.getValue("Chat & Lampiran")),
-        Triple("Voice & Audio","Gemini Live, bahasa dan peranti audio",SettingsCategoryIcons.getValue("Voice & Audio")),
-        Triple("Memori & Privasi","Pembelajaran, kunci dan perlindungan data",SettingsCategoryIcons.getValue("Memori & Privasi")),
-        Triple("Tentang Aksara","Versi, identiti dan maklumat sistem",SettingsCategoryIcons.getValue("Tentang Aksara"))
-    )
 
     fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
@@ -77,40 +71,43 @@ internal fun AksaraSettings(
                     when {
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
                         privacyPage->uiLabel("Privacy & Data","Privasi & Data")
-                        advancedPage->uiLabel("Advanced Settings","Tetapan Lanjutan")
+                        advancedPage->advancedTitle?:uiLabel("Advanced Settings","Tetapan Lanjutan")
                         else->when(expanded){
                             "Chat & Lampiran"->uiLabel("Chat & Attachments","Chat & Lampiran")
                             "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
+                            "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
+                            "Aksara Skill"->uiLabel("Aksara Skills","Kemahiran Aksara")
+                            "Aksara Memory"->uiLabel("Aksara Memory","Memori Aksara")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
                     },onBack={back()}
                 )
                 Spacer(Modifier.height(10.dp))
-                key(expanded,privacyPage,advancedPage) {
-                AksaraModalPages(Modifier.weight(1f).aksaraMotionEntrance(Triple(expanded,privacyPage,advancedPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(6.dp), enabled=privacyPage || expanded.isNotBlank()) {
+                key(expanded,privacyPage,advancedPage,customizePage) {
+                AksaraModalPages(Modifier.weight(1f).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(6.dp), enabled=privacyPage || expanded.isNotBlank()) {
                     if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
                     } else if(privacyPage) {
                         AksaraPrivacyDataControl(onBack={privacyPage=false},onExport=onExport,onErase=onErase)
                     } else if(advancedPage) {
-                        AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onDetail={advancedDetail=it},onMode=onMode,registerBack={advancedBack=it})
+                        AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onMode=onMode,registerBack={advancedBack=it},onTitle={advancedTitle=it})
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize Aksara","Personalisasi Aksara"),"palette",{expanded="customize";customizePage=""})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
-                            AksaraSettingsRow("Voice & Audio","voice",{notice="";expanded="Voice & Audio"})
+                            AksaraSettingsRow(uiLabel("Voice & Audio","Suara & Audio"),"voice",{notice="";expanded="Voice & Audio"})
                             AksaraSettingsRow(uiLabel("Memory & Privacy","Memori & Privasi"),"shield",{notice="";expanded="Memori & Privasi"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow("Aksara Skills","grid",{notice="";expanded="Aksara Skill"})
-                            AksaraSettingsRow("Aksara Memory","book",{notice="";expanded="Aksara Memory"})
+                            AksaraSettingsRow(uiLabel("Aksara Skills","Kemahiran Aksara"),"grid",{notice="";expanded="Aksara Skill"})
+                            AksaraSettingsRow(uiLabel("Aksara Memory","Memori Aksara"),"book",{notice="";expanded="Aksara Memory"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"home",{notice="";expanded="Tentang Aksara"})
-                            AksaraSettingsRow(uiLabel("Advanced Settings","Tetapan Lanjutan"),"settings",{notice="";expanded="";advancedDetail=false;advancedPage=true})
+                            AksaraSettingsRow(uiLabel("Advanced Settings","Tetapan Lanjutan"),"settings",{notice="";expanded="";advancedTitle=null;advancedPage=true})
                         }
 
                     } else {
@@ -184,7 +181,7 @@ internal fun AksaraSettings(
                                     AksaraButton(if(state.memoryEnabled)"Matikan memori" else "Aktifkan memori",{
                                         onMemory(!state.memoryEnabled,state.memoryNotes)
                                     },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
-                                    SettingsGroup("Nota memori","", "file-text",false,{showNotes=!showNotes}) {}
+                                    SettingsGroup(uiLabel("Memory notes","Nota memori"),"", "file-text",false,{showNotes=!showNotes}) {}
                                     if(showNotes){
                                         AksaraGlassSurface(Modifier.fillMaxWidth().height(110.dp),radius=13.dp) {
                                             BasicTextField(notes,{notes=it.take(8000)},
@@ -200,7 +197,7 @@ internal fun AksaraSettings(
                                         },Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)
                                         if(confirmClear)AksaraButton(uiLabel("Cancel","Batal"),{confirmClear=false},Modifier.fillMaxWidth(),height=34.dp)
                                     }
-                                    SettingsGroup("Privasi & Data","","book",false,{privacyPage=true}) {}
+                                    SettingsGroup(uiLabel("Privacy & Data","Privasi & Data"),"","book",false,{privacyPage=true}) {}
                                     SettingsLabel(uiLabel("Access lock","Kunci akses"))
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                         AksaraButton(uiLabel("Lock settings","Tetapan kunci"),{activity?.toggleVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
