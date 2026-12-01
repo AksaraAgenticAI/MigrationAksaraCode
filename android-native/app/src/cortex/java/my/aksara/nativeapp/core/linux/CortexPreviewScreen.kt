@@ -531,7 +531,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.55f) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 CortexOrbit(vm.status,stateColor,Modifier.size(48.dp),dialog.isEmpty() && browserRequest==null)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -546,11 +546,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 key(slot) {
                     CortexSessionChip(slot=slot,selected=slot==selectedSlot,
                         status=vm.slotStatus(slot),modifier=Modifier.weight(1f),
-                        onSelect={if(vm.selectedSlot!=slot) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.selectSlot(slot)})
+                        onSelect={vm.selectSlot(slot)})
                 }
             }
         }
-        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             if(!nativeSelected) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -732,20 +732,16 @@ private fun CortexStorageBrowser(
 
 @Composable
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
-    val outline by animateColorAsState(if(selected) gold else glassEdge,animationSpec=tween(140),label="Session edge")
+    val selectedTint=aksaraMotionColor(if(selected) Color(0x625F7C90) else Color(0x350A1722))
     val foreground=aksaraMotionColor(if(selected) pale else muted)
-    AksaraGlassSurface(modifier.height(51.dp).clip(RoundedCornerShape(24.dp)).selectable(selected=selected,interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Tab,onClick=onSelect),
-        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=outline) {
+    AksaraGlassSurface(modifier.height(51.dp).aksaraMotionClick(selected=selected,onClick=onSelect),
+        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,surfaceTint=selectedTint) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(16.dp),aksaraMotionColor(if(selected) gold else muted))
             Text(slot.label,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
-        }
-        if(selected) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.60f).height(2.dp)) {
-            drawLine(Brush.horizontalGradient(listOf(Color.Transparent,gold,Color.Transparent)),
-                start=Offset(0f,size.height/2),end=Offset(size.width,size.height/2),strokeWidth=2.dp.toPx(),cap=StrokeCap.Round)
         }
     }
 }
