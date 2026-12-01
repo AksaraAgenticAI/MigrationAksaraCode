@@ -835,7 +835,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         pending.flush() // Include all received text in the durable checkpoint.
                         val current=state.value.messages.lastOrNull{it.id==assistant.id}
                         if(current!=null&&current.incomplete&&current.text.length>savedChars){
-                            try{persistArchive();savedChars=current.text.length}
+                            try{archiveMutex.withLock{check(storageReadable);store.saveStreamingCheckpoint(current)};savedChars=current.text.length}
                             catch(e:CancellationException){throw e}catch(_:Exception){} // final save retains visible text
                         }
                     }
