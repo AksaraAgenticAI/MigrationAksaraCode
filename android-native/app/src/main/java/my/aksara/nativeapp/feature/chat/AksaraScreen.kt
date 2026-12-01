@@ -840,7 +840,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                 }
                 else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){LocalAccountAvatar(Modifier.size(20.dp));AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=500,color=AksaraUnifiedGlass.primary)}
                 Spacer(Modifier.height(if(initial)6.dp else 8.dp))
-                AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble"),radius=13.dp,
+                AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble").then(if(ai && onDetails!=null) Modifier.combinedClickable(onClick={},onLongClick=onDetails) else Modifier),radius=13.dp,
                     shape=if(ai)RoundedCornerShape(13.dp,13.dp,13.dp,4.dp) else RoundedCornerShape(17.dp,17.dp,5.dp,17.dp),
                     role=LiquidGlassRole.Bubble,border=if(highlighted)Color(255,216,140,235) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
                     val pad=Modifier.padding(horizontal=if(ai)13.dp else 12.dp,vertical=if(initial)12.dp else if(ai)11.dp else 10.dp)
@@ -867,7 +867,6 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                             if(onCopy!=null) AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(!ai && onReuse!=null) AksaraText(uiLabel("Reuse","Guna semula"),Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(onDetails!=null) AksaraText(uiLabel("Details","Butiran"),Modifier.clickable{onDetails()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(onBranch!=null) AksaraText(uiLabel("Branch","Cabang"),Modifier.clickable{onBranch()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),Modifier.clickable{onRetry()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                         }
