@@ -1,0 +1,56 @@
+name: Dedicated Gateway live acceptance
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths: ['.github/workflows/dedicated-gateway-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Synthetic production health, inference and streaming
+        run: |
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://aksara-native-gateway.netlify.app';
+          const providers=['gemini','groq','workers_ai','nvidia','openrouter','zai','typhoon','sealion','crowllm'];
+          const plan=purpose=>({purpose,task:purpose==='health'?'health':'general',effort:'low',providers,search:false,url:false,private:false});
+          async function post(path,payload){
+            const r=await fetch(base+'/.netlify/functions/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000),redirect:'error'});
+            console.log(path+' HTTP '+r.status);
+            assert.ok(r.ok,path+' HTTP '+r.status);
+            return r;
+          }
+          const health=await (await post('aksara-native-chat',{nativeProtocol:1,nativePlan:plan('health'),providerStatus:true})).json();
+          assert.equal(health.nativeProtocol,1);
+          assert.equal(health.nativeCore,true);
+          assert.equal(health.nativePatch,'adaptive-mesh-v1-v5');
+          assert.equal(health.identityRevision,11);
+          assert.equal(health.providerHealthRevision,3);
+          assert.equal(health.nativeParityRevision,3);
+          assert.ok(Array.isArray(health.providers));
+          console.log('Health: '+health.providers.map(p=>p.id+':'+p.status).join(', '));
+          const payload={nativeProtocol:1,nativePlan:plan('chat'),question:'Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.',history:[],memoryNotes:'',summary:'',thoughtMode:'cahaya',contextFallback:false,mediaFallback:false};
+          function check(x){
+            assert.equal(x.nativeProtocol,1);
+            assert.ok(providers.includes(x.provider),'provider attribution missing');
+            assert.ok(typeof x.model==='string'&&x.model.length>0,'model attribution missing');
+            assert.match(x.reply,/AKSARA_NATIVE_OK/i);
+            console.log('Inference OK: '+x.provider);
+          }
+          check(await (await post('aksara-native-chat',payload)).json());
+          const stream=await post('aksara-native-stream',payload);
+          assert.match(stream.headers.get('content-type')||'',/application\/x-ndjson/i);
+          const frames=(await stream.text()).trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+          assert.equal(frames[0]?.type,'start');
+          assert.ok(!frames.some(f=>f.type==='error'),'stream error');
+          assert.equal(frames.filter(f=>f.type==='done').length,1);
+          check(frames.find(f=>f.type==='done'));
+          console.log('NDJSON stream OK');
+          JS
