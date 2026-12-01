@@ -30,6 +30,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AutonomousRuntimeCatalog
 
 /** Read-only detection: no provider request, package installation, or permission prompt. */
@@ -81,16 +82,9 @@ internal object TutorialAvailability {
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     LaunchedEffect(copied){if(copied!=null){kotlinx.coroutines.delay(1500);copied=null}}
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    AksaraGlassModal(onClose=onClose,preferredHeight=690.dp){
+    AksaraGlassModal(onClose={back()},preferredHeight=690.dp){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                if(toolPage!=null||category!=null||lesson!=null||query.isNotBlank())AksaraButton("‹",{back()},Modifier.width(35.dp),height=35.dp,size=17f)
-                Column(Modifier.weight(1f)){
-                    AksaraText(TutorialRegistry.TITLE,size=16f,line=20f,weight=600,color=AksaraUnifiedGlass.primary,family=FluidityTypography.dialog)
-                    AksaraText(TutorialRegistry.SUBTITLE,size=10.5f,line=14f,color=AksaraColors.muted)
-                }
-                AksaraButton("×",onClose,Modifier.width(35.dp),height=35.dp,size=19f)
-            }
+            AksaraDialogHeader(TutorialRegistry.TITLE,onBack={back()},subtitle=TutorialRegistry.SUBTITLE)
             if(toolPage!=null){
                 TutorialToolPage(toolPage!!,signals,providers,{refresh++},onTry,{id->
                     val found=TutorialRegistry.categories.firstOrNull{cat->cat.lessons.any{it.id==id}}
