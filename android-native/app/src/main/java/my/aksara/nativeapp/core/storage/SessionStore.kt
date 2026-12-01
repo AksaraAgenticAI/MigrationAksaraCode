@@ -64,6 +64,14 @@ class SessionStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "conversation.enc"))
     private val index = AtomicFile(File(context.noBackupFilesDir, "session-index-v1.enc"))
     private val journal = AtomicFile(File(context.noBackupFilesDir, "session-index-pending-v1.enc"))
+    private val workspaceCheckpoint=AtomicFile(File(context.noBackupFilesDir,"workspace-checkpoint-v1.enc"))
+    internal suspend fun readWorkspaceCheckpoint():WorkspaceCheckpoint? = withContext(Dispatchers.IO) {
+        if(!exists(workspaceCheckpoint))null else WorkspaceCheckpoint.decode(readEncrypted(workspaceCheckpoint))
+    }
+    internal suspend fun writeWorkspaceCheckpoint(value:WorkspaceCheckpoint) = withContext(Dispatchers.IO) {
+        writeEncrypted(workspaceCheckpoint,value.encode())
+    }
+    internal suspend fun clearWorkspaceCheckpoint() = withContext(Dispatchers.IO) { workspaceCheckpoint.delete() }
     private val streamCheckpoint = AtomicFile(File(context.noBackupFilesDir, "session-stream-checkpoint-v1.enc"))
     private fun exists(target:AtomicFile)=target.baseFile.exists()||File(target.baseFile.path+".bak").exists()
     private fun journalStarts(payload:String):List<String>? = if(exists(journal))SessionIndexJournal.matching(payload,readEncrypted(journal))else null

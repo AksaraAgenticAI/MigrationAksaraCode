@@ -679,7 +679,8 @@ private fun CortexStorageBrowser(
     folder: String,
     onFolder: (String) -> Unit,
     onImport: () -> Unit,
-    onExport: (CortexPreviewRuntime.StorageEntry) -> Unit
+    onExport: (CortexPreviewRuntime.StorageEntry) -> Unit,
+    onAttach: ((CortexPreviewRuntime.StorageEntry)->Unit)?=null
 ) {
     val context = LocalContext.current
     var listing by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageListing?>(null) }
@@ -740,6 +741,7 @@ private fun CortexStorageBrowser(
             Text("Selected: " + file.name,color=pale,fontSize=12.sp,maxLines=2)
             if(file.bytes > 256L*1024*1024) Text("Had eksport 256 MiB.",color=gold,fontSize=12.sp)
             TextButton(onClick={preview=file}){Text("Open / Preview",color=gold)}
+            if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text("Attach to Chat",color=gold)}
         }
     }
 }
@@ -767,7 +769,6 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
             AksaraIcon(slot.icon,Modifier.size(42.dp),gold)
             Text(slot.label,color=gold,fontSize=18.sp,fontFamily=FluidityTypography.heading)
             Text(status,color=muted,fontSize=12.sp)
-            Text(slot.purpose,color=pale,fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             Text(message,color=muted,fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)
         }
@@ -1384,4 +1385,39 @@ private fun CortexStorageStatus():CortexStorageSnapshot? {
         }
     }
     return status
+}
+
+/** Reuse Cortex's existing Storage browser and validated export path, not a second file manager. */
+@Composable
+internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
+    val context=LocalContext.current
+    val vm=remember { CortexSessionOwner.model(context.applicationContext as Application) }
+    val scope=rememberCoroutineScope()
+    var folder by rememberSaveable { mutableStateOf("") }
+    var exportPath by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var staging by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(vm::importDocument);revision++}
+    val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->uri?.let{vm.exportDocument(exportPath,it)}}
+    AksaraGlassModal(onClose=onClose,preferredHeight=650.dp) {
+        Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            AksaraDialogHeader("Shared Workspace",onClose)
+            if(error.isNotBlank())Text(error,color=pale,fontSize=12.sp)
+            if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
+            key(revision){
+                CortexStorageBrowser(vm,folder,{folder=it},{importer.launch(arrayOf("*/*"))},{entry->
+                    exportPath=entry.relative;exporter.launch(entry.name)
+                },onAttach={entry->
+                    if(!staging)scope.launch {
+                        staging=true
+                        try { onAttach(CortexArtifacts.shareUri(context,entry.relative)) }
+                        catch(e:CancellationException){throw e}
+                        catch(e:Exception){error=e.message?:"Unable to attach file"}
+                        finally{staging=false}
+                    }
+                })
+            }
+        }
+    }
 }

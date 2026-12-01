@@ -90,7 +90,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
-    val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot)
+    val mediaActivity by AutonomousMediaService.updates.collectAsStateWithLifecycle()
+    val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity)
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
@@ -321,6 +322,14 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         onBranch = { id -> vm.forkFrom(id).also{if(it)clearPlugins()} }, onRegenerate = vm::regenerateFrom,
         onSaveDraft = vm::saveOfflineDraft, onRemoveDraft = vm::removeOfflineDraft,
         onEraseLocal = vm::eraseLocalData,
+        onWorkspaceCheckpoint=vm::checkpointWorkspace,
+        onAttachWorkspace={ uri ->
+            if(!attachmentLoading && pendingRemoteSelection.isEmpty() && attachments.size<4) {
+                if(runCatching { AttachmentReader.needsLargeUpload(AttachmentReader.inspect(context,uri)) }.getOrDefault(true))
+                    pendingRemoteSelection=listOf(uri)
+                else beginAttachmentRead(listOf(uri))
+            }else attachmentError="Finish pending attachments first"
+        },
         onMemory = vm::setMemory, onVoiceTurns = vm::acceptVoiceTurns, onClearAttachment = {
             val selected=attachments
             attachments=emptyList()
@@ -394,6 +403,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onSaveDraft: suspend(String)->Boolean = { false },
     onRemoveDraft: suspend(String)->Boolean = { false },
     onEraseLocal: suspend()->Boolean = { false },
+    onWorkspaceCheckpoint:(String,Int,Int,Boolean)->Unit={_,_,_,_->},
+    onAttachWorkspace:(Uri)->Unit={},
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
@@ -422,7 +433,28 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val margins = aksaraDeviceMargins()
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
-    var autoFollow by remember { mutableStateOf(true) }
+    var autoFollow by rememberSaveable { mutableStateOf(true) }
+    var checkpointRestored by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.loaded) {
+        if(!state.loaded || checkpointRestored)return@LaunchedEffect
+        state.restoredWorkspace?.let{saved->
+            if(draft.isBlank())draft=saved.draft
+            autoFollow=saved.follow
+            if(!saved.follow)list.scrollToItem(saved.index.coerceIn(0,state.messages.size),saved.offset)
+        }
+        checkpointRestored=true
+    }
+    val checkpointAction by rememberUpdatedState(onWorkspaceCheckpoint)
+    val checkpointMessageId by rememberUpdatedState(state.messages.lastOrNull()?.id)
+    LaunchedEffect(list,checkpointRestored) {
+        if(checkpointRestored) snapshotFlow { listOf(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow,checkpointMessageId) }
+            .distinctUntilChanged().collect {
+                checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow)
+            }
+    }
+    DisposableEffect(checkpointRestored) {
+        onDispose { if(checkpointRestored)checkpointAction(draft,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,autoFollow) }
+    }
     // Track only visibility transitions; the keyboard animates its insets every frame.
     // Pixel-by-pixel effect restarts caused expensive repeated LazyColumn scrolling.
     val imeDensity=LocalDensity.current
@@ -464,8 +496,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             }
     }
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length,
-        state.busy, state.responsePhase, state.executionTools, autoFollow) {
-        if (autoFollow && state.messages.isNotEmpty()) {
+        state.busy, state.responsePhase, state.executionTools, autoFollow,checkpointRestored) {
+        if (checkpointRestored && autoFollow && state.messages.isNotEmpty()) {
             withFrameNanos { }
             val last = list.layoutInfo.totalItemsCount - 1
             if (last >= 0) {
@@ -785,11 +817,11 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,
                     onUseDraft={pending->draft=pending;editingId=null;overlay=null;autoFollow=true},
-                    onEraseLocal=onEraseLocal,
+                    onEraseLocal={onEraseLocal().also{if(it){draft="";editingId=null}}},
                     onJumpToMessage={id->pendingJumpId=id},
                     onVoiceState={phase,ready->voiceIndicator=VoiceLinkState.from(phase,ready)},
                     selectedAnswer=state.messages.firstOrNull { it.id==selectedResponseId },
-                    selectedAttachmentNames=attachmentName,literarySearchId=literarySearchId)
+                    selectedAttachmentNames=attachmentName,literarySearchId=literarySearchId,onAttachWorkspace={uri->overlay=null;onAttachWorkspace(uri)})
                 }
             }
         }
