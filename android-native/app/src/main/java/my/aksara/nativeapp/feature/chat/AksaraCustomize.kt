@@ -73,7 +73,6 @@ private val appearancePresets=listOf(
             AppearancePreview()
             AksaraSettingsCluster {
                 AksaraSettingsRow("Deep Ocean","image",{controller.wallpaper("ocean")},if(appearance.wallpaper=="ocean")uiLabel("Selected","Dipilih") else null)
-                AksaraSettingsRow("Midnight","image",{controller.wallpaper("midnight")},if(appearance.wallpaper=="midnight")uiLabel("Selected","Dipilih") else null)
                 if(controller.photo.isFile)AksaraSettingsRow(uiLabel("Imported Photo","Gambar Diimport"),"image",{controller.wallpaper("custom")},if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null)
             }
             AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="image",enabled=!importing)
@@ -83,7 +82,7 @@ private val appearancePresets=listOf(
             AksaraSettingsCluster {
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
-                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"midnight"->"Midnight";"custom"->uiLabel("Imported Photo","Gambar Diimport");else->"Deep Ocean"})
+                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");else->"Deep Ocean"})
             }
             if(resetConfirm) {
                 AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
