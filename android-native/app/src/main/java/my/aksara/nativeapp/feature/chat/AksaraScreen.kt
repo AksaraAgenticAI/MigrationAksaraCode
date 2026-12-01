@@ -85,7 +85,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
     val account=remember(context.applicationContext){AksaraLocalAccount(context)}
     LaunchedEffect(account) { account.restorePicture() }
-    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account) {
+    val wallpaperPhoto=rememberAksaraWallpaperPhoto(appearance)
+    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account,LocalAksaraWallpaperPhoto provides wallpaperPhoto) {
         AksaraAppContent(vm,nativeRequest,onNativeConsumed)
     }
 }
@@ -615,7 +616,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         }
         onExternalConsumed(request.id)
     }
-    val fluidity=overlay !in setOf("library","novel","literary-notice")
+    val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
@@ -807,7 +808,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
             }
             }
-            if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
+            if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {

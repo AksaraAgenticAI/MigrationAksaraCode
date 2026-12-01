@@ -652,7 +652,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         CortexInitialization(vm.status,vm.initializationStage,vm.progress,Modifier.weight(1f))
                     } else {
                         Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
-                        Text(vm.detail,color=pale,fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
+                        Text(vm.detail,color=uiTextColor(pale),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
                         if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text("Try Again",color=uiAccent()) }
                     }
                 }
@@ -699,7 +699,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
     browserRequest?.let { url ->
         CortexModal("Open Android Browser",onClose={browserRequest=null}) {
-            Text(url,color=pale,maxLines=6,fontSize=12.sp)
+            Text(url,color=uiTextColor(pale),maxLines=6,fontSize=12.sp)
             CortexModalAction("Open Browser","external") { browserRequest=null;runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) } }
         }
     }
@@ -711,7 +711,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Settings" -> {
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Account","user",{dialog="Settings:Account"})
-                        AksaraSettingsRow("Keyboard & Input","terminal",{dialog="Settings:Keyboard & Input"})
+                        AksaraSettingsRow("Keyboard & Input","keyboard",{dialog="Settings:Keyboard & Input"})
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Ubuntu","terminal",{dialog="Settings:Ubuntu"})
@@ -721,7 +721,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Storage","cortex-folder",{dialog="Settings:Storage"})
                         AksaraSettingsRow("Diagnostic","activity",{dialog="Settings:Doctor"})
-                        AksaraSettingsRow("Runtime & Performance","activity",{dialog="Settings:Runtime"})
+                        AksaraSettingsRow("Runtime & Performance","gauge",{dialog="Settings:Runtime"})
                     }
                     AksaraSettingsCluster { AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"}) }
                 }
@@ -749,10 +749,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     CortexStatusLine("Version",my.aksara.nativeapp.BuildConfig.VERSION_NAME)
                 }
                 "Smart Clipboard" -> {
-                    if(clipboardPreview.isBlank()) Text("Clipboard empty",color=muted,fontSize=12.sp)
+                    if(clipboardPreview.isBlank()) Text("Clipboard empty",color=uiTextColor(muted),fontSize=12.sp)
                     else {
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(clipboardPreview.take(12000),color=pale,fontFamily=FluidityTypography.mono,fontSize=12.sp)
+                            Text(clipboardPreview.take(12000),color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=12.sp)
                         }
                         CortexModalAction("Paste","file-text"){setInput(clipboardPreview);closeDialog()}
                     }
@@ -775,7 +775,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     if(!transcriptBusy) CortexModalAction("Saved Output","file-text") {
                         outputSlot=selectedSlot;savedOutput=null;transcriptNotice="";dialog="Saved Output"
                     }
-                    if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=muted,fontSize=11.sp)
+                    if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=uiTextColor(muted),fontSize=11.sp)
                 }
                 "Saved Output" -> {
                     LaunchedEffect(outputSlot) {
@@ -787,13 +787,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                     Text(outputSlot.label,color=uiAccent(),fontSize=12.sp)
                     val output=savedOutput
-                    if(transcriptBusy)Text("Loading…",color=muted,fontSize=11.sp)
-                    else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=muted,fontSize=11.sp)
+                    if(transcriptBusy)Text("Loading…",color=uiTextColor(muted),fontSize=11.sp)
+                    else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=uiTextColor(muted),fontSize=11.sp)
                     else {
-                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=muted,fontSize=10.sp)
-                        if(output.truncated)Text("Latest 65,536 characters",color=muted,fontSize=10.sp)
+                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(muted),fontSize=10.sp)
+                        if(output.truncated)Text("Latest 65,536 characters",color=uiTextColor(muted),fontSize=10.sp)
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(output.text,color=pale,fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)),fontSize=11.sp)
+                            Text(output.text,color=uiTextColor(pale),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)),fontSize=11.sp)
                         }
                         CortexModalAction("Delete Saved Output","trash") {
                             transcriptBusy=true
@@ -804,13 +804,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                                 finally{transcriptBusy=false}
                             }
                         }
-                        if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=muted,fontSize=11.sp)
+                        if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=uiTextColor(muted),fontSize=11.sp)
                     }
                 }
                 "Doctor" -> {
                     CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
-                    CortexModalAction("Runtime Event Journal","activity"){dialog="Runtime Event Journal"}
+                    CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
                 }
                 "Self-Diagnostic" -> {
                     AksaraSelfDiagnostic(null)
@@ -883,7 +883,7 @@ private fun CortexStorageBrowser(
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             TextButton(onClick={onFolder("")}) { Text("Home",color=uiAccent()) }
-            Text(if(folder.isEmpty()) "/home" else "/$folder",color=pale,fontFamily=FluidityTypography.mono,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(if(folder.isEmpty()) "/home" else "/$folder",color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
             if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=uiAccent()) }
         }
         CortexSearchField(query,{query=it},"Search Files…")
@@ -894,8 +894,8 @@ private fun CortexStorageBrowser(
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
-            error!=null -> Text(error.orEmpty(),color=pale,fontSize=13.sp)
-            listing?.entries.isNullOrEmpty() -> Text("Folder kosong.",color=pale,fontSize=13.sp)
+            error!=null -> Text(error.orEmpty(),color=uiTextColor(pale),fontSize=13.sp)
+            listing?.entries.isNullOrEmpty() -> Text("Folder kosong.",color=uiTextColor(pale),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
@@ -903,9 +903,9 @@ private fun CortexStorageBrowser(
                         AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { if(entry.directory) onFolder(entry.relative) else selected=entry },radius=13.dp,role=LiquidGlassRole.Row,border=if(active)uiAccent() else Color.Transparent) {
                         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(entry.name,color=pale,fontSize=13.sp,maxLines=2)
+                                Text(entry.name,color=uiTextColor(pale),fontSize=13.sp,maxLines=2)
                                 Text(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),color=uiAccent(),fontSize=11.sp)
-                                if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=muted,fontSize=10.sp)
+                                if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=uiTextColor(muted),fontSize=10.sp)
                             }
                             if(!entry.directory) Text(if(active) "✓" else "·",color=uiAccent())
                         }
@@ -917,7 +917,7 @@ private fun CortexStorageBrowser(
         }
         val file = selected
         if(file!=null && !loading) {
-            Text("Selected: " + file.name,color=pale,fontSize=12.sp,maxLines=2)
+            Text("Selected: " + file.name,color=uiTextColor(pale),fontSize=12.sp,maxLines=2)
             if(file.bytes > 256L*1024*1024) Text("Had eksport 256 MiB.",color=uiAccent(),fontSize=12.sp)
             TextButton(onClick={preview=file}){Text("Open / Preview",color=uiAccent())}
             if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text("Attach to Chat",color=uiAccent())}
@@ -947,8 +947,8 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(42.dp),gold)
             Text(slot.label,color=uiAccent(),fontSize=18.sp,fontFamily=FluidityTypography.heading)
-            Text(status,color=muted,fontSize=12.sp)
-            Text(message,color=muted,fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Text(status,color=uiTextColor(muted),fontSize=12.sp)
+            Text(message,color=uiTextColor(muted),fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)
         }
     }
@@ -1026,12 +1026,12 @@ private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotL
             }
             Text(label,color=if(status=="Error") accent else pale,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
                 modifier=Modifier.weight(if(transfer) 2f else 1.35f))
-            Text("CPU "+(cpuPercent?.let{"$it%"}?:"—"),color=muted,fontSize=9.sp,maxLines=1,modifier=Modifier.semantics{contentDescription="Aksara app CPU, excludes Linux child processes"})
+            Text("CPU "+(cpuPercent?.let{"$it%"}?:"—"),color=uiTextColor(muted),fontSize=9.sp,maxLines=1,modifier=Modifier.semantics{contentDescription="Aksara app CPU, excludes Linux child processes"})
             resources?.let{(ram,disk)->
                 val freeRam=android.text.format.Formatter.formatShortFileSize(context,ram)
                 val freeDisk=android.text.format.Formatter.formatShortFileSize(context,disk)
-                Text("RAM "+freeRam,color=muted,fontSize=9.sp,maxLines=1)
-                Text("Disk "+freeDisk,color=muted,fontSize=9.sp,maxLines=1)
+                Text("RAM "+freeRam,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
+                Text("Disk "+freeDisk,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
             }
 
         }
@@ -1070,13 +1070,13 @@ private fun CortexCommandBar(
                     }
                     androidx.compose.ui.text.input.TransformedText(annotated.toAnnotatedString(),androidx.compose.ui.text.input.OffsetMapping.Identity)
                 } else androidx.compose.ui.text.input.VisualTransformation.None,
-                textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=pale,fontFamily=if(syntaxHighlight) FluidityTypography.mono else FluidityTypography.body),
+                textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=uiTextColor(pale),fontFamily=if(syntaxHighlight) FluidityTypography.mono else FluidityTypography.body),
                 cursorBrush=SolidColor(uiAccent()),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),
                 decorationBox={inner ->
                     Box(Modifier.fillMaxSize().padding(horizontal=11.dp),contentAlignment=Alignment.CenterStart) {
-                        if(value.isEmpty()) Text(placeholder,fontSize=11.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if(value.isEmpty()) Text(placeholder,fontSize=11.sp,color=uiTextColor(muted),maxLines=1,overflow=TextOverflow.Ellipsis)
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Box(Modifier.weight(1f)){inner()}
                             if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),color=muted.copy(alpha=.8f),fontSize=12.sp,fontFamily=FluidityTypography.mono,maxLines=1,overflow=TextOverflow.Ellipsis,
@@ -1104,7 +1104,7 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
             if(icon=="cortex-folder") CortexFolderIcon(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)
             else if(icon=="repo-branch") CortexRepoBranch(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)
             else if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
-            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) pale else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
+            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) uiTextColor(pale) else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
         }
     }
 }
@@ -1238,7 +1238,7 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
     }
     Text("Runtime Telemetry · Live",color=uiAccent(),fontSize=13.sp)
     val m=metrics
-    if(m==null) Text("Menunggu bacaan runtime…",color=muted,fontSize=12.sp)
+    if(m==null) Text("Menunggu bacaan runtime…",color=uiTextColor(muted),fontSize=12.sp)
     else {
         CortexMeter("Aksara CPU",m.cpu)
         CortexMeter("Device RAM",m.memory)
@@ -1258,7 +1258,7 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
 @Composable
 private fun CortexMeter(label:String,value:Float?) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label,color=pale,fontSize=12.sp,modifier=Modifier.weight(1f))
+        Text(label,color=uiTextColor(pale),fontSize=12.sp,modifier=Modifier.weight(1f))
         Text(value?.let { "${(it*100).toInt()}%" } ?: "N/A",color=uiAccent(),fontSize=12.sp)
     }
     if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f),drawStopIndicator={})
@@ -1268,7 +1268,7 @@ private fun CortexMeter(label:String,value:Float?) {
 @Composable
 private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(label,color=muted,fontSize=12.sp,modifier=Modifier.weight(1f))
+        Text(label,color=uiTextColor(muted),fontSize=12.sp,modifier=Modifier.weight(1f))
         Text(value,color=color,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
@@ -1278,7 +1278,7 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit,hint:String) 
     BasicTextField(value=value,onValueChange={onChange(it.take(120))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=pale),cursorBrush=SolidColor(uiAccent()),
         modifier=Modifier.fillMaxWidth().clip(shape).border(1.dp,glassEdge.copy(alpha=.5f),shape).padding(10.dp),
-        decorationBox={inner -> Box { if(value.isEmpty()) Text(hint,color=muted,fontSize=12.sp); inner() } })
+        decorationBox={inner -> Box { if(value.isEmpty()) Text(hint,color=uiTextColor(muted),fontSize=12.sp); inner() } })
 }
 
 private fun CortexThermalLabel(context:Context):String = when(context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus) {
@@ -1333,9 +1333,9 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text("Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader.",color=pale,fontSize=13.sp)
+        Text("Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader.",color=uiTextColor(pale),fontSize=13.sp)
         for (label in listOf("Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
-            Text("• $label",color=pale,fontSize=12.sp)
+            Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
         }
         HorizontalDivider(color=glassEdge)
         CortexStatusLine("Base RootFS","Bundled")
@@ -1389,7 +1389,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }
     }
-    if(runtime!="Ready") {Text("Initialize Ubuntu sebelum mengurus packages.",color=muted,fontSize=12.sp);return}
+    if(runtime!="Ready") {Text("Initialize Ubuntu sebelum mengurus packages.",color=uiTextColor(muted),fontSize=12.sp);return}
     val inventory=versions
     Text("Developer Environment",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(issue) Text("Inventory tidak tersedia. Buka semula dialog untuk cuba lagi.",color=uiAccent(),fontSize=11.sp)
@@ -1399,10 +1399,10 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             val count=inventory?.let{m->group.packages.count{it in m}}
             AksaraGlassSurface(Modifier.fillMaxWidth().clickable {selected=group;query=""},radius=13.dp,blur=4.dp,brush=GlassGradient,border=glassEdge) {
                 Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    AksaraIcon("terminal",Modifier.size(17.dp),gold)
+                    AksaraIcon(when(group.name){"Git & Essentials"->"repo-branch";"Language Runtime"->"code";"Native Toolchain"->"toolchain";else->"utilities"},Modifier.size(17.dp),gold)
                     Column(Modifier.weight(1f)) {
-                        Text(group.name,color=pale,fontSize=13.sp,fontWeight=FontWeight.Medium)
-                        Text(group.packages.joinToString(" · "),color=muted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(group.name,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight.Medium)
+                        Text(group.packages.joinToString(" · "),color=uiTextColor(muted),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     Text(if(count==null) "Checking" else "$count/${group.packages.size}",color=if(count==group.packages.size) green else gold,fontSize=11.sp)
                 }
@@ -1445,19 +1445,19 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
         }
     }
     Text("Connection Status",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text("Initialize Ubuntu dahulu.",color=muted,fontSize=12.sp);return}
+    if(runtime!="Ready"){Text("Initialize Ubuntu dahulu.",color=uiTextColor(muted),fontSize=12.sp);return}
     for((key,label) in listOf("git" to "Git Runtime","gh" to "GitHub CLI","auth" to "Authentication","helper" to "Credential Helper","ssh" to "SSH Client")) {
         val value=local[key] ?: "Checking"
         CortexStatusLine(label,value,if(value in setOf("Configured","Detected")) green else muted)
     }
     account?.let{CortexStatusLine("GitHub Account",it,if(it=="Verification Failed") gold else green)}
-    if(local["gh"]=="Missing") CortexModalAction("Install GitHub CLI","terminal"){command("sudo apt-get update && sudo apt-get install --no-remove -y gh git")}
-    if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","terminal"){command("gh auth login --hostname github.com --web --git-protocol https")}
-    if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","terminal"){command(CortexPreviewRuntime.credentialCommand)}
-    if(local["git"]=="Detected") CortexModalAction("Trust Current Repository","terminal"){command(CortexPreviewRuntime.trustCommand)}
+    if(local["gh"]=="Missing") CortexModalAction("Install GitHub CLI","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y gh git")}
+    if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("gh auth login --hostname github.com --web --git-protocol https")}
+    if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","settings"){command(CortexPreviewRuntime.credentialCommand)}
+    if(local["git"]=="Detected") CortexModalAction("Trust Current Repository","shield"){command(CortexPreviewRuntime.trustCommand)}
     if(local["auth"]=="Configured") {
         TextButton(enabled=!busy,onClick={verify++}){Text(if(busy)"Verifying…" else "Verify Connection",color=uiAccent())}
-        CortexModalAction("Logout GitHub","terminal"){command("gh auth logout --hostname github.com")}
+        CortexModalAction("Logout GitHub","arrow-right"){command("gh auth logout --hostname github.com")}
     }
 }
 
@@ -1480,7 +1480,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         }
     }
     Text("Runtime Health Diagnostics",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text("Runtime belum Ready.",color=muted,fontSize=12.sp);CortexModalAction("Recheck Runtime","terminal",recheck);return}
+    if(runtime!="Ready"){Text("Runtime belum Ready.",color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","terminal",recheck);return}
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
     if(checks.isEmpty()) {
@@ -1508,7 +1508,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
                 val summary=when{failed->"Failed";running->"Running";presenceOnly->"Present";allPassed->"Passed";else->"Limited / observed"}
                 Column {
                     Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(label,color=pale,fontSize=11.sp,modifier=Modifier.weight(1f))
+                        Text(label,color=uiTextColor(pale),fontSize=11.sp,modifier=Modifier.weight(1f))
                         Text(summary,color=if(failed)Color(0xFFE07A88) else if(allPassed&&!running)green else gold,fontSize=10.sp)
                     }
                     if(expanded) entries.forEach{line->Text(line,color=when{line.startsWith("[FAIL")||line.startsWith("[MISSING]")->Color(0xFFE07A88);else->pale},fontSize=10.sp)}
@@ -1594,20 +1594,20 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
     AksaraGlassModal(onClose=onClose,preferredHeight=650.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader("Shared Workspace",onClose)
-            if(error.isNotBlank())Text(error,color=pale,fontSize=12.sp)
+            if(error.isNotBlank())Text(error,color=uiTextColor(pale),fontSize=12.sp)
             if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 TextButton(onClick={artifactView=false}) { Text("Linux Files",color=if(!artifactView)uiAccent() else muted) }
                 TextButton(onClick={artifactView=true}) { Text("Chat Artifacts",color=if(artifactView)uiAccent() else muted) }
             }
             if(artifactView) {
-                if(artifacts.isEmpty())Text("No artifacts",color=muted,fontSize=12.sp)
+                if(artifacts.isEmpty())Text("No artifacts",color=uiTextColor(muted),fontSize=12.sp)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     items(artifacts,key={it.first}){(id,artifact)->
                         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                             Column(Modifier.fillMaxWidth().padding(10.dp)){
-                                Text(artifact.file.name,color=pale,fontSize=12.sp)
-                                Text(android.text.format.Formatter.formatFileSize(context,artifact.file.length()),color=muted,fontSize=10.sp)
+                                Text(artifact.file.name,color=uiTextColor(pale),fontSize=12.sp)
+                                Text(android.text.format.Formatter.formatFileSize(context,artifact.file.length()),color=uiTextColor(muted),fontSize=10.sp)
                                 Row {
                                     TextButton(enabled=!staging&&artifact.file.length()<=256L*1024*1024,onClick={
                                         scope.launch {

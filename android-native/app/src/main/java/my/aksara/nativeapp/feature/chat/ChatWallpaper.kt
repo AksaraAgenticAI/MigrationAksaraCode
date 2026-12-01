@@ -9,11 +9,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
-import android.graphics.BitmapFactory
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -30,15 +25,18 @@ import my.aksara.nativeapp.R
         val appearance=LocalAksaraAppearance.current
         val state=appearance?.state
         if(state?.wallpaper=="custom" && appearance!=null) {
-            val photo by produceState<ImageBitmap?>(null,state.revision) {
-                value=withContext(Dispatchers.IO){runCatching{BitmapFactory.decodeFile(appearance.photo.absolutePath)?.asImageBitmap()}.getOrNull()}
-            }
+            val cached=LocalAksaraWallpaperPhoto.current
+            val photo=cached.bitmap
             if(photo!=null) {
                 Box(modifier.fillMaxSize()) {
-                    Image(photo!!,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                    // A fixed legibility floor, not an exposed glass-physics slider.
+                    Image(photo,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f)))
                 }
+                return
+            }
+            // Never flash the default ocean while the app-scoped photo is loading.
+            if(!cached.failed) {
+                Box(modifier.fillMaxSize().background(Color(0xFF080C17)))
                 return
             }
         }
