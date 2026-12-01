@@ -1,11 +1,12 @@
 "use strict";
 const {spec,sign,verify,validatedFile,FILE_NAME} = require("./lib/aksara-large-upload");
-const HEADER={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
-  "Access-Control-Allow-Origin":"https://shaifulridhwan-penulispuisigayabebas.netlify.app",
+const HEADER=()=>({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
+  "Access-Control-Allow-Origin":process.env.ALLOWED_ORIGIN||"https://aksara-native-gateway.netlify.app",
+  "Vary":"Origin",
   "Access-Control-Allow-Headers":"Content-Type, Origin",
-  "Access-Control-Allow-Methods":"POST, OPTIONS"};
+  "Access-Control-Allow-Methods":"POST, OPTIONS"});
 const buckets=new Map();
-const result=(statusCode,data)=>({statusCode,headers:HEADER,body:JSON.stringify(data)});
+const result=(statusCode,data)=>({statusCode,headers:HEADER(),body:JSON.stringify(data)});
 function rateLimit(ip,size=0){
   const now=Date.now(),key=String(ip||"unknown").slice(0,100);
   let value=buckets.get(key);
@@ -21,9 +22,9 @@ function apiError(response,defaultText){
 }
 exports.handler=async event=>{
   const origin=event.headers?.origin||event.headers?.Origin;
-  if(origin&&origin!==(process.env.ALLOWED_ORIGIN||"https://shaifulridhwan-penulispuisigayabebas.netlify.app"))
+  if(origin&&origin!==(process.env.ALLOWED_ORIGIN||"https://aksara-native-gateway.netlify.app"))
     return result(403,{error:"Origin tidak dibenarkan."});
-  if(event.httpMethod==="OPTIONS")return {statusCode:204,headers:HEADER,body:""};
+  if(event.httpMethod==="OPTIONS")return {statusCode:204,headers:HEADER(),body:""};
   if(event.httpMethod!=="POST")return result(405,{error:"POST sahaja."});
   if(Buffer.byteLength(event.body||"","utf8")>5000)return result(413,{error:"Permintaan upload tidak sah."});
   let req;
