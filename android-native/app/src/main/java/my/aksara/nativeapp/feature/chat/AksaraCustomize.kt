@@ -128,7 +128,7 @@ private val appearancePresets=listOf(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             BasicTextField(hex,{hex=it.take(7);invalid=false},Modifier.weight(1f).padding(8.dp),
-                textStyle=AksaraTypography.style(13f,18f,color=AksaraUnifiedGlass.primary).copy(fontFamily=FluidityTypography.body),
+                textStyle=AksaraTypography.style(13f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
                 singleLine=true,cursorBrush=SolidColor(uiAccent()))
             AksaraButton(uiLabel("Apply HEX","Guna HEX"),{invalid=!onApply(hex)},height=36.dp,size=10f)
         }

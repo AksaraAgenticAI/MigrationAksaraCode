@@ -40,7 +40,8 @@ test('compact header removes redundant status nodes and preserves tab controls',
   const chip=section(screen,'private fun CortexSessionChip','private fun CortexAgentSlotPreview');
   assert.match(chip,/height\(51.dp\)/);assert.doesNotMatch(chip,/Text\(status/);
   assert.match(screen,/"GitHub" to "repo-branch"/);
-  assert.match(screen,/private fun CortexRepoBranch/);
+  assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
+  assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
 });
 test('Hermes automatic profile migration uses private atomic files and no manual keys',()=>{

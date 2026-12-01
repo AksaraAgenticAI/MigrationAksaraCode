@@ -380,7 +380,7 @@ private val reminders=listOf(
         AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=12.dp) {
             BasicTextField(zoneInput,{zoneInput=it.uppercase(Locale.US).take(5)},
                 Modifier.fillMaxSize().padding(12.dp),singleLine=true,
-                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
+                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=uiTextColor(AksaraUnifiedGlass.primary)),
                 cursorBrush=SolidColor(gold),
                 decorationBox={inner->Box {
                     if(zoneInput.isBlank())AksaraText(uiLabel("JAKIM zone code","Kod zon JAKIM"),size=11f,color=muted)
@@ -459,7 +459,7 @@ private val reminders=listOf(
             BasicTextField(search,{search=it.take(60)},
                 Modifier.fillMaxSize().padding(12.dp),
                 singleLine=true,
-                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
+                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=uiTextColor(AksaraUnifiedGlass.primary)),
                 cursorBrush=SolidColor(gold),
                 decorationBox={inner->Box {
                     if(search.isBlank())AksaraText(uiLabel("Search name or symbol","Cari nama atau simbol"),size=11f,color=muted)

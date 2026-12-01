@@ -282,7 +282,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(10.dp))
                             AksaraGlassSurface(Modifier.fillMaxWidth().height(160.dp),radius=13.dp){
                                 BasicTextField(draft,{if(it.length<=8000)draft=it},Modifier.fillMaxSize().padding(12.dp),
-                                    textStyle=AksaraTypography.style(12f,18f))
+                                    textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body))
                             }
                             Spacer(Modifier.height(10.dp))
                             AksaraButton(if(state.memoryEnabled)"Matikan memori" else "Aktifkan memori",
@@ -312,8 +312,8 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(12.dp))
                             AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=13.dp) {
                                 BasicTextField(search,{search=it.take(120)},Modifier.fillMaxSize().padding(11.dp),
-                                    singleLine=true,textStyle=AksaraTypography.style(12f,18f),
-                                    cursorBrush=SolidColor(AksaraColors.gold),decorationBox={inner->
+                                    singleLine=true,textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
+                                    cursorBrush=SolidColor(uiAccent()),decorationBox={inner->
                                         Box { if(search.isBlank()) AksaraText(uiLabel("Search sessions or messages","Cari sesi atau kandungan mesej"),size=11f,color=AksaraColors.muted);inner() }
                                     })
                             }
@@ -396,7 +396,7 @@ import my.aksara.nativeapp.feature.tools.*
     Spacer(Modifier.height(14.dp));AksaraText("Code Intelligence",size=13f,weight=600)
     Spacer(Modifier.height(8.dp));Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("javascript","sql","shell").forEach {lang-> AksaraButton(lang,{language=lang},Modifier.weight(1f),size=10f,height=32.dp)}}
     Spacer(Modifier.height(12.dp));AksaraGlassSurface(Modifier.fillMaxWidth().height(160.dp)) {
-        BasicTextField(code,{code=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(12f,18f).copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
+        BasicTextField(code,{code=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
     }
     Spacer(Modifier.height(10.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         AksaraButton("▶ Run",{run(language,code)},Modifier.weight(1f))
@@ -404,7 +404,7 @@ import my.aksara.nativeapp.feature.tools.*
     }
     Spacer(Modifier.height(16.dp));AksaraText("TERMINAL",size=12f,weight=600)
     AksaraText(output,Modifier.fillMaxWidth().height(100.dp).verticalScroll(rememberScrollState()).padding(vertical=10.dp),size=11f,color=AksaraColors.muted)
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp)) {BasicTextField(command,{command=it},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f))}
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp)) {BasicTextField(command,{command=it},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.mono))}
     Spacer(Modifier.height(8.dp));AksaraButton("Enter",{run("shell",command)},Modifier.fillMaxWidth())
 }
 @Composable private fun <T> rememberSaveableCompat(calculation:()->T):T = remember(calculation=calculation)

@@ -118,7 +118,7 @@ internal fun AksaraSearchHub(
                                 contentDescription = "Cari mesej, tajuk atau sesi"
                             },
                             singleLine = true,
-                            textStyle = AksaraTypography.style(12f, 19f),
+                            textStyle = AksaraTypography.style(12f, 19f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
                             cursorBrush = SolidColor(AksaraColors.gold),
                             decorationBox = { inner ->
                                 Box {

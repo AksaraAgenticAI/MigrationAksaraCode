@@ -33,7 +33,15 @@ internal val LocalAksaraWallpaperPhoto=compositionLocalOf { AksaraWallpaperPhoto
         val decoded=withContext(Dispatchers.IO) {
             runCatching {
                 if(!controller.photo.isFile)null
-                else BitmapFactory.decodeFile(controller.photo.absolutePath)?.asImageBitmap()
+                else {
+                    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    BitmapFactory.decodeFile(controller.photo.absolutePath,bounds)
+                    require(bounds.outWidth>0 && bounds.outHeight>0)
+                    var sample=1
+                    while(maxOf(bounds.outWidth,bounds.outHeight)/sample>2400)sample*=2
+                    val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888}
+                    BitmapFactory.decodeFile(controller.photo.absolutePath,options)?.asImageBitmap()
+                }
             }.getOrNull()
         }
         value=AksaraWallpaperPhoto(decoded,decoded==null,revision)
@@ -56,15 +64,18 @@ internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
     private val prefs=app.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE)
     val photo=File(app.filesDir,"aksara_wallpaper.jpg")
+    private fun persistedColor(key:String):String = if(prefs.getBoolean("color_tokens_v2",false)) {
+        prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "F4F7FB"
+    } else migratedAppearanceHex(prefs.getString(key,null))
     var state by mutableStateOf(AksaraAppearance(
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
-        iconHex=migratedAppearanceHex(prefs.getString("icon",null)),
-        accentHex=migratedAppearanceHex(prefs.getString("accent",null)),
+        iconHex=persistedColor("icon"),
+        accentHex=persistedColor("accent"),
         wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it=="ocean" || (it=="custom"&&photo.isFile)}?:"ocean"
     ))
         private set
     private fun apply(value:AksaraAppearance) {
-        prefs.edit().putString("language",value.language).putString("icon",value.iconHex)
+        prefs.edit().putBoolean("color_tokens_v2",true).putString("language",value.language).putString("icon",value.iconHex)
             .putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).apply()
         state=value
     }
@@ -115,9 +126,8 @@ internal class AksaraAppearanceController(context:Context) {
 }
 
 /** Resolve normal text roles without modifying status, brand or terminal ANSI colors. */
-@Composable internal fun uiTextColor(default:Color):Color {
-    val hex=LocalAksaraAppearance.current?.state?.accentHex
-    if(LocalAksaraMotionLocked.current || hex==null || hex=="F4F7FB")return default
+internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color {
+    if(hex==null || hex=="F4F7FB")return default
     val chosen=appearanceColor(hex)?:return default
     return when(default) {
         AksaraUnifiedGlass.primary,AksaraColors.text -> chosen
@@ -126,6 +136,9 @@ internal class AksaraAppearanceController(context:Context) {
         else -> default
     }
 }
+
+@Composable internal fun uiTextColor(default:Color):Color =
+    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,LocalAksaraAppearance.current?.state?.accentHex)
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

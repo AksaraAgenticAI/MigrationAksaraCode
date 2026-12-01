@@ -161,7 +161,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val tone = surfaceTint ?: when(material) {
         LiquidGlassRole.Content -> Color(0x63081521)
         LiquidGlassRole.Modal -> Color(0x650B1722)
-        LiquidGlassRole.Floating -> Color(0x350A1722)
+        LiquidGlassRole.Floating -> if(useShader) Color(0x350A1722) else Color(0x550A1722)
         LiquidGlassRole.Row -> Color(0x0DFFFFFF)
         LiquidGlassRole.Bubble -> bubbleTint ?: Color(0x65091320)
         else -> Color.Transparent

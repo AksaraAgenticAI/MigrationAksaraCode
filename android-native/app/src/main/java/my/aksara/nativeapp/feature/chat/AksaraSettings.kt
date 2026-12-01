@@ -202,8 +202,8 @@ internal fun AksaraSettings(
                                         AksaraGlassSurface(Modifier.fillMaxWidth().height(110.dp),radius=13.dp) {
                                             BasicTextField(notes,{notes=it.take(8000)},
                                                 Modifier.fillMaxSize().padding(10.dp),
-                                                textStyle=AksaraTypography.style(12f,17f),
-                                                cursorBrush=SolidColor(AksaraColors.gold))
+                                                textStyle=AksaraTypography.style(12f,17f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
+                                                cursorBrush=SolidColor(uiAccent()))
                                         }
                                         AksaraButton(uiLabel("Save notes","Simpan nota"),{onMemory(state.memoryEnabled,notes)},
                                             Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)

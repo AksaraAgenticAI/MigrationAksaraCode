@@ -26,6 +26,20 @@ class WorkspaceTouchRegressionTest {
             compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
         }
     }
+    @Test fun rootWallpaperSurvivesOneHundredWorkspaceTransitions() {
+        compose.setContent { AksaraApp() }
+        val wallpaper=compose.onNodeWithTag("workspace-wallpaper",useUnmergedTree=true)
+        val original=wallpaper.fetchSemanticsNode().id
+        repeat(50) {
+            compose.onNodeWithText("Linux").performTouchInput { click() }
+            compose.waitForIdle()
+            assertEquals(original,wallpaper.fetchSemanticsNode().id)
+            compose.onNodeWithText("Chat").performTouchInput { click() }
+            compose.waitForIdle()
+            assertEquals(original,wallpaper.fetchSemanticsNode().id)
+        }
+        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
+    }
     @Test fun workspaceHeaderAndComposerReceivePhysicalTaps() {
         var page by mutableIntStateOf(1)
         var journeys=0

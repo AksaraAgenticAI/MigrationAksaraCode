@@ -307,7 +307,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         // Modal sources sample this same layer plus their foreground, not another image.
         Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(overlayVisible || linuxDialogVisible) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
-                ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                }
             }
         }
     workspaceState.SaveableStateProvider(page) {

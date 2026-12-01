@@ -1245,7 +1245,7 @@ private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
 @Composable
 private fun CortexSearchField(value:String,onChange:(String)->Unit,hint:String) {
     BasicTextField(value=value,onValueChange={onChange(it.take(120))},singleLine=true,
-        textStyle=AksaraTypography.style(size=12f,color=pale),cursorBrush=SolidColor(uiAccent()),
+        textStyle=AksaraTypography.style(size=12f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
         modifier=Modifier.fillMaxWidth().clip(shape).border(1.dp,glassEdge.copy(alpha=.5f),shape).padding(10.dp),
         decorationBox={inner -> Box { if(value.isEmpty()) Text(hint,color=uiTextColor(muted),fontSize=12.sp); inner() } })
 }
