@@ -38,7 +38,9 @@ const chapterQuestions = [
   "Apa Fungsi Studio dan Deep Research?",
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
-const chapterFingerprint = "ce05108b";
+// Precision Refinement: reviewed brand-only and emoji-only changes against development.
+const chapterFingerprint = "201de3bd";
+const cortexChapterFingerprint = "07ab7502";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -88,6 +90,7 @@ test("Cortex has 40 build-specific journey answers and no stale active Kali clai
  const rows=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
  assert.equal(rows.length,40);
  assert.equal(rows[20].question,"Apa Itu Cortex Engine?");
+ assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),cortexChapterFingerprint);
  assert.match(rows[20].answer,/Native ELF Loader/);
  assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
  assert.doesNotMatch(JSON.stringify(rows),/Pemasangan pertama Kali|dalam Kali|Aksara Kali Linux/i);
