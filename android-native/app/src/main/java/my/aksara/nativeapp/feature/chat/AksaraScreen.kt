@@ -74,7 +74,7 @@ internal fun imeViewportFollowDelta(
 
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
-internal fun overlayNeedsImeSpace(kind:String):Boolean = kind in setOf(
+internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
     "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins"
 )
 
@@ -89,6 +89,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
 }
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
+    val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot)
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
@@ -270,7 +272,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     }
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     FluidityRefreshHint(active=!overlayVisible && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget)
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity){
     workspaceState.SaveableStateProvider(currentPage) {
       val page=currentPage
       CompositionLocalProvider(LocalAksaraMotionBudget provides (motionBudget && !keyboardOpen)) {
@@ -556,6 +558,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                     WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
                     WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }
+                WorkspaceLiveActivity(false)
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
