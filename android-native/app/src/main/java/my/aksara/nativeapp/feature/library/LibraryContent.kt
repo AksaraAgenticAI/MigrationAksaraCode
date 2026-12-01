@@ -70,7 +70,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
             Column(Modifier.fillMaxWidth().padding(13.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     AksaraText(poem.title,Modifier.weight(1f),size=11.5f,weight=600)
-                    AksaraText(if(selected==poem.id)"−" else "+",size=16f,color=AksaraColors.gold)
+                    AksaraText(if(selected==poem.id)"−" else "+",size=16f,color=AksaraUnifiedGlass.secondary)
                 }
                 if(selected==poem.id){
                     Spacer(Modifier.height(12.dp))

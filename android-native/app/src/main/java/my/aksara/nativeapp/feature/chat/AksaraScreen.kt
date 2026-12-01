@@ -487,6 +487,18 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
     var pendingJumpId by remember { mutableStateOf<String?>(null) }
     var highlightedMessageId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val listenScope=rememberCoroutineScope()
+    val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
+    LaunchedEffect(listen.error){listen.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()}}
+    val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(listen,listenLifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)listen.stop()
+        }
+        listenLifecycle.addObserver(observer)
+        onDispose{listenLifecycle.removeObserver(observer);listen.stop()}
+    }
+
     val margins = aksaraDeviceMargins()
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
@@ -623,7 +635,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
             workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
             return
         }
-        if(value in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.CONNECTING
+        if(value in setOf("voice","voice-audio")) {listen.stop();voiceIndicator=VoiceLinkState.CONNECTING}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
         overlay = value
@@ -689,6 +701,8 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
                                     Box(Modifier.fillMaxWidth().aksaraMotionEntrance(message.id,enabled=animateMessage)) {
                                     AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
                                         highlighted=highlightedMessageId==message.id,
+                                        listening=listen.activeId==message.id,
+                                        onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I.",message.text))
@@ -709,7 +723,7 @@ const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam 
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
-                                    if(message.role=="assistant"&&!message.incomplete&&message.id==state.messages.lastOrNull()?.id) LiveExecutionFeedback(state)
+                                    // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
                             if(!autoFollow && list.canScrollForward && state.messages.isNotEmpty()) {
@@ -886,7 +900,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
-    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null) {
+    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false) {
     val ai=message.role!="user"
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
@@ -945,6 +959,7 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                         AksaraText((if(ai)"Diterima" else "Dihantar")+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
                             Modifier.padding(horizontal=4.dp),size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.muted,tracking=.15f)
                         if(!initial && !message.id.startsWith("welcome") && !message.incomplete) {
+                            if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",Modifier.clickable{onListen()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(onCopy!=null) AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(!ai && onReuse!=null) AksaraText(uiLabel("Reuse","Guna semula"),Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
                             if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)

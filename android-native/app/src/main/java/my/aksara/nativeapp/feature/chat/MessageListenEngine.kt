@@ -1,0 +1,118 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.suspendCancellableCoroutine
+import my.aksara.nativeapp.core.design.plainMessagePreview
+import my.aksara.nativeapp.feature.studio.StudioGateway
+import java.io.File
+import java.util.Locale
+import kotlin.coroutines.resume
+
+internal fun listenText(source:String):String = plainMessagePreview(
+    source.replace(Regex("(?ms)^[ \\t]*(?:`{3,}|~{3,}).*?(?:^[ \\t]*(?:`{3,}|~{3,})[^\\n]*$|\\z)")," ")
+)
+
+/** One playback owner per Chat screen. No microphone and no simulated Live session. */
+internal class MessageListenEngine(context:Context,private val scope:CoroutineScope) {
+    private val app=context.applicationContext
+    private val manager=app.getSystemService(AudioManager::class.java)
+    private val attrs=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    private var focus:AudioFocusRequest?=null
+    private var job:Job?=null
+    private var player:MediaPlayer?=null
+    private var tts:TextToSpeech?=null
+    private var temp:File?=null
+    private var generation=0L
+    var activeId by mutableStateOf<String?>(null)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    fun stop() {
+        generation++
+        job?.cancel();job=null
+        release()
+        activeId=null
+    }
+    private fun release() {
+        player?.let{runCatching{it.release()}};player=null
+        tts?.let{runCatching{it.stop();it.shutdown()}};tts=null
+        temp?.delete();temp=null
+        focus?.let{runCatching{manager?.abandonAudioFocusRequest(it)}};focus=null
+    }
+    fun toggle(id:String,source:String) {
+        if(activeId==id){stop();return}
+        stop();error=null
+        val text=listenText(source)
+        if(text.isBlank()){error="No readable text";return}
+        val token=generation
+        val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs).setOnAudioFocusChangeListener{change->
+                if(change<0)scope.launch{if(generation==token)stop()}
+            }.build()
+        if(manager?.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
+            error="Audio focus unavailable";return
+        }
+        focus=request;activeId=id
+        job=scope.launch {
+            try {
+                // Gateway's existing Aoede endpoint has a 200-character limit.
+                // Prefer local speech for long responses to avoid dozens of cloud requests.
+                if(text.length<=200) {
+                    try {
+                        val audio=StudioGateway.speech(text,"gemini","ms")
+                        playWav(audio.bytes)
+                    }catch(e:CancellationException){throw e}
+                    catch(e:Exception){player?.release();player=null;temp?.delete();temp=null;speakLocal(text)}
+                }else speakLocal(text)
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){if(generation==token)error=e.message?:"Listen unavailable"}
+            finally{if(generation==token){release();activeId=null;job=null}}
+        }
+    }
+    private suspend fun playWav(bytes:ByteArray) {
+        val output=File.createTempFile("aksara-listen-",".wav",app.cacheDir)
+        temp=output
+        withContext(Dispatchers.IO){output.writeBytes(bytes)}
+        suspendCancellableCoroutine<Unit>{continuation->
+            val p=MediaPlayer();player=p
+            p.setAudioAttributes(attrs);p.setDataSource(output.absolutePath)
+            p.setOnPreparedListener{if(continuation.isActive)it.start()}
+            p.setOnCompletionListener{if(continuation.isActive)continuation.resume(Unit)}
+            p.setOnErrorListener{_,_,_->if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Audio playback failed")));true}
+            p.prepareAsync()
+        }
+    }
+    private suspend fun speakLocal(text:String) {
+        val status=suspendCancellableCoroutine<Int>{continuation->
+            tts=TextToSpeech(app){result->if(continuation.isActive)continuation.resume(result)}
+        }
+        val engine=tts?:error("Speech engine unavailable")
+        check(status==TextToSpeech.SUCCESS){"Speech engine unavailable"}
+        engine.setAudioAttributes(attrs)
+        check(engine.setLanguage(Locale("ms","MY"))>=TextToSpeech.LANG_AVAILABLE){"Malay speech voice unavailable"}
+        val limit=TextToSpeech.getMaxSpeechInputLength().coerceAtLeast(1)
+        val chunks=text.chunked(limit)
+        suspendCancellableCoroutine<Unit>{continuation->
+            val last="listen-${generation}-${chunks.lastIndex}"
+            engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                override fun onStart(id:String?)=Unit
+                override fun onDone(id:String?){if(id==last&&continuation.isActive)continuation.resume(Unit)}
+                override fun onError(id:String?){if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Speech playback failed")))}
+            })
+            chunks.forEachIndexed{index,chunk->
+                val result=engine.speak(chunk,if(index==0)TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,"listen-${generation}-$index")
+                if(result==TextToSpeech.ERROR&&continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Speech unavailable")))
+            }
+        }
+    }
+}

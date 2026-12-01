@@ -305,7 +305,8 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-permission"\)\}/);
   assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
   assert.match(s,/"connection"->connectionParent.also/);
-  assert.match(o,/NativeThinkingContent\(state,onMode\)\s+AdaptiveEntryRow\(state,showStatus=false\)/);
+  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?ProviderHealthContent\(state,onRefresh/);
+  assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
   const account=u.split("val account=LocalAksaraAccount.current")[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
   assert.match(r,/ProviderConnectionStatus.label\(state.providers\)/);

@@ -107,7 +107,7 @@ import my.aksara.nativeapp.feature.tools.*
         val h=maxHeight
         Box(Modifier.fillMaxSize().background(AksaraModalStyle.scrim).clickable(onClick=requestClose))
         fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
-        val isAgenticPanel=kind=="connection"&&expandedProviderId=="opencode"
+        val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
         val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
         val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 520.dp else if(expandedProviderId=="opencode") 440.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
@@ -263,7 +263,11 @@ import my.aksara.nativeapp.feature.tools.*
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
                             NativeThinkingContent(state,onMode)
-                            AdaptiveEntryRow(state,showStatus=false){onNavigate("connection")}
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                                if(expandedProviderId.isNotBlank()) AksaraButton("Back to providers",{expandedProviderId=""},Modifier.fillMaxWidth(),height=32.dp)
+                                ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
+                                    onExpandedChange={expandedProviderId=it},onOpenLinux={onNavigate("linux-page")})
+                            }
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))

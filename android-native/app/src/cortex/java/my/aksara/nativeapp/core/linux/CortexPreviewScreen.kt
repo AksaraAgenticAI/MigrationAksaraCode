@@ -1400,7 +1400,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
                         Text(group.name,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight.Medium)
                         Text(group.packages.joinToString(" · "),color=uiTextColor(muted),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
-                    Text(if(count==null) "Checking" else "$count/${group.packages.size}",color=if(count==group.packages.size) green else gold,fontSize=11.sp)
+                    Text(packageCountLabel(count,group.packages.size),color=if(count==group.packages.size) green else gold,fontSize=11.sp)
                 }
             }
         }
