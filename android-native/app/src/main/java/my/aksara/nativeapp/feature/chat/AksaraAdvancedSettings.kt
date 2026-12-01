@@ -133,7 +133,7 @@ internal object AksaraTechRegistry {
     }
 }
 
-@Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}, registerBack:((()->Unit)?)->Unit={}) {
+@Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}, registerBack:((()->Unit)?)->Unit={},onTitle:(String?)->Unit={}) {
     var group by rememberSaveable { mutableStateOf("") }
     var moduleId by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -141,10 +141,10 @@ internal object AksaraTechRegistry {
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(NativeRequestTrace.report(state).toByteArray(Charsets.UTF_8))}}
     }
     val selected = AksaraTechRegistry.groups.flatMap{AksaraTechRegistry.presentationModules(it.first)}.firstOrNull { it.id == moduleId }
-    LaunchedEffect(group,moduleId){onDetail(group.isNotBlank()||moduleId.isNotBlank())}
+    LaunchedEffect(group,moduleId){onDetail(group.isNotBlank()||moduleId.isNotBlank());onTitle(selected?.title?:group.takeIf{it.isNotBlank()})}
     fun back(){when {selected!=null->moduleId="";group.isNotBlank()->group="";else->onBack()}}
     val currentBack by rememberUpdatedState<()->Unit>({back()})
-    DisposableEffect(Unit){registerBack{currentBack()};onDispose{registerBack(null)}}
+    DisposableEffect(Unit){registerBack{currentBack()};onDispose{registerBack(null);onTitle(null)}}
     fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     val rootScroll=rememberScrollState()
     val detailScroll=key(group,moduleId){rememberScrollState()}
@@ -152,8 +152,6 @@ internal object AksaraTechRegistry {
 
         when {
             selected != null -> {
-                AksaraText(selected.title, size=16f, weight=700, family=AksaraTypography.heading)
-                AksaraText(selected.subtitle, size=10.5f, color=AksaraColors.gold)
                 AksaraText(selected.description, size=11f, line=17f)
                 AksaraModuleObservatory(if(selected.id=="metrics")"monitor" else selected.id,state)
                 when(selected.id){
@@ -238,7 +236,6 @@ internal object AksaraTechRegistry {
                 }
             }
             group.isNotBlank() -> {
-                AksaraText(group,size=16f,weight=700,family=AksaraTypography.heading)
                 AksaraTechRegistry.presentationModules(group).forEach { module ->
                     AdvancedCard(AksaraTechRegistry.moduleIcons.getValue(module.id),module.title,module.subtitle){moduleId=module.id}
                 }
