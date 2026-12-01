@@ -185,7 +185,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
     LaunchedEffect(active,detailWindow) {
         if(!active)detailWindow=null
-        reportDialog(active && detailWindow!=null)
+        reportDialog(active)
     }
     DisposableEffect(Unit) {
         onDispose { reportDialog(false) }

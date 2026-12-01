@@ -302,7 +302,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val original=state.value.messages.map{it.id}
         val epoch=eraseEpoch
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW) }
+            val rows = try { withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW) } }
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){mutable.update{it.copy(error="Local Journey tidak dapat dibaca.")};return@launch}
             val questions = rows.map { it.question }
             val corrected = LocalReasoningEngine.correctionQuery(question)
             val previousUser = state.value.messages.lastOrNull { it.role == "user" }?.text
