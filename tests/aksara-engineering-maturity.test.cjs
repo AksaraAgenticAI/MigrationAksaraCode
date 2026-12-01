@@ -64,7 +64,9 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.match(top,/AksaraWorkspaceSwitch\(false/);
   assert.doesNotMatch(top,/oleh Shaiful Ridhwan|AksaraGlassSurface/);
   assert.match(n,/aksaraMotionClick\(selected=selected/);
-  assert.match(n,/springSelection=true/);
+  assert.match(n,/sharedPosition\?\.value/);
+  assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
+  assert.match(s,/if\(todayOpen\) TodayScreen/);
   assert.match(n,/refractionScale=.35f/);
 });
 test("Dashboard retains all six destinations, ocean and freshness; prayer countdown is detail-only",()=>{
@@ -179,7 +181,7 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
 test("New Message is above management and never clears an unsaved draft or pending attachment",()=>{
   const s=read(main+"feature/chat/AksaraSearchHub.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
-  assert.ok(s.indexOf('AksaraButton(uiLabel("New Chat"')<s.indexOf('uiLabel("Manage Sessions & Memory","Urus Sesi & Memori"), {'));
+  assert.ok(s.indexOf('AksaraButton(uiLabel("New Chat"')<s.indexOf('uiLabel("Manage Memory & Session","Urus Sesi & Memori"), {'));
   assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
