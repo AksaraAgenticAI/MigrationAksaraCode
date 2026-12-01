@@ -95,9 +95,7 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
         var zoom by remember { mutableFloatStateOf(1f) }
         var shift by remember { mutableStateOf(Offset.Zero) }
         Column(Modifier.fillMaxSize().background(Color(0xF60B101C)).padding(15.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
-                AksaraButton("Tutup", onClose, Modifier.width(90.dp), icon="close", height=38.dp)
-            }
+            my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Image Preview","Pratonton Imej"),onClose,size=16f)
             Box(Modifier.fillMaxWidth().weight(1f).pointerInput(Unit) {
                 detectTransformGestures { _, pan, factor, _ ->
                     zoom=(zoom * factor).coerceIn(1f, 5f)
@@ -161,7 +159,7 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
     Dialog(onDismissRequest=onClose) {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=15.dp,brush=DialogGradient,border=Color(218,192,149,95)){
             Column(Modifier.fillMaxWidth().heightIn(max=580.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraText("Idea Prompt",size=17f,weight=700,family=AksaraTypography.heading)
+                my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Prompt Ideas","Idea Prompt"),onClose,size=17f)
                 AksaraText("Koleksi arahan kreatif · boleh disunting",size=10.5f,color=AksaraColors.muted)
                 StudioPromptIdeas.categories.chunked(3).forEach{group->
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(c,{category=c;round=0},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.gold else AksaraColors.text)}}
@@ -173,7 +171,6 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     AksaraButton("Idea lain",{round++},Modifier.weight(1f),height=36.dp)
-                    AksaraButton("Tutup",onClose,Modifier.weight(1f),height=36.dp)
                 }
             }
         }

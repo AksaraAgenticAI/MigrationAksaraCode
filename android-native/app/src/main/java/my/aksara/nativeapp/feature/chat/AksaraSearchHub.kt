@@ -95,9 +95,9 @@ internal fun AksaraSearchHub(
                             }
                         )
                         if (query.isNotEmpty()) AksaraButton(
-                            "×", { query = "" }, Modifier.width(30.dp).semantics {
+                            "", { query = "" }, Modifier.width(30.dp).semantics {
                                 contentDescription = "Kosongkan carian"
-                            }, height = 30.dp, size = 15f
+                            }, icon="close",height = 30.dp, size = 15f
                         )
                     }
                 }

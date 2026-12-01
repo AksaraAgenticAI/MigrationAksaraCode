@@ -147,7 +147,7 @@ import my.aksara.nativeapp.feature.tools.*
                             "metrics"->uiLabel("AI Performance","Prestasi A.I.")
                             else->title
                         }
-                        AksaraDialogHeader(if(isAgenticPanel)"Agentic AI" else localizedTitle,onBack=requestClose)
+                        AksaraDialogHeader(if(isAgenticPanel)"Agentic AI" else if(expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
                         if(isAgenticPanel) {
                             Spacer(Modifier.height(6.dp))
                             AksaraText("Autonomous reasoning, adaptive learning and code execution.",size=11f,line=16f,color=Color(0xffc4bfba))

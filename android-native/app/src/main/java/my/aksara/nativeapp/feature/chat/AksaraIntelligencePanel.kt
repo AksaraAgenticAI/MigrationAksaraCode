@@ -49,7 +49,7 @@ internal object IntelligenceCatalogue{
         }
         return
     }
-    AksaraButton("‹ Kembali",{page=""},Modifier.fillMaxWidth(),height=33.dp)
+    AksaraButton(uiLabel("Back","Kembali"),{page=""},Modifier.fillMaxWidth(),icon="arrow-left",height=33.dp)
     AksaraText(page,size=16f,weight=700,family=AksaraTypography.heading)
     AksaraText(IntelligenceCatalogue.entries.first{it.title==page}.subtitle,size=11f,color=AksaraColors.gold)
     when(page){

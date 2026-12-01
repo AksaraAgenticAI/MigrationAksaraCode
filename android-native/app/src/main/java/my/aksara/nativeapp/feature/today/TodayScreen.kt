@@ -529,7 +529,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }
                         AksaraText(uiLabel("Location is used for weather, prayer zones, maps and GPS navigation. Other permissions are requested only when those features are opened.","Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka."),
                             size=12.5f,line=19f)
-                        AksaraText("Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan.",
+                        AksaraText(uiLabel("You may decline permission. Clock, crypto and GitHub still work. Coordinates are sent to weather, prayer and map providers only when location features are used.","Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan."),
                             size=10.5f,line=17f,color=todayMuted)
                         Spacer(Modifier.weight(1f))
                         Row(Modifier.fillMaxWidth(),

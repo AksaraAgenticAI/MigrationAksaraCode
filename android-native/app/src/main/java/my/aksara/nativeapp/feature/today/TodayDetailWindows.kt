@@ -104,12 +104,12 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         }
     }
     val title=when(kind) {
-        "clock"->"Masa & Kalendar"
-        "weather"->"Cuaca & Ramalan"
+        "clock"->uiLabel("Time & Calendar","Masa & Kalendar")
+        "weather"->uiLabel("Weather & Forecast","Cuaca & Ramalan")
         "map"->"AKSARA MAP"
-        "prayer"->"Waktu Solat & Tazkirah"
-        "crypto"->"Pasaran Kripto & Syariah"
-        "development"->"Aktiviti Pembangunan"
+        "prayer"->uiLabel("Prayer Times & Reflections","Waktu Solat & Tazkirah")
+        "crypto"->uiLabel("Crypto Market & Shariah","Pasaran Kripto & Syariah")
+        "development"->uiLabel("Development Activity","Aktiviti Pembangunan")
         else->"AKSARA TODAY"
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=if(kind=="map")840.dp else 720.dp) {

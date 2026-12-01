@@ -223,12 +223,10 @@ import my.aksara.engine.avatar.VoiceAvatarView
         if(modePicker||stylePicker||routePicker||captionEditor)Box(Modifier.fillMaxSize().background(Color(0,0,0,80)).clickable{modePicker=false;stylePicker=false;routePicker=false;captionEditor=false},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance(),radius=24.dp,blur=29.dp,brush=DialogGradient,border=Color(245,217,176,108),saturation=1.14f){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=routePicker || captionEditor){
-                    if(modePicker){
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            AksaraText("Thinking Mode",Modifier.weight(1f),size=17f,weight=600)
-                            AksaraButton("×",{modePicker=false},Modifier.width(36.dp),height=37.dp,size=22f,radius=10.dp)
-                        }
-                    }else AksaraText(if(captionEditor)"Betulkan transkripsi" else if(routePicker)"Peranti Audio" else "Gaya bahasa",size=17f,weight=600)
+                    my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
+                        if(modePicker)"Thinking Mode" else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Language Style","Gaya bahasa"),
+                        onBack={modePicker=false;stylePicker=false;routePicker=false;captionEditor=false},size=17f
+                    )
                     if(stylePicker){Spacer(Modifier.height(5.dp));AksaraText("Pilih Bahasa Santai atau loghat. Menukar gaya akan sambung semula sesi Live.",size=10f,line=15f,color=AksaraColors.muted)}
                     if(captionEditor) {
                         Spacer(Modifier.height(9.dp))
