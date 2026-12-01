@@ -65,7 +65,7 @@ internal fun AksaraSettings(
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose = {back()},
-        preferredHeight = when { advancedPage->665.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->665.dp }) {
+        preferredHeight = when { advancedPage->665.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->615.dp; else->665.dp }) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
                 AksaraDialogHeader(
                     when {

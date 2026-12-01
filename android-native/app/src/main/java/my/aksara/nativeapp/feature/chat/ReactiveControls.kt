@@ -44,13 +44,19 @@ private val controlBrush get() = cssGradient(145f, listOf(
 private val controlEdge = Color(244,213,166,77)
 private val brightEdge = Color(244,213,166,148)
 
+/** Keep the existing API for previews and other callers. */
+@Composable internal fun ReactiveThinkingButton(processing:Boolean,mode:String,onClick:()->Unit) =
+    ReactiveThinkingButton(processing,mode,44.dp,null,onClick)
+@Composable internal fun ReactiveSendButton(enabled:Boolean,onClick:()->Unit) =
+    ReactiveSendButton(enabled,44.dp,onClick)
+
 /** Responds to a pending assistant turn only; does not claim access to hidden reasoning. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReactiveThinkingButton(
     processing: Boolean,
     mode: String,
-    controlSize:Dp=44.dp,
+    controlSize:Dp,
     onAdaptive:(()->Unit)?=null,
     onClick: () -> Unit
 ) {
@@ -90,7 +96,7 @@ internal fun ReactiveThinkingButton(
 }
 
 @Composable
-internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp=44.dp, onClick: () -> Unit) {
+internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
     AksaraGlassSurface(
         Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
             contentDescription = "Hantar soalan"

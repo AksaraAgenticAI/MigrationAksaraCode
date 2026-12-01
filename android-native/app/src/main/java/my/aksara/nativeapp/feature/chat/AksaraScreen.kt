@@ -598,7 +598,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             return
         }
         if(value in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.CONNECTING
-        if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"}
+        if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
         overlay = value
     }

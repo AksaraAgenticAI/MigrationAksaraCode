@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
     Layout(
         content={Box{attachment()};Box{editor()};Box{actions()}},
         modifier=Modifier.fillMaxWidth()
-            .then(if(animate)Modifier.animateContentSize(spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessHigh)) else Modifier)
+            .then(if(animate)Modifier.animateContentSize(spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=1400f)) else Modifier)
             .padding(horizontal=8.dp,vertical=4.dp)
     ){measurables,constraints->
         val w=constraints.maxWidth
@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
         val editorH=if(expanded)(maxH-controlsH-gap).coerceAtLeast(0) else maxH
         val field=measurables[1].measure(Constraints(minWidth=editorW,maxWidth=editorW,maxHeight=editorH))
         val desired=if(expanded)field.height+gap+controlsH else maxOf(controlsH,field.height)
-        val h=constraints.constrainHeight(desired)
+        val h=desired.coerceIn(constraints.minHeight,constraints.maxHeight)
         layout(w,h){
             if(expanded){
                 field.placeRelative(0,0)
