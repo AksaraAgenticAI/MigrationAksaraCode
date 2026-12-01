@@ -24,7 +24,13 @@ jobs:
           async function post(path,payload){
             const r=await fetch(base+'/.netlify/functions/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000),redirect:'error'});
             console.log(path+' HTTP '+r.status);
-            assert.ok(r.ok,path+' HTTP '+r.status);
+            if(!r.ok){
+              let d={}; try{d=await r.json()}catch{}
+              const knownCodes=['NATIVE_SHARED_GUARD_UNAVAILABLE','NATIVE_SHARED_RATE_LIMIT','NATIVE_INGRESS_RATE_LIMIT','NATIVE_UNAVAILABLE','STREAM_INTERRUPTED'];
+              const errorClass=d.error?.includes('penyelenggaraan')?'maintenance':d.error?.includes('kuota tidak tersedia')?'shared_guard':d.error?.includes('Tiada provider Native berjaya')?'provider_failure':'other';
+              console.log(JSON.stringify({code:knownCodes.includes(d.code)?d.code:null,errorClass,attempts:Array.isArray(d.attempts)?d.attempts.map(a=>({provider:providers.includes(a.provider)?a.provider:'unknown',status:Number(a.status)||0})):[],retryAfterSeconds:Number(d.retryAfterSeconds)||0}));
+              throw Error(path+' HTTP '+r.status);
+            }
             return r;
           }
           const health=await (await post('aksara-native-chat',{nativeProtocol:1,nativePlan:plan('health'),providerStatus:true})).json();
