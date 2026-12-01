@@ -133,10 +133,10 @@ import my.aksara.nativeapp.feature.tools.*
                 } else {
                     val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"AKSARA GAME";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(kind in setOf("library","novel","literary-notice")) {
-                        // Preserve the locked literary header and its dismissal behavior.
+                        // Preserve literary layout and dismissal; use the shared visual typography.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else if(LocalFluidityEnabled.current)FluidityTypography.literaryHeading else AksaraTypography.body)
+                                AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current)FluidityTypography.dialog else AksaraTypography.body)
                             }
                             AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
                         }

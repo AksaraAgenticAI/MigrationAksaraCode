@@ -18,6 +18,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import my.aksara.nativeapp.R
+import dev.chrisbanes.haze.HazeState
+
+// Root-owned sources survive workspace navigation; standalone previews retain local fallbacks.
+internal val LocalWorkspaceWallpaperBackdrop=staticCompositionLocalOf<HazeState?>{null}
+internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{null}
 
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {

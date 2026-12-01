@@ -20,7 +20,7 @@ test("Cortex removes only onboarding heading, retains consent and content; quick
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
   for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
-  assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) pale/);
+  assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium/);
 });
 test("Motion timing retains shared tokens and protected literary scope", () => {
@@ -255,7 +255,9 @@ test("appearance separates icon color from accent and preserves semantic status"
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   assert.ok(c.includes('Text(selectedSlot.label,color=uiAccent()'));
-  assert.ok(c.includes('CortexFolderIcon(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)'));
+  assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
+  assert.ok(c.includes('"Storage" to "cortex-folder"'));
+  assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiAccent())'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));

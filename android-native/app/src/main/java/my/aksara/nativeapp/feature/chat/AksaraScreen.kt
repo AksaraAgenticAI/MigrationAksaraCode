@@ -236,6 +236,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     var currentPage by rememberSaveable { mutableStateOf(chatPage) }
     var todayOpen by rememberSaveable { mutableStateOf(false) }
     val todayBackdrop=remember { HazeState() }
+    val workspaceBackdrop=remember { HazeState() }
+    val workspaceScene=remember { HazeState() }
     val workspaceState=rememberSaveableStateHolder()
     var requestedPage by remember { mutableIntStateOf(currentPage) }
     val navigation=remember { WorkspaceNavigation { page -> requestedPage=page } }
@@ -299,6 +301,15 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(renderBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
+    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
+    Box(Modifier.fillMaxSize()) {
+        // The one wallpaper renderer is outside the destination's saveable-state scope.
+        // Modal sources sample this same layer plus their foreground, not another image.
+        Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(overlayVisible || linuxDialogVisible) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+            }
+        }
     workspaceState.SaveableStateProvider(page) {
       var destinationReady by remember(page) { mutableStateOf(false) }
       LaunchedEffect(page) {
@@ -311,7 +322,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop) else Modifier)) {
+      Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=1f) else Modifier)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
@@ -397,6 +408,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     }
     }
 
+    }
+    }
+
     // A document-picker selection is not consent for uploading multi-megabyte
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
@@ -445,7 +459,10 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
-    val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
+    val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
+    val rootScene=LocalWorkspaceSceneBackdrop.current
+    val backdrop = rootBackdrop ?: remember { HazeState() }
+    val scene = rootScene ?: remember { HazeState() }
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
@@ -636,8 +653,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
             // Capture the full foreground only while a modal actually samples it.
-            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene) else Modifier)) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {

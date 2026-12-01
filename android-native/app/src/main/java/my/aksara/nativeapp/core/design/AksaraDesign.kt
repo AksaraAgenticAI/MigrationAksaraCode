@@ -70,7 +70,7 @@ object AksaraColors {
     val muted = Color(0xffb9c1cd)
     val border = Color(244, 225, 192, 79)
 }
-/** Shared visual palette for Main Chat and Cortex; literary palette stays unchanged. */
+/** Shared normal visual palette; semantic warning/status and terminal colors remain separate. */
 object AksaraUnifiedGlass {
     val primary = Color(0xFFF4F7FB)
     val secondary = Color(0xFFD6DEE8)
@@ -152,8 +152,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
-        material == LiquidGlassRole.Modal -> maxOf(blur, if(useShader) 4.dp else 12.dp)
+        material == LiquidGlassRole.Modal -> if(useShader) 10.dp else 14.dp
         ime -> 2.dp
+        !useShader && optical -> 6.dp
         else -> 1.dp
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
@@ -180,6 +181,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
                 }
                 .hazeEffect(haze,effectStyle))
         }
+        // Always draw the shared material even when backdrop sampling is unavailable.
         Box(Modifier.matchParentSize().background(tone))
         CompositionLocalProvider(LocalGlassDepth provides depth+1) { content() }
     }

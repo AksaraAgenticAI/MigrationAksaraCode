@@ -53,6 +53,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
+import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
@@ -586,8 +588,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
     fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); vm.mainDraft = value; dialog="" }
-    val backdrop = remember { HazeState() }
-    val scene = remember { HazeState() }
+    val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
+    val backdrop = rootBackdrop ?: remember { HazeState() }
+    val scene = LocalWorkspaceSceneBackdrop.current ?: remember { HazeState() }
     val margins = aksaraDeviceMargins()
     val stateColor by animateColorAsState(when(vm.status) {
         "Ready" -> green; "Error" -> Color(0xFFE07A88); "Stopped" -> muted; else -> gold
@@ -598,8 +601,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides null,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
     ProvideTextStyle(AksaraTypography.style(size=13f,line=18f,color=pale).copy(fontFamily=FluidityTypography.body)) {
     Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null) Modifier.hazeSource(scene) else Modifier)) {
-    ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+    Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+    if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1104,38 +1107,6 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
             if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
             if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) uiTextColor(pale) else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
         }
-    }
-}
-
-@Composable
-private fun CortexFolderIcon(modifier:Modifier,color:Color) {
-    Canvas(modifier.semantics {contentDescription="Storage folder"}) {
-        val w=size.width;val h=size.height
-        val outline=Path().apply {
-            moveTo(w*.10f,h*.78f);lineTo(w*.10f,h*.25f);lineTo(w*.40f,h*.25f)
-            lineTo(w*.51f,h*.38f);lineTo(w*.89f,h*.38f);lineTo(w*.89f,h*.78f)
-            close()
-        }
-        drawPath(outline,color.copy(alpha=.10f))
-        drawPath(outline,color,style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
-    }
-}
-
-@Composable
-private fun CortexRepoBranch(modifier:Modifier,color:Color) {
-    Canvas(modifier.semantics { contentDescription="GitHub repository branch" }) {
-        val a=Offset(size.width*.25f,size.height*.18f)
-        val b=Offset(size.width*.25f,size.height*.82f)
-        val c=Offset(size.width*.75f,size.height*.18f)
-        val radius=size.minDimension*.105f
-        val stroke=1.5.dp.toPx()
-        drawLine(color,a.copy(y=a.y+radius),b.copy(y=b.y-radius),stroke,StrokeCap.Round)
-        val branch=Path().apply {
-            moveTo(c.x,c.y+radius)
-            cubicTo(c.x,size.height*.54f,a.x,size.height*.32f,a.x,size.height*.65f)
-        }
-        drawPath(branch,color,style=Stroke(stroke,cap=StrokeCap.Round))
-        listOf(a,b,c).forEach { drawCircle(color,radius,it,style=Stroke(stroke)) }
     }
 }
 

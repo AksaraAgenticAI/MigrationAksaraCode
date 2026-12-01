@@ -99,7 +99,8 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
  assert.match(screen,/"Storage" to "cortex-folder"/);
- assert.match(screen,/private fun CortexFolderIcon/);
+ assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
+ assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
 test('native queue persists before admission and never replays an interrupted task',()=>{
  const queue=read(kotlin+'CortexNativeQueue.kt');

@@ -39,6 +39,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
 
 /**
  * Linux V2 Control Deck: branded glass chrome around a real, opaque native PTY.
@@ -51,7 +52,8 @@ fun AksaraLinuxScreen(
     vm: AksaraLinuxViewModel = viewModel()
 ) {
     val navigation=my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation.current
-    val backdrop = remember { HazeState() }
+    val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
+    val backdrop = rootBackdrop ?: remember { HazeState() }
     val margins = aksaraDeviceMargins()
     val context = LocalContext.current
     val backupPicker = rememberLauncherForActivityResult(
@@ -86,7 +88,7 @@ fun AksaraLinuxScreen(
     }
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides LinuxDeckCrimson) {
         Box(Modifier.fillMaxSize()) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
+            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
             Column(
                 Modifier.fillMaxSize().safeDrawingPadding()
                     .padding(horizontal = margins.horizontal)

@@ -18,8 +18,10 @@ test("optical shader scoped with IME performance fallback",()=>{
   assert.match(f,/createRuntimeShaderEffect/);
   assert.match(f,/backdrop.eval\(samplePoint\)/);
   assert.match(d,/val useShader = optical && !ime/);
-  assert.match(d,/if\(ime\) 2.dp/);
-  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay !in setOf\("library","novel","literary-notice"\)/);
+  assert.match(d,/ime -> 2.dp/);
+  assert.match(d,/LiquidGlassRole.Modal -> if\(useShader\) 10.dp else 14.dp/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
+  assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
 });
 test("shared Markdown and code controls remain selectable",()=>{
   const m=read(main+"core/design/FluidityMarkdown.kt");
@@ -79,7 +81,9 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(d,/enum class LiquidGlassRole/);
  assert.match(d,/if\(depth == 0\) LiquidGlassRole.Floating else LiquidGlassRole.Row/);
  assert.doesNotMatch(d,/hazeSource\(surfaceBackdrop\)/);
- assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(backdrop\),ocean=true\)/);
+ assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\),ocean=true\)/);
+ assert.ok(s.indexOf('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)')<s.indexOf('workspaceState.SaveableStateProvider(page)'));
+ assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);
  assert.match(m,/role = LiquidGlassRole.Modal/);
  assert.match(l,/role=LiquidGlassRole.Row,border=Color.Transparent/);
