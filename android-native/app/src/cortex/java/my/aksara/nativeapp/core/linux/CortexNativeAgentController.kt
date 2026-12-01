@@ -133,7 +133,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
             provider.isNotEmpty()&&!Regex("[a-zA-Z0-9_-]{1,60}").matches(provider)||session.isNotEmpty()&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))return false
         val old=state(slot)
         if(slot==CortexSlot.OPENCODE&&(old.model!=model||old.provider!=provider)){inferenceOnline.remove(slot);credentials.remove(slot)}
-        update(slot){if(slot==CortexSlot.HERMES) it.configured(workspace,mode,"aksara-auto-free","",session).copy(session=if(workspace==old.workspace)session else "") else it.configured(workspace,mode,model,provider,session)}
+        update(slot){if(profileActive[slot]==true)it.configured(workspace,mode,old.model,old.provider,session) else if(slot==CortexSlot.HERMES) it.configured(workspace,mode,"aksara-auto-free","",session).copy(session=if(workspace==old.workspace)session else "") else it.configured(workspace,mode,model,provider,session)}
         return true
     }
     private fun resourceWarning():String? {

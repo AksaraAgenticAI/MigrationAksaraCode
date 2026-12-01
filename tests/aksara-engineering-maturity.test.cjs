@@ -124,7 +124,9 @@ test("Today has one direct workspace route, one overlay host and six shared glas
   assert.match(s,/var dragDown=0f/);
   assert.doesNotMatch(s,/var dragDown by remember/);
   assert.match(c,/TodayScreen\(active=true/);
-  assert.match(c,/navigateDashboard\(lastWorkspace\)/);
+  assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
+  assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);
+  assert.match(s,/AksaraDialogHeader\("Aksara Today",onBack=onBack\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{

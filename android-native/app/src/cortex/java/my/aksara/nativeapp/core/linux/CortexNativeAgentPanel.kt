@@ -208,7 +208,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     LaunchedEffect(busy,s.prompt){if(busy&&s.operation=="run"&&scroll.maxValue!=Int.MAX_VALUE)scroll.scrollTo(scroll.maxValue)}
     Column(modifier.padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}
+            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
             val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: "Adaptive Router"
                 else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
             Text(providerLabel,color=agentGold,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -348,7 +348,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=agentGold)}
             if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=agentMuted,fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=agentMuted,fontSize=10.sp)}}
         }
-        val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")}?.substringAfter(" model=","").orEmpty() else s.model
+        val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}?.substringAfter(" model=","").orEmpty() else s.model
         if(lastModel.isNotBlank())AgentLine("Model",lastModel)
         if(slot==CortexSlot.HERMES){
             AgentLine("Last operation",s.durationMs?.let(::cortexElapsedLabel) ?: "Not reported")
