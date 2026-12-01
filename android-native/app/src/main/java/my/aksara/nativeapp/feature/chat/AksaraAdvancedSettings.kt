@@ -205,6 +205,10 @@ internal object AksaraTechRegistry {
                         AksaraText("ingat sesi lama: topik · rujuk sesi lama: soalan · status peranti · status workspace · status linux · diagnostik linux: kernel",size=10f,line=15f,color=AksaraColors.muted)
                         AksaraText("Ingatan setempat tidak dihantar ke cloud kecuali rujukan eksplisit (Gemini sahaja). Diagnostik native boleh diminta dalam Bilik Antara; halaman ini hanya memerhati.",size=10f,line=15f,color=AksaraColors.muted)
                     }
+                    AdvancedHeading("Self-Diagnostic")
+                    AksaraSelfDiagnostic(state)
+                    AdvancedHeading("Runtime Event Journal")
+                    AksaraRuntimeJournal()
                     AdvancedHeading("Current Runtime Snapshot")
                     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
                         val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()

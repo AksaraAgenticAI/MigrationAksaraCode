@@ -62,6 +62,8 @@ import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
 import my.aksara.nativeapp.feature.chat.LocalAccountSettings
+import my.aksara.nativeapp.feature.chat.AksaraRuntimeJournal
+import my.aksara.nativeapp.feature.chat.AksaraSelfDiagnostic
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -550,7 +552,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     var clipboardPreview by remember { mutableStateOf("") }
     fun closeDialog(){
         clipboardPreview=""
-        dialog=if(dialog.startsWith("Settings:")) "Settings" else ""
+        dialog=if(dialog in setOf("Runtime Event Journal","Self-Diagnostic")) "Settings:Doctor" else if(dialog.startsWith("Settings:")) "Settings" else ""
     }
     LaunchedEffect(selectedSlot){vm.resetExtraModifiers()}
     val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
@@ -733,7 +735,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Ubuntu","OpenCode","Hermes" -> {
                     val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
-                    CortexProfiles(slot,canChange={slot==CortexSlot.MAIN || (!vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null)},onActivated={vm.nativeAgents.profileChanged(slot,it)})
+                    CortexProfiles(slot,canChange={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null},onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
                     CortexModalAction("Open "+slot.label,"terminal"){vm.selectSlot(slot);dialog=""}
                     if(slot!=CortexSlot.MAIN) CortexModalAction("Test Connection","activity"){
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
@@ -805,7 +807,18 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=muted,fontSize=11.sp)
                     }
                 }
-                "Doctor" -> CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
+                "Doctor" -> {
+                    CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
+                    CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
+                    CortexModalAction("Runtime Event Journal","activity"){dialog="Runtime Event Journal"}
+                }
+                "Self-Diagnostic" -> {
+                    AksaraSelfDiagnostic(null)
+                    CortexStatusLine("Ubuntu",vm.slotStatus(CortexSlot.MAIN))
+                    CortexStatusLine("OpenCode",vm.slotStatus(CortexSlot.OPENCODE))
+                    CortexStatusLine("Hermes",vm.slotStatus(CortexSlot.HERMES))
+                }
+                "Runtime Event Journal" -> AksaraRuntimeJournal()
                 "Storage" -> {
                     val storage = CortexStorageStatus()
                     val granted = storage?.granted == true
@@ -1167,7 +1180,7 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
         "Settings" -> 570.dp
-        "Account","Keyboard & Input","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Runtime & Performance" -> 530.dp
+        "Account","Keyboard & Input","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Runtime & Performance","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp

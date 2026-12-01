@@ -221,6 +221,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
+        journeyGeneration++
         activeAttachment=null
         mutable.update { current ->
             val latest = groupSessions(current.archive, current.sessionStarts).maxByOrNull { it.lastAt }
@@ -229,6 +230,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     } }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
+        journeyGeneration++
         activeAttachment=null
         val selected = groupSessions(state.value.archive, state.value.sessionStarts)
             .firstOrNull { it.startId == startId } ?: return

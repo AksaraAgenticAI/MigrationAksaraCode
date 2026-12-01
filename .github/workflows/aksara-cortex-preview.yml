@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Fast engineering regression preflight
-        run: node --test tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs android-native/game-tests/*.test.cjs
+        run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs android-native/game-tests/*.test.cjs
       - name: Verify ARM64 source contracts
         run: |
           bash -n android-native/scripts/build-cortex-workstation.sh

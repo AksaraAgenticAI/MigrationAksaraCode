@@ -16,11 +16,13 @@ import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
 import kotlinx.coroutines.*
 
-@Composable internal fun CortexProfiles(slot:CortexSlot,canChange:()->Boolean,onActivated:(CortexProfileInfo?)->Unit) {
+@Composable internal fun CortexProfiles(slot:CortexSlot,canChange:()->Boolean,onActivated:(CortexProfileInfo?)->Unit,evidence:CortexProviderEvidence?=null) {
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
     var snapshot by remember(slot){mutableStateOf<CortexProfileSnapshot?>(null)}
     var notice by remember(slot){mutableStateOf("")}
+    var modelProbe by remember(slot){mutableStateOf<CortexModelProbe?>(null)}
+    var probing by remember(slot){mutableStateOf(false)}
     var busy by remember(slot){mutableStateOf(false)}
     var add by remember(slot){mutableStateOf(false)}
     var provider by remember(slot){mutableStateOf(CortexProfileRoutes.providers(slot).first())}
@@ -36,7 +38,7 @@ import kotlinx.coroutines.*
             try{
                 withContext(Dispatchers.IO){action()}
                 refresh()
-                if(activated)onActivated(snapshot?.profiles?.firstOrNull{it.id==snapshot?.active})
+                if(activated){modelProbe=null;onActivated(snapshot?.profiles?.firstOrNull{it.id==snapshot?.active})}
                 key="";add=false
             }catch(e:CancellationException){throw e}
             catch(_:Exception){notice="Profile operation failed. Check input or vault availability."}
@@ -53,6 +55,31 @@ import kotlinx.coroutines.*
                 else AksaraSettingsRow("Remove "+profile.name,"trash",{mutate({CortexProfileVault.remove(context,slot,profile.id)})})
             }
         }
+        if(data.active!=null){
+            AksaraButton(if(probing)"Checking…" else "Check Model Catalog",{
+                if(probing||busy)return@AksaraButton
+                val activeId=data.active
+                probing=true;modelProbe=null
+                scope.launch{
+                    try{
+                        val result=withContext(Dispatchers.IO){CortexProfileVault.probe(context,slot,activeId)}
+                        if(snapshot?.active==activeId)modelProbe=result
+                    }catch(e:CancellationException){throw e}catch(_:Exception){notice="Model catalog check failed"}
+                    finally{probing=false}
+                }
+            },Modifier.fillMaxWidth(),enabled=!probing&&!busy)
+            modelProbe?.let{probe->AksaraSettingsCluster{
+                AksaraText("HTTP "+(probe.http?.toString()?:"—")+" · "+probe.elapsedMs+" ms",size=11f)
+                AksaraText(probe.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                if(probe.http==200)AksaraText("Models observed: "+probe.count+" · "+if(probe.modelObserved)"Selected model listed" else "Selected model not observed",size=10.5f)
+            }}
+        }
+        evidence?.let{receipt->AksaraSettingsCluster{
+            AksaraText(if(receipt.verified)"Inference verified" else "Inference not verified",size=12f,weight=600)
+            AksaraText(receipt.operation+" · Exit "+receipt.exit+" · "+receipt.elapsedMs+" ms",size=11f)
+            AksaraText("Events: "+receipt.events+" · Text: "+receipt.textEvents+" · Tool results: "+receipt.toolResults,size=11f)
+            if(receipt.diagnostic.isNotBlank())AksaraText(receipt.diagnostic,size=11f)
+        }}
         AksaraButton(if(add)"Cancel" else "Your Own API Key",{add=!add;key=""},Modifier.fillMaxWidth(),enabled=!busy)
         if(add){
             AksaraSettingsCluster{

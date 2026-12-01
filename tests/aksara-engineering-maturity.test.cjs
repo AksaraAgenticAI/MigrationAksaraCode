@@ -57,7 +57,7 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
   assert.match(s,/val page=currentPage/);
   assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
-  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
   assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
   assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
