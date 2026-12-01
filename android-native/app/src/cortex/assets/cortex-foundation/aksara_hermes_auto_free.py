@@ -114,9 +114,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
-def request(url, payload=None, horde=False, timeout=45):
+def request(url, payload=None, horde=False, timeout=45, bearer=None):
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "User-Agent": "Aksara-Hermes/1.0", "X-Title": "Aksara Hermes"}
-    if horde:
+    if bearer is not None:
+        headers["Authorization"] = "Bearer " + bearer
+    elif horde:
         headers["Authorization"] = "Bearer 0000000000"
     data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
     return OPENER.open(urllib.request.Request(url, data=data, headers=headers), timeout=timeout)
@@ -188,10 +190,24 @@ def valid_completion(value):
     msg = first.get("message")
     return isinstance(msg, dict) and bool(msg.get("content") or msg.get("tool_calls"))
 
+class PersonalRoute:
+    ENDPOINTS = {"openrouter": "https://openrouter.ai/api/v1", "openai": "https://api.openai.com/v1"}
+
+    def __init__(self, provider, model, key):
+        if provider not in self.ENDPOINTS or not re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}", model) or not re.fullmatch(r"[A-Za-z0-9._~+/=:-]{8,2048}", key):
+            raise ValueError("Invalid personal provider profile")
+        self.provider = provider
+        self.model = model
+        self.key = key
+
+    def __repr__(self):
+        return "<personal provider route>"
+
 class Router:
-    def __init__(self, token, profile=None):
+    def __init__(self, token, profile=None, personal=None):
         self.token = token
-        self.health_path = profile / ".aksara-auto-free-health.json" if profile is not None else None
+        self.personal = personal
+        self.health_path = profile / ".aksara-auto-free-health.json" if profile is not None and personal is None else None
         self.cooldowns = {}
         self.lock = threading.Lock()
         self.last = None
@@ -215,7 +231,8 @@ class Router:
 
     def candidates(self):
         with self.lock:
-            return [route for route in ROUTES if self.cooldowns.get(route, 0) <= time.monotonic()]
+            routes = (self.personal.provider,) if self.personal is not None else ROUTES
+            return [route for route in routes if self.cooldowns.get(route, 0) <= time.monotonic()]
 
     def failed(self, route, seconds):
         with self.lock:
@@ -229,7 +246,8 @@ class Router:
             self.persist()
         # No prompt, credential or tool data is logged.
         safe = re.sub(r"[^A-Za-z0-9._:/@+-]", "", str(model))[:160]
-        print("HERMES_AUTO_FREE provider=%s model=%s" % (route, safe), file=__import__("sys").stderr, flush=True)
+        prefix = "HERMES_BYOK" if self.personal is not None else "HERMES_AUTO_FREE"
+        print("%s provider=%s model=%s" % (prefix, route, safe), file=__import__("sys").stderr, flush=True)
 
     def handler(self):
         router = self
@@ -268,11 +286,17 @@ class Router:
                         raise ValueError("managed model required")
                 except (ValueError, TypeError):
                     return self.json_reply(400, {"error":{"message":"Invalid managed chat request"}})
+                last_status = 0
                 for route in router.candidates():
                     committed = False
                     try:
-                        base, payload = payload_for(route, original)
-                        with request(base + "/chat/completions", payload, route == "AI Horde", timeout=75 if route == "AI Horde" else 40) as response:
+                        personal = router.personal
+                        if personal is None:
+                            base, payload = payload_for(route, original)
+                        else:
+                            base = personal.ENDPOINTS[personal.provider]
+                            payload = dict(original, model=personal.model)
+                        with request(base + "/chat/completions", payload, route == "AI Horde", timeout=75 if route == "AI Horde" else 40, **({"bearer": personal.key} if personal is not None else {})) as response:
                             if original.get("stream"):
                                 # Forward only after a valid first data frame; never retry
                                 # after output has reached Hermes (tool calls may be partial).
@@ -334,6 +358,7 @@ class Router:
                         return
                     except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError, TypeError, KeyError) as error:
                         status = getattr(error, "code", 0)
+                        last_status = status or 0
                         retry = getattr(error, "headers", {}).get("Retry-After", "") if getattr(error, "headers", None) else ""
                         router.failed(route, min(300, max(60, int(retry))) if str(retry).isdigit() else 60 if status == 429 else 15)
                         if isinstance(error, urllib.error.HTTPError):
@@ -342,12 +367,15 @@ class Router:
                             router.incomplete = True
                             self.close_connection = True
                             return
+                if router.personal is not None:
+                    status = last_status if last_status in (400, 401, 402, 403, 404, 429) else 503
+                    return self.json_reply(status, {"error":{"message":"Selected provider request failed (HTTP %d); no fallback" % status,"type":"provider_unavailable"}})
                 return self.json_reply(503, {"error":{"message":"Hermes Auto Free: no compatible free provider available","type":"provider_unavailable"}})
         return Handler
 
 @contextlib.contextmanager
-def serve(token, profile=None):
-    router = Router(token, profile)
+def serve(token, profile=None, personal=None):
+    router = Router(token, profile, personal)
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = True
