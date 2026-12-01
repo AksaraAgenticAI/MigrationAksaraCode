@@ -53,8 +53,12 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
 test("Cortex tab retains selectable semantics without rectangular indication",()=>{
  const s=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
- assert.ok(chip.includes(".clip(RoundedCornerShape(24.dp)).selectable("));
- assert.ok(chip.includes("indication=null,role=Role.Tab,onClick=onSelect"));
+ assert.ok(chip.includes("aksaraMotionClick(selected=selected,onClick=onSelect)"));
+ const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
+ assert.ok(motion.includes("pressLayer.selectable("));
+ assert.ok(motion.includes("indication=null,role=Role.Tab,onClick=activate"));
+ assert.ok(chip.includes("border=Color.Transparent,surfaceTint=selectedTint"));
+ assert.ok(!chip.includes("drawLine("));
  assert.ok(s.includes('if(title !in setOf("GitHub","Packages","Doctor","Storage")) HorizontalDivider'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
