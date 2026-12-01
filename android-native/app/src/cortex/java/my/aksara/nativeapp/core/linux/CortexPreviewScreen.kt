@@ -730,7 +730,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Account" -> LocalAccountSettings()
                 "Keyboard & Input" -> AksaraSettingsCluster {
-                    AksaraSettingsRow("Terminal Extra Keys","terminal",{
+                    AksaraSettingsRow("Terminal Extra Keys","keyboard",{
                         extraKeys=!extraKeys
                         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
                         if(!extraKeys)vm.resetExtraModifiers()
@@ -739,8 +739,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Ubuntu","OpenCode","Hermes" -> {
                     val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
                     CortexProfiles(slot,canChange={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null},onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
-                    CortexModalAction("Open "+slot.label,"terminal"){vm.selectSlot(slot);dialog=""}
-                    if(slot!=CortexSlot.MAIN) CortexModalAction("Test Connection","activity"){
+                    CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog=""}
+                    if(slot!=CortexSlot.MAIN) CortexModalAction("Test Connection","network"){
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
                     }
                 }
@@ -757,12 +757,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         androidx.compose.foundation.text.selection.SelectionContainer {
                             Text(clipboardPreview.take(12000),color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=12.sp)
                         }
-                        CortexModalAction("Paste","file-text"){setInput(clipboardPreview);closeDialog()}
+                        CortexModalAction("Paste","clipboard"){setInput(clipboardPreview);closeDialog()}
                     }
                 }
                 "Runtime" -> {
                     CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady)
-                    if(!transcriptBusy && vm.session?.emulator!=null) CortexModalAction("Save Output","file-text") {
+                    if(!transcriptBusy && vm.session?.emulator!=null) CortexModalAction("Save Output","save") {
                         val output=vm.session?.emulator?.screen?.transcriptText
                         if(output!=null) {
                             val snapshot=my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint.capture(selectedSlot.name,output)
@@ -775,7 +775,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                             }
                         }
                     }
-                    if(!transcriptBusy) CortexModalAction("Saved Output","file-text") {
+                    if(!transcriptBusy) CortexModalAction("Saved Output","archive") {
                         outputSlot=selectedSlot;savedOutput=null;transcriptNotice="";dialog="Saved Output"
                     }
                     if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=uiTextColor(muted),fontSize=11.sp)
@@ -1377,7 +1377,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
                 }
             }
         }
-        if(inventory==null || cortexPackageGroups.any{g->g.packages.any{inventory?.containsKey(it)!=true}}) CortexModalAction("Install All Developer Tools","terminal"){command(CortexPreviewRuntime.packageCommand)}
+        if(inventory==null || cortexPackageGroups.any{g->g.packages.any{inventory?.containsKey(it)!=true}}) CortexModalAction("Install All Developer Tools","package"){command(CortexPreviewRuntime.packageCommand)}
     } else {
         val group=selected!!
         TextButton(onClick={selected=null}){Text("Back to Packages",color=uiAccent())}
@@ -1387,7 +1387,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             CortexStatusLine(pkg,inventory?.get(pkg) ?: if(inventory==null) "Checking" else "Missing",if(inventory?.containsKey(pkg)==true) green else muted)
         }
         val missing=group.packages.filter{inventory?.containsKey(it)!=true}
-        if(inventory!=null && missing.isNotEmpty()) CortexModalAction("Install Missing Packages","terminal"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
+        if(inventory!=null && missing.isNotEmpty()) CortexModalAction("Install Missing Packages","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
     }
 }
 
@@ -1489,12 +1489,12 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     if(running) TextButton(onClick={request=0;running=false;exit=null}){Text("Cancel Diagnostics",color=uiAccent())}
     else {
         CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}
-        CortexModalAction("Network Diagnostics","terminal"){quick=false;network=true;request++}
+        CortexModalAction("Network Diagnostics","network"){quick=false;network=true;request++}
         if(checks.any{it.contains("APT",true)||it.contains("Dpkg",true)} && checks.any{it.startsWith("[FAIL")&&(it.contains("APT",true)||it.contains("Dpkg",true))})
-            CortexModalAction("Repair APT","terminal"){command("aksara-doctor --repair-apt")}
-        if(checks.any{it.contains("Degraded")||it.contains("Interrupted")}) CortexModalAction("Recover Stale Readiness","terminal"){command("aksara-doctor --recover")}
-        if(checks.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")})CortexModalAction("Repair Workstation (Offline)","terminal"){command("aksara-doctor --repair-workstation")}
-        CortexModalAction("Dependency Inventory","terminal"){command("aksara-doctor --dependencies")}
+            CortexModalAction("Repair APT","utilities"){command("aksara-doctor --repair-apt")}
+        if(checks.any{it.contains("Degraded")||it.contains("Interrupted")}) CortexModalAction("Recover Stale Readiness","refresh"){command("aksara-doctor --recover")}
+        if(checks.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")})CortexModalAction("Repair Workstation (Offline)","toolchain"){command("aksara-doctor --repair-workstation")}
+        CortexModalAction("Dependency Inventory","grid"){command("aksara-doctor --dependencies")}
     }
 }
 

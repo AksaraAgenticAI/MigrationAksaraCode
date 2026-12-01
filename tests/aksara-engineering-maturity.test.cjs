@@ -203,7 +203,8 @@ test("unified dialog chrome has no optional subtitle or redundant tutorial foote
   assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
   assert.doesNotMatch(o,/Autonomous reasoning, adaptive learning and code execution/);
-  assert.match(o,/Preserve the locked literary header/);
+  assert.match(o,/Preserve literary layout and dismissal; use the shared visual typography/);
+  assert.match(o,/AksaraButton\("×",requestClose,Modifier.width\(36.dp\)/);
 });
 test("one shared header and one parent route replace overlapping navigation chrome",()=>{
   const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),a=read(main+"feature/chat/AksaraAdvancedSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
@@ -311,13 +312,15 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.doesNotMatch(r,/onLongClickLabel="Adaptive AI"|onAdaptive:\(/);
 });
 
-test("V40 unifies UI heading families while protecting literature",()=>{
+test("Global foundation unifies UI heading families while preserving literary access protection",()=>{
  const f=read(main+"core/design/AksaraFluidity.kt"),h=read(main+"feature/chat/AksaraGlassModal.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
  assert.match(f,/val heading get\(\) = body/);
  assert.match(f,/val dialog get\(\) = body/);
  assert.match(f,/val literaryDialog by lazy/);
  assert.match(h,/weight=600/);
  assert.match(h,/else AksaraUnifiedGlass.primary/);
- assert.match(o,/FluidityTypography.literaryDialog/);
+ assert.match(o,/family=if\(LocalFluidityEnabled.current\)FluidityTypography.dialog else AksaraTypography.body/);
+ assert.match(o,/PERMANENT READ-ONLY · ACCESS DENIED/);
+ assert.match(o,/AksaraIcon\("shield",Modifier.size\(29.dp\),Color\(0xffffa29c\)\)/);
  assert.match(f,/R\.font\.jetbrains_mono_regular/);
 });

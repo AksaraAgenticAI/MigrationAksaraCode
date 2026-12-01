@@ -11,7 +11,7 @@ import org.junit.Test
 
 class PhaseOneFoundationContractTest {
     @Test fun cortexSemanticIconsAreRegistered() {
-        val icons=listOf("keyboard","terminal","cortex-folder","activity","gauge","journal","repo-branch","key","toolchain","utilities","package","refresh","shield","settings","arrow-right")
+        val icons=listOf("keyboard","terminal","cortex-folder","activity","gauge","journal","repo-branch","key","toolchain","utilities","package","refresh","shield","settings","arrow-right","clipboard","save","archive","trash","network","grid")
         assertEquals(icons.size,icons.toSet().size)
         icons.forEach { assertTrue("Unknown icon: $it",isKnownAksaraIcon(it)) }
     }

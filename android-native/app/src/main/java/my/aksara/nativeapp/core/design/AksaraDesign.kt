@@ -210,6 +210,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
 }
 private val iconPaths = mapOf(
+    "clipboard" to listOf("M9 4H6v18h12V4h-3","M9 2h6v5H9Z","M9 12h6m-6 4h6"),
+    "save" to listOf("M4 3h13l4 4v14H3V3Z","M7 3v7h10V3M7 21v-7h10v7"),
+    "archive" to listOf("M3 3h18v5H3Z","M5 8v13h14V8M9 12h6"),
+    "trash" to listOf("M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"),
     "keyboard" to listOf("M3 5h18v14H3Z","M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1M8 16h8"),
     "cortex-folder" to listOf("M2.4 18.72V6H9.6L12.24 9.12H21.36V18.72Z"),
     "gauge" to listOf("M4 19a9 9 0 1 1 16 0Z","M12 15l4-5M7 12l1 1M12 7v2M17 12l-1 1"),
@@ -249,7 +253,7 @@ private val iconPaths = mapOf(
     "crossed-swords" to listOf("M4 4l3.5 1 10.5 10.5M20 20l-5-5", "M20 4l-3.5 1L6 15.5M4 20l5-5", "M3.5 17.5l3 3M17.5 17.5l3 3"),
     "chat" to listOf("M4 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z", "M6 9h9M6 13h6"),
     "research" to listOf("M5 3h10l4 4v4M15 3v4h4M5 3v18h10", "M14.5 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0Z", "m21 20 2 2"),
-    "activity" to listOf("M3 20h18", "M5 17 9 12l3 3 6-9", "m15 6h3v3"),
+    "activity" to listOf("M2 12h4l3-7 5 14 3-7h5"),
     "external" to listOf("M13 4h7v7M20 4l-9 9", "M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"),
 
     "location" to listOf(

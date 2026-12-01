@@ -12,7 +12,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('view.dispatchKeyEvent(KeyEvent('));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('if(title=="Settings")Modifier else Modifier.verticalScroll'));
- assert.ok(c.includes('CortexModalAction("Paste","file-text"){setInput(clipboardPreview);closeDialog()}'));
+ assert.ok(c.includes('CortexModalAction("Paste","clipboard"){setInput(clipboardPreview);closeDialog()}'));
 });
 test('Journey capsules and source assets retain intended scope',()=>{
  const s=read(main+'feature/chat/AksaraScreen.kt');
