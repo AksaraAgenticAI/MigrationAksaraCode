@@ -100,3 +100,38 @@ test("Cortex sessions share actual press interaction with a spring-selected tint
   assert.match(m,/pressLayer.clickable\([\s\S]*?interactionSource=interaction/);
   assert.match(m,/hapticFeedback&&selected!=true/);
 });
+
+
+test("Today has one permanent pager route, one overlay host and six shared glass tiles",()=>{
+  const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
+  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,6);
+  assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
+  assert.match(s,/role=LiquidGlassRole.Floating,border=Color.Transparent,content=content/);
+  assert.doesNotMatch(s,/var showLocationDialog/);
+  assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
+  assert.match(s,/if\(detailWindow=="tutorial"\)[\s\S]*?else if\(!showLocationDialog\)[\s\S]*?else \{/);
+  assert.match(s,/if\(active && detailWindow!=null\)Modifier.hazeSource\(scene\)/);
+  assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
+  assert.match(s,/LocalFluidityIme provides imeOpen/);
+  assert.match(s,/val feedActive=active && resumed/);
+  assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone\)/);
+  assert.match(s,/LaunchedEffect\(permissionLocation\)/);
+  assert.match(s,/var dragDown=0f/);
+  assert.doesNotMatch(s,/var dragDown by remember/);
+  assert.match(c,/TodayScreen\(active=pagerState.settledPage==todayPage/);
+  assert.match(c,/todayPage -> !todayDialogVisible/);
+  assert.match(c,/enabled=screenActive && overlay!=null/);
+});
+test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{
+  const t=read(main+"feature/today/TutorialScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt"),r=read(main+"feature/today/TutorialRegistry.kt");
+  assert.doesNotMatch(t,/\bclickable\(/);
+  assert.doesNotMatch(d,/\bclickable\(/);
+  assert.match(t,/aksaraBouncyClick\(onClick=onClick\)/);
+  assert.match(d,/aksaraBouncyClick\(enabled=date!=null\)/);
+  assert.match(t,/family=FluidityTypography.dialog/);
+  assert.match(d,/family=FluidityTypography.dialog/);
+  assert.match(t,/fluidityBackProgress\(enabled=true/);
+  assert.match(r,/Tekan ikon tiga baris di kiri header Main Chat/);
+  assert.match(r,/Buka kad waktu solat untuk countdown, progress/);
+  assert.doesNotMatch(r,/Akses swipe Today ditangguhkan/);
+});
