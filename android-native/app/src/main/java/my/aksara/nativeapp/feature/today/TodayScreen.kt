@@ -229,10 +229,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             delay(if(detailWindow=="clock")1_000L else 30_000L)
         }
     }
-    LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone) {
+    LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate()) {
         if(!feedActive)return@LaunchedEffect
         withFrameNanos { }
         val forceReload=epoch>consumedRefreshEpoch
+        if(dashboard.prayer?.value?.date?.let{it!=clock.toLocalDate()}==true)dashboard.prayer=null
         consumedRefreshEpoch=epoch
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
         launch { dashboard.github=repo.github(force=forceReload) }
@@ -300,7 +301,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             else->"Tiada acara akan datang dalam sumber"
         }
     }
-    val prayerNow=LocalTime.now(malaysiaZone)
+    val prayerNow=clock.toLocalTime()
     val countdown=nextPrayer(dashboard.prayer?.value,prayerNow)
     LaunchedEffect(feedActive, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
         if(feedActive) {
@@ -355,7 +356,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
 
 
-                AksaraDialogHeader("Aksara Today",onBack=onBack)
+                AksaraDialogHeader("Dashboard",onBack=onBack)
                 // Six cards in five rows. Clock and weather are independent side-by-side glass surfaces.
                 TodayCard(Modifier.fillMaxWidth().weight(if(compact).15f else .11f),"Aksara AI Tutorial",onClick={ detailWindow="tutorial" }) {
                     Row(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=4.dp),
@@ -428,7 +429,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             }
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
                             "Aktifkan lokasi atau pilih zon dalam butiran."
-                            else "Waktu solat tidak tersedia.")
+                            else if(dashboard.prayer==null)"Memuatkan jadual solat…"
+                            else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
                 TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .18f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
@@ -490,7 +492,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             val buildId=BuildConfig.SOURCE_COMMIT_SHA
                             val apkIdentity=if(buildId.isNotBlank()) "APK "+buildId.take(7)
                                 else "APK "+BuildConfig.VERSION_NAME.take(17)
-                            AksaraText(apkIdentity+" · CI: "+commit.ci,
+                            AksaraText(apkIdentity+" · Commit CI: "+commit.ci,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }
@@ -518,6 +520,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     onNavigate={ detailWindow=it },
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }
+                        if(manualPrayerZone!=selected)dashboard.prayer=null
                         manualPrayerZone=selected
                         zonePrefs.edit().apply {
                             if(selected==null)remove("manual_zone")

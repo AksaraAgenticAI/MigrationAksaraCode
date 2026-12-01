@@ -55,7 +55,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     Spacer(Modifier.height(8.dp))
     AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=22.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         BasicTextField(query,{query=it.take(100)},Modifier.fillMaxSize().padding(12.dp),
-            singleLine=true,textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraColors.gold),
+            singleLine=true,textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
             decorationBox={inner->Box{if(query.isEmpty())AksaraText("Cari judul atau bait puisi",size=12f,color=AksaraColors.muted);inner()}})
     }
     if(error!=null)AksaraText(error.orEmpty(),size=11f,color=Color(0xffffaa9d))
@@ -70,11 +70,11 @@ private data class Section(val title:String,val paragraphs:List<String>)
             Column(Modifier.fillMaxWidth().padding(13.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     AksaraText(poem.title,Modifier.weight(1f),size=11.5f,weight=600)
-                    AksaraText(if(selected==poem.id)"−" else "+",size=16f,color=AksaraColors.gold)
+                    AksaraText(if(selected==poem.id)"−" else "+",size=16f,color=AksaraUnifiedGlass.secondary)
                 }
                 if(selected==poem.id){
                     Spacer(Modifier.height(12.dp))
-                    AksaraText(poem.lines.joinToString("\n"),size=13f,line=21f,color=Color(0xffefdfc9))
+                    AksaraText(poem.lines.joinToString("\n"),size=13f,line=21f,color=AksaraUnifiedGlass.primary)
                 }
             }
         }
@@ -126,7 +126,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     Spacer(Modifier.height(15.dp))
     chapter.paragraphs.forEach{paragraph->
         if(paragraph.isNotBlank()){
-            AksaraText(paragraph,size=13.5f,line=23f,color=Color(0xfff2e9df))
+            AksaraText(paragraph,size=13.5f,line=23f,color=AksaraUnifiedGlass.primary)
             Spacer(Modifier.height(13.dp))
         }
     }

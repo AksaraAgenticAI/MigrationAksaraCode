@@ -116,7 +116,7 @@ internal class AksaraLocalAccount(context:Context) {
         }
         if(editing) {
             BasicTextField(draft,{draft=it.take(64)},Modifier.fillMaxWidth().padding(8.dp),
-                singleLine=true,textStyle=AksaraTypography.style(14f,20f),cursorBrush=SolidColor(uiAccent()))
+                singleLine=true,textStyle=AksaraTypography.style(14f,20f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 AksaraButton(uiLabel("Cancel","Batal"),{editing=false},Modifier.weight(1f))
                 AksaraButton(uiLabel("Save","Simpan"),{account.changeName(draft);editing=false},Modifier.weight(1f))

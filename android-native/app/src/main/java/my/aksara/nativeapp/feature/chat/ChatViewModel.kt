@@ -283,7 +283,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
                 val recentId=current.lastProvider.takeIf { current.completedRequests>completedAtStart && it in ProviderConnectionStatus.expected }
                 val resolvedStatuses=statuses.map{(id,status)->id to if(id==recentId && status=="ready")"online" else status}
-                val resolvedHealth=providerHealth.copy(providers=providerHealth.providers.map{row->if(row.id==recentId&&row.status=="ready")row.copy(status="online",http=200,latencyMs=current.lastRequestMs,model=current.lastModel.ifBlank{row.model},reason="Inferens berjaya pada sesi ini")else row})
+                val resolvedHealth=providerHealth.copy(providers=providerHealth.providers.map{row->if(row.id==recentId&&row.status=="ready")row.copy(status="online",http=200,latencyMs=current.lastRequestMs,model=current.lastModel.ifBlank{row.model},reason="Inferens berjaya pada sesi ini",lastInference=current.providerHealth?.providers?.firstOrNull{it.id==row.id}?.lastInference ?: row.lastInference)else row})
                 current.copy(
                 providers = resolvedStatuses, providerDetails = details,
                 capabilities = capabilities, modelRegistry = modelRegistry,
@@ -942,7 +942,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull())
                         }
                     }, providers = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providers.map { (id,status) -> id to if(id==event.provider) "online" else status } else value.providers,
-                        providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini") else row }) } else value.providerHealth,
+                        providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini",lastInference=ProviderCheckEvidence(200,android.os.SystemClock.elapsedRealtime()-inferenceStarted,System.currentTimeMillis(),"session_inference")) else row }) } else value.providerHealth,
                         nativeTrace = if(event is ChatEvent.Done) value.nativeTrace?.let{trace->trace.copy(outcome=if(event.researchStatus=="native_unavailable")"unavailable" else "done",provider=event.provider,model=event.model,audit=event.nativeAudit,acceptedCoreSkills=event.acceptedCoreSkills?.filter{it in trace.coreSkills},http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)} else value.nativeTrace,
                         lastProvider = if(event is ChatEvent.Done) event.provider else value.lastProvider,
                         lastModel = if(event is ChatEvent.Done) event.model else value.lastModel,

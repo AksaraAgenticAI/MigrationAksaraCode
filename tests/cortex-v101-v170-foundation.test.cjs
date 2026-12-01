@@ -40,7 +40,8 @@ test('compact header removes redundant status nodes and preserves tab controls',
   const chip=section(screen,'private fun CortexSessionChip','private fun CortexAgentSlotPreview');
   assert.match(chip,/height\(51.dp\)/);assert.doesNotMatch(chip,/Text\(status/);
   assert.match(screen,/"GitHub" to "repo-branch"/);
-  assert.match(screen,/private fun CortexRepoBranch/);
+  assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
+  assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
 });
 test('Hermes automatic profile migration uses private atomic files and no manual keys',()=>{
@@ -99,7 +100,8 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
  assert.match(screen,/"Storage" to "cortex-folder"/);
- assert.match(screen,/private fun CortexFolderIcon/);
+ assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
+ assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
 test('native queue persists before admission and never replays an interrupted task',()=>{
  const queue=read(kotlin+'CortexNativeQueue.kt');

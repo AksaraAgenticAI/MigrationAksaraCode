@@ -27,7 +27,8 @@ import java.util.Date
     var installedAgents by remember(context){mutableStateOf(emptySet<String>())}
     var hermesEvidence by remember(context){mutableStateOf("Unverified")}
     var hermesPhase by remember(context){mutableStateOf("")}
-    LaunchedEffect(context){
+    LaunchedEffect(context,expandedId){
+        if(expandedId!="opencode")return@LaunchedEffect
         while(true){
             installedAgents=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
                 runCatching{
@@ -68,6 +69,7 @@ import java.util.Date
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
+            AdaptiveNeuralOverview(state,ProviderConnectionStatus.expected.associateWith(::normalizedStatus),backend?:"Gateway",ProviderConnectionStatus.label(state.providers))
             ProviderConnectionStatus.expected.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->

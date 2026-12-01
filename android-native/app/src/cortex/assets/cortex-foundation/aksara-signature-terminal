@@ -7,6 +7,11 @@ unset _cortex_profile
 # Runtime facts are queried inside the Ubuntu environment, never Android placeholders.
 _cortex_os=$( ( . /etc/os-release 2>/dev/null && printf '%s' "$PRETTY_NAME" ) )
 _cortex_kernel=$(uname -r 2>/dev/null)
+# Display only: retain the real kernel and all other runtime facts.
+if [[ $_cortex_kernel =~ ^([0-9]+\.[0-9]+\.[0-9]+) ]]; then _cortex_kernel=${BASH_REMATCH[1]}; fi
+if [[ -n $_cortex_kernel && ${AKSARA_ANDROID_RELEASE:-} =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+    _cortex_kernel+=" · Android $AKSARA_ANDROID_RELEASE"
+fi
 _cortex_arch=$(uname -m 2>/dev/null)
 printf '\033[38;2;223;193;139m%s\033[0m\n' 'Aksara Linux • Cortex Engine Terminal'
 printf '\033[38;2;181;169;160m%s\033[0m\n\n' 'Developer Workstation Environment'

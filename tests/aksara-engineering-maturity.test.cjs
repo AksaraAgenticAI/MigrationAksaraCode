@@ -20,7 +20,7 @@ test("Cortex removes only onboarding heading, retains consent and content; quick
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
   for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
-  assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) pale/);
+  assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium/);
 });
 test("Motion timing retains shared tokens and protected literary scope", () => {
@@ -119,14 +119,14 @@ test("Today has one direct workspace route, one overlay host and six shared glas
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);
-  assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone\)/);
+  assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate\(\)\)/);
   assert.match(s,/LaunchedEffect\(permissionLocation\)/);
   assert.match(s,/var dragDown=0f/);
   assert.doesNotMatch(s,/var dragDown by remember/);
   assert.match(c,/TodayScreen\(active=true/);
   assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
   assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);
-  assert.match(s,/AksaraDialogHeader\("Aksara Today",onBack=onBack\)/);
+  assert.match(s,/AksaraDialogHeader\("Dashboard",onBack=onBack\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{
@@ -203,7 +203,8 @@ test("unified dialog chrome has no optional subtitle or redundant tutorial foote
   assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
   assert.doesNotMatch(o,/Autonomous reasoning, adaptive learning and code execution/);
-  assert.match(o,/Preserve the locked literary header/);
+  assert.match(o,/Preserve literary layout and dismissal; use the shared visual typography/);
+  assert.match(o,/AksaraButton\("×",requestClose,Modifier.width\(36.dp\)/);
 });
 test("one shared header and one parent route replace overlapping navigation chrome",()=>{
   const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),a=read(main+"feature/chat/AksaraAdvancedSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
@@ -255,7 +256,9 @@ test("appearance separates icon color from accent and preserves semantic status"
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   assert.ok(c.includes('Text(selectedSlot.label,color=uiAccent()'));
-  assert.ok(c.includes('CortexFolderIcon(Modifier.size(16.dp),if(enabled) uiIconAccent() else muted)'));
+  assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
+  assert.ok(c.includes('"Storage" to "cortex-folder"'));
+  assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiAccent())'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));
@@ -302,20 +305,82 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-permission"\)\}/);
   assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
   assert.match(s,/"connection"->connectionParent.also/);
-  assert.match(o,/NativeThinkingContent\(state,onMode\)\s+AdaptiveEntryRow\(state,showStatus=false\)/);
+  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?ProviderHealthContent\(state,onRefresh/);
+  assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
   const account=u.split("val account=LocalAksaraAccount.current")[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
   assert.match(r,/ProviderConnectionStatus.label\(state.providers\)/);
   assert.doesNotMatch(r,/onLongClickLabel="Adaptive AI"|onAdaptive:\(/);
 });
 
-test("V40 unifies UI heading families while protecting literature",()=>{
+test("Global foundation unifies UI heading families while preserving literary access protection",()=>{
  const f=read(main+"core/design/AksaraFluidity.kt"),h=read(main+"feature/chat/AksaraGlassModal.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
  assert.match(f,/val heading get\(\) = body/);
  assert.match(f,/val dialog get\(\) = body/);
  assert.match(f,/val literaryDialog by lazy/);
  assert.match(h,/weight=600/);
  assert.match(h,/else AksaraUnifiedGlass.primary/);
- assert.match(o,/FluidityTypography.literaryDialog/);
+ assert.match(o,/family=if\(LocalFluidityEnabled.current\)FluidityTypography.dialog else AksaraTypography.body/);
+ assert.match(o,/PERMANENT READ-ONLY · ACCESS DENIED/);
+ assert.match(o,/AksaraIcon\("shield",Modifier.size\(29.dp\),Color\(0xffffa29c\)\)/);
  assert.match(f,/R\.font\.jetbrains_mono_regular/);
+});
+
+test("Phase II shares bounded adaptive message and composer geometry without changing terminal execution",()=>{
+ const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const c=read(cortex),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+ assert.match(layout,/val draft=currentDraft.value/);
+ assert.match(layout,/AksaraTypography.style\(11f,18f/);
+ assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."/);
+ assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder\)/g)||[]).length,2);
+ assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
+ assert.match(c,/adaptive=nativeSelected/);
+ assert.match(c,/heightIn\(min=54.dp,max=164.dp\)/);
+ assert.match(c,/height\(54.dp\)/);
+ assert.match(c,/enabled=enabled,singleLine=true/);
+ assert.match(chat,/adaptiveMessageWidth\(message.text/);
+ assert.match(agent,/adaptiveMessageWidth\(value,cap/);
+ assert.match(agent,/Box\(Modifier.width\(bubbleWidth\).clip\(bubbleShape\)/);
+ assert.match(metrics,/messageNeedsWideLayout/);
+ assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
+ assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
+ assert.match(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
+ assert.match(c,/onInterrupt=\{vm.interrupt\(\)\}/);
+});
+
+test("Phase III keeps verified prayer dates and shared runtime samples; voice bypasses redundant disclosure",()=>{
+ const repo=read(main+"feature/today/TodayRepository.kt"),chat=read(main+"feature/chat/AksaraScreen.kt"),voice=read(main+"feature/voice/VoiceContent.kt"),screen=read(cortex);
+ assert.match(repo,/const val ANDROID_BRANCH="development"/);
+ assert.match(repo,/head_sha="\+commits.getJSONObject/);
+ assert.match(repo,/prayer-zone:\$lat:\$lon/);
+ assert.match(repo,/TodayParsers.prayer\(raw,zone,today\)/);
+ assert.match(repo,/solat.my\/api\/monthly/);
+ assert.doesNotMatch(repo,/indexed.singleOrNull/);
+ assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
+ assert.match(voice,/onClose=endSession/);
+ assert.match(voice,/if\(!ended\)\{ended=true;client.close\(\);latestClose\(\)\}/);
+ assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
+ assert.match(screen,/metrics=runtimeMetrics,onMonitor/);
+ assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
+});
+
+test("Phase IV shares provider overview, inline Listen and simplified display-only Cortex facts",()=>{
+ const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
+ const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
+ assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
+ assert.match(thinking,/ProviderHealthContent\(state,onRefresh/);
+ assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
+ assert.match(p,/AdaptiveNeuralOverview\(state,/);
+ const action=s.slice(s.indexOf('if(ai && onListen!=null)'),s.indexOf('if(ai && onRetry!=null)')+30);
+ assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
+ assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
+ assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
+ assert.match(listen,/TextToSpeech\(app\)/);
+ assert.match(listen,/abandonAudioFocusRequest/);
+ assert.match(s,/listen.stop\(\);voiceIndicator=VoiceLinkState.CONNECTING/);
+ assert.ok(search.indexOf('AksaraButton(uiLabel("New Chat"')>search.indexOf('AksaraFixedLazyPages('));
+ assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
+ assert.match(counts,/count==total\) total.toString\(\)/);
+ assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);
 });

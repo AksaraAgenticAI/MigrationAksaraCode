@@ -82,7 +82,7 @@ internal object TodayDetailParsers {
             val times=listOf("Subuh" to "fajr","Zohor" to "dhuhr","Asar" to "asr",
                 "Maghrib" to "maghrib","Isyak" to "isha")
                 .map { (label,key) -> label to item.optString(key).take(5) }
-            if(times.any { !it.second.matches(Regex("[0-2][0-9]:[0-5][0-9]")) })continue
+            if(times.any { !it.second.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) })continue
             val date=item.optString("date")
             if(date.isNotBlank()) result+=TodayPrayerDate(date,item.optString("hijri"),times)
         }
@@ -196,7 +196,7 @@ internal class TodayDetailRepository(context:Context) {
     suspend fun development():TodayDevelopment=withContext(Dispatchers.IO) {
         val base=TodayDevelopmentSource.ANDROID_REPO
         // Independent feeds load concurrently, retaining individual TTL and stale fallback.
-        val android=async { cached("commits:migrated-android-main",20L*60_000L,TodayDetailParsers::commits) {
+        val android=async { cached("commits:migrated-android-development",20L*60_000L,TodayDetailParsers::commits) {
             get("$base/commits?sha=${TodayDevelopmentSource.encodedBranch}&per_page=12")
         } }
         val web=async { cached("commits:legacy-web-main",60L*60_000L,TodayDetailParsers::commits) {

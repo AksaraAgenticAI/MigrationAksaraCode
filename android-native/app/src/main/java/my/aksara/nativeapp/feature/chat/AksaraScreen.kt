@@ -79,13 +79,14 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins"
 )
 
-const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam bentuk, LUAS dalam pemikiran."
+const val WelcomeText = "Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam bentuk,\nLUAS dalam pemikiran."
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
     val account=remember(context.applicationContext){AksaraLocalAccount(context)}
     LaunchedEffect(account) { account.restorePicture() }
-    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account) {
+    val wallpaperPhoto=rememberAksaraWallpaperPhoto(appearance)
+    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account,LocalAksaraWallpaperPhoto provides wallpaperPhoto) {
         AksaraAppContent(vm,nativeRequest,onNativeConsumed)
     }
 }
@@ -235,6 +236,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     var currentPage by rememberSaveable { mutableStateOf(chatPage) }
     var todayOpen by rememberSaveable { mutableStateOf(false) }
     val todayBackdrop=remember { HazeState() }
+    val workspaceBackdrop=remember { HazeState() }
+    val workspaceScene=remember { HazeState() }
     val workspaceState=rememberSaveableStateHolder()
     var requestedPage by remember { mutableIntStateOf(currentPage) }
     val navigation=remember { WorkspaceNavigation { page -> requestedPage=page } }
@@ -298,6 +301,17 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(renderBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
+    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
+    Box(Modifier.fillMaxSize()) {
+        // The one wallpaper renderer is outside the destination's saveable-state scope.
+        // Modal sources sample this same layer plus their foreground, not another image.
+        Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(overlayVisible || linuxDialogVisible) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
+                Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                }
+            }
+        }
     workspaceState.SaveableStateProvider(page) {
       var destinationReady by remember(page) { mutableStateOf(false) }
       LaunchedEffect(page) {
@@ -310,7 +324,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop) else Modifier)) {
+      Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=1f) else Modifier)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
@@ -396,6 +410,9 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     }
     }
 
+    }
+    }
+
     // A document-picker selection is not consent for uploading multi-megabyte
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
@@ -444,7 +461,10 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
-    val backdrop = remember { HazeState() }; val scene = remember { HazeState() }
+    val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
+    val rootScene=LocalWorkspaceSceneBackdrop.current
+    val backdrop = rootBackdrop ?: remember { HazeState() }
+    val scene = rootScene ?: remember { HazeState() }
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
@@ -467,6 +487,19 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     var pendingJumpId by remember { mutableStateOf<String?>(null) }
     var highlightedMessageId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val listenScope=rememberCoroutineScope()
+    val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
+    LaunchedEffect(listen.error){listen.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()}}
+    LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
+    val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(listen,listenLifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)listen.stop()
+        }
+        listenLifecycle.addObserver(observer)
+        onDispose{listenLifecycle.removeObserver(observer);listen.stop()}
+    }
+
     val margins = aksaraDeviceMargins()
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
@@ -583,7 +616,13 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
     val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
-    fun open(value: String) {
+    fun open(requested: String) {
+        val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
+        val value=when {
+            microphoneGranted && requested=="voice-permission" -> "voice"
+            microphoneGranted && requested=="voice-permission-audio" -> "voice-audio"
+            else -> requested
+        }
         focus.clearFocus(); keyboard?.hide()
         if(value.startsWith("literary-notice:")){
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
@@ -597,7 +636,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
             workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
             return
         }
-        if(value in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.CONNECTING
+        if(value in setOf("voice","voice-audio")) {listen.stop();voiceIndicator=VoiceLinkState.CONNECTING}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
         overlay = value
@@ -615,7 +654,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         }
         onExternalConsumed(request.id)
     }
-    val fluidity=overlay !in setOf("library","novel","literary-notice")
+    val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
@@ -635,14 +674,14 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
             // Capture the full foreground only while a modal actually samples it.
-            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene) else Modifier)) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
                 Row(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                    WorkspaceHeaderIcon("menu","Aksara Today",{focus.clearFocus();keyboard?.hide();onOpenToday()})
+                    WorkspaceHeaderIcon("menu","Dashboard",{focus.clearFocus();keyboard?.hide();onOpenToday()})
                     WorkspaceHeaderIcon("search","Search",{open("search-hub")})
                     AksaraWorkspaceSwitch(false,Modifier.weight(1f))
                     WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
@@ -655,7 +694,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                             LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 if(state.messages.isEmpty()) item { AksaraChatBubble(Message("welcome","assistant",WelcomeText,fixedTimestamp?:System.currentTimeMillis()),fixedTimestamp=fixedTimestamp,initial=true) }
-                                if(state.messages.isNotEmpty()) item { AksaraChatBubble(Message("welcome-expanded","assistant","Antara aksara dan code,\nGAYA yang bebas,\nBEBAS dalam bentuk,\nLUAS dalam pemikiran.",fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp) }
+                                if(state.messages.isNotEmpty()) item { AksaraChatBubble(Message("welcome-expanded","assistant",WelcomeText,fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp) }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     if(state.busy && message.role=="assistant" && message.id==state.messages.lastOrNull()?.id) LiveExecutionCard(state)
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
@@ -663,6 +702,8 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                     Box(Modifier.fillMaxWidth().aksaraMotionEntrance(message.id,enabled=animateMessage)) {
                                     AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
                                         highlighted=highlightedMessageId==message.id,
+                                        listening=listen.activeId==message.id,
+                                        onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I.",message.text))
@@ -683,7 +724,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
-                                    if(message.role=="assistant"&&!message.incomplete&&message.id==state.messages.lastOrNull()?.id) LiveExecutionFeedback(state)
+                                    // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
                             if(!autoFollow && list.canScrollForward && state.messages.isNotEmpty()) {
@@ -760,7 +801,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
-                val composerStyle=AksaraTypography.style(16f,24f,color=if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text)
+                val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
@@ -784,7 +825,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box {
-                                    if(draft.isEmpty()) AksaraText(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),size=16f,line=24f,color=AksaraUnifiedGlass.muted)
+                                    if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."))
                                     inner()
                                 }})
                         },
@@ -807,7 +848,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
                 }
             }
             }
-            if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides (overlay in setOf("library","novel","literary-notice"))) {
+            if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
@@ -860,26 +901,15 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
-    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null) {
+    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false) {
     val ai=message.role!="user"
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
-        val bubbleWidth=when {
-            message.text.isEmpty()->53.dp
-            !ai||message.id=="welcome-expanded"->{
-                // Only content-sized bubbles need this additional width measurement.
-                // Ordinary assistant bubbles already occupy the available width.
-                val measure=rememberTextMeasurer();val density=LocalDensity.current
-                val padding=if(ai)26.dp else 24.dp
-                val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
-                val textSize=remember(message.text,contentWidth,density,style) {
-                    measure.measure(AnnotatedString(message.text),style,
-                        constraints=Constraints(maxWidth=with(density){(contentWidth-padding).roundToPx()})).size
-                }
-                minOf(contentWidth,maxOf(if(ai)0.dp else 96.dp,with(density){textSize.width.toDp()}+padding))
-            }
-            else->contentWidth
-        }
+        val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,
+            fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
+        val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
+        val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
+        val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,wide=studio||video)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f),horizontalAlignment=if(ai)Alignment.Start else Alignment.End) {
                 if(ai) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -905,19 +935,18 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                         } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraColors.muted)
                     }
                 }
-                else Row(Modifier.width(bubbleWidth),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){LocalAccountAvatar(Modifier.size(20.dp));AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=500,color=AksaraUnifiedGlass.primary)}
+                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){LocalAccountAvatar(Modifier.size(20.dp));AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=500,color=AksaraUnifiedGlass.primary)}
                 Spacer(Modifier.height(if(initial)6.dp else 8.dp))
                 AksaraGlassSurface(Modifier.width(bubbleWidth).testTagCompat("bubble").then(if(ai && onDetails!=null) Modifier.combinedClickable(onClick={},onLongClick=onDetails) else Modifier),radius=22.dp,
                     shape=RoundedCornerShape(22.dp),
                     role=LiquidGlassRole.Bubble,border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble) {
                     val pad=Modifier.padding(horizontal=if(ai)13.dp else 12.dp,vertical=if(initial)12.dp else if(ai)11.dp else 10.dp)
-                    if(message.text.isEmpty()) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
-                    else if(message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["}) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
+                    if(message.text.isEmpty() && !studio && !video) AksaraText("•••",pad,size=15f,line=23f,color=AksaraColors.gold)
+                    else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) AksaraText(message.text,pad,size=15f,line=23.85f,tracking=-.12f)
                     else Column(Modifier.fillMaxWidth()) {
-                        NativeMarkdown(message.text,pad)
-                        if(ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null)
-                            my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId)
-                        if(ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")})
+                        if(message.text.isNotEmpty()) NativeMarkdown(message.text,pad)
+                        if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
+                        if(video)
                             AutonomousVideoCard(message.id)
                     }
                 }
@@ -929,13 +958,14 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(9.dp),
                         verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         AksaraText((if(ai)"Diterima" else "Dihantar")+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.muted,tracking=.15f)
+                            Modifier.padding(horizontal=4.dp),size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.muted,tracking=.15f,readable=true)
                         if(!initial && !message.id.startsWith("welcome") && !message.incomplete) {
-                            if(onCopy!=null) AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(!ai && onReuse!=null) AksaraText(uiLabel("Reuse","Guna semula"),Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(onBranch!=null) AksaraText(uiLabel("Branch","Cabang"),Modifier.clickable{onBranch()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
-                            if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),Modifier.clickable{onRetry()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary)
+                            if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",Modifier.clickable{onListen()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(onCopy!=null) AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{onCopy()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(!ai && onReuse!=null) AksaraText(uiLabel("Reuse","Guna semula"),Modifier.clickable{onReuse(message.text)},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(onEdit!=null) AksaraText("Edit",Modifier.clickable{onEdit()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(onBranch!=null) AksaraText(uiLabel("Branch","Cabang"),Modifier.clickable{onBranch()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                            if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),Modifier.clickable{onRetry()},size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
                         }
                     }
                 }

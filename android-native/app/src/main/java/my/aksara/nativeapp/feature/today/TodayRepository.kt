@@ -28,7 +28,7 @@ import kotlin.coroutines.resume
 
 // No API credentials, no inference calls, and no app-specific backend changes.
 internal object TodayDevelopmentSource {
-    const val ANDROID_BRANCH="main"
+    const val ANDROID_BRANCH="development"
     const val ANDROID_REPO="https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode"
     const val WEB_REPO="https://api.github.com/repos/ShaifulRidhwan/shaifulridhwan-penulispuisigayabebas"
     const val GATEWAY_BRANCH="native-gateway"
@@ -46,7 +46,7 @@ internal data class TodayWeather(
     val feelsLike:Double?=null,val humidity:Int?=null,
     val rainNext3Hours:Int?=null, val temperatureTrend3Hours:Double?=null
 )
-internal data class TodayPrayer(val zone:String,val hijri:String,val times:List<Pair<String,String>>,val nextDaySubuh:String?=null)
+internal data class TodayPrayer(val zone:String,val hijri:String,val times:List<Pair<String,String>>,val nextDaySubuh:String?=null,val date:LocalDate?=null,val source:String="JAKIM e-Solat")
 internal data class TodayCoin(val symbol:String,val usd:Double,val change24h:Double,val updatedAt:String)
 internal data class TodayCommit(
     val sha:String,val message:String,val date:String,val url:String,val ci:String,val ciUrl:String?,
@@ -84,17 +84,19 @@ internal object TodayParsers {
     }
 
     private val jakimDateFormat=DateTimeFormatter.ofPattern("dd-MMM-yyyy",Locale.ENGLISH)
-    private fun jakimDate(text:String):LocalDate?=runCatching {
-        LocalDate.parse(text.trim(),jakimDateFormat)
-    }.getOrNull()
+    internal fun jakimDate(text:String):LocalDate?=listOf(jakimDateFormat,DateTimeFormatter.ISO_LOCAL_DATE).firstNotNullOfOrNull { format ->
+        runCatching { LocalDate.parse(text.trim(),format) }.getOrNull()
+    }
 
     fun prayer(text:String,zone:String,today:LocalDate=LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"))):TodayPrayer {
-        val rows=JSONObject(text).getJSONArray("prayerTime")
+        val root=JSONObject(text)
+        val reportedZone=root.optString("zone").uppercase(Locale.US)
+        require(reportedZone.isBlank() || reportedZone==zone) { "Zon jadual tidak sepadan" }
+        val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data") ?: throw IllegalArgumentException("Jadual solat tidak tersedia")
         require(rows.length()>0) { "Waktu solat tidak tersedia" }
         val indexed=(0 until rows.length()).map { rows.getJSONObject(it) }
         // For week responses, never silently use yesterday's or tomorrow's timetable.
         val item=indexed.firstOrNull { jakimDate(it.optString("date"))==today }
-            ?: indexed.singleOrNull { jakimDate(it.optString("date"))==null }
             ?: throw IllegalArgumentException("Jadual JAKIM tidak sepadan dengan tarikh hari ini")
         val fields=listOf("Subuh" to "fajr","Zohor" to "dhuhr","Asar" to "asr",
             "Maghrib" to "maghrib","Isyak" to "isha")
@@ -106,16 +108,18 @@ internal object TodayParsers {
             ?.optString("fajr")?.take(5)?.takeIf {
                 it.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))
             }
-        return TodayPrayer(zone,item.optString("hijri"),values,tomorrow)
+        return TodayPrayer(zone,item.optString("hijri"),values,tomorrow,today,root.optString("aksaraSource").ifBlank{"JAKIM e-Solat"})
     }
 
     fun zone(text:String):String {
         val root=JSONObject(text)
         val nested=root.optJSONObject("data") ?: root.optJSONObject("location")
+        val zoneObject=root.optJSONObject("zone") ?: nested?.optJSONObject("zone")
         val value=listOf(root.optString("zone"),root.optString("code"),
-            nested?.optString("zone").orEmpty(),nested?.optString("code").orEmpty())
-            .firstOrNull { it.matches(Regex("[A-Z]{3}0[1-9]")) }
-        return value ?: Regex("[A-Z]{3}0[1-9]").find(text)?.value
+            nested?.optString("zone").orEmpty(),nested?.optString("code").orEmpty(),
+            root.optString("jakimCode"),nested?.optString("jakimCode").orEmpty(),zoneObject?.optString("code").orEmpty())
+            .map { it.trim().uppercase(Locale.US) }.firstOrNull { it.matches(Regex("[A-Z]{3}0[1-9]")) }
+        return value
             ?: throw IllegalArgumentException("Zon solat tidak ditemui")
     }
 
@@ -133,6 +137,7 @@ internal object TodayParsers {
         val root=JSONObject(text)
         val commit=root.getJSONArray("commits").getJSONObject(0)
         val sha=commit.getString("sha")
+        val branch=root.optString("branch",TodayDevelopmentSource.ANDROID_BRANCH)
         val details=commit.getJSONObject("commit")
         val message=details.optString("message").lineSequence().firstOrNull().orEmpty()
         val date=details.optJSONObject("committer")?.optString("date").orEmpty()
@@ -151,7 +156,9 @@ internal object TodayParsers {
                 workflowPath.contains("aksara-android-native.yml") ||
                 workflowPath.contains("aksara-today-chat-v2-linux-owner.yml") ||
                 workflowName.contains("AKSARA TODAY V3",ignoreCase=true) ||
-                workflowPath.contains("aksara-today-v3-full-linux-owner.yml")
+                workflowPath.contains("aksara-today-v3-full-linux-owner.yml") ||
+                workflowPath.substringBefore('@').endsWith("aksara-cortex-preview.yml") ||
+                workflowName.contains("Cortex APK QA",ignoreCase=true) || workflowName=="Aksara Cortex Foundation QA"
             if(!androidBuild)continue
             ci=when {
                 run.optString("status")!="completed" -> "Sedang berjalan"
@@ -174,7 +181,7 @@ internal object TodayParsers {
             val event=events.optJSONObject(index) ?: continue
             if(event.optString("type")!="PushEvent")continue
             val payload=event.optJSONObject("payload") ?: continue
-            if(payload.optString("ref")!="refs/heads/rebuild/aksara-android-native-v1")continue
+            if(payload.optString("ref")!="refs/heads/$branch")continue
             // Only attribute a push when its head matches the displayed branch commit.
             val head=payload.optString("head").ifBlank { payload.optString("after") }
             if(head!=sha)continue
@@ -272,7 +279,7 @@ internal class TodayRepository(context:Context) {
             val value=parser(response)
             val received=System.currentTimeMillis()
             prefs.edit().putString(key,response).putLong(key+":at",received).apply()
-            if(key.startsWith("prayer-v3:") || key.startsWith("weather:")) {
+            if(key.startsWith("prayer-v3:") || key.startsWith("prayer-zone:") || key.startsWith("weather:")) {
                 // Bound coordinate/date-based entries; no indefinite location history.
                 val prefix=key.substringBefore(':')+":"
                 val keys=prefs.all.keys.filter { it.startsWith(prefix) && !it.endsWith(":at") }
@@ -293,7 +300,7 @@ internal class TodayRepository(context:Context) {
     fun clearLocationData() {
         val keys=prefs.all.keys.filter {
             it.startsWith("weather:") || it.startsWith("prayer:")
-                || it.startsWith("prayer-v3:")
+                || it.startsWith("prayer-v3:") || it.startsWith("prayer-zone:")
         }
         prefs.edit().apply { keys.forEach { remove(it) } }.apply()
     }
@@ -308,21 +315,52 @@ internal class TodayRepository(context:Context) {
         return cached("weather:"+lat+":"+lon,TodayRefreshCoordinator.WEATHER_TTL_MS,force,TodayParsers::weather) { request(url) }
     }
 
+    // Prefer official e-Solat; the existing Solat.my provider mirrors JAKIM data.
+    // Each candidate must pass the same date, zone and five-prayer validation.
+    private suspend fun prayerTimetable(zone:String,today:LocalDate):String {
+        suspend fun candidate(url:String,source:String):String {
+            val raw=request(url)
+            TodayParsers.prayer(raw,zone,today)
+            return JSONObject(raw).put("aksaraSource",source).toString()
+        }
+        val official=try {
+            candidate("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+zone,"JAKIM e-Solat")
+        } catch(e:Exception) { if(e is CancellationException)throw e;null }
+        if(official!=null && TodayParsers.prayer(official,zone,today).nextDaySubuh!=null)return official
+        val monthly=try {
+            candidate("https://solat.my/api/monthly/$zone/"+today.monthValue,"JAKIM melalui Solat.my")
+        } catch(e:Exception){if(e is CancellationException)throw e;return official ?: throw e}
+        val root=JSONObject(monthly)
+        val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data")
+        if(rows!=null && today.plusDays(1).month!=today.month) {
+            try {
+                val tomorrow=today.plusDays(1)
+                val nextUrl=if(tomorrow.year!=today.year)"https://solat.my/api/yearly/$zone/"+tomorrow.year else "https://solat.my/api/monthly/$zone/"+tomorrow.monthValue
+                val next=JSONObject(request(nextUrl))
+                TodayParsers.prayer(next.toString(),zone,tomorrow)
+                val nextRows=next.optJSONArray("prayerTime") ?: next.optJSONObject("data")?.optJSONArray("prayerTime") ?: next.optJSONArray("data")
+                if(nextRows!=null) for(i in 0 until nextRows.length()) {
+                    val row=nextRows.optJSONObject(i) ?: continue
+                    if(TodayParsers.jakimDate(row.optString("date"))==today.plusDays(1))rows.put(row)
+                }
+            } catch(e:Exception){if(e is CancellationException)throw e}
+        }
+        val combined=root.toString()
+        val parsed=TodayParsers.prayer(combined,zone,today)
+        return if(parsed.nextDaySubuh==null && official!=null)official else combined
+    }
+
     suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {
         val lat=String.format(Locale.US,"%.4f",location.latitude)
         val lon=String.format(Locale.US,"%.4f",location.longitude)
-        val today=LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur")).toString()
-        return cached("prayer-v3:"+lat+":"+lon+":"+today,TodayRefreshCoordinator.PRAYER_TTL_MS,force,
-            { text ->
-                val root=JSONObject(text)
-                TodayParsers.prayer(root.getJSONObject("timetable").toString(),root.getString("zone"),LocalDate.parse(today))
-            }) {
-            val detected=TodayParsers.zone(request(
-                "https://solat.my/api/detect?latitude="+lat+"&longitude="+lon))
-            // Week includes tomorrow's real Subuh; today-only data is not used for tomorrow.
-            val response=request("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+detected)
-            JSONObject().put("zone",detected).put("timetable",JSONObject(response)).toString()
+        // Independent zone cache survives timetable refresh failures and midnight.
+        val detected=cached("prayer-zone:$lat:$lon",24L*60*60_000L,force,TodayParsers::zone) {
+            request("https://solat.my/api/detect?latitude="+lat+"&longitude="+lon)
         }
+        val zone=detected.value ?: return TodayFeed(null,false,null,error=detected.error)
+        val result=prayerByZone(zone,force)
+        return if(detected.freshness==TodayFreshness.STALE && result.value!=null)
+            result.copy(fromCache=true,freshness=TodayFreshness.STALE,error=detected.error) else result
     }
 
     suspend fun prayerByZone(input:String,force:Boolean=false):TodayFeed<TodayPrayer> {
@@ -331,7 +369,7 @@ internal class TodayRepository(context:Context) {
         val today=LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"))
         return cached("prayer-v3:manual:$zone:$today",TodayRefreshCoordinator.PRAYER_TTL_MS,force,
             { TodayParsers.prayer(it,zone,today) }) {
-            request("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone="+zone)
+            prayerTimetable(zone,today)
         }
     }
 
@@ -354,20 +392,20 @@ internal class TodayRepository(context:Context) {
     suspend fun github(force:Boolean,branch:String):TodayFeed<TodayCommit> {
         require(branch in setOf(TodayDevelopmentSource.ANDROID_BRANCH,TodayDevelopmentSource.GATEWAY_BRANCH))
         val encoded=java.net.URLEncoder.encode(branch,"UTF-8")
-        return cached(if(branch==TodayDevelopmentSource.ANDROID_BRANCH)"github-migrated-android-main" else "github-native-gateway-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
+        return cached(if(branch==TodayDevelopmentSource.ANDROID_BRANCH)"github-migrated-android-development" else "github-native-gateway-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
             val base=if(branch==TodayDevelopmentSource.ANDROID_BRANCH) TodayDevelopmentSource.ANDROID_REPO else TodayDevelopmentSource.WEB_REPO
             val commits=JSONArray(request(base+"/commits?sha="+encoded+"&per_page=1"))
             require(commits.length()>0) { "Tiada commit" }
             // CI may be temporarily unavailable; preserve the real commit and mark CI unknown.
             val runs=runCatching {
-                JSONObject(request(base+"/actions/runs?branch="+encoded+"&per_page=10"))
+                JSONObject(request(base+"/actions/runs?branch="+encoded+"&head_sha="+commits.getJSONObject(0).getString("sha")+"&per_page=30"))
                     .optJSONArray("workflow_runs") ?: JSONArray()
             }.getOrDefault(JSONArray())
             // Public events are optional: rate limits must not hide a confirmed commit.
             val events=runCatching {
                 JSONArray(request(base+"/events?per_page=30"))
             }.getOrDefault(JSONArray())
-            JSONObject().put("commits",commits).put("workflow_runs",runs)
+            JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs)
                 .put("events",events).toString()
         }
     }

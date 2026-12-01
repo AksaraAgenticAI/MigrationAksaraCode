@@ -15,9 +15,9 @@ class WorkspaceTouchRegressionTest {
         val device=androidx.test.uiautomator.UiDevice.getInstance(
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
         repeat(2) {
-            compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
+            compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
             compose.onNodeWithContentDescription("Aksara AI Tutorial").assertIsDisplayed()
-            compose.onNodeWithText("Aksara Today").assertIsDisplayed()
+            compose.onNodeWithText("Dashboard").assertIsDisplayed()
             device.pressBack()
             compose.onNodeWithText("Linux").assertIsDisplayed()
             compose.onNodeWithText("Linux").performTouchInput { click() }
@@ -25,6 +25,35 @@ class WorkspaceTouchRegressionTest {
             compose.onNodeWithText("Chat").performTouchInput { click() }
             compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
         }
+    }
+    @Test fun rootWallpaperSurvivesOneHundredWorkspaceTransitions() {
+        compose.setContent { AksaraApp() }
+        val wallpaper=compose.onNodeWithTag("workspace-wallpaper",useUnmergedTree=true)
+        val original=wallpaper.fetchSemanticsNode().id
+        repeat(50) {
+            compose.onNodeWithText("Linux").performTouchInput { click() }
+            compose.waitForIdle()
+            assertEquals(original,wallpaper.fetchSemanticsNode().id)
+            compose.onNodeWithText("Chat").performTouchInput { click() }
+            compose.waitForIdle()
+            assertEquals(original,wallpaper.fetchSemanticsNode().id)
+        }
+        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
+    }
+    @Test fun composerGrowsWithTypingAndShrinksWhenCleared() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true)) }
+        val form=compose.onNodeWithTag("composer-form")
+        val input=compose.onNodeWithTag("input")
+        val initial=form.getUnclippedBoundsInRoot().height
+        input.performClick()
+        input.performTextInput("A sentence that wraps on a narrow viewport. ".repeat(8))
+        compose.waitForIdle()
+        val expanded=form.getUnclippedBoundsInRoot().height
+        org.junit.Assert.assertTrue("Composer must grow for typed text",expanded>initial)
+        org.junit.Assert.assertTrue("Composer must respect 164dp cap",expanded.value<=164.5f)
+        input.performTextClearance()
+        compose.waitForIdle()
+        org.junit.Assert.assertTrue("Composer must shrink after clearing",form.getUnclippedBoundsInRoot().height<expanded)
     }
     @Test fun workspaceHeaderAndComposerReceivePhysicalTaps() {
         var page by mutableIntStateOf(1)
@@ -38,7 +67,7 @@ class WorkspaceTouchRegressionTest {
         }
         compose.onNodeWithText("Linux").performTouchInput { click() }
         compose.runOnIdle { assertEquals(2,page) }
-        compose.onNodeWithContentDescription("Aksara Today").performTouchInput { click() }
+        compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,today) }
         compose.onNodeWithText("Who am i").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,journeys) }

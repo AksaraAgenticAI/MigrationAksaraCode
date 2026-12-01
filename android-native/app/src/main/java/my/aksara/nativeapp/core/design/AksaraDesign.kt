@@ -70,7 +70,7 @@ object AksaraColors {
     val muted = Color(0xffb9c1cd)
     val border = Color(244, 225, 192, 79)
 }
-/** Shared visual palette for Main Chat and Cortex; literary palette stays unchanged. */
+/** Shared normal visual palette; semantic warning/status and terminal colors remain separate. */
 object AksaraUnifiedGlass {
     val primary = Color(0xFFF4F7FB)
     val secondary = Color(0xFFD6DEE8)
@@ -93,7 +93,7 @@ object AksaraTypography {
 }
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
-    weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body) {
+    weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false) {
     val fluid=LocalFluidityEnabled.current
     val locked=LocalAksaraMotionLocked.current
     val selectedFamily=if(fluid && family==AksaraTypography.heading) {
@@ -105,7 +105,11 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         fluid && !locked && color==AksaraColors.muted -> AksaraUnifiedGlass.secondary
         else -> color
     }
-    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
+    val resolved=uiTextColor(ink)
+    val contrastShadow=if(readable) androidx.compose.ui.graphics.Shadow(
+        color=if(resolved.luminance()<.32f) Color.White.copy(alpha=.70f) else Color.Black.copy(alpha=.72f),
+        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=2.5f) else null
+    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow))
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.
@@ -148,15 +152,21 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     val useShader = optical && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
-    val lens = remember(useShader) { if(useShader) FluidityLens() else null }
+    // Do not recreate a compiled shader after each IME or workspace budget transition.
+    val lens = remember { if(android.os.Build.VERSION.SDK_INT >= 33) lazy { FluidityLens() } else null }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
-    val effectiveBlur = if(ime) 2.dp else if(material == LiquidGlassRole.Modal) 3.dp else 1.dp
+    val effectiveBlur = when {
+        material == LiquidGlassRole.Modal -> if(useShader) 10.dp else 14.dp
+        ime -> 2.dp
+        !useShader && optical -> 6.dp
+        else -> 1.dp
+    }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val tone = surfaceTint ?: when(material) {
         LiquidGlassRole.Content -> Color(0x63081521)
         LiquidGlassRole.Modal -> Color(0x650B1722)
-        LiquidGlassRole.Floating -> Color(0x350A1722)
+        LiquidGlassRole.Floating -> if(useShader) Color(0x350A1722) else Color(0x550A1722)
         LiquidGlassRole.Row -> Color(0x0DFFFFFF)
         LiquidGlassRole.Bubble -> bubbleTint ?: Color(0x65091320)
         else -> Color.Transparent
@@ -165,17 +175,18 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null else accent ?: border.takeIf { it.alpha >= .8f }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
-        else if(optical && !useShader) Modifier.border(.5.dp,Color.White.copy(alpha=.25f),shape)
+        else if(optical) Modifier.border(.5.dp,AksaraUnifiedGlass.edge.copy(alpha=if(useShader).17f else .25f),shape)
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
-    Box(modifier.shadow(elevation,shape,clip=false).clip(shape).then(edge)) {
+    Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
         if(optical) {
-            Box(Modifier.matchParentSize()
-                .graphicsLayer {
-                    renderEffect=if(useShader) lens?.effect(size.width,size.height,radiusPx,refractionScale) else null
-                }
-                .hazeEffect(haze,effectStyle))
+            // Fallback still samples the real backdrop; no unused extra render-effect layer.
+            val opticalLayer=if(useShader) Modifier.graphicsLayer {
+                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
+            } else Modifier
+            Box(Modifier.matchParentSize().then(opticalLayer).hazeEffect(haze,effectStyle))
         }
+        // Always draw the shared material even when backdrop sampling is unavailable.
         Box(Modifier.matchParentSize().background(tone))
         CompositionLocalProvider(LocalGlassDepth provides depth+1) { content() }
     }
@@ -204,6 +215,20 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
 }
 private val iconPaths = mapOf(
+    "clipboard" to listOf("M9 4H6v18h12V4h-3","M9 2h6v5H9Z","M9 12h6m-6 4h6"),
+    "save" to listOf("M4 3h13l4 4v14H3V3Z","M7 3v7h10V3M7 21v-7h10v7"),
+    "archive" to listOf("M3 3h18v5H3Z","M5 8v13h14V8M9 12h6"),
+    "trash" to listOf("M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"),
+    "keyboard" to listOf("M3 5h18v14H3Z","M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1M8 16h8"),
+    "cortex-folder" to listOf("M2.4 18.72V6H9.6L12.24 9.12H21.36V18.72Z"),
+    "gauge" to listOf("M4 19a9 9 0 1 1 16 0Z","M12 15l4-5M7 12l1 1M12 7v2M17 12l-1 1"),
+    "journal" to listOf("M5 3h14v18H5ZM8 7h8M8 11h8M8 15h8"),
+    "repo-branch" to listOf("M6 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 17a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM18 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 9v8M18 9c0 5-12 2-12 8"),
+    "key" to listOf("M15 3a5 5 0 1 1-3 9L4 20H2v-4l8-7a5 5 0 0 1 5-6Z","M15 7h.1"),
+    "toolchain" to listOf("M4 4l16 16M15 4l5 5-3 3-5-5ZM8 13l3 3-5 5-3-3Z"),
+    "utilities" to listOf("M14 6a5 5 0 0 0-6 6L3 17l4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4Z"),
+    "package" to listOf("M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"),
+    "refresh" to listOf("M20 7a8 8 0 1 0 0 10M20 3v5h-5"),
     "attachment-plus" to listOf("M12 5v14M5 12h14"),
     "attachment-gallery" to listOf("M6 3h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z","M3 7v14h14","M8 15l4-4 3 3 2-2 4 4","M10 7a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z"),
     "attachment-film" to listOf("M4 3h16v18H4Z","M8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4M8 12h8"),
@@ -233,7 +258,7 @@ private val iconPaths = mapOf(
     "crossed-swords" to listOf("M4 4l3.5 1 10.5 10.5M20 20l-5-5", "M20 4l-3.5 1L6 15.5M4 20l5-5", "M3.5 17.5l3 3M17.5 17.5l3 3"),
     "chat" to listOf("M4 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z", "M6 9h9M6 13h6"),
     "research" to listOf("M5 3h10l4 4v4M15 3v4h4M5 3v18h10", "M14.5 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0Z", "m21 20 2 2"),
-    "activity" to listOf("M3 20h18", "M5 17 9 12l3 3 6-9", "m15 6h3v3"),
+    "activity" to listOf("M2 12h4l3-7 5 14 3-7h5"),
     "external" to listOf("M13 4h7v7M20 4l-9 9", "M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"),
 
     "location" to listOf(
@@ -280,10 +305,9 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
-    val neutralIcon=color==AksaraUnifiedGlass.primary||color==AksaraColors.text
+    val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val ink=when {
-        customize && brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
-        customize && brand->uiCustomIcon(color)
+        brand->color
         customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color

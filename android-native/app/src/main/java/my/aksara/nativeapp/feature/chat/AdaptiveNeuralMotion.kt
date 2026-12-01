@@ -92,7 +92,7 @@ internal fun AdaptiveNeuralOverview(state: ChatState, statuses: Map<String,Strin
     val flow = iconPhase(state.providerRefreshing, 600)
     val drift = iconPhase(true, 3200)
     val onlineIds = AdaptiveOrbitMotion.onlineIds(statuses)
-    val motionAllowed = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val motionAllowed = aksaraMotionAllowed()
     val excursionProgress = remember { Animatable(0f) }
     var excursionGroup by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(motionAllowed, onlineIds) {
