@@ -22,19 +22,72 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fast engineering regression preflight
         run: node --test tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs
-      - name: Prepare ARM64 host tooling and source contracts
+      - name: Verify ARM64 source contracts
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y zstd
           bash -n android-native/scripts/build-cortex-workstation.sh
+          bash -n android-native/scripts/prepare-cortex-preview.sh
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation
           node --test tests/cortex-full-workstation.test.cjs
+      - name: Calculate exact workstation cache key
+        id: workstation-key
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore verified workstation payload
+        id: workstation-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/workstation
+          key: cortex-workstation-arm64-v1-${{ steps.workstation-key.outputs.week }}-${{ hashFiles('android-native/scripts/prepare-cortex-preview.sh', 'android-native/scripts/build-cortex-workstation.sh', 'android-native/scripts/install-cortex-dev-overlay.py', 'android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation') }}
+      - name: Check exact cache before reuse
+        id: workstation-verify
+        env:
+          CACHE_HIT: ${{ steps.workstation-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          payload="$RUNNER_TEMP/workstation"
+          valid=false
+          if [[ "$CACHE_HIT" == true ]] && (
+            cd "$payload"
+            test -s WORKSTATION-SHA256SUMS
+            sha256sum -c WORKSTATION-SHA256SUMS
+            grep -qx WORKSTATION_LOCAL_OK final-archive-smoke.txt
+            grep -qx WORKSTATION_LOCAL_OK offline-repair-smoke.txt
+            test ! -s dpkg-audit.txt
+          ); then
+            valid=true
+          else
+            rm -rf -- "$payload"
+          fi
+          echo "valid=$valid" >> "$GITHUB_OUTPUT"
+      - name: Prepare ARM64 host tooling on cache miss
+        if: steps.workstation-verify.outputs.valid != 'true'
+        run: |
+          command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
       - name: Prepare attested Ubuntu ARM64 base
+        if: steps.workstation-verify.outputs.valid != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash android-native/scripts/prepare-cortex-preview.sh
       - name: Build Full Workstation and run offline relocation checks
-        run: bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
+        if: steps.workstation-verify.outputs.valid != 'true'
+        run: |
+          bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
+          cd "$RUNNER_TEMP/workstation"
+          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz > WORKSTATION-SHA256SUMS
+      - name: Save verified workstation immediately
+        if: steps.workstation-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/workstation
+          key: ${{ steps.workstation-cache.outputs.cache-primary-key }}
+      - name: Bind workstation artifact to current run
+        env:
+          CACHE_VALID: ${{ steps.workstation-verify.outputs.valid }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/workstation"
+          printf '%s\n' "$GITHUB_SHA" > WORKSTATION-RUN-SOURCE.txt
+          printf 'Workstation cache reused: %s\n' "$CACHE_VALID" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Source: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: Cortex-Full-Workstation-ARM64
@@ -177,6 +230,8 @@ jobs:
           path: workstation-payload
       - name: Embed verified Full Workstation in single APK
         run: |
+          set -euo pipefail
+          test "$(cat workstation-payload/WORKSTATION-RUN-SOURCE.txt)" = "$GITHUB_SHA"
           python3 - <<'PY'
           import pathlib,json,hashlib,shutil
           src=pathlib.Path('workstation-payload'); out=pathlib.Path('android-native/app/build/generated/cortex/assets')
@@ -273,6 +328,7 @@ jobs:
           cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
           cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
           echo "Single APK: $(stat -c %s "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "Workstation + Cortex APK integrity: PASS · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
           cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > delivery/APK-SIGNATURE.txt
