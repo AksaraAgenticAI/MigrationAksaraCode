@@ -159,8 +159,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
                     Spacer(Modifier.height(8.dp));AksaraText("Volume",size=10f,line=14.5f,color=Color(0xffd3c3ab));Spacer(Modifier.height(4.dp))
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
                         Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            val volumeAccent=uiAccent()
                             Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription="Volume suara Aksara";progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={onVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();onVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
-                                val cy=size.height/2;drawLine(Color(180,185,189,90),Offset(0f,cy),Offset(size.width,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawLine(AksaraColors.gold,Offset(0f,cy),Offset(size.width*state.volume,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawCircle(Color(0xffe8c68b),8.dp.toPx(),Offset(size.width*state.volume,cy));drawCircle(Color(0xfff4e1bd),6.dp.toPx(),Offset(size.width*state.volume,cy))
+                                val cy=size.height/2;drawLine(Color(180,185,189,90),Offset(0f,cy),Offset(size.width,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawLine(volumeAccent,Offset(0f,cy),Offset(size.width*state.volume,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawCircle(volumeAccent.copy(alpha=.8f),8.dp.toPx(),Offset(size.width*state.volume,cy));drawCircle(volumeAccent,6.dp.toPx(),Offset(size.width*state.volume,cy))
                             }
                             AksaraText("${(state.volume*100).toInt()}%",Modifier.width(35.dp),size=12f,line=15.6f)
                         }

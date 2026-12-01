@@ -55,8 +55,10 @@ test("Today and workspace switches use direct navigation without slide or full h
   const top=s.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
   assert.match(s,/val todayPage = 0/);
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
-  assert.match(s,/workspaceState.SaveableStateProvider\(currentPage\)/);
-  assert.match(s,/onOpenToday=\{scope.launch\{navigateDashboard\(todayPage\)\}\}/);
+  assert.match(s,/val page=currentPage/);
+  assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
   assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
   assert.match(top,/AksaraWorkspaceSwitch\(false/);
@@ -224,4 +226,21 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
   assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null/);
   assert.match(v,/LocalFluidityBackProgress provides pickerBack/);
   assert.match(v,/aksaraBouncyClick\(onClick=onClose\)/);
+});
+
+
+test("appearance separates icon color from accent and preserves semantic status",()=>{
+  const r=read(main+"feature/chat/ReactiveControls.kt"),d=read(main+"core/design/AksaraDesign.kt"),a=read(main+"core/design/AksaraAppearance.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt");
+  assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
+  assert.match(r,/drawLine\(ink,/);
+  assert.match(r,/val gold = uiIconAccent\(\)/);
+  assert.match(r,/else uiCustomIcon\(AksaraUnifiedGlass.primary\)/);
+  assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
+  assert.match(d,/LocalWorkspaceOpticsReady.current/);
+  assert.match(a,/!LocalAksaraMotionLocked.current/);
+  assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
+  assert.ok(q.includes('Triple("Customize","palette"'));
+  assert.ok(s.indexOf('AksaraSettingsRow(uiLabel("Aksara Engineering"')<s.indexOf('AksaraSettingsRow(uiLabel("About Aksara"'));
+  assert.ok(s.includes('AksaraSettingsRow(uiLabel("Account","Akaun"),"user"'));
+  assert.ok(q.includes('Triple("Account","user"'));
 });

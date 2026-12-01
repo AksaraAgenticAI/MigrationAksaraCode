@@ -294,7 +294,7 @@ const val WelcomeText = "Antara aksara dan code, GAYA yang bebas, BEBAS dalam be
           destinationReady=true
           android.util.Log.d("AksaraWorkspace","destination composed: $page")
       }
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget && !keyboardOpen)) {
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget && !keyboardOpen),LocalWorkspaceOpticsReady provides destinationReady) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {

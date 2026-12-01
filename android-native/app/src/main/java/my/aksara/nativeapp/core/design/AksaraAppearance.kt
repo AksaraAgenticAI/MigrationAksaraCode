@@ -82,3 +82,13 @@ internal class AksaraAppearanceController(context:Context) {
     if(LocalAksaraMotionLocked.current)AksaraUnifiedGlass.accent else LocalAksaraAppearance.current?.state?.accentHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
 @Composable internal fun uiIconAccent():Color =
     if(LocalAksaraMotionLocked.current)AksaraUnifiedGlass.accent else LocalAksaraAppearance.current?.state?.iconHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
+
+
+/** Preserve neutral defaults and status/brand colors, but honor an explicit icon choice. */
+@Composable internal fun uiCustomIcon(default:Color):Color {
+    val hex=LocalAksaraAppearance.current?.state?.iconHex
+    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="D6B56E") appearanceColor(hex)?:default else default
+}
+
+/** Optical shaders are deferred during the initial frames of a workspace transition. */
+internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

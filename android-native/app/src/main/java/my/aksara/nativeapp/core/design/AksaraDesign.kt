@@ -98,7 +98,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val ink=if(LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current) when(color) {
         AksaraColors.text -> AksaraUnifiedGlass.primary
         AksaraColors.muted -> AksaraUnifiedGlass.secondary
-        AksaraColors.gold -> uiAccent()
+        AksaraColors.gold, AksaraUnifiedGlass.accent -> uiAccent()
         else -> color
     } else if(LocalFluidityEnabled.current && color==AksaraColors.text) Color(0xFFF3F5F7) else color
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, ink).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily))
@@ -142,7 +142,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     } else role
     val ime = LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
-    val useShader = optical && !ime && android.os.Build.VERSION.SDK_INT >= 33
+    val useShader = optical && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
     val lens = remember(useShader) { if(useShader) FluidityLens() else null }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
@@ -273,12 +273,13 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    val customize=LocalFluidityEnabled.current && !LocalAksaraMotionLocked.current
+    val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
-    val customNav=LocalAksaraAppearance.current?.state?.iconHex!="D6B56E" && LocalAksaraAppearance.current!=null && name in setOf("menu","search","grid","settings","arrow-left","arrow-right","new-message") && (color==AksaraUnifiedGlass.primary||color==AksaraColors.text)
+    val neutralIcon=color==AksaraUnifiedGlass.primary||color==AksaraColors.text
     val ink=when {
         customize && brand && color==AksaraColors.gold->AksaraUnifiedGlass.accent
-        customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent || customNav)->uiIconAccent()
+        customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
+        customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color
     }
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }

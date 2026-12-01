@@ -288,7 +288,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val calendarDay=clock.toLocalDate()
     val malaysiaEvent by produceState<String>("Memuat kalendar Malaysia…",feedActive,calendarDay,epoch){
         if(!feedActive)return@produceState
-        val local=MalaysiaCalendarEvents.deviceEvents(context,calendarDay)
+        val local=withContext(Dispatchers.IO) { MalaysiaCalendarEvents.deviceEvents(context,calendarDay) }
         val localNext=MalaysiaCalendarEvents.next(local,calendarDay)
         val feed=if(localNext==null)detailRepo.malaysiaCalendar(force=epoch>0)else null
         val event=localNext?:MalaysiaCalendarEvents.next(feed?.value.orEmpty(),calendarDay)
