@@ -36,7 +36,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=prefs.getString("icon","D6B56E")?.takeIf{appearanceColor(it)!=null}?:"D6B56E",
         accentHex=prefs.getString("accent","D6B56E")?.takeIf{appearanceColor(it)!=null}?:"D6B56E",
-        wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it in setOf("ocean","midnight") || (it=="custom"&&photo.isFile)}?:"ocean"
+        wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it=="ocean" || (it=="custom"&&photo.isFile)}?:"ocean"
     ))
         private set
     private fun apply(value:AksaraAppearance) {
@@ -51,7 +51,7 @@ internal class AksaraAppearanceController(context:Context) {
         return true
     }
     fun wallpaper(value:String) {
-        if(value in setOf("ocean","midnight")||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
+        if(value=="ocean"||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
     }
     fun reset(){apply(AksaraAppearance(revision=state.revision+1))}
     suspend fun importPhoto(uri:Uri):Boolean {
