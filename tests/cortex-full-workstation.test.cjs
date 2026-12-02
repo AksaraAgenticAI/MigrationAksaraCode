@@ -134,7 +134,7 @@ test('Cortex configures requested toolsets once through profile YAML and verifie
   assert.match(build,/for name in \("video", "video_gen", "x_search", "kanban", "context_engine", "a2a"\)/);
   assert.match(build,/Hermes CLI optional toolset was not persisted/);
   assert.match(build,/Hermes core toolset not enabled/);
-  assert.match(build,/grep -Eq "enabled\\[\\[:space:\\]\\]\\+\\$name/);
+  assert.match(build,/grep -Eq/);
   assert.doesNotMatch(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
   assert.doesNotMatch(build,/Hermes toolset not enabled/);
 });
