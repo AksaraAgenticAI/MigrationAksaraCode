@@ -4,6 +4,28 @@ set -euo pipefail
 test "$(uname -m)" = aarch64
 export HERMES_DISABLE_LAZY_INSTALLS=1
 export UV_OFFLINE=1
+if [ "${1:-}" = "--termux-parity" ]; then
+  printf '%s\n' 'This installs the expanded terminal toolset into the existing Ubuntu rootfs. It needs network access and about 750 MiB free space. Your HOME and projects are not removed.'
+  printf 'Proceed [SETUJU/BATAL]: '
+  IFS= read -r reply || exit 1
+  [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]] || { echo 'Cancelled; no package changes made.'; exit 0; }
+  available_kb="$(df -Pk "${CORTEX_ROOT:-/}" | awk 'END {print $4}')"
+  if [ "${available_kb:-0}" -lt 750000 ]; then
+    echo 'Not enough free space. Need at least 750 MiB available.' >&2
+    exit 1
+  fi
+  state="$HOME/.local/state/aksara-agents"
+  mkdir -p "$state"
+  exec flock -n -E 75 "$state/install.lock" bash -c '
+    set -euo pipefail
+    packages=(git git-lfs gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
+    sudo apt-get -o DPkg::Lock::Timeout=30 update
+    sudo apt-get -s --no-install-recommends --no-remove install "${packages[@]}" > "$CORTEX_ROOT/tmp/aksara-termux-parity-plan.txt"
+    sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "${packages[@]}"
+    sudo install -m 644 /dev/null "$CORTEX_ROOT/opt/aksara/termux-parity-v1"
+    aksara-capabilities --check
+  '
+fi
 # Runtime-only recovery from the signed APK's pinned offline wheel.
 # CI must pass without repair; otherwise a broken archive could be masked.
 if [ "${1:-}" = "--runtime" ] && ! /usr/bin/python3 -c 'from pptx import Presentation; Presentation()' >/dev/null 2>&1; then
