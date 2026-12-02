@@ -38,13 +38,6 @@ val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
 }
 tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
 
-val bundleOfficialSkillsTask = tasks.register<Exec>("bundleOfficialSkills") {
-    val script = rootProject.file("tools/bundle_official_skills.py")
-    val pins = rootProject.file("tools/official-skills-sources.json")
-    inputs.files(script, pins)
-    outputs.dir(officialSkillsOutput)
-    commandLine("python3", script.absolutePath, "--output", officialSkillsOutput.get().asFile.absolutePath)
-}
 android {
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
@@ -124,7 +117,6 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-tasks.named("preBuild").configure { dependsOn(bundleOfficialSkillsTask) }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":engine:chess"))
