@@ -96,10 +96,17 @@ internal object CortexNativeCommandBridge {
     }
 
     private fun execute(context: Context, action: String, value: String): String = when (action) {
-        "status" -> "clipboard=available;notifications=" +
-            (if (notificationsAllowed(context)) "available" else "permission_required") +
-            ";storage=" + (if (AndroidEnvironment.isExternalStorageManager()) "all_files_granted" else "saf_or_permission_required") +
-            ";battery=available;share=user_confirmation_required;open=user_confirmation_required"
+        "status" -> {
+            val storageState = when {
+                AndroidEnvironment.isExternalStorageManager() -> "all_files_granted"
+                LinuxAdvancedStorage.connectedName(context) != null -> "saf_tree_connected"
+                else -> "saf_or_permission_required"
+            }
+            "clipboard=available;notifications=" +
+                (if (notificationsAllowed(context)) "available" else "permission_required") +
+                ";storage=" + storageState +
+                ";battery=available;share=user_confirmation_required;open=user_confirmation_required"
+        }
         "battery" -> {
             val manager = context.getSystemService(BatteryManager::class.java)
                 ?: error("Battery service unavailable")
