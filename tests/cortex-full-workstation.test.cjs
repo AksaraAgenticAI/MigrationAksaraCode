@@ -215,4 +215,7 @@ test('Hermes optional toolsets are configured non-interactively in the profile Y
   assert.match(builder,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
   assert.doesNotMatch(builder,/config\["toolsets"\] = toolsets/);
   assert.doesNotMatch(builder,/tools enable video/);
+  assert.match(builder,/Hermes profile config was not created/);
+  assert.match(builder,/Hermes STT config-only capability is not enabled/);
+  assert.match(builder,/Provider\/plugin-gated optional toolsets/);
 });
