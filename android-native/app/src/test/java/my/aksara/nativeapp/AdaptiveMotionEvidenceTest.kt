@@ -18,11 +18,13 @@ class AdaptiveMotionEvidenceTest {
         assertEquals("Routing Mode · Auto",AdaptiveMotionEvidence.activity(ChatState()))
     }
     @Test fun excursionSelectsOnlyOnlineAndAllowsMultipleNodes() {
+        // Only providers in the current native registry may be treated as live.
+        // Unknown/retired IDs remain ignored even when a stale status map says Online.
         val statuses = mapOf("gemini" to "Ready", "groq" to "Online",
-            "workers_ai" to "Unavailable", "nvidia" to "online", "openrouter" to "Online",
-            "typhoon" to "Online", "unknown" to "Online")
+            "workers_ai" to "Online", "openrouter" to "Online", "sealion" to "Online",
+            "nvidia" to "online", "typhoon" to "Online", "unknown" to "Online")
         val online = AdaptiveOrbitMotion.onlineIds(statuses)
-        assertEquals(setOf("groq","nvidia","openrouter","typhoon"),online.toSet())
+        assertEquals(setOf("groq","workers_ai","openrouter","sealion"),online.toSet())
         repeat(100) { seed ->
             val selected = AdaptiveOrbitMotion.select(online,Random(seed))
             assertTrue(selected.size in 3..4)
