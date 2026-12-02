@@ -11,7 +11,7 @@ check() {
   return 1
 }
 failed=0
-printf 'Aksara Ubuntu · Termux-style capability audit\n'
+printf 'Aksara Ubuntu · Maximum Terminal Capability audit\n'
 printf 'OS: '; . /etc/os-release && printf '%s\n' "$PRETTY_NAME"
 printf 'Arch: '; uname -m
 printf '\n[Shell and Unix core]\n'
