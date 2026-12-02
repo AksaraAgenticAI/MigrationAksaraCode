@@ -8,7 +8,7 @@ import time
 import uuid
 from pathlib import Path
 
-ACTIONS = ("status", "battery", "storage", "clipboard-get", "clipboard-set", "notify", "open", "share")
+ACTIONS = ("status", "battery", "storage", "clipboard-get", "clipboard-set", "notify", "open", "share", "notification-settings", "storage-settings")
 
 
 def main():
