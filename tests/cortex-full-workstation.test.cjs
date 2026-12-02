@@ -124,8 +124,10 @@ test('workstation detaches pseudo-filesystems before symlink normalization and n
 
 test('Cortex configures requested toolsets once through profile YAML and verifies the real CLI list',()=>{
   assert.match(build,/yaml\.safe_load/);
-  assert.match(build,/config\["toolsets"\] = toolsets/);
+  assert.match(build,/config\["platform_toolsets"\] = platform_toolsets/);
+  assert.match(build,/platform_toolsets\.get\("cli", \["hermes-cli"\]\)/);
   assert.match(build,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
+  assert.doesNotMatch(build,/config\["toolsets"\] = toolsets/);
   assert.doesNotMatch(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
   assert.match(build,/config set stt\.enabled true/);
   assert.match(build,/\.aksara-full-toolsets-v1/);
