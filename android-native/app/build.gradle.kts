@@ -124,7 +124,7 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-tasks.named("preBuild").configure { dependsOn(bundleOfficialSkills) }
+tasks.named("preBuild").configure { dependsOn(bundleOfficialSkillsTask) }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":engine:chess"))
