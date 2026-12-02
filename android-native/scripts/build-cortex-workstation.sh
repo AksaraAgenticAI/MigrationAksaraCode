@@ -53,8 +53,17 @@ inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-p
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
 packages=(git git-lfs gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
-inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt" || { cat "$delivery/apt-plan.txt"; exit 100; }
-inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
+# Ubuntu ARM64 ports can publish package-index updates while a large install is in progress.
+# Refresh the index and retry once on transient 404s instead of failing a valid build.
+if ! inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt"; then
+  inside apt-get update
+  inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt" || { cat "$delivery/apt-plan.txt"; exit 100; }
+fi
+if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"; then
+  echo "APT install failed; refreshing Ubuntu ports indexes and retrying once" >&2
+  inside apt-get update
+  inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
+fi
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
@@ -234,7 +243,14 @@ sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-setup-storage
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-native "$root/usr/local/bin/aksara-native"
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
-sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
+if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then
+  cat "$delivery/offline-smoke.txt"
+else
+  status=$?
+  echo "Aksara workstation offline smoke failed (exit $status); complete diagnostics follow:" >&2
+  cat "$delivery/offline-smoke.txt" >&2
+  exit "$status"
+fi
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 hermes tools list | sed -E 's/\x1B\[[0-9;]*m//g' | tee "$delivery/hermes-toolsets.txt"
 # Validate the profile configuration separately from runtime capability gates.
 # Video/X search/context engine/A2A may legitimately remain unavailable until the
