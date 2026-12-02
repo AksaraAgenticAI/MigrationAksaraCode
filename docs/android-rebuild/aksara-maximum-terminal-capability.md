@@ -84,6 +84,8 @@ Initial allowlisted operations:
 - `aksara-native notify "message"`: posts a notification only when Android notification permission is granted.
 - `aksara-native open https://example.com`: opens a validated HTTP(S) URL through Android.
 - `aksara-native share "text"`: opens Android's native share sheet and requires the user to choose a destination.
+- `aksara-native notification-settings`: opens Aksara's Android notification permission settings.
+- `aksara-native storage-settings`: opens Android's all-files access settings for Aksara.
 
 The bridge consumes bounded request files only while the terminal screen is resumed and a terminal session is active. Operations are allowlisted, request IDs are checked, payloads are size-limited, and URL schemes are restricted. No API keys, arbitrary file paths, arbitrary intents or shell fragments are accepted.
 
