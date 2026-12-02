@@ -1,0 +1,44 @@
+#!/bin/bash
+set -u
+mode="${1:-}"
+check() {
+  local label="$1" command="$2"
+  if command -v "$command" >/dev/null 2>&1; then
+    printf '[PASS] %-22s %s\n' "$label" "$(command -v "$command")"
+    return 0
+  fi
+  printf '[MISSING] %-20s %s\n' "$label" "$command"
+  return 1
+}
+failed=0
+printf 'Aksara Ubuntu · Termux-style capability audit\n'
+printf 'OS: '; . /etc/os-release && printf '%s\n' "$PRETTY_NAME"
+printf 'Arch: '; uname -m
+printf '\n[Shell and Unix core]\n'
+for item in 'Bash:bash' 'Zsh:zsh' 'Fish:fish' 'Coreutils:ls' 'Find:find' 'Grep:grep' 'Sed:sed' 'Awk:awk' 'Pager:less' 'File:file' 'Tree:tree' 'Archive:7z'; do
+  label="${item%%:*}"; cmd="${item#*:}"
+  check "$label" "$cmd" || failed=1
+done
+printf '\n[Processes and sessions]\n'
+for item in 'Process list:ps' 'Process signals:pkill' 'Open files:lsof' 'Multiplexer:tmux' 'Screen:screen' 'System monitor:htop'; do
+  label="${item%%:*}"; cmd="${item#*:}"
+  check "$label" "$cmd" || failed=1
+done
+printf '\n[Network and transfer]\n'
+for item in 'IP tools:ip' 'Ping:ping' 'Netcat:nc' 'Socket relay:socat' 'DNS:dig' 'HTTP:curl' 'Downloader:aria2c' 'Sync:rsync' 'SSH:ssh'; do
+  label="${item%%:*}"; cmd="${item#*:}"
+  check "$label" "$cmd" || failed=1
+done
+printf '\n[Development runtimes]\n'
+for item in 'Git:git' 'GitHub CLI:gh' 'Python:python3' 'Node:node' 'npm:npm' 'pnpm:pnpm' 'C compiler:gcc' 'C++ compiler:g++' 'LLVM:clang' 'Rust:rustc' 'Go:go' 'Perl:perl' 'Ruby:ruby' 'PHP:php' 'Lua:lua5.4' 'CMake:cmake' 'Ninja:ninja' 'Meson:meson'; do
+  label="${item%%:*}"; cmd="${item#*:}"
+  check "$label" "$cmd" || failed=1
+done
+printf '\n[Android integration]\n'
+if [ -d /storage/emulated/0 ]; then printf '[INFO] Shared storage path exists: /storage/emulated/0\n'
+else printf '[LIMITED] Shared storage path unavailable or permission not granted\n'; fi
+printf '\n[Platform limits]\n'
+printf '%s\n' 'No Android root, systemd service manager, Docker daemon, FUSE mount, kernel modules, or privileged Android API is provided by this rootless userland.'
+printf '%s\n' 'Some tools (ptrace/debuggers, background daemons, raw sockets) remain subject to Android kernel and SELinux policy.'
+if [ "$mode" = "--check" ] && [ "$failed" -ne 0 ]; then exit 1; fi
+exit 0
