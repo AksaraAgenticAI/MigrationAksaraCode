@@ -26,6 +26,7 @@ require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot us
 require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
     "Invalid AKSARA preview package suffix"
 }
+val officialSkillsOutput = layout.buildDirectory.dir("generated/officialSkills/assets/official-skills")
 // Official skills are generated at build time from pinned upstream sources.
 // Android never contacts GitHub for skill installation.
 val providerFaviconsOutput = layout.buildDirectory.dir("generated/providerFavicons/res")
