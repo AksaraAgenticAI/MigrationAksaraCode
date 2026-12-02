@@ -6,7 +6,7 @@ import org.junit.Test
 class CortexNativeCommandBridgeTest {
     @Test fun onlyExplicitNativeOperationsAreAccepted() {
         assertEquals(
-            setOf("status", "battery", "storage", "clipboard-get", "clipboard-set", "notify", "open", "share"),
+            setOf("status", "battery", "storage", "clipboard-get", "clipboard-set", "notify", "open", "share", "notification-settings", "storage-settings"),
             CortexNativeCommandBridge.supportedActions()
         )
         assertFalse(CortexNativeCommandBridge.supportedActions().contains("shell"))
