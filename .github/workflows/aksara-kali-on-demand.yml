@@ -234,7 +234,10 @@ jobs:
             cp android-native/app/src/main/assets/linux/kali-payload.properties "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
           fi
           test -s android-native/app/src/main/assets/linux/kali-payload.properties
-          ! find android-native/app/src/main/assets/linux -name '*.bundle' | grep .
+          if find android-native/app/src/main/assets/linux -name '*.bundle' -print -quit | grep -q .; then
+            echo "::error::Unexpected bundled Linux payload remains in Android source assets."
+            exit 1
+          fi
           echo "LINUX_FINISHED=$(date +%s)" >> "$GITHUB_ENV"
       - name: Save verified Kali payload immediately
         if: steps.kali-cache.outputs.cache-hit != 'true'
@@ -275,7 +278,76 @@ jobs:
           unzip -p "$apk" assets/linux/first-setup.sh | grep -F 'Taip SETUJU untuk meneruskan.'
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "targetSdkVersion:'28'"
           grep -Fxq 'assets/linux/KALI-TRADEMARK.txt' <<< "$entries"
-          ! grep -E 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)$' <<< "$entries"
+          if grep -Eq 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)
+          unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
+          echo "APK bytes: $(stat -c %s "$apk")"
+      - name: Publish immutable QA release with matching payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          gh release create "$AKSARA_KALI_RELEASE_TAG" \
+            android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz \
+            delivery/Aksara-AI-Beta-Kali-Linux.apk delivery/SHA256SUMS \
+            "$RUNNER_TEMP/kali-delivery/kali-arm64.bundle" \
+            "$RUNNER_TEMP/kali-delivery/kali-payload.properties" \
+            "$RUNNER_TEMP/kali-delivery/kali-base-image.txt" \
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title 'Aksara AI Beta Kali Linux ARM64 (QA)' \
+            --notes "APK and checksum-pinned payload from $GITHUB_SHA. ARM64 CI only; device QA pending."
+          curl --fail --location --head --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$AKSARA_KALI_RELEASE_TAG/kali-arm64.bundle"
+          mkdir -p verified-kali-release
+          gh release download "$AKSARA_KALI_RELEASE_TAG" -R "$GITHUB_REPOSITORY" --pattern 'Aksara-AI-Beta-Kali-Linux.apk' --dir verified-kali-release
+          cmp delivery/Aksara-AI-Beta-Kali-Linux.apk verified-kali-release/Aksara-AI-Beta-Kali-Linux.apk
+          if [ "$GITHUB_REF" = 'refs/heads/main' ]; then
+            gh release edit "$AKSARA_KALI_RELEASE_TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
+          fi
+          echo "Verified Kali APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$AKSARA_KALI_RELEASE_TAG/Aksara-AI-Beta-Kali-Linux.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize actual build phases
+        if: always()
+        run: |
+          {
+            echo '### Aksara Linux CI'
+            echo '| Phase | Observed |'
+            echo '|---|---|'
+            echo "| PRoot cache | ${{ steps.proot-cache.outputs.cache-hit || 'miss/not reached' }} |"
+            echo "| Kali cache | ${{ steps.kali-cache.outputs.cache-hit || 'miss/not reached' }} |"
+            if [ -n "${LINUX_STARTED:-}" ] && [ -n "${LINUX_FINISHED:-}" ]; then echo "| Linux build/restore/verify | $((LINUX_FINISHED-LINUX_STARTED)) s |"; fi
+            if [ -n "${AKSARA_CI_START:-}" ]; then echo "| From early tests to summary | $(($(date +%s)-AKSARA_CI_START)) s |"; fi
+            echo '| Kali refresh | Weekly key on next build; manual refresh available |'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aksara-AI-Beta-Kali-Linux
+          path: delivery/
+          if-no-files-found: error
+
+      - name: Compile isolated Android SDK36 compatibility probe (not a supported Linux release)
+        if: github.event_name == 'workflow_dispatch' && inputs.sdk36_probe == true
+        id: modern_probe
+        continue-on-error: true
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableLinuxPreview=true -PenableLinuxModernProbe=true -PaksaraNativeCore=true -PaksaraPreviewSuffix=.preview.p36.c"$tag" assembleDebug
+          mkdir -p ../modern-probe
+          cp app/build/outputs/apk/debug/app-debug.apk ../modern-probe/Aksara-Kali-SDK36-Compatibility-Probe.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ../modern-probe/Aksara-Kali-SDK36-Compatibility-Probe.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../modern-probe/Aksara-Kali-SDK36-Compatibility-Probe.apk | grep -F "targetSdkVersion:'36'"
+      - uses: actions/upload-artifact@v4
+        if: steps.modern_probe.outcome == 'success'
+        with:
+          name: Aksara-Kali-SDK36-Compatibility-Probe
+          path: modern-probe/
+          if-no-files-found: error
+ <<< "$entries"; then
+            echo "::error::APK unexpectedly contains a separate Linux payload archive."
+            exit 1
+          fi
           unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
