@@ -193,7 +193,7 @@ done
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-workstation "$root/usr/local/bin/aksara-workstation"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-pkg "$root/usr/local/bin/pkg"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-capabilities "$root/usr/local/bin/aksara-capabilities"
-sudo install -m 755 app/src/cortex/assets/cortex-foundation/termux-setup-storage "$root/usr/local/bin/termux-setup-storage"
+sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-setup-storage "$root/usr/local/bin/aksara-setup-storage"
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
