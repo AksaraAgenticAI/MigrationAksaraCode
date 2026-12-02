@@ -4,8 +4,6 @@
 const rows=[
  ["Provider & Routing","AKSARA_FREE_FALLBACKS","false","native + web","Laluan provider sandaran percuma"],
  ["Provider & Routing","GROQ_FREE_CONFIRMED","false","native + web","Pengesahan kuota percuma Groq"],
- ["Provider & Routing","NVIDIA_FREE_CONFIRMED","false","native","Pengesahan kuota percuma NVIDIA"],
- ["Provider & Routing","AKSARA_NVIDIA_EXTENDED_FREE_CONFIRMED","false","native","Model NVIDIA Super VL untuk tool dan vision"],
  ["Provider & Routing","AKSARA_WORKERS_REST_ENABLED","true","native + web","Cloudflare Workers AI REST"],
  ["Provider & Routing","AKSARA_HYBRID_ROUTER","true","native + web","Hybrid provider routing"],
  ["Provider & Routing","AKSARA_V5_QUALITY_ROUTER","false","web","Pemilihan model berdasarkan penilaian kualiti"],
@@ -26,7 +24,6 @@ const rows=[
  ["Tools & Intelligence","AKSARA_DISABLE_KNOWLEDGE","false","native + web","True mematikan knowledge / semantik"],
  ["Tools & Intelligence","AKSARA_NATIVE_EMBEDDINGS","false","native","Gemini semantic embeddings"],
  ["Tools & Intelligence","AKSARA_SEALION_EMBEDDINGS_ENABLED","false","native","SEA-LION public search embedding reranking"],
- ["Tools & Intelligence","AKSARA_NVIDIA_EMBEDDINGS_ENABLED","false","native","NVIDIA public embeddings"],
  ["Tools & Intelligence","AKSARA_WORKERS_RERANK_ENABLED","false","native + web","Cloudflare semantic reranking"],
  ["Tools & Intelligence","AKSARA_WORKERS_GATEWAY_ENABLED","false","web","Cloudflare AI Gateway opt-in"],
  ["Tools & Intelligence","AKSARA_DISABLE_REVIEW","false","native + web","True mematikan review"],
@@ -72,7 +69,7 @@ function snapshot(env=process.env,now=Date.now()){
  const result=rows.map(([group,key,defaultValue,scope,description])=>({group,key,scope,description,...readValue(env,key,defaultValue,new Set(["true","false"]))}));
  for(const [group,key,defaultValue,min,max,scope,description] of budgets)result.push({group,key,scope,description,...boundedNumber(env,key,defaultValue,min,max)});
  for(const [key,description] of models)result.push({group:"Model Configuration",key,scope:"native + web",description,...readValue(env,key,"auto",allowedModels)});
- for(const [provider,key] of [["Z.AI","ZAI_API_KEY"],["Typhoon","TYPHOON_API_KEY"],["SEA-LION","SEALION_API_KEY"],["CrowLLM","CROWLLM_API_KEY"],["AI Horde","AIHORDE_API_KEY"]])result.push({group:"Provider & Routing",key:provider,scope:"native",description:"Status konfigurasi sahaja",value:env[key]?"configured":"not configured",source:"presence"});
+ for(const [provider,key] of [["SEA-LION","SEALION_API_KEY"],["CrowLLM","CROWLLM_API_KEY"],["AI Horde","AIHORDE_API_KEY"]])result.push({group:"Provider & Routing",key:provider,scope:"native",description:"Status konfigurasi sahaja",value:env[key]?"configured":"not configured",source:"presence"});
  // Only known non-sensitive enum values, never custom origin, account identifiers,
  // secret names, unvalidated model names or internal rate-limit thresholds.
  result.push({group:"Runtime & Budget",key:"AKSARA_CLOUD_MIGRATION",scope:"web",description:"Cloudflare migration preview",...readValue(env,"AKSARA_CLOUD_MIGRATION","default",new Set(["preview"]))});
