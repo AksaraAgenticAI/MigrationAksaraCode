@@ -16,6 +16,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   workstation:
+    # Avoid spending a full ARM64 workstation build on manual dispatches
+    # from branches that are not eligible for the Cortex integration job.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || startsWith(github.ref, 'refs/heads/fix/cortex-')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
