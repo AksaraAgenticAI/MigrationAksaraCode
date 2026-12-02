@@ -28,7 +28,6 @@ import my.aksara.nativeapp.core.design.*
 internal fun AksaraSearchHub(
     state: ChatState,
     onClose: () -> Unit,
-    onSettings: () -> Unit,
     onRestore: () -> Unit,
     onRestoreSession: (String) -> Unit,
     onClear: () -> Unit,
@@ -44,7 +43,7 @@ internal fun AksaraSearchHub(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    var management by rememberSaveable(initialManagement) { mutableStateOf(initialManagement) }
+    val management = initialManagement
     var selectedSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingSession by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -90,7 +89,7 @@ internal fun AksaraSearchHub(
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
 
-    fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;management->management=false;else->onClose()}}
+    fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
