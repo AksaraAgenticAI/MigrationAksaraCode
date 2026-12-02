@@ -118,6 +118,14 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
   assert.match(overview,/providerDisplayOrder\.chunked\(2\)/);
   assert.match(provider,/val crow=indexOf\("crowllm"\)[\s\S]*?val kilo=indexOf\("kilo"\)[\s\S]*?this\[crow\]=this\[kilo\][\s\S]*?this\[kilo\]=current/);
+  const brandIcons=readUi(chat+"ProviderBrandIcon.kt");
+  assert.match(provider,/ProviderBrandIcon\(expandedId,Modifier\.size\(19\.dp\)/);
+  assert.match(readUi(chat+"AdaptiveNeuralMotion.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(13\.dp\)/);
+  for(const id of ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde"]){
+    assert.match(brandIcons,new RegExp('"'+id+'"\\s+to\\s+"https://'));
+  }
+  assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor\)/);
+
   assert.match(overview,/onExpandedChange\("opencode"\)/);
   assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
   const settings=readUi(chat+"AksaraSettings.kt");
