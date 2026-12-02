@@ -165,10 +165,10 @@ test('Ubuntu parity payload installs a safe Termux-style pkg helper and capabili
   const builder=read('android-native/scripts/build-cortex-workstation.sh');
   const pkg=read(root+'assets/cortex-foundation/aksara-pkg');
   const caps=read(root+'assets/cortex-foundation/aksara-capabilities');
-  const storage=read(root+'assets/cortex-foundation/termux-setup-storage');
+  const storage=read(root+'assets/cortex-foundation/aksara-setup-storage');
   assert.match(builder,/aksara-pkg "\$root\/usr\/local\/bin\/pkg"/);
   assert.match(builder,/aksara-capabilities "\$root\/usr\/local\/bin\/aksara-capabilities"/);
-  assert.match(builder,/termux-setup-storage "\$root\/usr\/local\/bin\/termux-setup-storage"/);
+  assert.match(builder,/aksara-setup-storage "\$root\/usr\/local\/bin\/aksara-setup-storage"/);
   for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
     assert.match(builder,new RegExp('\\b'+name+'\\b'));
   assert.ok(pkg.includes('--no-remove'));
@@ -189,7 +189,7 @@ test('pkg helper blocks protected full distribution upgrades without invoking su
 test('existing Ubuntu installations receive parity helpers and an explicit non-destructive package migration',()=>{
   const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
   const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
-  assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "termux-setup-storage"/);
+  assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "aksara-setup-storage"/);
   assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
   assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
   assert.match(smoke,/--termux-parity/);
