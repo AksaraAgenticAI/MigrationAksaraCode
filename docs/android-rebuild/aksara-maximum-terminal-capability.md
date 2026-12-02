@@ -68,3 +68,23 @@ Do not declare the mission complete from package counts or a percentage score. C
 - No regression to Cortex startup, existing HOME/projects, OpenCode, Hermes or the terminal UI.
 
 Keep a visible capability matrix with **working / limited / blocked / not yet implemented** states. The goal is to move every feasible item to working, and to turn limited items into working through native integration or user-space alternatives wherever possible.
+
+## Android native command bridge (Cortex preview)
+
+The existing Android native APIs are extended through a narrow, file-backed IPC protocol. Ubuntu does not receive arbitrary Android intents or shell execution privileges. The terminal command is:
+
+`aksara-native`
+
+Initial allowlisted operations:
+
+- `aksara-native status`: reports which native operations are available or permission-gated.
+- `aksara-native battery`: reads battery percentage and charging state.
+- `aksara-native storage`: reports app free space and shared-storage permission state.
+- `aksara-native clipboard-get` / `aksara-native clipboard-set "text"`: reads or writes the Android clipboard while Aksara is foregrounded.
+- `aksara-native notify "message"`: posts a notification only when Android notification permission is granted.
+- `aksara-native open https://example.com`: opens a validated HTTP(S) URL through Android.
+- `aksara-native share "text"`: opens Android's native share sheet and requires the user to choose a destination.
+
+The bridge consumes bounded request files only while the terminal screen is resumed and a terminal session is active. Operations are allowlisted, request IDs are checked, payloads are size-limited, and URL schemes are restricted. No API keys, arbitrary file paths, arbitrary intents or shell fragments are accepted.
+
+This first increment does not claim all Android APIs are unlocked. SAF document transfer, location, sensors and additional Android services remain separate capabilities and must be audited against existing app implementations before being exposed to Ubuntu. Device-level validation is still required for clipboard restrictions, notification permission, share-sheet behaviour and lifecycle handling.
