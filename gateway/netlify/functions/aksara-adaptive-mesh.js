@@ -7,8 +7,8 @@ function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_I
 const NEW_PROVIDERS=Object.freeze([
  {id:"sealion",key:"SEALION_API_KEY",allow:null,url:"https://api.sea-lion.ai/v1/chat/completions",model:seaModel()},
  {id:"crowllm",key:"CROWLLM_API_KEY",allow:null,url:"https://crowllm.com/v1/chat/completions",model:"solar-mini4:free"},
- {id:"apisfreellm",key:null,allow:null,url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
- {id:"kilo",key:null,allow:null,url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"kilo-auto/free"}
+ {id:"apisfreellm",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:null,url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
+ {id:"kilo",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:null,url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"kilo-auto/free"}
 ]);
 function effort(q,n={},purpose="chat"){
  if(purpose!=="chat")return n.effort||"low";
