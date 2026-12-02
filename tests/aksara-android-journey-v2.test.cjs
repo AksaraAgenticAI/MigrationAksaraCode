@@ -164,7 +164,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.doesNotMatch(cortex,/blur=3\.dp/);
  assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeEffect\(haze,effectStyle\)/);
  assert.match(chat,/role=LiquidGlassRole\.Bubble/);
- assert.match(cortex,/blur=3\.dp,[\s\S]*?role=LiquidGlassRole\.Bubble/);
+ assert.match(cortex,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/bubbleTint=if\(fromUser\)AksaraUnifiedGlass\.userBubble else AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
 });
