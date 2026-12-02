@@ -97,6 +97,13 @@ done
 # Package manager compatibility must never permit a full distribution upgrade.
 pkg_help="$(pkg help 2>&1)"
 printf '%s\n' "$pkg_help" | grep -qi 'full-upgrade.*blocked'
+if pkg full-upgrade >/dev/null 2>&1; then
+  echo "TOOL FAIL pkg allowed protected full-upgrade"
+  tool_fail=1
+else
+  pkg_rc=$?
+  test "$pkg_rc" -eq 64 || { echo "TOOL FAIL pkg full-upgrade exit code $pkg_rc"; tool_fail=1; }
+fi
 python3 --version
 node --version
 npm --version
