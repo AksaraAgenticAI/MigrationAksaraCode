@@ -138,11 +138,24 @@ internal object CortexPreviewRuntime {
         return arrayOf(loader(context).absolutePath, "--argv0", target.name, target.absolutePath, *args)
     }
 
-    fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
-        .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
-        arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
-            "BROWSER=/usr/local/bin/aksara-browser",
-            "AKSARA_SHARED_STORAGE=/storage/emulated/0")
+    private fun ensureChildExecTraversal(context: Context) {
+        val root = Environment.getCortexRoot(context)
+        check(!Files.isSymbolicLink(root.toPath()) && root.isDirectory) {
+            "Cortex rootfs directory is unavailable or unsafe."
+        }
+        // Go-based CLIs resolve guest PATH entries to physical app-data paths.
+        // Permit traversal without exposing directory listings to other UIDs.
+        android.system.Os.chmod(root.absolutePath, 0x1C9) // 0711
+    }
+
+    fun env(context: Context): Array<String> {
+        ensureChildExecTraversal(context)
+        return Environment.buildEnvironment(context)
+            .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
+            arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
+                "BROWSER=/usr/local/bin/aksara-browser",
+                "AKSARA_SHARED_STORAGE=/storage/emulated/0")
+    }
 
     // Python's realpath can return /data/data on user 0 while Android Context
     // exposes /data/user/0. The upstream hook classifies paths by root prefix.
@@ -267,12 +280,12 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation")) {
+        for (name in listOf("aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "termux-setup-storage")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {
                 context.assets.open("cortex-foundation/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
-                check(temp.setExecutable(true,true))
+                android.system.Os.chmod(temp.absolutePath, 0x16D) // 0555: guest user can execute immutable foundation scripts
                 try {
                     Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
