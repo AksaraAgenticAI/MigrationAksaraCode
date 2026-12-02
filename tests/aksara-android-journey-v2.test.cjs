@@ -121,8 +121,17 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
   const settings=readUi(chat+"AksaraSettings.kt");
   assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
-  assert.match(settings,/AksaraSkillContent\(state\)/);
+  assert.doesNotMatch(settings,/AksaraSettingsRow\(uiLabel\("Aksara Skills"|AksaraSettingsRow\(uiLabel\("Aksara Memory"|AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
+  assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
   assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
+  assert.match(settings,/AksaraButton\(uiLabel\("Session","Sesi"\),onSessions/);
+  const search=readUi(chat+"AksaraSearchHub.kt");
+  assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
+  assert.match(search,/initialManagement:Boolean=false/);
+  assert.match(search,/uiLabel\("Session","Sesi"\)/);
+  const overlay=readUi(chat+"AksaraOverlay.kt");
+  assert.match(overlay,/kind=="memory-session-manager"/);
+  assert.match(overlay,/initialManagement=kind=="memory-session-manager"/);
   assert.match(settings,/JSON eksport ialah teks biasa/);
   const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);

@@ -28,7 +28,6 @@ import my.aksara.nativeapp.core.design.*
 internal fun AksaraSearchHub(
     state: ChatState,
     onClose: () -> Unit,
-    onSettings: () -> Unit,
     onRestore: () -> Unit,
     onRestoreSession: (String) -> Unit,
     onClear: () -> Unit,
@@ -38,12 +37,13 @@ internal fun AksaraSearchHub(
     onImportSessions: () -> Unit,
     onDeleteSession: suspend (String) -> Boolean,
     onNewMessage:()->Unit=onClear,
-    onAction:(String)->Unit={}
+    onAction:(String)->Unit={},
+    initialManagement:Boolean=false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    var management by rememberSaveable { mutableStateOf(false) }
+    val management = initialManagement
     var selectedSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingSession by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -72,9 +72,6 @@ internal fun AksaraSearchHub(
             add(Triple("Chat & Attachments","chat","settings:Chat & Lampiran"))
             add(Triple("Voice & Audio","voice","settings:Voice & Audio"))
             add(Triple("Memory & Privacy","shield","settings:Memori & Privasi"))
-            add(Triple("Aksara Skills","grid","settings:Aksara Skill"))
-            add(Triple("Aksara Memory","book","settings:Aksara Memory"))
-            add(Triple("Aksara Engineering","microchip","settings:engineering"))
             add(Triple("About Aksara","info","settings:Tentang Aksara"))
             add(Triple("Shared Workspace","file-text","explorer"))
             add(Triple("System Monitor","activity","monitor"))
@@ -92,13 +89,13 @@ internal fun AksaraSearchHub(
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
 
-    fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;management->management=false;else->onClose()}}
+    fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             AksaraDialogHeader(
-                if(management)uiLabel("Manage Memory & Session","Urus Sesi & Memori") else uiLabel("Search","Carian"),
+                if(management)uiLabel("Session","Sesi") else uiLabel("Search","Carian"),
                 onBack={back()}
             )
             Spacer(Modifier.height(13.dp))
@@ -190,17 +187,6 @@ internal fun AksaraSearchHub(
                                         color = AksaraColors.muted
                                     )
                                 }
-                                AksaraButton(
-                                    "⋯", {
-                                        selectedSessionId = session.startId
-                                        choosingSession = false
-                                        confirmDelete = false
-                                        management = true
-                                    },
-                                    Modifier.width(40.dp).semantics {
-                                        contentDescription = "Urus sesi " + session.title
-                                    }, height = 40.dp, size = 20f, enabled = canManage
-                                )
                             }
                         }
                     }
@@ -249,39 +235,11 @@ internal fun AksaraSearchHub(
                 }
                 Spacer(Modifier.height(8.dp))
                 AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
-                Spacer(Modifier.height(6.dp))
-                AksaraButton(
-                    uiLabel("Manage Memory & Session","Urus Sesi & Memori"), {
-                        management = true
-                        choosingSession = false
-                        confirmDelete = false
-                    }, Modifier.fillMaxWidth(), icon = "settings", height = 45.dp, size = 11.5f
-                )
             } else {
                 AksaraModalPages(
                     Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AksaraIcon("brain", Modifier.size(21.dp))
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                AksaraText(uiLabel("Aksara Memory","Memori Aksara"), size = 12f, weight = 650)
-                                AksaraText(
-                                    if (state.memoryEnabled) "Diaktifkan" else "Dimatikan",
-                                    size = 10.5f, color = AksaraColors.muted
-                                )
-                            }
-                            AksaraButton("", onSettings, Modifier.width(39.dp).semantics {
-                                contentDescription = "Buka tetapan Memori dan Privasi"
-                            }, icon="settings",height = 39.dp, size = 20f)
-                        }
-                    }
-                    Spacer(Modifier.height(3.dp))
                     AksaraText(uiLabel("Selected session","Sesi dipilih"), size = 12f, weight = 650, color = AksaraColors.gold)
                     AksaraGlassSurface(
                         Modifier.fillMaxWidth().aksaraBouncyClick {
