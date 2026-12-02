@@ -71,7 +71,7 @@ android {
         buildConfigField("String", "SOURCE_COMMIT_SHA", "\"$sourceSha\"")
     }
     buildTypes {
-        create("benchmark") {
+        getByName("benchmark") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             signingConfig = signingConfigs.getByName("debug")
