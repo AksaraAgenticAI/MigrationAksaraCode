@@ -45,6 +45,9 @@ internal object CortexNativeCommandBridge {
     /** Called only while the terminal UI is resumed and the guest process is active. */
     fun process(context: Context): Boolean {
         val root = Environment.getCortexRoot(context).canonicalFile
+        val tmp = File(root, "tmp")
+        if (Files.isSymbolicLink(tmp.toPath()) || !tmp.isDirectory ||
+            tmp.canonicalFile.parentFile != root) return false
         val request = File(root, REQUEST)
         if (!request.isFile || Files.isSymbolicLink(request.toPath()) ||
             !request.canonicalPath.startsWith(root.path + File.separator) ||
