@@ -16,6 +16,10 @@ This is not a claim of Android-root or kernel parity. Termux add-ons that requir
 - Shared Android storage is exposed as /storage/emulated/0 when Android grants access.
 - Existing aksara-doctor already checks core execution, package health, network and agent runtime.
 
+## Existing-install migration
+
+The Android runtime now refreshes the three compatibility scripts into an existing rootfs on shell verification. Existing installations can install the expanded binary set without wiping HOME or projects by running aksara-workstation --termux-parity and confirming SETUJU. This is an explicit, network-dependent APT transaction; it is not silently run during app startup.
+
 ## Gaps addressed by this parity pass
 
 - Termux-style pkg front-end mapped to Ubuntu APT, with protected full-upgrade deliberately blocked to protect the pinned Cortex runtime.
