@@ -7,8 +7,8 @@ import org.junit.Test
 
 class ProviderIdentityTest {
     @Test fun providerGlyphsAreUniqueAndRegistered() {
-        val ids = listOf("gemini", "groq", "workers_ai", "nvidia", "openrouter",
-            "zai", "typhoon", "sealion", "crowllm", "ai_horde", "aksara_local")
+        val ids = listOf("gemini", "groq", "workers_ai", "openrouter", "sealion",
+            "crowllm", "apisfreellm", "kilo", "ai_horde", "aksara_local")
         val icons = ids.map { requireNotNull(ProviderIdentity.of(it)).icon }
         assertEquals(ids.size, icons.toSet().size)
         assertTrue(icons.all { isKnownAksaraIcon(it) })
@@ -18,7 +18,7 @@ class ProviderIdentityTest {
     }
 
     @Test fun identifiesOnlyActualBackendFinalProvider() {
-        for (id in listOf("gemini", "groq", "workers_ai", "nvidia", "openrouter", "zai", "typhoon", "sealion", "crowllm", "ai_horde", "aksara_local")) {
+        for (id in listOf("gemini", "groq", "workers_ai", "openrouter", "sealion", "crowllm", "apisfreellm", "kilo", "ai_horde", "aksara_local")) {
             assertEquals(id, ProviderIdentity.of(id)?.id)
         }
         assertEquals("gemini", ProviderIdentity.normalize(" Gemini "))
