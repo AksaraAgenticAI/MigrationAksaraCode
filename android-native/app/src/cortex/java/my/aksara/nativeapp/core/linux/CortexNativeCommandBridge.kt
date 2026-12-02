@@ -31,9 +31,9 @@ internal object CortexNativeCommandBridge {
     private const val CHANNEL = "aksara_native_terminal"
 
     internal fun validWebUrl(value: String): Boolean = runCatching {
-        val uri = Uri.parse(value)
+        val uri = java.net.URI(value)
         uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() &&
-            uri.userInfo == null && value.length <= 2048 &&
+            uri.rawUserInfo == null && value.length <= 2048 &&
             value.none { it.isISOControl() }
     }.getOrDefault(false)
 
@@ -77,9 +77,14 @@ internal object CortexNativeCommandBridge {
         val temp = File(root, "tmp/.aksara-native-response-" + UUID.randomUUID())
         return try {
             temp.writeText(result.toString())
-            Files.move(temp.toPath(), response.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            try {
+                Files.move(temp.toPath(), response.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), response.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
             true
         } catch (_: Exception) {
             temp.delete()
@@ -111,9 +116,11 @@ internal object CortexNativeCommandBridge {
         "clipboard-get" -> {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
                 ?: error("Clipboard service unavailable")
-            val clip = clipboard.primaryClip ?: return "empty"
-            val item = clip.getItemAt(0)
-            (item.coerceToText(context)?.toString() ?: "").take(4096)
+            val clip = clipboard.primaryClip
+            if (clip == null) "empty" else {
+                val item = clip.getItemAt(0)
+                (item.coerceToText(context)?.toString() ?: "").take(4096)
+            }
         }
         "clipboard-set" -> {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
