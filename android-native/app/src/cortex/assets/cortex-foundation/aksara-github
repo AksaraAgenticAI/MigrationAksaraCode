@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-status}" in
+  status)
+    gh auth status --hostname github.com
+    ;;
+  connect)
+    gh auth login --hostname github.com --git-protocol https --web
+    gh auth setup-git --hostname github.com
+    gh auth status --hostname github.com
+    ;;
+  disconnect)
+    gh auth logout --hostname github.com --yes
+    ;;
+  repo)
+    repo="${2:-}"
+    [[ "$repo" =~ ^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$ ]] || {
+      echo "Use owner/repository"
+      exit 2
+    }
+    gh repo view "$repo" --json nameWithOwner,visibility,viewerPermission
+    ;;
+  clone)
+    repo="${2:-}"
+    [[ "$repo" =~ ^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$ ]] || {
+      echo "Use owner/repository"
+      exit 2
+    }
+    cd "$HOME/projects"
+    gh repo clone "$repo"
+    ;;
+  *)
+    echo "Usage: aksara-github {status|connect|disconnect|repo owner/repository|clone owner/repository}"
+    exit 2
+    ;;
+esac
