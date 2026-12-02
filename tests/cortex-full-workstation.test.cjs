@@ -210,7 +210,9 @@ test('existing Ubuntu installations receive full-capability helpers and an expli
 test('Hermes optional toolsets are configured non-interactively in the profile YAML',()=>{
   const builder=read('android-native/scripts/build-cortex-workstation.sh');
   assert.match(builder,/yaml\.safe_load/);
-  assert.match(builder,/config\["toolsets"\] = toolsets/);
+  assert.match(builder,/config\["platform_toolsets"\] = platform_toolsets/);
+  assert.match(builder,/platform_toolsets\.get\("cli", \["hermes-cli"\]\)/);
   assert.match(builder,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
+  assert.doesNotMatch(builder,/config\["toolsets"\] = toolsets/);
   assert.doesNotMatch(builder,/tools enable video/);
 });
