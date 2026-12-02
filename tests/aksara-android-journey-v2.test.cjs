@@ -121,9 +121,15 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const brandIcons=readUi(chat+"ProviderBrandIcon.kt");
   assert.match(provider,/ProviderBrandIcon\(expandedId,Modifier\.size\(19\.dp\)/);
   assert.match(readUi(chat+"AdaptiveNeuralMotion.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(13\.dp\)/);
+  const faviconBundler=fs.readFileSync(path.join(__dirname,"../android-native/tools/bundle_provider_favicons.py"),"utf8");
+  const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
   for(const id of ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde"]){
-    assert.match(brandIcons,new RegExp('"'+id+'"\\s+to\\s+"https://'));
+    assert.match(faviconBundler,new RegExp('"'+id+'"\\s*:\\s*"https://'));
+    assert.match(brandIcons,new RegExp('provider_'+id));
   }
+  assert.match(appGradle,/bundleProviderFavicons/);
+  assert.match(appGradle,/res\\.srcDir\\(providerFaviconsOutput\\)/);
+  assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\\(/);
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor\)/);
 
   assert.match(overview,/onExpandedChange\("opencode"\)/);
