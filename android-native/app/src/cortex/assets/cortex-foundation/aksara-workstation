@@ -101,7 +101,7 @@ else
 fi
 
 tool_fail=0
-for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2 dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities termux-setup-storage; do
+for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2 dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities aksara-setup-storage; do
   if ! command -v "$tool" >/dev/null; then
     echo "TOOL FAIL $tool missing"
     tool_fail=1
@@ -111,7 +111,7 @@ done
 pkg help >/dev/null
 pkg list-installed >/dev/null
 aksara-capabilities --check
-if termux-setup-storage --check; then echo '[PASS] Shared storage available in this environment'; else echo '[LIMITED] Shared storage requires Android device permission'; fi
+if aksara-setup-storage --check; then echo '[PASS] Shared storage available in this environment'; else echo '[LIMITED] Shared storage requires Android device permission'; fi
 # Core Unix utilities and shell alternatives.
 for tool in bash zsh fish sh find grep sed awk less file tree zip unzip ps pgrep pkill lsof ip ping nc socat rsync; do
   command -v "$tool" >/dev/null || { echo "TOOL FAIL $tool missing"; tool_fail=1; }
