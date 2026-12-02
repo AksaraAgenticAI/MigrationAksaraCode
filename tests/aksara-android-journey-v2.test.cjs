@@ -116,7 +116,8 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
   assert.doesNotMatch(overview,/AdaptiveNeuralOverview\(state,/);
   assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
-  assert.match(overview,/ProviderConnectionStatus.expected.chunked\(2\)/);
+  assert.match(overview,/providerDisplayOrder\.chunked\(2\)/);
+  assert.match(provider,/val crow=indexOf\("crowllm"\)[\s\S]*?val kilo=indexOf\("kilo"\)[\s\S]*?this\[crow\]=this\[kilo\][\s\S]*?this\[kilo\]=current/);
   assert.match(overview,/onExpandedChange\("opencode"\)/);
   assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
   const settings=readUi(chat+"AksaraSettings.kt");
