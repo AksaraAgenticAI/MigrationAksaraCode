@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+command_name="${1:-help}"
+shift || true
+need_args() { [ "$#" -gt 0 ] || { printf 'Usage: pkg %s PACKAGE...\n' "$command_name" >&2; exit 2; }; }
+case "$command_name" in
+  help|-h|--help)
+    cat <<'HELP'
+Aksara Ubuntu package helper (APT-compatible)
+  pkg update                 Refresh package indexes
+  pkg upgrade                Upgrade installed packages without removals
+  pkg install PACKAGE...     Install packages
+  pkg reinstall PACKAGE...   Reinstall packages
+  pkg remove PACKAGE...      Remove packages without autoremove
+  pkg uninstall PACKAGE...   Alias for remove
+  pkg search QUERY           Search package names and descriptions
+  pkg show PACKAGE           Show package metadata
+  pkg list-all               List package names available in APT
+  pkg list-installed         List installed packages
+  pkg files PACKAGE          List files owned by an installed package
+  pkg clean                  Clear downloaded package archives
+  pkg autoclean              Remove obsolete package archives
+  pkg autoremove             Remove unused dependencies without removing required packages
+  pkg full-upgrade            BLOCKED: protected workstation runtime
+  pkg help                   Show this help
+HELP
+    ;;
+  update) exec sudo apt-get -o DPkg::Lock::Timeout=30 update ;;
+  upgrade) exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y upgrade ;;
+  install) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "$@" ;;
+  reinstall) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install --reinstall "$@" ;;
+  remove|uninstall) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-auto-remove -y remove "$@" ;;
+  search) need_args "$@"; exec apt-cache search "$@" ;;
+  show) need_args "$@"; exec apt-cache show "$@" ;;
+  list-all) exec apt-cache pkgnames ;;
+  list-installed) exec dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\n' | sort ;;
+  files) need_args "$@"; exec dpkg -L "$@" ;;
+  clean) exec sudo apt-get clean ;;
+  autoclean) exec sudo apt-get autoclean ;;
+  autoremove) exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-remove -y autoremove ;;
+  full-upgrade|dist-upgrade) printf '%s\n' 'Blocked: full-upgrade can replace the pinned Cortex Ubuntu runtime.' >&2; exit 64 ;;
+  *) printf 'Unknown pkg command: %s\nRun pkg help.\n' "$command_name" >&2; exit 2 ;;
+esac
