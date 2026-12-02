@@ -11,3 +11,21 @@ Baseline `main` stays unchanged. One persistent `development` branch. Upstream C
 - V7: APT toolkit install command; packages are not claimed installed until Doctor reports them. Not all packages are preinstalled.
 
 QA: open Main Chat and verify Adaptive AI, swipe to terminal, type setuju, verify /etc/os-release and uname -m, run Doctor, install packages, test GitHub device login, clone a test repo, storage import/export, Python/Node/FFmpeg/GCC, Ctrl+C and exit/restart. Verify target SDK, app signing, no PRoot and real runtime on owner device. This is not a production release. Existing Kali/agent paths remain legacy; do not enable or advertise Cortex agent execution. No V8–V10 migration yet. Terminal processes share the Aksara app sandbox; do not run untrusted scripts.
+
+## Termux-style GitHub workstation regression
+
+Cortex keeps its private Ubuntu HOME as the Termux-style \`~\`; it must not pretend
+that HOME itself is a Git repository. Bootstrap the persistent \`~/bin\`,
+\`~/projects\`, \`~/tmp\` and \`~/storage\` directories without replacing existing
+user content. When Android shared-storage access is granted, expose the usual
+\`~/storage/shared\` and category links.
+
+The GitHub CLI browser command must be the guest path
+\`/usr/local/bin/aksara-browser\`, not the Android host path under
+\`/data/data/.../files/cortex\`. The bridge queues only HTTP(S) URLs for explicit
+Android confirmation. QA: open GitHub, select **Open Projects Folder**, run
+\`gh repo clone OWNER/REPOSITORY\`, enter the cloned directory, then run
+\`git status\`; verify \`gh auth login --web --git-protocol https\` opens the
+device-flow confirmation without a host-path permission error. **Trust Current
+Repository** must explain how to clone when the shell is not inside a repository,
+rather than returning an opaque exit 1.

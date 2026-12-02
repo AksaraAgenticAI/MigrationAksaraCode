@@ -20,10 +20,120 @@ case "${1:-}" in
     cortex_recover_receipts "$HOME/.local/state/aksara-agents"
     exit $?
     ;;
+  --updates)
+    exec python3 /usr/local/bin/aksara_binary_transaction.py status opencode
+    ;;
+  --acceptance)
+    shift
+    exec python3 /usr/local/bin/aksara-acceptance.py "$@"
+    ;;
+  --hermes)
+    exec python3 /usr/local/bin/aksara-hermes-diagnose.py
+    ;;
   --dependencies)
     cortex_dependency_report
     exit $?
     ;;
+  --execution)
+    # Test the existing supported Cortex runtime, not a permission bypass.
+    # No inference, account access, network, config changes, or package installs.
+    printf '\n=== Child process execution matrix ===\n'
+    execution_probe() {
+      local label="$1" rc output; shift
+      output=$(timeout --kill-after=3s 25 "$@" 2>&1)
+      rc=$?
+      if [ "$rc" -eq 0 ] && [ "$output" = 'CORTEX_CHILD_OK' ]; then
+        printf '[PASS] %s\n' "$label"
+      else
+        failed=1
+        case "$output" in
+          *'Permission denied'*|*'permission denied'*) reason='EACCES (permission denied)' ;;
+          *'Operation not permitted'*|*'operation not permitted'*) reason='EPERM (operation not permitted)' ;;
+          *'No such file'*|*'not found'*) reason='missing executable or interpreter' ;;
+          *) reason='unexpected output or nonzero exit' ;;
+        esac
+        [ "$rc" -ne 124 ] || reason='timeout'
+        printf '[FAIL %s] %s: %s\n' "$rc" "$label" "$reason"
+      fi
+    }
+    export LC_ALL=C
+    # Both the guest absolute path and the actual rootfs path seen by foreign launchers.
+    execution_probe 'Bash guest path' /bin/bash --noprofile --norc -c 'printf CORTEX_CHILD_OK'
+    if [ -n "${CORTEX_ROOT:-}" ]; then
+      execution_probe 'Bash rootfs path' "$CORTEX_ROOT/bin/bash" --noprofile --norc -c 'printf CORTEX_CHILD_OK'
+    else
+      printf '[LIMITED] Rootfs path not available in this environment.\n'
+    fi
+    execution_probe 'Bash nested child and pipeline' bash -o pipefail -c 'bash -c "printf CORTEX_CHILD_OK" | cat'
+    execution_probe 'Python subprocess -> Bash' python3 -c 'import subprocess; print(subprocess.check_output(["/bin/bash","--noprofile","--norc","-c","printf CORTEX_CHILD_OK"]).decode())'
+    execution_probe 'Node child_process -> Bash' node -e 'process.stdout.write(require("child_process").execFileSync("/bin/bash",["--noprofile","--norc","-c","printf CORTEX_CHILD_OK"]))'
+    execution_probe 'Python subprocess -> Git' python3 -c 'import subprocess; subprocess.run(["git","--version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
+    # Exercise the exact Go -> Git child-process path used by gh auth setup-git.
+    # A disposable HOME/config and a dummy local token prevent account access,
+    # network calls and changes to the user's real GitHub/Git configuration.
+    if command -v gh >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && [ -n "${CORTEX_ROOT:-}" ]; then
+      gh_work=$(mktemp -d "${CORTEX_ROOT}/tmp/aksara-gh-exec.XXXXXX") || gh_work=''
+      if [ -n "$gh_work" ]; then
+        mkdir -p "$gh_work/home" "$gh_work/gh"
+        if HOME="$gh_work/home" GH_CONFIG_DIR="$gh_work/gh" GIT_CONFIG_GLOBAL="$gh_work/gitconfig" GH_TOKEN=aksara-local-exec-probe gh auth setup-git >/dev/null 2>&1 &&
+           GIT_CONFIG_GLOBAL="$gh_work/gitconfig" git config --get-all credential.https://github.com.helper 2>/dev/null | grep -q 'gh auth git-credential'; then
+          printf '[PASS] GitHub CLI Go subprocess -> Git config\n'
+        else
+          failed=1
+          printf '[FAIL] GitHub CLI Go subprocess -> Git config\n'
+        fi
+        rm -rf -- "$gh_work"
+      else
+        failed=1
+        printf '[FAIL] GitHub CLI Go subprocess -> Git config (temp unavailable)\n'
+      fi
+    else
+      printf '[LIMITED] GitHub CLI child-process probe unavailable (gh/git missing)\n'
+    fi
+    execution_probe 'Python subprocess -> FFmpeg' python3 -c 'import subprocess; subprocess.run(["ffmpeg","-version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
+    if command -v agy >/dev/null 2>&1; then
+      if timeout --kill-after=3s 25 agy --version >/dev/null 2>&1; then
+        printf '[PASS] Antigravity CLI launcher (version only)\n'
+      else
+        printf '[FAIL] Antigravity CLI launcher\n'; failed=1
+      fi
+      printf '[LIMITED] Antigravity internal command execution requires an authorized, direct CLI test; launcher success is not tool success.\n'
+    else
+      printf '[LIMITED] Antigravity CLI not installed (optional).\n'
+    fi
+    printf '[LIMITED] OpenCode and Hermes inference/tool execution require separate authorized agent tests.\n'
+    exit "$failed"
+    ;;
+  --skill-audit)
+    # Local functional tests; no provider requests, downloads or third-party skill execution.
+    check_skill() {
+      local label="$1"; shift
+      if timeout --kill-after=3s 25 "$@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
+      else printf '[FAIL] %s\n' "$label"; failed=1; fi
+    }
+    check_skill 'Python inline and subprocess' python3 -c 'import subprocess; assert subprocess.check_output(["printf","ok"])==b"ok"'
+    check_skill 'Shell heredoc' bash -c 'test "$(python3 - <<PY
+print(42)
+PY
+)" = 42'
+    check_skill 'Shell pipeline' bash -o pipefail -c 'printf "cortex\\n" | grep -qx cortex'
+    check_skill 'Node inline' node -e 'if(require("child_process").execFileSync("printf",["ok"]).toString()!=="ok")process.exit(1)'
+    check_skill 'Python data and document imports' /usr/bin/python3 -c 'import numpy,scipy,pandas,PIL,matplotlib,docx,openpyxl,pptx,reportlab,sqlite3'
+    check_skill 'FFmpeg local runtime' ffmpeg -version
+    check_skill 'PNPM local runtime' pnpm --version
+    check_skill 'OpenCode launcher' opencode --version
+    check_skill 'Hermes launcher' hermes --version
+    printf '\nHermes official tool registry (availability, not execution proof):\n'
+    HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 timeout --kill-after=5s 45 hermes tools list || failed=1
+    printf '\n[LIMITED] Provider inference, approval-gated commands and arbitrary external skills require task-specific authorization and validation.\n'
+    exit "$failed" ;;
+  --repair-workstation)
+    printf '%s\n' 'Offline repair uses bundled assets only. Close other agent sessions first.'
+    printf 'Proceed [SETUJU/BATAL]: '
+    IFS= read -r reply || exit 1
+    [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]] || exit 0
+    mkdir -p "$HOME/.local/state/aksara-agents" || exit 1
+    exec flock -n -E 75 "$HOME/.local/state/aksara-agents/install.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-opencode.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-hermes.lock" bash /usr/local/bin/aksara-workstation --runtime ;;
   --network)
     printf '%s\n' 'Public GitHub HTTPS probe; no provider credentials or inference.'
     timeout 15 getent ahosts github.com >/dev/null || { printf '%s\n' '[FAIL] DNS'; exit 1; }
@@ -35,13 +145,13 @@ case "${1:-}" in
     case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--dependencies|--recover|--repair-apt]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
 check() {
   label="$1"; shift
-  if ! command -v "$1" >/dev/null 2>&1; then printf '[MISSING] %s\n' "$label"; return; fi
+  if ! command -v "$1" >/dev/null 2>&1; then printf '[MISSING] %s\n' "$label"; failed=1; return; fi
   if timeout 15 "$@" >/dev/null 2>&1; then printf '[PASS] %s\n' "$label"
   else rc=$?; failed=1; printf '[FAIL %s] %s\n' "$rc" "$label"; fi
 }
@@ -98,10 +208,10 @@ if command -v gcc >/dev/null; then
       fi
     else rc=$?; failed=1; printf '[FAIL %s] C link\n' "$rc"; fi
   else rc=$?; failed=1; printf '[FAIL %s] C compile\n' "$rc"; fi
-else printf '[MISSING] GCC\n'; fi
+else printf '[MISSING] GCC\n'; failed=1; fi
 if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
   printf '[PASS] Shared storage accessible\n'
 else printf '[LIMITED] Shared storage: Android permission required\n'; fi
 printf 'Doctor completed. FAIL means installed does not imply runtime compatibility.\n'
-printf 'Network: aksara-doctor --network\nDependency graph: aksara-doctor --dependencies\nSafe metadata recovery: aksara-doctor --recover\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
+printf 'Child execution: aksara-doctor --execution\nNetwork: aksara-doctor --network\nDependency graph: aksara-doctor --dependencies\nSafe metadata recovery: aksara-doctor --recover\nAPT repair (explicit consent): aksara-doctor --repair-apt\n'
 exit "$failed"

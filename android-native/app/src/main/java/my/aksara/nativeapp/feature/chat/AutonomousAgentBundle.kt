@@ -68,7 +68,14 @@ internal object AutonomousAgentBundle {
             }
         }
     }
-    suspend fun export(context:Context,id:String,workspace:File):File {
+    internal fun requiredFormats(objective:String):Set<String> {
+        val q=objective.lowercase()
+        val requested=linkedSetOf<String>()
+        if(Regex("""\b(?:dataset|fail|data)\s+csv\b|\bcsv\s+(?:dataset|file)\b""").containsMatchIn(q))requested+="csv"
+        if(Regex("""\b(?:graf|chart|plot|imej|gambar)\s+png\b|\bpng\s+(?:chart|plot|image)\b""").containsMatchIn(q))requested+="png"
+        return requested
+    }
+    suspend fun export(context:Context,id:String,workspace:File,objective:String="",reviewPassed:Boolean?=null):File {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
         require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"Agent belum menghasilkan folder deliverables."}
@@ -84,6 +91,8 @@ internal object AutonomousAgentBundle {
         }
         walk(root,0)
         require(files.isNotEmpty()){"Tiada deliverable yang boleh diimport."}
+        val missing=requiredFormats(objective)-files.map{it.extension.lowercase()}.toSet()
+        require(missing.isEmpty()){"Deliverable diminta belum dihasilkan: "+missing.joinToString(", ")}
         val total=files.sumOf{it.length()}
         require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){"Saiz projek melebihi kapasiti eksport."}
         val base=File(context.filesDir,"autonomous-artifacts")
@@ -113,7 +122,7 @@ internal object AutonomousAgentBundle {
                     records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
                 }
                 z.putNextEntry(ZipEntry("manifest.json"))
-                z.write(JSONObject().put("projectId",id).put("state","imported").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
+                z.write(JSONObject().put("projectId",id).put("state",if(reviewPassed==false)"partial" else "imported").put("agentReview",when(reviewPassed){true->"pass";false->"unresolved";null->"not_requested"}).put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
                 z.closeEntry()
             }
             ZipFile(output).use{z->require(z.size()==files.size+1&&z.getEntry("manifest.json")!=null)}

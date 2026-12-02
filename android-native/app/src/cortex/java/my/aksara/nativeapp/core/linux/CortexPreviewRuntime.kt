@@ -18,8 +18,11 @@ internal object CortexPreviewRuntime {
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
     const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
-    const val trustCommand = "test -d .git && git config --global --add safe.directory \"\$(pwd -P)\" && git status"
+    const val trustCommand = "repo=\$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\\n' 'Not inside a Git repository. Open ~/projects, then clone with gh repo clone OWNER/REPO.'; exit 2; }; git config --global --add safe.directory \"\$repo\" && git -C \"\$repo\" status"
     private val installLock = Any()
+    @Volatile var workstationWarning: String? = null
+        private set
+    private const val repairWheel = "python_pptx-1.0.2-py3-none-any.whl"
 
     fun home(context: Context): File = Environment.getHomeDir(context)
     fun runner(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcortex-exec.so")
@@ -32,12 +35,82 @@ internal object CortexPreviewRuntime {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
         stage(1)
         if (!installed(context)) {
+            val manifest=runCatching { context.assets.open("workstation-manifest.json").bufferedReader().use { org.json.JSONObject(it.readText()) } }.getOrNull()
+            if(manifest!=null) {
+                val payload=manifest.getLong("payloadBytes")
+                check(payload>0 && File(context.filesDir.absolutePath).usableSpace>payload*4+512L*1024*1024) { "Ruang storan tidak mencukupi untuk Full Workstation." }
+            }
             check(BootstrapManager.installBootstrapFromAssets(context, progress)) { "Bootstrap Ubuntu gagal." }
+            if(manifest!=null)check(hasWorkstation(context)){"Full Workstation payload tidak lengkap."}
         }
         stage(2)
         BootstrapManager.initializeFileSystem(context)
         stage(3)
         verifyShell(context).also { stage(4) }
+    }
+
+    fun hasWorkstation(context:Context):Boolean =
+        File(Environment.getCortexRoot(context),"opt/aksara/workstation.revision").isFile
+
+    private fun stageRepairWheel(context:Context) {
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val dir = File(root,"opt/aksara").canonicalFile
+        check(dir.path.startsWith(root.path + "/") && dir.isDirectory)
+        val temp = File.createTempFile(".pptx-repair-", ".whl", dir)
+        try {
+            context.assets.open(repairWheel).use { input -> temp.outputStream().use { input.copyTo(it) } }
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(temp.readBytes())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            check(digest == "160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba") { "PPTX repair asset checksum mismatch." }
+            Files.move(temp.toPath(),File(dir,repairWheel).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally { temp.delete() }
+    }
+
+    private fun stagePnpmRepair(context:Context) {
+        val archive="pnpm-10.34.7.tgz"
+        val manifest=context.assets.open("workstation-manifest.json").bufferedReader().use{org.json.JSONObject(it.readText())}
+        val expected=manifest.getString("pnpmSha256")
+        require(manifest.getString("pnpmVersion")=="10.34.7" && Regex("[a-f0-9]{64}").matches(expected))
+        val root=Environment.getCortexRoot(context).canonicalFile
+        val dir=File(root,"opt/aksara").canonicalFile
+        check(dir.path.startsWith(root.path+"/")&&dir.isDirectory)
+        val temp=File.createTempFile(".pnpm-repair-",".tgz",dir)
+        try {
+            val digest=java.security.MessageDigest.getInstance("SHA-256")
+            context.assets.open(archive).use{input->temp.outputStream().use{output->
+                val buffer=ByteArray(65536);var size=0L
+                while(true){val n=input.read(buffer);if(n<0)break;size+=n;check(size<=32L*1024*1024);digest.update(buffer,0,n);output.write(buffer,0,n)}
+            }}
+            check(digest.digest().joinToString(""){"%02x".format(it.toInt() and 0xff)}==expected){"PNPM repair asset checksum mismatch"}
+            Files.move(temp.toPath(),File(dir,archive).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }finally{temp.delete()}
+    }
+
+    private fun verifyWorkstation(context:Context) {
+        // An updated APK can repair an already extracted rootfs without wiping user data.
+        runCatching { stageRepairWheel(context) }.onFailure {
+            android.util.Log.w("AksaraCortex", "Offline PPTX repair asset unavailable", it)
+        }
+        runCatching { stagePnpmRepair(context) }.onFailure {
+            android.util.Log.w("AksaraCortex", "Offline PNPM repair asset unavailable", it)
+        }
+        val log=File.createTempFile("cortex-workstation-", ".log",context.cacheDir)
+        var child:Process?=null
+        try {
+            val args=agentArgv(context,"-c","exec bash /usr/local/bin/aksara-workstation --runtime")
+            val p=ProcessBuilder(listOf(runner(context).absolutePath)+args.drop(1)).directory(home(context))
+                .redirectErrorStream(true).redirectOutput(log).apply {
+                    environment().clear()
+                    agentEnv(context,true).forEach { v -> environment()[v.substringBefore('=')]=v.substringAfter('=') }
+                }.start()
+            child=p
+            p.outputStream.close()
+            check(p.waitFor(720,TimeUnit.SECONDS)){"Full Workstation verification timeout."}
+            val output=log.inputStream().use{it.readNBytes(16384).toString(Charsets.UTF_8)}
+            check(p.exitValue()==0&&output.lineSequence().any{it=="WORKSTATION_LOCAL_OK"}) {
+                "Full Workstation local verification gagal (exit "+p.exitValue()+"): "+output.takeLast(1000)
+            }
+        } finally { child?.takeIf{it.isAlive}?.destroyForcibly();log.delete() }
     }
 
     fun shell(context: Context): File {
@@ -65,11 +138,32 @@ internal object CortexPreviewRuntime {
         return arrayOf(loader(context).absolutePath, "--argv0", target.name, target.absolutePath, *args)
     }
 
-    fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
-        .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
-        arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
-            "BROWSER=" + File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath,
-            "AKSARA_SHARED_STORAGE=/storage/emulated/0")
+    /**
+     * Go-based CLIs (notably gh) resolve PATH entries to physical app-data paths
+     * before execve. The native Cortex runner can enter the guest root, but a
+     * child process using that physical path still needs search permission on
+     * the rootfs directory. Keep it non-listable while allowing traversal.
+     *
+     * App-private storage remains protected by Android's app sandbox.
+     */
+    private fun ensureChildExecTraversal(context: Context) {
+        val root = Environment.getCortexRoot(context)
+        check(!Files.isSymbolicLink(root.toPath()) && root.isDirectory) {
+            "Cortex rootfs directory is unavailable or unsafe."
+        }
+        // 0711: owner can list; group/other can only traverse known paths.
+        android.system.Os.chmod(root.absolutePath, 0x1C9)
+    }
+
+    fun env(context: Context): Array<String> {
+        ensureChildExecTraversal(context)
+        return Environment.buildEnvironment(context)
+            .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
+            arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
+                // Guest path: Cortex maps it inside Ubuntu and the UI consumes the queued request.
+                "BROWSER=/usr/local/bin/aksara-browser",
+                "AKSARA_SHARED_STORAGE=/storage/emulated/0")
+    }
 
     // Python's realpath can return /data/data on user 0 while Android Context
     // exposes /data/user/0. The upstream hook classifies paths by root prefix.
@@ -91,7 +185,16 @@ internal object CortexPreviewRuntime {
         return pattern.replace(value) { target }
     }
 
-    fun agentEnv(context: Context): Array<String> = env(context).map { agentPath(context,it) }.toTypedArray()
+    fun agentEnv(context: Context, hermesAppIdentity:Boolean=false): Array<String> {
+        val values=env(context).map { agentPath(context,it) }
+        if(!hermesAppIdentity)return values.toTypedArray()
+        // Cortex v1.29.1 hook/ids.c supports the real app identity (no-fakeroot mode).
+        // Keep upstream ownership checks intact; do not use root or fake chown.
+        val uid=android.os.Process.myUid()
+        val gid=android.system.Os.getgid()
+        check(uid>0&&gid>0){"Invalid Android application identity"}
+        return (values.filterNot{it.startsWith("CORTEX_IDS=")||it.startsWith("CORTEX_BECOME=")}+"CORTEX_IDS=$uid,$uid,$uid:$gid,$gid,$gid").toTypedArray()
+    }
 
     fun agentArgv(context: Context, vararg args: String): Array<String> =
         argv(context,*args).map { agentPath(context,it) }.toTypedArray()
@@ -104,6 +207,18 @@ internal object CortexPreviewRuntime {
         return DevPackages.PACKAGES.all { DevPackages.isInstalled(status, it) }
     }
 
+    /** Termux-style private HOME layout. Never replaces existing files or follows home symlinks. */
+    private fun ensureTermuxHome(context: Context) {
+        val home = home(context).canonicalFile
+        check(home.isDirectory || home.mkdirs()) { "Cortex HOME tidak boleh disediakan." }
+        for (name in listOf("bin", "projects", "tmp", "storage")) {
+            val dir = File(home, name)
+            // Preserve a user-managed link, but never create through it.
+            if (Files.isSymbolicLink(dir.toPath())) continue
+            check(dir.isDirectory || dir.mkdirs()) { "Tidak dapat menyediakan ~/$name." }
+            check(dir.canonicalFile.parentFile == home) { "Direktori HOME tidak sah: ~/$name." }
+        }
+    }
     /** A bounded actual native process, never a static Ready flag. */
     @Synchronized
     fun verifyShell(context: Context): Boolean {
@@ -116,6 +231,7 @@ internal object CortexPreviewRuntime {
         BootstrapManager.ensureDynamicLinkerSymlinks(root)
         BootstrapManager.fixAbsoluteSymlinks(root)
         BootstrapManager.patchAllDynamicLinkers(root)
+        ensureTermuxHome(context)
         installFoundationScripts(context)
         runCatching { my.aksara.nativeapp.AksaraSharedStorage.initialize(context) }
             .onFailure { android.util.Log.w("AksaraStorage", "Shortcut setup failed", it) }
@@ -140,7 +256,29 @@ internal object CortexPreviewRuntime {
             child?.takeIf { it.isAlive }?.destroyForcibly()
             log.delete()
         }
+        workstationWarning = null
+        if(hasWorkstation(context)) {
+            // The core native shell has already passed. Optional workstation failures
+            // must remain visible but never lock the user out of the repair terminal.
+            runCatching { verifyWorkstationIfNeeded(context) }.onFailure {
+                workstationWarning = (it.message ?: "Full Workstation verification gagal").takeLast(650)
+                android.util.Log.e("AksaraCortex", "Workstation degraded; native shell remains usable", it)
+            }
+        }
         return developerReady
+    }
+
+    private fun verifyWorkstationIfNeeded(context:Context) {
+        val root=Environment.getCortexRoot(context)
+        val revision=File(root,"opt/aksara/workstation.revision").readText().trim()
+        require(Regex("[a-f0-9]{40}").matches(revision))
+        val stamp=File(root,".aksara-workstation-verified")
+        val expected=revision+":"+sourceRevision+":workstation-repair-v2-pnpm-v1"
+        if(stamp.isFile&&!Files.isSymbolicLink(stamp.toPath())&&stamp.readText().trim()==expected)return
+        verifyWorkstation(context)
+        val marker=android.util.AtomicFile(stamp)
+        val output=marker.startWrite()
+        try{output.write(expected.toByteArray());marker.finishWrite(output)}catch(e:Exception){marker.failWrite(output);throw e}
     }
 
     fun prepareAgentScripts(context:Context) { check(installed(context)); installFoundationScripts(context) }
@@ -150,12 +288,15 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara-resilience", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents")) {
+        for (name in listOf("aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation")) {
             val target = File(dir,name)
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {
                 context.assets.open("cortex-foundation/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
-                check(temp.setExecutable(true,true))
+                // Scripts are immutable runtime assets. 0555 avoids the
+                // owner-only 0700 mode that breaks gh/Go child-process launches
+                // when the guest identity differs from the Android file owner.
+                android.system.Os.chmod(temp.absolutePath, 0x16D)
                 try {
                     Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
@@ -194,15 +335,12 @@ internal object CortexPreviewRuntime {
         val name = LinuxFileNames.safeName(display)
         val temp = File.createTempFile(".import-", ".part", dir)
         try {
-            var total = 0L
             context.contentResolver.openInputStream(uri)!!.use { input ->
                 temp.outputStream().use { out ->
                     val bytes = ByteArray(65536)
                     while (true) {
                         val n = input.read(bytes)
                         if (n < 0) break
-                        total += n
-                        check(total <= 256L * 1024 * 1024) { "Had import 256 MiB." }
                         out.write(bytes, 0, n)
                     }
                 }
@@ -218,7 +356,6 @@ internal object CortexPreviewRuntime {
         } finally { temp.delete() }
     }
 
-    private const val maxExportBytes = 256L * 1024 * 1024
     private const val maxDirectoryEntries = 500
     data class StorageEntry(val name: String, val relative: String, val directory: Boolean, val bytes: Long, val modified: Long)
     data class StorageListing(val entries: List<StorageEntry>, val truncated: Boolean)
@@ -271,7 +408,7 @@ internal object CortexPreviewRuntime {
 
     fun exportSource(context: Context, relative: String): File {
         val file = storagePath(context, relative)
-        check(file.isFile && file.length() <= maxExportBytes) { "Fail tidak sah atau melebihi had export 256 MiB." }
+        check(file.isFile) { "Fail tidak sah." }
         return file
     }
 
@@ -282,12 +419,9 @@ internal object CortexPreviewRuntime {
             val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destinasi tidak boleh dibuka.")
             output.use {
                 val buffer = ByteArray(65536)
-                var total = 0L
                 while (true) {
                     val n = input.read(buffer)
                     if (n < 0) break
-                    total += n
-                    check(total <= maxExportBytes) { "Fail melebihi had export 256 MiB." }
                     it.write(buffer, 0, n)
                 }
             }

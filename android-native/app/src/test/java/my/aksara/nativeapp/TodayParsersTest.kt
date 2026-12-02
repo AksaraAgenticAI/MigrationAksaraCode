@@ -42,9 +42,9 @@ class TodayParsersTest {
 
     @Test fun jakimTimesRequireFiveActualPrayerFields() {
         val result=TodayParsers.prayer("""{"prayerTime":[{
-            "hijri":"1448-05-01","fajr":"05:48:00","dhuhr":"13:00:00",
+            "date":"15-Nov-2026","hijri":"1448-05-01","fajr":"05:48:00","dhuhr":"13:00:00",
             "asr":"16:21:00","maghrib":"18:58:00","isha":"20:10:00"
-        }]}""","SGR01")
+        }]}""","SGR01",java.time.LocalDate.of(2026,11,15))
         assertEquals("SGR01",result.zone)
         assertEquals(5,result.times.size)
         assertEquals("05:48",result.times.first().second)
@@ -106,10 +106,10 @@ class TodayParsersTest {
               {"type":"PushEvent","actor":{"login":"WrongUser"},"payload":{
                 "ref":"refs/heads/main","head":"abcdef123456789","size":4}},
               {"type":"PushEvent","actor":{"login":"OldUser"},"payload":{
-                "ref":"refs/heads/rebuild/aksara-android-native-v1","head":"oldsha","size":9}},
+                "ref":"refs/heads/development","head":"oldsha","size":9}},
               {"type":"PushEvent","actor":{"login":"ShaifulRidhwan"},
                 "created_at":"2026-11-10T18:00:00Z",
-                "payload":{"ref":"refs/heads/rebuild/aksara-android-native-v1",
+                "payload":{"ref":"refs/heads/development",
                   "head":"abcdef123456789","size":2}}
             ]
         }""")
@@ -126,7 +126,7 @@ class TodayParsersTest {
                 "committer":{"date":"2026-11-10T17:00:00Z"}}}],
             "workflow_runs":[],
             "events":[{"type":"PushEvent","actor":{"login":"OtherUser"},
-                "payload":{"ref":"refs/heads/rebuild/aksara-android-native-v1",
+                "payload":{"ref":"refs/heads/development",
                   "head":"oldsha","size":3}}]
         }""")
         assertNull(result.pushedBy)

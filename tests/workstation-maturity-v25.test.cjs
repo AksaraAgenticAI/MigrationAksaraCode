@@ -1,0 +1,36 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const root='android-native/app/src/';
+const main=root+'main/java/my/aksara/nativeapp/';
+const cortex=root+'cortex/java/my/aksara/nativeapp/core/linux/';
+const read=p=>fs.readFileSync(p,'utf8');
+test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
+ const c=read(cortex+'CortexPreviewScreen.kt');
+ for(const title of ['Account','Keyboard & Input','Ubuntu','OpenCode','Hermes','Storage','Diagnostic','Runtime & Performance','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ assert.ok(c.includes('getBoolean("extra_keys",false)'));
+ assert.ok(c.includes('view.dispatchKeyEvent(KeyEvent('));
+ assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
+ assert.ok(c.includes('if(title=="Settings")Modifier else Modifier.verticalScroll'));
+ assert.ok(c.includes('CortexModalAction("Paste","clipboard"){setInput(clipboardPreview);closeDialog()}'));
+});
+test('Journey capsules and source assets retain intended scope',()=>{
+ const s=read(main+'feature/chat/AksaraScreen.kt');
+ for(const label of ['Who am i','Quote Filsafat','Puisi Gaya Bebas'])assert.ok(s.includes('"'+label+'"'));
+ const poems=JSON.parse(read(root+'main/assets/karya-index.json'));
+ assert.equal(poems.filter(p=>p.title!=='ANTARA CAHAYA DAN GELAP').length,33);
+ const c=read(cortex+'CortexNativeAgentPanel.kt');
+ assert.ok(c.includes('val bubbleShape=RoundedCornerShape(22.dp)'));
+ assert.ok(c.includes('LocalAccountAvatar(Modifier.size(20.dp))'));
+});
+
+test('new session clears old journey and uses the same capsule as next chapter',()=>{
+ const vm=read(main+'feature/chat/ChatViewModel.kt');
+ const clear=vm.split('fun clearScreen():Boolean')[1].split('fun refreshProviders')[0];
+ assert.match(clear,/nextJourney=null/);
+ assert.match(clear,/journeyGeneration\+\+/);
+ assert.match(vm,/generation!=journeyGeneration/);
+ const s=read(main+'feature/chat/AksaraScreen.kt');
+ assert.ok(s.includes('if(state.messages.isNotEmpty() && state.nextJourney!=null)'));
+ assert.ok(s.includes('AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")'));
+});

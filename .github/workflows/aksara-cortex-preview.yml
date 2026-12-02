@@ -1,20 +1,104 @@
 name: Aksara Cortex Foundation QA
+run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [development]
+    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec]
     paths:
       - 'android-native/**'
+      - 'tests/**'
       - '.github/workflows/aksara-cortex-preview.yml'
   workflow_dispatch:
 permissions:
   contents: read
   attestations: read
 concurrency:
-  group: cortex-foundation-qa
+  group: ${{ github.ref_name == 'development' && 'cortex-foundation-qa' || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  workstation:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fast engineering regression preflight
+        run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-v101-v170-foundation.test.cjs android-native/game-tests/*.test.cjs
+      - name: Verify ARM64 source contracts
+        run: |
+          bash -n android-native/scripts/build-cortex-workstation.sh
+          bash -n android-native/scripts/prepare-cortex-preview.sh
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation
+          node --test tests/cortex-full-workstation.test.cjs
+      - name: Calculate exact workstation cache key
+        id: workstation-key
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore verified workstation payload
+        id: workstation-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/workstation
+          key: cortex-workstation-arm64-v1-${{ steps.workstation-key.outputs.week }}-${{ hashFiles('android-native/scripts/prepare-cortex-preview.sh', 'android-native/scripts/build-cortex-workstation.sh', 'android-native/scripts/install-cortex-dev-overlay.py', 'android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation') }}
+      - name: Check exact cache before reuse
+        id: workstation-verify
+        env:
+          CACHE_HIT: ${{ steps.workstation-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          payload="$RUNNER_TEMP/workstation"
+          valid=false
+          if [[ "$CACHE_HIT" == true ]] && (
+            cd "$payload" &&
+            test -s WORKSTATION-SHA256SUMS &&
+            test "$(wc -l < WORKSTATION-SHA256SUMS)" -eq 10 &&
+            sha256sum --strict -c WORKSTATION-SHA256SUMS &&
+            grep -qx WORKSTATION_LOCAL_OK final-archive-smoke.txt &&
+            grep -qx WORKSTATION_LOCAL_OK offline-repair-smoke.txt &&
+            test -f dpkg-audit.txt &&
+            test ! -s dpkg-audit.txt
+          ); then
+            valid=true
+          else
+            rm -rf -- "$payload"
+          fi
+          echo "valid=$valid" >> "$GITHUB_OUTPUT"
+      - name: Prepare ARM64 host tooling on cache miss
+        if: steps.workstation-verify.outputs.valid != 'true'
+        run: |
+          command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
+      - name: Prepare attested Ubuntu ARM64 base
+        if: steps.workstation-verify.outputs.valid != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash android-native/scripts/prepare-cortex-preview.sh
+      - name: Build Full Workstation and run offline relocation checks
+        if: steps.workstation-verify.outputs.valid != 'true'
+        run: |
+          bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
+          cd "$RUNNER_TEMP/workstation"
+          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz > WORKSTATION-SHA256SUMS
+      - name: Save verified workstation immediately
+        if: steps.workstation-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/workstation
+          key: ${{ steps.workstation-cache.outputs.cache-primary-key }}
+      - name: Bind workstation artifact to current run
+        env:
+          CACHE_VALID: ${{ steps.workstation-verify.outputs.valid }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/workstation"
+          printf '%s\n' "$GITHUB_SHA" > WORKSTATION-RUN-SOURCE.txt
+          printf 'Workstation cache reused: %s\n' "$CACHE_VALID" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Source: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cortex-Full-Workstation-ARM64
+          path: ${{ runner.temp }}/workstation/
+          compression-level: 0
+          if-no-files-found: error
   cortex:
-    if: github.ref == 'refs/heads/development'
+    needs: workstation
+    if: github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -25,8 +109,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: Verify Android source contracts
-        run: node --test tests/aksara-android-journey-v2.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs android-native/game-tests/*.test.cjs
+        run: node --test tests/aksara-master-v20.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs android-native/game-tests/*.test.cjs
       - name: Check deployed Native V6 readiness
+        if: github.ref_name != 'fix/main-chat-intelligence-checkpoint' && github.ref_name != 'fix/aksara-ecosystem-v31-v70'
         id: gateway
         continue-on-error: true
         env:
@@ -141,6 +226,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash android-native/scripts/prepare-cortex-preview.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cortex-Full-Workstation-ARM64
+          path: workstation-payload
+      - name: Embed verified Full Workstation in single APK
+        run: |
+          set -euo pipefail
+          test "$(cat workstation-payload/WORKSTATION-RUN-SOURCE.txt)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          import pathlib,json,hashlib,shutil
+          src=pathlib.Path('workstation-payload'); out=pathlib.Path('android-native/app/build/generated/cortex/assets')
+          manifest=json.loads((src/'workstation-manifest.json').read_text())
+          p=src/'bootstrap-arm64.tar.zst'
+          with p.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+          assert p.stat().st_size==manifest['payloadBytes'] and digest==manifest['payloadSha256']
+          shutil.copyfile(p,out/p.name)
+          shutil.copyfile(src/'workstation-manifest.json',out/'workstation-manifest.json')
+          wheel='python_pptx-1.0.2-py3-none-any.whl'
+          assert hashlib.sha256((src/wheel).read_bytes()).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
+          shutil.copyfile(src/wheel,out/wheel)
+          pnpm='pnpm-10.34.7.tgz'
+          assert manifest['pnpmVersion']=='10.34.7'
+          assert hashlib.sha256((src/pnpm).read_bytes()).hexdigest()==manifest['pnpmSha256']
+          shutil.copyfile(src/pnpm,out/pnpm)
+          PY
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
         env:
@@ -160,7 +270,13 @@ jobs:
             mode=(-PaksaraStableCortex=true)
             export AKSARA_CORTEX_VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
           fi
-          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" assembleDebug :app:testDebugUnitTest
+          tasks=(assembleDebug)
+          if [[ "$GITHUB_REF_NAME" != fix/main-chat-intelligence-checkpoint && "$GITHUB_REF_NAME" != fix/aksara-ecosystem-v31-v70 ]]; then
+            tasks+=(:app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test)
+          else
+            echo 'Owner-scoped feature QA: JVM tests and live gateway checks excluded.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" "${tasks[@]}"
           if [[ "$stable" == true ]]; then
             umask 077
             ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
@@ -187,21 +303,54 @@ jobs:
           import zipfile,sys
           with zipfile.ZipFile(sys.argv[1]) as z:
               names=set(z.namelist())
-              for p in ['assets/bootstrap-arm64.tar.zst','lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE']:
+              for p in ['assets/bootstrap-arm64.tar.zst','lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE','assets/libcortex-hook-arm64.so','assets/cortex-foundation/aksara-acceptance.py','assets/cortex-foundation/aksara-hermes-diagnose.py','assets/cortex-foundation/aksara-agent-verify.py','assets/cortex-foundation/aksara_process_capture.py','assets/cortex-foundation/aksara_agent_protocol.py','assets/cortex-foundation/aksara_agent_workloads.py','assets/cortex-foundation/aksara_binary_transaction.py','assets/cortex-foundation/aksara_hermes_bridge.py','assets/cortex-foundation/aksara_opencode_bridge.py']:
                   assert p in names,p
               assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
               assert not any('libaksara_proot' in n for n in names)
+              import hashlib,json
+              registry=json.loads(z.read('assets/official-skills/registry.json'))
+              assert registry, 'Official skill registry is empty'
+              for skill in registry:
+                  prefix='assets/official-skills/items/'+skill['id']+'/'
+                  content=z.read('assets/official-skills/'+skill['path'])
+                  assert len(content)==skill['bytes'] and hashlib.sha256(content).hexdigest()==skill['sha256'], skill['id']
+                  assert prefix+'LICENSE-0.txt' in names, skill['id']
+              print('Verified built-in skills:',len(registry))
+              m=json.loads(z.read('assets/workstation-manifest.json'))
+              assert m['profile']=='full-workstation' and m['architecture']=='arm64'
+              with z.open('assets/bootstrap-arm64.tar.zst') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+              assert digest==m['payloadSha256']
+              assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
+              assert m['pnpmVersion']=='10.34.7' and hashlib.sha256(z.read('assets/pnpm-10.34.7.tgz')).hexdigest()==m['pnpmSha256']
+              assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
+          assert __import__('os').path.getsize(sys.argv[1]) < 2000000000, 'APK exceeds single-file delivery budget'
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
           cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
+          cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
+          echo "Single APK: $(stat -c %s "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "Workstation + Cortex APK integrity: PASS · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
           cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
-          (cd delivery && sha256sum *.apk *.tar.gz > SHA256SUMS)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > delivery/APK-SIGNATURE.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > delivery/APK-METADATA.txt
+          printf '%s\n' "$GITHUB_SHA" > delivery/SOURCE-COMMIT.txt
+          if [[ "$GITHUB_REF_NAME" != fix/main-chat-intelligence-checkpoint && "$GITHUB_REF_NAME" != fix/aksara-ecosystem-v31-v70 ]]; then
+            mkdir -p delivery/unit-test-results
+            for component in app engine/runtime engine/voice; do
+              dest="delivery/unit-test-results/${component//\//-}"
+              mkdir -p "$dest"
+              cp -a "android-native/$component/build/test-results/testDebugUnitTest/." "$dest/"
+            done
+            cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
+          fi
+          (cd delivery && sha256sum *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: Aksara-Cortex-Foundation-QA
           path: delivery/
+          compression-level: 0
           if-no-files-found: error
 
   publish-cortex-qa:
@@ -229,5 +378,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false \
             --title "Aksara AI Beta Cortex Engine ARM64 (QA)" \
-            --notes "Experimental SDK 35 Cortex V1–V7 build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+            --notes "Experimental SDK 35 Cortex Native Agent Terminal and Main Chat build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
           echo "Cortex QA APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Aksara-AI-Beta-Cortex-Engine.apk" >> "$GITHUB_STEP_SUMMARY"

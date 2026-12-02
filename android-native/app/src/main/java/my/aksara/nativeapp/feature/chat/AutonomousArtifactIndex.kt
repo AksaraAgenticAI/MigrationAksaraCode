@@ -24,12 +24,14 @@ internal object AutonomousArtifactIndex {
         require(!Files.isSymbolicLink(base.toPath())&&base.usableSpace>a.file.length()+16L*1024*1024)
         val dir=File(base,targetId);require(dir.mkdir())
         val out=File(dir,a.kind.nameOnDisk);var ok=false
+        val expectedBytes=a.file.length();val modified=a.file.lastModified()
         try{
             a.file.inputStream().buffered().use{input->out.outputStream().buffered().use{output->
-                val buffer=ByteArray(65536)
-                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;output.write(buffer,0,n)}
+                val buffer=ByteArray(65536);var copied=0L
+                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;copied+=n;require(copied<=expectedBytes);output.write(buffer,0,n)}
+                require(copied==expectedBytes)
             }}
-            require(out.length()==a.file.length())
+            require(out.length()==expectedBytes&&a.file.length()==expectedBytes&&a.file.lastModified()==modified){"Artifak sumber berubah semasa disalin."}
             AutonomousArtifacts.mark(context,targetId,a.kind,out);ok=true;return out
         }finally{if(!ok){out.delete();File(dir,"ready.json").delete();dir.delete()}}
     }
@@ -45,14 +47,32 @@ internal object AutonomousArtifactIndex {
     fun members(file:File):List<String> = ZipFile(file).use{z->
         z.entries().asSequence().filter{!it.isDirectory&&safeMember(it.name)&&it.size in 1..AutonomousVideo.MAX_BYTES}.take(4096).map{it.name}.toList()
     }
+    suspend fun stageMember(context:Context,file:File,name:String):File {
+        require(safeMember(name))
+        val limit=256L*1024*1024
+        val root=File(context.cacheDir,"cortex-open").apply{mkdirs()}
+        require(root.isDirectory&&!Files.isSymbolicLink(root.toPath()))
+        root.listFiles()?.filter{!Files.isSymbolicLink(it.toPath())&&System.currentTimeMillis()-it.lastModified()>24*60*60*1000L}?.forEach{it.deleteRecursively()}
+        val folder=File(root,UUID.randomUUID().toString());require(folder.mkdir())
+        val target=File(folder,name.substringAfterLast('/'))
+        var ok=false
+        try{
+            ZipFile(file).use{z->
+                val member=requireNotNull(z.getEntry(name))
+                require(!member.isDirectory&&member.size in 1..limit&&root.usableSpace>member.size+8L*1024*1024)
+                target.outputStream().use{out->exportMember(file,name,out)}
+            }
+            ok=true;return target
+        }finally{if(!ok)folder.deleteRecursively()}
+    }
     fun safeMember(name:String)=name.length in 1..512&&!name.startsWith("/")&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all{it.isNotBlank()&&it!="."&&it!=".."&&!it.startsWith(".")}
     suspend fun exportMember(file:File,name:String,output:java.io.OutputStream){
         require(safeMember(name))
         ZipFile(file).use{z->
             val e=requireNotNull(z.getEntry(name));require(!e.isDirectory&&e.size in 1..AutonomousVideo.MAX_BYTES)
-            z.getInputStream(e).use{input->val buffer=ByteArray(65536);var total=0L
-                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;total+=n;require(total<=e.size);output.write(buffer,0,n)}
-                require(total==e.size)
+            z.getInputStream(e).use{input->val buffer=ByteArray(65536);var total=0L;val crc=java.util.zip.CRC32()
+                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;total+=n;require(total<=e.size);crc.update(buffer,0,n);output.write(buffer,0,n)}
+                require(total==e.size&&(e.crc<0||crc.value==e.crc)){"CRC artifak tidak sepadan."}
             }
         }
     }
@@ -72,6 +92,7 @@ internal object AutonomousExecutionDiagnostics {
             append("\nThermal: ").append(runtime.thermal).append("\nNetwork: ").append(runtime.network)
             append("\n\n").append(AutonomousProcessSupervisor.report())
             append("\n\n").append(AutonomousRuntimeCatalog.metrics())
+            append("\n\n").append(NativeRuntimeBus.agentReport())
         }
     }
 }

@@ -1,0 +1,276 @@
+#!/usr/bin/env bash
+# CI-only ARM64 preparation; never run apt, git clone or pip on the phone for the bundled core.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test "$(uname -m)" = aarch64
+out="$PWD/app/build/generated/cortex/assets"
+base="$out/bootstrap-arm64.tar.zst"
+test -s "$base"
+delivery="$(realpath -m "${1:-build/workstation}")"
+mkdir -p "$delivery"
+work="$(mktemp -d)"
+root="$work/root"
+mkdir "$root"
+mounted=()
+cleanup(){
+  local failed=0
+  for ((i=${#mounted[@]}-1;i>=0;i--)); do sudo umount "${mounted[i]}" || failed=1; done
+  if [ "$failed" = 0 ]; then sudo rm -rf -- "$work"; else echo "Mount cleanup incomplete; leaving staging directory intact" >&2; fi
+}
+trap cleanup EXIT
+sudo tar --zstd -xf "$base" -C "$root"
+# Chroot is only the CI build mechanism. Android still uses the original native ELF loader.
+sudo mkdir -p "$root"/{proc,dev,etc,opt/aksara,usr/local/bin}
+sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
+# Bind only required device nodes, not the host filesystem.
+for name in null zero random urandom; do
+  sudo touch "$root/dev/$name"
+  sudo mount --bind "/dev/$name" "$root/dev/$name"
+  mounted+=("$root/dev/$name")
+done
+sudo rm -f "$root/etc/resolv.conf"
+sudo cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+sudo mkdir -p "$root/usr/sbin"
+# Cortex already ships its own service-start policy. Preserve it exactly.
+policy="$root/usr/sbin/policy-rc.d"
+if [ -e "$policy" ] || [ -L "$policy" ]; then
+  sudo mv -- "$policy" "$work/original-policy-rc.d"
+fi
+printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
+sudo chmod 755 "$root/usr/sbin/policy-rc.d"
+inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "$@"; }
+inside dpkg --print-architecture | grep -qx arm64
+# Preserve the Android-patched glibc and loader. Fail instead of silently upgrading held libraries.
+libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
+inside apt-mark hold libc6 libc-bin
+# Use the exact upstream development overlay, including real headers, static libraries
+# and the reviewed dpkg metadata, before asking apt to resolve compiler dependencies.
+overlay="$out/devpkgs-arm64.tar"
+if [ ! -s "$overlay" ]; then overlay="$out/devpkgs-arm64.tar.gz"; fi
+test -s "$overlay"
+sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
+inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto
+inside apt-get update
+# Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
+packages=(git gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab nodejs npm gcc g++ clang rustc cargo golang-go dpkg-dev cmake make pkg-config ffmpeg imagemagick sqlite3 curl wget dnsutils nano vim tmux htop ripgrep ca-certificates zstd)
+inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt" || { cat "$delivery/apt-plan.txt"; exit 100; }
+inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+inside dpkg --audit > "$delivery/dpkg-audit.txt"
+test ! -s "$delivery/dpkg-audit.txt"
+inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
+# Version-pinned npm distribution, not the standalone executable with its own Node.
+# npm validates registry integrity; retain the exact published integrity in delivery evidence.
+pnpm_version=10.34.7
+pnpm_archive="pnpm-$pnpm_version.tgz"
+pnpm_integrity="$(inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org view "pnpm@$pnpm_version" dist.integrity)"
+case "$pnpm_integrity" in sha512-*) ;; *) echo "Missing pnpm registry integrity" >&2; exit 1;; esac
+inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org pack --ignore-scripts --pack-destination /tmp "pnpm@$pnpm_version"
+actual="sha512-$(sudo openssl dgst -sha512 -binary "$root/tmp/$pnpm_archive" | openssl base64 -A)"
+test "$actual" = "$pnpm_integrity"
+sudo install -m 644 "$root/tmp/$pnpm_archive" "$root/opt/aksara/$pnpm_archive"
+sudo cat "$root/opt/aksara/$pnpm_archive" > "$delivery/$pnpm_archive"
+inside npm --cache /tmp/aksara-pnpm-cache --offline install --global --prefix /usr/local --ignore-scripts --omit=optional --no-audit --no-fund "/opt/aksara/$pnpm_archive"
+test "$(inside pnpm --version)" = "$pnpm_version"
+printf 'pnpm\t%s\tnpm-registry\t%s\n' "$pnpm_version" "$pnpm_integrity" >> "$delivery/ubuntu-packages.tsv"
+sudo rm -rf -- "$root/tmp/aksara-pnpm-cache" "$root/tmp/$pnpm_archive"
+# Ubuntu resolute has no python3-pptx; install the exact upstream pure-Python wheel in CI.
+wheel=python_pptx-1.0.2-py3-none-any.whl
+curl -fL --retry 4 --connect-timeout 20 "https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/$wheel" -o "$work/$wheel"
+printf '%s  %s\n' 160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba "$work/$wheel" | sha256sum -c -
+sudo install -m 644 "$work/$wheel" "$root/tmp/$wheel"
+# Install alongside Ubuntu's apt-provided NumPy, not the non-relocatable /usr/local site.
+python_site="$(inside /usr/bin/python3 -c 'import numpy,pathlib; print(pathlib.Path(numpy.__file__).parent.parent)')"
+case "$python_site" in /usr/lib/python*/dist-packages) ;; *) echo "Unexpected Python site: $python_site"; exit 1;; esac
+inside /usr/bin/python3 -m pip install --break-system-packages --no-deps --no-index --no-cache-dir --target "$python_site" "/tmp/$wheel"
+# Retain the small integrity-pinned wheel as a separate APK repair asset.
+install -m 644 "$work/$wheel" "$delivery/$wheel"
+sudo install -m 644 "$work/$wheel" "$root/opt/aksara/$wheel"
+sudo rm -f "$root/tmp/$wheel"
+printf 'python-pptx\t1.0.2\tpure-python-wheel\tsha256:160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba\n' >> "$delivery/ubuntu-packages.tsv"
+inside python3 -c 'import numpy, scipy, pandas, PIL, matplotlib, docx, openpyxl, pptx, reportlab, sqlite3; from pptx import Presentation; assert Presentation() is not None'
+# Known OpenCode artifact, same pin as the existing installer.
+curl -fL --retry 4 --connect-timeout 20 https://github.com/anomalyco/opencode/releases/download/v2.4.0/opencode-linux-arm64.tar.gz -o "$work/opencode.tgz"
+printf '%s  %s\n' fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360 "$work/opencode.tgz" | sha256sum -c -
+member="$(tar -tzf "$work/opencode.tgz" | awk '/(^|\/)opencode$/ {print}')"
+test "$(printf '%s\n' "$member" | wc -l)" = 1
+case "$member" in /*|*..*|'') exit 1;; esac
+tar -xOzf "$work/opencode.tgz" "$member" > "$work/opencode"
+sudo install -m 755 "$work/opencode" "$root/usr/local/bin/opencode"
+inside opencode --version
+# Hermes' own sealed Linux payload: relative launchers, locked tools, dependencies, offline uv cache.
+pin=8fc0374447313e276f6b9a2764bfc750190c966a
+git init -q "$work/hermes-src"
+git -C "$work/hermes-src" remote add origin https://github.com/NousResearch/hermes-agent.git
+git -C "$work/hermes-src" fetch --depth=1 origin "$pin"
+git -C "$work/hermes-src" checkout --detach FETCH_HEAD
+test "$(git -C "$work/hermes-src" rev-parse HEAD)" = "$pin"
+# Upstream compiles with the staged CPython but checks cache_from_source with
+# the host interpreter (different cache tag on Ubuntu 24.04). Run coverage in
+# the exact same isolated staged interpreter, including syntax validation.
+# Only patch the CI builder checkout; git snapshot still uses the verified pin.
+python3 - "$work/hermes-src/scripts/bundles/bytecode.py" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+source = p.read_text(encoding="utf-8")
+old = "        missing, _unparseable = _uncovered(source_root)"
+new = '''        import json
+        coverage = subprocess.check_output(
+            [str(python), "-I", "-c",
+             "import json, runpy, sys; from pathlib import Path; "
+             "missing, skipped = runpy.run_path(sys.argv[1])['_uncovered'](Path(sys.argv[2])); "
+             "print(json.dumps([[str(p) for p in missing], skipped]))",
+             str(Path(__file__).resolve()), str(source_root)],
+            text=True, timeout=30 * 60, stdin=subprocess.DEVNULL)
+        paths, _unparseable = json.loads(coverage)
+        missing = [Path(p) for p in paths]'''
+if source.count(old) != 1:
+    raise SystemExit("Hermes bytecode upstream contract changed; review pinned builder patch")
+patched = source.replace(old, new, 1)
+compile(patched, str(p), "exec")
+p.write_text(patched, encoding="utf-8")
+PY
+# Android phones do not provide the NVIDIA CUDA runtime. Keep CPU and Vulkan,
+# plus every other upstream tool; omit the incompatible CUDA accelerator before
+# staging, so upstream facts, locks and manifest are still generated honestly.
+python3 - "$work/hermes-src/scripts/bundles/native.py" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+old = '    if "python" not in names:'
+new = '    if target == "linux-arm64":\n        names = [name for name in names if name != "llamacpp-cuda"]\n' + old
+if s.count(old) != 1:
+    raise SystemExit("Hermes package selection contract changed")
+s = s.replace(old, new, 1)
+compile(s, str(p), "exec")
+p.write_text(s, encoding="utf-8")
+PY
+(
+ cd "$work/hermes-src"
+ # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,
+ # HERMES_RUNTIME_DIR, XDG state and UV cache before PM resolves dependent tools.
+ # Invoking native.main directly leaves npm looking in the ambient tool store.
+ export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
+ python3 -B - "$work/hermes" "$pin" <<'PY'
+import sys
+from argparse import Namespace
+from scripts.bundles.native import stage_native
+raise SystemExit(stage_native(Namespace(out=sys.argv[1],ref=sys.argv[2],frontends={})))
+PY
+)
+test -s "$work/hermes/manifest.json"
+# Smoke the actual upstream launch contract after relocation with network disabled.
+sudo unshare --net -- runuser -u "$(id -un)" -- env PATH="$PATH" bash "$work/hermes-src/scripts/smoke-payload.sh" "$work/hermes"
+sudo mv "$work/hermes" "$root/opt/aksara/hermes"
+# No CI home, credential, gateway session or API key is included.
+sudo install -m 755 /dev/stdin "$root/usr/local/bin/hermes" <<'WRAPPER'
+#!/bin/bash
+set -e
+payload="${CORTEX_ROOT:-}/opt/aksara/hermes"
+export HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
+# One-time migration for this Cortex profile. Preserve provider credentials and
+# allow later user tool changes; never overwrite the profile on every launch.
+marker="$HERMES_HOME/.aksara-full-toolsets-v1"
+if [ ! -f "$marker" ]; then
+  mkdir -p "$HERMES_HOME"
+  bash "$payload/bin/hermes" tools enable video video_gen x_search stt kanban context_engine a2a >&2
+  bash "$payload/bin/hermes" config set stt.enabled true >&2
+  touch "$marker"
+fi
+exec bash "$payload/bin/hermes" "$@"
+WRAPPER
+# Expose pinned UV/Bun if the sealed store contains these commands. The manifest smoke verifies them
+# through the official Hermes payload; don't create dangling global links.
+for tool in uv uvx bun; do
+  candidate="$(sudo find "$root/opt/aksara/hermes/tools" -type f -name "$tool" -perm -u+x -print -quit)"
+  if [ -n "$candidate" ]; then
+    # /usr/local/bin -> /opt needs three parent components.
+    sudo ln -sfn "../../../${candidate#"$root/"}" "$root/usr/local/bin/$tool"
+  fi
+done
+sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-workstation "$root/usr/local/bin/aksara-workstation"
+printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
+# Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 hermes tools list | sed -E 's/\x1B\[[0-9;]*m//g' | tee "$delivery/hermes-toolsets.txt"
+# Check configured selections, not provider inference. STT also has its own switch.
+for name in video video_gen x_search stt kanban context_engine a2a; do
+  grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes toolset not enabled: $name"; exit 1; }
+done
+# Retain package copyright notices; no user profiles, package caches or CI credentials.
+inside apt-get clean
+sudo rm -f "$policy" "$root/etc/resolv.conf"
+if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; then
+  sudo mv -- "$work/original-policy-rc.d" "$policy"
+fi
+sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+# Detach all temporary mounts BEFORE walking the rootfs; /proc contains host kernel
+# magic links that cannot (and must never) be rewritten. Pop each successful mount
+# so the EXIT trap retries only the mounts that still exist on a failure.
+while ((${#mounted[@]})); do
+  i=$((${#mounted[@]}-1))
+  sudo umount "${mounted[i]}"
+  unset 'mounted[i]'
+done
+# Normalize absolute Linux symlinks exactly within the staged rootfs; never resolve them on the host.
+sudo python3 - "$root" <<'PY'
+import os,sys
+root=os.path.abspath(sys.argv[1])
+for directory, dirs, files in os.walk(root,followlinks=False):
+    if directory == root:
+        dirs[:] = [name for name in dirs if name not in {"proc", "dev", "sys", "run"}]
+    for name in dirs+files:
+        p=os.path.join(directory,name)
+        if not os.path.islink(p): continue
+        dest=os.readlink(p)
+        if dest.startswith("/"):
+            target=os.path.join(root,os.path.normpath(dest).lstrip("/"))
+            os.unlink(p)
+            os.symlink(os.path.relpath(target,directory),p)
+PY
+sudo mkdir -p "$root/var/lib/apt/lists/partial"
+# Native extractor handles a tar.zst; no separate user download. Keep under GitHub single asset cap.
+sudo du -x -h -d 2 "$root" | sort -hr | head -n 80 > "$delivery/rootfs-size.txt" || true
+cat "$delivery/rootfs-size.txt"
+sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
+zstd -t "$delivery/bootstrap-arm64.tar.zst"
+# Test the actual final archive after normalization, not just the pre-seal staging tree.
+# Remove the disposable staging root first to avoid doubling peak disk consumption.
+sudo rm -rf -- "$root"
+mkdir "$root"
+sudo tar --zstd -xf "$delivery/bootstrap-arm64.tar.zst" -C "$root"
+sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
+for name in null zero random urandom; do
+  sudo touch "$root/dev/$name"
+  sudo mount --bind "/dev/$name" "$root/dev/$name"
+  mounted+=("$root/dev/$name")
+done
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
+grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Simulate the owner-device missing module on the disposable re-extracted tree.
+# The shipped archive remains immutable. A repair must succeed without networking.
+sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
+# Simulate an older workstation that did not ship PNPM, in this disposable QA tree only.
+sudo rm -f -- "$root/usr/local/bin/pnpm" "$root/usr/local/bin/pnpx"
+sudo rm -rf -- "$root/usr/local/lib/node_modules/pnpm"
+if inside sh -c 'command -v pnpm'; then echo "Unexpected alternate PNPM installation" >&2; exit 1; fi
+if inside /usr/bin/python3 -c 'import pptx' 2>/dev/null; then
+  echo "Repair fixture still has an alternate PPTX installation" >&2; exit 1
+fi
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin CORTEX_ROOT=/ HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation --runtime > "$delivery/offline-repair-smoke.txt"
+grep -q 'PPTX repair: attempting bundled wheel' "$delivery/offline-repair-smoke.txt"
+grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
+grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smoke.txt"
+grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
+bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
+test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
+python3 - "$delivery" "$bytes" "$pin" <<'PY'
+import json, pathlib, sys, hashlib
+d=pathlib.Path(sys.argv[1])
+with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
+    digest=hashlib.file_digest(f,'sha256').hexdigest()
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
+PY
+echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"

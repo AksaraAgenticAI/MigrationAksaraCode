@@ -44,13 +44,12 @@ internal object IntelligenceCatalogue{
                         AksaraText(entry.title,size=12f,weight=650)
                         AksaraText(entry.subtitle,size=9.5f,line=12f,color=AksaraColors.muted)
                     }
-                    AksaraText("›",size=18f,color=AksaraColors.gold)
                 }
             }
         }
         return
     }
-    AksaraButton("‹ Kembali",{page=""},Modifier.fillMaxWidth(),height=33.dp)
+    AksaraButton(uiLabel("Back","Kembali"),{page=""},Modifier.fillMaxWidth(),icon="arrow-left",height=33.dp)
     AksaraText(page,size=16f,weight=700,family=AksaraTypography.heading)
     AksaraText(IntelligenceCatalogue.entries.first{it.title==page}.subtitle,size=11f,color=AksaraColors.gold)
     when(page){
@@ -189,12 +188,11 @@ internal object IntelligenceCatalogue{
             IntelligenceFact("Diterima Gateway · permintaan terakhir",state.nativeTrace?.acceptedCoreSkills?.let{ids->registry.filter{it.id in ids}.joinToString{it.title}.ifBlank{"Tiada"}}?:"Belum dilaporkan")
             IntelligenceFact("Outcome request",state.nativeTrace?.outcome?:"Belum dilaporkan")
             val metrics=if(state.memoryEnabled)bus.metrics.filterKeys{it.startsWith("skill.v9.")}else emptyMap()
-            IntelligenceFact("Skill pernah dipilih (sesi proses)",metrics.size.toString()+" / "+registry.size)
+            IntelligenceFact("Skill pernah dipilih",metrics.size.toString()+" / "+registry.size)
             registry.groupBy{it.domain}.forEach{(domain,skills)->
                 val observed=skills.count{metrics.containsKey("skill.v9."+it.id)}
                 IntelligenceFact(domain,observed.toString()+" / "+skills.size+" pernah dipilih · "+skills.joinToString{it.title})
             }
             if(state.memoryEnabled)AksaraLearningLaboratory(state)
             else IntelligenceNote("Memori OFF: pembelajaran dihormati.")
-            IntelligenceNote("Adaptasi luar ialah panduan teks, bukan runtime NVIDIA/Hermes. Pemilihan dan penerimaan gateway bukan bukti hasil kemahiran berjaya. Pengukuran setempat ialah aktiviti proses; draf, kelulusan dan rollback guna ledger sedia ada.")
 }

@@ -50,7 +50,8 @@ object Ndjson {
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
             "done" -> {
-                val reply = item.optString("reply").take(40000).ifBlank { throw IOException("Jawapan pelayan kosong.") }
+                val reply = item.optString("reply").ifBlank { throw IOException("Jawapan pelayan kosong.") }
+                if (reply.length > 40_000) throw IOException("Jawapan melebihi had.")
                 val refs = item.optJSONArray("sources") ?: JSONArray()
                 val urls = (0 until minOf(refs.length(),40)).mapNotNull { i ->
                     refs.optJSONObject(i)?.let { s -> s.optString("url").takeIf { uri ->
@@ -60,17 +61,18 @@ object Ndjson {
                         }.getOrDefault(false)
                     }?.let { link -> s.optString("title", link).take(180) to link } }
                 }
+                val uniqueUrls = urls.distinctBy { it.second }
                 val tools = item.optJSONArray("toolsUsed") ?: JSONArray()
                 val toolNames=(0 until minOf(tools.length(),24)).mapNotNull { index ->
                     tools.optString(index).takeIf { it.isNotBlank() }?.take(70)
                 }
-                ChatEvent.Done(reply, item.optString("provider").take(64), urls,
+                ChatEvent.Done(reply, item.optString("provider").take(64), uniqueUrls,
                     model = item.optString("model").take(100),
                     researchStatus = item.optString("researchStatus").take(65),
                     toolsUsed = toolNames,
                     evidenceLevel = EvidenceIntegrity.normalizeLevel(
                         item.optJSONObject("evidenceProfile")?.optString("level").orEmpty(),
-                        toolNames,urls.size),
+                        toolNames,uniqueUrls.size),
                     outputFormat = item.optString("outputFormat").take(30),
                     nativeAudit = NativeResponseAudit.parse(item),
                     nativeAction = NativeActionDirective.parse(item.optJSONObject("nativeAction")),
@@ -96,8 +98,13 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
     payload.optInt("retryAfterSeconds", 0).takeIf { it > 0 }?.toString()
         ?: response.header("Retry-After")
 
+/** Keep the caller watchdog aligned with the bounded HTTP call. */
+internal object ChatTransportBudget {
+    const val CALL_TIMEOUT_SECONDS = 170L
+    const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+}
 private val sharedChatClient = OkHttpClient.Builder()
-    .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(170, TimeUnit.SECONDS)
+    .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,

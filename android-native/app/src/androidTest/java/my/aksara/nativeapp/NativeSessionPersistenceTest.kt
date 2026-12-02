@@ -64,6 +64,29 @@ class NativeSessionPersistenceTest {
         }finally{store.save(original)}
     }
 
+    @Test fun incrementalEncryptedCheckpointPreservesArchiveAndDoesNotResurrectDeletedMessages()=runBlocking {
+        val store=SessionStore(context)
+        val original=store.loadSnapshot()
+        val id=UUID.randomUUID().toString()
+        val token="CHECKPOINT_"+UUID.randomUUID()
+        try {
+            val unfinished=Message(id,"assistant","",incomplete=true)
+            store.save(original.messages+unfinished,original.sessionStarts)
+            val canonical=File(context.noBackupFilesDir,"conversation.enc")
+            val before=canonical.readBytes()
+            store.saveStreamingCheckpoint(unfinished.copy(text=token))
+            assertArrayEquals(before,canonical.readBytes())
+            val checkpoint=File(context.noBackupFilesDir,"session-stream-checkpoint-v1.enc")
+            assertFalse(String(checkpoint.readBytes(),Charsets.ISO_8859_1).contains(token))
+            assertEquals(token,SessionStore(context).load().single{it.id==id}.text)
+            store.save(original.messages+unfinished.copy(text="final",incomplete=false),original.sessionStarts)
+            assertEquals("final",SessionStore(context).load().single{it.id==id}.text)
+            assertFalse(checkpoint.exists())
+            store.save(original.messages,original.sessionStarts)
+            assertFalse(SessionStore(context).load().any{it.id==id})
+        }finally{store.save(original.messages,original.sessionStarts)}
+    }
+
     @Test fun memoryIsOffUntilExplicitlyEnabledAndEncryptedAtRest()=runBlocking{
         val store=SessionContextStore(context)
         val original=store.load()

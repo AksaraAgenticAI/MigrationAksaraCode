@@ -10,6 +10,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeGatewayContractTest {
+    @Test fun singleDedicatedOriginUsesNativeChatAndAllAuxiliaryRoutes()=runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val origin=server.url("/").toString().removeSuffix("/")
+            val api=ChatApi(origin,OkHttpClient(),nativeCore=true,nativeOrigin=origin)
+            val routes=listOf(
+                BackendRoutes.CHAT to BackendRoutes.NATIVE_CHAT,
+                BackendRoutes.LIVE_TOKEN to BackendRoutes.LIVE_TOKEN,
+                BackendRoutes.LARGE_UPLOAD to BackendRoutes.LARGE_UPLOAD,
+                BackendRoutes.STUDIO_IMAGE to BackendRoutes.STUDIO_IMAGE,
+                BackendRoutes.STUDIO_ENHANCE to BackendRoutes.STUDIO_ENHANCE
+            )
+            for ((requested,expected) in routes) {
+                server.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody("""{"nativeProtocol":1,"reply":"ok"}"""))
+                api.post(requested,JSONObject().put("question","hello"))
+                val sent=server.takeRequest()
+                assertEquals(expected,sent.path)
+                assertEquals(origin,sent.getHeader("Origin"))
+            }
+            assertEquals(routes.size,server.requestCount)
+        }
+    }
+
     @Test fun nativePlanUsesDedicatedRoutesAndDoesNotReplayWeb()=runBlocking{
         MockWebServer().use{server->
             server.enqueue(MockResponse().setResponseCode(404))

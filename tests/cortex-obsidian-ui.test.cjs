@@ -27,7 +27,9 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexSessionChip\(/);
- assert.match(s,/selectable\(selected=selected,role=Role.Tab/);
+ assert.match(s,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
+ const motion=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt','utf8');
+ assert.match(motion,/pressLayer\.selectable\([\s\S]*?role=Role.Tab/);
  assert.match(s,/key\(slot\)/);
 });
 test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
@@ -43,7 +45,8 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/OPENCODE\("OpenCode","code"/);
  assert.match(s,/HERMES\("Hermes Agent","brain"/);
  assert.match(s,/CortexSlot.entries.forEach/);
- assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\] \?: "Checking"/);
+ assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
+ assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
@@ -56,7 +59,9 @@ test('Fixed agent slots launch native sessions only on request',()=>{
 test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.match(s,/private fun CortexCommandBar\(/);
  assert.match(s,/R.drawable.aksara_cortex_paste/);
- assert.match(s,/AksaraIcon\("send",Modifier.size\(23.dp\)/);
+ assert.match(s,/AksaraSendGlyph\(enabled \|\| canInterrupt\)/);
+ const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt","utf8");
+ assert.match(shared,/AksaraIcon\("send",modifier.size\(21.dp\)/);
  assert.match(s,/onInterrupt=\{vm.interrupt\(\)\}/);
  assert.match(s,/onLongClick=if\(canInterrupt\) onInterrupt else null/);
  assert.match(s,/onSend=\{if\(enabled\) onEnter\(\)\}/);
@@ -64,16 +69,19 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
- assert.match(s,/Text\("Ubuntu 26\.04 · ARM64 · Native ELF Loader"/);
+ assert.match(s,/AksaraWorkspaceSwitch\(true/);
+ assert.match(s,/CortexSlot.MAIN/);
  assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
 });
 
 test('Enter icon has no separate circle, border or background',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
  const enter=dock.slice(dock.lastIndexOf('Box(Modifier.size(44.dp)'));
- assert.match(enter,/AksaraIcon\("send"/);
+ assert.match(enter,/AksaraSendGlyph\(/);
  assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
- assert.match(enter,/\.combinedClickable\(/);
+ assert.match(enter,/\.aksaraMotionCombinedClick\(/);
+ const motion=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt","utf8");
+ assert.match(motion,/pressLayer\.combinedClickable\(/);
 });
 
 test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
@@ -94,8 +102,8 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(runtime,/Files.isSameFile\(root.toPath\(\), alias.toPath\(\)\)/);
  assert.match(runtime,/fun agentEnv\(/);
- assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app\)/);
- assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context\)/);
+ assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app,slot==CortexSlot.HERMES\)/);
+ assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context,hermesAppIdentity\)/);
  assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
  assert.match(script,/subprocess.run\(\[real, "--version"\]/);
 });

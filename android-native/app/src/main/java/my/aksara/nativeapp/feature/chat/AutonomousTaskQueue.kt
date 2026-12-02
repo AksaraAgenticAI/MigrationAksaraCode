@@ -36,8 +36,8 @@ internal object AutonomousTaskQueue {
         }
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
-    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean):String=when{
-        entry.state=="partial"->"partial"
+    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
+        entry.state=="partial"||artifactPartial->"partial"
         artifactExists->"complete"
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
         checkpointExists->"recoverable"
@@ -48,8 +48,16 @@ internal object AutonomousTaskQueue {
         try{stream.write(q.json().toString().toByteArray());atomic.finishWrite(stream)}catch(e:Exception){atomic.failWrite(stream);throw e}
     }
     @Synchronized fun load(c:Context,id:String):Queue{
-        val f=file(c,id);require(f.isFile&&f.length() in 1..2_000_000)
-        val j=JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8));require(j.getString("id")==id)
+        val f=file(c,id)
+        // AtomicFile may recover its backup even if the base file was interrupted.
+        for(suffix in listOf(".bak",".new"))require(!Files.isSymbolicLink(File(f.path+suffix).toPath()))
+        val bytes=AtomicFile(f).openRead().use{input->
+            val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+            while(true){val n=input.read(buffer);if(n<0)break;require(output.size()+n<=2_000_000);output.write(buffer,0,n)}
+            output.toByteArray()
+        }
+        require(bytes.isNotEmpty())
+        val j=JSONObject(String(bytes,Charsets.UTF_8));require(j.getString("id")==id)
         val a=j.getJSONArray("entries");require(a.length() in 1..64)
         val entries=List(a.length()){i->val e=a.getJSONObject(i);Entry(e.getString("id"),e.getString("command"),e.getInt("priority"),e.getString("state"),e.optLong("elapsed"),e.optString("error"))}
         require(entries.map{it.id}.distinct().size==entries.size&&entries.all{valid(it.id)&&it.priority in 0..2})
@@ -105,9 +113,10 @@ internal object AutonomousTaskQueue {
         try{
             if(resume)withContext(Dispatchers.IO){pause(c,id,false)}
             val normalized=withContext(Dispatchers.IO){q.entries.map{e->
-                val artifact=AutonomousArtifacts.lookup(c,e.id)!=null
+                val artifact=AutonomousArtifacts.lookup(c,e.id)
+                val partial=artifact?.file?.let{it.extension=="zip"&&AutonomousWorkspace.bundleSummary(it).startsWith("Projek separa siap")}==true
                 val checkpoint=AutonomousWorkspace.canRecover(c,e.id)
-                e.copy(state=recoveryState(e,artifact,checkpoint))
+                e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial))
             }}
             update("running",normalized)
             q.entries.forEach{emit("autonomous.project.step."+it.id.take(8),when(it.state){"complete"->"returned";"queued","recoverable"->"queued";else->"unavailable"})}
@@ -130,10 +139,7 @@ internal object AutonomousTaskQueue {
                     }
                     change(e.copy(state="running"));emit(key,"running")
                     val result=withTimeout(7_200_000L){
-                        when(attempt.agent){
-                            AutonomousCore.Agent.PROJECT,AutonomousCore.Agent.PROJECT_RESUME,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM->AutonomousWorkspace.run(c,api,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
-                            else->AutonomousCore.executeInline(c,api,e.id,attempt,emit)
-                        }
+                        AutonomousCore.dispatch(c,api,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
                     }
                     require(AutonomousArtifacts.lookup(c,e.id)!=null)
                     val partial=result.extension=="zip"&&AutonomousWorkspace.bundleSummary(result).startsWith("Projek separa siap")

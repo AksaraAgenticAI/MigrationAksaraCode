@@ -1,0 +1,54 @@
+name: Gemini and OpenRouter focused acceptance
+on:
+  push:
+    branches: [migration/dedicated-gateway-preflight]
+    paths: ['.github/workflows/dedicated-gateway-focused.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+  focused-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Test Gemini and OpenRouter separately
+        run: |
+          node --input-type=module - <<'JS'
+          const base='https://aksara-native-gateway.netlify.app';
+          const ids=['gemini','openrouter'];
+          const allowed=['API_KEY_INVALID','API_KEY_EXPIRED','API_KEY_SERVICE_BLOCKED','API_KEY_HTTP_REFERRER_BLOCKED','API_KEY_IP_ADDRESS_BLOCKED','ACCESS_TOKEN_TYPE_UNSUPPORTED','CREDENTIALS_MISSING','SERVICE_DISABLED','CONSUMER_INVALID'];
+          const code=x=>allowed.includes(x)?x:null;
+          const model=x=>typeof x==='string'&&/^[A-Za-z0-9_./:@+ -]{1,160}$/.test(x)?x:null;
+          async function post(payload){
+            const start=Date.now();
+            const r=await fetch(base+'/.netlify/functions/aksara-native-chat',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify(payload),signal:AbortSignal.timeout(40000),redirect:'error'});
+            return {http:r.status,d:await r.json().catch(()=>({})),ms:Date.now()-start};
+          }
+          const plan=(purpose,providers)=>({purpose,task:purpose==='health'?'health':'general',effort:'low',providers,search:false,private:false,outputBudget:500});
+          const health=await post({nativeProtocol:1,nativePlan:plan('health',ids),providerStatus:true});
+          for(const p of (health.d.providers||[]).filter(p=>ids.includes(p.id)))console.log('FOCUSED_HEALTH '+JSON.stringify({id:p.id,status:p.status,http:Number(p.http||p.lastInference?.http)||null,model:model(p.model),retryAfterSeconds:Number(p.retryAfterSeconds)||0,slots:(p.pool||[]).map(s=>({slot:Number(s.slot),status:s.status,http:Number(s.http)||null,upstreamReason:code(s.upstreamReason)}))}));
+          let failures=0;
+          for(const id of ids){
+            try{
+              const {http,d,ms}=await post({nativeProtocol:1,nativePlan:plan('chat',[id]),question:'Balas dengan teks AKSARA_NATIVE_OK sahaja.',history:[],contextFallback:false,mediaFallback:false});
+              const a=(d.attempts||[]).find(a=>a.provider===id);
+              const passed=http===200&&d.nativeProtocol===1&&d.provider===id&&!!model(d.model)&&/AKSARA_NATIVE_OK/i.test(d.reply||'');
+              console.log('FOCUSED_RESULT '+JSON.stringify({id,passed,http,upstream:Number(a?.status)||null,upstreamReason:code(a?.upstreamReason),model:passed?model(d.model):null,ms,retryAfterSeconds:Number(d.retryAfterSeconds)||0}));
+              if(!passed)failures++;
+            }catch(e){console.log('FOCUSED_RESULT '+JSON.stringify({id,passed:false,reason:e.name==='TimeoutError'?'timeout':'transport_failure'}));failures++;}
+          }
+          if(failures)process.exitCode=1;
+          JS

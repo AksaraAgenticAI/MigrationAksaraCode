@@ -46,7 +46,7 @@ import java.io.File
     Dialog(onDismissRequest=onClose){
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,brush=DialogGradient){
             Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraText("STUDIO AUDIO",size=16f,weight=700,color=AksaraColors.gold)
+                my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Studio Audio",onClose)
                 AksaraText("Text-to-Speech · WAV · 200 aksara",size=11f,color=AksaraColors.muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf("gemini" to "Gemini", "groq" to "Groq").forEach{(id,label)->

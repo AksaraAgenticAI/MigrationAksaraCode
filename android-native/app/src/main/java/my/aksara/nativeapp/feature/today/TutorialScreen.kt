@@ -8,9 +8,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,14 +28,16 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AutonomousRuntimeCatalog
 
 /** Read-only detection: no provider request, package installation, or permission prompt. */
 internal object TutorialAvailability {
     data class Signal(val label:String,val available:Boolean?)
     fun snapshot(context:Context,memory:Boolean):Map<TutorialRegistry.Need,Signal>{
-        val linux=runCatching{AksaraLinuxRuntime.installed(context)}.getOrDefault(false)
+        val linux=runCatching{if(BuildConfig.CORTEX_PREVIEW)CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context)}.getOrDefault(false)
         fun skill(id:String)=runCatching{AutonomousRuntimeCatalog.skills.firstOrNull{it.id==id}?.let{AutonomousRuntimeCatalog.available(context,it)}==true}.getOrDefault(false)
         val cm=context.getSystemService(ConnectivityManager::class.java)
         val network=cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
@@ -46,7 +46,7 @@ internal object TutorialAvailability {
         return mapOf(
             TutorialRegistry.Need.NATIVE to Signal("Native Core",BuildConfig.NATIVE_CORE_ENABLED),
             TutorialRegistry.Need.INTERNET to Signal("Internet disahkan Android",network),
-            TutorialRegistry.Need.KALI to Signal("Kali dikesan",linux),
+            TutorialRegistry.Need.KALI to Signal(if(BuildConfig.CORTEX_PREVIEW)"Cortex Ubuntu dikesan" else "Kali dikesan",linux),
             TutorialRegistry.Need.FFMPEG to Signal("FFmpeg dikesan",linux&&skill("ffmpeg")),
             TutorialRegistry.Need.PYTHON to Signal("Python dikesan",linux&&skill("python")),
             TutorialRegistry.Need.HERMES to Signal("Hermes dikesan",linux&&skill("hermes")),
@@ -79,18 +79,12 @@ internal object TutorialAvailability {
     val category=TutorialRegistry.categories.firstOrNull{it.id==categoryId}
     val lesson=TutorialRegistry.lessons.firstOrNull{it.id==lessonId}
     fun back(){when{toolPage!=null->toolPage=null;lessonId!=null->lessonId=null;categoryId!=null->categoryId=null;query.isNotBlank()->query="";else->onClose()}}
-    BackHandler{back()}
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     LaunchedEffect(copied){if(copied!=null){kotlinx.coroutines.delay(1500);copied=null}}
-    AksaraGlassModal(onClose=onClose,preferredHeight=690.dp){
+    CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
+    AksaraGlassModal(onClose={back()},preferredHeight=690.dp){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                if(toolPage!=null||category!=null||lesson!=null||query.isNotBlank())AksaraButton("‹",{back()},Modifier.width(35.dp),height=35.dp,size=17f)
-                Column(Modifier.weight(1f)){
-                    AksaraText(TutorialRegistry.TITLE,size=16f,line=20f,weight=700,color=AksaraColors.gold)
-                    AksaraText(TutorialRegistry.SUBTITLE,size=10.5f,line=14f,color=AksaraColors.muted)
-                }
-                AksaraButton("×",onClose,Modifier.width(35.dp),height=35.dp,size=19f)
-            }
+            AksaraDialogHeader(TutorialRegistry.TITLE,onBack={back()})
             if(toolPage!=null){
                 TutorialToolPage(toolPage!!,signals,providers,{refresh++},onTry,{id->
                     val found=TutorialRegistry.categories.firstOrNull{cat->cat.lessons.any{it.id==id}}
@@ -101,11 +95,11 @@ internal object TutorialAvailability {
                     Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         AksaraIcon("search",Modifier.size(18.dp),AksaraColors.gold)
                         BasicTextField(query,{query=it.take(160)},Modifier.weight(1f).testTag("tutorial-search"),singleLine=true,
-                            textStyle=AksaraTypography.style(13f,18f).copy(color=AksaraColors.text),
+                            textStyle=AksaraTypography.style(13f,18f).copy(color=AksaraUnifiedGlass.primary,fontFamily=FluidityTypography.body),
                             cursorBrush=SolidColor(AksaraColors.gold),decorationBox={inner->
                                 Box{if(query.isBlank())AksaraText("Cari fungsi atau arahan…",size=12f,color=AksaraColors.muted);inner()}
                             })
-                        if(query.isNotBlank())AksaraText("×",Modifier.clickable{query=""}.padding(3.dp),size=16f,color=AksaraColors.gold)
+                        if(query.isNotBlank())AksaraButton("",{query=""},Modifier.width(30.dp),icon="close",height=30.dp,iconSize=15.dp)
                     }
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -118,9 +112,9 @@ internal object TutorialAvailability {
                             AksaraText("Intelligence Toolkit",size=12f,weight=650,color=AksaraColors.gold)
                             tutorialTools.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 row.forEach{(id,label)->
-                                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).clickable{toolPage=id},radius=12.dp){
+                                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){
                                         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                            TutorialIcon(id,Modifier.size(17.dp),AksaraColors.gold)
+                                            TutorialIcon(id,Modifier.size(17.dp),uiIconAccent())
                                             AksaraText(label,Modifier.weight(1f),size=10f,line=12f)
                                         }
                                     }
@@ -182,19 +176,18 @@ internal object TutorialAvailability {
                     }
                 }
             }
-            AksaraText("Tutorial "+TutorialRegistry.VERSION+" · Offline · Panduan berdasarkan kod, bukan keputusan ujian peranti.",size=9f,line=12f,color=AksaraColors.muted)
         }
+    }
     }
 }
 @Composable private fun TutorialRow(title:String,subtitle:String,icon:String,onClick:()->Unit){
-    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(onClick=onClick),radius=13.dp){
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp){
         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            TutorialIcon(icon,Modifier.size(24.dp),AksaraColors.gold)
+            TutorialIcon(icon,Modifier.size(24.dp),uiIconAccent())
             Column(Modifier.weight(1f)){
                 AksaraText(title,size=13f,line=17f,weight=650)
                 AksaraText(subtitle,size=10f,line=14f,color=AksaraColors.muted)
             }
-            AksaraText("›",size=20f,color=AksaraColors.gold)
         }
     }
 }

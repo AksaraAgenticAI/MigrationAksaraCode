@@ -4,24 +4,21 @@ import android.Manifest
 import android.content.Context
 import android.location.Geocoder
 import android.location.Location
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -36,6 +33,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
@@ -45,8 +43,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val todayMuted=Color(0xFFD2DCEB)
-private val todayGold=Color(0xFFE5C388)
+private val todayMuted=AksaraUnifiedGlass.secondary
+private val todayGold=AksaraUnifiedGlass.accent
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
 private fun todayCondition(code:Int)=when(code) {
@@ -126,23 +124,18 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     } ?: "masa tidak tersedia"
     return when(freshness) {
         TodayFreshness.LIVE -> "Dikemas kini "+time
-        TodayFreshness.CACHED -> "Cache segar • "+time
+        TodayFreshness.CACHED -> "Dikemas kini "+time
         TodayFreshness.STALE -> "Data lama • "+time
         TodayFreshness.UNAVAILABLE -> "Data tidak tersedia"
     }
 }
 
+/** All six Today tiles use one glass material and the same press interaction. */
 @Composable private fun TodayCard(
-    title:String,onClick:(()->Unit)?=null,content:@Composable ()->Unit
+    modifier:Modifier,label:String,onClick:()->Unit,content:@Composable BoxScope.()->Unit
 ) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().then(
-        if(onClick!=null)Modifier.clickable(onClick=onClick) else Modifier
-    ),radius=20.dp,blur=12.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            AksaraText(title,size=14f,weight=700,color=todayGold)
-            content()
-        }
-    }
+    AksaraGlassSurface(modifier.aksaraBouncyClick(onClick=onClick).semantics { contentDescription=label },
+        radius=19.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,content=content)
 }
 
 @Composable private fun TodayPending(message:String) {
@@ -155,7 +148,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
     onDialogVisibilityChange:(Boolean)->Unit={},
-    memoryEnabled:Boolean=false,onTutorialTry:(String)->Unit={},tutorialProviders:List<Pair<String,String>> = emptyList()
+    memoryEnabled:Boolean=false,onTutorialTry:(String)->Unit={},tutorialProviders:List<Pair<String,String>> = emptyList(),
+    modalBackdrop:HazeState?=null
 ) {
     val context=LocalContext.current
     val repo=remember(context) { TodayRepository(context) }
@@ -170,9 +164,17 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         mutableStateOf(zonePrefs.getString("manual_zone",null))
     }
     var permissionLocation by remember { mutableStateOf(hasTodayLocationPermission(context)) }
-    var introShown by remember { mutableStateOf(permissionPrefs.getBoolean("today_all_permissions_intro_shown",false)) }
-    var showLocationDialog by rememberSaveable { mutableStateOf(false) }
-    var detailWindow by rememberSaveable { mutableStateOf<String?>(null) }
+    // Exactly one Today destination: permission, tutorial, or a detail window.
+    var detailWindow by remember { mutableStateOf<String?>(null) }
+    val showLocationDialog=detailWindow=="location-permission"
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    var resumed by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+    DisposableEffect(lifecycle) {
+        val observer=LifecycleEventObserver { _,_->resumed=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val feedActive=active && resumed
     var gestureMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(gestureMessage) {
         if(gestureMessage!=null) {
@@ -180,28 +182,26 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             gestureMessage=null
         }
     }
-    LaunchedEffect(active,showLocationDialog,detailWindow) {
-        onDialogVisibilityChange(active && (showLocationDialog || detailWindow!=null))
+    val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
+    LaunchedEffect(active,detailWindow) {
+        if(!active)detailWindow=null
+        reportDialog(active)
     }
     DisposableEffect(Unit) {
-        onDispose { onDialogVisibilityChange(false) }
+        onDispose { reportDialog(false) }
     }
     fun explainLocation() {
-        introShown=true
         permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
-        showLocationDialog=true
+        detailWindow="location-permission"
     }
-    BackHandler(enabled=active) {
-        when {
-            detailWindow!=null -> detailWindow=null
-            showLocationDialog -> showLocationDialog=false
-            else -> onBack()
-        }
+    // Tutorial owns its inner back stack. Never install two active back handlers.
+    val backProgress=fluidityBackProgress(enabled=active && detailWindow!="tutorial",animated=aksaraMotionAllowed()) {
+        if(detailWindow=="map")detailWindow="weather" else if(detailWindow!=null)detailWindow=null else onBack()
     }
     var epoch by remember { mutableIntStateOf(0) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(active) {
-        while(active) {
+    LaunchedEffect(feedActive) {
+        while(feedActive) {
             delay(TodayRefreshCoordinator.ACTIVE_TICK_MS)
             refreshTick++
         }
@@ -219,19 +219,21 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         epoch++
     }
     // Startup owns the automatic permission prompt; the weather card remains a manual retry.
-    LaunchedEffect(active) {
-        if(active) permissionLocation=hasTodayLocationPermission(context)
+    LaunchedEffect(resumed) {
+        if(resumed) permissionLocation=hasTodayLocationPermission(context)
     }
 
-    LaunchedEffect(active,detailWindow) {
-        while(active) {
+    LaunchedEffect(feedActive,detailWindow) {
+        while(feedActive) {
             clock=ZonedDateTime.now(malaysiaZone)
             delay(if(detailWindow=="clock")1_000L else 30_000L)
         }
     }
-    LaunchedEffect(active,epoch,refreshTick,permissionLocation,manualPrayerZone) {
-        if(!active)return@LaunchedEffect
+    LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate()) {
+        if(!feedActive)return@LaunchedEffect
+        withFrameNanos { }
         val forceReload=epoch>consumedRefreshEpoch
+        if(dashboard.prayer?.value?.date?.let{it!=clock.toLocalDate()}==true)dashboard.prayer=null
         consumedRefreshEpoch=epoch
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
         launch { dashboard.github=repo.github(force=forceReload) }
@@ -275,7 +277,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
     LaunchedEffect(permissionLocation) {
-        if(!permissionLocation) {
+        if(!permissionLocation) withContext(Dispatchers.IO) {
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE)
                 .edit().clear().apply()
             repo.clearLocationData()
@@ -287,9 +289,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val timeFormatter=remember { DateTimeFormatter.ofPattern("HH:mm") }
     val dateLabel=remember(clock.toLocalDate()) { clock.format(dateFormatter) }
     val calendarDay=clock.toLocalDate()
-    val malaysiaEvent by produceState<String>("Memuat kalendar Malaysia…",active,calendarDay,epoch){
-        if(!active)return@produceState
-        val local=MalaysiaCalendarEvents.deviceEvents(context,calendarDay)
+    val malaysiaEvent by produceState<String>("Memuat kalendar Malaysia…",feedActive,calendarDay,epoch){
+        if(!feedActive)return@produceState
+        val local=withContext(Dispatchers.IO) { MalaysiaCalendarEvents.deviceEvents(context,calendarDay) }
         val localNext=MalaysiaCalendarEvents.next(local,calendarDay)
         val feed=if(localNext==null)detailRepo.malaysiaCalendar(force=epoch>0)else null
         val event=localNext?:MalaysiaCalendarEvents.next(feed?.value.orEmpty(),calendarDay)
@@ -299,27 +301,37 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             else->"Tiada acara akan datang dalam sumber"
         }
     }
-    val prayerNow=LocalTime.now(malaysiaZone)
+    val prayerNow=clock.toLocalTime()
     val countdown=nextPrayer(dashboard.prayer?.value,prayerNow)
-    LaunchedEffect(active, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
-        if(active) {
+    LaunchedEffect(feedActive, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
+        if(feedActive) {
             val weather=dashboard.weather
             val prayer=dashboard.prayer
-            my.aksara.nativeapp.AksaraTodayWidget.publish(context,
-                weather?.value?.takeIf{permissionLocation}?.let{"Cuaca "+it.celsius.toInt()+" °C · cache"},
-                prayer?.value?.takeIf{permissionLocation||manualPrayerZone!=null}?.let{p->
-                    p.times.joinToString("  "){it.first+" "+it.second}.take(180)
-                },weather?.updatedAt,prayer?.updatedAt)
+            val weatherLabel=weather?.value?.takeIf{permissionLocation}?.let{"Cuaca "+it.celsius.toInt()+" °C · cache"}
+            val prayerLabel=prayer?.value?.takeIf{permissionLocation||manualPrayerZone!=null}?.let{p->
+                p.times.joinToString("  "){it.first+" "+it.second}.take(180)
+            }
+            withContext(Dispatchers.IO) {
+                my.aksara.nativeapp.AksaraTodayWidget.publish(context.applicationContext,weatherLabel,
+                    prayerLabel,weather?.updatedAt,prayer?.updatedAt)
+            }
         }
     }
-    val wallpaperBackdrop=remember { HazeState() }
+    val fallbackBackdrop=remember { HazeState() }
+    val wallpaperBackdrop=modalBackdrop ?: fallbackBackdrop
+    val scene=remember { HazeState() }
+    val imeInsets=WindowInsets.ime
+    val density=LocalDensity.current
+    val imeOpen by remember(imeInsets,density){derivedStateOf{imeInsets.getBottom(density)>0}}
 
-    CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop) {
+    CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
         Box(Modifier.fillMaxSize()) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop))
-            var dragDown by remember { mutableFloatStateOf(0f) }
-            val refreshModifier=Modifier.pointerInput(active,detailWindow,showLocationDialog) {
-                if(active && detailWindow==null && !showLocationDialog) {
+            // Capture the dashboard only when a modal needs it; never capture its own overlay.
+            Box(Modifier.fillMaxSize().then(if(active && detailWindow!=null)Modifier.hazeSource(scene) else Modifier)) {
+            if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
+            val refreshModifier=Modifier.pointerInput(active,detailWindow) {
+                if(active && detailWindow==null) {
+                    var dragDown=0f
                     val threshold=100.dp.toPx()
                     detectVerticalDragGestures(
                         onDragStart={dragDown=0f},
@@ -335,120 +347,101 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     )
                 }
             }
+            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact=maxHeight<560.dp
-            Column(Modifier.fillMaxSize().safeDrawingPadding().then(refreshModifier)
+            // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.
+            Column(Modifier.fillMaxSize().then(refreshModifier)
                 .padding(horizontal=15.dp,vertical=if(compact)4.dp else 8.dp),
                 verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
 
 
+                AksaraDialogHeader("Dashboard",onBack=onBack)
                 // Six cards in five rows. Clock and weather are independent side-by-side glass surfaces.
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).15f else .11f)
-                    .aksaraBouncyClick { detailWindow="tutorial" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).15f else .11f),"Aksara AI Tutorial",onClick={ detailWindow="tutorial" }) {
                     Row(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),todayGold)
+                        TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),uiIconAccent())
                         Column(Modifier.weight(1f)){
-                            AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=700,color=todayGold)
+                            AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=600,color=AksaraUnifiedGlass.primary)
                             AksaraText(TutorialRegistry.SUBTITLE,size=if(compact)9f else 11f,line=if(compact)12f else 15f,color=todayMuted)
                         }
-                        AksaraText("›",size=21f,line=24f,color=todayGold)
                     }
                 }
                 Row(Modifier.fillMaxWidth().weight(if(compact).26f else .23f),
                     horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
-                    AksaraGlassSurface(Modifier.weight(1f).fillMaxHeight()
-                        .aksaraBouncyClick { detailWindow="clock" },radius=19.dp,blur=12.dp){
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),"Jam dan kalendar",onClick={ detailWindow="clock" }) {
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                             AksaraText(if(compact)clock.format(DateTimeFormatter.ofPattern("d MMM yyyy",malay))else dateLabel,
                                 size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                            AksaraText("Kalendar Malaysia",size=if(compact)8f else 9f,line=11f,weight=650,color=todayGold)
                             AksaraText(malaysiaEvent,size=if(compact)8f else 9.5f,line=12f,color=todayMuted)
                         }
                     }
-                    AksaraGlassSurface(Modifier.weight(1f).fillMaxHeight()
-                        .aksaraBouncyClick { if(!permissionLocation)explainLocation() else detailWindow="weather" },radius=19.dp,blur=12.dp){
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),"Cuaca dan lokasi",onClick={ if(!permissionLocation)explainLocation() else detailWindow="weather" }) {
                         val value=dashboard.weather?.value
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
-                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                AksaraIcon("location",Modifier.size(12.dp),todayGold)
-                                AksaraText("Cuaca & Lokasi",Modifier.weight(1f),size=if(compact)9f else 10.5f,line=13f,weight=650,color=todayGold)
-                            }
                             if(value!=null&&permissionLocation){
                                 Spacer(Modifier.height(if(compact)2.dp else 4.dp))
-                                AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)18f else 23f,line=if(compact)22f else 28f,weight=650)
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                    AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),Modifier.weight(1f),size=if(compact)18f else 23f,line=if(compact)22f else 28f,weight=600)
+                                    AksaraIcon("location",Modifier.size(12.dp),todayGold)
+                                }
                                 AksaraText((dashboard.city?:"Lokasi semasa").take(38),size=9.5f,line=12f,color=todayMuted)
                                 if(!compact){
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),size=9.2f,line=12f,color=todayMuted)
-                                    AksaraText(value.rainNext3Hours?.let{"3j · Hujan $it%"}?: "Hujan: "+(value.rainChance?.let{"$it%"}?:"tiada data"),size=9f,line=11f,color=todayMuted)
                                 }
+                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
                         }
                     }
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).25f else .29f)
-                    .aksaraBouncyClick { detailWindow="prayer" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).25f else .29f),"Waktu solat",onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText("Waktu Solat & Hijrah",Modifier.weight(1f),
-                                size=12.5f,line=16f,weight=700,color=todayGold)
-                            AksaraText(value?.zone ?: "—",size=9f,line=12f,color=todayMuted)
+                            AksaraText(uiLabel("Prayer Times","Waktu Solat"),Modifier.weight(1f),
+                                size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
+                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) " · Cache lama" else "",size=9f,line=12f,color=todayMuted)
                         }
                         if(value!=null) {
-                            if(!compact)AksaraText("Zon "+value.zone+
-                                (if(value.hijri.isNotBlank())" · Hijrah "+value.hijri else ""),
+                            if(!compact && value.hijri.isNotBlank())AksaraText(value.hijri,
                                 size=9.4f,line=12f,color=todayMuted)
-                            (if(compact)emptyList() else value.times).forEach { (name,time) ->
-                                val upcoming=name==countdown?.first
-                                Row(Modifier.fillMaxWidth(),
-                                    verticalAlignment=Alignment.CenterVertically,
-                                    horizontalArrangement=Arrangement.SpaceBetween) {
-                                    AksaraText(name,size=10.4f,line=14f,
-                                        weight=if(upcoming)650 else 450,
-                                        color=if(upcoming)todayGold else AksaraColors.text)
-                                    AksaraText(time,size=10.7f,line=14f,weight=600,
-                                        color=if(upcoming)todayGold else todayMuted)
-                                }
-                            }
-                            Row(verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                AksaraIcon("clock",Modifier.size(13.dp),todayGold)
-                                AksaraText(countdown?.let {
-                                    "Seterusnya: "+it.first+" · "+it.second+" lagi"
-                                } ?: "Waktu seterusnya tidak tersedia",
-                                    size=10.2f,line=14f,weight=600,color=todayGold)
-                            }
-                            if(!compact)prayerTimelineProgress(value,prayerNow)?.let { fraction ->
-                                Box(Modifier.fillMaxWidth().height(3.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0x443D5470))) {
-                                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight()
-                                        .background(todayGold))
+                            // Two columns keep the compact dashboard readable without a full-height stack.
+                            value.times.chunked(2).forEach { row ->
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { (name,time) ->
+                                        val upcoming=name==countdown?.first
+                                        Row(Modifier.weight(1f),horizontalArrangement=Arrangement.SpaceBetween) {
+                                            AksaraText(name,size=10.4f,line=14f,weight=if(upcoming)600 else 400,
+                                                color=if(upcoming)todayGold else AksaraUnifiedGlass.primary)
+                                            AksaraText(time,size=10.7f,line=14f,weight=600,
+                                                color=if(upcoming)todayGold else todayMuted)
+                                        }
+                                    }
                                 }
                             }
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
                             "Aktifkan lokasi atau pilih zon dalam butiran."
-                            else "Waktu solat tidak tersedia.")
+                            else if(dashboard.prayer==null)"Memuatkan jadual solat…"
+                            else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).17f else .18f)
-                    .aksaraBouncyClick { detailWindow="crypto" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .18f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
-                        AksaraText("Pasaran Kripto · USD",size=12.5f,line=16f,
-                            weight=700,color=todayGold)
+                        AksaraText(uiLabel("Crypto Market · USD","Pasaran Kripto · USD"),size=12.5f,line=16f,
+                            weight=600,color=AksaraUnifiedGlass.primary)
                         val coins=dashboard.crypto?.value.orEmpty()
-                        if(coins.isEmpty())TodayPending("Harga belum tersedia.")
-                        else coins.take(if(compact)1 else 3).forEach { coin ->
+                        if(coins.isEmpty())TodayPending(uiLabel("Prices unavailable.","Harga belum tersedia."))
+                        else coins.take(3).forEach { coin ->
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                 Row(Modifier.weight(.22f),
                                     verticalAlignment=Alignment.CenterVertically,
@@ -466,13 +459,12 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                     weight=600)
                             }
                         }
-                        if(!compact)AksaraText("CoinPaprika · "+updatedLabel(dashboard.crypto?.updatedAt,
+                        if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
                             dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
                             size=8.6f,line=11f,color=todayMuted)
                     }
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().weight(if(compact).17f else .19f)
-                    .aksaraBouncyClick { detailWindow="development" },radius=19.dp,blur=12.dp) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .19f),"GitHub",onClick={ detailWindow="development" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -480,8 +472,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraIcon("activity",Modifier.size(14.dp),todayGold)
-                            AksaraText("Aktiviti Pembangunan · GitHub",
-                                size=12.5f,line=16f,weight=700,color=todayGold)
+                            AksaraText("GitHub",Modifier.weight(1f),
+                                size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
+                            if(dashboard.github?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale cache","Cache lama"),size=9f,line=12f,color=todayMuted)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
@@ -490,10 +483,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 size=9.7f,line=13f,color=todayMuted)
                             AksaraText(commit.message.take(90),
                                 size=10.8f,line=14f,weight=600)
-                            if(!compact)AksaraText(commit.pushedBy?.let { "Push oleh "+it.take(34) }
-                                ?: commit.author?.let { "Commit oleh "+it.take(34) }
-                                ?: "Penyumbang tidak tersedia",
-                                size=9.3f,line=12f,color=todayMuted)
                             val ciColor=when(commit.ci) {
                                 "Lulus" -> Color(0xFF87D6AD)
                                 "Gagal" -> Color(0xFFF1A5A1)
@@ -503,13 +492,14 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             val buildId=BuildConfig.SOURCE_COMMIT_SHA
                             val apkIdentity=if(buildId.isNotBlank()) "APK "+buildId.take(7)
                                 else "APK "+BuildConfig.VERSION_NAME.take(17)
-                            if(!compact)AksaraText(apkIdentity+" · CI Android: "+commit.ci,
+                            AksaraText(apkIdentity+" · Commit CI: "+commit.ci,
                                 size=9.5f,line=13f,color=ciColor)
-                        } else TodayPending("Aktiviti GitHub belum tersedia.")
+                        } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }
                 }
             }
             }
+            } // Today modal
             if(gestureMessage!=null && active && detailWindow==null && !showLocationDialog) {
                 AksaraGlassSurface(Modifier.align(Alignment.TopCenter)
                     .safeDrawingPadding().padding(top=8.dp),radius=999.dp,blur=12.dp) {
@@ -517,17 +507,20 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         size=10.5f,color=todayGold)
                 }
             }
-            if(detailWindow=="tutorial" && active) {
+            } // Dashboard scene ends before the overlay.
+            if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
+            if(detailWindow=="tutorial") {
                 TutorialScreen(memoryEnabled,onClose={detailWindow=null},onTry={text->detailWindow=null;onTutorialTry(text)},providers=tutorialProviders)
-            }else if(detailWindow!=null && active) {
+            }else if(!showLocationDialog) {
                 TodayDetailWindow(
-                    kind=detailWindow!!,onClose={detailWindow=null},clock=clock,
+                    kind=detailWindow!!,onClose={detailWindow=if(detailWindow=="map")"weather" else null},clock=clock,
                     weather=dashboard.weather,prayer=dashboard.prayer,
                     coins=dashboard.crypto,github=dashboard.github,
                     location=dashboard.latestLocation,city=dashboard.city,detailRepo=detailRepo,
                     onNavigate={ detailWindow=it },
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }
+                        if(manualPrayerZone!=selected)dashboard.prayer=null
                         manualPrayerZone=selected
                         zonePrefs.edit().apply {
                             if(selected==null)remove("manual_zone")
@@ -535,9 +528,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }.apply()
                     }
                 )
-            }
-            if(showLocationDialog && active) {
-                AksaraGlassModal(onClose={ showLocationDialog=false },preferredHeight=365.dp) {
+            }else {
+                AksaraGlassModal(onClose={ detailWindow=null },preferredHeight=365.dp) {
                     Column(Modifier.fillMaxSize().padding(18.dp),
                         verticalArrangement=Arrangement.spacedBy(11.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically,
@@ -546,22 +538,20 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 AksaraIcon("location",Modifier.align(Alignment.Center).size(23.dp),todayGold)
                             }
                             Column(Modifier.weight(1f)) {
-                                AksaraText("Kebenaran AKSARA TODAY",size=17f,weight=700)
-                                AksaraText("AKSARA TODAY • KEBENARAN LOKASI",
-                                    size=9.5f,color=todayGold)
+                                AksaraText(uiLabel("Location Permission","Kebenaran Lokasi"),size=17f,weight=600,family=FluidityTypography.dialog)
                             }
                         }
-                        AksaraText("Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka.",
+                        AksaraText(uiLabel("Location is used for weather, prayer zones, maps and GPS navigation. Other permissions are requested only when those features are opened.","Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka."),
                             size=12.5f,line=19f)
-                        AksaraText("Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan.",
+                        AksaraText(uiLabel("You may decline permission. Clock, crypto and GitHub still work. Coordinates are sent to weather, prayer and map providers only when location features are used.","Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan."),
                             size=10.5f,line=17f,color=todayMuted)
                         Spacer(Modifier.weight(1f))
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            AksaraButton("Bukan sekarang",{showLocationDialog=false},
+                            AksaraButton(uiLabel("Not now","Bukan sekarang"),{detailWindow=null},
                                 Modifier.weight(1f),height=42.dp,size=10.5f)
-                            AksaraButton("Benarkan lokasi",{
-                                showLocationDialog=false
+                            AksaraButton(uiLabel("Allow location","Benarkan lokasi"),{
+                                detailWindow=null
                                 todayPermissionPrompt.launch(arrayOf(
                                     Manifest.permission.ACCESS_COARSE_LOCATION,
                                     Manifest.permission.ACCESS_FINE_LOCATION
@@ -571,6 +561,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     }
                 }
             }
+            } // Single overlay host.
         }
     }
 }

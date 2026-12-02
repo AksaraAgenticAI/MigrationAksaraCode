@@ -43,11 +43,11 @@ private fun voiceStyleInstruction(style:String):String=when(style){
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
     onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
-    onStatus:(String,Boolean)->Unit={_,_->}) {
+    onStatus:(String,Boolean)->Unit={_,_->},initialRoutePicker:Boolean=false) {
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var style by rememberSaveable {mutableStateOf(if(BuildConfig.NATIVE_CORE_ENABLED)"Bahasa Santai" else preferences.getString("language_style","Bahasa Santai")?.takeIf{it in VoiceLanguageStyles}?:"Bahasa Santai")}
-    var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",true))}
+    var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
     val startPtt=remember(context) {preferences.getBoolean("push_to_talk",false)}
     // A Gemini Live system instruction is fixed for the socket lifetime.
     // Reconnect cleanly after a style / Thinking Mode change.
@@ -62,7 +62,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
             .map{VoiceContextTurn(it.role,it.text)},limit=12,maxChars=4600)
     }
     val notes=if(!memoryEnabled)"" else if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes,my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory).lastOrNull{it.role=="user"}?.text.orEmpty()).take(700) else memoryNotes.take(700)
-    val modePrompt=if(mode=="gelap")"Kritikal, mendalam dan sinis secara beralasan." else "Santai, jelas dan responsif."
+    val modePrompt=when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
     val lock="UTAMAKAN Bahasa Melayu Malaysia (ms-MY) sepanjang perbualan. " +
         "Jangan tiba-tiba bertukar ke bahasa Sepanyol, Inggeris atau bahasa lain. " +
         "Permintaan terjemahan atau petikan asing hanya untuk giliran yang diminta; " +
@@ -107,8 +107,11 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     val state by client.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
     var permissionError by remember {mutableStateOf<String?>(null)}
+    var ended by remember(client){mutableStateOf(false)}
+    val latestClose by rememberUpdatedState(onClose)
+    val endSession:()->Unit={if(!ended){ended=true;client.close();latestClose()}}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
+        if (!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
             client.start()
             client.refreshAudioRoute()
             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
@@ -122,7 +125,8 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         val observer=LifecycleEventObserver{_,event->
             when(event){
                 Lifecycle.Event.ON_STOP -> client.close()
-                Lifecycle.Event.ON_START -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)client.start()
+                Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)client.start()
+                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){client.close();permissionError="Izin mikrofon diperlukan."}
                 else -> Unit
             }
         }
@@ -134,12 +138,15 @@ private fun voiceStyleInstruction(style:String):String=when(style){
             if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                 add(Manifest.permission.RECORD_AUDIO)
             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
-                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)
+                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED &&
+                (initialRoutePicker || !preferences.getBoolean("bluetooth_permission_requested",false))) {
                 add(Manifest.permission.BLUETOOTH_CONNECT)
+                preferences.edit().putBoolean("bluetooth_permission_requested",true).apply()
+            }
         }
-        if(required.isEmpty())client.start() else permission.launch(required.toTypedArray())
+        if(!ended){if(required.isEmpty())client.start() else permission.launch(required.toTypedArray())}
     }
-    VoiceScreen(state.copy(message=permissionError?:state.message),onClose={client.close();onClose()},onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute=client::selectAudioDevice,
+    VoiceScreen(state.copy(message=permissionError?:state.message),onClose=endSession,onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute=client::selectAudioDevice,initialRoutePicker=initialRoutePicker,
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()

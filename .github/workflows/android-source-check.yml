@@ -17,4 +17,20 @@ jobs:
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
       - run: node scripts/sync-android-voice-brain.cjs --check
-      - run: node --test tests/aksara-android-journey-v2.test.cjs android-native/game-tests/*.test.cjs
+      - run: node --test tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs
+
+      - run: node --test tests/aksara-master-v20.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-v101-v170-foundation.test.cjs
+      - run: node --test tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
+      - run: python3 android-native/tools/test_bundle_official_skills.py
+
+      - name: Standalone gateway regression
+        if: ${{ hashFiles('gateway/package-lock.json') != '' }}
+        working-directory: gateway
+        run: |
+          npm ci --omit=dev
+          npm test
+      - name: Verify dedicated gateway live release contract
+        if: github.head_ref == 'migration/dedicated-gateway-preflight'
+        env:
+          AKSARA_REQUIRE_NATIVE_REVISION: "5"
+        run: node scripts/verify-native-gateway.cjs

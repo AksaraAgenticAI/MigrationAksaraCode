@@ -40,7 +40,7 @@ class VisualParityTest {
             check(!device.hasObject(androidx.test.uiautomator.By.text("Viewing full screen"))){"CAPTURE_OBSTRUCTED: Android immersive education is still visible"}
         }
         device.waitForIdle();dismissSystemEducation()
-        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsNotFocused()
+        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").assertIsNotFocused()
         compose.onNodeWithContentDescription("Code Engine").assertDoesNotExist()
         compose.onNodeWithContentDescription("Terminal").assertDoesNotExist()
         val context=InstrumentationRegistry.getInstrumentation().targetContext
@@ -64,7 +64,7 @@ class VisualParityTest {
                 compose.onNodeWithText("00:00").assertExists()
             }
             if(name=="composer-focused") {
-                compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").performTextInput("Terangkan relativiti.")
+                compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").performTextInput("Terangkan relativiti.")
                 compose.runOnIdle {androidx.core.view.WindowCompat.getInsetsController(compose.activity.window,compose.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())}
             }
             // Haze draws source/effect in separate render frames.

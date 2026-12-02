@@ -8,7 +8,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
@@ -17,9 +18,39 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import my.aksara.nativeapp.R
+import dev.chrisbanes.haze.HazeState
+
+// Root-owned sources survive workspace navigation; standalone previews retain local fallbacks.
+internal val LocalWorkspaceWallpaperBackdrop=staticCompositionLocalOf<HazeState?>{null}
+internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{null}
 
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
-@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier) {
+@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
+    if(ocean && !LocalAksaraMotionLocked.current) {
+        val appearance=LocalAksaraAppearance.current
+        val state=appearance?.state
+        if(state?.wallpaper=="custom" && appearance!=null) {
+            val cached=LocalAksaraWallpaperPhoto.current
+            val photo=cached.bitmap
+            if(photo!=null) {
+                Box(modifier.fillMaxSize()) {
+                    Image(photo,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f)))
+                }
+                return
+            }
+            // Never flash the default ocean while the app-scoped photo is loading.
+            if(!cached.failed) {
+                Box(modifier.fillMaxSize().background(Color(0xFF080C17)))
+                return
+            }
+        }
+    }
+    if(ocean) {
+        // Source photograph is unmodified. One draw, no duplicate bitmap or offscreen feather layer.
+        Image(painterResource(R.drawable.aksara_ocean),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        return
+    }
     BoxWithConstraints(modifier.background(Color(0xFF080C17))) {
         val wallpaper = painterResource(if (maxWidth > 760.dp) R.drawable.aksara_cinematic_desktop else R.drawable.aksara_cinematic_mobile)
         // Fill tall/rounded device edges without cropping the approved original composition.

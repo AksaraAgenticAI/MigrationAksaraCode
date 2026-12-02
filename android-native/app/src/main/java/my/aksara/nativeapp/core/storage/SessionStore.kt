@@ -22,7 +22,9 @@ data class Message(
     // Optional per-answer backend facts. Defaults preserve older encrypted archives.
     val model: String? = null, val researchStatus: String? = null,
     val toolsUsed: List<String> = emptyList(), val evidenceLevel: String? = null,
-    val reviewApplied: Boolean? = null, val studioImageId:String?=null
+    val reviewApplied: Boolean? = null, val studioImageId:String?=null,
+    val routingMode:String?=null,val thinkingTarget:String?=null,val firstTokenMs:Long?=null,
+    val durationMs:Long?=null,val fallbackUsed:Boolean?=null
 )
 data class SessionSnapshot(val messages: List<Message>, val sessionStarts: List<String> = emptyList())
 
@@ -41,10 +43,49 @@ internal object SessionIndexJournal {
     }
 }
 
+/** One encrypted progress sidecar; canonical v1 remains downgrade compatible. */
+internal data class StreamingCheckpoint(val id:String,val at:Long,val text:String) {
+    fun appliesTo(message:Message):Boolean = message.id==id&&message.at==at&&message.role=="assistant"&&
+        message.incomplete&&text.length>message.text.length&&text.startsWith(message.text)
+    fun encode():String=JSONObject().put("schema",1).put("id",id).put("at",at).put("text",text).toString()
+    companion object {
+        fun decode(value:String):StreamingCheckpoint {
+            val j=JSONObject(value)
+            require(j.getInt("schema")==1)
+            val id=j.getString("id")
+            val text=j.getString("text")
+            require(id.length in 1..200&&text.length in 1..100_000)
+            return StreamingCheckpoint(id,j.getLong("at"),text)
+        }
+    }
+}
+
 class SessionStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "conversation.enc"))
     private val index = AtomicFile(File(context.noBackupFilesDir, "session-index-v1.enc"))
     private val journal = AtomicFile(File(context.noBackupFilesDir, "session-index-pending-v1.enc"))
+    private val workspaceCheckpoint=AtomicFile(File(context.noBackupFilesDir,"workspace-checkpoint-v1.enc"))
+    private val outputDirectory=context.noBackupFilesDir
+    private fun terminalOutput(slot:String):AtomicFile {
+        require(slot in TerminalOutputCheckpoint.slots)
+        return AtomicFile(File(outputDirectory,"cortex-output-"+slot.lowercase(java.util.Locale.ROOT)+"-v1.enc"))
+    }
+    internal suspend fun saveTerminalOutput(value:TerminalOutputCheckpoint)=withContext(Dispatchers.IO) {
+        writeEncrypted(terminalOutput(value.slot),value.encode())
+    }
+    internal suspend fun loadTerminalOutput(slot:String):TerminalOutputCheckpoint?=withContext(Dispatchers.IO) {
+        val target=terminalOutput(slot)
+        if(!exists(target))null else TerminalOutputCheckpoint.decode(readEncrypted(target)).also{require(it.slot==slot)}
+    }
+    internal suspend fun deleteTerminalOutput(slot:String)=withContext(Dispatchers.IO) {terminalOutput(slot).delete()}
+    internal suspend fun readWorkspaceCheckpoint():WorkspaceCheckpoint? = withContext(Dispatchers.IO) {
+        if(!exists(workspaceCheckpoint))null else WorkspaceCheckpoint.decode(readEncrypted(workspaceCheckpoint))
+    }
+    internal suspend fun writeWorkspaceCheckpoint(value:WorkspaceCheckpoint) = withContext(Dispatchers.IO) {
+        writeEncrypted(workspaceCheckpoint,value.encode())
+    }
+    internal suspend fun clearWorkspaceCheckpoint() = withContext(Dispatchers.IO) { workspaceCheckpoint.delete() }
+    private val streamCheckpoint = AtomicFile(File(context.noBackupFilesDir, "session-stream-checkpoint-v1.enc"))
     private fun exists(target:AtomicFile)=target.baseFile.exists()||File(target.baseFile.path+".bak").exists()
     private fun journalStarts(payload:String):List<String>? = if(exists(journal))SessionIndexJournal.matching(payload,readEncrypted(journal))else null
     private fun key(): SecretKey {
@@ -67,6 +108,16 @@ class SessionStore(context: Context) {
         val stream = target.startWrite()
         try { stream.write(encrypted); target.finishWrite(stream) }
         catch (e: Exception) { target.failWrite(stream); throw e }
+    }
+    private fun readCheckpoint():StreamingCheckpoint? = if(exists(streamCheckpoint))
+        runCatching{StreamingCheckpoint.decode(readEncrypted(streamCheckpoint))}.getOrNull() else null
+    internal suspend fun saveStreamingCheckpoint(message:Message) = withContext(Dispatchers.IO) {
+        require(exists(file)&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..100_000)
+        val previous=readCheckpoint()
+        if(previous==null||previous.id!=message.id||previous.at!=message.at||
+            (message.text.length>previous.text.length&&message.text.startsWith(previous.text))) {
+            writeEncrypted(streamCheckpoint,StreamingCheckpoint(message.id,message.at,message.text).encode())
+        }
     }
     suspend fun load(): List<Message> = loadSnapshot().messages
     suspend fun loadSnapshot(): SessionSnapshot = withContext(Dispatchers.IO) {
@@ -92,7 +143,12 @@ class SessionStore(context: Context) {
                     }
                 } ?: emptyList(),
                 it.optString("evidenceLevel").takeIf { v -> v.isNotBlank() && v != "null" },
-                it.opt("reviewApplied") as? Boolean, it.optString("studioImageId").takeIf{v->v.matches(Regex("[a-f0-9-]{36}"))})
+                it.opt("reviewApplied") as? Boolean, it.optString("studioImageId").takeIf{v->v.matches(Regex("[a-f0-9-]{36}"))},
+                it.optString("routingMode").takeIf{v->v in setOf("cahaya","adaptive","gelap")},
+                it.optString("thinkingTarget").takeIf{v->v.isNotBlank()&&v!="null"}?.take(64),
+                it.optLong("firstTokenMs",-1).takeIf{v->v>=0},
+                it.optLong("durationMs",-1).takeIf{v->v>=0},
+                it.opt("fallbackUsed") as? Boolean)
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -102,7 +158,9 @@ class SessionStore(context: Context) {
         }.getOrDefault(emptyList())
         val pending=runCatching{journalStarts(payload)}.getOrNull()
         val validIds = messages.mapTo(HashSet()) { it.id }
-        SessionSnapshot(messages, (pending ?: (embedded + fromIndex)).distinct().filter { it in validIds })
+        val checkpoint=readCheckpoint()
+        val recovered=if(checkpoint==null)messages else messages.map{m->if(checkpoint.appliesTo(m))m.copy(text=checkpoint.text)else m}
+        SessionSnapshot(recovered, (pending ?: (embedded + fromIndex)).distinct().filter { it in validIds })
     }
     suspend fun save(messages: List<Message>, starts: List<String>? = null) = withContext(Dispatchers.IO) {
         val data = JSONArray().apply {
@@ -113,7 +171,10 @@ class SessionStore(context: Context) {
                 .put("researchStatus", it.researchStatus ?: JSONObject.NULL)
                 .put("toolsUsed", JSONArray(it.toolsUsed.take(12)))
                 .put("evidenceLevel", it.evidenceLevel ?: JSONObject.NULL)
-                .put("reviewApplied", it.reviewApplied ?: JSONObject.NULL).put("studioImageId",it.studioImageId ?: JSONObject.NULL)) }
+                .put("reviewApplied", it.reviewApplied ?: JSONObject.NULL).put("studioImageId",it.studioImageId ?: JSONObject.NULL)
+                .put("routingMode",it.routingMode?:JSONObject.NULL).put("thinkingTarget",it.thinkingTarget?:JSONObject.NULL)
+                .put("firstTokenMs",it.firstTokenMs?:JSONObject.NULL).put("durationMs",it.durationMs?:JSONObject.NULL)
+                .put("fallbackUsed",it.fallbackUsed?:JSONObject.NULL)) }
         }
         // Finish any previous committed journal before replacing it.
         if(exists(journal)){
@@ -134,6 +195,11 @@ class SessionStore(context: Context) {
             // An index write failure after the archive commit is recoverable via
             // the journal. Do not roll back the visible archive or claim it failed.
             runCatching{writeEncrypted(index,JSONArray(selected).toString())}.onSuccess{journal.delete()}
+        }
+        // Only discard the sidecar after the canonical commit succeeds.
+        if(exists(streamCheckpoint)){
+            val checkpoint=readCheckpoint()
+            if(checkpoint==null||messages.none{checkpoint.appliesTo(it)})streamCheckpoint.delete()
         }
     }
 }

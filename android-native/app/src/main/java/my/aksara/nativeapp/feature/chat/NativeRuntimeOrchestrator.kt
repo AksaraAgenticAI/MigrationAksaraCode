@@ -28,13 +28,28 @@ internal object NativeRuntimeBus {
                 metrics=if(count)old.metrics+(module to metric.copy(calls=metric.calls+1,success=metric.success+if(status=="ok")1 else 0,lastMs=signal.elapsedMs))else old.metrics)
         }
     }
+    /** Shared metadata only: agents retain independent lifecycle and credentials. */
+    fun publishAgentState(agent:String,status:String,elapsedMs:Long=0){
+        if(agent !in setOf("opencode","hermes"))return
+        val normalized=when(status){
+            "Idle"->"idle";"Installing"->"installing";"Running"->"running";"Cancelling"->"cancelling"
+            "Completed","Verified","Completed Before Stop"->"ok"
+            "Partial / Unverified"->"partial";"Interrupted"->"interrupted";"Cancelled"->"cancelled"
+            "Failed","Failed Before Stop"->"failed";"Outcome Unknown"->"unknown";else->"unverified"
+        }
+        publish("cortex.agent."+agent,normalized,elapsedMs,count=normalized in setOf("ok","partial","failed","cancelled","unknown"))
+    }
+    fun agentReport():String = listOf("opencode","hermes").joinToString("\n"){id->
+        val signal=state.value.latest["cortex.agent."+id]
+        id+" · "+(signal?.status?:"not observed")+(signal?.let{" · "+it.elapsedMs+" ms"}?:"")
+    }
     fun clearSkillMetrics(){mutable.update{old->old.copy(latest=old.latest.filterKeys{!it.startsWith("skill.v9.")},metrics=old.metrics.filterKeys{!it.startsWith("skill.v9.")},recent=old.recent.filterNot{it.module.startsWith("skill.v9.")})}}
     fun reset(){mutable.value=Snapshot()}
 }
 
 internal object NativeRuntimePlanner {
     data class Plan(val requests:List<NativeToolRouter.Request>,val readiness:Boolean=false,val sequential:Boolean=false)
-    private fun norm(q:String)=q.trim().lowercase(Locale.ROOT).trimEnd('?','!','.')
+    private fun norm(q:String)=my.aksara.nativeapp.core.network.NativeCognitivePlan.normalizeIntent(q).lowercase(Locale.ROOT).trimEnd('?','!','.')
     private val blocked=Regex("\\b(padam|hapus|ubah|overwrite|install|pasang|jalankan skrip|sudo|root|hack|serang|puisi|caption|cerita|terjemah)\\b")
     private val follow=Regex("^(?:semak(?:kan)?|check|cek|refresh|segar semula|ulang semakan|cuba lagi)(?: (?:lagi|semula|sekali lagi|balik|yang tadi|tu|itu))?$")
     fun plan(question:String,previous:List<Message> = emptyList()):Plan?{
@@ -81,6 +96,20 @@ internal object NativeRuntimePlanner {
                 return Plan(requests.distinct())
         }
         return semantic(q)?.let{Plan(listOf(it))}
+    }
+    /** Explicit /agent can reuse the existing evidence-backed read-only native plan.
+     * Artifact creation, external execution and status/control commands stay in AutonomousCore. */
+    fun autonomousObservation(question:String):Plan? {
+        if(!AutonomousCore.isRequest(question)||AutonomousCore.isStatus(question))return null
+        val objective=question.trim().substringAfter(' ').trim()
+        if(objective.isBlank()||objective.length>500||objective.contains(':')&&Regex("""^[a-z]+\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        val research=Regex("""^(?:(?:buat|jalankan|mulakan)\s+)?(?:kajian mendalam|deep research)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)
+        if(!research&&!Regex("""^(?:semak(?:kan)?|cek|check|status|lihat|berapa|apa|tunjuk(?:kan)?|senarai(?:kan)?|refresh|cuaca|ramalan|waktu solat|harga|diagnostik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        if(Regex("""\b(?:hasilkan|simpan|export|eksport|jana|buat(?:kan)?|cipta(?:kan)?|bina|tulis(?:kan)?)\s+(?:fail|pdf|docx|xlsx|pptx|csv|json|laporan|video|imej|gambar)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
+        val candidate=plan(LiveExecutionIntent.nativeQuestion(objective))?:return null
+        val allowed=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY,NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.CRYPTO,NativeToolRouter.Tool.PROVIDER_HEALTH,NativeToolRouter.Tool.WEATHER,NativeToolRouter.Tool.FORECAST,NativeToolRouter.Tool.PRAYER,NativeToolRouter.Tool.COMMIT)
+        if(research)return candidate.takeIf{it.requests.singleOrNull()?.tool==NativeToolRouter.Tool.RESEARCH}
+        return candidate.takeIf{it.requests.isNotEmpty()&&it.requests.size<=4&&it.requests.all{r->r.tool in allowed}}
     }
     fun retrySafe(tool:NativeToolRouter.Tool):Boolean=tool in setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
     // Explicit local agent request: only typed read-only observations, never arbitrary commands.

@@ -75,21 +75,28 @@ object AttachmentReader {
         "webm" -> "video/webm"
         "mp3" -> "audio/mpeg"
         "m4a" -> "audio/mp4"
+        "weba" -> "audio/webm"
+        "oga" -> "audio/ogg"
+        "m4v" -> "video/mp4"
         "wav" -> "audio/wav"
         "ogg" -> "audio/ogg"
         "pdf" -> "application/pdf"
         else -> null
     }
-    private fun normalizedMime(extension:String,reported:String):String {
-        val alias=when(reported) {
+    internal fun normalizedMime(extension:String,reported:String):String {
+        val clean=reported.substringBefore(";").trim().lowercase(Locale.ROOT)
+        val alias=when(clean) {
             "audio/x-wav","audio/wave","audio/vnd.wave"->"audio/wav"
             "application/ogg"->"audio/ogg"
-            "audio/x-m4a"->"audio/mp4"
+            "audio/x-m4a","audio/m4a"->"audio/mp4"
+            "audio/mp3","audio/x-mp3","audio/x-mpeg"->"audio/mpeg"
+            "audio/x-ogg"->"audio/ogg"
+            "video/x-m4v"->"video/mp4"
             "application/x-pdf"->"application/pdf"
             "image/jpg"->"image/jpeg"
-            else->reported
+            else->clean
         }
-        val known=extensionMime(extension)
+        val known=extensionMime(extension.lowercase(Locale.ROOT))
         return if(alias.isBlank()||alias=="application/octet-stream"||alias=="binary/octet-stream") known?:alias else alias
     }
     private val textExtensions=setOf("txt","md","markdown","csv","json","js","mjs",
@@ -116,7 +123,7 @@ object AttachmentReader {
                 else -> "Dokumen teks melebihi had 100 KB."
             }
         }
-        when {
+        val result=when {
             docx -> Attachment(name,text=DocxTextExtractor.extract(bytes))
             image -> {
                 val (imageMime,processed)=prepareImage(bytes,mime)
@@ -138,6 +145,7 @@ object AttachmentReader {
                 Attachment(name,text=content)
             }
         }
+        result.copy(sizeBytes=bytes.size.toLong())
     }
 
     /**
@@ -146,8 +154,14 @@ object AttachmentReader {
      * never silently truncate an image or send a fake attachment.
      */
     internal fun prepareImage(raw:ByteArray,mime:String):Pair<String,ByteArray> {
-        if(raw.size<=MAX_INLINE_BYTES && mime in inlineMedia && mime.startsWith("image/"))
+        if(raw.size<=MAX_INLINE_BYTES && mime in inlineMedia && mime.startsWith("image/")) {
+            val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            BitmapFactory.decodeByteArray(raw,0,raw.size,bounds)
+            require(bounds.outWidth in 1..16_000 && bounds.outHeight in 1..16_000){"Gambar tidak sah atau dimensi tidak disokong."}
+            val detected=bounds.outMimeType.orEmpty()
+            require(detected==mime){"Jenis MIME gambar tidak sepadan dengan kandungan sebenar."}
             return mime to raw
+        }
         require(mime!="image/gif") { "GIF animasi terlalu besar untuk dihantar terus (3.6 MB)." }
         require(mime in supportedImages) { "Format gambar tidak disokong." }
         val dimensions=BitmapFactory.Options().apply { inJustDecodeBounds=true }

@@ -1,0 +1,84 @@
+{
+  "apk_sha256": "1318761adccbfd49d44045e4111c39ec1dbf9e34f85fb47b47c22a24e208cef2",
+  "apk_bytes": 188570213,
+  "source_commit": "5abd86fba64414a571ca097fe2b20762f5287eb5",
+  "CI_unit_tests": {
+    "engine-voice": {
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 349,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "engine-chess": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "engine-runtime": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "skipped": [
+    "my.aksara.engine.chess.UciEngineTest.realStockfishSearchCancelAndRestart"
+  ],
+  "artifact_id": 15303304023,
+  "artifact_zip_sha256": "715f0a5f707b59cc07d356106a1a40d5a5b42e2876904d4a0b6eca7c6304d14f",
+  "elf": {
+    "lib/arm64-v8a/libcortex-exec.so": {
+      "sha256": "2d552d89b0580162dc02a900d76ee49760713a794a333ee9b2b6cf369767b072",
+      "class": "ELF64",
+      "machine": 183
+    },
+    "lib/arm64-v8a/libcortex-pty.so": {
+      "sha256": "bf0d85b9320b1f2e3495e2a2cb8975494ebf28e7c30f20213ffca973601726d8",
+      "class": "ELF64",
+      "machine": 183
+    },
+    "assets/libcortex-hook-arm64.so": {
+      "sha256": "22f755be14d37dd795ee13b3c79d9e9f1d8378ffe0464f8c5a59e8d465213d0d",
+      "class": "ELF64",
+      "machine": 183
+    }
+  },
+  "exact_foundation_scripts": [
+    "assets/cortex-foundation/aksara-acceptance.py",
+    "assets/cortex-foundation/aksara-agent-verify.py",
+    "assets/cortex-foundation/aksara-agents",
+    "assets/cortex-foundation/aksara-browser",
+    "assets/cortex-foundation/aksara-doctor",
+    "assets/cortex-foundation/aksara-hermes-diagnose.py",
+    "assets/cortex-foundation/aksara-profile.py",
+    "assets/cortex-foundation/aksara-resilience",
+    "assets/cortex-foundation/aksara-supervisor.py",
+    "assets/cortex-foundation/aksara_agent_protocol.py",
+    "assets/cortex-foundation/aksara_agent_workloads.py",
+    "assets/cortex-foundation/aksara_binary_transaction.py",
+    "assets/cortex-foundation/aksara_hermes_bridge.py",
+    "assets/cortex-foundation/aksara_process_capture.py"
+  ],
+  "verified": [
+    "CI ZIP digest",
+    "delivery SHA256SUMS",
+    "APK ZIP CRC",
+    "APK v2 signature",
+    "ELF64 AArch64 payload",
+    "ARM64-only JNI",
+    "exact committed foundation bytes",
+    "Python syntax",
+    "initialization wording in DEX",
+    "licenses/development overlay",
+    "no PRoot or bytecode cache",
+    "bootstrap matches previously inspected attested Ubuntu payload"
+  ],
+  "runtime_acceptance": "BLOCKED: no Android device; these are build/content checks only"
+}

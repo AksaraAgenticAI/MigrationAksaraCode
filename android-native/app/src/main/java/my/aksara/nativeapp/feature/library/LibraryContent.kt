@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,12 +27,12 @@ internal fun novelIndexOrNull(requested:Int,sectionCount:Int):Int? =
 private data class Poem(val id:Int,val title:String,val lines:List<String>)
 private data class Section(val title:String,val paragraphs:List<String>)
 
-@Composable fun LibraryContent(onNavigate:(String)->Unit) {
+@Composable fun LibraryContent(onNavigate:(String)->Unit,initialPoemId:Int=-1) {
     val context=LocalContext.current
     var poems by remember{mutableStateOf<List<Poem>>(emptyList())}
     var error by remember{mutableStateOf<String?>(null)}
     var query by rememberSaveable{mutableStateOf("")}
-    var selected by rememberSaveable{mutableIntStateOf(-1)}
+    var selected by rememberSaveable(initialPoemId){mutableIntStateOf(initialPoemId)}
     LaunchedEffect(Unit){
         try{
             poems=withContext(Dispatchers.IO){
@@ -46,34 +48,34 @@ private data class Section(val title:String,val paragraphs:List<String>)
         }catch(e:Exception){error=e.message?:"Arkib puisi gagal dibaca."}
     }
     Spacer(Modifier.height(14.dp))
-    AksaraText("Perpustakaan AKSARA · Native",size=14f,weight=650)
-    AksaraText("Novel dan puisi asal disimpan bersama APK. Boleh dibaca tanpa internet.",size=11f,color=AksaraColors.muted)
-    Spacer(Modifier.height(12.dp))
     AksaraButton("Baca novel · Antara Cahaya dan Gelap",{onNavigate("novel")},Modifier.fillMaxWidth(),height=49.dp,icon="book")
     Spacer(Modifier.height(14.dp))
     AksaraText("Arkib puisi · "+poems.size+" karya",size=12f,weight=600)
     Spacer(Modifier.height(8.dp))
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=14.dp){
-        BasicTextField(query,{query=it.take(100)},Modifier.fillMaxSize().padding(12.dp),
-            singleLine=true,textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraColors.gold),
-            decorationBox={inner->Box{if(query.isEmpty())AksaraText("Cari judul atau bait puisi",size=12f,color=AksaraColors.muted);inner()}})
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(52.dp),radius=14.dp){
+        Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        AksaraIcon("search",Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(query,{query=it.take(100)},Modifier.weight(1f).semantics { contentDescription="Cari karya" },
+            singleLine=true,textStyle=AksaraTypography.style(12f,19f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(AksaraColors.gold))
+        }
     }
     if(error!=null)AksaraText(error.orEmpty(),size=11f,color=Color(0xffffaa9d))
+    LaunchedEffect(poems,initialPoemId){ if(initialPoemId>=0 && query.isBlank()) poems.firstOrNull{it.id==initialPoemId}?.let{query=it.title} }
     val filtered=remember(poems,query){
         val q=query.trim().lowercase()
         if(q.isBlank())poems else poems.filter{it.title.lowercase().contains(q)||it.lines.any{line->line.lowercase().contains(q)}}
     }
     Spacer(Modifier.height(9.dp))
     filtered.forEach{poem->
-        AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selected=if(selected==poem.id)-1 else poem.id},radius=14.dp){
+        AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selected=if(selected==poem.id)-1 else poem.id},radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(13.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     AksaraText(poem.title,Modifier.weight(1f),size=11.5f,weight=600)
-                    AksaraText(if(selected==poem.id)"−" else "+",size=16f,color=AksaraColors.gold)
                 }
                 if(selected==poem.id){
                     Spacer(Modifier.height(12.dp))
-                    AksaraText(poem.lines.joinToString("\n"),size=13f,line=21f,color=Color(0xffefdfc9))
+                    AksaraText(poem.lines.joinToString("\n"),size=13f,line=21f,color=AksaraUnifiedGlass.primary)
                 }
             }
         }
@@ -102,7 +104,6 @@ private data class Section(val title:String,val paragraphs:List<String>)
     }
     Spacer(Modifier.height(14.dp))
     AksaraText("ANTARA CAHAYA DAN GELAP",size=15f,weight=700,family=AksaraTypography.heading)
-    AksaraText("Prosa falsafah · Shaiful Ridhwan · Bacaan offline",size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(12.dp))
     if(error!=null)AksaraText(error.orEmpty(),size=12f,color=Color(0xffffaa9d))
     if(sections.isEmpty()){
@@ -125,10 +126,8 @@ private data class Section(val title:String,val paragraphs:List<String>)
     Spacer(Modifier.height(15.dp))
     chapter.paragraphs.forEach{paragraph->
         if(paragraph.isNotBlank()){
-            AksaraText(paragraph,size=13.5f,line=23f,color=Color(0xfff2e9df))
+            AksaraText(paragraph,size=13.5f,line=23f,color=AksaraUnifiedGlass.primary)
             Spacer(Modifier.height(13.dp))
         }
     }
-    Spacer(Modifier.height(16.dp))
-    AksaraText("Kemajuan bahagian disimpan di peranti ini.",size=10f,color=AksaraColors.muted)
 }

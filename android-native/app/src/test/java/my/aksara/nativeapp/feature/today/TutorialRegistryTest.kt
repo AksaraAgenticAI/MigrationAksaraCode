@@ -16,7 +16,7 @@ class TutorialRegistryTest {
         assertTrue(lessons.all{it.title.isNotBlank()&&it.purpose.isNotBlank()&&it.steps.isNotBlank()&&it.engine.isNotBlank()})
         assertTrue(TutorialIntelligence.fixes.all{fix->lessons.any{it.id==fix.lesson}})
         assertEquals("Master the Intelligence",TutorialRegistry.SUBTITLE)
-        assertEquals("V21",TutorialRegistry.VERSION)
+        assertEquals("V23",TutorialRegistry.VERSION)
     }
     @Test fun tutorialGlyphsCoverAllCategoriesAndTools(){
         val ids=TutorialRegistry.categories.map{it.icon}+tutorialTools.map{it.first}

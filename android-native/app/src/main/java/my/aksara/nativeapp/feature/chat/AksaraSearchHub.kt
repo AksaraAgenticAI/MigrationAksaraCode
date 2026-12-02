@@ -28,7 +28,6 @@ import my.aksara.nativeapp.core.design.*
 internal fun AksaraSearchHub(
     state: ChatState,
     onClose: () -> Unit,
-    onSettings: () -> Unit,
     onRestore: () -> Unit,
     onRestoreSession: (String) -> Unit,
     onClear: () -> Unit,
@@ -36,12 +35,15 @@ internal fun AksaraSearchHub(
     onExportSessions: () -> Unit,
     onExportSession: (String?) -> Unit,
     onImportSessions: () -> Unit,
-    onDeleteSession: suspend (String) -> Boolean
+    onDeleteSession: suspend (String) -> Boolean,
+    onNewMessage:()->Unit=onClear,
+    onAction:(String)->Unit={},
+    initialManagement:Boolean=false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    var management by rememberSaveable { mutableStateOf(false) }
+    val management = initialManagement
     var selectedSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingSession by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -55,39 +57,47 @@ internal fun AksaraSearchHub(
         else stored
     }.asReversed()
     val terms = query.trim()
+    val commands=remember {
+        buildList {
+            if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+                add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
+                add(Triple("Launch OpenCode","code","launch-opencode"))
+                add(Triple("Launch Hermes","brain","launch-hermes"))
+            } else add(Triple("Launch Linux","terminal","linux-page"))
+            add(Triple("Studio Antara","image","studio"))
+            add(Triple("Novel & Perpustakaan","book","literary-notice"))
+            add(Triple("Settings","settings","settings"))
+            add(Triple("Account","user","settings:account"))
+            add(Triple("Customize","palette","settings:customize"))
+            add(Triple("Chat & Attachments","chat","settings:Chat & Lampiran"))
+            add(Triple("Voice & Audio","voice","settings:Voice & Audio"))
+            add(Triple("Memory & Privacy","shield","settings:Memori & Privasi"))
+            add(Triple("About Aksara","info","settings:Tentang Aksara"))
+            add(Triple("Shared Workspace","file-text","explorer"))
+            add(Triple("System Monitor","activity","monitor"))
+        }
+    }
+    val matchingCommands=commands.filter { terms.isNotBlank() && it.first.contains(terms,ignoreCase=true) }
+    val profileName=LocalAksaraAccount.current?.name?:"Guest"
+    val poems by produceState<List<PoemSearchHit>>(emptyList(),context,terms) {
+        value=emptyList()
+        if(terms.isNotBlank()) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            searchPackagedPoems(context,terms)
+        }
+    }
     val matches = remember(sessions, terms) { findUnifiedHistory(sessions, terms) }
     val selected = sessions.firstOrNull { it.startId == selectedSessionId }
     val canManage = state.loaded && !state.busy && !deleting
 
-    AksaraGlassModal(onClose = onClose, preferredHeight = 720.dp) {
+    fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;else->onClose()}}
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
+    CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
+    AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                AksaraIcon(if (management) "settings" else "search", Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    AksaraText(
-                        if (management) "Urus Sesi & Memori" else "Carian & Sejarah",
-                        size = 16f, weight = 700, family = AksaraTypography.heading
-                    )
-                    AksaraText(
-                        if (management) "Pilihan selamat untuk sejarah perbualan."
-                        else "Cari, sambung dan urus perbualan.",
-                        size = 10.5f, color = AksaraColors.muted
-                    )
-                }
-                AksaraButton(
-                    if (management) "‹" else "×",
-                    onClick = {
-                        if (management) {
-                            management = false
-                            choosingSession = false
-                            confirmDelete = false
-                        } else onClose()
-                    }, modifier = Modifier.width(44.dp).semantics {
-                        contentDescription = if (management) "Kembali ke carian" else "Tutup carian"
-                    }, height = 44.dp, size = 21f, radius = 13.dp
-                )
-            }
+            AksaraDialogHeader(
+                if(management)uiLabel("Session","Sesi") else uiLabel("Search","Carian"),
+                onBack={back()}
+            )
             Spacer(Modifier.height(13.dp))
 
             if (!management) {
@@ -105,22 +115,18 @@ internal fun AksaraSearchHub(
                                 contentDescription = "Cari mesej, tajuk atau sesi"
                             },
                             singleLine = true,
-                            textStyle = AksaraTypography.style(12f, 19f),
+                            textStyle = AksaraTypography.style(12f, 19f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
                             cursorBrush = SolidColor(AksaraColors.gold),
                             decorationBox = { inner ->
                                 Box {
-                                    if (query.isBlank()) AksaraText(
-                                        "Cari mesej, tajuk atau sesi...",
-                                        size = 11.5f, color = AksaraColors.muted
-                                    )
                                     inner()
                                 }
                             }
                         )
                         if (query.isNotEmpty()) AksaraButton(
-                            "×", { query = "" }, Modifier.width(30.dp).semantics {
+                            "", { query = "" }, Modifier.width(30.dp).semantics {
                                 contentDescription = "Kosongkan carian"
-                            }, height = 30.dp, size = 15f
+                            }, icon="close",height = 30.dp, size = 15f
                         )
                     }
                 }
@@ -130,17 +136,23 @@ internal fun AksaraSearchHub(
                     contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (terms.isBlank()) {
-                        item {
-                            AksaraText(
-                                "Sesi Terkini (" + sessions.size + ")",
-                                size = 12.5f, weight = 650, color = AksaraColors.gold
-                            )
+                    items(matchingCommands,key={"action-"+it.third}) { (title,icon,route) ->
+                        AksaraSettingsCluster {
+                            AksaraSettingsRow(title,icon,{onAction(route)})
                         }
-                    } else {
+                    }
+                    if(poems.isNotEmpty()) {
+                        item { AksaraText(uiLabel("Poems","Puisi"),size=12.5f,weight=650) }
+                        items(poems,key={"poem-"+it.id}) { hit ->
+                            AksaraSettingsCluster {
+                                AksaraSettingsRow(hit.title,"book",{onAction("literary-notice:"+hit.id)})
+                            }
+                        }
+                    }
+                    if (terms.isNotBlank()) {
                         item {
                             AksaraText(
-                                "Sesi sepadan (" + matches.sessions.size + ")",
+                                uiLabel("Matching sessions (","Sesi sepadan (") + matches.sessions.size + ")",
                                 size = 12.5f, weight = 650, color = AksaraColors.gold
                             )
                         }
@@ -150,7 +162,7 @@ internal fun AksaraSearchHub(
                         key = { "session-" + it.startId }
                     ) { session ->
                         AksaraGlassSurface(
-                            Modifier.fillMaxWidth().clickable(enabled = canManage) {
+                            Modifier.fillMaxWidth().aksaraBouncyClick(enabled = canManage) {
                                 onRestoreSession(session.startId)
                                 onClose()
                             },
@@ -164,40 +176,23 @@ internal fun AksaraSearchHub(
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f)) {
                                     AksaraText(
-                                        session.title, size = 12f, weight = 650,
+                                        plainMessagePreview(session.title), size = 12f, weight = 650,
                                         line = 16f
                                     )
                                     Spacer(Modifier.height(3.dp))
                                     AksaraText(
                                         session.messages.size.toString() + " mesej · " +
-                                            session.messages.lastOrNull()?.text.orEmpty()
-                                                .replace("\n", " ").take(65),
+                                            plainMessagePreview(session.messages.lastOrNull()?.text.orEmpty()).take(65),
                                         size = 10f, line = 14f,
                                         color = AksaraColors.muted
                                     )
                                 }
-                                AksaraButton(
-                                    "⋯", {
-                                        selectedSessionId = session.startId
-                                        choosingSession = false
-                                        confirmDelete = false
-                                        management = true
-                                    },
-                                    Modifier.width(40.dp).semantics {
-                                        contentDescription = "Urus sesi " + session.title
-                                    }, height = 40.dp, size = 20f, enabled = canManage
-                                )
                             }
                         }
                     }
-                    if (sessions.isEmpty()) item {
+                    if (sessions.isNotEmpty() && terms.isNotBlank() && matches.sessions.isEmpty()) item {
                         AksaraText(
-                            "Belum ada sesi perbualan pada peranti ini.",
-                            size = 11f, color = AksaraColors.muted
-                        )
-                    } else if (terms.isNotBlank() && matches.sessions.isEmpty()) item {
-                        AksaraText(
-                            "Tiada tajuk atau sesi yang sepadan.",
+                            uiLabel("No matching titles or sessions.","Tiada tajuk atau sesi yang sepadan."),
                             size = 11f, color = AksaraColors.muted
                         )
                     }
@@ -205,13 +200,13 @@ internal fun AksaraSearchHub(
                         item {
                             Spacer(Modifier.height(6.dp))
                             AksaraText(
-                                "Mesej sepadan (" + matches.messages.size + ")",
+                                uiLabel("Matching messages (","Mesej sepadan (") + matches.messages.size + ")",
                                 size = 12.5f, weight = 650, color = AksaraColors.gold
                             )
                         }
                         items(matches.messages, key = { "message-" + it.second.id }) { (session, message) ->
                             AksaraGlassSurface(
-                                Modifier.fillMaxWidth().clickable(enabled = canManage) {
+                                Modifier.fillMaxWidth().aksaraBouncyClick(enabled = canManage) {
                                     if (state.messages.none { it.id == message.id }) {
                                         onRestoreSession(session.startId)
                                     }
@@ -220,69 +215,34 @@ internal fun AksaraSearchHub(
                                 }, radius = 14.dp
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(11.dp)) {
-                                    AksaraText(session.title, size = 10f, color = AksaraColors.gold)
+                                    AksaraText(plainMessagePreview(session.title), size = 10f, color = AksaraColors.gold)
                                     Spacer(Modifier.height(4.dp))
                                     AksaraText(
-                                        (if (message.role == "user") "Kau: " else "Aksara: ") +
+                                        (if (message.role == "user") profileName+": " else "Aksara: ") +
                                             matchingExcerpt(message.text, terms),
                                         size = 11.5f, line = 17f
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    AksaraText(
-                                        "Tekan untuk buka mesej asal",
-                                        size = 9.5f, color = AksaraColors.muted
                                     )
                                 }
                             }
                         }
                         if (matches.messages.isEmpty()) item {
                             AksaraText(
-                                "Tiada kandungan mesej yang sepadan.",
+                                uiLabel("No matching messages.","Tiada kandungan mesej yang sepadan."),
                                 size = 11f, color = AksaraColors.muted
                             )
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                AksaraButton(
-                    "Urus Sesi & Memori", {
-                        management = true
-                        choosingSession = false
-                        confirmDelete = false
-                    }, Modifier.fillMaxWidth(), icon = "settings", height = 45.dp, size = 11.5f
-                )
+                AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
             } else {
                 AksaraModalPages(
                     Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AksaraIcon("brain", Modifier.size(21.dp))
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                AksaraText("Memori Aksara", size = 12f, weight = 650)
-                                AksaraText(
-                                    if (state.memoryEnabled) "Diaktifkan" else "Dimatikan",
-                                    size = 10.5f, color = AksaraColors.muted
-                                )
-                            }
-                            AksaraButton("›", onSettings, Modifier.width(39.dp).semantics {
-                                contentDescription = "Buka tetapan Memori dan Privasi"
-                            }, height = 39.dp, size = 20f)
-                        }
-                    }
-                    AksaraText(
-                        "Tetapan memori tidak diubah oleh Carian & Sejarah.",
-                        size = 10f, color = AksaraColors.muted
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    AksaraText("Sesi dipilih", size = 12f, weight = 650, color = AksaraColors.gold)
+                    AksaraText(uiLabel("Selected session","Sesi dipilih"), size = 12f, weight = 650, color = AksaraColors.gold)
                     AksaraGlassSurface(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.fillMaxWidth().aksaraBouncyClick {
                             choosingSession = !choosingSession
                             confirmDelete = false
                         }, radius = 14.dp
@@ -295,7 +255,7 @@ internal fun AksaraSearchHub(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 AksaraText(
-                                    selected?.title ?: "Pilih sesi untuk diurus",
+                                    selected?.title?.let(::plainMessagePreview) ?: "Pilih sesi untuk diurus",
                                     size = 12f, weight = 600
                                 )
                                 AksaraText(
@@ -309,7 +269,7 @@ internal fun AksaraSearchHub(
                     }
                     if (choosingSession) {
                         if (sessions.isEmpty()) AksaraText(
-                            "Tiada sesi untuk dipilih.", size = 11f,
+                            uiLabel("No session to select.","Tiada sesi untuk dipilih."), size = 11f,
                             color = AksaraColors.muted
                         )
                         else AksaraFixedLazyPages(
@@ -318,7 +278,7 @@ internal fun AksaraSearchHub(
                         ) {
                             items(sessions, key = { "manage-" + it.startId }) { session ->
                                 AksaraGlassSurface(
-                                    Modifier.fillMaxWidth().clickable {
+                                    Modifier.fillMaxWidth().aksaraBouncyClick {
                                         selectedSessionId = session.startId
                                         choosingSession = false
                                         confirmDelete = false
@@ -327,7 +287,7 @@ internal fun AksaraSearchHub(
                                         AksaraColors.gold else AksaraColors.border
                                 ) {
                                     AksaraText(
-                                        session.title,
+                                        plainMessagePreview(session.title),
                                         Modifier.fillMaxWidth().padding(10.dp),
                                         size = 11f
                                     )
@@ -337,7 +297,7 @@ internal fun AksaraSearchHub(
                     }
                     Spacer(Modifier.height(3.dp))
                     AksaraButton(
-                        "Buka sesi dipilih", {
+                        uiLabel("Open selected session","Buka sesi dipilih"), {
                             selected?.let {
                                 onRestoreSession(it.startId)
                                 onClose()
@@ -352,20 +312,20 @@ internal fun AksaraSearchHub(
                         height = 43.dp, size = 11f, enabled = canManage
                     )
                     AksaraButton(
-                        "Eksport JSON · semua sesi", onExportSessions,
+                        uiLabel("Export JSON · all sessions","Eksport JSON · semua sesi"), onExportSessions,
                         Modifier.fillMaxWidth(), icon = "file-text",
                         height = 43.dp, size = 11f,
                         enabled = canManage && sessions.isNotEmpty()
                     )
                     AksaraButton(
-                        "Eksport JSON · sesi dipilih", {
+                        uiLabel("Export JSON · selected session","Eksport JSON · sesi dipilih"), {
                             selected?.let { onExportSession(it.startId) }
                         }, Modifier.fillMaxWidth(), icon = "file-text",
                         height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
                     AksaraButton(
-                        "Kongsi sesi dipilih", {
+                        uiLabel("Share selected session","Kongsi sesi dipilih"), {
                             val selectedMessages = selected?.messages.orEmpty()
                             val body = selectedMessages.joinToString("\n\n") { message ->
                                 (if (message.role == "user") "Kau" else "Aksara") + ": " + message.text
@@ -382,17 +342,17 @@ internal fun AksaraSearchHub(
                         AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp) {
                             Column(Modifier.fillMaxWidth().padding(11.dp)) {
                                 AksaraText(
-                                    "Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan.",
+                                    uiLabel("Permanently delete this session from local storage? This cannot be undone.","Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan."),
                                     size = 11f, line = 17f
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AksaraButton(
-                                        "Batal", { confirmDelete = false },
+                                        uiLabel("Cancel","Batal"), { confirmDelete = false },
                                         Modifier.weight(1f), height = 39.dp, size = 11f
                                     )
                                     AksaraButton(
-                                        "Ya, padam", {
+                                        uiLabel("Yes, delete","Ya, padam"), {
                                             val target = selectedSessionId ?: return@AksaraButton
                                             deleting = true
                                             scope.launch {
@@ -415,22 +375,17 @@ internal fun AksaraSearchHub(
                             }
                         }
                     } else AksaraButton(
-                        "Padam sesi dipilih", { confirmDelete = true },
+                        uiLabel("Delete selected session","Padam sesi dipilih"), { confirmDelete = true },
                         Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
                     AksaraText(
-                        "Eksport dan perkongsian menggunakan teks biasa. Fail JSON tidak mengandungi nota memori atau rahsia API.",
+                        uiLabel("Exports and shared files use plain text. JSON does not include memory notes or API secrets.","Eksport dan perkongsian menggunakan teks biasa. Fail JSON tidak mengandungi nota memori atau rahsia API."),
                         size = 10f, line = 15f, color = AksaraColors.muted
                     )
                     Spacer(Modifier.height(4.dp))
                     AksaraButton(
-                        "Sesi baharu", { onClear(); onClose() },
-                        Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
-                        enabled = canManage
-                    )
-                    AksaraButton(
-                        "Buka semua mesej", { onRestore(); onClose() },
+                        uiLabel("Open all messages","Buka semua mesej"), { onRestore(); onClose() },
                         Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
                         enabled = canManage && sessions.isNotEmpty()
                     )
@@ -438,10 +393,11 @@ internal fun AksaraSearchHub(
             }
         }
     }
+    }
 }
 
 private fun matchingExcerpt(source: String, term: String): String {
-    val clean = source.replace(Regex("\\s+"), " ").trim()
+    val clean = plainMessagePreview(source)
     if (term.isEmpty()) return clean.take(180)
     val at = clean.indexOf(term, ignoreCase = true).coerceAtLeast(0)
     val from = (at - 65).coerceAtLeast(0)

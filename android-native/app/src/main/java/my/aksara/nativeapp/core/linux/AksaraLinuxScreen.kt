@@ -39,6 +39,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
 
 /**
  * Linux V2 Control Deck: branded glass chrome around a real, opaque native PTY.
@@ -50,7 +51,9 @@ fun AksaraLinuxScreen(
     onDialogVisibilityChange: (Boolean) -> Unit,
     vm: AksaraLinuxViewModel = viewModel()
 ) {
-    val backdrop = remember { HazeState() }
+    val navigation=my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation.current
+    val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
+    val backdrop = rootBackdrop ?: remember { HazeState() }
     val margins = aksaraDeviceMargins()
     val context = LocalContext.current
     val backupPicker = rememberLauncherForActivityResult(
@@ -85,13 +88,21 @@ fun AksaraLinuxScreen(
     }
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides LinuxDeckCrimson) {
         Box(Modifier.fillMaxSize()) {
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
+            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
             Column(
                 Modifier.fillMaxSize().safeDrawingPadding()
                     .padding(horizontal = margins.horizontal)
-                    .padding(top = margins.top, bottom = margins.bottom),
+                    .padding(top = margins.top+5.dp, bottom = margins.bottom),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                    my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon("menu","Dashboard",{navigation?.today()})
+                    Spacer(Modifier.width(40.dp))
+                    my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch(true,Modifier.weight(1f))
+                    Spacer(Modifier.width(40.dp))
+                    Spacer(Modifier.width(40.dp))
+                }
+                my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(true)
                 // Independent, matching Liquid Glass capsules: identity on the left,
                 // and a truly live PTY status on the right. No extra parent card.
                 Row(

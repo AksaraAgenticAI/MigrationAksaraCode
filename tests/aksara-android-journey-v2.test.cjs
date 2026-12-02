@@ -38,7 +38,9 @@ const chapterQuestions = [
   "Apa Fungsi Studio dan Deep Research?",
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
-const chapterFingerprint = "c4724eb9";
+// Precision Refinement: reviewed brand-only and emoji-only changes against development.
+const chapterFingerprint = "201de3bd";
+const cortexChapterFingerprint = "07ab7502";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -47,7 +49,7 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answers and ten native-only extras", () => {
+test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturity answers and ten native-only extras", () => {
   const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
   assert.equal(rows.length,40);
   assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
@@ -60,7 +62,7 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answ
   assert.equal(rows[30].question,"Apa Itu Aksara Local?");
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
   assert.match(rows[16].answer,/Aksara Memory/);
-  assert.match(rows[17].answer,/ON secara lalai/);
+  assert.match(rows[17].answer,/status memory mengikut tetapan yang disimpan/);
   assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
   assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
   assert.match(rows[6].answer,/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
@@ -76,15 +78,76 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, canonical answ
 
 test("The 30-chapter next button ends at chapter 30 without deleting additional Android local answers",() => {
   const vm = fs.readFileSync(vmPath,"utf8");
-  assert.match(vm,/nextJourney=i\?\.takeIf \{ it < 29 \}/);
-  assert.match(vm,/assets\.open\(if\(BuildConfig.CORTEX_PREVIEW\) "cortex-journey.json" else "journey.json"\)/);
+  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
+  assert.match(vm,/nextJourney=i\?\.let \{ localJourneyNext\(rows,it\) \}/);
+  assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
+  assert.match(catalog,/if\(current.group=="legacy"\)return null/);
+  assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
+  assert.match(catalog,/read\(if\(cortex\)"cortex-journey.json" else "journey.json"\)/);
 });
 
 test("Cortex has 40 build-specific journey answers and no stale active Kali claim",()=>{
  const rows=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
  assert.equal(rows.length,40);
  assert.equal(rows[20].question,"Apa Itu Cortex Engine?");
+ assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),cortexChapterFingerprint);
  assert.match(rows[20].answer,/Native ELF Loader/);
  assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
  assert.doesNotMatch(JSON.stringify(rows),/Pemasangan pertama Kali|dalam Kali|Aksara Kali Linux/i);
+});
+
+
+test("Main Chat restore keeps inference scoped to one session and watchdog covers the HTTP budget",()=>{
+ const vm=fs.readFileSync(vmPath,"utf8");
+ const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");
+ assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
+ assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
+ assert.match(vm,/withTimeout\(ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)/);
+ assert.match(api,/callTimeout\(ChatTransportBudget\.CALL_TIMEOUT_SECONDS, TimeUnit\.SECONDS\)/);
+ assert.match(api,/COLLECTION_TIMEOUT_MS = \(CALL_TIMEOUT_SECONDS \+ 20L\) \* 1000L/);
+});
+
+
+test("locked minimal UI retains functionality without obsolete overview and settings entries",()=>{
+  const base=path.join(__dirname,"../android-native/app/src");
+  const readUi=(file)=>fs.readFileSync(path.join(base,file),"utf8");
+  const chat="main/java/my/aksara/nativeapp/feature/chat/";
+  const provider=readUi(chat+"ProviderHealthContent.kt");
+  const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
+  assert.doesNotMatch(overview,/AdaptiveNeuralOverview\(state,/);
+  assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
+  assert.match(overview,/ProviderConnectionStatus.expected.chunked\(2\)/);
+  assert.match(overview,/onExpandedChange\("opencode"\)/);
+  assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
+  const settings=readUi(chat+"AksaraSettings.kt");
+  assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
+  assert.doesNotMatch(settings,/AksaraSettingsRow\(uiLabel\("Aksara Skills"|AksaraSettingsRow\(uiLabel\("Aksara Memory"|AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
+  assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
+  assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
+  assert.match(settings,/AksaraButton\(uiLabel\("Session","Sesi"\),onSessions/);
+  const search=readUi(chat+"AksaraSearchHub.kt");
+  assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
+  assert.match(search,/initialManagement:Boolean=false/);
+  assert.match(search,/uiLabel\("Session","Sesi"\)/);
+  const overlay=readUi(chat+"AksaraOverlay.kt");
+  assert.match(overlay,/kind=="memory-session-manager"/);
+  assert.match(overlay,/initialManagement=kind=="memory-session-manager"/);
+  assert.match(settings,/JSON eksport ialah teks biasa/);
+  const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
+  assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
+  assert.match(voice,/onAudioRoute\(device.id\)/);
+  assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
+  assert.match(voice,/AksaraDialogHeader\(/);
+  assert.match(voice,/onBack=\{voiceDialog=null\}/);
+  assert.match(voice,/var voiceDialog by remember/);
+  assert.doesNotMatch(voice,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
+  assert.doesNotMatch(voice,/AksaraButton\("×",\{modePicker=false\}/);
+  const cortex=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  assert.doesNotMatch(cortex,/Interactive PTY \/ IME|CPU aplikasi Aksara sahaja/);
+  assert.match(cortex,/presenceOnly->"Present"/);
+  assert.doesNotMatch(cortex,/CortexTriNode\(slot,health/);
+  const agent=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+  assert.doesNotMatch(agent,/Tool Results & Test Evidence/);
+  assert.match(agent,/s.toolEvidence.forEach/);
+  assert.match(agent,/controller.cancel\(slot\)/);
 });

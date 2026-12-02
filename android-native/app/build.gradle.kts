@@ -5,6 +5,9 @@ plugins {
 }
 // Studio V3 is Cloud-only; obsolete SD-Turbo flags no longer package JNI.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
+// Dedicated gateway accepted by live protocol and auxiliary probes. Legacy is explicit build-time rollback only.
+val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull?.let { it.toBooleanStrict() } ?: true
+val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
 // Compatibility research only; Android target 36 enforces W^X app-data execution.
@@ -22,6 +25,16 @@ val aksaraPreviewSuffix = providers.gradleProperty("aksaraPreviewSuffix").orNull
 require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot use a preview suffix" }
 require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
     "Invalid AKSARA preview package suffix"
+}
+// Official skills are generated at build time from pinned upstream sources.
+// Android never contacts GitHub for skill installation.
+val officialSkillsOutput = layout.buildDirectory.dir("generated/officialSkills/assets/official-skills")
+val bundleOfficialSkills = tasks.register<Exec>("bundleOfficialSkills") {
+    val script = rootProject.file("tools/bundle_official_skills.py")
+    val pins = rootProject.file("tools/official-skills-sources.json")
+    inputs.files(script, pins)
+    outputs.dir(officialSkillsOutput)
+    commandLine("python3", script.absolutePath, "--output", officialSkillsOutput.get().asFile.absolutePath)
 }
 android {
     namespace = "my.aksara.nativeapp"
@@ -44,10 +57,10 @@ android {
         versionName = if (enableCortexPreview) "Aksara-AI-Beta-Cortex-Engine" else "Aksara-AI-Beta-Kali-Linux"
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_ORIGIN", "\"https://shaifulridhwan-penulispuisigayabebas.netlify.app\"")
-        buildConfigField("String", "NATIVE_API_ORIGIN", "\"https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app\"")
+        buildConfigField("String", "API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
+        buildConfigField("String", "NATIVE_API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
         // Activate only the owner QA build after its live gateway preflight passes.
-        buildConfigField("boolean", "NATIVE_CORE_ENABLED", (providers.gradleProperty("aksaraNativeCore").orNull == "true").toString())
+        buildConfigField("boolean", "NATIVE_CORE_ENABLED", (aksaraDedicatedGateway || providers.gradleProperty("aksaraNativeCore").orNull == "true").toString())
         buildConfigField("String", "WEB_REFERENCE_COMMIT", "\"f482b8ed393fe0eb4277ae3eaf3938f1593489c4\"")
         // Only display a source commit when CI supplies a verified 40-hex PR head.
         // An ordinary local build leaves this unknown; never imply APK matches GitHub.
@@ -76,6 +89,7 @@ android {
         }
     }
     sourceSets.getByName("main").apply {
+        assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
         if (enableCortexPreview) {
             java.srcDir("build/generated/cortex/java")
@@ -100,6 +114,7 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
+tasks.named("preBuild").configure { dependsOn(bundleOfficialSkills) }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":engine:chess"))

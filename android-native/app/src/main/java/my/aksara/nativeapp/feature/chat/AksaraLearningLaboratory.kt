@@ -23,8 +23,7 @@ import my.aksara.nativeapp.core.design.*
     val runtime by NativeRuntimeBus.state.collectAsState()
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=AksaraModalStyle.border){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            AksaraText("Aktiviti alat · proses semasa",size=13f,weight=650)
-            if(runtime.metrics.isEmpty())AksaraText("Belum ada sampel alat.",size=10f,color=AksaraColors.muted)
+            AksaraText("Aktiviti alat",size=13f,weight=650)
             runtime.metrics.entries.sortedByDescending{it.value.calls}.take(12).forEach{(id,metric)->
                 LearningBar(id,metric.success,metric.calls)
                 AksaraText("${metric.success}/${metric.calls} hasil OK · terakhir ${metric.lastMs} ms",size=10f,color=AksaraColors.muted)
@@ -52,11 +51,10 @@ import my.aksara.nativeapp.core.design.*
             if(votes>0){
                 LearningBar("Maklum balas baik",m.positive,votes)
                 LearningBar("Maklum balas buruk",m.negative,votes)
-            }else AksaraText("Belum ada maklum balas untuk versi aktif.",size=10f,color=AksaraColors.muted)
+            }
         }
     }
     AksaraText("Kemahiran, ujian & audit",size=13f,weight=650,color=AksaraColors.gold)
-    if(m.detail.isEmpty()) AksaraText("Belum ada kemahiran berdaftar.",size=10f,color=AksaraColors.muted)
     m.detail.forEach{s->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -68,9 +66,7 @@ import my.aksara.nativeapp.core.design.*
     val checks=remember { NativeLearningQuality.benchmark() }
     checks.forEach{(label,ok)->AksaraText((if(ok)"LULUS · " else "GAGAL · ")+label,size=10.5f,color=if(ok)AksaraColors.gold else AksaraColors.muted)}
     AksaraText("Learning audit · 8 peristiwa terakhir",size=12f,weight=650,color=AksaraColors.gold)
-    if(m.events.isEmpty())AksaraText("Belum ada peristiwa.",size=10f,color=AksaraColors.muted)
     m.events.forEach{AksaraText(it,size=10f,line=15f,color=AksaraColors.muted)}
-    AksaraText("Arahan Chat: uji kemahiran: topik · banding versi: topik · pilihan kekal: bahasa => Melayu · graf bukti · masa fakta · kurikulum pembelajaran · pindah kemahiran: asal => sasaran · semantik on/off · ulang pengalaman terakhir · benchmark model · analitik pembelajaran",size=10f,line=16f,color=AksaraColors.muted)
 }
 @Composable private fun LearningBar(label:String,value:Int,max:Int){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -90,8 +86,7 @@ import my.aksara.nativeapp.core.design.*
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=AksaraModalStyle.border){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText("Cognitive Observatory V3 · 24 jam",size=13f,weight=650)
-            if(good.isEmpty()) AksaraText("Belum ada sampel masa respons.",size=10f,color=muted)
-            else{
+            if(good.isNotEmpty()){
                 val recent=good.takeLast(24)
                 val max=recent.maxOf{it.latencyMs}.coerceAtLeast(1L)
                 Canvas(Modifier.fillMaxWidth().height(64.dp)){

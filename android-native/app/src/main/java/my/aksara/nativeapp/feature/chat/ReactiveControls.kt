@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import my.aksara.nativeapp.core.design.*
 
 private val controlBrush get() = cssGradient(145f, listOf(
@@ -39,15 +41,22 @@ private val controlBrush get() = cssGradient(145f, listOf(
 private val controlEdge = Color(244,213,166,77)
 private val brightEdge = Color(244,213,166,148)
 
+/** Keep the existing API for previews and other callers. */
+@Composable internal fun ReactiveThinkingButton(processing:Boolean,mode:String,onClick:()->Unit) =
+    ReactiveThinkingButton(processing,mode,44.dp,onClick)
+@Composable internal fun ReactiveSendButton(enabled:Boolean,onClick:()->Unit) =
+    ReactiveSendButton(enabled,44.dp,onClick)
+
 /** Responds to a pending assistant turn only; does not claim access to hidden reasoning. */
 @Composable
 internal fun ReactiveThinkingButton(
     processing: Boolean,
     mode: String,
+    controlSize:Dp,
     onClick: () -> Unit
 ) {
     // Android's animator scale is the system-level reduced-motion switch.
-    val allowMotion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val allowMotion = aksaraMotionAllowed()
     val pulse = if (processing && allowMotion) {
         val transition = rememberInfiniteTransition(label = "aksara-processing")
         val intensity by transition.animateFloat(
@@ -59,46 +68,50 @@ internal fun ReactiveThinkingButton(
         intensity
     } else if (processing) .75f else .25f
     AksaraGlassSurface(
-        Modifier.size(44.dp).aksaraBouncyClick(onClick = onClick).semantics {
+        Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
             contentDescription = "Thinking Mode"
-            stateDescription = (if (mode == "gelap") "Gelap" else "Cahaya") +
+            stateDescription = thinkingModeLabel(mode) +
                 if (processing) " · Memproses" else " · Sedia"
             testTag = "thinking-glass-button"
-        }, radius = 13.dp, blur = 2.dp, brush = controlBrush,
+        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
         border = if (processing) brightEdge else controlEdge, saturation = 1f
     ) {
-        Box(
+        if(!LocalFluidityEnabled.current) Box(
             Modifier.align(Alignment.Center).size(32.dp)
                 .background(Brush.radialGradient(listOf(
-                    AksaraColors.gold.copy(alpha = if(processing) .24f * pulse else .10f),
+                    uiAccent().copy(alpha = if(processing) .24f * pulse else .10f),
                     Color.Transparent
                 )), RoundedCornerShape(999.dp))
         )
         AksaraIcon("brain", Modifier.align(Alignment.Center).size(23.dp),
-            AksaraColors.gold.copy(alpha = if(processing) .77f + .23f*pulse else .78f))
+            if(processing) uiIconAccent().copy(alpha = .85f + .15f*pulse) else uiCustomIcon(AksaraUnifiedGlass.primary))
     }
 }
 
 @Composable
-internal fun ReactiveSendButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
     AksaraGlassSurface(
-        Modifier.size(44.dp).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
+        Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
             contentDescription = "Hantar soalan"
             testTag = "send-glass-button"
-        }, radius = 13.dp, blur = 2.dp, brush = controlBrush,
+        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
         // Idle never loses its glass outline; sending state increases emphasis.
         border = if(enabled) brightEdge else controlEdge, saturation = 1f
     ) {
-        Box(
+        if(!LocalFluidityEnabled.current) Box(
             Modifier.align(Alignment.Center).size(31.dp)
                 .background(Brush.radialGradient(listOf(
-                    AksaraColors.gold.copy(alpha=if(enabled) .18f else .10f),
+                    uiAccent().copy(alpha=if(enabled) .18f else .10f),
                     Color.Transparent
                 )), RoundedCornerShape(999.dp))
         )
-        AksaraIcon("send", Modifier.align(Alignment.Center).size(21.dp),
-            AksaraColors.gold.copy(alpha=if(enabled) 1f else .78f))
+        AksaraSendGlyph(enabled,Modifier.align(Alignment.Center))
     }
+}
+
+/** Shared Send glyph. Keep individual composer touch targets and execution paths. */
+@Composable internal fun AksaraSendGlyph(enabled:Boolean,modifier:Modifier=Modifier) {
+    AksaraIcon("send",modifier.size(21.dp),if(enabled)uiIconAccent() else AksaraUnifiedGlass.secondary)
 }
 
 @Composable
@@ -112,7 +125,7 @@ internal fun ReactiveVoiceChip(status: VoiceLinkState, compact: Boolean, motionV
                 testTag = "voice-status-chip"
             },
         radius=AksaraGlassTokens.capsuleRadius,
-        blur=AksaraGlassTokens.capsuleBlur
+        blur=1.dp,role=LiquidGlassRole.Floating
     ) {
         Row(
             Modifier.align(Alignment.Center),
@@ -131,7 +144,7 @@ internal fun ReactiveVoiceChip(status: VoiceLinkState, compact: Boolean, motionV
 /** Draw-phase animation only: no per-frame layout or chat recomposition. */
 @Composable
 internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
-    val allowMotion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val allowMotion = aksaraMotionAllowed()
     if (!enabled || !allowMotion) return rememberUpdatedState(0f)
     val transition = rememberInfiniteTransition(label = "aksara-icon-motion")
     return transition.animateFloat(
@@ -143,13 +156,15 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
 
 @Composable
 private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motionVisible: Boolean) {
-    val animated = motionVisible && status != VoiceLinkState.ERROR
+    val animated = motionVisible && status in setOf(VoiceLinkState.LIVE,VoiceLinkState.CONNECTING)
     val duration = when(status) {
         VoiceLinkState.LIVE -> 800
         VoiceLinkState.CONNECTING -> 1200
         else -> 2600
     }
     val phase = iconPhase(animated, duration)
+    // Live and error are semantic; idle and connecting use the chosen icon color.
+    val ink=if(status==VoiceLinkState.IDLE || status==VoiceLinkState.CONNECTING) uiIconAccent() else status.tone
     val amplitude = when(status) {
         VoiceLinkState.LIVE -> .30f
         VoiceLinkState.CONNECTING -> .20f
@@ -162,7 +177,7 @@ private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motion
             val wave = kotlin.math.sin((phase.value * 2 * Math.PI + index * .85)).toFloat()
             val half = size.height * base * (1f + amplitude * wave) / 2f
             val x = size.width * (.13f + index * .185f)
-            drawLine(status.tone, Offset(x, center.y - half), Offset(x, center.y + half),
+            drawLine(ink, Offset(x, center.y - half), Offset(x, center.y + half),
                 strokeWidth = size.width * .063f, cap = StrokeCap.Round)
         }
     }
@@ -172,10 +187,10 @@ private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motion
 internal fun ReactiveAdaptiveIcon(
     active: Boolean, motionVisible: Boolean, modifier: Modifier = Modifier.size(15.dp)
 ) {
-    val phase = iconPhase(motionVisible, if(active) 800 else 2400)
+    val phase = iconPhase(motionVisible && active, 800)
+    val gold = uiIconAccent()
     Canvas(modifier) {
         val unit = size.minDimension
-        val gold = AksaraColors.gold
         val p = phase.value
         val beat = (.5 + .5 * kotlin.math.sin(p * 2 * Math.PI)).toFloat()
         val rx = unit * .42f
@@ -195,5 +210,27 @@ internal fun ReactiveAdaptiveIcon(
         }
         drawCircle(gold.copy(alpha=(if(active) .30f else .16f)+beat*.10f),unit*.18f,center)
         drawCircle(gold,unit*(.082f+.012f*beat),center)
+    }
+}
+
+/** V39: Voice remains a real permission/session entry, without a second glass capsule. */
+@Composable internal fun ComposerVoiceButton(status:VoiceLinkState,motionVisible:Boolean,onClick:()->Unit){
+    Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onClick).semantics{
+        contentDescription="Voice Chat";stateDescription=status.description;testTag="voice-composer-button"
+    },contentAlignment=Alignment.Center){
+        ReactiveVoiceWave(status,Modifier.size(21.dp),motionVisible)
+    }
+}
+
+/** The same entry and live health source in both Settings and Thinking. */
+@Composable internal fun AdaptiveEntryRow(state:ChatState,showStatus:Boolean,onClick:()->Unit){
+    val status=ProviderConnectionStatus.label(state.providers)
+    val short=when(status){"Backend unreachable"->"Unreachable";"Status unavailable"->"Unavailable";else->status}
+    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick)
+        .semantics{contentDescription="Adaptive AI";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}
+        .padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        ReactiveAdaptiveIcon(active=state.providerRefreshing||state.busy,motionVisible=true,modifier=Modifier.size(20.dp))
+        AksaraText("Adaptive AI",Modifier.weight(1f),size=13f,weight=500)
+        if(showStatus)AksaraText(short,size=10.5f,color=ProviderStatusPalette.color(status))
     }
 }

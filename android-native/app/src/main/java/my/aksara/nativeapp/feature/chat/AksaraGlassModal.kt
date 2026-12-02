@@ -6,6 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.*
@@ -17,10 +19,10 @@ import my.aksara.nativeapp.core.design.*
  * Menu dialogs stay fixed; entered detail content may scroll inside the glass.
  */
 internal object AksaraModalStyle {
-    val radius = 19.dp
+    val radius = 27.dp
     val blur = 4.dp
     val border = Color(244, 217, 176, 94)
-    val scrim = Color(2, 6, 13, 64)
+    val scrim = Color(2, 6, 13, 54)
     val side = 21.dp
 }
 
@@ -33,41 +35,49 @@ internal fun AksaraGlassModal(
 ) {
     val margins = aksaraDeviceMargins()
     val haze = LocalBackdrop.current
-    val modalBackdrop = remember { HazeState() }
+    // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
+        val usableHeight=(availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(
             Modifier.fillMaxSize()
-                .hazeSource(modalBackdrop)
-                .hazeEffect(haze, HazeStyle(
-                    tints = emptyList(),
-                    backgroundColor = Color(0xff070911),
-                    blurRadius = 14.dp,
-                    noiseFactor = 0f
-                ))
                 .background(AksaraModalStyle.scrim)
                 .clickable(onClick = onClose)
         )
-        CompositionLocalProvider(LocalBackdrop provides modalBackdrop) {
+        CompositionLocalProvider(LocalBackdrop provides haze) {
             AksaraGlassSurface(
                 Modifier.align(Alignment.Center)
                     .padding(horizontal = AksaraModalStyle.side)
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    .heightIn(max = availableHeight - maxOf(
-                        28.dp, margins.top + margins.bottom + 16.dp
-                    ))
-                    .height(minOf(preferredHeight, availableHeight - 60.dp))
+                    .heightIn(max = usableHeight)
+                    .height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp)))
                     .aksaraModalEntrance()
+                    .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
                     .clickable(enabled = false) {},
                 radius = AksaraModalStyle.radius,
                 blur = AksaraModalStyle.blur,
-                brush = DialogGradient,
+                role = LiquidGlassRole.Modal,
                 border = AksaraModalStyle.border
             ) {
                 content()
             }
         }
+    }
+}
+
+/** Center the title independently of the back control; no redundant close X. */
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f) {
+    val backDescription=uiLabel("Back","Kembali")
+    Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            AksaraText(title,size=size,line=size*1.3f,weight=600,
+                color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
+                family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
+        }
+        AksaraButton("",onBack,Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
+            contentDescription=backDescription
+        },icon="arrow-left",height=44.dp,iconSize=19.dp)
     }
 }

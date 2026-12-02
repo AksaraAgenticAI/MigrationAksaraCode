@@ -89,14 +89,14 @@ internal object AksaraTechRegistry {
             listOf("core/network/ChatApi.kt", "core/network/EvidenceIntegrity.kt"),
             "Metadata tool bukan bukti sumber sahih atau tool semestinya tersedia."),
         AksaraTechModule("explorer", CAPABILITIES, "Explorer", "Workspace & fail setempat",
-            "Inventori dan pengurusan fail workspace setempat menggunakan operasi yang dibenarkan.",
+            "Inventori dan pengurusan fail workspace setempat menggunakan operasi yang dibenarkan. Cortex mengesan fail baharu atau berubah selepas operasi agent, menawarkan preview dan membenarkan Run skrip dengan PTY berasingan apabila pengguna memilihnya.",
             listOf("Workspace", "Inventori", "Pemeriksaan fail", "Operasi eksplisit"),
             listOf("feature/chat/AksaraNativeCapabilities.kt", "feature/chat/WorkspaceArchives.kt"),
             "Tiada akses fail di luar skop yang dibenarkan; operasi fail memerlukan tindakan pengguna."),
         AksaraTechModule("media", CAPABILITIES, "Media Engine", "FFmpeg · pemprosesan setempat",
-            "Ekstrak audio WAV atau klip MP4 daripada fail pilihan pengguna.",
+            "Ekstrak audio WAV atau klip MP4 daripada fail pilihan pengguna. Autonomous /agent memilih renderer animasi setempat atau media agent berdasarkan jenis visual; hasil diperiksa untuk format, dimensi, FPS dan durasi.",
             listOf("Pilih media", "FFmpeg setempat", "Output workspace", "Eksport pilihan"),
-            listOf("feature/chat/AksaraMediaPanel.kt", "core/linux/AksaraMediaEngine.kt"),
+            listOf("feature/chat/AksaraMediaPanel.kt", "core/linux/AksaraMediaEngine.kt","feature/chat/AutonomousCore.kt","feature/chat/AutonomousMediaService.kt"),
             "Tiada upload. Operasi memerlukan pilihan fail dan tindakan eksplisit; keserasian codec bergantung pada input."),
         AksaraTechModule("memory", CAPABILITIES, "Memory & Privacy", "Consent, encrypted drafts, sessions",
             "Sesi, draf tersulit dan pilihan memori dikawal dalam aplikasi.",
@@ -133,7 +133,7 @@ internal object AksaraTechRegistry {
     }
 }
 
-@Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}) {
+@Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}, registerBack:((()->Unit)?)->Unit={},onTitle:(String?)->Unit={}) {
     var group by rememberSaveable { mutableStateOf("") }
     var moduleId by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -141,27 +141,17 @@ internal object AksaraTechRegistry {
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(NativeRequestTrace.report(state).toByteArray(Charsets.UTF_8))}}
     }
     val selected = AksaraTechRegistry.groups.flatMap{AksaraTechRegistry.presentationModules(it.first)}.firstOrNull { it.id == moduleId }
-    LaunchedEffect(group,moduleId){onDetail(group.isNotBlank()||moduleId.isNotBlank())}
-    BackHandler {
-        when {
-            selected != null -> moduleId = ""
-            group.isNotBlank() -> group = ""
-            else -> onBack()
-        }
-    }
+    LaunchedEffect(group,moduleId){onDetail(group.isNotBlank()||moduleId.isNotBlank());onTitle(selected?.title?:group.takeIf{it.isNotBlank()})}
+    fun back(){when {selected!=null->moduleId="";group.isNotBlank()->group="";else->onBack()}}
+    val currentBack by rememberUpdatedState<()->Unit>({back()})
+    DisposableEffect(Unit){registerBack{currentBack()};onDispose{registerBack(null);onTitle(null)}}
+    fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     val rootScroll=rememberScrollState()
     val detailScroll=key(group,moduleId){rememberScrollState()}
     Column(Modifier.fillMaxWidth().verticalScroll(if(group.isBlank()&&moduleId.isBlank())rootScroll else detailScroll),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if(selected!=null || group.isNotBlank()){
-            AksaraButton("‹ Kembali",{
-                when{selected!=null->moduleId="";else->group=""}
-            },Modifier.fillMaxWidth(),height=33.dp,size=11f)
-        }
 
         when {
             selected != null -> {
-                AksaraText(selected.title, size=16f, weight=700, family=AksaraTypography.heading)
-                AksaraText(selected.subtitle, size=10.5f, color=AksaraColors.gold)
                 AksaraText(selected.description, size=11f, line=17f)
                 AksaraModuleObservatory(if(selected.id=="metrics")"monitor" else selected.id,state)
                 when(selected.id){
@@ -215,6 +205,10 @@ internal object AksaraTechRegistry {
                         AksaraText("ingat sesi lama: topik · rujuk sesi lama: soalan · status peranti · status workspace · status linux · diagnostik linux: kernel",size=10f,line=15f,color=AksaraColors.muted)
                         AksaraText("Ingatan setempat tidak dihantar ke cloud kecuali rujukan eksplisit (Gemini sahaja). Diagnostik native boleh diminta dalam Bilik Antara; halaman ini hanya memerhati.",size=10f,line=15f,color=AksaraColors.muted)
                     }
+                    AdvancedHeading("Self-Diagnostic")
+                    AksaraSelfDiagnostic(state)
+                    AdvancedHeading("Runtime Event Journal")
+                    AksaraRuntimeJournal()
                     AdvancedHeading("Current Runtime Snapshot")
                     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
                         val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()
@@ -246,7 +240,6 @@ internal object AksaraTechRegistry {
                 }
             }
             group.isNotBlank() -> {
-                AksaraText(group,size=16f,weight=700,family=AksaraTypography.heading)
                 AksaraTechRegistry.presentationModules(group).forEach { module ->
                     AdvancedCard(AksaraTechRegistry.moduleIcons.getValue(module.id),module.title,module.subtitle){moduleId=module.id}
                 }
@@ -254,10 +247,7 @@ internal object AksaraTechRegistry {
             }
             else -> {
                 AksaraNetlifyEnvironment(state,onRefresh)
-                Spacer(Modifier.height(4.dp))
-                AksaraTechRegistry.groups.forEach { (name,icon,description) ->
-                    AdvancedCard(icon,name,description){group=name}
-                }
+
             }
         }
     }

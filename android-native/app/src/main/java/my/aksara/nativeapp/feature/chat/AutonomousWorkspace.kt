@@ -39,33 +39,60 @@ internal object AutonomousWorkspace {
     }
     fun ready(steps:List<Step>,done:Set<String>)=steps.filter{it.id !in done&&done.containsAll(it.dependsOn)}
     fun multipleOutputs(q:String):Boolean {
-        val s=q.lowercase()
+        // "laporan PDF" and "laporan Markdown" describe one output, not two.
+        val s=q.lowercase().replace(Regex("""\blaporan\s+(?:dalam\s+)?(?:format\s+)?(pdf|docx|markdown|html)\b"""),"$1")
         val formats=Regex("""\b(?:pdf|docx|xlsx|csv|pptx|excel|powerpoint|presentation|video|imej|gambar|image|markdown|json|html|laporan|graf)\b""").findAll(s).map{when(it.value){"excel"->"xlsx";"powerpoint","presentation"->"pptx";"imej","gambar","image"->"image";else->it.value}}.toSet()
         return formats.size>=2&&Regex("""\b(?:dan|serta|kemudian|and|then)\b""").containsMatchIn(s)
     }
-    fun imageIntent(q:String):Boolean=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:satu\s+)?(?:imej|gambar|image|ilustrasi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())
+    fun imageIntent(q:String):Boolean=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:satu\s+)?(?:imej|gambar|image|ilustrasi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())
     /** Route only explicit user requests for building/executing projects, never a model suggestion. */
     fun executionRoute(q:String):AutonomousCore.Agent? {
         val s=q.trim().lowercase()
-        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|create|build|generate|render)\b""").containsMatchIn(s)
-        if(!creation)return null
-        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:bina|bangunkan|build|create)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
+        // Preserve a research task as a real evidence-collection workflow, not a static text export.
+        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|tulis(?:kan)?|create|build|generate|render|write)\b""").containsMatchIn(s)
+        val dataWork=Regex("""\b(?:csv|dataset|data|graf|chart|png|xlsx)\b""").containsMatchIn(s)&&
+            Regex("""\b(?:analisis|analyze|analyse|kira|plot|visualis(?:asi|e)|python|matplotlib)\b""").containsMatchIn(s)&&
+            Regex("""^(?:tolong\s+|cuba\s+|aku nak\s+)?(?:cipta(?:kan)?|buat(?:kan)?|bina|hasilkan|jana|analisis|analyze|proses|simpan|plot)\s+(?:dataset|data|csv|graf|chart|xlsx|fail\s+(?:csv|xlsx))\b""").containsMatchIn(s)
+        if(dataWork&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
+        if(!creation){
+            val localWork=Regex("""^(?:tolong\s+|aku nak\s+|boleh kau\s+)*(?:uji|debug|kompil(?:asi)?|compile|test|analyze|analisis|proses|convert|tukar|render)\b""").containsMatchIn(s)
+            val deliverable=Regex("""\b(?:hasilkan|jana|simpan|export|eksport|output|deliverable|fail baharu|new file|laporan ujian)\b""").containsMatchIn(s)
+            if(localWork&&deliverable)return AutonomousCore.Agent.PROJECT_AGENT
+            return null
+        }
+        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
         val explicitTeam=Regex("""\bhermes\b""").containsMatchIn(s)&&Regex("""\bopencode\b""").containsMatchIn(s)&&Regex("""\b(?:guna|gunakan|menggunakan|kerjasama|kolaborasi|team)\b""").containsMatchIn(s)
         if(explicitTeam&&(software||Regex("""\b(?:guna|gunakan|menggunakan|dengan bantuan)\s+(?:hermes\s+(?:dan|&|and)\s+opencode|opencode\s+(?:dan|&|and)\s+hermes)\b""").containsMatchIn(s)))return AutonomousCore.Agent.PROJECT_TEAM
         if(software)return AutonomousCore.Agent.PROJECT_AGENT
+        val codeExecution=Regex("""\b(?:kod|code|skrip|script|program|python|javascript|typescript|kotlin|java|rust|golang|bash|shell|html|css|sql|cpp)\b""").containsMatchIn(s)&&Regex("""\b(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)&&!Regex("""\b(?:tanpa|without|jangan|do not)\s+(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)
+        if(codeExecution&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
         if(AutonomousVideo.matches(q)){
             val cleaned=s.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice|narasi|narration)\b"""),"")
             val advanced=Regex("""\b(?:audio|muzik|music|suara|voice|narasi|narration|voice-over|fotorealistik|photorealistic|sinematik|cinematic)\b""").containsMatchIn(cleaned)||
                 (Regex("""\b3d\b""").containsMatchIn(cleaned)&&!Regex("""\b(?:kubus|cube)\b""").containsMatchIn(cleaned))
-            if(advanced)return AutonomousCore.Agent.MEDIA_AGENT
+            // Concrete people/character footage is outside the local declarative scene set.
+            // This selects the existing authorized media-agent path, not a promise of generative video.
+            val character=Regex("""\b(?:wanita|perempuan|lelaki|manusia|woman|women|man|person|people|human|portrait|potret)\b""").containsMatchIn(cleaned)
+            val diagram=Regex("""\b(?:diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure)\b""").containsMatchIn(cleaned)
+            if(advanced||(character&&!diagram))return AutonomousCore.Agent.MEDIA_AGENT
         }
-        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|gif|webm|mov|svg|stl|glb|obj|sqlite|ods)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
+        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ods|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
         return null
     }
+    internal fun directWebReport(q:String):Boolean =
+        Regex("""^(?:tolong\s+|cuba\s+)?(?:buka|lawati|baca|semak|cari|fetch|open|read|research|browse)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())&&
+        Regex("""https?://[^\s]+""",RegexOption.IGNORE_CASE).containsMatchIn(q)&&
+        Regex("""\b(?:laporan\s+markdown|markdown\s+report|fail\s+markdown)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)&&
+        !Regex("""\b(?:pdf|docx|xlsx|pptx|video|png|csv)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)
+
     fun matches(q:String):Boolean {
         val s=q.trim().lowercase()
         if(s.startsWith("apa ")||s.startsWith("cara ")||s.startsWith("jangan "))return false
-        val intent=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)?(?:buat|buatkan|bina|bangunkan|hasilkan|jana|sediakan|kaji|selidik|analisis|create|build)\b""").containsMatchIn(s)
+        val intent=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)?(?:buat|buatkan|cipta(?:kan)?|bina|bangunkan|hasilkan|jana|sediakan|kaji|selidik|analisis|create|build)\b""").containsMatchIn(s)
+        val researchRequest=Regex("""^(?:tolong\s+|cuba\s+)?(?:buka|lawati|baca|semak|cari|fetch|open|read|research|browse)\b""").containsMatchIn(s)&&
+            Regex("""(?:https?://|\b(?:web|laman|website|sumber)\b)""").containsMatchIn(s)&&
+            Regex("""\b(?:laporan|markdown|pdf|report|ringkasan|sumber|sources)\b""").containsMatchIn(s)
+        if(researchRequest)return true
         if(!intent)return false
         if(Regex("""\b(?:projek|project|workspace)\b""").containsMatchIn(s))return true
         if(Regex("""^(?:tolong\s+)?(?:bina|bangunkan|build)\s+(?:aplikasi|app|website|laman web|sistem)\b""").containsMatchIn(s))return true
@@ -114,28 +141,14 @@ internal object AutonomousWorkspace {
         artifact
     }.getOrNull()
     fun capabilities(context:Context):String {
-        val runtime=my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
-        val installed=runtime.installed(context)
-        val binaries=linkedMapOf(
-            "Python" to listOf("usr/bin/python3","usr/local/bin/python3"),
-            "Node.js" to listOf("usr/bin/node","usr/local/bin/node"),
-            "FFmpeg" to listOf("usr/bin/ffmpeg"),
-            "Git" to listOf("usr/bin/git"),
-            "Hermes" to listOf("root/.local/bin/hermes","usr/local/bin/hermes"),
-            "OpenCode" to listOf("usr/local/bin/opencode"),
-            "Blender" to listOf("usr/bin/blender"),
-            "LibreOffice" to listOf("usr/bin/libreoffice"),
-            "GCC" to listOf("usr/bin/gcc"),
-            "SQLite CLI" to listOf("usr/bin/sqlite3"))
+        val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
+        val installed=if(cortex)my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context) else my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.installed(context)
         return buildString{
-            append("Autonomous Workspace V15\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4, project ZIP.\n")
-            append("Kali: ").append(if(installed)"installed" else "not installed").append("\n")
-            if(installed){
-                val root=runtime.rootfs(context)
-                binaries.forEach{(name,paths)->append(name).append(": ").append(if(paths.any{File(root,it).exists()||Files.isSymbolicLink(File(root,it).toPath())})"binary detected (not execution-tested)" else "not detected").append("\n")}
-            }
-            append("Agent builds depend on installed tools, credentials and their existing permissions.\n")
-            append("Commands: /agent project: task · /agent run project: task · /agent run team: task · /agent projects · /agent projectresume: ID")
+            append("Autonomous Workspace\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
+            append(if(cortex)"Cortex Ubuntu: " else "Kali: ").append(if(installed)"installed" else "not installed").append("\n")
+            append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
+            append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
+            append("Commands: /agent status · /agent skills · /agent run project: task · /agent run team: task · /agent projects · /agent projectresume: ID")
         }
     }
     fun restartSafe(plan:Plan,state:String):Boolean=state in setOf("planned","running")&&plan.steps.none{it.operation==Operation.IMAGE}
@@ -162,6 +175,7 @@ internal object AutonomousWorkspace {
         return if(rows.isEmpty())"Tiada projek tersimpan." else rows.joinToString("\n")
     }
     private suspend fun plan(context:Context,api:ChatApi,objective:String):Plan {
+        if(directWebReport(objective))return Plan("Web research",listOf(Step("research",Operation.RESEARCH,objective)))
         val prompt="Plan the requested local project as a dependency DAG. Return only JSON {\"title\":\"...\",\"steps\":[{\"id\":\"s1\",\"operation\":\"RESEARCH|VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE\",\"objective\":\"specific deliverable request\",\"dependsOn\":[]}]}."+
             " 1–32 steps. Include each explicitly requested deliverable exactly once; use RESEARCH for evidence collection and make derived reports depend on it. VIDEO is a silent procedural animation. CODE is Python source, not execution. CSV/XLSX need tabular JSON data; PPTX is editable slides; HTML is static report. IMAGE generates a Studio image only when user asks for an image or image-based video; make the video depend on the image if the user requests it as background. For software requiring build/tests or unsupported external action, don't pretend it ran; user can use explicit /agent run project: instead. Do not request shell, arbitrary paths, agents or credentials. Preserve requested durations, dimensions, language and data. Runtime inventory (detection only):\n"+AutonomousRuntimeCatalog.inventory(context)+"\nObserved operation metrics:\n"+AutonomousRuntimeCatalog.metrics()+"\nTask: "+objective
         val result=withTimeout(150_000){decode(AutonomousRuntimeCatalog.query(api,prompt).reply)}
@@ -171,6 +185,7 @@ internal object AutonomousWorkspace {
     private suspend fun research(context:Context,api:ChatApi,id:String,topic:String,emit:(String,String)->Unit):Pair<File,Boolean> {
         val findings=mutableListOf<DeepResearchEngine.Finding>()
         val failures=mutableListOf<String>()
+        val requestedUrls=Regex("""https?://[^\s<>]+""",RegexOption.IGNORE_CASE).findAll(topic).map{it.value.trimEnd('.',',',';',')')}.toSet()
         for(angle in DeepResearchEngine.angles){
             try{
                 val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle))}
@@ -183,6 +198,8 @@ internal object AutonomousWorkspace {
         require(findings.isNotEmpty()){"Tiada hasil penyelidikan diterima."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=try{withTimeout(150_000){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}}catch(e:TimeoutCancellationException){failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(_:Exception){failures+="Sintesis gagal";null}
+        val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
+        if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+="URL yang diminta belum disahkan dalam metadata sumber."
         val report=DeepResearchEngine.report(topic,findings,summary,failures)
         emit("autonomous.research",if(failures.isEmpty())"returned" else "partial")
         return withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,AutonomousCore.Kind.REPORT,report.take(100000))} to failures.isEmpty()
@@ -210,7 +227,7 @@ internal object AutonomousWorkspace {
                     val background=if(kind==AutonomousCore.Kind.VIDEO)prior.firstOrNull{it.kind==AutonomousCore.Kind.IMAGE}?.file?.parentFile?.name else null
                     val task=AutonomousCore.Task(kind,if(kind in setOf(AutonomousCore.Kind.VIDEO,AutonomousCore.Kind.IMAGE))AutonomousCore.Agent.LOCAL else AutonomousCore.Agent.GATEWAY,
                         (if(kind==AutonomousCore.Kind.IMAGE)step.objective else objective)+(if(failure==null)"" else "\nPrevious export failed validation. Produce a valid artifact in the exact required format."),background)
-                    AutonomousCore.executeInline(context,api,id,task){_,_->} to true
+                    AutonomousCore.executeInline(context,api,id,task){key,status->emit("autonomous.project.step."+step.id+"."+key,status)} to true
                 }
                 NativeRuntimeBus.publish(metric,if(output.second)"ok" else "partial",android.os.SystemClock.elapsedRealtime()-started,true)
                 return StepOutput(id,output.first,output.second)
@@ -307,6 +324,7 @@ internal object AutonomousWorkspace {
             val id=j.getString("projectId")
             val steps=j.optJSONArray("steps")
             when{
+                state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; review Hermes belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
                 state=="partial"->"Projek separa siap; sambung dengan /agent projectresume: "+id
                 state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
                 state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" fail diimport. Semak README, keputusan ujian dan manifest."

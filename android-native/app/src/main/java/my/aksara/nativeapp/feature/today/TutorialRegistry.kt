@@ -2,7 +2,7 @@ package my.aksara.nativeapp.feature.today
 
 /** Offline, source-owned documentation. Commands are examples, never auto-executed. */
 internal object TutorialRegistry {
-    const val VERSION="V21"
+    const val VERSION="V23"
     const val TITLE="Aksara AI Tutorial"
     const val SUBTITLE="Master the Intelligence"
     enum class Need { NATIVE, INTERNET, KALI, FFMPEG, PYTHON, HERMES, OPENCODE, LOCATION, MIC, NOTIFICATIONS, MEMORY, STUDIO }
@@ -22,7 +22,7 @@ internal object TutorialRegistry {
     private val media=kali+Need.FFMPEG
     private val legacyCategories=listOf(
         Category("start","Getting Started","start",listOf(
-            l("navigation","Navigasi Aksara","Tiga ruang utama tanpa menu berlebihan.","Swipe dari Bilik Antara ke Aksara Today atau Kali Linux. Gunakan Back untuk kembali. Tutorial dibuka daripada kad paling atas Today.","Native UI",trouble="Jika dialog terbuka, tutup sebelum swipe.",keywords="home dashboard gesture"),
+            l("navigation","Navigasi Aksara","Tiga ruang utama tanpa menu berlebihan.","Tekan ikon tiga baris di kiri header Main Chat atau swipe ke kanan untuk Dashboard. Swipe ke kiri untuk kembali; swipe ke kiri dari chat untuk Kali Linux. Tutorial berada pada kad pertama.","Native UI",trouble="Jika dialog terbuka, tutup sebelum swipe.",keywords="home dashboard gesture"),
             l("first-chat","Mula berbual","Tanya dalam bahasa santai atau teknikal.","Tulis soalan dan tekan Send. Chat memilih laluan mengikut tugasan.","Adaptive AI",cloud,listOf(e("Terangkan relativiti dalam bahasa santai",Route.CHAT)),"Semak sambungan dan status provider."),
             l("quick","Akses pantas","Gunakan kapsul, Portal, carian dan Settings.","Buka ikon pada header atau chatbox. Gunakan widget Android untuk akses dari home screen.","Native navigation",keywords="portal hub settings widget")
         )),
@@ -47,10 +47,11 @@ internal object TutorialRegistry {
             l("voice-correction","Kapsyen & pembetulan","Betulkan teks yang didengar apabila pilihan tersedia.","Tekan Betulkan, semak teks dan hantar pembetulan sebagai giliran baharu. Audio asal tidak diubah.","Voice session",cloud+Need.MIC)
         )),
         Category("autonomous","Autonomous Core","autonomous",listOf(
+            l("unified-agent","Unified /agent","Gunakan satu arahan untuk pemerhatian native, dokumen, projek kod, media dan hasil kerja.","Nyatakan tindakan dan hasil yang kau mahu. Untuk projek bebas gunakan /agent run project: jika arahan biasa tidak sepadan dengan laluan yang tersedia. Semak /agent capabilities dan /agent skills dahulu.","Autonomous + Native Tools",agent,listOf(e("/agent buat PDF tentang relativiti"),e("/agent run project: bina dashboard HTML CSS JavaScript dan uji"),e("/agent capabilities",Route.STATUS)),"Capability bergantung pada runtime, provider, permission dan format yang disokong. Jangan anggap hasil telah dijalankan tanpa bukti."),
             l("create","Penjanaan artifak","Hasilkan dokumen atau fail melalui arahan eksplisit.","Mulakan dengan /agent dan nyatakan hasil, topik serta format.","Artifact engine",agent,listOf(e("/agent buat PDF tentang relativiti"),e("/agent docx: Panduan sistem solar"),e("/agent report: Ringkasan projek Aksara"),e("/agent text: Senarai langkah belajar Python")),"Gunakan format sebenar; jangan gunakan prefix /autonomous lama."),
             l("tutorial-knowledge","Tanya Aksara tentang fungsi","Baca registry tutorial terus daripada chat tanpa menjalankan tugasan.","Taip tutorial: nama fungsi. Jawapan menggunakan panduan offline yang sama dengan UI.","Tutorial Registry",native,listOf(e("tutorial: video",Route.CHAT),e("tutorial: queue",Route.CHAT))),
             l("auto","Semantic Artifact Planner","Pilih format apabila pengguna meminta fail secara umum.","Nyatakan apa yang perlu disampaikan. Planner tidak diberi kuasa menjalankan shell bebas.","Adaptive AI",agent,listOf(e("/agent auto: hasilkan fail panduan belajar fizik"))),
-            l("code-source","Kod sumber Python","Menjana fail Python tanpa menjalankan kod.","Minta fail skrip, kemudian semak kandungannya sebelum pelaksanaan.","Source export",agent,listOf(e("/agent buat skrip Python tentang kalkulator")),"Penjanaan kod bukan bukti kod telah diuji.")
+            l("code-source","Kod sumber Python","Menjana fail Python tanpa menjalankan kod.","Minta fail skrip, kemudian semak kandungannya sebelum pelaksanaan.","Source export",agent,listOf(e("/agent buat skrip Python tentang kalkulator")),"Penjanaan kod bukan bukti kod telah diuji. Jika mahu cipta dan jalankan ujian, nyatakan kedua-dua tindakan dalam /agent atau gunakan run project.")
         )),
         Category("agentic","Agentic AI","agentic",listOf(
             l("hermes","Hermes Agent","Analisis dan perancangan melalui agent terpasang.","Buka Agentic AI dan Launch Hermes untuk setup provider. Arahan run memberi kelulusan eksplisit.","Hermes",agent+Need.KALI+Need.HERMES,listOf(e("/agent run hermes: analisis teori relativiti")),"Semak konfigurasi Hermes di Kali jika gagal."),
@@ -116,9 +117,9 @@ internal object TutorialRegistry {
             l("explorer","Workspace Explorer","Semak senarai folder dan fail Linux.","Buka Explorer di Settings; status workspace hanya snapshot, bukan membaca semua kandungan.","File bridge",native,listOf(e("status workspace",Route.CHAT),e("senaraikan fail workspace",Route.CHAT))),
             l("runtime-status","Runtime & Native Bridge","Lihat capability dan prestasi yang dilaporkan.","Gunakan arahan status, metrics dan native bridge; refresh provider jika perlu.","Runtime telemetry",native,listOf(e("/agent status",Route.STATUS),e("/agent metrics",Route.STATUS),e("/agent capabilities",Route.STATUS),e("status native bridge",Route.CHAT)),"Tiada sampel bermaksud belum diukur, bukan semestinya offline.")
         )),
-        Category("today","Aksara Today & Widgets","today",listOf(
-            l("clock-weather","Masa, kalendar & cuaca","Kad gabungan masa dan cuaca dengan dua sasaran sentuhan.","Tekan bahagian jam untuk kalendar, bahagian cuaca untuk ramalan. Tarik bawah untuk refresh.","Today dashboard",setOf(Need.LOCATION),trouble="Jam berfungsi tanpa izin lokasi. Cuaca memerlukan lokasi dan Internet."),
-            l("prayer","Waktu Solat & Hijrah","Waktu solat, zon, Hijrah, kiraan dan tazkirah.","Buka kad waktu solat, pilih zon manual atau automatik. Semak waktu daripada JAKIM.","Today / e-Solat",cloud),
+        Category("today","Dashboard & Widgets","today",listOf(
+            l("clock-weather","Masa, kalendar & cuaca","Dua kad bersebelahan untuk masa dan cuaca.","Tekan kad jam untuk kalendar dan kad cuaca untuk ramalan. Tarik bawah untuk refresh.","Today dashboard",setOf(Need.LOCATION),trouble="Jam berfungsi tanpa izin lokasi. Cuaca memerlukan lokasi dan Internet."),
+            l("prayer","Waktu Solat & Hijrah","Waktu solat, zon, Hijrah, kiraan dan tazkirah.","Buka kad waktu solat untuk countdown, progress, zon manual atau automatik dan tazkirah. Jadual daripada JAKIM.","Today / e-Solat",cloud),
             l("market","Pasaran Kripto & GitHub","Harga, trend dan aktiviti pembangunan.","Tekan kad untuk butiran; semak freshness dan label cache. Penapis Syariah bergantung sumber yang dilaporkan.","Today feeds",cloud,trouble="Harga bukan nasihat pelaburan."),
             l("widgets","Android Widgets","Today, Clock, Weather, Prayer dan Quick Access.","Tekan lama home screen Android, pilih Widgets, cari Aksara dan tambah widget yang diperlukan.","AppWidget",trouble="Refresh lokasi/cuaca bergantung izin, cache dan OS.")
         )),
@@ -128,7 +129,6 @@ internal object TutorialRegistry {
         ))
     )
     private fun cortexText(value:String):String = value
-        .replace("Swipe dari Bilik Antara ke Aksara Today atau Kali Linux. Gunakan Back untuk kembali. Tutorial dibuka daripada kad paling atas Today.","Swipe dari Bilik Antara ke Cortex. Akses swipe Today ditangguhkan dalam build ini.")
         .replace("Agentic AI → Launch Hermes","Cortex → Hermes Agent → Launch")
         .replace("Agentic AI → Launch OpenCode","Cortex → OpenCode → Launch")
         .replace("Buka Agentic AI dan Launch Hermes","Buka slot Hermes Agent dan tekan Launch")
@@ -139,7 +139,15 @@ internal object TutorialRegistry {
         .replace("PRoot","Native ELF Loader")
     val categories get()=if(!my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) legacyCategories else legacyCategories.map { category ->
         category.copy(title=cortexText(category.title),lessons=category.lessons.map { lesson ->
-            lesson.copy(title=cortexText(lesson.title),purpose=cortexText(lesson.purpose),steps=cortexText(lesson.steps),engine=cortexText(lesson.engine),trouble=cortexText(lesson.trouble))
+            val base=lesson.copy(title=cortexText(lesson.title),purpose=cortexText(lesson.purpose),steps=cortexText(lesson.steps),engine=cortexText(lesson.engine),trouble=cortexText(lesson.trouble))
+            when(lesson.id){
+                "opencode"->base.copy(purpose="OpenCode native agent: bina, ubah fail dan jalankan ujian dalam workspace.",steps="Buka Cortex → OpenCode, pasang agent dan hantar objektif. Build ialah default; pilih Plan untuk perancangan sahaja. Model percuma boleh berfungsi tanpa API key.",engine="OpenCode · Native Agent Terminal",trouble="Semak Tool Results dan fail sebenar dalam Storage; model yang tersedia boleh berubah.")
+                "hermes"->base.copy(purpose="Hermes Autonomous Agent melalui native core.",steps="Buka Cortex → Hermes Agent → Install / Repair Agent. Konfigurasi provider dalam Settings selepas runtime disahkan.",engine="Hermes · Native Agent Terminal",trouble="Semak View Logs. Native core tidak memerlukan Web UI biasa; ownership atau dependency yang gagal masih perlu dibaiki.")
+                "advanced-media"->base.copy(steps="Gunakan /agent run media: untuk media bebas. Permintaan video manusia juga menggunakan laluan media agent; hasil MP4 mesti disahkan.",engine="Cortex Agent · Media",trouble="Video generatif memerlukan model dan tool yang sesuai; jangan anggap FFmpeg atau agent sahaja boleh menjana manusia realistik.")
+                "animation"->base.copy(engine="Canvas + Ubuntu FFmpeg")
+                "artifacts"->base.copy(steps="Gunakan Open (preview kod, teks, imej dan PDF), Play (video), Save atau Share pada kad hasil Main Chat. Dalam Cortex, dialog Task Artifacts dan Storage menawarkan preview atau Run skrip melalui PTY berasingan.",trouble="Semak fail dan bukti ujian; laporan model bukan bukti execution bebas.")
+                else->base
+            }
         })
     }
     val lessons get()=categories.flatMap{it.lessons}

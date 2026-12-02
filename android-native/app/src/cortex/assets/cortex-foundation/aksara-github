@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+
+main="${1:-status}"
+case "$main" in
+  status)
+    gh auth status --hostname github.com
+    gh api user --jq '(.login // empty) + " " + (.html_url // empty)'
+    ;;
+  connect)
+    gh auth login --hostname github.com --git-protocol https --web
+    gh auth setup-git --hostname github.com
+    gh auth status --hostname github.com
+    ;;
+  disconnect)
+    gh auth logout --hostname github.com --yes
+    ;;
+  repo)
+    repo="${2:-}"
+    [[ "$repo" =~ ^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$ ]] || {
+      echo "Use owner/repository" >&2
+      exit 2
+    }
+    gh repo view "$repo" --json nameWithOwner,visibility,viewerPermission
+    ;;
+  clone)
+    repo="${2:-}"
+    [[ "$repo" =~ ^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$ ]] || {
+      echo "Use owner/repository" >&2
+      exit 2
+    }
+    mkdir -p "$HOME/projects"
+    cd "$HOME/projects"
+    gh repo clone "$repo"
+    ;;
+  push-check)
+    if [[ "${3:-}" == "" ]]; then
+      echo "Usage: aksara-github push-check owner/repository"
+      exit 2
+    fi
+    repo="$3"
+    [[ "$repo" =~ ^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$ ]] || {
+      echo "Use owner/repository" >&2
+      exit 2
+    }
+    gh repo view "$repo" --json viewerPermission
+    ;;
+  *)
+    echo "Usage: aksara-github {status|connect|disconnect|repo owner/repository|clone owner/repository|push-check owner/repository}" >&2
+    exit 2
+    ;;
+esac

@@ -9,7 +9,7 @@ test('shared modal and fixed runtime layout',()=>{
  assert.match(s,/AksaraGlassModal\(onClose=onClose/);
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
  assert.match(s,/CortexOrbit\(vm.status,stateColor/);
- assert.match(s,/AksaraTypography.heading/);
+ assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);
  assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
  assert.match(s,/aksaraAnimationsEnabled\(\)/);
@@ -31,17 +31,23 @@ test('storage filtering and panel probes do not expose credentials',()=>{
 });
 test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/CortexPanelProbe.doctor\(context,network\)/);
- assert.match(s,/Device Test Required/);
- assert.match(s,/Linux Child CPU","Not Sampled"/);
+ assert.doesNotMatch(s,/Device Test Required/);
+ assert.match(s,/val grouped=checks.groupBy/);
+ assert.match(s,/not execution tested/);
+ assert.match(s,/Limited \/ observed/);
+ assert.match(s,/CortexPanelProbe.quickDoctor\(context\)/);
+ assert.doesNotMatch(s,/CortexStatusLine\("Linux Child CPU"/);
+ assert.match(s,/CortexStatusLine\("Active Sessions",active\.toString\(\),gold\)/);
  assert.match(s,/NativeResourceGovernor.allowExtraWork\(context\)/);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);
  assert.match(s,/CortexPanelProbe.github\(context,false\)/);
 });
 
-test('probe source remains bounded and inventory is searchable inside the dialog',()=>{
+test('probe source remains bounded and grouped inventory is searchable; full inventory button retired',()=>{
  assert.ok(p.length<20000);
- assert.match(s,/CortexPanelProbe.fullInventory\(context\)/);
- assert.match(s,/Search Installed Packages/);
+ assert.match(s,/CortexPanelProbe.packages\(context\)/);
+ assert.match(s,/Search Packages/);
+ assert.doesNotMatch(s,/Text\("Full Inventory"/);
  assert.match(s,/Lifecycle.Event.ON_RESUME/);
  assert.match(s,/dismissTerminalKeyboard\(\)/);
 });

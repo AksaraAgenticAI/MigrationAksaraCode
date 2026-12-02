@@ -60,11 +60,18 @@ class PerformanceFixtureTest {
             handlerThread.join()
         }
         val after = Debug.getRuntimeStats()
+        val sortedFrames=frames.toList().filter{it>0}.sorted()
+        check(sortedFrames.isNotEmpty()) { "No valid frame metrics collected" }
+        fun percentile(p:Double):Long=sortedFrames[(kotlin.math.ceil(sortedFrames.size*p).toInt()-1).coerceIn(0,sortedFrames.lastIndex)]
         val report = JSONObject()
             .put("fixture", "100-history-180-stream-updates-32ms-debug")
             .put("elapsedNs", System.nanoTime() - start)
             .put("frameTotalNs", JSONArray(frames.toList()))
             .put("frameGpuNs", JSONArray(gpu.toList()))
+            .put("frameCount",sortedFrames.size)
+            .put("frameP50Ns",percentile(.50))
+            .put("frameP95Ns",percentile(.95))
+            .put("frameP99Ns",percentile(.99))
             .put("runtimeBefore", JSONObject(before))
             .put("runtimeAfter", JSONObject(after))
             .put("nativeHeapBytes", Debug.getNativeHeapAllocatedSize())

@@ -1,0 +1,162 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=p=>fs.readFileSync(p,'utf8');
+const root='android-native/app/src/cortex/';
+const build=read('android-native/scripts/build-cortex-workstation.sh');
+const wf=read('.github/workflows/aksara-cortex-preview.yml');
+const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
+const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
+test('full workstation uses arm64 sealed payload, network-isolated checks, single APK',()=>{
+  assert.match(build,/scripts\.bundles\.native/);
+  assert.match(build,/sha256sum -c/);
+  assert.match(build,/unshare --net/);
+  assert.match(build,/apt-mark hold libc6 libc-bin/);
+  assert.match(build,/zstd -t/);
+  assert.match(wf,/ubuntu-24\.04-arm/);
+  assert.match(wf,/integration\/cortex-full-workstation/);
+  assert.match(wf,/payloadSha256/);
+  assert.match(wf,/APK exceeds single-file delivery budget/);
+});
+test('fresh initialization checks actual local execution before a durable receipt',()=>{
+  assert.match(runtime,/if \(!installed\(context\)\)/);
+  assert.match(runtime,/verifyWorkstationIfNeeded/);
+  assert.match(runtime,/verifyWorkstation\(context\)[\s\S]*AtomicFile/);
+  assert.match(smoke,/hermes tools list/);
+  assert.match(smoke,/ffprobe/);
+  assert.match(smoke,/gcc "\$scratch\/probe\.c"/);
+  assert.match(smoke,/WORKSTATION_LOCAL_OK/);
+});
+
+ test('existing Cortex service policy is preserved across CI package installation',()=>{
+  assert.match(build,/sudo mv -- "\$policy" "\$work\/original-policy-rc.d"/);
+  assert.match(build,/sudo mv -- "\$work\/original-policy-rc.d" "\$policy"/);
+  assert.doesNotMatch(build,/Unexpected existing policy-rc.d/);
+});
+
+test('PPTX is bundled using an integrity-pinned wheel and real import',()=>{
+  assert.doesNotMatch(build.match(/packages=\([^\n]+\)/)[0],/python3-pptx/);
+  assert.match(build,/python_pptx-1\.0\.2-py3-none-any\.whl/);
+  assert.match(build,/160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba/);
+  assert.match(build,/--no-deps --no-index/);
+  assert.match(build,/from pptx import Presentation/);
+});
+
+test('attested development overlay is installed before the compiler apt transaction',()=>{
+  assert.match(build,/sudo python3 scripts\/install-cortex-dev-overlay.py/);
+  assert.ok(build.indexOf('install-cortex-dev-overlay.py') < build.indexOf('inside apt-get -s install'));
+  assert.match(build,/dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto/);
+  const overlay=read('android-native/scripts/install-cortex-dev-overlay.py');
+  assert.match(overlay,/tar\.extractall\(root,filter='data'\)/);
+  assert.match(overlay,/status\.workstation-new/);
+});
+
+test('Hermes native staging uses the upstream isolated PM entry point',()=>{
+  assert.match(build,/from scripts\.bundles\.native import stage_native/);
+  assert.match(build,/stage_native\(Namespace\(out=sys\.argv\[1\]/);
+  assert.doesNotMatch(build,/python3 -B -m scripts\.bundles\.native/);
+});
+
+test('Hermes bytecode coverage uses isolated staged Python and still rejects missing caches',()=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os'), path=require('node:path');
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hermes-bytecode-'));
+  const patch=build.match(/python3 - "\$work\/hermes-src\/scripts\/bundles\/bytecode\.py" <<'PY'\n([\s\S]*?)\nPY\n/);
+  assert.ok(patch,'pinned bytecode builder patch missing');
+  const fixture=path.join(tmp,'bytecode.py');
+  const source=[
+    'import subprocess, sys',
+    'from pathlib import Path',
+    'def _uncovered(root):',
+    '    from importlib.util import cache_from_source',
+    '    assert sys.flags.isolated, "coverage must use isolated staged Python"',
+    '    return [p for p in root.glob("*.py") if not Path(cache_from_source(p)).exists()], 0',
+    'def check(python, source_root):',
+    '    if True:',
+    '        missing, _unparseable = _uncovered(source_root)',
+    '        return missing',
+  ].join('\n')+'\n';
+  const run=(args)=>{
+    const p=spawnSync('python3',args,{encoding:'utf8'});
+    assert.equal(p.status,0,p.stderr||p.error?.message);
+    return p.stdout;
+  };
+  try {
+    fs.writeFileSync(fixture,source);
+    run(['-c',patch[1],fixture]);
+    run(['-c',[
+      'import pathlib, runpy, sys, py_compile',
+      'base=pathlib.Path(sys.argv[1])',
+      'root=base/"payload"; root.mkdir()',
+      'module=root/"sample.py"; module.write_text("x=1\\n")',
+      'check=runpy.run_path(str(base/"bytecode.py"))["check"]',
+      'assert check(sys.executable,root)==[module]',
+      'py_compile.compile(str(module),doraise=True)',
+      'assert check(sys.executable,root)==[]',
+    ].join('\n'),tmp]);
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});
+
+test('workstation detaches pseudo-filesystems before symlink normalization and never walks them',()=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os'), path=require('node:path');
+  const detach=build.indexOf('while (($'+'{#mounted[@]})); do');
+  const normalize=build.indexOf('# Normalize absolute Linux symlinks');
+  assert.ok(detach>=0 && detach<normalize);
+  assert.ok(build.indexOf('sudo unshare --net -- chroot')<detach);
+  assert.ok(build.slice(detach,normalize).includes('sudo umount "$'+'{mounted[i]}"'));
+  const script=build.slice(normalize).match(/sudo python3 - "\$root" <<'PY'\n([\s\S]*?)\nPY\n/);
+  assert.ok(script);
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-symlinks-'));
+  try {
+    for(const name of ['proc','dev','sys','run','usr/bin','etc']) {
+      fs.mkdirSync(path.join(tmp,name),{recursive:true});
+      fs.symlinkSync('/etc/target',path.join(tmp,name,'link'));
+    }
+    const p=spawnSync('python3',['-c',script[1],tmp],{encoding:'utf8'});
+    assert.equal(p.status,0,p.stderr||p.error?.message);
+    for(const name of ['proc','dev','sys','run'])
+      assert.equal(fs.readlinkSync(path.join(tmp,name,'link')),'/etc/target');
+    assert.equal(fs.readlinkSync(path.join(tmp,'usr/bin/link')),'../../etc/target');
+    assert.equal(fs.readlinkSync(path.join(tmp,'etc/link')),'target');
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});
+
+test('Cortex configures requested toolsets once and verifies the real CLI list',()=>{
+  assert.match(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
+  assert.match(build,/config set stt\.enabled true/);
+  assert.match(build,/\.aksara-full-toolsets-v1/);
+  assert.match(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
+  assert.match(build,/Hermes toolset not enabled/);
+});
+test('Android excludes only incompatible CUDA accelerator before sealing and retains APK budget',()=>{
+  assert.match(build,/name != "llamacpp-cuda"/);
+  assert.match(build,/zstd -T2 -19/);
+  assert.match(build,/rootfs-size\.txt/);
+  assert.match(build,/1800000000/);
+});
+
+test('PPTX uses the active apt Python site and a checksum-verified repair asset',()=>{
+  assert.match(build,/--target "\$python_site"/);
+  assert.match(build,/numpy\.__file__/);
+  assert.match(wf,/shutil\.copyfile\(src\/wheel,out\/wheel\)/);
+  assert.match(wf,/z\.read\('assets\/python_pptx-1\.0\.2-py3-none-any\.whl'\)/);
+  assert.match(runtime,/stageRepairWheel/);
+  assert.match(runtime,/MessageDigest\.getInstance\("SHA-256"\)/);
+  assert.match(smoke,/PPTX repair wheel integrity mismatch/);
+  assert.match(smoke,/os\.replace\(temp, dest\)/);
+  assert.match(smoke,/PYTHON FAIL \$module/);
+  assert.match(smoke,/PPTX ROUNDTRIP PASS/);
+});
+test('final archive passes without repair and disposable tree proves offline recovery',()=>{
+  const sealed=build.indexOf('zstd -t "$delivery/bootstrap-arm64.tar.zst"');
+  const final=build.indexOf('final-archive-smoke.txt');
+  const repair=build.indexOf('offline-repair-smoke.txt');
+  assert.ok(sealed>=0 && sealed<final && final<repair);
+  assert.match(build,/Repair fixture still has an alternate PPTX installation/);
+  assert.match(build,/sudo unshare --net -- chroot[^\n]+--runtime/);
+  assert.match(runtime,/workstation-repair-v2/);
+  assert.match(runtime,/runCatching \{ verifyWorkstationIfNeeded\(context\) \}\.onFailure/);
+  assert.match(runtime,/workstationWarning =/);
+  assert.match(smoke,/HERMES FAIL/);
+});
