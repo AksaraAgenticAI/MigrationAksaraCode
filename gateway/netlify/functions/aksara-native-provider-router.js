@@ -44,7 +44,6 @@ function rankProviders(available,task,prefer="",qualityFirst=false){
 const PROVIDERS=[
  {id:"groq",key:"GROQ_API_KEY",allow:"GROQ_FREE_CONFIRMED",url:"https://api.groq.com/openai/v1/chat/completions",model:"openai/gpt-oss-120b"},
  {id:"workers_ai",key:null,allow:null,url:null,model:"@cf/zai-org/glm-4.7-flash"},
- {id:"nvidia",key:"NVIDIA_API_KEY",allow:"NVIDIA_FREE_CONFIRMED",url:"https://integrate.api.nvidia.com/v1/chat/completions",model:"nvidia/nemotron-3.5-lightning-30b-a3b"},
  {id:"openrouter",key:"OPENROUTER_API_KEY",allow:null,url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"},
  ...Mesh.NEW_PROVIDERS
 ];
@@ -101,7 +100,7 @@ function configured(cloudflareAI=null){
  if(!envEnabled("AKSARA_FREE_FALLBACKS"))return [];
  return PROVIDERS.filter(p=>p.id==="workers_ai"
   ? !!(cloudflareAI&&typeof cloudflareAI.run==="function")
-  : !!(process.env[p.key]&&(p.allow===null||process.env[p.allow]==="true")));
+  : (p.key===null||!!process.env[p.key])&&(p.allow===null||process.env[p.allow]==="true"));
 }
 function enabled(cloudflareAI=null){return configured(cloudflareAI).length>0;}
 function quotaKind(message){
@@ -188,11 +187,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!nativeTransport&&(provider.id==="openrouter"||provider.id==="workers_ai")){
     providerMessages=[{...providerMessages[0],content:providerMessages[0].content+freeQuality(task,reasoningLevel)},...providerMessages.slice(1)];
    }
-   const extendedNvidia=provider.id==="nvidia"&&Potential.nvidiaExtended()&&(!!functionTask||images.length>0);
    const groqVision=provider.id==="groq"&&images.length>0;
    const crowTool=provider.id==="crowllm"&&!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal});
-   const model=crowTool?Mesh.CROW_TOOL_MODEL:provider.id==="zai"&&images.length?"glm-4.6v-flash":groqVision?"qwen/qwen3.8-27b":extendedNvidia?Potential.NVIDIA_EXTENDED_MODEL:provider.model;
-   const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","typhoon","zai"].includes(provider.id)||extendedNvidia||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
+   const model=crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":provider.model;
+   const localFunction=!!functionTask&&(["groq","workers_ai","openrouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false;
@@ -210,17 +208,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // Buffered result carries executed_tools metadata; SSE deltas do not.
      delete body.stream;
    }
-   if(localFunction)body.tool_choice=["typhoon","sealion","zai","crowllm"].includes(provider.id)?"auto":"required";
+   if(localFunction)body.tool_choice=["sealion","crowllm"].includes(provider.id)?"auto":"required";
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
-   if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai","zai"].includes(provider.id))body.response_format={type:"json_object"};}
+   if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
    // Groq GPT-OSS 120B supports bounded effort. Never return hidden reasoning to visitors.
    if(provider.id==="groq"&&!groqVision){
      body.reasoning_effort=simple?"low":["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"medium";
      body.include_reasoning=false;
    }
-   if(provider.id==="nvidia"&&reasoningLevel==="high"&&!synthetic){if(extendedNvidia)body.reasoning_effort="high";else body.reasoning_budget=Math.max(512,outputLimit-1000);}
-   if(!(provider.id==="zai"&&images.length))Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
+   Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=()=>provider.id==="workers_ai"?runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal):fetch(provider.url,{method:"POST",headers,body:JSON.stringify(body),signal:control.signal});
    if(provider.id==="crowllm"&&!await Mesh.crowFree(model,{signal:control.signal}))throw Object.assign(Error("CrowLLM zero price not verified"),{status:503,reason:"free_price_unverified",retryAfterSeconds:60});
    const res=await send();
@@ -279,7 +276,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(!result||control.signal.aborted||deadline-Date.now()<1000)throw Object.assign(new Error("Invalid function call"),{status:502,reason:"invalid_function_call"});
     if(provider.id==="openrouter"){const chosen=String(data.model||"");if(!/^[a-z0-9._/-]+:free$/i.test(chosen))throw Object.assign(new Error("Free tool model could not be pinned"),{status:502,reason:"free_model_unverified"});body.model=chosen;}
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
-    if(["zai","typhoon","sealion","crowllm"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
+    if(["sealion","crowllm"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
     const second=await send();if(!second.ok)throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});
     data=await second.json();functionExecuted=true;
    }
@@ -435,7 +432,7 @@ async function checkStatus(cloudflareAI=null){
      if(!body?.data||typeof body.data!=="object")return {id:provider.id,status:"offline"};
      return {id:provider.id,status:"ready",reason:"key_verified",latencyMs:Date.now()-started};
     }
-    const headers={"Content-Type":"application/json","Authorization":"Bearer "+String(process.env[provider.key]||"").trim()};
+    const headers={"Content-Type":"application/json",...(provider.key?{"Authorization":"Bearer "+String(process.env[provider.key]||"").trim()}:{})};
     const probeBody={model:provider.model,messages:[{role:"user",content:"Jawab OK sahaja."}],max_tokens:512};
     if(provider.id==="openrouter")openRouterBody(probeBody);
     if(provider.id==="groq"){probeBody.reasoning_effort="low";probeBody.include_reasoning=false;}
@@ -453,7 +450,7 @@ async function checkStatus(cloudflareAI=null){
     const data=await response.json(),content=data?.choices?.[0]?.message?.content;
     const valid=typeof content==="string"?content.trim().length>0:Array.isArray(content)&&content.some(x=>x?.type==="text"&&String(x.text||"").trim());
     const online=valid&&!classifierModel(data.model)&&!classifierReply(content);
-    return {id:provider.id,status:online?"online":"ready",http:response.status,latencyMs:Date.now()-started,...(!online?{finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens,reasoningTokens:data?.usage?.completion_tokens_details?.reasoning_tokens}:{})};
+    return {id:provider.id,status:online?"online":"ready",model:data.model||provider.model,http:response.status,latencyMs:Date.now()-started,...(!online?{finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens,reasoningTokens:data?.usage?.completion_tokens_details?.reasoning_tokens}:{})};
    }catch(_){
     return {id:provider.id,status:"offline"};
    }finally{clearTimeout(timer);}
