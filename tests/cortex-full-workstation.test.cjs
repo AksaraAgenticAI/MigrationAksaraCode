@@ -132,6 +132,7 @@ test('Cortex configures requested toolsets once through profile YAML and verifie
   assert.match(build,/config set stt\.enabled true/);
   assert.match(build,/\.aksara-full-toolsets-v1/);
   assert.match(build,/for name in \("video", "video_gen", "x_search", "kanban", "context_engine", "a2a"\)/);
+  // Optional toolsets are persisted; credentials/plugins decide runtime availability.
   assert.match(build,/Hermes CLI optional toolset was not persisted/);
   assert.match(build,/Hermes core toolset not enabled/);
   assert.match(build,/grep -Eq/);
