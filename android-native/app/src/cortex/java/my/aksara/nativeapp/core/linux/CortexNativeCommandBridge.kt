@@ -39,7 +39,7 @@ internal object CortexNativeCommandBridge {
 
     internal fun supportedActions() = setOf(
         "status", "battery", "storage", "clipboard-get", "clipboard-set",
-        "notify", "open", "share"
+        "notify", "open", "share", "notification-settings", "storage-settings"
     )
 
     /** Called only while the terminal UI is resumed and the guest process is active. */
@@ -158,6 +158,28 @@ internal object CortexNativeCommandBridge {
             context.startActivity(Intent.createChooser(intent, "Share from Aksara Ubuntu")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "share_sheet_opened"
+        }
+        "notification-settings" -> {
+            val intent = if (Build.VERSION.SDK_INT >= 26) {
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else {
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + context.packageName))
+            }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "notification_settings_opened"
+        }
+        "storage-settings" -> {
+            val intent = if (Build.VERSION.SDK_INT >= 30) {
+                Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + context.packageName))
+            } else {
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + context.packageName))
+            }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "storage_settings_opened"
         }
         else -> error("Unsupported native operation")
     }
