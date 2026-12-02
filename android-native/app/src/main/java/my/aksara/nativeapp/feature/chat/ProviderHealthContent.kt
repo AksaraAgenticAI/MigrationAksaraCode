@@ -69,7 +69,13 @@ import java.util.Date
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
-            ProviderConnectionStatus.expected.chunked(2).forEach{pair->
+            // Presentation order only: keep backend/provider identity and routing order untouched.
+            val providerDisplayOrder=ProviderConnectionStatus.expected.toMutableList().apply {
+                val crow=indexOf("crowllm")
+                val kilo=indexOf("kilo")
+                if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
+            }
+            providerDisplayOrder.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
                         val normalized=normalizedStatus(id)
