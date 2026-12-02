@@ -68,6 +68,28 @@ case "${1:-}" in
     execution_probe 'Python subprocess -> Bash' python3 -c 'import subprocess; print(subprocess.check_output(["/bin/bash","--noprofile","--norc","-c","printf CORTEX_CHILD_OK"]).decode())'
     execution_probe 'Node child_process -> Bash' node -e 'process.stdout.write(require("child_process").execFileSync("/bin/bash",["--noprofile","--norc","-c","printf CORTEX_CHILD_OK"]))'
     execution_probe 'Python subprocess -> Git' python3 -c 'import subprocess; subprocess.run(["git","--version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
+    # Exercise the exact Go -> Git child-process path used by gh auth setup-git.
+    # A disposable HOME/config and a dummy local token prevent account access,
+    # network calls and changes to the user's real GitHub/Git configuration.
+    if command -v gh >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && [ -n "${CORTEX_ROOT:-}" ]; then
+      gh_work=$(mktemp -d "${CORTEX_ROOT}/tmp/aksara-gh-exec.XXXXXX") || gh_work=''
+      if [ -n "$gh_work" ]; then
+        mkdir -p "$gh_work/home" "$gh_work/gh"
+        if HOME="$gh_work/home" GH_CONFIG_DIR="$gh_work/gh" GIT_CONFIG_GLOBAL="$gh_work/gitconfig" GH_TOKEN=aksara-local-exec-probe gh auth setup-git >/dev/null 2>&1 &&
+           GIT_CONFIG_GLOBAL="$gh_work/gitconfig" git config --get-all credential.https://github.com.helper 2>/dev/null | grep -q 'gh auth git-credential'; then
+          printf '[PASS] GitHub CLI Go subprocess -> Git config\n'
+        else
+          failed=1
+          printf '[FAIL] GitHub CLI Go subprocess -> Git config\n'
+        fi
+        rm -rf -- "$gh_work"
+      else
+        failed=1
+        printf '[FAIL] GitHub CLI Go subprocess -> Git config (temp unavailable)\n'
+      fi
+    else
+      printf '[LIMITED] GitHub CLI child-process probe unavailable (gh/git missing)\n'
+    fi
     execution_probe 'Python subprocess -> FFmpeg' python3 -c 'import subprocess; subprocess.run(["ffmpeg","-version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
     if command -v agy >/dev/null 2>&1; then
       if timeout --kill-after=3s 25 agy --version >/dev/null 2>&1; then
