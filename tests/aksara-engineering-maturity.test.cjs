@@ -182,10 +182,11 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
   assert.match(row,/aksaraBouncyClick\(onClick=onClick\)/);
   assert.doesNotMatch(row,/arrow-right|HorizontalDivider/);
 });
-test("New Message is above management and never clears an unsaved draft or pending attachment",()=>{
-  const s=read(main+"feature/chat/AksaraSearchHub.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
+test("New Chat stays in Search while Session management is reached through Memory & Privacy",()=>{
+  const s=read(main+"feature/chat/AksaraSearchHub.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
-  assert.ok(s.indexOf('AksaraButton(uiLabel("New Chat"')<s.indexOf('uiLabel("Manage Memory & Session","Urus Sesi & Memori"), {'));
+  assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
+  assert.match(p,/AksaraButton\(uiLabel\("Session","Sesi"\),onSessions/);
   assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
@@ -247,7 +248,8 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(a,/!LocalAksaraMotionLocked.current/);
   assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
   assert.ok(q.includes('Triple("Customize","palette"'));
-  assert.ok(s.indexOf('AksaraSettingsRow(uiLabel("Aksara Engineering"')<s.indexOf('AksaraSettingsRow(uiLabel("About Aksara"'));
+  assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
+  assert.ok(s.includes('AksaraSettingsRow(uiLabel("About Aksara"'));
   assert.ok(s.includes('AksaraSettingsRow(uiLabel("Account","Akaun"),"user"'));
   assert.ok(q.includes('Triple("Account","user"'));
 });
