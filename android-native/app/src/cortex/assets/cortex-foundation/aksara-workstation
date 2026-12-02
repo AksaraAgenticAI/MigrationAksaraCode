@@ -79,12 +79,24 @@ else
 fi
 
 tool_fail=0
-for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go cmake make ffmpeg ffprobe convert sqlite3 curl dig tmux opencode hermes; do
+for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2 dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities termux-setup-storage; do
   if ! command -v "$tool" >/dev/null; then
     echo "TOOL FAIL $tool missing"
     tool_fail=1
   fi
 done
+# Termux-style package and Android storage compatibility entry points.
+pkg help >/dev/null
+pkg list-installed >/dev/null
+aksara-capabilities --check
+termux-setup-storage --check
+# Core Unix utilities and shell alternatives.
+for tool in bash zsh fish sh find grep sed awk less file tree zip unzip 7z ps pgrep pkill lsof ip ping nc socat rsync; do
+  command -v "$tool" >/dev/null || { echo "TOOL FAIL $tool missing"; tool_fail=1; }
+done
+# Package manager compatibility must never permit a full distribution upgrade.
+pkg_help="$(pkg help 2>&1)"
+printf '%s\n' "$pkg_help" | grep -q 'full-upgrade.*blocked'
 python3 --version
 node --version
 npm --version
