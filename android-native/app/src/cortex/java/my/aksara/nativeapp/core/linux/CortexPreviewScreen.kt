@@ -574,10 +574,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val runtimeMetrics=rememberCortexMetrics(vm.readySince)
     LaunchedEffect(vm.activeCount, lifecycle) {
         while (vm.activeCount > 0) {
-            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && browserRequest==null) {
-                browserRequest=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                if (browserRequest==null) {
+                    browserRequest=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+                }
+                // The native command bridge consumes only bounded, allowlisted guest requests.
+                // Run on the resumed UI context because share sheets and ACTION_VIEW are UI intents.
+                runCatching { CortexNativeCommandBridge.process(context) }
+                    .onFailure { android.util.Log.w("AksaraNativeBridge", "Native request rejected", it) }
             }
-            delay(750)
+            delay(500)
         }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importDocument) }
