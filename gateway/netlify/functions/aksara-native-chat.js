@@ -360,17 +360,11 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
  return {ok:true,providers,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillRegistryRevision:9,coreSkillCount:CoreSkills.rows.length,externalSkillCount:CoreSkills.external.length,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
 }
 const healthProbes={at:0,rows:[],pending:null};
-// Do not keep a transient Z.AI timeout for the normal successful-probe TTL.
-function healthProbeCacheTtl(rows){
- return rows.some(p=>p.id==="zai"&&["timeout","unverified"].includes(p.status))?15000:90000;
-}
+function healthProbeCacheTtl(){return 90000;}
 function healthProbeCacheFresh(now=Date.now()){
  return healthProbes.at>0&&now-healthProbes.at<healthProbeCacheTtl(healthProbes.rows);
 }
-function healthProbeBudget(id){return id==="zai"?19000:id==="nvidia"||id==="openrouter"?15000:11000;}
-function shouldRetryZaiHealth(id,row,remaining,aborted){
- return id==="zai"&&!row.http&&["timeout","unverified"].includes(row.status)&&!aborted&&remaining>=2000;
-}
+function healthProbeBudget(id){return id==="openrouter"?15000:11000;}
 const manualProbeAllowed=env=>env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE!=="false";
 // A connection check is deliberately not generateContent: Refresh must not spend
 // Gemini generation quota or change the chat credential pool / cooldown.
@@ -410,13 +404,7 @@ async function probeProviders(ai){
       return healthProbeResult(id,result,start);
      }catch(error){return healthProbeResult(id,null,start,Date.now(),error);}
     };
-    let row=await attempt(id==="zai"?12500:budget-1000);
-    // Only retry transient failures; never retry explicit auth, quota or HTTP rejection.
-    const remaining=start+budget-Date.now()-750;
-    if(shouldRetryZaiHealth(id,row,remaining,control.signal.aborted)){
-     row=await attempt(remaining);
-    }
-    return row;
+    return await attempt(budget-1000);
    }catch(error){
     return healthProbeResult(id,null,start,Date.now(),error);
    }finally{control.close();}
@@ -472,8 +460,8 @@ async function handler(event){
  if(process.env.AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
  const control=requestControl(24500,event.signal),deadline=Date.now()+24500;
  let emitted=false;
- if(/^izin transkripsi (groq|typhoon)\b/i.test(r.q)){
-  try{const request=Potential.audioRequest({...r,synthesis:p.nativeSynthesis===true});if(!request)throw fail(400,"Lampirkan satu fail audio yang disokong dan taip izin transkripsi groq atau izin transkripsi typhoon.");return response(200,await Potential.transcribe(request,{signal:control.signal}));}catch(e){return response(e.status||502,{error:e.status?e.message:"Transkripsi tidak berjaya. Tiada provider lain dipanggil."});}finally{control.close();}
+ if(/^izin transkripsi groq\b/i.test(r.q)){
+  try{const request=Potential.audioRequest({...r,synthesis:p.nativeSynthesis===true});if(!request)throw fail(400,"Lampirkan satu fail audio yang disokong dan taip izin transkripsi groq.");return response(200,await Potential.transcribe(request,{signal:control.signal}));}catch(e){return response(e.status||502,{error:e.status?e.message:"Transkripsi tidak berjaya. Tiada provider lain dipanggil."});}finally{control.close();}
  }
  if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline));}catch(e){return response(e.status||503,{error:"Benchmark tidak tersedia."});}finally{control.close();}}
  if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,"Semantik dimatikan oleh pemilik.");return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:"Semantik native tidak tersedia."});}finally{control.close();}}
@@ -597,7 +585,6 @@ async function handler(event){
   if(calculation)used.push("native_calculator");
   if(research.tool==="google_search"&&sources.length){used.push("google_search");Potential.observe("gemini","googleSearch");}
   if(research.sources.some(s=>s.rerankProvider==="workers_ai")){used.push("workers_ai_rerank");Potential.observe("workers_ai","rerank");}
-  if(research.sources.some(s=>s.rerankProvider==="nvidia"))used.push("nvidia_public_embeddings");
    if(research.sources.some(s=>s.rerankProvider==="sealion"))used.push("sealion_public_embeddings");
   if(research.status==="page-read"&&sources.length)used.push(research.sources.some(x=>x.kind==="native-page")?(r.crawl?"native_web_crawl":"native_web_read"):"tavily_extract");
   else if(research.status==="search-snippets"&&sources.length){
