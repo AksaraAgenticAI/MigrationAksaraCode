@@ -8,7 +8,7 @@ Requirements: JDK 17, Android SDK 35, and Android 12 (API 31) or newer for insta
 
 ```bash
 cd android-native
-./gradlew --no-daemon assembleDebug testDebugUnitTest \
+./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest \
   :engine:runtime:testDebugUnitTest \
   :engine:voice:testDebugUnitTest \
   :engine:avatar:testDebugUnitTest \
