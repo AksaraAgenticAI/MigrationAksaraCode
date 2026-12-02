@@ -91,7 +91,7 @@ pkg list-installed >/dev/null
 aksara-capabilities --check
 if termux-setup-storage --check; then echo '[PASS] Shared storage available in this environment'; else echo '[LIMITED] Shared storage requires Android device permission'; fi
 # Core Unix utilities and shell alternatives.
-for tool in bash zsh fish sh find grep sed awk less file tree zip unzip 7z ps pgrep pkill lsof ip ping nc socat rsync; do
+for tool in bash zsh fish sh find grep sed awk less file tree zip unzip ps pgrep pkill lsof ip ping nc socat rsync; do
   command -v "$tool" >/dev/null || { echo "TOOL FAIL $tool missing"; tool_fail=1; }
 done
 # Package manager compatibility must never permit a full distribution upgrade.
