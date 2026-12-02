@@ -278,7 +278,10 @@ jobs:
           unzip -p "$apk" assets/linux/first-setup.sh | grep -F 'Taip SETUJU untuk meneruskan.'
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "targetSdkVersion:'28'"
           grep -Fxq 'assets/linux/KALI-TRADEMARK.txt' <<< "$entries"
-          if grep -Eq 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)
+          if grep -Eq 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)$' <<< "$entries"; then
+            echo "::error::APK unexpectedly contains a separate Linux payload archive."
+            exit 1
+          fi
           unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
@@ -344,14 +347,6 @@ jobs:
           name: Aksara-Kali-SDK36-Compatibility-Probe
           path: modern-probe/
           if-no-files-found: error
- <<< "$entries"; then
-            echo "::error::APK unexpectedly contains a separate Linux payload archive."
-            exit 1
-          fi
-          unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
-          (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
-          echo "APK bytes: $(stat -c %s "$apk")"
       - name: Publish immutable QA release with matching payload
         env:
           GH_TOKEN: ${{ github.token }}
