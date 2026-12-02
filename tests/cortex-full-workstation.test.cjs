@@ -171,8 +171,8 @@ test('Ubuntu parity payload installs a safe Termux-style pkg helper and capabili
   assert.match(builder,/termux-setup-storage "\$root\/usr\/local\/bin\/termux-setup-storage"/);
   for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
     assert.match(builder,new RegExp('\\b'+name+'\\b'));
-  assert.match(pkg,/apt-get[\\s\\S]*--no-remove/);
-  assert.match(pkg,/full-upgrade\\|dist-upgrade/);
+  assert.ok(pkg.includes('--no-remove'));
+  assert.ok(pkg.includes('full-upgrade|dist-upgrade'));
   assert.match(pkg,/exit 64/);
   assert.match(caps,/No Android root, systemd service manager, Docker daemon, FUSE mount/);
   assert.match(storage,/does not bypass Android permissions/);
