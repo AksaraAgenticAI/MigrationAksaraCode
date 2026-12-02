@@ -26,7 +26,7 @@ The Android runtime now refreshes the three compatibility scripts into an existi
 - More Unix core tools, archive formats, shell choices, process inspection, networking and transfer tools.
 - Additional language runtimes and build systems.
 - A deterministic aksara-capabilities --check inventory and CI workstation smoke checks.
-- termux-setup-storage --check compatibility entry point that reports actual Android shared-storage access without pretending to grant permissions.
+- aksara-setup-storage --check compatibility entry point that reports actual Android shared-storage access without pretending to grant permissions.
 
 ## Capability matrix
 
@@ -38,7 +38,7 @@ The Android runtime now refreshes the three compatibility scripts into an existi
 | Networking | iproute2, ping, netcat, socat, DNS, curl, aria2, rsync, SSH | capability inventory and existing network doctor |
 | Development | Git/GitHub, Python, Node, C/C++, LLVM, Rust, Go, Perl, Ruby, PHP, Lua, CMake, Ninja, Meson | capability inventory and existing compile smoke |
 | Media and data | FFmpeg/ffprobe, ImageMagick, SQLite, Python data/document stack | existing workstation smoke |
-| Android shared storage | /storage/emulated/0 access check | termux-setup-storage --check |
+| Android shared storage | /storage/emulated/0 access check | aksara-setup-storage --check |
 
 ## Explicit limitations
 
