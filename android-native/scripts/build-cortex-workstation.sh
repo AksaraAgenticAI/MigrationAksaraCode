@@ -243,7 +243,14 @@ sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-setup-storage
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-native "$root/usr/local/bin/aksara-native"
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
-sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
+if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then
+  cat "$delivery/offline-smoke.txt"
+else
+  status=$?
+  echo "Aksara workstation offline smoke failed (exit $status); complete diagnostics follow:" >&2
+  cat "$delivery/offline-smoke.txt" >&2
+  exit "$status"
+fi
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 hermes tools list | sed -E 's/\x1B\[[0-9;]*m//g' | tee "$delivery/hermes-toolsets.txt"
 # Validate the profile configuration separately from runtime capability gates.
 # Video/X search/context engine/A2A may legitimately remain unavailable until the
