@@ -192,15 +192,23 @@ if config is None:
     config = {}
 if not isinstance(config, dict):
     raise SystemExit("Hermes config.yaml must contain a YAML mapping")
-toolsets = config.get("toolsets", [])
+# Hermes ignores the deprecated top-level "toolsets" key. CLI tools are
+# selected through platform_toolsets.cli; preserve every other platform.
+platform_toolsets = config.get("platform_toolsets", {})
+if platform_toolsets is None:
+    platform_toolsets = {}
+if not isinstance(platform_toolsets, dict):
+    raise SystemExit("Hermes platform_toolsets must be a YAML mapping")
+toolsets = platform_toolsets.get("cli", ["hermes-cli"])
 if isinstance(toolsets, str):
     toolsets = [toolsets]
 if not isinstance(toolsets, list) or not all(isinstance(item, str) for item in toolsets):
-    raise SystemExit("Hermes config toolsets must be a list of names")
+    raise SystemExit("Hermes platform_toolsets.cli must be a list of names")
 for name in ("hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"):
     if name not in toolsets:
         toolsets.append(name)
-config["toolsets"] = toolsets
+platform_toolsets["cli"] = toolsets
+config["platform_toolsets"] = platform_toolsets
 temp = path.with_name(path.name + ".aksara-tmp")
 temp.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 temp.replace(path)
