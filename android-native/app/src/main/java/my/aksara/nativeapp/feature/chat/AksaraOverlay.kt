@@ -59,19 +59,19 @@ import my.aksara.nativeapp.feature.tools.*
     if(kind=="game"){GameContent(onClose);return}
     if(kind in setOf("voice","voice-audio")){VoiceContent(onClose,state.mode,onMode,state.messages,state.memoryEnabled,if(state.memoryEnabled)NativeMemoryIntegrity.voiceNotes(state.memoryNotes,state.learning) else "",onVoiceTurns,onStatus=onVoiceState,initialRoutePicker=kind=="voice-audio");return}
     if(kind=="voice-fixture"){VoiceScreen(VoiceState(phase="preview"),onClose,preview=true);return}
-    if(kind=="search-hub") {
-        AksaraSearchHub(state,onClose,onSettings={onNavigate("settings")},
+    if(kind=="search-hub" || kind=="memory-session-manager") {
+        AksaraSearchHub(state,onClose,
             onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage=onNewMessage,
             onJumpToMessage=onJumpToMessage,onExportSessions=onExportSessions,
             onExportSession=onExportSession,onImportSessions=onImportSessions,
-            onDeleteSession=onDeleteSession,onAction=onNavigate)
+            onDeleteSession=onDeleteSession,onAction=onNavigate,initialManagement=kind=="memory-session-manager")
         return
     }
     if(kind=="portal") { AksaraHub(onClose,onNavigate); return }
     if(kind=="settings" || kind.startsWith("settings:")){
         AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")})
+            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")},onSessions={onNavigate("memory-session-manager")})
         return
     }
     if(kind=="explorer" && my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {

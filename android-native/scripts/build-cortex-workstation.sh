@@ -175,7 +175,36 @@ export HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 marker="$HERMES_HOME/.aksara-full-toolsets-v1"
 if [ ! -f "$marker" ]; then
   mkdir -p "$HERMES_HOME"
-  bash "$payload/bin/hermes" tools enable video video_gen x_search stt kanban context_engine a2a >&2
+  # Hermes 2026.9.24 configures toolsets through config.yaml; "hermes tools"
+  # is an interactive per-tool UI, not a "tools enable" subcommand.
+  /usr/bin/python3 - "$HERMES_HOME/config.yaml" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+path = Path(sys.argv[1])
+path.parent.mkdir(parents=True, exist_ok=True)
+try:
+    config = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+except (OSError, yaml.YAMLError) as exc:
+    raise SystemExit(f"Cannot safely update Hermes toolset config: {exc}")
+if config is None:
+    config = {}
+if not isinstance(config, dict):
+    raise SystemExit("Hermes config.yaml must contain a YAML mapping")
+toolsets = config.get("toolsets", [])
+if isinstance(toolsets, str):
+    toolsets = [toolsets]
+if not isinstance(toolsets, list) or not all(isinstance(item, str) for item in toolsets):
+    raise SystemExit("Hermes config toolsets must be a list of names")
+for name in ("hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"):
+    if name not in toolsets:
+        toolsets.append(name)
+config["toolsets"] = toolsets
+temp = path.with_name(path.name + ".aksara-tmp")
+temp.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+temp.replace(path)
+PY
   bash "$payload/bin/hermes" config set stt.enabled true >&2
   touch "$marker"
 fi

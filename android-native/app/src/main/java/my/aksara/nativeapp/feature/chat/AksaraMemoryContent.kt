@@ -30,5 +30,5 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
             AksaraButton("Batal",{draft=state.memoryNotes;editing=false},Modifier.weight(1f),height=36.dp)
             AksaraButton("Simpan",{onMemory(state.memoryEnabled,draft);editing=false},Modifier.weight(1f),height=36.dp,enabled=editable)
         }
-    }else AksaraButton("Edit memori",{draft=state.memoryNotes;editing=true},Modifier.fillMaxWidth(),height=36.dp,enabled=editable)
+    }else AksaraButton(uiLabel("Manage Memory","Urus Memori"),{draft=state.memoryNotes;editing=true},Modifier.fillMaxWidth(),height=36.dp,enabled=editable)
 }

@@ -42,7 +42,7 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={}
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -53,9 +53,7 @@ internal fun AksaraSettings(
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
-    var showNotes by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
-    var notes by remember(state.memoryNotes) { mutableStateOf(state.memoryNotes) }
     var style by rememberSaveable { mutableStateOf(
         preferences.getString("language_style","Bahasa Santai") ?: "Bahasa Santai") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
@@ -77,8 +75,6 @@ internal fun AksaraSettings(
                             "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
-                            "Aksara Skill"->uiLabel("Aksara Skills","Kemahiran Aksara")
-                            "Aksara Memory"->uiLabel("Aksara Memory","Memori Aksara")
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
@@ -118,11 +114,6 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Memory & Privacy","Memori & Privasi"),"shield",{notice="";expanded="Memori & Privasi"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Aksara Skills","Kemahiran Aksara"),"grid",{notice="";expanded="Aksara Skill"})
-                            AksaraSettingsRow(uiLabel("Aksara Memory","Memori Aksara"),"book",{notice="";expanded="Aksara Memory"})
-                        }
-                        AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Aksara Engineering","Kejuruteraan Aksara"),"microchip",{notice="";expanded="";advancedTitle=null;advancedPage=true})
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
@@ -197,22 +188,10 @@ internal fun AksaraSettings(
                                     AksaraButton(if(state.memoryEnabled)"Matikan memori" else "Aktifkan memori",{
                                         onMemory(!state.memoryEnabled,state.memoryNotes)
                                     },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
-                                    SettingsGroup(uiLabel("Memory notes","Nota memori"),"", "file-text",false,{showNotes=!showNotes}) {}
-                                    if(showNotes){
-                                        AksaraGlassSurface(Modifier.fillMaxWidth().height(110.dp),radius=13.dp) {
-                                            BasicTextField(notes,{notes=it.take(8000)},
-                                                Modifier.fillMaxSize().padding(10.dp),
-                                                textStyle=AksaraTypography.style(12f,17f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
-                                                cursorBrush=SolidColor(uiAccent()))
-                                        }
-                                        AksaraButton(uiLabel("Save notes","Simpan nota"),{onMemory(state.memoryEnabled,notes)},
-                                            Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)
-                                        var confirmClear by remember { mutableStateOf(false) }
-                                        AksaraButton(if(confirmClear)"Sahkan kosongkan semua memori" else "Kosongkan memori",{
-                                            if(confirmClear){notes="";onMemory(false,"");confirmClear=false}else confirmClear=true
-                                        },Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=canEdit)
-                                        if(confirmClear)AksaraButton(uiLabel("Cancel","Batal"),{confirmClear=false},Modifier.fillMaxWidth(),height=34.dp)
-                                    }
+                                    AksaraMemoryContent(state,onMemory)
+                                    Spacer(Modifier.height(8.dp))
+                                    AksaraButton(uiLabel("Session","Sesi"),onSessions,
+                                        Modifier.fillMaxWidth(),icon="chat",height=38.dp,size=11f,enabled=canEdit)
                                     SettingsGroup(uiLabel("Privacy & Data","Privasi & Data"),"","book",false,{privacyPage=true}) {}
                                     SettingsLabel(uiLabel("Access lock","Kunci akses"))
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -220,8 +199,6 @@ internal fun AksaraSettings(
                                         AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
                                     }
                                 }
-                                "Aksara Skill" -> { AksaraSkillContent(state) }
-                                "Aksara Memory" -> { AksaraMemoryContent(state,onMemory) }
                                 "Tentang Aksara" -> {
                                     AksaraAboutContent(state)
                                 }

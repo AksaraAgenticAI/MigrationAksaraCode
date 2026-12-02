@@ -24,3 +24,19 @@ test('execution matrix includes absolute and physical Bash plus Node Python and 
   for(const label of ['Bash guest path','Bash rootfs path','Bash nested child and pipeline','Python subprocess -> Bash','Node child_process -> Bash','Python subprocess -> Git','Python subprocess -> FFmpeg','Antigravity CLI launcher (version only)'])assert.ok(script.includes(label));
   assert.match(script,/launcher success is not tool success/);
 });
+
+test('Cortex exposes physical rootfs paths to child processes without opening rootfs listing',()=>{
+  const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+  assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
+  assert.match(runtime,/BROWSER=\/usr\/local\/bin\/aksara-browser/);
+  assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
+  assert.match(runtime,/ensureChildExecTraversal\(context\)/);
+});
+
+test('Cortex Doctor exercises the actual gh Go-to-Git subprocess path in isolated config',()=>{
+  const doctor=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor','utf8');
+  assert.match(doctor,/gh auth setup-git/);
+  assert.match(doctor,/GH_TOKEN=aksara-local-exec-probe/);
+  assert.match(doctor,/GIT_CONFIG_GLOBAL=/);
+  assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+});
