@@ -20,7 +20,7 @@ Aksara Ubuntu package helper (APT-compatible)
   pkg files PACKAGE          List files owned by an installed package
   pkg clean                  Clear downloaded package archives
   pkg autoclean              Remove obsolete package archives
-  pkg autoremove             Remove unused dependencies without removing required packages
+  pkg autoremove             Review and remove unused dependencies interactively
   pkg full-upgrade            BLOCKED: protected workstation runtime
   pkg help                   Show this help
 HELP
@@ -37,7 +37,7 @@ HELP
   files) need_args "$@"; exec dpkg -L "$@" ;;
   clean) exec sudo apt-get clean ;;
   autoclean) exec sudo apt-get autoclean ;;
-  autoremove) exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-remove -y autoremove ;;
+  autoremove) exec sudo apt-get -o DPkg::Lock::Timeout=30 autoremove ;;
   full-upgrade|dist-upgrade) printf '%s\n' 'Blocked: full-upgrade can replace the pinned Cortex Ubuntu runtime.' >&2; exit 64 ;;
   *) printf 'Unknown pkg command: %s\nRun pkg help.\n' "$command_name" >&2; exit 2 ;;
 esac
