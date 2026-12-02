@@ -18,7 +18,7 @@ internal object CortexPreviewRuntime {
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
     const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
-    const val trustCommand = "test -d .git && git config --global --add safe.directory \"\$(pwd -P)\" && git status"
+    const val trustCommand = "repo=\$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\\n' 'Not inside a Git repository. Open ~/projects, then clone with gh repo clone OWNER/REPO.'; exit 2; }; git config --global --add safe.directory \"\$repo\" && git -C \"\$repo\" status"
     private val installLock = Any()
     @Volatile var workstationWarning: String? = null
         private set
@@ -141,7 +141,7 @@ internal object CortexPreviewRuntime {
     fun env(context: Context): Array<String> = Environment.buildEnvironment(context)
         .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
         arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
-            "BROWSER=" + File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath,
+            "BROWSER=/usr/local/bin/aksara-browser",
             "AKSARA_SHARED_STORAGE=/storage/emulated/0")
 
     // Python's realpath can return /data/data on user 0 while Android Context
@@ -186,6 +186,18 @@ internal object CortexPreviewRuntime {
         return DevPackages.PACKAGES.all { DevPackages.isInstalled(status, it) }
     }
 
+    /** Termux-style private HOME layout. Never replaces existing files or follows home symlinks. */
+    private fun ensureTermuxHome(context: Context) {
+        val home = home(context).canonicalFile
+        check(home.isDirectory || home.mkdirs()) { "Cortex HOME tidak boleh disediakan." }
+        for (name in listOf("bin", "projects", "tmp", "storage")) {
+            val dir = File(home, name)
+            // Preserve a user-managed link, but never create through it.
+            if (Files.isSymbolicLink(dir.toPath())) continue
+            check(dir.isDirectory || dir.mkdirs()) { "Tidak dapat menyediakan ~/$name." }
+            check(dir.canonicalFile.parentFile == home) { "Direktori HOME tidak sah: ~/$name." }
+        }
+    }
     /** A bounded actual native process, never a static Ready flag. */
     @Synchronized
     fun verifyShell(context: Context): Boolean {
@@ -198,6 +210,7 @@ internal object CortexPreviewRuntime {
         BootstrapManager.ensureDynamicLinkerSymlinks(root)
         BootstrapManager.fixAbsoluteSymlinks(root)
         BootstrapManager.patchAllDynamicLinkers(root)
+        ensureTermuxHome(context)
         installFoundationScripts(context)
         runCatching { my.aksara.nativeapp.AksaraSharedStorage.initialize(context) }
             .onFailure { android.util.Log.w("AksaraStorage", "Shortcut setup failed", it) }

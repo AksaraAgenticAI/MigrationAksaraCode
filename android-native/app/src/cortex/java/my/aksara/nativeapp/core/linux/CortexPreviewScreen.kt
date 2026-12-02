@@ -1451,7 +1451,13 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     if(local["gh"]=="Missing") CortexModalAction("Install GitHub CLI","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y gh git")}
     if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("gh auth login --hostname github.com --web --git-protocol https")}
     if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","settings"){command(CortexPreviewRuntime.credentialCommand)}
-    if(local["git"]=="Detected") CortexModalAction("Trust Current Repository","shield"){command(CortexPreviewRuntime.trustCommand)}
+    if(local["git"]=="Detected") {
+        Text("Termux workspace: ~/projects · Clone with: gh repo clone OWNER/REPO",color=uiTextColor(muted),fontSize=11.sp)
+        CortexModalAction("Open Projects Folder","folder") {
+            command("mkdir -p \"\$HOME/projects\" && cd \"\$HOME/projects\" && printf 'Projects: %s\\n' \"\$PWD\"")
+        }
+        CortexModalAction("Trust Current Repository","shield"){command(CortexPreviewRuntime.trustCommand)}
+    }
     if(local["auth"]=="Configured") {
         TextButton(enabled=!busy,onClick={verify++}){Text(if(busy)"Verifying…" else "Verify Connection",color=uiAccent())}
         CortexModalAction("Logout GitHub","arrow-right"){command("gh auth logout --hostname github.com")}

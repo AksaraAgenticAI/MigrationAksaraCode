@@ -144,3 +144,29 @@ test('direct installs and repairs take the agent session lock',()=>{
   assert.match(s,/session-\$agent\.lock" bash \/usr\/local\/bin\/aksara-agents install-session-locked/);
   assert.match(s,/session-\$agent\.lock" bash \/usr\/local\/bin\/aksara-agents repair-locked/);
 });
+
+test('Cortex GitHub browser bridge runs inside Ubuntu and queues a bounded device-flow URL', t => {
+  const browser = path.join(assets, 'aksara-browser');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cortex-browser-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'tmp'), { recursive: true });
+  const url = 'https://github.com/login/device';
+  const env = { ...process.env, CORTEX_ROOT: root };
+  const opened = spawnSync('bash', [browser, url], { encoding: 'utf8', env });
+  assert.equal(opened.status, 0, opened.stderr);
+  assert.equal(fs.readFileSync(path.join(root, 'tmp', 'aksara-browser-request'), 'utf8'), url + '\n');
+  const rejected = spawnSync('bash', [browser, 'file:///etc/passwd'], { encoding: 'utf8', env });
+  assert.equal(rejected.status, 2);
+});
+
+test('Cortex GitHub uses a guest browser path and a Termux-style persistent projects folder', () => {
+  const runtime = fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt', 'utf8');
+  const screen = fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt', 'utf8');
+  assert.ok(runtime.includes('"BROWSER=/usr/local/bin/aksara-browser"'));
+  assert.ok(!runtime.includes('File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath'));
+  assert.ok(runtime.includes('private fun ensureTermuxHome(context: Context)'));
+  assert.ok(runtime.includes('listOf("bin", "projects", "tmp", "storage")'));
+  assert.ok(runtime.includes('git rev-parse --show-toplevel'));
+  assert.ok(screen.includes('Termux workspace: ~/projects'));
+  assert.ok(screen.includes('Open Projects Folder'));
+});
