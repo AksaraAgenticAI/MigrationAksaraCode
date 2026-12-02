@@ -149,7 +149,7 @@
   },
   {
     "question": "Apa Itu Adaptive AI?",
-    "answer": "**Adaptive AI** menggabungkan Gemini, Groq, Cloudflare Workers AI, NVIDIA NIM, OpenRouter, Z.AI, Typhoon, SEA-LION dan CrowLLM untuk inference teks. AI Horde ialah provider kesepuluh khusus untuk queue imej, bukan streaming chat.\n\nSembilan enjin teks berkongsi identiti dan konteks yang dibenarkan melalui Aksara Shared Brain. Model dipilih secara adaptif, bukan semata-mata ikut giliran. Ready bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai."
+    "answer": "**Adaptive AI** menggabungkan lapan provider teks: Gemini, Groq, Cloudflare Workers AI, OpenRouter, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM. AI Horde ialah provider kesembilan khusus untuk queue imej, bukan streaming chat.\n\nLapan enjin teks berkongsi identiti dan konteks yang dibenarkan melalui Aksara Shared Brain. Model dipilih secara adaptif, bukan semata-mata ikut giliran. Ready bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai."
   },
   {
     "question": "Apa Beza Aksara Local Dengan Gemini?",
