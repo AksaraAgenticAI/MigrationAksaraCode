@@ -15,7 +15,7 @@ printf 'Aksara Ubuntu · Termux-style capability audit\n'
 printf 'OS: '; . /etc/os-release && printf '%s\n' "$PRETTY_NAME"
 printf 'Arch: '; uname -m
 printf '\n[Shell and Unix core]\n'
-for item in 'Bash:bash' 'Zsh:zsh' 'Fish:fish' 'Coreutils:ls' 'Find:find' 'Grep:grep' 'Sed:sed' 'Awk:awk' 'Pager:less' 'File:file' 'Tree:tree' 'Archive:7z'; do
+for item in 'Bash:bash' 'Zsh:zsh' 'Fish:fish' 'Coreutils:ls' 'Find:find' 'Grep:grep' 'Sed:sed' 'Awk:awk' 'Pager:less' 'File:file' 'Tree:tree' 'Zip:zip' 'Unzip:unzip'; do
   label="${item%%:*}"; cmd="${item#*:}"
   check "$label" "$cmd" || failed=1
 done
