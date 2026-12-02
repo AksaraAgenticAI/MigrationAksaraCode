@@ -159,7 +159,7 @@ import java.util.Date
             val detail=snapshot?.providers?.firstOrNull{it.id==expandedId}
             val normalized=normalizedStatus(expandedId)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraIcon(ProviderIdentity.of(expandedId)?.icon?:"network",Modifier.size(19.dp))
+                ProviderBrandIcon(expandedId,Modifier.size(19.dp),AksaraColors.gold)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
                 AksaraText(healthLabel(normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }
