@@ -236,9 +236,37 @@ printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/nu
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt"
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 hermes tools list | sed -E 's/\x1B\[[0-9;]*m//g' | tee "$delivery/hermes-toolsets.txt"
-# Check configured selections, not provider inference. STT also has its own switch.
-for name in video video_gen x_search stt kanban context_engine a2a; do
-  grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes toolset not enabled: $name"; exit 1; }
+# Validate the profile configuration separately from runtime capability gates.
+# Video/X search/context engine/A2A may legitimately remain unavailable until the
+# user adds provider credentials or installs the corresponding plugin. STT is a
+# config-only capability, not a CLI toolset, so inspect its own switch.
+sudo python3 - "$root/home/.hermes/config.yaml" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+path = Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit("Hermes profile config was not created")
+config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+if not isinstance(config, dict):
+    raise SystemExit("Hermes profile config is not a YAML mapping")
+platforms = config.get("platform_toolsets")
+if not isinstance(platforms, dict):
+    raise SystemExit("Hermes platform_toolsets config is missing")
+cli = platforms.get("cli")
+if not isinstance(cli, list):
+    raise SystemExit("Hermes CLI platform toolsets are missing")
+for name in ("video", "video_gen", "x_search", "kanban", "context_engine", "a2a"):
+    if name not in cli:
+        raise SystemExit(f"Hermes CLI optional toolset was not persisted: {name}")
+if (config.get("stt") or {}).get("enabled") is not True:
+    raise SystemExit("Hermes STT config-only capability is not enabled")
+PY
+# The default CLI core must actually resolve. Provider/plugin-gated optional
+# toolsets are recorded above but are not falsely treated as installed backends.
+for name in web browser terminal file code_execution vision image_gen tts skills todo memory session_search connections clarify delegation cronjob computer_use; do
+  grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes core toolset not enabled: $name"; exit 1; }
 done
 # Retain package copyright notices; no user profiles, package caches or CI credentials.
 inside apt-get clean
