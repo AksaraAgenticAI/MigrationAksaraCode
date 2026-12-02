@@ -64,7 +64,7 @@ import java.util.Date
             ?:state.providers.firstOrNull{it.first==id}?.second?:"Unverified"
     }
     fun label(id:String)=snapshot?.providers?.firstOrNull{it.id==id}?.name?:when(id){
-        "gemini"->"Google Gemini";"groq"->"Groq";"workers_ai"->"Cloudflare Workers AI";"nvidia"->"NVIDIA NIM";else->ProviderIdentity.of(id)?.name?:id
+        "gemini"->"Google Gemini";"groq"->"Groq";"workers_ai"->"Cloudflare Workers AI";else->ProviderIdentity.of(id)?.name?:id
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
