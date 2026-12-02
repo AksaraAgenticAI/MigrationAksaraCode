@@ -119,7 +119,7 @@ internal fun AdaptiveNeuralOverview(state: ChatState, statuses: Map<String,Strin
             pulse.animateTo(0f, tween(420))
         }
     }
-    val colors = ProviderConnectionStatus.expected.map{ProviderStatusPalette.color(statuses[it].orEmpty())}
+    val colors = (ProviderConnectionStatus.expected + "aksara_local").map{if(it=="aksara_local")ProviderStatusPalette.color("ready") else ProviderStatusPalette.color(statuses[it].orEmpty())}
     AksaraGlassSurface(Modifier.fillMaxWidth().height(100.dp),radius=13.dp,blur=4.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -133,7 +133,7 @@ internal fun AdaptiveNeuralOverview(state: ChatState, statuses: Map<String,Strin
                 val rx = u*.40f
                 val ry = u*.18f
                 val resultPulse = pulse.value
-                val ids = ProviderConnectionStatus.expected
+                val ids = ProviderConnectionStatus.expected + "aksara_local"
                 // Fixed tracks, moving particles: same geometry as the Adaptive AI header.
                 for(tilt in listOf(-60f, 0f, 60f)) {
                     rotate(tilt, pivot = origin) {

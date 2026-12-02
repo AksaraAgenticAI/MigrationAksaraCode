@@ -926,6 +926,8 @@ private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",j
                                 "groq"->Color(0xfff5b97e)
                                 "workers_ai"->Color(0xffffb57c)
                                 "openrouter"->Color(0xffc3acf4)
+                                "apisfreellm"->Color(0xffd9c28c)
+                                "kilo"->Color(0xffaebce8)
                                 else->Color(0xffd5d9e3)
                             }
                             AksaraIcon(provider.icon,Modifier.size(15.dp).semantics {

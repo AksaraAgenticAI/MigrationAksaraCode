@@ -73,18 +73,18 @@ class ProviderHealthSnapshotTest {
         assertEquals(0, snapshot.remainingCount)
     }
     @Test fun meshCapabilitiesAndPresenceAreNotTruncated(){
-        val ids=listOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
+        val ids=listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
         val providers=org.json.JSONArray()
         val capabilities=org.json.JSONArray()
         for(id in ids){
             providers.put(org.json.JSONObject().put("id",id).put("status","ready"))
             capabilities.put(org.json.JSONObject().put("id",id).put("features",org.json.JSONObject()))
         }
-        val env=org.json.JSONObject().put("revision",1).put("scope","allowlisted_non_secret_function_environment").put("rows",org.json.JSONArray().put(org.json.JSONObject().put("key","Z.AI").put("value","configured").put("source","presence")))
+        val env=org.json.JSONObject().put("revision",1).put("scope","allowlisted_non_secret_function_environment").put("rows",org.json.JSONArray().put(org.json.JSONObject().put("key","SEA-LION").put("value","configured").put("source","presence")))
         val data=org.json.JSONObject().put("providers",providers).put("providerPotential",org.json.JSONObject().put("providers",capabilities)).put("environmentCatalogue",env)
         val parsed=ProviderHealthParser.parse(data)
-        assertEquals(10,parsed.providers.size)
-        assertEquals(10,parsed.potential.size)
+        assertEquals(9,parsed.providers.size)
+        assertEquals(9,parsed.potential.size)
         assertEquals("configured",parsed.environment?.rows?.single()?.value)
     }
 }

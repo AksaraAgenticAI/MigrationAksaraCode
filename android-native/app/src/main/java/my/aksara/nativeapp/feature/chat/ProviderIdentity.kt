@@ -7,12 +7,11 @@ object ProviderIdentity {
         "gemini" to ProviderVisual("gemini", "Gemini", "gemini"),
         "groq" to ProviderVisual("groq", "Groq", "groq"),
         "workers_ai" to ProviderVisual("workers_ai", "Workers AI", "workers_ai"),
-        "nvidia" to ProviderVisual("nvidia", "NVIDIA NIM", "nvidia"),
         "openrouter" to ProviderVisual("openrouter", "OpenRouter", "openrouter"),
-        "zai" to ProviderVisual("zai", "Z.AI", "zai"),
-        "typhoon" to ProviderVisual("typhoon", "Typhoon", "typhoon"),
         "sealion" to ProviderVisual("sealion", "SEA-LION", "sealion"),
         "crowllm" to ProviderVisual("crowllm", "CrowLLM", "crowllm"),
+        "apisfreellm" to ProviderVisual("apisfreellm", "APIsFreeLLM", "apisfreellm"),
+        "kilo" to ProviderVisual("kilo", "Kilo Gateway", "kilo"),
         "ai_horde" to ProviderVisual("ai_horde", "AI Horde", "ai_horde"),
         "aksara_local" to ProviderVisual("aksara_local", "Aksara Local", "aksara")
     )

@@ -3,7 +3,7 @@
 const base="https://aksara-native-gateway.netlify.app";
 const origin=base;
 const assert=require("node:assert/strict");
-const providers=["gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm"];
+const providers=["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"];
 const plan=(purpose)=>({purpose,task:purpose==="health"?"health":"general",effort:"low",providers,search:false,url:false,private:false});
 async function post(path,payload){
  const response=await fetch(base+"/.netlify/functions/"+path,{method:"POST",headers:{"Content-Type":"application/json","Origin":origin},body:JSON.stringify(payload),signal:AbortSignal.timeout(34000),redirect:"error"});
