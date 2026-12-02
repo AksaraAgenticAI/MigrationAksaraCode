@@ -35,6 +35,8 @@ def main():
     response = tmp / "aksara-native-response.json"
     lock = tmp / ".aksara-native.lock"
     try:
+        if lock.exists() and time.time() - lock.stat().st_mtime > 90:
+            lock.unlink(missing_ok=True)
         lock_fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
         print("Aksara Native Bridge is busy. Wait for the current request.", file=sys.stderr)
