@@ -150,6 +150,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     } else role
     val ime = LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
+    // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
+    val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
     val useShader = optical && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
     // Do not recreate a compiled shader after each IME or workspace budget transition.
@@ -157,6 +159,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
+        // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
+        material == LiquidGlassRole.Bubble -> 3.dp
         material == LiquidGlassRole.Modal -> if(useShader) 10.dp else 14.dp
         ime -> 2.dp
         !useShader && optical -> 6.dp
@@ -179,8 +183,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
     Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
-        if(optical) {
-            // Fallback still samples the real backdrop; no unused extra render-effect layer.
+        if(samplesBackdrop) {
+            // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
             } else Modifier
