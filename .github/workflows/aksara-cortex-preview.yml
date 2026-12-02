@@ -29,7 +29,7 @@ jobs:
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-pkg
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-capabilities
-          bash -n android-native/app/src/cortex/assets/cortex-foundation/termux-setup-storage
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-setup-storage
           node --test tests/cortex-full-workstation.test.cjs
       - name: Calculate exact workstation cache key
         id: workstation-key
