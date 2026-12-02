@@ -89,8 +89,8 @@ internal object CortexNativeCommandBridge {
 
     private fun execute(context: Context, action: String, value: String): String = when (action) {
         "status" -> "clipboard=available;notifications=" +
-            if (notificationsAllowed(context)) "available" else "permission_required" +
-            ";storage=" + if (AndroidEnvironment.isExternalStorageManager()) "all_files_granted" else "saf_or_permission_required" +
+            (if (notificationsAllowed(context)) "available" else "permission_required") +
+            ";storage=" + (if (AndroidEnvironment.isExternalStorageManager()) "all_files_granted" else "saf_or_permission_required") +
             ";battery=available;share=user_confirmation_required;open=user_confirmation_required"
         "battery" -> {
             val manager = context.getSystemService(BatteryManager::class.java)
