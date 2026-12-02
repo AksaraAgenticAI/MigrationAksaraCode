@@ -59,6 +59,8 @@ data class AksaraDeviceMargins(val horizontal: Dp, val top: Dp, val bottom: Dp)
 object AksaraGlassTokens {
     val capsuleHeight = 40.dp
     val capsuleBlur = 16.dp
+    /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
+    val bubbleBlur = 3.dp
     val capsuleRadius = 999.dp
     val controlHeight = 42.dp
     val controlRadius = 17.dp
@@ -160,7 +162,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
-        material == LiquidGlassRole.Bubble -> 3.dp
+        material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
         material == LiquidGlassRole.Modal -> if(useShader) 10.dp else 14.dp
         ime -> 2.dp
         !useShader && optical -> 6.dp
