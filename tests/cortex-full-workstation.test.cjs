@@ -161,7 +161,7 @@ test('final archive passes without repair and disposable tree proves offline rec
   assert.match(smoke,/HERMES FAIL/);
 });
 
-test('Ubuntu parity payload installs a safe Termux-style pkg helper and capability probes',()=>{
+test('Ubuntu full-capability payload installs a safe pkg helper and capability probes',()=>{
   const builder=read('android-native/scripts/build-cortex-workstation.sh');
   const pkg=read(root+'assets/cortex-foundation/aksara-pkg');
   const caps=read(root+'assets/cortex-foundation/aksara-capabilities');
@@ -186,15 +186,15 @@ test('pkg helper blocks protected full distribution upgrades without invoking su
   assert.match(result.stderr,/Blocked: full-upgrade/);
 });
 
-test('existing Ubuntu installations receive parity helpers and an explicit non-destructive package migration',()=>{
+test('existing Ubuntu installations receive full-capability helpers and an explicit non-destructive package migration',()=>{
   const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
   const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
   assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "aksara-setup-storage"/);
   assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
   assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
-  assert.match(smoke,/--termux-parity/);
+  assert.match(smoke,/--full-capability/);
   assert.match(smoke,/SETUJU/);
   assert.match(smoke,/apt-get -s --no-install-recommends --no-remove install/);
   assert.match(smoke,/HOME and projects are not removed/);
-  assert.match(smoke,/termux-parity-v1/);
+  assert.match(smoke,/full-capability-v1/);
 });
