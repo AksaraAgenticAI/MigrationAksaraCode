@@ -34,7 +34,7 @@ test("APIsFreeLLM and Kilo are anonymous OpenAI-compatible chat and SSE routes",
     assert.equal(options.headers.Authorization,undefined,"anonymous provider must not receive a fabricated bearer token");
     const body=JSON.parse(options.body);assert.equal(body.model,spec.model);
     if(streaming){
-     const event={choices:[{delta:{content:"Aliran OK"}}]};
+     const event={choices:[{delta:{content:"Aliran OK"},finish_reason:"stop"}]};
      return new Response("data: "+JSON.stringify(event)+"\n\ndata: [DONE]\n\n",{status:200,headers:{"content-type":"text/event-stream"}});
     }
     return Response.json({model:spec.model,choices:[{message:{content:"Respons OK"},finish_reason:"stop"}]});

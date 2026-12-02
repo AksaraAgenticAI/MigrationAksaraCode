@@ -29,7 +29,7 @@ test("gateway health does not use Web handler",async()=>{
  assert.equal(data.nativeProtocol,1);
  assert.equal(data.nativeCore,true);
  assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");
- assert.equal(data.providers.length,10);assert.ok(data.providers.some(p=>p.id==="nvidia"));
+ assert.equal(data.providers.length,9);for(const id of ["apisfreellm","kilo"])assert.ok(data.providers.some(p=>p.id===id));
  assert.equal(data.providerHealthRevision,3);
  assert.ok(Array.isArray(data.freeModels.models));
 });
@@ -324,7 +324,7 @@ test("Gemini quota diagnostics respect RetryInfo without exposing project or quo
 });
 
 test("health probe classifies missing HTTP without fabricating provider rejection",()=>{
- const timeout=G.healthProbeResult("nvidia",{attempts:[{provider:"nvidia",status:"unavailable",reason:"timeout"}]},1000,16000);
+ const timeout=G.healthProbeResult("kilo",{attempts:[{provider:"kilo",status:"unavailable",reason:"timeout"}]},1000,16000);
  assert.equal(timeout.status,"timeout");assert.equal(timeout.reason,"probe_timeout");assert.equal(timeout.http,undefined);
  const skipped=G.healthProbeResult("openrouter",{attempts:[]},1000,1001);
  assert.equal(skipped.status,"unverified");assert.equal(skipped.http,undefined);
@@ -339,24 +339,24 @@ test("metadata success cannot hide real inference quota or displace a real reply
  const success=G.resolveProviderHealth({...state,observed:{at:1100,status:200,ms:55},cooldown:0,old:{at:1100,model:"test"},probe:{...probe,status:"timeout",http:undefined}});
  assert.equal(success.status,"online");assert.equal(success.http,200);
 });
-test("synthetic router failure never opens the real inference cooldown",async()=>{
+test("anonymous Kilo route failure does not open the real inference cooldown",async()=>{
  const Router=require("../netlify/functions/aksara-native-provider-router");
- const names=["AKSARA_FREE_FALLBACKS","NVIDIA_FREE_CONFIRMED","NVIDIA_API_KEY"];
- const saved=names.map(k=>process.env[k]);const original=global.fetch;
+ const names=["AKSARA_FREE_FALLBACKS"];
+ const saved=names.map(k=>process.env[k]),original=global.fetch;
  try{
-  process.env.AKSARA_FREE_FALLBACKS="true";process.env.NVIDIA_FREE_CONFIRMED="true";process.env.NVIDIA_API_KEY="test-only";
-  global.fetch=async()=>{throw Object.assign(new Error("test transport failure"),{name:"AbortError"});};
-  const args={system:"Test",question:"OK",history:[],only:["nvidia"],synthetic:true,deadline:Date.now()+5000};
+  process.env.AKSARA_FREE_FALLBACKS="true";
+  global.fetch=async(_url,options)=>{assert.equal(options.headers.Authorization,undefined);throw Object.assign(new Error("test transport failure"),{name:"AbortError"});};
+  const args={system:"Test",question:"OK",history:[],only:["kilo"],synthetic:true,deadline:Date.now()+5000};
   await Router.complete(args);await Router.complete(args);
-  assert.equal(Router.availability().find(x=>x.provider==="nvidia").retryAfterSeconds,0);
-  global.fetch=async()=>Response.json({model:"test-model",choices:[{message:{content:"OK"},finish_reason:"stop"}]});
+  assert.equal(Router.availability().find(x=>x.provider==="kilo").retryAfterSeconds,0);
+  global.fetch=async(_url,options)=>{assert.equal(options.headers.Authorization,undefined);return Response.json({model:"nvidia/nemotron-3-ultra-550b-a55b:free",choices:[{message:{content:"OK"},finish_reason:"stop"}]});};
   const actual=await Router.complete({...args,synthetic:false,deadline:Date.now()+5000});
-  assert.equal(actual.provider,"nvidia");assert.equal(actual.reply,"OK");
+  assert.equal(actual.provider,"kilo");assert.equal(actual.reply,"OK");
  }finally{global.fetch=original;names.forEach((k,i)=>{if(saved[i]===undefined)delete process.env[k];else process.env[k]=saved[i]});}
 });
 
 test("safe context fallback retains ordinary history but never sends protected memory",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","nvidia","openrouter"],private:true,contextFallback:false,safeContextFallback:true};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","kilo"],private:true,contextFallback:false,safeContextFallback:true};
  const history=[{role:"user",content:"hello"},{role:"assistant",content:"Hai"}];
  const input={question:"kontena",history,nativePlan:plan,contextFallback:true,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]};
  const r=G.validate(req(input));
@@ -376,7 +376,7 @@ test("safe context fallback retains ordinary history but never sends protected m
 });
 
  test("updated client sends memory, summary and thought context intact on consented text fallback",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","nvidia","openrouter"],private:true,contextFallback:true,safeContextFallback:false};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","kilo"],private:true,contextFallback:true,safeContextFallback:false};
  const history=[{role:"user",content:"projek Kotlin"},{role:"assistant",content:"Coroutines"}];
  const r=G.validate(req({question:"sambung tadi",nativePlan:plan,contextFallback:true,history,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]}));
  assert.equal(r.providers.length,5);assert.equal(r.safeContextFallback,false);assert.deepEqual(r.history,history);
@@ -418,7 +418,7 @@ const Potential=require("../netlify/functions/aksara-native-provider-potential")
 test("provider potential manifest reports configuration without credentials or false live verification",()=>{
  const env={GEMINI_API_KEY:"secret-test-only",AKSARA_GOOGLE_SEARCH_GROUNDING:"true",TAVILY_API_KEY:"secret-tavily",AKSARA_TAVILY_ENABLED:"true"};
  const m=Potential.manifest({env,providers:[{id:"groq"}]});
- assert.equal(m.providers.length,10);assert.equal(m.shared.geminiSlots,1);assert.equal(m.shared.tavily,true);
+ assert.equal(m.providers.length,9);assert.equal(m.shared.geminiSlots,1);assert.equal(m.shared.tavily,true);
  assert.equal(m.providers[0].features.googleSearch.configured,true);
  assert.equal(m.providers[0].features.googleSearch.verified,false);
  assert.doesNotMatch(JSON.stringify(m),/secret-test-only|secret-tavily/);
@@ -530,18 +530,12 @@ test("all native provider prompts distinguish app tools from text inference",()=
 });
 
 
-test("Z.AI cold health retry is bounded and never retries HTTP rejection",()=>{
+test("anonymous provider health probes use bounded default budgets",()=>{
  const G=require("../netlify/functions/aksara-native-chat");
- assert.equal(G.healthProbeBudget("zai"),19000);
+ assert.equal(G.healthProbeBudget("apisfreellm"),11000);
+ assert.equal(G.healthProbeBudget("kilo"),11000);
  assert.equal(G.healthProbeBudget("groq"),11000);
- assert.equal(G.healthProbeCacheTtl([{id:"zai",status:"timeout"}]),15000);
- assert.equal(G.healthProbeCacheTtl([{id:"zai",status:"online"}]),90000);
- assert.equal(G.shouldRetryZaiHealth("zai",{status:"timeout"},3000,false),true);
- assert.equal(G.shouldRetryZaiHealth("zai",{status:"offline",http:401},3000,false),false);
- assert.equal(G.shouldRetryZaiHealth("zai",{status:"offline",http:429},3000,false),false);
- assert.equal(G.shouldRetryZaiHealth("zai",{status:"timeout"},1000,false),false);
- assert.equal(G.shouldRetryZaiHealth("zai",{status:"timeout"},3000,true),false);
- assert.equal(G.shouldRetryZaiHealth("groq",{status:"timeout"},3000,false),false);
+ assert.equal(G.healthProbeCacheTtl(),90000);
 });
 
 
