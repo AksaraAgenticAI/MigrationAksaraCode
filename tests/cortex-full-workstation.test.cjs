@@ -185,3 +185,16 @@ test('pkg helper blocks protected full distribution upgrades without invoking su
   assert.equal(result.status,64);
   assert.match(result.stderr,/Blocked: full-upgrade/);
 });
+
+test('existing Ubuntu installations receive parity helpers and an explicit non-destructive package migration',()=>{
+  const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
+  const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
+  assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "termux-setup-storage"/);
+  assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
+  assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
+  assert.match(smoke,/--termux-parity/);
+  assert.match(smoke,/SETUJU/);
+  assert.match(smoke,/apt-get -s --no-install-recommends --no-remove install/);
+  assert.match(smoke,/HOME and projects are not removed/);
+  assert.match(smoke,/termux-parity-v1/);
+});
