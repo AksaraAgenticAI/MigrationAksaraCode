@@ -73,7 +73,6 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 modifier=Modifier.width(bubbleWidth),
                 radius=22.dp,
                 shape=bubbleShape,
-                blur=3.dp,
                 role=LiquidGlassRole.Bubble,
                 border=Color.Transparent,
                 bubbleTint=if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble
