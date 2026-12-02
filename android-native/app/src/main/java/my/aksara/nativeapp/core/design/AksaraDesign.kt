@@ -270,13 +270,12 @@ private val iconPaths = mapOf(
     "gemini" to listOf("M12 2c1 5.3 4.7 9 10 10-5.3 1-9 4.7-10 10-1-5.3-4.7-9-10-10 5.3-1 9-4.7 10-10Z"),
     "groq" to listOf("M5 7a2 2 0 1 1 4 0a2 2 0 1 1-4 0ZM15 17a2 2 0 1 1 4 0a2 2 0 1 1-4 0ZM8 8l8 8M17 6l-8 12"),
     "workers_ai" to listOf("M7 18h11a4 4 0 0 0 .2-8 6 6 0 0 0-11-2A5 5 0 0 0 7 18Z"),
-    "nvidia" to listOf("M2 12c4-6 12-6 17 0-5 6-13 6-17 0ZM7 12c2-3 6-3 9 0-3 3-7 3-9 0ZM11 10v4M21 5v14"),
     "openrouter" to listOf("M3 12h11m-4-5 5 5-5 5M16 5h5v14h-5"),
     // Custom Aksara glyphs, not official provider trademarks. Readable at 15dp.
-    "zai" to listOf("M4 5h16L4 19h16", "M4 9V5h4M16 19h4v-4"),
-    "typhoon" to listOf("M20 7C15 1 5 4 5 11c0 5 5 8 9 5 3-2 2-7-1-7-2 0-3 2-2 4", "M4 17c5 6 15 3 15-4"),
     "sealion" to listOf("M3 17c4 0 4-3 8-3s4 3 10 3", "M3 21c4 0 4-3 8-3s4 3 10 3", "M7 11l2-6 3 2 3-2 2 6-5 3Z"),
     "crowllm" to listOf("M3 8l9 4 9-6-4 11-5 3-4-5Z", "M12 12l5 5"),
+     "apisfreellm" to listOf("M4 7h16M4 12h11M4 17h16", "M17 9l3 3-3 3"),
+     "kilo" to listOf("M4 4v16m0-8 8-8m-8 8 8 8m2-8h6"),
     "ai_horde" to listOf("M12 2l5 3v6l-5 3-5-3V5Z", "M6 12l5 3v6H5l-4-3v-4Z", "M18 12l5 2v4l-4 3h-6v-6Z"),
     "adaptive_ai" to listOf("M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0Z", "M7 3.34a10 4 60 1 0 10 17.32a10 4 60 1 0-10-17.32Z", "M17 3.34a10 4 120 1 0-10 17.32a10 4 120 1 0 10-17.32Z", "M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z"),
     "person-outline" to listOf("M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z","M4 21v-2a8 8 0 0 1 16 0v2"),
@@ -304,7 +303,7 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
-    val brand=name in setOf("gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm","ai_horde")
+    val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val ink=when {
         brand->color
