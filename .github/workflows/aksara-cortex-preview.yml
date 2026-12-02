@@ -16,6 +16,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   workstation:
+    # Avoid spending a full ARM64 workstation build on manual dispatches
+    # from branches that are not eligible for the Cortex integration job.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || startsWith(github.ref, 'refs/heads/fix/cortex-')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
@@ -348,7 +351,7 @@ jobs:
             done
             cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
           fi
-          (cd delivery && sha256sum *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt > SHA256SUMS)
+          (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: Aksara-Cortex-Foundation-QA

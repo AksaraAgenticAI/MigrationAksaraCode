@@ -234,7 +234,10 @@ jobs:
             cp android-native/app/src/main/assets/linux/kali-payload.properties "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
           fi
           test -s android-native/app/src/main/assets/linux/kali-payload.properties
-          ! find android-native/app/src/main/assets/linux -name '*.bundle' | grep .
+          if find android-native/app/src/main/assets/linux -name '*.bundle' -print -quit | grep -q .; then
+            echo "::error::Unexpected bundled Linux payload remains in Android source assets."
+            exit 1
+          fi
           echo "LINUX_FINISHED=$(date +%s)" >> "$GITHUB_ENV"
       - name: Save verified Kali payload immediately
         if: steps.kali-cache.outputs.cache-hit != 'true'
@@ -275,7 +278,10 @@ jobs:
           unzip -p "$apk" assets/linux/first-setup.sh | grep -F 'Taip SETUJU untuk meneruskan.'
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "targetSdkVersion:'28'"
           grep -Fxq 'assets/linux/KALI-TRADEMARK.txt' <<< "$entries"
-          ! grep -E 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)$' <<< "$entries"
+          if grep -Eq 'assets/linux/.*\.(bundle|tar|tar\.gz|tar\.xz)$' <<< "$entries"; then
+            echo "::error::APK unexpectedly contains a separate Linux payload archive."
+            exit 1
+          fi
           unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
