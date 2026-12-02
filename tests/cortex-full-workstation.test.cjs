@@ -131,8 +131,12 @@ test('Cortex configures requested toolsets once through profile YAML and verifie
   assert.doesNotMatch(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
   assert.match(build,/config set stt\.enabled true/);
   assert.match(build,/\.aksara-full-toolsets-v1/);
-  assert.match(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
-  assert.match(build,/Hermes toolset not enabled/);
+  assert.match(build,/for name in \("video", "video_gen", "x_search", "kanban", "context_engine", "a2a"\)/);
+  assert.match(build,/Hermes CLI optional toolset was not persisted/);
+  assert.match(build,/Hermes core toolset not enabled/);
+  assert.match(build,/grep -Eq "enabled\\[\\[:space:\\]\\]\\+\\$name/);
+  assert.doesNotMatch(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
+  assert.doesNotMatch(build,/Hermes toolset not enabled/);
 });
 test('Android excludes only incompatible CUDA accelerator before sealing and retains APK budget',()=>{
   assert.match(build,/name != "llamacpp-cuda"/);
