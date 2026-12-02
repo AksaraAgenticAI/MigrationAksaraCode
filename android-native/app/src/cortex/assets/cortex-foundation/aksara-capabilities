@@ -37,6 +37,9 @@ done
 printf '\n[Android integration]\n'
 if [ -d /storage/emulated/0 ]; then printf '[INFO] Shared storage path exists: /storage/emulated/0\n'
 else printf '[LIMITED] Shared storage path unavailable or permission not granted\n'; fi
+printf '\\n[Android native API bridge]\\n'
+check 'Native API bridge' aksara-native || failed=1
+printf '%s\\n' 'Run aksara-native status, battery, storage, clipboard-get, clipboard-set, notify, open, share, notification-settings or storage-settings.'
 printf '\n[Platform limits]\n'
 printf '%s\n' 'No Android root, systemd service manager, Docker daemon, FUSE mount, kernel modules, or privileged Android API is provided by this rootless userland.'
 printf '%s\n' 'Some tools (ptrace/debuggers, background daemons, raw sockets) remain subject to Android kernel and SELinux policy.'
