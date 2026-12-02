@@ -75,8 +75,6 @@ internal fun AksaraSettings(
                             "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
-                            "Aksara Skill"->uiLabel("Aksara Skills","Kemahiran Aksara")
-                            "Aksara Memory"->uiLabel("Aksara Memory","Memori Aksara")
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
@@ -116,7 +114,6 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Memory & Privacy","Memori & Privasi"),"shield",{notice="";expanded="Memori & Privasi"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Aksara Engineering","Kejuruteraan Aksara"),"microchip",{notice="";expanded="";advancedTitle=null;advancedPage=true})
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
@@ -202,8 +199,6 @@ internal fun AksaraSettings(
                                         AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
                                     }
                                 }
-                                "Aksara Skill" -> { AksaraSkillContent(state) }
-                                "Aksara Memory" -> { AksaraMemoryContent(state,onMemory) }
                                 "Tentang Aksara" -> {
                                     AksaraAboutContent(state)
                                 }
