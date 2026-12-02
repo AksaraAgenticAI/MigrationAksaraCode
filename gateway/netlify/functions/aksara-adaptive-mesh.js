@@ -1,14 +1,14 @@
 "use strict";
 // No extra model call: classify a turn locally, retain explicit deep requests.
-const CHAT_PROVIDERS=Object.freeze(["gemini","groq","workers_ai","nvidia","openrouter","zai","typhoon","sealion","crowllm"]);
+const CHAT_PROVIDERS=Object.freeze(["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
 const SEA_REASONING="aisingapore/Llama-SEA-LION-v3.5-70B-R";
 const SEA_INSTRUCT="aisingapore/Qwen-SEA-LION-v4.5-27B-IT";
 function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_INSTRUCT:SEA_REASONING;}
 const NEW_PROVIDERS=Object.freeze([
- {id:"zai",key:"ZAI_API_KEY",allow:null,url:"https://api.z.ai/api/paas/v4/chat/completions",model:"glm-4.7-flash"},
- {id:"typhoon",key:"TYPHOON_API_KEY",allow:null,url:"https://api.opentyphoon.ai/v1/chat/completions",model:"typhoon-v2.5-30b-a3b-instruct"},
  {id:"sealion",key:"SEALION_API_KEY",allow:null,url:"https://api.sea-lion.ai/v1/chat/completions",model:seaModel()},
- {id:"crowllm",key:"CROWLLM_API_KEY",allow:null,url:"https://crowllm.com/v1/chat/completions",model:"solar-mini4:free"}
+ {id:"crowllm",key:"CROWLLM_API_KEY",allow:null,url:"https://crowllm.com/v1/chat/completions",model:"solar-mini4:free"},
+ {id:"apisfreellm",key:null,allow:null,url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
+ {id:"kilo",key:null,allow:null,url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"kilo-auto/free"}
 ]);
 function effort(q,n={},purpose="chat"){
  if(purpose!=="chat")return n.effort||"low";
@@ -23,13 +23,12 @@ function budget(level,format="default",requested){
  return Number.isInteger(requested)?Math.max(400,Math.min(limit,requested)):limit;
 }
 function applyBody(id,body,level){
- if(id==="zai")body.thinking={type:level==="high"?"enabled":"disabled"};
  if(id==="sealion"&&(!body.model||body.model===SEA_REASONING))body.chat_template_kwargs={thinking_mode:level==="high"?"on":"off"};
  return body;
 }
 function prior(id,level,task){
- const table=level==="high"?["gemini","zai","groq","nvidia","workers_ai","sealion","typhoon","crowllm","openrouter"]:level==="medium"?["gemini","groq","zai","typhoon","sealion","nvidia","workers_ai","crowllm","openrouter"]:["groq","typhoon","gemini","sealion","zai","workers_ai","nvidia","crowllm","openrouter"];
- const i=table.indexOf(id);return (i<0?table.length:i)*4+(task==="technical"&&id==="typhoon"?5:0);
+ const table=level==="high"?["gemini","groq","workers_ai","sealion","apisfreellm","kilo","crowllm","openrouter"]:level==="medium"?["gemini","groq","sealion","workers_ai","apisfreellm","kilo","crowllm","openrouter"]:["groq","gemini","workers_ai","apisfreellm","kilo","sealion","crowllm","openrouter"];
+ const i=table.indexOf(id);return (i<0?table.length:i)*4;
 }
 // A :free suffix alone is not evidence of a zero price. Fail closed on unknown
 // metadata, nonzero token ratios, fixed-price models or inaccessible pricing.
