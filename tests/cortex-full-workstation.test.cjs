@@ -122,8 +122,11 @@ test('workstation detaches pseudo-filesystems before symlink normalization and n
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
 
-test('Cortex configures requested toolsets once and verifies the real CLI list',()=>{
-  assert.match(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
+test('Cortex configures requested toolsets once through profile YAML and verifies the real CLI list',()=>{
+  assert.match(build,/yaml\.safe_load/);
+  assert.match(build,/config\["toolsets"\] = toolsets/);
+  assert.match(build,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
+  assert.doesNotMatch(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
   assert.match(build,/config set stt\.enabled true/);
   assert.match(build,/\.aksara-full-toolsets-v1/);
   assert.match(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
