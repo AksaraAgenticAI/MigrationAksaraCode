@@ -168,7 +168,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining-backupReserve)),signal);
   let emitted=false;
   try{
-   const headers={"Content-Type":"application/json",...(provider.key?{"Authorization":"Bearer "+String(process.env[provider.key]||"").trim()}:{})};
+   const headers={"Content-Type":"application/json"};
+   // Anonymous free gateways must never inherit an optional/global credential.
+   if(provider.authMode!=="anonymous"&&provider.key){const credential=String(process.env[provider.key]||"").trim();if(credential)headers.Authorization="Bearer "+credential;}
    
    if(provider.id==="openrouter"){headers["HTTP-Referer"]="https://shaifulridhwan-penulispuisigayabebas.netlify.app";headers["X-Title"]="Aksara A.I";}
    // Preserve medium reasoning for concept and follow-up questions. Only genuine
