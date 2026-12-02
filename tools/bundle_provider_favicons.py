@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""Fetch provider website favicons at build time and package them as Android resources.
-
-The app never performs favicon network requests. Gradle tracks this task's output,
-so icons are fetched once per clean build workspace and reused while up to date.
-"""
+"""Fetch provider favicons at build time and package them as Android resources."""
 import argparse
+import base64
 import os
 import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -22,47 +18,56 @@ PROVIDERS = {
     "kilo": "https://kilo.ai",
     "ai_horde": "https://stablehorde.net",
 }
-
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+TRANSPARENT_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p7sAAAAASUVORK5CYII="
+)
 
-
-def fetch_icon(provider, site):
+def fetch_icon(site):
     query = urllib.parse.urlencode({"domain_url": site, "sz": "128"})
-    url = "https://www.google.com/s2/favicons?" + query
     request = urllib.request.Request(
-        url,
+        "https://www.google.com/s2/favicons?" + query,
         headers={"User-Agent": "AksaraAI-ProviderIcon-Build/1.0"},
     )
     with urllib.request.urlopen(request, timeout=15) as response:
         data = response.read(512 * 1024 + 1)
     if len(data) > 512 * 1024 or not data.startswith(PNG_SIGNATURE):
-        raise ValueError(f"{provider}: favicon service returned a non-PNG or oversized asset")
+        raise ValueError("favicon service returned a non-PNG or oversized asset")
     return data
-
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    output = os.path.join(args.output, "drawable-nodpi")
-    os.makedirs(output, exist_ok=True)
+    drawable = os.path.join(args.output, "drawable-nodpi")
+    values = os.path.join(args.output, "values")
+    os.makedirs(drawable, exist_ok=True)
+    os.makedirs(values, exist_ok=True)
+    availability = []
     failures = []
     for provider, site in PROVIDERS.items():
-        target = os.path.join(output, f"provider_{provider}.png")
+        target = os.path.join(drawable, "provider_" + provider + ".png")
         try:
-            data = fetch_icon(provider, site)
-            with open(target, "wb") as file:
-                file.write(data)
-            print(f"Bundled {provider}: {len(data)} bytes")
+            data = fetch_icon(site)
+            available = True
+            print("Bundled " + provider + ": " + str(len(data)) + " bytes")
         except Exception as error:
-            failures.append(f"{provider}: {error}")
-            print(f"WARNING: {provider} favicon unavailable: {error}", file=sys.stderr)
+            data = TRANSPARENT_PNG
+            available = False
+            failures.append(provider + ": " + str(error))
+            print("WARNING: " + provider + " favicon unavailable: " + str(error), file=sys.stderr)
+        with open(target, "wb") as file:
+            file.write(data)
+        availability.append(
+            '    <bool name="provider_favicon_' + provider + '">' +
+            ("true" if available else "false") + "</bool>"
+        )
+    xml = "<resources>\n" + "\n".join(availability) + "\n</resources>\n"
+    with open(os.path.join(values, "provider_favicon_availability.xml"), "w", encoding="utf-8") as file:
+        file.write(xml)
+    print("Bundled " + str(len(PROVIDERS) - len(failures)) + "/" + str(len(PROVIDERS)) + " provider favicons")
     if failures:
-        # The app has a built-in native glyph fallback for any absent resource.
-        print(f"Bundled {len(PROVIDERS) - len(failures)}/{len(PROVIDERS)} provider favicons")
-    else:
-        print(f"Bundled all {len(PROVIDERS)} provider favicons")
-
+        print("\n".join(failures), file=sys.stderr)
 
 if __name__ == "__main__":
     main()
