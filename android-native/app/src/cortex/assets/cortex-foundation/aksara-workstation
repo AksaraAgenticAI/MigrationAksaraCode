@@ -101,7 +101,7 @@ else
 fi
 
 tool_fail=0
-for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2 dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities aksara-setup-storage aksara-native; do
+for tool in git gh python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2c dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities aksara-setup-storage aksara-native; do
   if ! command -v "$tool" >/dev/null; then
     echo "TOOL FAIL $tool missing"
     tool_fail=1
