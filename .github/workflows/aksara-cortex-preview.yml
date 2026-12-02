@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-termux-git-workspace]
+    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-termux-git-workspace, feat/ubuntu-termux-parity]
     paths:
       - 'android-native/**'
       - 'tests/**'
@@ -27,6 +27,9 @@ jobs:
           bash -n android-native/scripts/build-cortex-workstation.sh
           bash -n android-native/scripts/prepare-cortex-preview.sh
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-pkg
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-capabilities
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/termux-setup-storage
           node --test tests/cortex-full-workstation.test.cjs
       - name: Calculate exact workstation cache key
         id: workstation-key
@@ -98,7 +101,7 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
