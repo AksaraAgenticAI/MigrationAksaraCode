@@ -160,3 +160,28 @@ test('final archive passes without repair and disposable tree proves offline rec
   assert.match(runtime,/workstationWarning =/);
   assert.match(smoke,/HERMES FAIL/);
 });
+
+test('Ubuntu parity payload installs a safe Termux-style pkg helper and capability probes',()=>{
+  const builder=read('android-native/scripts/build-cortex-workstation.sh');
+  const pkg=read(root+'assets/cortex-foundation/aksara-pkg');
+  const caps=read(root+'assets/cortex-foundation/aksara-capabilities');
+  const storage=read(root+'assets/cortex-foundation/termux-setup-storage');
+  assert.match(builder,/aksara-pkg "\$root\/usr\/local\/bin\/pkg"/);
+  assert.match(builder,/aksara-capabilities "\$root\/usr\/local\/bin\/aksara-capabilities"/);
+  assert.match(builder,/termux-setup-storage "\$root\/usr\/local\/bin\/termux-setup-storage"/);
+  for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
+    assert.match(builder,new RegExp('\\b'+name+'\\b'));
+  assert.match(pkg,/apt-get[\\s\\S]*--no-remove/);
+  assert.match(pkg,/full-upgrade\\|dist-upgrade/);
+  assert.match(pkg,/exit 64/);
+  assert.match(caps,/No Android root, systemd service manager, Docker daemon, FUSE mount/);
+  assert.match(storage,/does not bypass Android permissions/);
+  assert.match(smoke,/aksara-capabilities --check/);
+  assert.match(smoke,/pkg full-upgrade/);
+});
+test('pkg helper blocks protected full distribution upgrades without invoking sudo',()=>{
+  const {spawnSync}=require('node:child_process');
+  const result=spawnSync('bash',[root+'assets/cortex-foundation/aksara-pkg','full-upgrade'],{encoding:'utf8'});
+  assert.equal(result.status,64);
+  assert.match(result.stderr,/Blocked: full-upgrade/);
+});
