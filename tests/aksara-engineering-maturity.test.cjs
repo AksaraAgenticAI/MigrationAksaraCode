@@ -379,7 +379,7 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
  assert.match(thinking,/ProviderHealthContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
- assert.match(p,/providerDisplayOrder\.chunked\(2\)/);
+ assert.match(p,/ProviderConnectionStatus.expected.chunked\(2\)/);
  const action=s.slice(s.indexOf('if(ai && onListen!=null)'),s.indexOf('if(ai && onRetry!=null)')+30);
  assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
