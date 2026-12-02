@@ -129,7 +129,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   }
   assert.match(appGradle,/bundleProviderFavicons/);
   assert.match(appGradle,/res\\.srcDir\\(providerFaviconsOutput\\)/);
-  assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\\(/);
+  assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor\)/);
 
   assert.match(overview,/onExpandedChange\("opencode"\)/);
