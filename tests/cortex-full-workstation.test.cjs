@@ -174,6 +174,8 @@ test('Ubuntu full-capability payload installs a safe pkg helper and capability p
   assert.match(builder,/aksara-pkg "\$root\/usr\/local\/bin\/pkg"/);
   assert.match(builder,/aksara-capabilities "\$root\/usr\/local\/bin\/aksara-capabilities"/);
   assert.match(builder,/aksara-setup-storage "\$root\/usr\/local\/bin\/aksara-setup-storage"/);
+  assert.match(builder,/aksara-native "\$root\/usr\/local\/bin\/aksara-native"/);
+  assert.match(caps,/check 'Native API bridge' aksara-native/);
   for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
     assert.match(builder,new RegExp('\\b'+name+'\\b'));
   assert.ok(pkg.includes('--no-remove'));
@@ -194,7 +196,7 @@ test('pkg helper blocks protected full distribution upgrades without invoking su
 test('existing Ubuntu installations receive full-capability helpers and an explicit non-destructive package migration',()=>{
   const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
   const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
-  assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "aksara-setup-storage"/);
+  assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native"/);
   assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
   assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
   assert.match(smoke,/--full-capability/);
