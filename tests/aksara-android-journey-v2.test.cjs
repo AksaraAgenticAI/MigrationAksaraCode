@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "201de3bd";
-const cortexChapterFingerprint = "07ab7502";
+const chapterFingerprint = "8cde5a43";
+const cortexChapterFingerprint = "4b4ecf24";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -71,7 +71,7 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturi
   assert.match(rows[28].answer,/Web Reader/);
   assert.match(rows[28].answer,/Crawler/);
   assert.match(rows[28].answer,/AI Horde Queue Beta/);
-  for (const provider of ["Gemini","Groq","Cloudflare Workers AI","NVIDIA NIM","OpenRouter","Z.AI","Typhoon","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
+  for (const provider of ["Gemini","Groq","Cloudflare Workers AI","OpenRouter","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
   assert.match(rows[0].answer,/10 AI, 1 otak/);
   assert.equal(rows[39].question,"Macam Mana Aksara Ingat Pilihan Lama?");
 });
