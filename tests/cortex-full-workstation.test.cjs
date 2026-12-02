@@ -122,8 +122,13 @@ test('workstation detaches pseudo-filesystems before symlink normalization and n
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
 
-test('Cortex configures requested toolsets once and verifies the real CLI list',()=>{
-  assert.match(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
+test('Cortex configures requested toolsets once through profile YAML and verifies the real CLI list',()=>{
+  assert.match(build,/yaml\.safe_load/);
+  assert.match(build,/config\["platform_toolsets"\] = platform_toolsets/);
+  assert.match(build,/platform_toolsets\.get\("cli", \["hermes-cli"\]\)/);
+  assert.match(build,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
+  assert.doesNotMatch(build,/config\["toolsets"\] = toolsets/);
+  assert.doesNotMatch(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
   assert.match(build,/config set stt\.enabled true/);
   assert.match(build,/\.aksara-full-toolsets-v1/);
   assert.match(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
@@ -159,4 +164,58 @@ test('final archive passes without repair and disposable tree proves offline rec
   assert.match(runtime,/runCatching \{ verifyWorkstationIfNeeded\(context\) \}\.onFailure/);
   assert.match(runtime,/workstationWarning =/);
   assert.match(smoke,/HERMES FAIL/);
+});
+
+test('Ubuntu full-capability payload installs a safe pkg helper and capability probes',()=>{
+  const builder=read('android-native/scripts/build-cortex-workstation.sh');
+  const pkg=read(root+'assets/cortex-foundation/aksara-pkg');
+  const caps=read(root+'assets/cortex-foundation/aksara-capabilities');
+  const storage=read(root+'assets/cortex-foundation/aksara-setup-storage');
+  assert.match(builder,/aksara-pkg "\$root\/usr\/local\/bin\/pkg"/);
+  assert.match(builder,/aksara-capabilities "\$root\/usr\/local\/bin\/aksara-capabilities"/);
+  assert.match(builder,/aksara-setup-storage "\$root\/usr\/local\/bin\/aksara-setup-storage"/);
+  assert.match(builder,/aksara-native "\$root\/usr\/local\/bin\/aksara-native"/);
+  assert.match(caps,/check 'Native API bridge' aksara-native/);
+  for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
+    assert.match(builder,new RegExp('\\b'+name+'\\b'));
+  assert.ok(pkg.includes('--no-remove'));
+  assert.ok(pkg.includes('full-upgrade|dist-upgrade'));
+  assert.match(pkg,/exit 64/);
+  assert.match(caps,/No Android root, systemd service manager, Docker daemon, FUSE mount/);
+  assert.match(storage,/does not bypass Android permissions/);
+  assert.match(smoke,/aksara-capabilities --check/);
+  assert.match(smoke,/pkg full-upgrade/);
+});
+test('pkg helper blocks protected full distribution upgrades without invoking sudo',()=>{
+  const {spawnSync}=require('node:child_process');
+  const result=spawnSync('bash',[root+'assets/cortex-foundation/aksara-pkg','full-upgrade'],{encoding:'utf8'});
+  assert.equal(result.status,64);
+  assert.match(result.stderr,/Blocked: full-upgrade/);
+});
+
+test('existing Ubuntu installations receive full-capability helpers and an explicit non-destructive package migration',()=>{
+  const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
+  const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
+  assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native"/);
+  assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
+  assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
+  assert.match(smoke,/--full-capability/);
+  assert.match(smoke,/SETUJU/);
+  assert.match(smoke,/apt-get -s --no-install-recommends --no-remove install/);
+  assert.match(smoke,/HOME and projects are not removed/);
+  assert.match(smoke,/full-capability-v1/);
+});
+
+
+test('Hermes optional toolsets are configured non-interactively in the profile YAML',()=>{
+  const builder=read('android-native/scripts/build-cortex-workstation.sh');
+  assert.match(builder,/yaml\.safe_load/);
+  assert.match(builder,/config\["platform_toolsets"\] = platform_toolsets/);
+  assert.match(builder,/platform_toolsets\.get\("cli", \["hermes-cli"\]\)/);
+  assert.match(builder,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
+  assert.doesNotMatch(builder,/config\["toolsets"\] = toolsets/);
+  assert.doesNotMatch(builder,/tools enable video/);
+  assert.match(builder,/Hermes profile config was not created/);
+  assert.match(builder,/Hermes STT config-only capability is not enabled/);
+  assert.match(builder,/Video\/X search\/context engine\/A2A may legitimately remain unavailable/);
 });

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Allowlisted Android API requests for Aksara Ubuntu. No arbitrary intents or shell execution."""
+import argparse
+import json
+import os
+import sys
+import time
+import uuid
+from pathlib import Path
+
+ACTIONS = ("status", "battery", "storage", "clipboard-get", "clipboard-set", "notify", "open", "share", "notification-settings", "storage-settings")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="aksara-native",
+        description="Call supported Android APIs through the foreground Aksara native bridge.",
+    )
+    sub = parser.add_subparsers(dest="action", required=True)
+    for action in ACTIONS:
+        command = sub.add_parser(action)
+        if action in ("clipboard-set", "notify", "open", "share"):
+            command.add_argument("value", help="Text or HTTP(S) URL for this operation")
+    args = parser.parse_args()
+    root_value = os.environ.get("CORTEX_ROOT")
+    if not root_value:
+        print("Aksara Native Bridge: CORTEX_ROOT is unavailable.", file=sys.stderr)
+        return 2
+    root = Path(root_value).resolve()
+    tmp = root / "tmp"
+    if not tmp.is_dir() or not tmp.resolve().is_relative_to(root):
+        print("Aksara Native Bridge: guest tmp directory is unavailable.", file=sys.stderr)
+        return 2
+    request = tmp / "aksara-native-request.json"
+    response = tmp / "aksara-native-response.json"
+    lock = tmp / ".aksara-native.lock"
+    try:
+        if lock.exists() and time.time() - lock.stat().st_mtime > 90:
+            lock.unlink(missing_ok=True)
+        lock_fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        print("Aksara Native Bridge is busy. Wait for the current request.", file=sys.stderr)
+        return 3
+    os.close(lock_fd)
+    if request.is_symlink() or response.is_symlink():
+        lock.unlink(missing_ok=True)
+        print("Aksara Native Bridge IPC path is unsafe.", file=sys.stderr)
+        return 2
+    request_id = str(uuid.uuid4())
+    payload = {"id": request_id, "action": args.action, "value": getattr(args, "value", "")}
+    pending = tmp / (".aksara-native-request-" + request_id)
+    try:
+        pending.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(pending, request)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if response.is_file() and not response.is_symlink():
+                try:
+                    result = json.loads(response.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    time.sleep(0.2)
+                    continue
+                if result.get("id") == request_id:
+                    response.unlink(missing_ok=True)
+                    if result.get("ok") is True:
+                        print(result.get("result", "OK"))
+                        return 0
+                    print("Aksara Native Bridge: " + str(result.get("error", "operation failed")), file=sys.stderr)
+                    return 1
+            time.sleep(0.25)
+        print("Aksara Native Bridge timeout. Keep Aksara Linux open and retry.", file=sys.stderr)
+        return 124
+    finally:
+        pending.unlink(missing_ok=True)
+        lock.unlink(missing_ok=True)
+        if request.exists():
+            try:
+                data = json.loads(request.read_text(encoding="utf-8"))
+                if data.get("id") == request_id:
+                    request.unlink(missing_ok=True)
+            except (OSError, ValueError):
+                pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
