@@ -1,8 +1,6 @@
 name: Aksara AI Beta Kali Linux ARM64
+# Kali Linux payload is retained for explicit maintenance runs only.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       refresh_kali:
@@ -21,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build-kali:
-    # Build release QA automatically on main pushes; manual dispatch remains available.
+    # Manual Kali maintenance only; Cortex owns the main APK release pipeline.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 150
