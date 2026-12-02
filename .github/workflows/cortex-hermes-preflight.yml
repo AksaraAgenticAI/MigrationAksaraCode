@@ -36,8 +36,19 @@ jobs:
       - name: Run native agent source and host orchestration regressions (no APK)
         run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-full-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-obsidian-ui.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs
       - name: Verify completion verdict against exact pinned Hermes upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           pin=$(sed -n 's/^hermes_commit=//p' android-native/app/src/cortex/assets/cortex-foundation/aksara-agents)
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/NousResearch/hermes-agent/$pin/hermes_cli/update_cmd_maint.py" -o /tmp/hermes-pinned-maint.py
+          raw="https://raw.githubusercontent.com/NousResearch/hermes-agent/$pin/hermes_cli/update_cmd_maint.py"
+          if ! curl --fail --silent --show-error --location --retry 4 --retry-all-errors --retry-delay 3 --retry-max-time 90 --connect-timeout 15 --max-time 45 "$raw" -o /tmp/hermes-pinned-maint.py; then
+            echo "::notice::Raw GitHub source was unavailable; retrying the same pinned file through the authenticated GitHub Contents API."
+            api="https://api.github.com/repos/NousResearch/hermes-agent/contents/hermes_cli/update_cmd_maint.py?ref=$pin"
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 90 --connect-timeout 15 --max-time 45 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github.raw" \
+              "$api" -o /tmp/hermes-pinned-maint.py
+          fi
+          test -s /tmp/hermes-pinned-maint.py
           python3 android-native/ci/test-cortex-hermes-upstream-contract.py /tmp/hermes-pinned-maint.py
