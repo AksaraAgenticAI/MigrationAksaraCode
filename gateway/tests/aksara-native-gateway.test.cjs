@@ -326,7 +326,7 @@ test("Gemini quota diagnostics respect RetryInfo without exposing project or quo
 test("APIsFreeLLM and Kilo health accept provider-matched non-empty HTTP 200 inference",()=>{
  for(const id of ["apisfreellm","kilo"]){
   const result=G.healthProbeResult(id,{provider:id,model:id+"-free",reply:"The service is responding normally."},1000,1450);
-  assert.equal(result.status,"online",id);assert.equal(result.http,200,id);assert.equal(result.reason,"synthetic_inference_verified",id);
+  assert.equal(result.status,"online",id);assert.equal(result.http,200,id);assert.equal(result.reason,"anonymous_free_inference_verified",id);
  }
  const mismatch=G.healthProbeResult("kilo",{provider:"apisfreellm",model:"free",reply:"OK"},1000,1100);
  assert.equal(mismatch.status,"unverified");assert.equal(mismatch.http,undefined);
