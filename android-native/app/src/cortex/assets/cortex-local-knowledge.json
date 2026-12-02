@@ -18,7 +18,7 @@
       ],
       "facts": [
         "Aku Aksara A.I., pembantu AI yang Shaiful Ridhwan bina untuk web dan Android Native. Architecture aku gabungkan native logic, memory, skills, tool routing dan model cloud.",
-        "Adaptive AI memilih antara sembilan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, Z.AI, Typhoon, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan. Status provider sebenar bergantung pada runtime, bukan registry offline.",
+        "Adaptive AI memilih antara lapan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan. Status provider sebenar bergantung pada runtime, bukan registry offline.",
         "Aksara Local menjawab fakta yang dibekalkan dalam APK tanpa panggilan model cloud; ia bukan LLM on-device."
       ]
     },
@@ -64,10 +64,11 @@
         "adaptive ai",
         "multi ai",
         "openrouter",
-        "nvidia nim"
+        "apisfreellm",
+        "kilo gateway"
       ],
       "facts": [
-        "Adaptive AI memilih antara sembilan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, Z.AI, Typhoon, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan.",
+        "Adaptive AI memilih antara lapan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan.",
         "Status online, quota dan model aktif mesti disemak melalui runtime. Ready bukan bukti semua provider berjaya menjawab.",
         "Routing dan fallback memilih laluan yang layak. Full context fallback untuk chat teks boleh membawa sejarah, ringkasan dan nota memory apabila context sharing aktif.",
         "Maximum Thinking menyasarkan effort tertinggi yang disokong setiap provider dalam konfigurasi yang sedang dibangunkan; capability setiap model masih berbeza."
