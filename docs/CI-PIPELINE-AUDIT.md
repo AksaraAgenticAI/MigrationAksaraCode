@@ -34,7 +34,7 @@ Audit baseline: `main` at `f91e92404f18c83fe1f9f4842bbc60b2f530438d` (2026-12-02
 - Android Source Checks `#409` on main: passed.
 - Android Source Checks `#410` for an open PR: passed.
 - Previous source-check failure `#403`: provider test regressions included an undefined `shouldRetryZaiHealth` symbol; a later source-check run `#407` passed.
-- Hermes preflight run `#251`: failed while fetching the pinned upstream source after repeated HTTP 429 responses. This is an external rate-limit failure, not proof of an application regression.
+- Hermes preflight run `#251`: failed while fetching the pinned upstream source after repeated HTTP 429 responses. This is an external rate-limit failure, not proof of an application regression. The preflight now retries transient HTTP failures and falls back to the authenticated GitHub Contents API for the exact same pinned commit.
 - Cortex run `#318`: Workstation smoke failed because the expected `aria2` executable was missing. The one-line correction exists in open PR #49; run `#319` on that PR branch passed all three jobs. It is not yet part of the audited main commit.
 
 ## Remaining manual repository settings
