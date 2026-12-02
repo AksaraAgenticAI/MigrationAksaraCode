@@ -35,6 +35,8 @@ val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
     outputs.dir(providerFaviconsOutput)
     commandLine("python3", script.absolutePath, "--output", providerFaviconsOutput.get().asFile.absolutePath)
 }
+tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
+
 val bundleOfficialSkills = tasks.register<Exec>("bundleOfficialSkills") {
     val script = rootProject.file("tools/bundle_official_skills.py")
     val pins = rootProject.file("tools/official-skills-sources.json")
