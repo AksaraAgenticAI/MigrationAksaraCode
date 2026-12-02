@@ -69,12 +69,19 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
                 Text(name,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.heading)
             }
-            Box(Modifier.width(bubbleWidth).clip(bubbleShape)
-                .background(if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble)
-                
-                .padding(horizontal=11.dp,vertical=8.dp)){
-                if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp,fontFamily=FluidityTypography.body)}
-                else AgentMarkdown(value.take(100000))
+            AksaraGlassSurface(
+                modifier=Modifier.width(bubbleWidth),
+                radius=22.dp,
+                shape=bubbleShape,
+                blur=3.dp,
+                role=LiquidGlassRole.Bubble,
+                border=Color.Transparent,
+                bubbleTint=if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble
+            ) {
+                Box(Modifier.padding(horizontal=11.dp,vertical=8.dp)) {
+                    if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp,fontFamily=FluidityTypography.body)}
+                    else AgentMarkdown(value.take(100000))
+                }
             }
             if(status!=null&&status !in setOf("Completed","Verified"))
                 Text(status,color=uiTextColor(agentMuted),fontSize=10.sp)
