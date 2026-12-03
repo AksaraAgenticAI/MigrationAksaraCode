@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.BackendRoutes
 import okhttp3.MediaType.Companion.toMediaType
@@ -40,7 +39,6 @@ private object AksaraReportClient {
                 .put("category",category)
                 .put("title",title)
                 .put("description",description)
-                .put("appVersion",BuildConfig.VERSION_NAME)
                 .put("publicDisclosureConfirmed",true)
             val origin=BackendRoutes.PRODUCTION.trimEnd('/')
             val request=Request.Builder()
