@@ -372,7 +372,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(voice,/if\(!ended\)\{ended=true;client.close\(\);latestClose\(\)\}/);
  assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
  assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)/);
- assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
+ assert.match(screen,/App CPU excludes Linux child processes/);
 });
 
 test("Phase IV shares provider overview, inline Listen and simplified display-only Cortex facts",()=>{
