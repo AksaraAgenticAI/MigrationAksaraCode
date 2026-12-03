@@ -164,7 +164,9 @@ internal object CortexPreviewRuntime {
      */
     private fun guestPath(context: Context, path: String): String {
         val root = Environment.getCortexRoot(context)
-        val prefixes = listOf(root.absolutePath, root.canonicalPath)
+        val physicalAlias = agentRoot(context)
+        val prefixes = listOf(root.absolutePath, root.canonicalPath,
+            physicalAlias.absolutePath, physicalAlias.canonicalPath)
             .distinct().sortedByDescending { it.length }
         return path.split(File.pathSeparatorChar)
             .asSequence()
