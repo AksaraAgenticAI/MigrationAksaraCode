@@ -137,7 +137,7 @@ test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()
  assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
  const navigation=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
  assert.match(navigation,/WorkspaceHeaderIcon\(icon:String,label:String/);
- assert.match(s,/\.size\(40\.dp\)/);
+ assert.match(navigation,/\.size\(40\.dp\)/);
  assert.doesNotMatch(s,/CortexAction\(item,icon/);
 });
 
