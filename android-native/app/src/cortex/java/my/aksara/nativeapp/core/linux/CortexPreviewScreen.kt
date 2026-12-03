@@ -872,7 +872,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                 }
                 "Doctor" -> {
-                    CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
+                    CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog=if(dialogOrigin=="Cortex Hub")"Cortex Hub" else "";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
                     CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
                 }
@@ -1258,7 +1258,7 @@ private fun CortexCommandLibrary() {
                 }
             }
         }
-        Text("${filtered.size} commands · Copy untuk salin ke terminal",color=uiTextColor(muted),fontSize=10.sp)
+        Text("${filtered.size} commands · Copy untuk salin ke terminal. Command hanya berjalan bila kau paste dan tekan Enter.",color=uiTextColor(muted),fontSize=9.sp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             items(filtered,key={it.title}) { entry ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=glassEdge.copy(alpha=.7f)) {
@@ -1362,7 +1362,7 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
     val m=metrics
     if(m==null) Text("Menunggu bacaan runtime…",color=uiTextColor(muted),fontSize=12.sp)
     else {
-        CortexMeter("Aksara CPU",m.cpu)
+        CortexMeter("Aksara App CPU",m.cpu)
         CortexMeter("Device RAM",m.memory)
         CortexMeter("Storage Usage",m.storage)
         CortexStatusLine("Available RAM",m.availableRam?.let{android.text.format.Formatter.formatFileSize(context,it)} ?: "—")
