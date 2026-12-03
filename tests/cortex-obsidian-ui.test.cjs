@@ -35,7 +35,7 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
 test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
  assert.match(s,/CortexCompactMetrics\(runtimeMetrics\)/);
  assert.match(s,/App CPU excludes Linux child processes/);
- assert.match(s,/Runtime & Performance/);
+ assert.match(s,/Monitor Runtime/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -147,7 +147,7 @@ test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
  const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage","cortex-folder"/);
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
- assert.match(s,/AksaraSettingsRow\("Runtime & Performance","gauge"/);
+ assert.match(s,/AksaraSettingsRow\("Monitor Runtime","gauge"/);
 });
 
 test('Command Library is searchable, scrollable and copies each exact command',()=>{
@@ -161,4 +161,27 @@ test('Command Library is searchable, scrollable and copies each exact command',(
    assert.ok(s.includes(command),"missing command: " + command);
  }
  assert.match(s,/dialogOrigin=="Cortex Hub"/);
+});
+
+test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
+ const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
+ const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
+ const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceLiveActivity(true)')[0];
+ assert.match(s,/Spacer\(Modifier\.height\(5\.dp\)\)/);
+ assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Command Library"/);
+ assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
+ assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
+ assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
+ const sessionHeader=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp)'),s.indexOf('HorizontalDivider(color=glassEdge.copy(alpha=.45f)'));
+ assert.ok(sessionHeader.indexOf('modifier=Modifier.weight(1f)') < sessionHeader.indexOf('CortexCompactMetrics(runtimeMetrics)'));
+ assert.match(sessionHeader,/CortexCompactMetrics\(runtimeMetrics\)/);
+});
+test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
+ assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
+ assert.match(s,/Text\(entry\.command,color=uiTextColor\(pale\)/);
+ assert.match(s,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(16\.dp\),if\(copied==entry\.title\)green else AksaraUnifiedGlass\.primary\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.White\.copy\(alpha=\.14f\)\)/);
+ const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
+ assert.match(shared,/iconColor:Color=AksaraColors\.gold/);
+ assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(20\.dp\),iconColor\)/);
 });
