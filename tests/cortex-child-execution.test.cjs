@@ -62,3 +62,21 @@ test('Cortex exposes Git to gh and opens queued browser requests in the built-in
  assert.match(browser,/handler\.cancel\(\)/);
  assert.match(browser,/allowFileAccess = false/);
 });
+
+test('Cortex GitHub CLI build avoids Android-seccomp-blocked Go executable lookup',()=>{
+ const resolver=fs.readFileSync('android-native/tools/cortex-gh-safeexec/lookpath.go','utf8');
+ const module=fs.readFileSync('android-native/tools/cortex-gh-safeexec/go.mod','utf8');
+ const build=fs.readFileSync('android-native/scripts/build-cortex-workstation.sh','utf8');
+ const workflow=fs.readFileSync('.github/workflows/aksara-cortex-preview.yml','utf8');
+ assert.match(module,/module github\.com\/cli\/safeexec/);
+ assert.match(resolver,/os\.Stat\(/);
+ assert.match(resolver,/Mode\(\)\.Perm\(\).*0111/);
+ assert.doesNotMatch(resolver,/exec\.LookPath\(/);
+ assert.match(build,/go mod edit -replace="github\.com\/cli\/safeexec=/);
+ assert.match(build,/GOOS=linux GOARCH=arm64 go build/);
+ assert.match(build,/sudo install -m 755 "\$work\/gh" "\$root\/usr\/bin\/gh"/);
+ assert.match(build,/gh auth setup-git --hostname github\.com --force/);
+ assert.match(build,/credential\.https:\/\/github\.com\.helper/);
+ assert.match(workflow,/actions\/setup-go@v5/);
+ assert.match(workflow,/android-native\/tools\/cortex-gh-safeexec/);
+});
