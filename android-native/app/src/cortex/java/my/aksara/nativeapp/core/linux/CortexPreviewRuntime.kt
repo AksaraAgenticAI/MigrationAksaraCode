@@ -322,6 +322,12 @@ internal object CortexPreviewRuntime {
                 }
             } finally { temp.delete() }
         }
+        // Keep gh's Go executable lookup stable on both fresh and upgraded rootfs installs.
+        // The absolute target is resolved inside the Ubuntu guest, not Android's host filesystem.
+        val git = File(dir,"git")
+        if (!git.exists() && !Files.isSymbolicLink(git.toPath())) {
+            Files.createSymbolicLink(git.toPath(), File("/usr/bin/git").toPath())
+        }
         val opener = File(dir,"xdg-open")
         if (!opener.exists() && !Files.isSymbolicLink(opener.toPath())) {
             Files.createSymbolicLink(opener.toPath(),File("aksara-browser").toPath())
