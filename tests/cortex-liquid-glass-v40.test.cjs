@@ -8,7 +8,10 @@ const p=fs.readFileSync(root+'CortexPanelProbe.kt','utf8');
 test('shared modal and fixed runtime layout',()=>{
  assert.match(s,/AksaraGlassModal\(onClose=onClose/);
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
- assert.match(s,/CortexOrbit\(vm.status,stateColor/);
+ const about=s.slice(s.indexOf('"About Cortex" -> {'),s.indexOf('"Smart Clipboard" -> {'));
+ assert.ok(about.length>0,"About Cortex dialog block exists");
+ assert.match(about,/painterResource\(R\.drawable\.ubuntu_circle_of_friends\)/);
+ assert.doesNotMatch(about,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);
  assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
