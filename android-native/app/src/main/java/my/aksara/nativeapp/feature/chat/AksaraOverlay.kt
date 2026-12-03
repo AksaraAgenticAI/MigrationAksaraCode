@@ -223,7 +223,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
                             ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
-                                onExpandedChange={expandedProviderId=it},onOpenLinux={id->onNavigate("launch-"+id)})
+                                onExpandedChange={expandedProviderId=it})
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
@@ -266,7 +266,7 @@ import my.aksara.nativeapp.feature.tools.*
                             NativeThinkingContent(state,onMode)
                             Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
                                 ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
-                                    onExpandedChange={expandedProviderId=it},onOpenLinux={id->onNavigate("launch-"+id)})
+                                    onExpandedChange={expandedProviderId=it})
                             }
                         }
                         "attachments" -> {
