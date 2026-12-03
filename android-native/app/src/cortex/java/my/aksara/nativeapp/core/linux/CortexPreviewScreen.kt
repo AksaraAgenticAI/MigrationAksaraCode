@@ -730,9 +730,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     }
     CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
     browserRequest?.let { url ->
-        CortexModal("Open Android Browser",onClose={browserRequest=null}) {
+        CortexModal("Open Cortex Browser",onClose={browserRequest=null}) {
             Text(url,color=uiTextColor(pale),maxLines=6,fontSize=12.sp)
-            CortexModalAction("Open Browser","external") { browserRequest=null;runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) } }
+            CortexModalAction("Open Cortex Browser","external") {
+                browserRequest=null
+                runCatching { context.startActivity(Intent(context,CortexBrowserActivity::class.java).putExtra(CortexBrowserActivity.EXTRA_URL,url)) }
+            }
         }
     }
     if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
@@ -1481,7 +1484,7 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     }
     account?.let{CortexStatusLine("GitHub Account",it,if(it=="Verification Failed") gold else green)}
     if(local["gh"]=="Missing") CortexModalAction("Install GitHub CLI","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y gh git")}
-    if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("gh auth login --hostname github.com --web --git-protocol https")}
+    if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("PATH=/usr/local/bin:/usr/bin:/bin gh auth login --hostname github.com --web --git-protocol https")}
     if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","settings"){command(CortexPreviewRuntime.credentialCommand)}
     if(local["git"]=="Detected") {
         CortexModalAction("Open Projects Folder","cortex-folder") {
