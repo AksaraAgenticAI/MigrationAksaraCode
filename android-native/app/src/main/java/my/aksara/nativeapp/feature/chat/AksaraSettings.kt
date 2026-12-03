@@ -76,7 +76,6 @@ internal fun AksaraSettings(
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
                             "Notification"->"Notification"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
-                            "Notification"->"Notification"
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
