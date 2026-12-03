@@ -1317,7 +1317,7 @@ private data class CortexMetrics(val cpu:Float?,val memory:Float?,val storage:Fl
 internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
     if(cpuDelta<0 || elapsed<500L || cores<1)null else (cpuDelta.toDouble()/(elapsed.toDouble()*cores)).coerceIn(0.0,1.0).toFloat()
 
-/** One lifecycle-scoped measurement shared by the strip and Runtime dialog. */
+/** One lifecycle-scoped measurement shared by compact header metrics and Runtime & Performance. */
 @Composable private fun rememberCortexMetrics(readySince:Long):CortexMetrics? {
     val context=LocalContext.current.applicationContext
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
