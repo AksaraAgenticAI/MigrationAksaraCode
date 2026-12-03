@@ -403,10 +403,7 @@ const val WelcomeText = "Good to see you, curious mind."
       }
       }
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
-          onDialogVisibilityChange={todayDialogVisible=it},memoryEnabled=state.memoryEnabled,
-          tutorialProviders=state.providers,modalBackdrop=todayBackdrop,onTutorialTry={text->
-              tutorialDraft=text;todayOpen=false;navigateDashboard(chatPage)
-          })
+          onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
       }
       }
     }
