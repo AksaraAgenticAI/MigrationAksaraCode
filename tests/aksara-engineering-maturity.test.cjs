@@ -148,7 +148,8 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(a,/language:String="en"/);
   assert.match(a,/iconHex:String="F4F7FB"/);
   assert.match(a,/accentHex:String="F4F7FB"/);
-  assert.match(a,/wallpaper:String="ocean"/);
+  assert.match(a,/wallpaper:String="veil_of_clouds"/);
+  assert.match(a,/builtInWallpaperIds/);
   assert.match(a,/getSharedPreferences\("aksara_appearance_v1"/);
   assert.match(a,/Regex\("\[0-9A-F\]\{6\}"\)/);
   assert.match(a,/clean=="000000" \|\| it.luminance\(\)>=.32f/);
@@ -166,6 +167,9 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
   assert.match(w,/state\?\.wallpaper=="custom"/);
   assert.match(w,/R.drawable.aksara_ocean/);
+  assert.match(w,/R.drawable.veil_of_clouds/);
+  assert.match(u,/"Veil of Clouds"/);
+  assert.match(u,/"Deep Ocean"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
   assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
 });

@@ -36,6 +36,20 @@ import my.aksara.nativeapp.core.design.*
 private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
+private val builtInWallpaperOptions=listOf(
+    "ocean" to "Deep Ocean",
+    "behind_the_rose_wall" to "Behind The Rose Wall",
+    "moonlight_farewell" to "Moonlight Farewell",
+    "nostalgic_horizon" to "Nostalgic Horizon",
+    "the_apothecarys_rose" to "The Apothecarys Rose",
+    "the_creation_of_cat" to "The Creation of Cat",
+    "the_opened_heavens" to "The Opened Heavens",
+    "twilight_butterfly_meadow" to "Twilight Butterfly Meadow",
+    "veil_of_clouds" to "Veil of Clouds",
+    "where_shadow_meets_light" to "Where Shadow Meets Light"
+)
+private fun wallpaperDisplayName(id:String):String =
+    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Veil of Clouds"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "language"->uiLabel("App Language","Bahasa Aplikasi")
     "colors"->uiLabel("Colors","Warna")
@@ -72,7 +86,9 @@ private val appearancePresets=listOf(
         "wallpaper"->{
             AppearancePreview()
             AksaraSettingsCluster {
-                AksaraSettingsRow("Deep Ocean","image",{controller.wallpaper("ocean")},if(appearance.wallpaper=="ocean")uiLabel("Selected","Dipilih") else null)
+                builtInWallpaperOptions.forEach { (id,title) ->
+                    AksaraSettingsRow(title,"image",{controller.wallpaper(id)},if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null)
+                }
                 if(controller.photo.isFile)AksaraSettingsRow(uiLabel("Imported Photo","Gambar Diimport"),"image",{controller.wallpaper("custom")},if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null)
             }
             AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="image",enabled=!importing)
@@ -82,7 +98,7 @@ private val appearancePresets=listOf(
             AksaraSettingsCluster {
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
-                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");else->"Deep Ocean"})
+                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
             }
             if(resetConfirm) {
                 AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
