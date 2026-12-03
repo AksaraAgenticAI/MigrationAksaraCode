@@ -105,13 +105,20 @@ import my.aksara.nativeapp.core.design.*
             agentNames.forEach { name ->
                 val id=if(name=="OpenCode")"opencode" else "hermes"
                 val evidence=if(id=="hermes")hermesEvidence else opencodeEvidence
-                val installed=evidence in setOf("Installed","Verified","Setup Required","Degraded","Installed (last inference passed)")
+                val installed=evidence in setOf("Installed","Verified","Installed (last inference passed)")
                 val status=when {
                     evidence=="Checking" -> "Checking…"
                     evidence=="Interrupted" -> "Install interrupted"
-                    installed -> "Installed"
+                    evidence=="Setup Required" -> "Setup required"
+                    evidence=="Degraded" -> "Installed · Degraded"
+                    evidence=="Installed (last inference passed)" -> "Verified"
                     evidence=="Unknown" -> "Status unavailable"
-                    else -> "Not installed"
+                    else -> evidence.takeIf { it=="Verified" || it=="Installed" } ?: "Not installed"
+                }
+                val statusColor=when {
+                    installed -> ProviderStatusPalette.online
+                    evidence in setOf("Setup Required","Degraded") -> ProviderStatusPalette.ready
+                    else -> AksaraUnifiedGlass.secondary
                 }
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
                     Row(
@@ -126,7 +133,7 @@ import my.aksara.nativeapp.core.design.*
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
                         AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
-                        AksaraText(status,size=10f,line=13f,color=if(installed)ProviderStatusPalette.online else AksaraUnifiedGlass.secondary)
+                        AksaraText(status,size=10f,line=13f,color=statusColor)
                     }
                 }
             }
