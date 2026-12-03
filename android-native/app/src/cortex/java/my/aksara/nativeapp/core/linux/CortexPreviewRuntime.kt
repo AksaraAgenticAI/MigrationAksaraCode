@@ -17,7 +17,7 @@ internal object CortexPreviewRuntime {
     const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
-    const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
+    const val credentialCommand = "PATH=/usr/local/bin:/usr/bin:/bin gh auth setup-git --hostname github.com --force"
     const val trustCommand = "repo=\$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\\n' 'Not inside a Git repository. Open ~/projects, then clone with gh repo clone OWNER/REPO.'; exit 2; }; git config --global --add safe.directory \"\$repo\" && git -C \"\$repo\" status"
     private val installLock = Any()
     @Volatile var workstationWarning: String? = null
