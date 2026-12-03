@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.BuildConfig
 import java.io.File
 import my.aksara.nativeapp.core.design.*
 import java.text.DateFormat
@@ -20,39 +22,56 @@ import java.util.Date
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit,onOpenLinux:()->Unit
+    expandedId:String,onExpandedChange:(String)->Unit,onOpenLinux:(String)->Unit
 ){
     val context=LocalContext.current
     val agentNames=listOf("OpenCode","Hermes Agent")
     var installedAgents by remember(context){mutableStateOf(emptySet<String>())}
-    var hermesEvidence by remember(context){mutableStateOf("Unverified")}
+    var opencodeEvidence by remember(context){mutableStateOf("Checking")}
+    var hermesEvidence by remember(context){mutableStateOf("Checking")}
     var hermesPhase by remember(context){mutableStateOf("")}
     LaunchedEffect(context,expandedId){
         if(expandedId!="opencode")return@LaunchedEffect
         while(true){
-            installedAgents=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                runCatching{
-                    val root=AksaraLinuxRuntime.rootfs(context)
-                    if(!AksaraLinuxRuntime.installed(context))emptySet<String>() else buildSet {
-                        if(File(root,"usr/local/bin/opencode").isFile || File(root,"root/.local/bin/opencode").isFile)add("OpenCode")
-                        if(listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())})add("Hermes Agent")
-                    }
-                }.getOrDefault(emptySet())
-            }
-            hermesEvidence=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                val root=AksaraLinuxRuntime.rootfs(context)
-                when{
-                    File(root,"root/.local/state/aksara-agents/install-pending-hermes").isFile->"Install pending"
-                    File(root,"root/.local/state/aksara-agents/setup-pending-hermes").isFile->"Setup required"
-                    File(root,"root/.local/state/aksara-agents/ready-hermes").isFile->"Test passed"
-                    !File(root,"root/.hermes/config.yaml").isFile->"Setup required"
-                    else->"Installed"
+            val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                if(BuildConfig.CORTEX_PREVIEW){
+                    mapOf(
+                        "opencode" to runCatching{CortexAgentRuntime.health(context,"opencode")}.getOrDefault("Unknown"),
+                        "hermes" to runCatching{CortexAgentRuntime.health(context,"hermes")}.getOrDefault("Unknown")
+                    )
+                }else{
+                    runCatching{
+                        val root=AksaraLinuxRuntime.rootfs(context)
+                        if(!AksaraLinuxRuntime.installed(context)) mapOf("opencode" to "Not Installed","hermes" to "Not Installed")
+                        else{
+                            val stateDir=File(root,"root/.local/state/aksara-agents")
+                            val opencode=File(root,"usr/local/bin/opencode").isFile||File(root,"root/.local/bin/opencode").isFile
+                            val hermes= listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())}
+                            val codeState=when{File(stateDir,"install-pending-opencode").isFile->"Interrupted";opencode->"Installed";else->"Not Installed"}
+                            val hermesState=when{
+                                File(stateDir,"install-pending-hermes").isFile->"Interrupted"
+                                !hermes->"Not Installed"
+                                File(stateDir,"setup-pending-hermes").isFile||!File(root,"root/.hermes/config.yaml").isFile->"Setup Required"
+                                File(stateDir,"ready-hermes").isFile->"Verified"
+                                else->"Installed"
+                            }
+                            mapOf("opencode" to codeState,"hermes" to hermesState)
+                        }
+                    }.getOrDefault(mapOf("opencode" to "Unknown","hermes" to "Unknown"))
                 }
             }
+            opencodeEvidence=health["opencode"]?: "Unknown"
+            hermesEvidence=health["hermes"]?: "Unknown"
+            installedAgents=health.filterValues{it in setOf("Installed","Verified","Setup Required","Degraded")}.keys
             hermesPhase=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                runCatching{ val file=File(AksaraLinuxRuntime.rootfs(context),"root/.local/state/aksara-agents/hermes-phase"); if(file.isFile&&file.length() in 1L..256L)file.readText().trim().take(100) else "" }.getOrDefault("")
+                runCatching{
+                    val stateDir=if(BuildConfig.CORTEX_PREVIEW) File(CortexAgentRuntime.home(context),".local/state/aksara-agents")
+                        else File(AksaraLinuxRuntime.rootfs(context),"root/.local/state/aksara-agents")
+                    val file=File(stateDir,"hermes-phase")
+                    if(file.isFile&&file.length() in 1L..256L)file.readText().trim().take(100) else ""
+                }.getOrDefault("")
             }
-            kotlinx.coroutines.delay(2000)
+            kotlinx.coroutines.delay(5000)
         }
     }
     val liveSessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
@@ -103,7 +122,7 @@ import java.util.Date
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        AksaraText("KALI · AGENT RUNTIME",Modifier.weight(1f),size=10f,weight=650,color=AksaraColors.gold)
+                        AksaraText(if(BuildConfig.CORTEX_PREVIEW)"CORTEX · AGENT RUNTIME" else "KALI · AGENT RUNTIME",Modifier.weight(1f),size=10f,weight=650,color=AksaraColors.gold)
                         AksaraText("${installedAgents.size}/2 Installed",size=11f,weight=650,color=if(installedAgents.size==2)ProviderStatusPalette.online else ProviderStatusPalette.ready)
                     }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -119,7 +138,8 @@ import java.util.Date
                 val active=liveSessions.any{it.name==name && it.running && !it.ended}
                 val features=if(id=="opencode")listOf("Code generation","Debugging","Repository analysis","Terminal execution") else listOf("Persistent memory","Skill learning","Adaptive reasoning","Tool execution")
                 val accent=AksaraColors.gold
-                val pending=id=="hermes"&&hermesEvidence in setOf("Install pending","Setup required")
+                val evidence=if(id=="hermes")hermesEvidence else opencodeEvidence
+                val pending=evidence in setOf("Interrupted","Setup Required","Install pending","Setup required")
                 val pulse=if(active&&aksaraMotionAllowed()){
                     val transition=rememberInfiniteTransition(label="agent-pulse")
                     val opacity by transition.animateFloat(initialValue=.55f,targetValue=1f,animationSpec=infiniteRepeatable(tween(420),RepeatMode.Reverse),label="agent-icon")
@@ -135,7 +155,7 @@ import java.util.Date
                                 AksaraText(name,size=15f,line=19f,weight=700,color=accent)
                                 AksaraText(if(id=="opencode")"Agentic Software Engineering" else "Adaptive Agentic Intelligence",size=10f,line=13f,color=AksaraColors.muted)
                             }
-                            AksaraText(if(pending)hermesEvidence else if(active)"Session active" else if(installed && id=="hermes")hermesEvidence else if(installed)"Installed" else "Not installed",size=9f,color=if(!pending&&(active||(installed&&id=="hermes"&&hermesEvidence=="Test passed")))ProviderStatusPalette.online else accent)
+                            AksaraText(if(active)"Session active" else when(evidence){"Checking"->"Checking…";"Not Installed"->"Not installed";"Interrupted"->"Install interrupted";"Degraded"->"Installed · Degraded";"Setup Required"->"Setup required";"Installed"->"Installed";"Verified"->"Verified";"Installed (last inference passed)"->"Verified";else->"Status unavailable"},size=9f,color=if(active||evidence in setOf("Installed","Verified","Installed (last inference passed)"))ProviderStatusPalette.online else accent)
                         }
                         features.chunked(2).forEach{pair->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -148,10 +168,9 @@ import java.util.Date
                             }
                         }
                         if(id=="hermes"&&hermesEvidence=="Install pending"&&hermesPhase.isNotBlank()) AksaraText(when(hermesPhase){"Installing: python-deps"->"Installing Python dependencies";"Installing: venv"->"Preparing Python environment";"Installing: products"->"Installing Hermes runtime";"Installing: config"->"Preparing configuration";else->hermesPhase},size=9f,line=12f,color=accent)
-                        AksaraButton(if(id=="hermes")"Launch Hermes" else if(active)"Open "+name else if(installed && !pending)"Launch "+name else "First Setup · "+name,{
-                            AksaraLinuxRuntime.requestAgent(id)
-                            onOpenLinux()
-                        },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f)
+                        AksaraButton(if(evidence=="Checking")"Checking…" else if(active)"Open "+name else if(installed && !pending)"Launch "+name else if(evidence=="Setup Required")"Complete Setup · "+name else "First Setup · "+name,{
+                            onOpenLinux(id)
+                        },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f,enabled=evidence !in setOf("Checking","Unknown"))
                     }
                 }
             }
