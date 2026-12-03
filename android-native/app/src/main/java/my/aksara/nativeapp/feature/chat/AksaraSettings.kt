@@ -75,6 +75,7 @@ internal fun AksaraSettings(
                             "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
+                            "Notification Settings"->"Notification Settings"
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
@@ -107,6 +108,7 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
+                            AksaraSettingsRow("Notification Settings","bell",{notice="";expanded="Notification Settings"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
