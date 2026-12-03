@@ -19,12 +19,12 @@ internal fun AksaraNotificationSettingsPage(){
         else emptyList()
     }
     AksaraSettingsCluster {
-        AksaraText("App Notifications",size=12f,weight=600)
+        AksaraText("App Notifications",Modifier.fillMaxWidth().heightIn(min=43.dp),size=12f,weight=600)
         if(Build.VERSION.SDK_INT>=26){
             channels.forEach { channel ->
                 AksaraText(
                     channel.name.toString(),
-                    Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),
+                    Modifier.fillMaxWidth().heightIn(min=43.dp),
                     size=12.5f,
                     weight=550
                 )
