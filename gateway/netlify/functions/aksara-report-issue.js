@@ -37,20 +37,6 @@ function cleanText(value, max) {
   if (typeof value !== "string") return "";
   return redact(value).slice(0, max).trim();
 }
-function safeDiagnostics(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return "";
-  const fields = [
-    ["App version", input.appVersion, 40],
-    ["Android version", input.androidVersion, 30],
-    ["Device model", input.deviceModel, 80],
-    ["Build commit", input.buildCommit, 12],
-    ["Backend status", input.backendStatus, 80]
-  ];
-  return fields.map(([label, value, max]) => {
-    const clean = cleanText(value, max);
-    return clean ? `- ${label}: ${clean}` : "";
-  }).filter(Boolean).join("\n");
-}
 async function github(path, token, options = {}) {
   const res = await fetch(API + path, {
     ...options,
@@ -94,15 +80,12 @@ function validate(req) {
   const title = cleanText(req.title, 120);
   const description = cleanText(req.description, 4000);
   if (title.length < 8 || description.length < 20) return { error: "Tajuk atau penerangan terlalu pendek." };
-  const appVersion = cleanText(req.appVersion, 40);
-  const diagnostics = req.includeDiagnostics === true ? safeDiagnostics(req.diagnostics) : "";
   const categoryLabel = category === "feature" ? "feature-request" : category === "ui" ? "ui" : category;
   const issueTitle = `[Aksara] ${title}`.slice(0, 180);
   const body = [
     "## Laporan daripada aplikasi Aksara",
     "",
     `**Kategori:** ${category}`,
-    appVersion ? `**Versi aplikasi:** ${appVersion}` : "",
     "",
     "## Penerangan",
     "",
@@ -140,7 +123,6 @@ exports.handler = async event => {
 };
 exports.validate = validate;
 exports.redact = redact;
-exports.safeDiagnostics = safeDiagnostics;
 exports.config = {
   path: "/.netlify/functions/aksara-report-issue",
   rateLimit: { windowLimit: 3, windowSize: 3600, aggregateBy: ["ip"] }
