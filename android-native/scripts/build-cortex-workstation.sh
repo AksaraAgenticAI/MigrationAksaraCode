@@ -88,6 +88,7 @@ git clone --depth 1 --branch "v$gh_version" https://github.com/cli/cli.git "$gh_
 )
 "$work/gh" --version | grep -F "gh version $gh_version"
 sudo install -m 755 "$work/gh" "$root/usr/bin/gh"
+install -m 755 "$work/gh" "$delivery/gh-linux-arm64"
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 # Put Git at the first standard guest PATH entry so Go-based gh can resolve it reliably.
 sudo ln -sfn /usr/bin/git "$root/usr/local/bin/git"
@@ -399,6 +400,6 @@ import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
 with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
 PY
 echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
