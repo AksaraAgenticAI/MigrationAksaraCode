@@ -1185,8 +1185,8 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
 private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp,blur=4.dp,brush=GlassGradient,border=glassEdge.copy(alpha=.75f)) {
         Row(Modifier.fillMaxWidth().padding(11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            AksaraIcon(icon,Modifier.size(17.dp),gold)
-            Text(label,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
+            AksaraIcon(icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+            Text(label,color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         }
     }
 }
@@ -1287,7 +1287,7 @@ private fun CortexCommandLibrary() {
                 }
             }
             if(filtered.isEmpty()) item {
-                Text("Tiada command sepadan dengan carian.",color=uiTextColor(muted),fontSize=11.sp,
+                Text("Tiada command sepadan dengan carian.",color=uiTextColor(pale),fontSize=11.sp,
                     modifier=Modifier.fillMaxWidth().padding(16.dp))
             }
         }
