@@ -64,6 +64,7 @@ import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
 import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraModalStyle
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
 import my.aksara.nativeapp.feature.chat.LocalAccountSettings
@@ -757,7 +758,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                 }
                 "About Cortex" -> {
-                    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=AksaraModalStyle.border){
+                    AksaraGlassSurface(modifier=Modifier.fillMaxWidth(),radius=16.dp,border=AksaraModalStyle.border){
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             Box(Modifier.fillMaxWidth().height(42.dp),contentAlignment=Alignment.Center){
                                 CortexOrbit(vm.status,stateColor,Modifier.size(36.dp),true)
