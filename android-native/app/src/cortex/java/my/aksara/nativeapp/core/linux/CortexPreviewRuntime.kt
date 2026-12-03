@@ -37,14 +37,24 @@ internal object CortexPreviewRuntime {
         val dir = File(root, "usr/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && dir.isDirectory)
         val target = File(dir, "gh")
-        fun digest(file: File): String = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        fun digest(file: File): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    md.update(buffer, 0, count)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
         if (target.isFile && !Files.isSymbolicLink(target.toPath()) &&
             runCatching { digest(target) == expected }.getOrDefault(false)) return
         check(!Files.isSymbolicLink(target.toPath())) { "GitHub CLI target cannot be a symbolic link." }
         val temp = File.createTempFile(".gh-repair-", ".tmp", dir)
         try {
-            context.assets.open("gh-linux-arm64").use { input ->
+            context.assets.open(repairGh).use { input ->
                 temp.outputStream().use { output ->
                     val buffer = ByteArray(65536)
                     var total = 0L
@@ -59,9 +69,14 @@ internal object CortexPreviewRuntime {
             }
             check(digest(temp) == expected) { "GitHub CLI repair checksum mismatch." }
             android.system.Os.chmod(temp.absolutePath, 0x1ED)
-            Files.move(temp.toPath(), target.toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            try {
+                Files.move(temp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
         } finally {
             temp.delete()
         }
