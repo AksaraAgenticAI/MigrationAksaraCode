@@ -633,7 +633,17 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
-            workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
+            val slot=value.removePrefix("launch-")
+            if(slot=="ubuntu"){
+                workspaceNavigation?.linux("ubuntu") ?: onOpenLinux()
+            }else if(BuildConfig.CORTEX_PREVIEW){
+                // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
+                workspaceNavigation?.linux(slot) ?: onOpenLinux()
+            }else{
+                // Legacy Kali screen consumes the explicit AksaraLinuxRuntime request.
+                my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.requestAgent(slot)
+                workspaceNavigation?.linux() ?: onOpenLinux()
+            }
             return
         }
         if(value in setOf("voice","voice-audio")) {listen.stop();voiceIndicator=VoiceLinkState.CONNECTING}
