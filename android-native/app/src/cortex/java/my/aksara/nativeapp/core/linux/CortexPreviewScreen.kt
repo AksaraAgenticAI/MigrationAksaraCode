@@ -223,8 +223,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     val extraCtrl get()=ctrl
     val extraAlt get()=alt
     fun resetExtraModifiers(){ctrl=false;alt=false}
+    fun showTerminalKeyboard() {
+        val view=terminal ?: return
+        view.requestFocus()
+        view.post {
+            if (terminal === view && view.isAttachedToWindow) {
+                val manager=getApplication<Application>().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                manager.showSoftInput(view,0)
+            }
+        }
+    }
     fun extraKey(label:String) {
         if(session?.isRunning!=true)return
+        if(label=="Keyboard"){showTerminalKeyboard();return}
         if(label=="Ctrl"){ctrl=!ctrl;return}
         if(label=="Alt"){alt=!alt;return}
         val view=terminal?:return
@@ -239,8 +250,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
         val now=android.os.SystemClock.uptimeMillis()
         val meta=(if(ctrl)KeyEvent.META_CTRL_ON else 0) or (if(alt)KeyEvent.META_ALT_ON else 0)
-        view.dispatchKeyEvent(KeyEvent(now,now,KeyEvent.ACTION_DOWN,code,0,meta))
-        view.dispatchKeyEvent(KeyEvent(now,now,KeyEvent.ACTION_UP,code,0,meta))
+        fun event(action:Int)=KeyEvent(now,now,action,code,0,meta,
+            TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD,KeyEvent.SOURCE_KEYBOARD)
+        view.requestFocus()
+        view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))
+        view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))
         resetExtraModifiers()
     }
     // Metadata only: never persist commands, transcript, credentials or replay an agent.
@@ -505,7 +519,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun getTerminalCursorStyle(): Int? = null
     override fun onScale(scale: Float) = 1f
     override fun onSingleTapUp(e: MotionEvent) {
-        terminal?.let { view -> view.requestFocus(); (getApplication<Application>().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, InputMethodManager.SHOW_IMPLICIT) }
+        showTerminalKeyboard()
     }
     override fun shouldBackButtonBeMappedToEscape() = false
     override fun shouldEnforceCharBasedInput() = true
@@ -684,13 +698,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
         if(extraKeys && !nativeSelected && vm.session?.isRunning==true) {
-            listOf(listOf("Esc","Tab","Ctrl","Alt","Home","↑","End"),listOf("Ins","Del","PgUp","←","↓","→","PgDn")).forEach { keys ->
+            listOf(listOf("Esc","Tab","Ctrl","Alt","Home","↑","End"),listOf("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard")).forEach { keys ->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     keys.forEach { key ->
                         val active=(key=="Ctrl" && vm.extraCtrl)||(key=="Alt" && vm.extraAlt)
                         AksaraGlassSurface(Modifier.weight(1f).height(31.dp).aksaraBouncyClick { vm.extraKey(key) },radius=9.dp,border=if(active)uiAccent() else Color.Transparent) {
-                            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
-                                Text(key,color=if(active)uiAccent() else pale,fontSize=10.sp,maxLines=1)
+                            Box(Modifier.fillMaxSize().semantics { contentDescription=if(key=="Keyboard") "Show terminal keyboard" else key },contentAlignment=Alignment.Center){
+                                Text(if(key=="Keyboard") "⌨" else key,color=if(active)uiAccent() else pale,fontSize=10.sp,maxLines=1)
                             }
                         }
                     }
@@ -760,9 +774,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "About Cortex" -> {
                     AksaraGlassSurface(modifier=Modifier.fillMaxWidth(),radius=16.dp,border=AksaraModalStyle.border){
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                            Box(Modifier.fillMaxWidth().height(42.dp),contentAlignment=Alignment.Center){
-                                CortexOrbit(vm.status,stateColor,Modifier.size(36.dp),true)
-                            }
+                            Image(
+                                painter=painterResource(R.drawable.ubuntu_circle_of_friends),
+                                contentDescription="Ubuntu",
+                                modifier=Modifier.size(52.dp)
+                            )
                             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.gold)
                             AksaraText("RUNTIME ENVIRONMENT",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
                             AksaraText("The Core Behind Execution.",size=14f,weight=650)
@@ -1373,7 +1389,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
 
 private data class CortexPackageGroup(val name:String,val packages:List<String>,val command:String)
 private val cortexPackageGroups=listOf(
-    CortexPackageGroup("Git & Essentials",listOf("git","gh","openssh-client","curl","wget","nano"),"git gh openssh-client curl wget nano"),
+    CortexPackageGroup("Git & Essential",listOf("git","gh","openssh-client","curl","wget","nano"),"git gh openssh-client curl wget nano"),
     CortexPackageGroup("Language Runtime",listOf("python3","python3-venv","python3-pip","nodejs","npm"),"python3 python3-venv python3-pip nodejs npm"),
     CortexPackageGroup("Native Toolchain",listOf("gcc","g++","dpkg-dev","cmake","make","rustc","cargo"),"gcc g++ dpkg-dev cmake make rustc cargo"),
     CortexPackageGroup("Media & Utilities",listOf("ffmpeg","vim","tmux","htop","dnsutils"),"ffmpeg vim tmux htop dnsutils")
@@ -1414,7 +1430,6 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
                     AksaraIcon(when(group.name){"Git & Essentials"->"repo-branch";"Language Runtime"->"code";"Native Toolchain"->"toolchain";else->"utilities"},Modifier.size(17.dp),gold)
                     Column(Modifier.weight(1f)) {
                         Text(group.name,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight.Medium)
-                        Text(group.packages.joinToString(" · "),color=uiTextColor(muted),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     Text(packageCountLabel(count,group.packages.size),color=if(count==group.packages.size) green else gold,fontSize=11.sp)
                 }
@@ -1467,8 +1482,7 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("gh auth login --hostname github.com --web --git-protocol https")}
     if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","settings"){command(CortexPreviewRuntime.credentialCommand)}
     if(local["git"]=="Detected") {
-        Text("Termux workspace: ~/projects · Clone with: gh repo clone OWNER/REPO",color=uiTextColor(muted),fontSize=11.sp)
-        CortexModalAction("Open Projects Folder","folder") {
+        CortexModalAction("Open Projects Folder","cortex-folder") {
             command("mkdir -p \"\$HOME/projects\" && cd \"\$HOME/projects\" && printf 'Projects: %s\\n' \"\$PWD\"")
         }
         CortexModalAction("Trust Current Repository","shield"){command(CortexPreviewRuntime.trustCommand)}

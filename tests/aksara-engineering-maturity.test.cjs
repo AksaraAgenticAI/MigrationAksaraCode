@@ -69,9 +69,9 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.match(s,/if\(todayOpen\) TodayScreen/);
   assert.match(n,/refractionScale=.35f/);
 });
-test("Dashboard retains all six destinations, ocean and freshness; prayer countdown is detail-only",()=>{
+test("Dashboard retains its five remaining destinations, ocean and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
-  for(const key of ["tutorial","clock","weather","prayer","crypto","development"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  for(const key of ["clock","weather","prayer","crypto","development"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\),ocean=true\)/);
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
   assert.match(s,/val upcoming=name==countdown\?\.first/);
@@ -107,14 +107,14 @@ test("Cortex sessions share actual press interaction with a spring-selected tint
 });
 
 
-test("Today has one direct workspace route, one overlay host and six shared glass tiles",()=>{
+test("Today has one direct workspace route, one overlay host and five shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
-  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,6);
+  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,5);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(s,/role=LiquidGlassRole.Floating,border=Color.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
   assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
-  assert.match(s,/if\(detailWindow=="tutorial"\)[\s\S]*?else if\(!showLocationDialog\)[\s\S]*?else \{/);
+  assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
   assert.match(s,/if\(active && detailWindow!=null\)Modifier.hazeSource\(scene\)/);
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
@@ -395,4 +395,54 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
  assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);
+});
+
+
+test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH refinements",()=>{
+  const today=read(main+"feature/today/TodayScreen.kt");
+  assert.ok(!today.includes("Aksara AI Tutorial"));
+  assert.ok(!today.includes("TutorialScreen("));
+  assert.ok(!today.includes("TutorialRegistry"));
+  assert.ok(!today.includes('detailWindow=="tutorial"'));
+
+  const provider=read(main+"feature/chat/ProviderHealthContent.kt");
+  const agenticStart=provider.indexOf('else if(expandedId=="opencode")');
+  const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
+  assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
+  const agentic=provider.slice(agenticStart,agenticEnd);
+  assert.match(agentic,/opencode_official_mark/);
+  assert.match(agentic,/aksara_hermes_agent/);
+  assert.match(agentic,/AksaraText\(name/);
+  assert.match(agentic,/"Installed"/);
+  assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
+  assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
+  assert.equal((agentic.match(/AksaraGlassSurface\(/g)||[]).length,1);
+  assert.match(agentic,/agentNames\.forEach/);
+  assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);
+  assert.match(agentic,/evidence=="Degraded" -> "Installed · Degraded"/);
+  assert.match(agentic,/evidence=="Installed \(last inference passed\)" -> "Verified"/);
+  assert.match(agentic,/evidence in setOf\("Setup Required","Degraded"\) -> ProviderStatusPalette.ready/);
+  assert.match(agentic,/heightIn\(min=47\.dp\)/);
+  assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
+  assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
+
+  const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
+  assert.match(notification,/App Notifications",Modifier\.fillMaxWidth\(\)\.heightIn\(min=43\.dp\)/);
+  assert.match(notification,/heightIn\(min=43\.dp\)/);
+  assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
+  assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
+  assert.match(today,/weight\(if\(compact\)\.31f else \.26f\)/);
+  assert.match(today,/weight\(if\(compact\)\.29f else \.33f\)/);
+  assert.match(today,/weight\(if\(compact\)\.20f else \.20f\),\"Pasaran kripto\"/);
+  assert.match(today,/weight\(if\(compact\)\.20f else \.21f\),\"GitHub\"/);
+
+  const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
+  assert.match(cortexRuntime,/const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"/);
+  assert.match(cortexRuntime,/"PATH=" \+ guestPath\(context, originalPath\)/);
+  assert.match(cortexRuntime,/private fun guestPath\(context: Context, path: String\)/);
+  assert.doesNotMatch(cortexRuntime,/aksara-path\.sh|AksaraLinuxRuntime/);
+  const doctor=read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor");
+  assert.match(doctor,/gh auth setup-git/);
+  assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+  assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });

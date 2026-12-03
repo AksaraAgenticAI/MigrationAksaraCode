@@ -130,7 +130,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     }
 }
 
-/** All six Today tiles use one glass material and the same press interaction. */
+/** All five Today tiles use one glass material and the same press interaction. */
 @Composable private fun TodayCard(
     modifier:Modifier,label:String,onClick:()->Unit,content:@Composable BoxScope.()->Unit
 ) {
@@ -148,7 +148,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
     onDialogVisibilityChange:(Boolean)->Unit={},
-    memoryEnabled:Boolean=false,onTutorialTry:(String)->Unit={},tutorialProviders:List<Pair<String,String>> = emptyList(),
     modalBackdrop:HazeState?=null
 ) {
     val context=LocalContext.current
@@ -164,7 +163,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         mutableStateOf(zonePrefs.getString("manual_zone",null))
     }
     var permissionLocation by remember { mutableStateOf(hasTodayLocationPermission(context)) }
-    // Exactly one Today destination: permission, tutorial, or a detail window.
+    // Exactly one Today destination: permission or a detail window.
     var detailWindow by remember { mutableStateOf<String?>(null) }
     val showLocationDialog=detailWindow=="location-permission"
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -194,8 +193,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
         detailWindow="location-permission"
     }
-    // Tutorial owns its inner back stack. Never install two active back handlers.
-    val backProgress=fluidityBackProgress(enabled=active && detailWindow!="tutorial",animated=aksaraMotionAllowed()) {
+    val backProgress=fluidityBackProgress(enabled=active,animated=aksaraMotionAllowed()) {
         if(detailWindow=="map")detailWindow="weather" else if(detailWindow!=null)detailWindow=null else onBack()
     }
     var epoch by remember { mutableIntStateOf(0) }
@@ -357,18 +355,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 
 
                 AksaraDialogHeader("Dashboard",onBack=onBack)
-                // Six cards in five rows. Clock and weather are independent side-by-side glass surfaces.
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).15f else .11f),"Aksara AI Tutorial",onClick={ detailWindow="tutorial" }) {
-                    Row(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=4.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        TutorialIcon("start",Modifier.size(if(compact)24.dp else 30.dp),uiIconAccent())
-                        Column(Modifier.weight(1f)){
-                            AksaraText(TutorialRegistry.TITLE,size=if(compact)12.5f else 15f,line=if(compact)15f else 19f,weight=600,color=AksaraUnifiedGlass.primary)
-                            AksaraText(TutorialRegistry.SUBTITLE,size=if(compact)9f else 11f,line=if(compact)12f else 15f,color=todayMuted)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().weight(if(compact).26f else .23f),
+                // Dashboard cards: clock, weather, prayer, crypto and GitHub.
+                Row(Modifier.fillMaxWidth().weight(if(compact).31f else .26f),
                     horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
                     TodayCard(Modifier.weight(1f).fillMaxHeight(),"Jam dan kalendar",onClick={ detailWindow="clock" }) {
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
@@ -399,7 +387,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).25f else .29f),"Waktu solat",onClick={ detailWindow="prayer" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).29f else .33f),"Waktu solat",onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -429,7 +417,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .18f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -460,7 +448,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             size=8.6f,line=11f,color=todayMuted)
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .19f),"GitHub",onClick={ detailWindow="development" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .21f),"GitHub",onClick={ detailWindow="development" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -505,9 +493,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             }
             } // Dashboard scene ends before the overlay.
             if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
-            if(detailWindow=="tutorial") {
-                TutorialScreen(memoryEnabled,onClose={detailWindow=null},onTry={text->detailWindow=null;onTutorialTry(text)},providers=tutorialProviders)
-            }else if(!showLocationDialog) {
+            if(!showLocationDialog) {
                 TodayDetailWindow(
                     kind=detailWindow!!,onClose={detailWindow=if(detailWindow=="map")"weather" else null},clock=clock,
                     weather=dashboard.weather,prayer=dashboard.prayer,

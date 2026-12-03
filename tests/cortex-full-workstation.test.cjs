@@ -203,7 +203,8 @@ test('existing Ubuntu installations receive full-capability helpers and an expli
   const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
   assert.match(runtime,/"aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native"/);
   assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
-  assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
+  assert.doesNotMatch(runtime,/ensureChildExecTraversal|Os\.chmod\(root\.absolutePath/);
+  assert.match(runtime,/"PATH=" \+ guestPath\(context, originalPath\)/);
   assert.match(smoke,/--full-capability/);
   assert.match(smoke,/SETUJU/);
   assert.match(smoke,/apt-get -s --no-install-recommends --no-remove install/);

@@ -159,7 +159,7 @@ test('Cortex GitHub browser bridge runs inside Ubuntu and queues a bounded devic
   assert.equal(rejected.status, 2);
 });
 
-test('Cortex GitHub uses a guest browser path and a Termux-style persistent projects folder', () => {
+test('Cortex GitHub uses a guest browser path and a persistent projects folder without legacy UI copy', () => {
   const runtime = fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt', 'utf8');
   const screen = fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt', 'utf8');
   assert.ok(runtime.includes('"BROWSER=/usr/local/bin/aksara-browser"'));
@@ -167,6 +167,10 @@ test('Cortex GitHub uses a guest browser path and a Termux-style persistent proj
   assert.ok(runtime.includes('private fun ensureTermuxHome(context: Context)'));
   assert.ok(runtime.includes('listOf("bin", "projects", "tmp", "storage")'));
   assert.ok(runtime.includes('git rev-parse --show-toplevel'));
-  assert.ok(screen.includes('Termux workspace: ~/projects'));
+  assert.ok(!screen.includes('Termux workspace: ~/projects'));
+  assert.ok(!screen.includes('Clone with: gh repo clone OWNER/REPO'));
   assert.ok(screen.includes('Open Projects Folder'));
+  assert.ok(screen.includes('CortexModalAction("Open Projects Folder","cortex-folder")'));
+  const design = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt', 'utf8');
+  assert.match(design, /"cortex-folder" to listOf\(/);
 });

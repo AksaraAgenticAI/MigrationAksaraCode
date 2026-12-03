@@ -1,9 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,20 +13,16 @@ import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import java.io.File
 import my.aksara.nativeapp.core.design.*
-import java.text.DateFormat
-import java.util.Date
 
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit,onOpenLinux:(String)->Unit
+    expandedId:String,onExpandedChange:(String)->Unit
 ){
     val context=LocalContext.current
     val agentNames=listOf("OpenCode","Hermes Agent")
-    var installedAgents by remember(context){mutableStateOf(emptySet<String>())}
     var opencodeEvidence by remember(context){mutableStateOf("Checking")}
     var hermesEvidence by remember(context){mutableStateOf("Checking")}
-    var hermesPhase by remember(context){mutableStateOf("")}
     LaunchedEffect(context,expandedId){
         if(expandedId!="opencode")return@LaunchedEffect
         while(true){
@@ -63,19 +55,9 @@ import java.util.Date
             }
             opencodeEvidence=health["opencode"]?: "Unknown"
             hermesEvidence=health["hermes"]?: "Unknown"
-            installedAgents=health.filterValues{it in setOf("Installed","Verified","Setup Required","Degraded")}.keys
-            hermesPhase=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                runCatching{
-                    val stateDir=if(BuildConfig.CORTEX_PREVIEW) File(CortexAgentRuntime.home(context),".local/state/aksara-agents")
-                        else File(AksaraLinuxRuntime.rootfs(context),"root/.local/state/aksara-agents")
-                    val file=File(stateDir,"hermes-phase")
-                    if(file.isFile&&file.length() in 1L..256L)file.readText().trim().take(100) else ""
-                }.getOrDefault("")
-            }
             kotlinx.coroutines.delay(5000)
         }
     }
-    val liveSessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
     val snapshot=state.providerHealth
     val backend=state.providers.firstOrNull{it.first=="backend"}?.second
     fun normalizedStatus(id:String):String {
@@ -120,61 +102,38 @@ import java.util.Date
                 }
             }
         }else if(expandedId=="opencode"){
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
-                Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        AksaraText(if(BuildConfig.CORTEX_PREVIEW)"CORTEX · AGENT RUNTIME" else "KALI · AGENT RUNTIME",Modifier.weight(1f),size=10f,weight=650,color=AksaraColors.gold)
-                        AksaraText("${installedAgents.size}/2 Installed",size=11f,weight=650,color=if(installedAgents.size==2)ProviderStatusPalette.online else ProviderStatusPalette.ready)
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                        agentNames.forEach{name->
-                            Box(Modifier.weight(1f).height(4.dp).background(if(name in installedAgents)ProviderStatusPalette.online else AksaraColors.muted.copy(alpha=.25f),androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
-                        }
-                    }
-                }
-            }
-            agentNames.forEach{name->
+            agentNames.forEach { name ->
                 val id=if(name=="OpenCode")"opencode" else "hermes"
-                val active=liveSessions.any{it.name==name && it.running && !it.ended}
-                val features=if(id=="opencode")listOf("Code generation","Debugging","Repository analysis","Terminal execution") else listOf("Persistent memory","Skill learning","Adaptive reasoning","Tool execution")
-                val accent=AksaraColors.gold
                 val evidence=if(id=="hermes")hermesEvidence else opencodeEvidence
-                val pulse=if(active&&aksaraMotionAllowed()){
-                    val transition=rememberInfiniteTransition(label="agent-pulse")
-                    val opacity by transition.animateFloat(initialValue=.55f,targetValue=1f,animationSpec=infiniteRepeatable(tween(420),RepeatMode.Reverse),label="agent-icon")
-                    opacity
-                }else 1f
+                val installed=evidence in setOf("Installed","Verified","Installed (last inference passed)")
+                val status=when {
+                    evidence=="Checking" -> "Checking…"
+                    evidence=="Interrupted" -> "Install interrupted"
+                    evidence=="Setup Required" -> "Setup required"
+                    evidence=="Degraded" -> "Installed · Degraded"
+                    evidence=="Installed (last inference passed)" -> "Verified"
+                    evidence=="Unknown" -> "Status unavailable"
+                    else -> evidence.takeIf { it=="Verified" || it=="Installed" } ?: "Not installed"
+                }
+                val statusColor=when {
+                    installed -> ProviderStatusPalette.online
+                    evidence in setOf("Setup Required","Degraded") -> ProviderStatusPalette.ready
+                    else -> AksaraUnifiedGlass.secondary
+                }
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
-                    Column(Modifier.fillMaxWidth().background(accent.copy(alpha=.055f)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                            Box(Modifier.size(36.dp).background(accent.copy(alpha=.12f+.13f*pulse),androidx.compose.foundation.shape.RoundedCornerShape(11.dp)).border(1.5.dp,accent.copy(alpha=.85f*pulse),androidx.compose.foundation.shape.RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center){
-                                androidx.compose.foundation.Image(
-                                    painter=androidx.compose.ui.res.painterResource(if(id=="opencode")R.drawable.opencode_official_mark else R.drawable.aksara_hermes_agent),
-                                    contentDescription=null,
-                                    modifier=Modifier.size(24.dp),
-                                    contentScale=androidx.compose.ui.layout.ContentScale.Fit
-                                )
-                            }
-                            Column(Modifier.weight(1f)){
-                                AksaraText(name,size=15f,line=19f,weight=700,color=accent)
-                                AksaraText(if(id=="opencode")"Agentic Software Engineering" else "Adaptive Agentic Intelligence",size=10f,line=13f,color=AksaraColors.muted)
-                            }
-                            AksaraText(if(active)"Session active" else when(evidence){"Checking"->"Checking…";"Not Installed"->"Not installed";"Interrupted"->"Install interrupted";"Degraded"->"Installed · Degraded";"Setup Required"->"Setup required";"Installed"->"Installed";"Verified"->"Verified";"Installed (last inference passed)"->"Verified";else->"Status unavailable"},size=9f,color=if(active||evidence in setOf("Installed","Verified","Installed (last inference passed)"))ProviderStatusPalette.online else accent)
-                        }
-                        features.chunked(2).forEach{pair->
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                pair.forEach{feature->
-                                    Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                        Box(Modifier.size(4.dp).background(accent,androidx.compose.foundation.shape.CircleShape))
-                                        AksaraText(feature,size=10f,line=13f)
-                                    }
-                                }
-                            }
-                        }
-                        if(id=="hermes"&&hermesEvidence=="Install pending"&&hermesPhase.isNotBlank()) AksaraText(when(hermesPhase){"Installing: python-deps"->"Installing Python dependencies";"Installing: venv"->"Preparing Python environment";"Installing: products"->"Installing Hermes runtime";"Installing: config"->"Preparing configuration";else->hermesPhase},size=9f,line=12f,color=accent)
-                        AksaraButton(if(active)"Open "+name else "Launch "+name,{
-                            onOpenLinux(id)
-                        },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f,enabled=evidence !in setOf("Checking","Unknown"))
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min=47.dp).padding(horizontal=13.dp),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(11.dp)
+                    ){
+                        androidx.compose.foundation.Image(
+                            painter=androidx.compose.ui.res.painterResource(if(id=="opencode")R.drawable.opencode_official_mark else R.drawable.aksara_hermes_agent),
+                            contentDescription=null,
+                            modifier=Modifier.size(24.dp),
+                            contentScale=androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                        AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
+                        AksaraText(status,size=10f,line=13f,color=statusColor)
                     }
                 }
             }
