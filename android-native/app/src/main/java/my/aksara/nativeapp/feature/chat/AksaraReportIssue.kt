@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,7 +53,7 @@ private object AksaraReportClient {
                 .put("includeDiagnostics",includeDiagnostics)
                 .put("diagnostics",diagnostics)
                 .put("publicDisclosureConfirmed",true)
-            val origin=BackendRoutes.nativeGatewayOrigin.trimEnd('/')
+            val origin=BackendRoutes.PRODUCTION.trimEnd('/')
             val request=Request.Builder()
                 .url(origin+"/.netlify/functions/aksara-report-issue")
                 .header("Origin",origin)
