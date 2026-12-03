@@ -200,11 +200,11 @@ test('Adaptive Agentic AI reads health from the active Cortex runtime instead of
  const provider=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt','utf8');
  assert.match(provider,/if\(BuildConfig\.CORTEX_PREVIEW\)[\s\S]*CortexAgentRuntime\.health\(context,"opencode"\)[\s\S]*CortexAgentRuntime\.health\(context,"hermes"\)/);
  assert.doesNotMatch(provider,/CORTEX · AGENT RUNTIME|KALI · AGENT RUNTIME/);
- assert.match(provider,/File\(CortexAgentRuntime\.home\(context\),"\.local\/state\/aksara-agents"\)/);
- assert.doesNotMatch(provider,/onOpenLinux\(id\)|AksaraButton\(if\(active\)/);
+ assert.doesNotMatch(provider,/hermesPhase|CortexAgentRuntime\.home\(context\)/);
+ assert.doesNotMatch(provider,/onOpenLinux|AksaraButton\(if\(active\)/);
  assert.doesNotMatch(provider,/AksaraLinuxRuntime\.requestAgent/);
  const overlay=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt','utf8');
- assert.match(overlay,/onOpenLinux=\{id->onNavigate\("launch-"\+id\)\}/);
+ assert.doesNotMatch(overlay,/onOpenLinux=|onNavigate\("launch-"\+id\)/);
  const chat=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt','utf8');
  assert.match(chat,/else if\(BuildConfig\.CORTEX_PREVIEW\)[\s\S]*workspaceNavigation\?\.linux\(slot\)/);
  assert.match(chat,/AksaraLinuxRuntime\.requestAgent\(slot\)/);
