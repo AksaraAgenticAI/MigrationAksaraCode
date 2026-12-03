@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import my.aksara.nativeapp.R
+import my.aksara.nativeapp.core.design.AksaraIcon
 
 /**
  * Provider favicon assets are bundled into the APK by the Gradle build task.
