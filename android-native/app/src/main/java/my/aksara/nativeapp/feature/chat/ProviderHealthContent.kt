@@ -23,14 +23,12 @@ import java.util.Date
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit,onOpenLinux:(String)->Unit
+    expandedId:String,onExpandedChange:(String)->Unit
 ){
     val context=LocalContext.current
     val agentNames=listOf("OpenCode","Hermes Agent")
-    var installedAgents by remember(context){mutableStateOf(emptySet<String>())}
     var opencodeEvidence by remember(context){mutableStateOf("Checking")}
     var hermesEvidence by remember(context){mutableStateOf("Checking")}
-    var hermesPhase by remember(context){mutableStateOf("")}
     LaunchedEffect(context,expandedId){
         if(expandedId!="opencode")return@LaunchedEffect
         while(true){
@@ -63,19 +61,9 @@ import java.util.Date
             }
             opencodeEvidence=health["opencode"]?: "Unknown"
             hermesEvidence=health["hermes"]?: "Unknown"
-            installedAgents=health.filterValues{it in setOf("Installed","Verified","Setup Required","Degraded")}.keys
-            hermesPhase=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                runCatching{
-                    val stateDir=if(BuildConfig.CORTEX_PREVIEW) File(CortexAgentRuntime.home(context),".local/state/aksara-agents")
-                        else File(AksaraLinuxRuntime.rootfs(context),"root/.local/state/aksara-agents")
-                    val file=File(stateDir,"hermes-phase")
-                    if(file.isFile&&file.length() in 1L..256L)file.readText().trim().take(100) else ""
-                }.getOrDefault("")
-            }
             kotlinx.coroutines.delay(5000)
         }
     }
-    val liveSessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
     val snapshot=state.providerHealth
     val backend=state.providers.firstOrNull{it.first=="backend"}?.second
     fun normalizedStatus(id:String):String {
