@@ -423,4 +423,9 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const linux=read(main+"core/linux/LinuxControlDeck.kt");
   assert.match(linux,/export PATH=.*\/usr\/bin:\/bin/);
   assert.match(linux,/hash -r/);
+  const runtime=read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt");
+  assert.match(runtime,/"linux\/aksara-path\.sh" to "etc\/profile\.d\/00-aksara-path\.sh"/);
+  const pathProfile=read("android-native/app/src/main/assets/linux/aksara-path.sh");
+  assert.match(pathProfile,/export PATH=.*\/usr\/bin:\/bin/);
+  assert.match(pathProfile,/hash -r/);
 });
