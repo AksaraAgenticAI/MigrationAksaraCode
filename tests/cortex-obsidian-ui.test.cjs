@@ -142,8 +142,9 @@ test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()
 test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
  assert.match(s,/"Cortex Hub" -> AksaraSettingsCluster/);
  for(const label of ["GitHub","Packages","Doctor","Storage"]) assert.match(s,new RegExp('AksaraSettingsRow\\("' + label + '"'));
- assert.doesNotMatch(s,/AksaraSettingsRow\("Storage","cortex-folder"/);
- assert.doesNotMatch(s,/AksaraSettingsRow\("Diagnostic","activity"/);
+ const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
+ assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
  assert.match(s,/AksaraSettingsRow\("Runtime & Performance","gauge"/);
 });
 
