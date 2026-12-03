@@ -338,6 +338,10 @@ test("health probe classifies missing HTTP without fabricating provider rejectio
  assert.equal(timeout.status,"timeout");assert.equal(timeout.reason,"probe_timeout");assert.equal(timeout.http,undefined);
  const skipped=G.healthProbeResult("openrouter",{attempts:[]},1000,1001);
  assert.equal(skipped.status,"unverified");assert.equal(skipped.http,undefined);
+ const upstream=G.healthProbeResult("kilo",{error:"all_providers_unavailable",attempts:[{provider:"kilo",status:"unavailable",reason:"upstream"}]},1000,1200);
+ assert.equal(upstream.status,"unverified");assert.equal(upstream.reason,"probe_upstream_unavailable");
+ const empty=G.healthProbeResult("apisfreellm",{error:"all_providers_unavailable",attempts:[{provider:"apisfreellm",status:"unavailable",reason:"empty_output"}]},1000,1200);
+ assert.equal(empty.status,"unverified");assert.equal(empty.reason,"probe_empty_output");
  const quota=G.healthProbeResult("openrouter",{attempts:[{provider:"openrouter",status:429,retryAfterSeconds:60}]},1000,1100);
  assert.equal(quota.http,429);assert.equal(quota.reason,"probe_rate_limit");
 });
@@ -555,6 +559,7 @@ test("anonymous provider health probes use bounded default budgets",()=>{
  assert.equal(G.healthProbeBudget("kilo"),11000);
  assert.equal(G.healthProbeBudget("groq"),11000);
  assert.equal(G.healthProbeCacheTtl(),90000);
+ assert.equal(G.healthProbeCacheFresh(Date.now(),true),false,"manual probes must bypass the 90-second cache");
 });
 
 
