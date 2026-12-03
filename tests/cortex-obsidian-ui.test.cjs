@@ -107,3 +107,21 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
  assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
  assert.match(script,/subprocess.run\(\[real, "--version"\]/);
 });
+
+test('Cortex GitHub and package panels stay concise and preserve package counts',()=>{
+ assert.doesNotMatch(s,/Termux workspace:|Clone with: gh repo clone OWNER\/REPO/);
+ const packages=s.slice(s.indexOf('private fun CortexPackagesPanel('),s.indexOf('private fun CortexGitHubPanel('));
+ assert.match(packages,/CortexPackageGroup\("Git & Essential"/);
+ assert.match(packages,/Text\(group\.name/);
+ assert.match(packages,/packageCountLabel\(count,group\.packages\.size\)/);
+ assert.doesNotMatch(packages,/group\.packages\.joinToString/);
+});
+test('Cortex extra keys emit virtual keyboard events and expose a direct IME control',()=>{
+ assert.match(s,/fun showTerminalKeyboard\(\)/);
+ assert.match(s,/manager\.showSoftInput\(view,0\)/);
+ assert.match(s,/if\(label=="Keyboard"\)\{showTerminalKeyboard\(\);return\}/);
+ assert.match(s,/TerminalView\.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD/);
+ assert.match(s,/KeyEvent\.FLAG_SOFT_KEYBOARD,KeyEvent\.SOURCE_KEYBOARD/);
+ assert.match(s,/override fun onSingleTapUp\(e: MotionEvent\) \{\s*showTerminalKeyboard\(\)/);
+ assert.match(s,/listOf\(listOf\("Esc","Tab","Ctrl","Alt","Home","↑","End"\),listOf\("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"\)\)/);
+});
