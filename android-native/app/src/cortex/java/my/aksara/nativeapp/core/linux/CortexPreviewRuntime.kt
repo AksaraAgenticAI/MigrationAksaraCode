@@ -139,28 +139,11 @@ internal object CortexPreviewRuntime {
     }
 
     /**
-     * Go-based CLIs (notably gh) resolve PATH entries to physical app-data paths
-     * before execve. The native Cortex runner can enter the guest root, but a
-     * child process using that physical path still needs search permission on
-     * the rootfs directory. Keep it non-listable while allowing traversal.
-     *
-     * App-private storage remains protected by Android's app sandbox.
-     */
-    private fun ensureChildExecTraversal(context: Context) {
-        val root = Environment.getCortexRoot(context)
-        check(!Files.isSymbolicLink(root.toPath()) && root.isDirectory) {
-            "Cortex rootfs directory is unavailable or unsafe."
-        }
-        // 0711: owner can list; group/other can only traverse known paths.
-        android.system.Os.chmod(root.absolutePath, 0x1C9)
-    }
-
-    /**
-     * Keep PATH in the guest namespace. Go's os/exec (used by gh) resolves a
-     * command to an absolute PATH entry before execve. Physical app-data paths
-     * bypass the Cortex guest-path exec hook and hit Android's app-parent
-     * directory permissions (0700). Guest paths such as /usr/bin/git are
-     * translated by the native runner and do not require widening app storage.
+     * Keep PATH in Ubuntu's guest namespace. Go's os/exec (used by gh) resolves
+     * a command to an absolute PATH entry; Cortex's official gosys patch then
+     * maps that guest path and routes execution through Ubuntu's loader/runner.
+     * Do not widen rootfs directory permissions: the pinned Cortex runtime
+     * already owns path translation and child ELF execution.
      */
     private fun guestPath(context: Context, path: String): String {
         val root = Environment.getCortexRoot(context)
@@ -181,7 +164,6 @@ internal object CortexPreviewRuntime {
     }
 
     fun env(context: Context): Array<String> {
-        ensureChildExecTraversal(context)
         val environment = Environment.buildEnvironment(context)
         val base = environment
             .filterNot {
