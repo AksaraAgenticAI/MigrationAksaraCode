@@ -301,7 +301,9 @@ private val iconPaths = mapOf(
     "book" to listOf("M4 5.5c3-1.5 5.5-1.5 8 .2 2.5-1.7 5-1.7 8-.2V19c-3-1.5-5.5-1.5-8 .2-2.5-1.7-5-1.7-8-.2zM12 5.7v13.5"),
     "shield" to listOf("M12 2 4 5v6c0 5.4 3.6 9.4 8 11 4.4-1.6 8-5.6 8-11V5l-8-3Z", "m9 12 2 2 4-4"),
     "end" to listOf("M4 8q8-7 16 0v6h-4v-4q-4-2-8 0v4H4Z"),
-    "speaker" to listOf("M4 9h4l5-4v14l-5-4H4ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14")
+    "speaker" to listOf("M4 9h4l5-4v14l-5-4H4ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"),
+    "notification-settings" to listOf("M12 3a7 7 0 0 0-7 7v4l-2 3h18l-2-3v-4a7 7 0 0 0-7-7Z","M9 20a3 3 0 0 0 6 0","M12 6v4m-2-2h4"),
+    "report-issue" to listOf("M5 3h14v18H5Z","M8 8h8M8 12h5","M15.5 15.5v.2","M15.5 18v.2")
 )
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
 internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name)
