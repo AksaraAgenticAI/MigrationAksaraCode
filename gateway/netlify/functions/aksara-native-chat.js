@@ -327,7 +327,10 @@ function throttle(ip,purpose="chat",now=Date.now(),buckets=rate){
  const slot=buckets.get(key)||{start:now,count:0};slot.count++;buckets.set(key,slot);return slot.count>limit;
 }
 function healthProbeResult(id,result,start,now=Date.now(),error=null){
- if(result?.reply&&/\bOK\b/i.test(result.reply))return {id,status:"online",model:result.model,reason:"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now};
+ const reply=typeof result?.reply==="string"?result.reply.trim():"";
+ // Router.complete already validates a non-empty chat response for this exact provider.
+ // Free-tier models may return a natural-language acknowledgement instead of literal "OK".
+ if(reply&&result.provider===id)return {id,status:"online",model:result.model,reason:["apisfreellm","kilo"].includes(id)?"anonymous_free_inference_verified":"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now};
  const failure=result?.attempts?.find(a=>a.provider===id);
  const code=Number(error?.status||failure?.status)||0;
  const reason=error?.name==="AbortError"||error?.name==="TimeoutError"||failure?.reason==="timeout"?"probe_timeout":code===429?"probe_rate_limit":code===401?"probe_auth_rejected":code===403?"probe_access_denied":code?"probe_rejected":result?.reply?"probe_inconclusive":failure||error?"probe_transport_or_no_output":"probe_not_attempted";

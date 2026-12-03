@@ -323,6 +323,16 @@ test("Gemini quota diagnostics respect RetryInfo without exposing project or quo
  assert.doesNotMatch(JSON.stringify(data),/private-project|GenerateRequests/);
 });
 
+test("APIsFreeLLM and Kilo health accept provider-matched non-empty HTTP 200 inference",()=>{
+ for(const id of ["apisfreellm","kilo"]){
+  const result=G.healthProbeResult(id,{provider:id,model:id+"-free",reply:"The service is responding normally."},1000,1450);
+  assert.equal(result.status,"online",id);assert.equal(result.http,200,id);assert.equal(result.reason,"anonymous_free_inference_verified",id);
+ }
+ const mismatch=G.healthProbeResult("kilo",{provider:"apisfreellm",model:"free",reply:"OK"},1000,1100);
+ assert.equal(mismatch.status,"unverified");assert.equal(mismatch.http,undefined);
+ const empty=G.healthProbeResult("kilo",{provider:"kilo",reply:"   "},1000,1100);
+ assert.equal(empty.status,"unverified");
+});
 test("health probe classifies missing HTTP without fabricating provider rejection",()=>{
  const timeout=G.healthProbeResult("kilo",{attempts:[{provider:"kilo",status:"unavailable",reason:"timeout"}]},1000,16000);
  assert.equal(timeout.status,"timeout");assert.equal(timeout.reason,"probe_timeout");assert.equal(timeout.http,undefined);
@@ -339,19 +349,28 @@ test("metadata success cannot hide real inference quota or displace a real reply
  const success=G.resolveProviderHealth({...state,observed:{at:1100,status:200,ms:55},cooldown:0,old:{at:1100,model:"test"},probe:{...probe,status:"timeout",http:undefined}});
  assert.equal(success.status,"online");assert.equal(success.http,200);
 });
-test("anonymous Kilo route failure does not open the real inference cooldown",async()=>{
+test("APIsFreeLLM and Kilo use explicit anonymous-free routing without Authorization",async()=>{
  const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  const names=["AKSARA_FREE_FALLBACKS"];
  const saved=names.map(k=>process.env[k]),original=global.fetch;
  try{
   process.env.AKSARA_FREE_FALLBACKS="true";
-  global.fetch=async(_url,options)=>{assert.equal(options.headers.Authorization,undefined);throw Object.assign(new Error("test transport failure"),{name:"AbortError"});};
-  const args={system:"Test",question:"OK",history:[],only:["kilo"],synthetic:true,deadline:Date.now()+5000};
-  await Router.complete(args);await Router.complete(args);
-  assert.equal(Router.availability().find(x=>x.provider==="kilo").retryAfterSeconds,0);
-  global.fetch=async(_url,options)=>{assert.equal(options.headers.Authorization,undefined);return Response.json({model:"nvidia/nemotron-3-ultra-550b-a55b:free",choices:[{message:{content:"OK"},finish_reason:"stop"}]});};
-  const actual=await Router.complete({...args,synthetic:false,deadline:Date.now()+5000});
-  assert.equal(actual.provider,"kilo");assert.equal(actual.reply,"OK");
+  for(const [id,url,model] of [
+   ["apisfreellm","https://api.apisfreellm.com/v1/chat/completions","free-ai"],
+   ["kilo","https://ai-gateway.kilo.ai/api/v1/chat/completions","kilo-auto/free"]
+  ]){
+   const provider=Mesh.NEW_PROVIDERS.find(p=>p.id===id);
+   assert.equal(provider.authMode,"anonymous");assert.equal(provider.accessMode,"anonymous_free");
+   let calls=0;
+   global.fetch=async(actualUrl,options)=>{
+    calls++;assert.equal(actualUrl,url);assert.equal(options.headers.Authorization,undefined);
+    assert.equal(JSON.parse(options.body).model,model);
+    return Response.json({model,choices:[{message:{content:"The free inference endpoint is responding."},finish_reason:"stop"}]});
+   };
+   const result=await Router.complete({system:"Test",question:"Reply briefly",history:[],only:[id],synthetic:true,deadline:Date.now()+5000});
+   assert.equal(result.provider,id);assert.equal(result.reply,"The free inference endpoint is responding.");assert.equal(calls,1);
+  }
  }finally{global.fetch=original;names.forEach((k,i)=>{if(saved[i]===undefined)delete process.env[k];else process.env[k]=saved[i]});}
 });
 
@@ -569,4 +588,15 @@ test("Gemini HTTP 400 preserves safe credential rejection and never retries auth
   await assert.rejects(G.gemini(G.validate(req()),"system","question",[],{deadline:Date.now()+10000,fetchFn}),e=>e.status===400&&e.geminiReason==="INVALID_ARGUMENT"&&e.geminiUpstreamReason==="API_KEY_INVALID");
   assert.equal(calls,1);
  }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;require("../netlify/functions/lib/gemini-native-pool").success(1,{});}
+});
+
+test("keyless free provider health uses its own verification reason and rejects misroutes",()=>{
+ const online=G.healthProbeResult("kilo",{provider:"kilo",model:"kilo-auto/free",reply:"Natural language response."},1000,1200);
+ assert.equal(online.status,"online");assert.equal(online.reason,"anonymous_free_inference_verified");
+ const api=G.healthProbeResult("apisfreellm",{provider:"apisfreellm",model:"free-ai",reply:"Ready."},1000,1200);
+ assert.equal(api.status,"online");assert.equal(api.reason,"anonymous_free_inference_verified");
+ const mismatch=G.healthProbeResult("kilo",{provider:"apisfreellm",model:"free-ai",reply:"Ready."},1000,1200);
+ assert.equal(mismatch.status,"unverified");
+ const limited=G.healthProbeResult("apisfreellm",{attempts:[{provider:"apisfreellm",status:429,retryAfterSeconds:60}]},1000,1200);
+ assert.equal(limited.status,"offline");assert.equal(limited.reason,"probe_rate_limit");assert.equal(limited.http,429);assert.equal(limited.retryAfterSeconds,60);
 });
