@@ -32,12 +32,15 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
  assert.match(motion,/pressLayer\.selectable\([\s\S]*?role=Role.Tab/);
  assert.match(s,/key\(slot\)/);
 });
-test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
- assert.match(s,/CortexRuntimeStrip\(status=if\(mainSelected\) vm.status/);
- assert.match(s,/val live=activeCount>0 && status in setOf\("Ready","Active"\)/);
- assert.match(s,/repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
- assert.match(s,/animate=dialog.isEmpty\(\) && browserRequest==null/);
- assert.doesNotMatch(s,/Text\(vm.detail,color=muted,fontSize=10.sp/);
+test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
+ assert.match(s,/CortexCompactMetrics\(runtimeMetrics\)/);
+ assert.match(s,/App CPU excludes Linux child processes/);
+ assert.match(s,/Runtime & Performance/);
+ assert.match(s,/getElapsedCpuTime\(\)/);
+ assert.match(s,/getMemoryInfo\(it\)/);
+ assert.match(s,/android\.os\.StatFs/);
+ assert.doesNotMatch(s,/CortexRuntimeStrip/);
+ assert.doesNotMatch(s,/listOf\("GitHub" to "repo-branch"/);
 });
 
 test('Fixed agent slots launch native sessions only on request',()=>{
@@ -124,4 +127,35 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
  assert.match(s,/KeyEvent\.FLAG_SOFT_KEYBOARD,InputDevice\.SOURCE_KEYBOARD/);
  assert.match(s,/override fun onSingleTapUp\(e: MotionEvent\) \{\s*showTerminalKeyboard\(\)/);
  assert.match(s,/listOf\(listOf\("Esc","Tab","Ctrl","Alt","Home","↑","End"\),listOf\("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"\)\)/);
+});
+
+test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()=>{
+ assert.match(s,/WorkspaceHeaderIcon\("search","Command Library"/);
+ assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex Hub"/);
+ assert.match(s,/WorkspaceHeaderIcon\("settings","Settings"/);
+ assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
+ assert.match(s,/WorkspaceHeaderIcon\(icon:String,label:String/);
+ assert.match(s,/\.size\(40\.dp\)/);
+ assert.doesNotMatch(s,/CortexAction\(item,icon/);
+});
+
+test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
+ assert.match(s,/"Cortex Hub" -> AksaraSettingsCluster/);
+ for(const label of ["GitHub","Packages","Doctor","Storage"]) assert.match(s,new RegExp('AksaraSettingsRow\\("' + label + '"'));
+ assert.doesNotMatch(s,/AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.doesNotMatch(s,/AksaraSettingsRow\("Diagnostic","activity"/);
+ assert.match(s,/AksaraSettingsRow\("Runtime & Performance","gauge"/);
+});
+
+test('Command Library is searchable, scrollable and copies each exact command',()=>{
+ assert.match(s,/private fun CortexCommandLibrary\(/);
+ assert.match(s,/private val cortexCommandLibrary = listOf/);
+ assert.match(s,/CortexSearchField\(query/);
+ assert.match(s,/horizontalScroll\(rememberScrollState\(\)\)/);
+ assert.match(s,/LazyColumn\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
+ assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\(entry\.title,entry\.command\)\)/);
+ for(const command of ["aksara-doctor --network","git status --short --branch","gh auth status","gh pr list --limit 10","aksara-agents run opencode","aksara-agents run hermes","dpkg-query -W"]) {
+   assert.ok(s.includes(command),"missing command: " + command);
+ }
+ assert.match(s,/dialogOrigin=="Cortex Hub"/);
 });
