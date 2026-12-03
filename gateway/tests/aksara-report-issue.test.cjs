@@ -15,10 +15,10 @@ test("validates user message and strips secrets, emails, phone numbers and marku
     diagnostics: { deviceModel: "Do not include", chatHistory: "private conversation", apiKey: "secret" }
   });
   assert.ok(report.issueTitle);
-  assert.match(report.body, /\\[REDACTED_SECRET\\]/);
-  assert.match(report.body, /\\[REDACTED_EMAIL\\]/);
-  assert.match(report.body, /\\[REDACTED_PHONE\\]/);
-  assert.doesNotMatch(report.body, /Do not include|private conversation|secret|1\\.2\\.3|<script>/);
+  assert.match(report.body, /\[REDACTED_SECRET\]/);
+  assert.match(report.body, /\[REDACTED_EMAIL\]/);
+  assert.match(report.body, /\[REDACTED_PHONE\]/);
+  assert.doesNotMatch(report.body, /Do not include|private conversation|secret|1\.2\.3|<script>/);
   assert.deepEqual(report.labels, ["user-report", "bug"]);
 });
 test("redactor masks common provider and GitHub credentials", () => {
