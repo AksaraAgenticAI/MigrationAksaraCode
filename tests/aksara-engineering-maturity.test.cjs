@@ -436,11 +436,13 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(today,/weight\(if\(compact\)\.20f else \.20f\),\"Pasaran kripto\"/);
   assert.match(today,/weight\(if\(compact\)\.20f else \.21f\),\"GitHub\"/);
 
-  const runtime=read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt");
-  assert.match(runtime,/"linux\/aksara-path\.sh" to "etc\/profile\.d\/00-aksara-path\.sh"/);
-  const pathProfile=read("android-native/app/src/main/assets/linux/aksara-path.sh");
-  assert.match(pathProfile,/export PATH=/);
-  assert.match(pathProfile,/\/usr\/bin/);
-  assert.match(pathProfile,/\/bin/);
-  assert.match(pathProfile,/hash -r/);
+  const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
+  assert.match(cortexRuntime,/const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"/);
+  assert.match(cortexRuntime,/"PATH=" \\+ guestPath\\(context, originalPath\\)/);
+  assert.match(cortexRuntime,/private fun guestPath\\(context: Context, path: String\\)/);
+  assert.doesNotMatch(cortexRuntime,/aksara-path\\.sh|AksaraLinuxRuntime/);
+  const doctor=read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor");
+  assert.match(doctor,/gh auth setup-git/);
+  assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+  assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\\.sh/);
 });
