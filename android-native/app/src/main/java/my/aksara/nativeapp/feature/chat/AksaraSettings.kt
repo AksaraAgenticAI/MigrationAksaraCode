@@ -109,7 +109,7 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
-                            AksaraSettingsRow("Notification Settings","bell",{notice="";expanded="Notification Settings"})
+                            AksaraSettingsRow("Notification Settings","notification-settings",{notice="";expanded="Notification Settings"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
@@ -118,7 +118,7 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
-                            AksaraSettingsRow("Report a Problem","research",{notice="";expanded="Report a Problem"})
+                            AksaraSettingsRow("Report a Problem","report-issue",{notice="";expanded="Report a Problem"})
                         }
 
                     } else {
