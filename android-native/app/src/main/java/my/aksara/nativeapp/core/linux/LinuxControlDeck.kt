@@ -84,23 +84,6 @@ internal object LinuxQuickCommands {
 internal object LinuxShellIdentity {
     const val relativePath = "etc/profile.d/99-aksara-prompt.sh"
     val profile = """
-        # Keep Kali command paths available to child processes such as gh.
-        export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${'
-        case "${'$'}-" in *i*) ;; *) return 0 ;; esac
-        [ "${'$'}{AKSARA_PROMPT_OFF:-0}" = "1" ] && return 0
-        PS1='aksara:\w ❯ '
-        export PS1
-    """.trimIndent() + "\n"
-}
-}{PATH:+:${'
-        case "${'$'}-" in *i*) ;; *) return 0 ;; esac
-        [ "${'$'}{AKSARA_PROMPT_OFF:-0}" = "1" ] && return 0
-        PS1='aksara:\w ❯ '
-        export PS1
-    """.trimIndent() + "\n"
-}
-}PATH}"
-        hash -r 2>/dev/null || :
         # AKSARA Linux: visual identity only, no commands or privileges.
         case "${'$'}-" in *i*) ;; *) return 0 ;; esac
         [ "${'$'}{AKSARA_PROMPT_OFF:-0}" = "1" ] && return 0
