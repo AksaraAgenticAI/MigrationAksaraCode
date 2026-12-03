@@ -356,7 +356,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 
                 AksaraDialogHeader("Dashboard",onBack=onBack)
                 // Dashboard cards: clock, weather, prayer, crypto and GitHub.
-                Row(Modifier.fillMaxWidth().weight(if(compact).26f else .23f),
+                Row(Modifier.fillMaxWidth().weight(if(compact).31f else .26f),
                     horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
                     TodayCard(Modifier.weight(1f).fillMaxHeight(),"Jam dan kalendar",onClick={ detailWindow="clock" }) {
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
@@ -387,7 +387,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).25f else .29f),"Waktu solat",onClick={ detailWindow="prayer" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).29f else .33f),"Waktu solat",onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -417,7 +417,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .18f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -448,7 +448,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             size=8.6f,line=11f,color=todayMuted)
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).17f else .19f),"GitHub",onClick={ detailWindow="development" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .21f),"GitHub",onClick={ detailWindow="development" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
