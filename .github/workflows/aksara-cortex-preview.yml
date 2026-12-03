@@ -42,7 +42,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/workstation
-          key: cortex-workstation-arm64-v1-${{ steps.workstation-key.outputs.week }}-${{ hashFiles('android-native/scripts/prepare-cortex-preview.sh', 'android-native/scripts/build-cortex-workstation.sh', 'android-native/scripts/install-cortex-dev-overlay.py', 'android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation') }}
+          key: cortex-workstation-arm64-v1-${{ steps.workstation-key.outputs.week }}-${{ hashFiles('android-native/scripts/prepare-cortex-preview.sh', 'android-native/scripts/build-cortex-workstation.sh', 'android-native/scripts/install-cortex-dev-overlay.py', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation') }}
       - name: Check exact cache before reuse
         id: workstation-verify
         env:
@@ -75,6 +75,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash android-native/scripts/prepare-cortex-preview.sh
+      - name: Set up Go for the Cortex-safe GitHub CLI build
+        if: steps.workstation-verify.outputs.valid != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.2'
+          cache: false
       - name: Build Full Workstation and run offline relocation checks
         if: steps.workstation-verify.outputs.valid != 'true'
         run: |
