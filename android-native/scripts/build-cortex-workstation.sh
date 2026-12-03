@@ -64,12 +64,50 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
+
+# GitHub CLI 2.46.0's upstream safeexec delegates to Go os/exec.LookPath.
+# In the Android-hosted Linux guest, Go calls faccessat2(AT_EACCESS), which
+# Android seccomp terminates with SIGSYS. Build the same pinned upstream CLI
+# on the trusted ARM64 CI host with a narrow os.Stat-based PATH resolver.
+gh_version=2.46.0
+gh_source="$work/gh-cli"
+safeexec_module="$PWD/tools/cortex-gh-safeexec"
+test -f "$safeexec_module/go.mod"
+command -v go >/dev/null
+git clone --depth 1 --branch "v$gh_version" https://github.com/cli/cli.git "$gh_source"
+(
+  cd "$safeexec_module"
+  go test ./...
+)
+(
+  cd "$gh_source"
+  go mod edit -replace="github.com/cli/safeexec=$safeexec_module"
+  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath \
+    -ldflags="-s -w -X github.com/cli/cli/v2/internal/build.Version=$gh_version -X github.com/cli/cli/v2/internal/build.Date=$(date -u +%Y-%m-%d)" \
+    -o "$work/gh" ./cmd/gh
+)
+"$work/gh" --version | grep -F "gh version $gh_version"
+sudo install -m 755 "$work/gh" "$root/usr/bin/gh"
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 # Put Git at the first standard guest PATH entry so Go-based gh can resolve it reliably.
 sudo ln -sfn /usr/bin/git "$root/usr/local/bin/git"
 # Ship the browser launcher in the sealed rootfs; runtime asset staging is not a boot prerequisite.
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-browser "$root/usr/local/bin/aksara-browser"
 sudo ln -sfn aksara-browser "$root/usr/local/bin/xdg-open"
+# Verify the patched Go resolver inside the sealed guest with the exact
+# gh -> Git config path, without network access or real account credentials.
+sudo mkdir -p "$root/tmp/aksara-gh-smoke/home" "$root/tmp/aksara-gh-smoke/config"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i \
+  HOME=/tmp/aksara-gh-smoke/home \
+  PATH=/usr/local/bin:/usr/bin:/bin \
+  GH_CONFIG_DIR=/tmp/aksara-gh-smoke/config \
+  GIT_CONFIG_GLOBAL=/tmp/aksara-gh-smoke/gitconfig \
+  GH_TOKEN=aksara-local-exec-probe \
+  gh auth setup-git --hostname github.com --force
+sudo chroot "$root" /usr/bin/env -i \
+  GIT_CONFIG_GLOBAL=/tmp/aksara-gh-smoke/gitconfig \
+  git config --get-all credential.https://github.com.helper | grep -q 'gh auth git-credential'
+sudo rm -rf "$root/tmp/aksara-gh-smoke"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
