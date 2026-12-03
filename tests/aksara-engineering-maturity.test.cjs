@@ -352,7 +352,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
 
 test("Phase III keeps verified prayer dates and shared runtime samples; voice bypasses redundant disclosure",()=>{
  const repo=read(main+"feature/today/TodayRepository.kt"),chat=read(main+"feature/chat/AksaraScreen.kt"),voice=read(main+"feature/voice/VoiceContent.kt"),screen=read(cortex);
- assert.match(repo,/const val ANDROID_BRANCH="development"/);
+ assert.match(repo,/const val ANDROID_BRANCH="main"/);
  assert.match(repo,/head_sha="\+commits.getJSONObject/);
  assert.match(repo,/prayer-zone:\$lat:\$lon/);
  assert.match(repo,/TodayParsers\.normalizePrayerPayload\(request\(url\),zone,date\)/);
