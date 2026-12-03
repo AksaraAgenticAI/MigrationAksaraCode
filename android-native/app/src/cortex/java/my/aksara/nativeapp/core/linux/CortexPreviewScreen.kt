@@ -570,12 +570,25 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val input=when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
     fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
+    var dialogOrigin by remember { mutableStateOf("") }
     val inputPreferences=remember(context){context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     var extraKeys by remember { mutableStateOf(inputPreferences.getBoolean("extra_keys",false)) }
     var clipboardPreview by remember { mutableStateOf("") }
     fun closeDialog(){
         clipboardPreview=""
-        dialog=if(dialog in setOf("Runtime Event Journal","Self-Diagnostic")) "Settings:Doctor" else if(dialog.startsWith("Settings:")) "Settings" else ""
+        dialog=when {
+            dialog in setOf("Runtime Event Journal","Self-Diagnostic") ->
+                if(dialogOrigin=="Cortex Hub") "Doctor" else "Settings:Doctor"
+            dialogOrigin=="Cortex Hub" && dialog in setOf("GitHub","Packages","Doctor","Storage") -> {
+                dialogOrigin=""
+                "Cortex Hub"
+            }
+            dialog.startsWith("Settings:") -> "Settings"
+            else -> {
+                dialogOrigin=""
+                ""
+            }
+        }
     }
     LaunchedEffect(selectedSlot){vm.resetExtraModifiers()}
     val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
@@ -636,9 +649,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
+            WorkspaceHeaderIcon("search","Command Library",{dialog="Command Library"})
             Spacer(Modifier.width(40.dp))
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
             Spacer(Modifier.width(40.dp))
+            WorkspaceHeaderIcon("grid","Cortex Hub",{dialog="Cortex Hub"})
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
         WorkspaceLiveActivity(true)
@@ -657,6 +672,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
                 Text(selectedSlot.label,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.heading,modifier=Modifier.weight(1f).aksaraMotionChange(selectedSlot))
+                if(mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
                 if(!mainSelected && vm.raw(selectedSlot)) {
                     Text("Native UI",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
                     if(vm.rawActive(selectedSlot)) Text("Stop",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
@@ -689,15 +705,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
             }
         }
-        }
-        CortexRuntimeStrip(status=if(mainSelected) vm.status else vm.slotStatus(selectedSlot),
-            activeCount=if(vm.session?.isRunning==true || vm.nativeAgents.isBusy(selectedSlot)) 1 else 0,
-            detail=if(mainSelected) vm.detail else nativeState.liveOperation,slotLabel=if(mainSelected) "Cortex Runtime" else selectedSlot.label,
-            animate=dialog.isEmpty() && browserRequest==null,metrics=runtimeMetrics,onMonitor={dialog="Runtime"})
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity","Storage" to "cortex-folder").forEach { (item,icon) ->
-                CortexAction(item,icon,Modifier.weight(1f).height(51.dp)) { dialog=item }
-            }
         }
         if(extraKeys && !nativeSelected && vm.session?.isRunning==true) {
             listOf(listOf("Esc","Tab","Ctrl","Alt","Home","↑","End"),listOf("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard")).forEach { keys ->
@@ -739,10 +746,24 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
     }
     if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
-        title=dialog.substringAfter("Settings:").let { if(dialog=="Settings:Runtime")"Runtime & Performance" else if(dialog=="Settings:Doctor")"Diagnostic" else it },
+        title=dialog.substringAfter("Settings:").let {
+            when(dialog) {
+                "Settings:Runtime" -> "Runtime & Performance"
+                "Command Library" -> "Command Library"
+                "Cortex Hub" -> "Cortex Hub"
+                else -> it
+            }
+        },
         onClose={closeDialog()}
     ) {
             when(dialog.removePrefix("Settings:")) {
+                "Cortex Hub" -> AksaraSettingsCluster {
+                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"})
+                    AksaraSettingsRow("Packages","grid",{dialogOrigin="Cortex Hub";dialog="Packages"})
+                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"})
+                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"})
+                }
+                "Command Library" -> CortexCommandLibrary()
                 "Settings" -> {
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Account","user",{dialog="Settings:Account"})
@@ -754,8 +775,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         AksaraSettingsRow("Hermes","brain",{dialog="Settings:Hermes"})
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Storage","cortex-folder",{dialog="Settings:Storage"})
-                        AksaraSettingsRow("Diagnostic","activity",{dialog="Settings:Doctor"})
                         AksaraSettingsRow("Runtime & Performance","gauge",{dialog="Settings:Runtime"})
                     }
                     AksaraSettingsCluster { AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"}) }
@@ -999,63 +1018,6 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
     }
 }
 
-/** Decorative heartbeat: session presence only, never a synthetic CPU measurement. */
-@Composable
-private fun CortexRuntimeStrip(status:String,activeCount:Int,detail:String,slotLabel:String,animate:Boolean,metrics:CortexMetrics?,onMonitor:()->Unit) {
-    val context=LocalContext.current
-    val cpuPercent=metrics?.cpu?.let{(it*100).toInt()}
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val live=activeCount>0 && status in setOf("Ready","Active")
-    val moving=live || status=="Checking" || status=="Installing"
-    val phase=remember { mutableFloatStateOf(0f) }
-    val resourceMotion = CortexAnimationAllowed()
-    val motionAllowed = aksaraAnimationsEnabled() && resourceMotion
-    LaunchedEffect(lifecycle,moving,animate,motionAllowed) {
-        if(moving && animate && motionAllowed) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while(true) {
-                phase.floatValue=(phase.floatValue+.14f)%(2f*Math.PI.toFloat())
-                delay(33)
-            }
-        }
-    }
-    val transfer=detail.startsWith("Export") || detail.startsWith("Import")
-    val label=when {
-        transfer -> detail
-        live && detail.isNotBlank() && slotLabel!="Cortex Runtime" -> detail
-        live -> "$slotLabel · Live"
-        status=="Checking" -> "$slotLabel · Checking"
-        status=="Installing" -> "$slotLabel · Installing"
-        status=="Error" -> "$slotLabel · Error"
-        status=="Setup" -> "$slotLabel · Setup"
-        status in setOf("Not Installed","Interrupted","Degraded","Setup Required","Verified","Online","Unknown","Installed") -> "$slotLabel · $status"
-        activeCount>0 -> "$slotLabel · $activeCount aktif"
-        else -> "$slotLabel · Standby"
-    }
-    val accent=when { status=="Error" -> Color(0xFFE07A88); moving || activeCount>0 -> gold; else -> muted }
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(28.dp).aksaraBouncyClick(onClick=onMonitor).semantics {contentDescription="Runtime resource monitor"},radius=14.dp,blur=6.dp,brush=glassTint,border=glassEdge) {
-        Row(Modifier.fillMaxSize().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-            Canvas(Modifier.size(23.dp,16.dp)) {
-                val p=phase.floatValue
-                for(i in 0..4) {
-                    val level=if(moving && motionAllowed) .32f+.55f*(.5f+.5f*sin(p+i*.9f)) else .25f
-                    val x=size.width*(i+1)/6f
-                    val half=size.height*level/2
-                    drawLine(accent.copy(alpha=if(moving) .92f else .5f),Offset(x,size.height/2-half),
-                        Offset(x,size.height/2+half),strokeWidth=2.dp.toPx(),cap=StrokeCap.Round)
-                }
-            }
-            Text(label,color=if(status=="Error") accent else pale,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
-                modifier=Modifier.weight(if(transfer) 2f else 1.35f))
-            Text("CPU "+(cpuPercent?.let{"$it%"}?:"—"),color=uiTextColor(muted),fontSize=9.sp,maxLines=1,modifier=Modifier.semantics{contentDescription="Aksara app CPU, excludes Linux child processes"})
-            val freeRam=metrics?.availableRam?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
-            val freeDisk=metrics?.availableStorage?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
-            Text("RAM "+freeRam,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
-            Text("Disk "+freeDisk,color=uiTextColor(muted),fontSize=9.sp,maxLines=1)
-
-        }
-    }
-}
-
 /** One glass command dock; Enter remains valid with an empty command (interactive shells).
  * Long-press Enter sends the existing PTY interrupt without a permanent header button. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -1198,6 +1160,8 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
         "Settings" -> 570.dp
+        "Command Library" -> 620.dp
+        "Cortex Hub" -> 360.dp
         "Account","Keyboard & Input","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Runtime & Performance","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
@@ -1207,8 +1171,13 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
-            // Only overflows on small windows, large fonts or expanded detail.
-            Column(Modifier.weight(1f,fill=false).then(if(title=="Settings")Modifier else Modifier.verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
+            // Command Library owns a bounded LazyColumn; other detail pages retain the shared scroll behavior.
+            val bodyModifier=when(title) {
+                "Settings" -> Modifier.weight(1f,fill=false)
+                "Command Library" -> Modifier.weight(1f).fillMaxWidth()
+                else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
+            }
+            Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
         }
     }
 }
@@ -1220,6 +1189,127 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
             AksaraIcon(icon,Modifier.size(17.dp),gold)
             Text(label,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         }
+    }
+}
+
+
+private data class CortexCommandEntry(val category:String,val title:String,val description:String,val command:String)
+
+private val cortexCommandLibrary = listOf(
+    CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen Aksara.","aksara-doctor"),
+    CortexCommandEntry("Aksara","Network Diagnostics","Semak DNS dan sambungan rangkaian.","aksara-doctor --network"),
+    CortexCommandEntry("Aksara","Dependency Inventory","Senarai dependency dan status pemasangan.","aksara-doctor --dependencies"),
+    CortexCommandEntry("Aksara","Hermes Diagnostics","Semak komponen dan kesiapsiagaan Hermes.","aksara-doctor --hermes"),
+    CortexCommandEntry("Aksara","Agent Status","Status launcher OpenCode dan Hermes.","aksara-agents status"),
+    CortexCommandEntry("Aksara","Agent Doctor","Diagnostik integrasi agent.","aksara-agents doctor"),
+    CortexCommandEntry("Aksara","Aksara Capabilities","Lihat capability yang tersedia dalam runtime.","aksara-capabilities"),
+    CortexCommandEntry("Linux","Current Folder","Papar lokasi direktori semasa.","pwd"),
+    CortexCommandEntry("Linux","List Files","Papar fail termasuk hidden files.","ls -lah"),
+    CortexCommandEntry("Linux","Disk Space","Semak ruang filesystem.","df -h"),
+    CortexCommandEntry("Linux","Memory","Semak penggunaan dan baki RAM.","free -h"),
+    CortexCommandEntry("Linux","System Info","Papar maklumat kernel dan architecture.","uname -a"),
+    CortexCommandEntry("Linux","Process List","Papar proses yang sedang berjalan.","ps -ef"),
+    CortexCommandEntry("Git","Working Tree","Semak perubahan dan branch semasa.","git status --short --branch"),
+    CortexCommandEntry("Git","Current Branch","Papar nama branch aktif.","git branch --show-current"),
+    CortexCommandEntry("Git","Recent Commits","Lima commit terkini.","git log -5 --oneline --decorate"),
+    CortexCommandEntry("Git","Diff Summary","Ringkasan perubahan working tree.","git diff --stat"),
+    CortexCommandEntry("GitHub","Authentication","Semak status login GitHub CLI tanpa memaparkan token.","gh auth status"),
+    CortexCommandEntry("GitHub","Repository Info","Papar maklumat repository semasa.","gh repo view"),
+    CortexCommandEntry("GitHub","Pull Request Status","Ringkasan PR untuk repository semasa.","gh pr status"),
+    CortexCommandEntry("GitHub","List Pull Requests","Senarai PR terkini.","gh pr list --limit 10"),
+    CortexCommandEntry("GitHub","List Issues","Senarai issue terkini.","gh issue list --limit 10"),
+    CortexCommandEntry("GitHub","Workflow Runs","Senarai GitHub Actions runs.","gh run list --limit 10"),
+    CortexCommandEntry("OpenCode","Launch OpenCode","Mulakan CLI OpenCode dalam terminal semasa.","aksara-agents run opencode"),
+    CortexCommandEntry("OpenCode","OpenCode Help","Papar bantuan CLI OpenCode.","opencode --help"),
+    CortexCommandEntry("Hermes","Launch Hermes","Mulakan Hermes dalam terminal semasa.","aksara-agents run hermes"),
+    CortexCommandEntry("Hermes","Hermes Help","Papar bantuan CLI Hermes.","hermes --help"),
+    CortexCommandEntry("Packages","Installed Packages","Senarai pakej Debian yang dipasang.","dpkg-query -W"),
+    CortexCommandEntry("Packages","Python Version","Semak versi Python.","python3 --version"),
+    CortexCommandEntry("Packages","Node Version","Semak versi Node.js.","node --version"),
+    CortexCommandEntry("Packages","pnpm Version","Semak versi pnpm.","pnpm --version")
+)
+
+@Composable
+private fun CortexCommandLibrary() {
+    val context=LocalContext.current
+    val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("All") }
+    var copied by remember { mutableStateOf("") }
+    val categories=listOf("All","Aksara","Linux","Git","GitHub","OpenCode","Hermes","Packages")
+    val filtered=remember(query,category) {
+        cortexCommandLibrary.filter { entry ->
+            (category=="All" || entry.category==category) &&
+                (query.isBlank() || entry.title.contains(query,true) || entry.description.contains(query,true) ||
+                    entry.command.contains(query,true) || entry.category.contains(query,true))
+        }
+    }
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        CortexSearchField(query,{query=it},"Cari command Aksara, Linux, GitHub…")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            categories.forEach { item ->
+                val selected=category==item
+                AksaraGlassSurface(
+                    Modifier.aksaraBouncyClick(onClick={category=item}),
+                    radius=999.dp,blur=2.dp,border=if(selected)uiAccent().copy(alpha=.75f) else glassEdge
+                ) {
+                    Text(item,color=if(selected)uiAccent() else uiTextColor(muted),fontSize=10.sp,
+                        modifier=Modifier.padding(horizontal=11.dp,vertical=7.dp))
+                }
+            }
+        }
+        Text("${filtered.size} commands · Copy untuk salin ke terminal",color=uiTextColor(muted),fontSize=10.sp)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            items(filtered,key={it.title}) { entry ->
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=glassEdge.copy(alpha=.7f)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=9.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text(entry.title,color=uiTextColor(pale),fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                                Text(entry.category.uppercase(),color=uiTextColor(muted),fontSize=8.sp)
+                            }
+                            Text(entry.description,color=uiTextColor(muted),fontSize=9.sp)
+                            Text(entry.command,color=uiAccent(),fontFamily=FluidityTypography.mono,fontSize=10.sp)
+                            if(copied==entry.title) Text("Copied to clipboard",color=green,fontSize=9.sp)
+                        }
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape)
+                                .aksaraBouncyClick(onClick={
+                                    clipboard.setPrimaryClip(ClipData.newPlainText(entry.title,entry.command))
+                                    copied=entry.title
+                                })
+                                .semantics { contentDescription="Copy ${entry.title} command" },
+                            contentAlignment=Alignment.Center
+                        ) {
+                            AksaraIcon(if(copied==entry.title)"check" else "copy",Modifier.size(16.dp),if(copied==entry.title)green else gold)
+                        }
+                    }
+                }
+            }
+            if(filtered.isEmpty()) item {
+                Text("Tiada command sepadan dengan carian.",color=uiTextColor(muted),fontSize=11.sp,
+                    modifier=Modifier.fillMaxWidth().padding(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CortexCompactMetrics(metrics:CortexMetrics?,onClick:()->Unit) {
+    val context=LocalContext.current
+    val cpu=metrics?.cpu?.let{"${(it*100).toInt()}%"} ?: "—"
+    val ram=metrics?.availableRam?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
+    val disk=metrics?.availableStorage?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick=onClick)
+            .semantics { contentDescription="Runtime metrics. App CPU excludes Linux child processes. Tap for Runtime and Performance." }
+            .padding(horizontal=4.dp,vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)
+    ) {
+        Text("APP $cpu",color=uiTextColor(muted),fontSize=8.sp,maxLines=1)
+        Text("RAM $ram",color=uiTextColor(muted),fontSize=8.sp,maxLines=1)
+        Text("DISK $disk",color=uiTextColor(muted),fontSize=8.sp,maxLines=1)
     }
 }
 
