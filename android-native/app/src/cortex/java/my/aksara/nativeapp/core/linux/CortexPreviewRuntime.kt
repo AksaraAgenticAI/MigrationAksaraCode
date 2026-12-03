@@ -12,7 +12,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
-/** A separate runtime. Never aliases the Kali rootfs or tells the legacy agent it is installed. */
+/** Dedicated Ubuntu runtime, isolated from the legacy Linux implementation and its state. */
 internal object CortexPreviewRuntime {
     const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
