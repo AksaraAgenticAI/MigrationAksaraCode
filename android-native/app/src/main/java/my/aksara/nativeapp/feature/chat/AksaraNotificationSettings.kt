@@ -18,18 +18,19 @@ internal fun AksaraNotificationSettingsPage(){
         if(Build.VERSION.SDK_INT>=26) manager.notificationChannels.sortedBy{it.name.toString().lowercase()}
         else emptyList()
     }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraSettingsCluster {
-            AksaraText("App Notifications",size=12f,weight=600)
-        }
+    AksaraSettingsCluster {
+        AksaraText("App Notifications",size=12f,weight=600)
         if(Build.VERSION.SDK_INT>=26){
             channels.forEach { channel ->
-                AksaraSettingsCluster {
-                    AksaraText(channel.name.toString(),size=11.5f,weight=550)
-                }
+                AksaraText(
+                    channel.name.toString(),
+                    Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),
+                    size=12.5f,
+                    weight=550
+                )
             }
             if(channels.isEmpty()){
-                AksaraText("No notification channels registered yet.",size=10f,color=AksaraUnifiedGlass.secondary)
+                AksaraText("No notification channels registered yet.",size=10.5f,color=AksaraUnifiedGlass.secondary)
             }
         }
     }
