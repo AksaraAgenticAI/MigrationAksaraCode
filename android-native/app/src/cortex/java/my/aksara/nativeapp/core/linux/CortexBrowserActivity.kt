@@ -16,6 +16,8 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -49,6 +51,15 @@ class CortexBrowserActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        window.navigationBarColor = AndroidColor.TRANSPARENT
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         val initialUrl = intent.getStringExtra(EXTRA_URL)?.takeIf(::isSafeWebUrl)
             ?: HOME_URL
         setContent {
@@ -112,7 +123,7 @@ private fun CortexBrowserScreen(
         val candidate = when {
             raw.startsWith("https://", ignoreCase = true) ||
                 raw.startsWith("http://", ignoreCase = true) -> raw
-            raw.any(Char::isWhitespace) || !raw.contains('.') ->
+            raw.any { it.isWhitespace() } || !raw.contains('.') ->
                 "https://www.google.com/search?q=${Uri.encode(raw)}"
             else -> "https://$raw"
         }
