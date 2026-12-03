@@ -28,7 +28,7 @@ import kotlin.coroutines.resume
 
 // No API credentials, no inference calls, and no app-specific backend changes.
 internal object TodayDevelopmentSource {
-    const val ANDROID_BRANCH="development"
+    const val ANDROID_BRANCH="main"
     const val ANDROID_REPO="https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode"
     const val WEB_REPO="https://api.github.com/repos/ShaifulRidhwan/shaifulridhwan-penulispuisigayabebas"
     const val GATEWAY_BRANCH="native-gateway"
@@ -423,7 +423,7 @@ internal class TodayRepository(context:Context) {
     suspend fun github(force:Boolean,branch:String):TodayFeed<TodayCommit> {
         require(branch in setOf(TodayDevelopmentSource.ANDROID_BRANCH,TodayDevelopmentSource.GATEWAY_BRANCH))
         val encoded=java.net.URLEncoder.encode(branch,"UTF-8")
-        return cached(if(branch==TodayDevelopmentSource.ANDROID_BRANCH)"github-migrated-android-development" else "github-native-gateway-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
+        return cached(if(branch==TodayDevelopmentSource.ANDROID_BRANCH)"github-android-main-current" else "github-native-gateway-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
             val base=if(branch==TodayDevelopmentSource.ANDROID_BRANCH) TodayDevelopmentSource.ANDROID_REPO else TodayDevelopmentSource.WEB_REPO
             val commits=JSONArray(request(base+"/commits?sha="+encoded+"&per_page=1"))
             require(commits.length()>0) { "Tiada commit" }
