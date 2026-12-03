@@ -80,3 +80,13 @@ test('Cortex GitHub CLI build avoids Android-seccomp-blocked Go executable looku
  assert.match(workflow,/actions\/setup-go@v5/);
  assert.match(workflow,/android-native\/tools\/cortex-gh-safeexec/);
 });
+
+test('Cortex stages the patched GitHub CLI into upgraded rootfs installs',()=>{
+ const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+ const workflow=fs.readFileSync('.github/workflows/aksara-cortex-preview.yml','utf8');
+ assert.match(runtime,/stageGhRepair\(context\)/);
+ assert.match(runtime,/assets\.open\(repairGh\)/);
+ assert.match(runtime,/ghSha256/);
+ assert.match(workflow,/gh-linux-arm64/);
+ assert.match(workflow,/m\['ghVersion'\]=='2\.46\.0'/);
+});
