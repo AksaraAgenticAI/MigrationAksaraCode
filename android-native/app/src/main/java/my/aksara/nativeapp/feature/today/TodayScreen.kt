@@ -130,7 +130,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     }
 }
 
-/** All six Today tiles use one glass material and the same press interaction. */
+/** All five Today tiles use one glass material and the same press interaction. */
 @Composable private fun TodayCard(
     modifier:Modifier,label:String,onClick:()->Unit,content:@Composable BoxScope.()->Unit
 ) {
