@@ -759,6 +759,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "About Cortex" -> {
                     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=AksaraModalStyle.border){
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                            Box(Modifier.fillMaxWidth().height(42.dp),contentAlignment=Alignment.Center){
+                                CortexOrbit(vm.status,stateColor,Modifier.size(36.dp),true)
+                            }
                             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.gold)
                             AksaraText("RUNTIME ENVIRONMENT",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
                             AksaraText("The Core Behind Execution.",size=14f,weight=650)
