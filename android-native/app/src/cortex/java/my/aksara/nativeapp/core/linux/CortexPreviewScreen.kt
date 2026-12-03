@@ -645,14 +645,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
     if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
-        .padding(top=margins.top+5.dp,bottom=margins.bottom),
+        .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(5.dp))
         Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
             WorkspaceHeaderIcon("search","Command Library",{dialog="Command Library"})
-            Spacer(Modifier.width(40.dp))
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
-            Spacer(Modifier.width(40.dp))
             WorkspaceHeaderIcon("grid","Cortex Hub",{dialog="Cortex Hub"})
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
@@ -670,8 +669,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             if(!nativeSelected) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),gold)
-                Text(selectedSlot.label,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.heading,modifier=Modifier.weight(1f).aksaraMotionChange(selectedSlot))
+                if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),AksaraUnifiedGlass.primary)
+                Text(selectedSlot.label,color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.heading,modifier=Modifier.weight(1f).aksaraMotionChange(selectedSlot))
                 if(mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
                 if(!mainSelected && vm.raw(selectedSlot)) {
                     Text("Native UI",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
@@ -748,7 +747,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
         title=dialog.substringAfter("Settings:").let {
             when(dialog) {
-                "Settings:Runtime" -> "Runtime & Performance"
+                "Settings:Runtime" -> "Monitor Runtime"
                 "Command Library" -> "Command Library"
                 "Cortex Hub" -> "Cortex Hub"
                 else -> it
@@ -758,16 +757,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     ) {
             when(dialog.removePrefix("Settings:")) {
                 "Cortex Hub" -> AksaraSettingsCluster {
-                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"})
-                    AksaraSettingsRow("Packages","grid",{dialogOrigin="Cortex Hub";dialog="Packages"})
-                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"})
-                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"})
+                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Packages","grid",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
                 "Command Library" -> CortexCommandLibrary()
                 "Settings" -> {
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Account","user",{dialog="Settings:Account"})
-                        AksaraSettingsRow("Keyboard & Input","keyboard",{dialog="Settings:Keyboard & Input"})
+                        AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Ubuntu","terminal",{dialog="Settings:Ubuntu"})
@@ -775,12 +774,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         AksaraSettingsRow("Hermes","brain",{dialog="Settings:Hermes"})
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Runtime & Performance","gauge",{dialog="Settings:Runtime"})
+                        AksaraSettingsRow("Monitor Runtime","gauge",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster { AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"}) }
                 }
                 "Account" -> LocalAccountSettings()
-                "Keyboard & Input" -> AksaraSettingsCluster {
+                "Keyboard" -> AksaraSettingsCluster {
                     AksaraSettingsRow("Terminal Extra Keys","keyboard",{
                         extraKeys=!extraKeys
                         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
@@ -1047,7 +1046,7 @@ private fun CortexCommandBar(
                     BasicTextField(value=value,onValueChange=onValueChange,enabled=enabled,
                         modifier=Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
                             .onFocusChanged{focused=it.isFocused}.semantics{contentDescription="Agent message"},
-                        textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiAccent()),
+                        textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiTextColor(pale)),
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
                         decorationBox={inner->Box(contentAlignment=Alignment.CenterStart){
                             if(value.isEmpty())AksaraComposerPlaceholder(placeholder)
@@ -1162,13 +1161,13 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         "Settings" -> 570.dp
         "Command Library" -> 620.dp
         "Cortex Hub" -> 360.dp
-        "Account","Keyboard & Input","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Runtime & Performance","Self-Diagnostic","Runtime Event Journal" -> 530.dp
+        "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.White.copy(alpha=.14f)) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Command Library owns a bounded LazyColumn; other detail pages retain the shared scroll behavior.
@@ -1251,14 +1250,14 @@ private fun CortexCommandLibrary() {
                 val selected=category==item
                 AksaraGlassSurface(
                     Modifier.aksaraBouncyClick(onClick={category=item}),
-                    radius=999.dp,blur=2.dp,border=if(selected)uiAccent().copy(alpha=.75f) else glassEdge
+                    radius=999.dp,blur=2.dp,border=if(selected)uiTextColor(pale).copy(alpha=.65f) else glassEdge
                 ) {
-                    Text(item,color=if(selected)uiAccent() else uiTextColor(muted),fontSize=10.sp,
+                    Text(item,color=uiTextColor(pale).copy(alpha=if(selected)1f else .78f),fontSize=10.sp,
                         modifier=Modifier.padding(horizontal=11.dp,vertical=7.dp))
                 }
             }
         }
-        Text("${filtered.size} commands · Copy untuk salin ke terminal. Command hanya berjalan bila kau paste dan tekan Enter.",color=uiTextColor(muted),fontSize=9.sp)
+        Text("${filtered.size} commands · Copy untuk salin ke terminal. Command hanya berjalan bila kau paste dan tekan Enter.",color=uiTextColor(pale).copy(alpha=.78f),fontSize=9.sp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             items(filtered,key={it.title}) { entry ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=glassEdge.copy(alpha=.7f)) {
@@ -1267,10 +1266,10 @@ private fun CortexCommandLibrary() {
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                 Text(entry.title,color=uiTextColor(pale),fontSize=11.sp,fontWeight=FontWeight.SemiBold)
-                                Text(entry.category.uppercase(),color=uiTextColor(muted),fontSize=8.sp)
+                                Text(entry.category.uppercase(),color=uiTextColor(pale).copy(alpha=.78f),fontSize=8.sp)
                             }
-                            Text(entry.description,color=uiTextColor(muted),fontSize=9.sp)
-                            Text(entry.command,color=uiAccent(),fontFamily=FluidityTypography.mono,fontSize=10.sp)
+                            Text(entry.description,color=uiTextColor(pale).copy(alpha=.78f),fontSize=9.sp)
+                            Text(entry.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp)
                             if(copied==entry.title) Text("Copied to clipboard",color=green,fontSize=9.sp)
                         }
                         Box(
@@ -1282,7 +1281,7 @@ private fun CortexCommandLibrary() {
                                 .semantics { contentDescription="Copy ${entry.title} command" },
                             contentAlignment=Alignment.Center
                         ) {
-                            AksaraIcon(if(copied==entry.title)"check" else "copy",Modifier.size(16.dp),if(copied==entry.title)green else gold)
+                            AksaraIcon(if(copied==entry.title)"check" else "copy",Modifier.size(16.dp),if(copied==entry.title)green else AksaraUnifiedGlass.primary)
                         }
                     }
                 }
@@ -1303,7 +1302,7 @@ private fun CortexCompactMetrics(metrics:CortexMetrics?,onClick:()->Unit) {
     val disk=metrics?.availableStorage?.let{android.text.format.Formatter.formatShortFileSize(context,it)} ?: "—"
     Row(
         Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick=onClick)
-            .semantics { contentDescription="Runtime metrics. App CPU excludes Linux child processes. Tap for Runtime and Performance." }
+            .semantics { contentDescription="Runtime metrics. App CPU excludes Linux child processes. Tap for Monitor Runtime." }
             .padding(horizontal=4.dp,vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)
     ) {
@@ -1401,7 +1400,7 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit,hint:String) 
     BasicTextField(value=value,onValueChange={onChange(it.take(120))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
         modifier=Modifier.fillMaxWidth().clip(shape).border(1.dp,glassEdge.copy(alpha=.5f),shape).padding(10.dp),
-        decorationBox={inner -> Box { if(value.isEmpty()) Text(hint,color=uiTextColor(muted),fontSize=12.sp); inner() } })
+        decorationBox={inner -> Box { if(value.isEmpty()) Text(hint,color=uiTextColor(pale).copy(alpha=.72f),fontSize=12.sp); inner() } })
 }
 
 private fun CortexThermalLabel(context:Context):String = when(context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus) {
