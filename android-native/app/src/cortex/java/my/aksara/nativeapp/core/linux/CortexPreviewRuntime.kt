@@ -180,13 +180,14 @@ internal object CortexPreviewRuntime {
 
     fun env(context: Context): Array<String> {
         ensureChildExecTraversal(context)
-        val base = Environment.buildEnvironment(context)
+        val environment = Environment.buildEnvironment(context)
+        val base = environment
             .filterNot {
                 it.startsWith("CORTEX_EXEC_BIN=") ||
                     it.startsWith("BROWSER=") ||
                     it.startsWith("PATH=")
             }
-        val originalPath = Environment.buildEnvironment(context)
+        val originalPath = environment
             .firstOrNull { it.startsWith("PATH=") }
             ?.substringAfter('=') ?: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
         return base + arrayOf(
