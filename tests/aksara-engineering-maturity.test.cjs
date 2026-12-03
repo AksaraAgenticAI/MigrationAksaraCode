@@ -396,3 +396,25 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
  assert.match(counts,/count==total\) total.toString\(\)/);
  assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);
 });
+
+
+test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH refinements",()=>{
+  const today=read(main+"feature/today/TodayScreen.kt");
+  assert.doesNotMatch(today,/Aksara AI Tutorial|TutorialScreen\\(|TutorialRegistry|detailWindow=="tutorial"/);
+
+  const provider=read(main+"feature/chat/ProviderHealthContent.kt");
+  const agentic=provider.slice(provider.indexOf('else if(expandedId=="opencode")'),provider.indexOf('else{\\n            val detail='));
+  assert.match(agentic,/opencode_official_mark/);
+  assert.match(agentic,/aksara_hermes_agent/);
+  assert.match(agentic,/AksaraText\\(name/);
+  assert.match(agentic,/"Installed"/);
+  assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
+  assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
+
+  const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
+  assert.match(notification,/heightIn\\(min=43\\.dp\\)/);
+
+  const linux=read(main+"core/linux/LinuxControlDeck.kt");
+  assert.match(linux,/export PATH=.*\\/usr\\/bin:\\/bin/);
+  assert.match(linux,/hash -r/);
+});
