@@ -438,11 +438,11 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
   assert.match(cortexRuntime,/const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"/);
-  assert.match(cortexRuntime,/"PATH=" \\+ guestPath\\(context, originalPath\\)/);
-  assert.match(cortexRuntime,/private fun guestPath\\(context: Context, path: String\\)/);
-  assert.doesNotMatch(cortexRuntime,/aksara-path\\.sh|AksaraLinuxRuntime/);
+  assert.match(cortexRuntime,/"PATH=" \+ guestPath\(context, originalPath\)/);
+  assert.match(cortexRuntime,/private fun guestPath\(context: Context, path: String\)/);
+  assert.doesNotMatch(cortexRuntime,/aksara-path\.sh|AksaraLinuxRuntime/);
   const doctor=read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor");
   assert.match(doctor,/gh auth setup-git/);
   assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
-  assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\\.sh/);
+  assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
