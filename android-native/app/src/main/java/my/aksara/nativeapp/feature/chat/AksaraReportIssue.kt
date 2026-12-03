@@ -77,7 +77,6 @@ internal fun AksaraReportIssuePage(){
     var result by remember{mutableStateOf<AksaraReportResponse?>(null)}
 
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)){
-        AksaraText("Laporan akan diterbitkan secara umum dalam GitHub Issues Aksara. Jangan masukkan kata laluan, API key, token, e-mel, nombor telefon atau kandungan perbualan peribadi.",size=10.5f,line=15f,color=AksaraUnifiedGlass.secondary)
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
             listOf("bug" to "Bug","feature" to "Feature","ui" to "UI","other" to "Other").forEach{(key,label)->
                 AksaraButton(if(category==key)"✓ $label" else label,{category=key},Modifier.weight(1f),height=32.dp,size=9f)
