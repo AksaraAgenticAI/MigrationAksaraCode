@@ -47,8 +47,21 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
         }
     }
     if(ocean) {
-        // Source photograph is unmodified. One draw, no duplicate bitmap or offscreen feather layer.
-        Image(painterResource(R.drawable.aksara_ocean),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        // Built-in wallpaper assets are local Android resources; display names live in Customize.
+        val wallpaperId=LocalAksaraAppearance.current?.state?.wallpaper ?: "veil_of_clouds"
+        val resource=when(wallpaperId) {
+            "ocean" -> R.drawable.aksara_ocean
+            "behind_the_rose_wall" -> R.drawable.behind_the_rose_wall
+            "moonlight_farewell" -> R.drawable.moonlight_farewell
+            "nostalgic_horizon" -> R.drawable.nostalgic_horizon
+            "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
+            "the_creation_of_cat" -> R.drawable.the_creation_of_cat
+            "the_opened_heavens" -> R.drawable.the_opened_heavens
+            "twilight_butterfly_meadow" -> R.drawable.twilight_butterfly_meadow
+            "where_shadow_meets_light" -> R.drawable.where_shadow_meets_light
+            else -> R.drawable.veil_of_clouds
+        }
+        Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         return
     }
     BoxWithConstraints(modifier.background(Color(0xFF080C17))) {
