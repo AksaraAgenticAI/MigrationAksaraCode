@@ -765,18 +765,18 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Command Library" -> CortexCommandLibrary()
                 "Settings" -> {
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Account","user",{dialog="Settings:Account"})
+                        AksaraSettingsRow("Account","user",{dialog="Settings:Account"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Ubuntu","terminal",{dialog="Settings:Ubuntu"})
-                        AksaraSettingsRow("OpenCode","code",{dialog="Settings:OpenCode"})
-                        AksaraSettingsRow("Hermes","brain",{dialog="Settings:Hermes"})
+                        AksaraSettingsRow("Ubuntu","terminal",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("OpenCode","code",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("Hermes","brain",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Monitor Runtime","gauge",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
                     }
-                    AksaraSettingsCluster { AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"}) }
+                    AksaraSettingsCluster { AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary) }
                 }
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {
@@ -784,7 +784,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         extraKeys=!extraKeys
                         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
                         if(!extraKeys)vm.resetExtraModifiers()
-                    },if(extraKeys)"On" else "Off")
+                    },if(extraKeys)"On" else "Off",iconColor=AksaraUnifiedGlass.primary)
                 }
                 "Ubuntu","OpenCode","Hermes" -> {
                     val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
@@ -1306,9 +1306,9 @@ private fun CortexCompactMetrics(metrics:CortexMetrics?,onClick:()->Unit) {
             .padding(horizontal=4.dp,vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)
     ) {
-        Text("APP $cpu",color=uiTextColor(muted),fontSize=8.sp,maxLines=1)
-        Text("RAM $ram",color=uiTextColor(muted),fontSize=8.sp,maxLines=1)
-        Text("DISK $disk",color=uiTextColor(muted),fontSize=8.sp,maxLines=1)
+        Text("APP $cpu",color=uiTextColor(pale),fontSize=8.sp,maxLines=1)
+        Text("RAM $ram",color=uiTextColor(pale),fontSize=8.sp,maxLines=1)
+        Text("DISK $disk",color=uiTextColor(pale),fontSize=8.sp,maxLines=1)
     }
 }
 
