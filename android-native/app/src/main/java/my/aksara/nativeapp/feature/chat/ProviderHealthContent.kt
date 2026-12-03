@@ -44,9 +44,18 @@ import java.util.Date
                         val root=AksaraLinuxRuntime.rootfs(context)
                         if(!AksaraLinuxRuntime.installed(context)) mapOf("opencode" to "Not Installed","hermes" to "Not Installed")
                         else{
+                            val stateDir=File(root,"root/.local/state/aksara-agents")
                             val opencode=File(root,"usr/local/bin/opencode").isFile||File(root,"root/.local/bin/opencode").isFile
                             val hermes= listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())}
-                            mapOf("opencode" to if(opencode)"Installed" else "Not Installed","hermes" to if(hermes)"Installed" else "Not Installed")
+                            val codeState=when{File(stateDir,"install-pending-opencode").isFile->"Interrupted";opencode->"Installed";else->"Not Installed"}
+                            val hermesState=when{
+                                File(stateDir,"install-pending-hermes").isFile->"Interrupted"
+                                !hermes->"Not Installed"
+                                File(stateDir,"setup-pending-hermes").isFile||!File(root,"root/.hermes/config.yaml").isFile->"Setup Required"
+                                File(stateDir,"ready-hermes").isFile->"Verified"
+                                else->"Installed"
+                            }
+                            mapOf("opencode" to codeState,"hermes" to hermesState)
                         }
                     }.getOrDefault(mapOf("opencode" to "Unknown","hermes" to "Unknown"))
                 }
