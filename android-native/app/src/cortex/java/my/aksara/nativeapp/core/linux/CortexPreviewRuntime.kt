@@ -155,14 +155,47 @@ internal object CortexPreviewRuntime {
         android.system.Os.chmod(root.absolutePath, 0x1C9)
     }
 
+    /**
+     * Keep PATH in the guest namespace. Go's os/exec (used by gh) resolves a
+     * command to an absolute PATH entry before execve. Physical app-data paths
+     * bypass the Cortex guest-path exec hook and hit Android's app-parent
+     * directory permissions (0700). Guest paths such as /usr/bin/git are
+     * translated by the native runner and do not require widening app storage.
+     */
+    private fun guestPath(context: Context, path: String): String {
+        val root = Environment.getCortexRoot(context)
+        val prefixes = listOf(root.absolutePath, root.canonicalPath)
+            .distinct().sortedByDescending { it.length }
+        return path.split(File.pathSeparatorChar)
+            .asSequence()
+            .filter { it.isNotBlank() }
+            .map { entry ->
+                val prefix = prefixes.firstOrNull { entry == it || entry.startsWith("$it/") }
+                if (prefix == null) entry
+                else "/" + entry.removePrefix(prefix).trimStart('/')
+            }
+            .distinct()
+            .joinToString(File.pathSeparator)
+    }
+
     fun env(context: Context): Array<String> {
         ensureChildExecTraversal(context)
-        return Environment.buildEnvironment(context)
-            .filterNot { it.startsWith("CORTEX_EXEC_BIN=") || it.startsWith("BROWSER=") }.toTypedArray() +
-            arrayOf("CORTEX_EXEC_BIN=" + loader(context).absolutePath,
-                // Guest path: Cortex maps it inside Ubuntu and the UI consumes the queued request.
-                "BROWSER=/usr/local/bin/aksara-browser",
-                "AKSARA_SHARED_STORAGE=/storage/emulated/0")
+        val base = Environment.buildEnvironment(context)
+            .filterNot {
+                it.startsWith("CORTEX_EXEC_BIN=") ||
+                    it.startsWith("BROWSER=") ||
+                    it.startsWith("PATH=")
+            }
+        val originalPath = Environment.buildEnvironment(context)
+            .firstOrNull { it.startsWith("PATH=") }
+            ?.substringAfter('=') ?: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        return base + arrayOf(
+            "PATH=" + guestPath(context, originalPath),
+            "CORTEX_EXEC_BIN=" + loader(context).absolutePath,
+            // Guest path: Cortex maps it inside Ubuntu and the UI consumes the queued request.
+            "BROWSER=/usr/local/bin/aksara-browser",
+            "AKSARA_SHARED_STORAGE=/storage/emulated/0"
+        )
     }
 
     // Python's realpath can return /data/data on user 0 while Android Context
