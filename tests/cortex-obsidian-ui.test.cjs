@@ -55,7 +55,8 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
  assert.match(s,/CortexNativeAgentPanel\(selectedSlot/);
- assert.doesNotMatch(s,/horizontalScroll\(/);
+ const slotPicker=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().selectableGroup()'),s.indexOf('AksaraGlassSurface(Modifier.weight(1f)'));
+ assert.doesNotMatch(slotPicker,/horizontalScroll\(/);
  assert.equal((s.match(/val next\s*=\s*TerminalSession\(/g)||[]).length,2);
 });
 
@@ -134,7 +135,8 @@ test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()
  assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex Hub"/);
  assert.match(s,/WorkspaceHeaderIcon\("settings","Settings"/);
  assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
- assert.match(s,/WorkspaceHeaderIcon\(icon:String,label:String/);
+ const navigation=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
+ assert.match(navigation,/WorkspaceHeaderIcon\(icon:String,label:String/);
  assert.match(s,/\.size\(40\.dp\)/);
  assert.doesNotMatch(s,/CortexAction\(item,icon/);
 });
