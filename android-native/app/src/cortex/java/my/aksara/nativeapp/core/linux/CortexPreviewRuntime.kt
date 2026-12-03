@@ -192,13 +192,13 @@ internal object CortexPreviewRuntime {
         val originalPath = environment
             .firstOrNull { it.startsWith("PATH=") }
             ?.substringAfter('=') ?: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-        return base + arrayOf(
+        return (base + arrayOf(
             "PATH=" + guestPath(context, originalPath),
             "CORTEX_EXEC_BIN=" + loader(context).absolutePath,
             // Guest path: Cortex maps it inside Ubuntu and the UI consumes the queued request.
             "BROWSER=/usr/local/bin/aksara-browser",
             "AKSARA_SHARED_STORAGE=/storage/emulated/0"
-        )
+        )).toTypedArray()
     }
 
     // Python's realpath can return /data/data on user 0 while Android Context
