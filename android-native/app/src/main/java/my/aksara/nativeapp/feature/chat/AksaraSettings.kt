@@ -115,7 +115,7 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
-                            AksaraSettingsRow("Report a Problem","message-square-warning",{notice="";expanded="Report a Problem"})
+                            AksaraSettingsRow("Report a Problem","research",{notice="";expanded="Report a Problem"})
                         }
 
                     } else {
