@@ -50,15 +50,15 @@ test("Capability registry covers all known provider IDs",()=>{
 
 test("Agent input and previews use bounded isolated paths and actual engine records",()=>{
  const a=read("feature/chat/AutonomousInlineInput.kt"), p=read("core/storage/ArtifactPreviewWidgets.kt"), c=read("feature/chat/AutonomousCore.kt"), e=read("feature/chat/AutonomousOpenCodeProgress.kt"), i=read("feature/chat/AutonomousArtifactIndex.kt");
- assert.match(a,/InlineInput\\(redacted\\)/);assert.match(a,/total<=14_400_000/);assert.match(a,/NOFOLLOW_LINKS/);
- assert.match(c,/task.inlineInput.stage\\(folder\\)/);assert.match(c,/AutonomousInlineInput.clean\\(folder\\)/);
+ assert.match(a,/InlineInput\(redacted\)/);assert.match(a,/total<=14_400_000/);assert.match(a,/NOFOLLOW_LINKS/);
+ assert.match(c,/task.inlineInput.stage\(folder\)/);assert.match(c,/AutonomousInlineInput.clean\(folder\)/);
  assert.match(p,/javaScriptEnabled=false/);assert.match(p,/blockNetworkLoads=true/);assert.match(p,/allowFileAccess=false/);
- assert.match(i,/require\\(safeMember\\(name\\)\\)/);assert.match(i,/member.size in 1\\.\\.limit/);
- assert.match(e,/if\\(!ended\\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
+ assert.match(i,/require\(safeMember\(name\)\)/);assert.match(i,/member.size in 1\.\.limit/);
+ assert.match(e,/if\(!ended\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
 });
 
 test("provider benchmark uses normalized deduplicated evidence and avoids known cooldowns",()=>{
- const c=read("feature/chat/AutonomousRuntimeCatalog.kt");assert.match(c,/ProviderHealthParser.parse\\(health\\)/);assert.match(c,/snapshot.providers.associateBy/);assert.match(c,/retryAfterSeconds/);assert.match(c,/gateway reports verified/);assert.match(c,/optInt\\("passed",-1\\) in 0\\.\\./);
+ const c=read("feature/chat/AutonomousRuntimeCatalog.kt");assert.match(c,/ProviderHealthParser.parse\(health\)/);assert.match(c,/snapshot.providers.associateBy/);assert.match(c,/retryAfterSeconds/);assert.match(c,/gateway reports verified/);assert.match(c,/optInt\("passed",-1\) in 0\.\./);
 });
 
 
