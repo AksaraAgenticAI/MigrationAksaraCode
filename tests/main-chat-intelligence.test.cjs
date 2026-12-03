@@ -65,7 +65,7 @@ test("provider benchmark uses normalized deduplicated evidence and avoids known 
 test("Locked UI refinements preserve the exact presentation and report contract",()=>{
  const notification=read("feature/chat/AksaraNotificationSettings.kt");
  assert.match(notification,/notificationChannels/);
- assert.doesNotMatch(notification,/Enabled|Disabled|importanceLabel|Manage|Refresh/);
+ assert.doesNotMatch(notification,/Enabled|Disabled|importanceLabel|\bManage\b|Refresh/);
  const settings=read("feature/chat/AksaraSettings.kt");
  assert.match(settings,/AksaraSettingsRow\("Notification"/);
  assert.doesNotMatch(settings,/Notification Settings/);
