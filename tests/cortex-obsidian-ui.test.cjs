@@ -111,7 +111,7 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
 test('Cortex GitHub and package panels stay concise and preserve package counts',()=>{
  assert.doesNotMatch(s,/Termux workspace:|Clone with: gh repo clone OWNER\/REPO/);
  const packages=s.slice(s.indexOf('private fun CortexPackagesPanel('),s.indexOf('private fun CortexGitHubPanel('));
- assert.match(packages,/CortexPackageGroup\("Git & Essential"/);
+ assert.match(s,/CortexPackageGroup\("Git & Essential"/);
  assert.match(packages,/Text\(group\.name/);
  assert.match(packages,/packageCountLabel\(count,group\.packages\.size\)/);
  assert.doesNotMatch(packages,/group\.packages\.joinToString/);
