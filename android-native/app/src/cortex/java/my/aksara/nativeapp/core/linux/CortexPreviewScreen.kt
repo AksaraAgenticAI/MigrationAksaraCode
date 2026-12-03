@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.KeyEvent
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
@@ -251,7 +253,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val now=android.os.SystemClock.uptimeMillis()
         val meta=(if(ctrl)KeyEvent.META_CTRL_ON else 0) or (if(alt)KeyEvent.META_ALT_ON else 0)
         fun event(action:Int)=KeyEvent(now,now,action,code,0,meta,
-            TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD,KeyEvent.SOURCE_KEYBOARD)
+            KeyCharacterMap.VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD,InputDevice.SOURCE_KEYBOARD)
         view.requestFocus()
         view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))
         view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))

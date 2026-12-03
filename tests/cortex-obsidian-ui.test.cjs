@@ -120,8 +120,8 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
  assert.match(s,/fun showTerminalKeyboard\(\)/);
  assert.match(s,/manager\.showSoftInput\(view,0\)/);
  assert.match(s,/if\(label=="Keyboard"\)\{showTerminalKeyboard\(\);return\}/);
- assert.match(s,/TerminalView\.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD/);
- assert.match(s,/KeyEvent\.FLAG_SOFT_KEYBOARD,KeyEvent\.SOURCE_KEYBOARD/);
+ assert.match(s,/KeyCharacterMap\.VIRTUAL_KEYBOARD/);
+ assert.match(s,/KeyEvent\.FLAG_SOFT_KEYBOARD,InputDevice\.SOURCE_KEYBOARD/);
  assert.match(s,/override fun onSingleTapUp\(e: MotionEvent\) \{\s*showTerminalKeyboard\(\)/);
  assert.match(s,/listOf\(listOf\("Esc","Tab","Ctrl","Alt","Home","↑","End"\),listOf\("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"\)\)/);
 });
