@@ -416,8 +416,13 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
   assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
+  assert.equal((agentic.match(/AksaraGlassSurface\(/g)||[]).length,2);
+  assert.match(agentic,/heightIn\(min=47\.dp\)/);
+  assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
+  assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
+  assert.match(notification,/App Notifications",Modifier\.fillMaxWidth\(\)\.heightIn\(min=43\.dp\)/);
   assert.match(notification,/heightIn\(min=43\.dp\)/);
 
   const runtime=read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt");
