@@ -400,21 +400,27 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
 
 test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH refinements",()=>{
   const today=read(main+"feature/today/TodayScreen.kt");
-  assert.doesNotMatch(today,/Aksara AI Tutorial|TutorialScreen\\(|TutorialRegistry|detailWindow=="tutorial"/);
+  assert.ok(!today.includes("Aksara AI Tutorial"));
+  assert.ok(!today.includes("TutorialScreen("));
+  assert.ok(!today.includes("TutorialRegistry"));
+  assert.ok(!today.includes('detailWindow=="tutorial"'));
 
   const provider=read(main+"feature/chat/ProviderHealthContent.kt");
-  const agentic=provider.slice(provider.indexOf('else if(expandedId=="opencode")'),provider.indexOf('else{\\n            val detail='));
+  const agenticStart=provider.indexOf('else if(expandedId=="opencode")');
+  const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
+  assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
+  const agentic=provider.slice(agenticStart,agenticEnd);
   assert.match(agentic,/opencode_official_mark/);
   assert.match(agentic,/aksara_hermes_agent/);
-  assert.match(agentic,/AksaraText\\(name/);
+  assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
   assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
-  assert.match(notification,/heightIn\\(min=43\\.dp\\)/);
+  assert.match(notification,/heightIn\(min=43\.dp\)/);
 
   const linux=read(main+"core/linux/LinuxControlDeck.kt");
-  assert.match(linux,/export PATH=.*\\/usr\\/bin:\\/bin/);
+  assert.match(linux,/export PATH=.*\/usr\/bin:\/bin/);
   assert.match(linux,/hash -r/);
 });
