@@ -4,8 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -82,7 +81,7 @@ internal fun AksaraReportIssuePage(){
         }
         ReportInput(title,{title=it},"Tajuk ringkas",singleLine=true)
         ReportInput(description,{description=it},"Terangkan masalah atau cadangan",singleLine=false)
-        AksaraButton(if(submitting)"Menghantar..." else "Review & Submit",{
+        AksaraButton(if(submitting)"Menghantar..." else "Submit",{
             warning=true
         },Modifier.fillMaxWidth(),height=38.dp,size=10.5f,enabled=!submitting&&result==null&&title.trim().length>=8&&description.trim().length>=20)
         if(error.isNotBlank())AksaraText(error,size=10f,line=14f,color=AksaraColors.gold)
@@ -96,22 +95,28 @@ internal fun AksaraReportIssuePage(){
         }
     }
     if(warning){
-        AlertDialog(
-            onDismissRequest={warning=false},
-            title={AksaraText("Laporan awam",size=15f,weight=700)},
-            text={AksaraText("Laporan ini akan diterbitkan secara umum. Teruskan?",size=12f,line=18f)},
-            confirmButton={TextButton(onClick={
-                warning=false
-                submitting=true
-                error=""
-                scope.launch{
-                    try{result=AksaraReportClient.submit(category,title.trim(),description.trim())}
-                    catch(e:Exception){error=e.message?: "Laporan gagal dihantar."}
-                    finally{submitting=false}
+        Dialog(onDismissRequest={if(!submitting)warning=false}) {
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=14.dp,
+                border=Color(218,192,149,95),brush=DialogGradient) {
+                Column(Modifier.fillMaxWidth().padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                    AksaraText("Laporan awam",size=15f,weight=700,color=AksaraColors.gold)
+                    AksaraText("Laporan ini akan diterbitkan secara umum. Teruskan?",size=12f,line=18f)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraButton("Cancel",{warning=false},Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)
+                        AksaraButton(if(submitting)"Menghantar..." else "Submit",{
+                            warning=false
+                            submitting=true
+                            error=""
+                            scope.launch{
+                                try{result=AksaraReportClient.submit(category,title.trim(),description.trim())}
+                                catch(e:Exception){error=e.message?: "Laporan gagal dihantar."}
+                                finally{submitting=false}
+                            }
+                        },Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)
+                    }
                 }
-            }){AksaraText("Confirm & Submit",size=12f,color=AksaraColors.gold)}},
-            dismissButton={TextButton(onClick={warning=false}){AksaraText("Cancel",size=12f)}}
-        )
+            }
+        }
     }
 }
 
