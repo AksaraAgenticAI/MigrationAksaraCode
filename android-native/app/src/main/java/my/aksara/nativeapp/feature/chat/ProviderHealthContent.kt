@@ -1,9 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,8 +13,6 @@ import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import java.io.File
 import my.aksara.nativeapp.core.design.*
-import java.text.DateFormat
-import java.util.Date
 
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
@@ -121,7 +115,7 @@ import java.util.Date
                 }
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=13.dp,vertical=9.dp),
+                        Modifier.fillMaxWidth().heightIn(min=47.dp).padding(horizontal=13.dp),
                         verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(11.dp)
                     ){
