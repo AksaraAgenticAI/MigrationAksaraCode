@@ -333,7 +333,12 @@ function healthProbeResult(id,result,start,now=Date.now(),error=null){
  if(reply&&result.provider===id)return {id,status:"online",model:result.model,reason:["apisfreellm","kilo"].includes(id)?"anonymous_free_inference_verified":"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now};
  const failure=result?.attempts?.find(a=>a.provider===id);
  const code=Number(error?.status||failure?.status)||0;
- const reason=error?.name==="AbortError"||error?.name==="TimeoutError"||failure?.reason==="timeout"?"probe_timeout":code===429?"probe_rate_limit":code===401?"probe_auth_rejected":code===403?"probe_access_denied":code?"probe_rejected":result?.reply?"probe_inconclusive":failure||error?"probe_transport_or_no_output":"probe_not_attempted";
+ const failureReason=String(failure?.reason||"").toLowerCase();
+ const reason=error?.name==="AbortError"||error?.name==="TimeoutError"||failureReason==="timeout"?"probe_timeout":
+  code===429?"probe_rate_limit":code===401?"probe_auth_rejected":code===403?"probe_access_denied":code?"probe_rejected":
+  failureReason==="upstream"?"probe_upstream_unavailable":failureReason==="empty_output"?"probe_empty_output":
+  failureReason==="request_failed"?"probe_transport_error":result?.reply?"probe_inconclusive":
+  failure||error?"probe_transport_or_no_output":"probe_not_attempted";
  return {id,status:code?"offline":reason==="probe_timeout"?"timeout":"unverified",reason,...(code>=100&&code<=599?{http:code}:{}),...(failure?.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{}),latencyMs:now-start,checkedAt:now};
 }
 function resolveProviderHealth({id,enabled,old,observed,cooldown,pool=[],probe,now,model}){
@@ -364,8 +369,8 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
 }
 const healthProbes={at:0,rows:[],pending:null};
 function healthProbeCacheTtl(){return 90000;}
-function healthProbeCacheFresh(now=Date.now()){
- return healthProbes.at>0&&now-healthProbes.at<healthProbeCacheTtl(healthProbes.rows);
+function healthProbeCacheFresh(now=Date.now(),force=false){
+ return !force&&healthProbes.at>0&&now-healthProbes.at<healthProbeCacheTtl();
 }
 function healthProbeBudget(id){return id==="openrouter"?15000:11000;}
 const manualProbeAllowed=env=>env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE!=="false";
@@ -383,9 +388,9 @@ async function probeGeminiConnection({signal,fetchFn=fetch,env=process.env,now=D
   return {id:"gemini",status:"ready",model,reason:"metadata_inconclusive",latencyMs:now()-start,checkedAt:now()};
  }
 }
-async function probeProviders(ai){
+async function probeProviders(ai,{force=false}={}){
  const now=Date.now();
- if(healthProbeCacheFresh(now))return healthProbes.rows;
+ if(healthProbeCacheFresh(now,force))return healthProbes.rows;
  if(healthProbes.pending)return healthProbes.pending;
  healthProbes.pending=(async()=>{
   const ids=["gemini",...Router.configured(ai).map(p=>p.id),...(Horde.configured()?["ai_horde"]:[])].filter(id=>id!=="gemini"||Pool.configured().length>0);
@@ -447,14 +452,15 @@ async function handler(event){
   const catalog=Router.configured(ai).some(x=>x.id==="openrouter")?Router.freeCatalog():Promise.resolve(null);
   const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
   let probe=p.probe===true&&flags.aiEnabled&&manualProbeAllowed(process.env);
-  const cached=healthProbeCacheFresh();
+  const forceProbe=p.probe===true;
+  const cached=healthProbeCacheFresh(Date.now(),forceProbe);
   if(probe&&!cached&&!healthProbes.pending){
    if(throttle(ip,"health"))probe=false;
    if(probe&&process.env.AKSARA_V5_GLOBAL_GUARD==="true"){
     try{await GlobalGuard.reserve({ip,purpose:"health",signal:event.signal});}catch(_){probe=false;}
    }
   }
-  const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai):Promise.resolve(cached?healthProbes.rows:[]),probe?Potential.discoverModels({providers:Router.configured(ai),signal:event.signal}):Promise.resolve([])]);
+  const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe}):Promise.resolve(cached?healthProbes.rows:[]),probe?Potential.discoverModels({providers:Router.configured(ai),signal:event.signal}):Promise.resolve([])]);
   return response(200,{...statusSnapshot(ai,freeModels,rows),providerCatalog,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":rows.length?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{error:"Native Gateway dalam penyelenggaraan."});
@@ -615,5 +621,5 @@ async function handler(event){
  }catch(e){return response(event.signal?.aborted?499:emitted?502:503,{code:emitted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:emitted?"Aliran native terputus. Teks separa dikekalkan.":"Native Gateway belum berjaya menjawab."});}
  finally{control.close();}
 }
-module.exports={handler,validate,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeBudget};
+module.exports={handler,validate,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};
