@@ -31,6 +31,7 @@ internal object AksaraModalStyle {
 internal fun AksaraGlassModal(
     onClose: () -> Unit,
     preferredHeight: Dp,
+    border: Color = AksaraModalStyle.border,
     content: @Composable BoxScope.() -> Unit
 ) {
     val margins = aksaraDeviceMargins()
@@ -59,7 +60,7 @@ internal fun AksaraGlassModal(
                 radius = AksaraModalStyle.radius,
                 blur = AksaraModalStyle.blur,
                 role = LiquidGlassRole.Modal,
-                border = AksaraModalStyle.border
+                border = border
             ) {
                 content()
             }
