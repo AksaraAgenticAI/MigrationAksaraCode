@@ -279,14 +279,6 @@ fun StudioContent() {
     fun usePrompt(record:StudioRecord){prompt=record.prompt;selectModel(cloudModelId(record.model)?:"klein");ratio=if(model=="klein"&&record.ratio in StudioRules.cloudRatios)record.ratio else "1:1";quality=record.quality.takeIf{it in StudioRules.cloudQualities}?:"balanced";style=record.style;seedDraft=if(model=="klein")record.seed?.toString().orEmpty() else "";page=StudioPage.GENERATE.name}
     fun copy(value:String){(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Studio prompt",value));message="Prompt disalin."}
     Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Column(Modifier.weight(1f)){
-            AksaraText("STUDIO ANTARA",size=16f,weight=700,tracking=.8f,family=AksaraTypography.heading)
-            AksaraText("Creative workspace · Cloud inference",size=10f,color=AksaraColors.muted)
-        }
-        AksaraText("✦ FLUX",size=11f,weight=650,color=AksaraColors.gold)
-    }
-    Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
         listOf(StudioPage.GENERATE to "Kanvas",StudioPage.GALLERY to "Galeri",StudioPage.HISTORY to "Sejarah",StudioPage.SETTINGS to "Settings").forEach{(p,label)->
             AksaraButton(label,{page=p.name},Modifier.weight(1f),size=10f,height=36.dp,radius=12.dp,contentColor=if(page==p.name)AksaraColors.gold else AksaraColors.muted)
@@ -399,7 +391,14 @@ fun StudioContent() {
             Spacer(Modifier.height(10.dp))
             StudioSectionHeader("Kualiti")
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail").forEach{(id,label)->AksaraButton(label,{quality=id;prefs.edit().putString("quality",id).apply()},Modifier.weight(1f),height=35.dp,size=10f,enabled=model!="horde",contentColor=if(quality==id)AksaraColors.gold else AksaraColors.text)}}
-            if(model=="klein"){Spacer(Modifier.height(10.dp));StudioSectionHeader("Seed");StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},"Seed automatik",40.dp);AksaraButton("Rawakkan seed",{seedDraft=newStudioSeed().toString()},Modifier.fillMaxWidth(),height=33.dp)}
+            if(model=="klein"){
+                Spacer(Modifier.height(10.dp))
+                StudioSectionHeader("Seed")
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.weight(1f)){StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},"Seed automatik",40.dp)}
+                    AksaraButton("Rawakkan Seed",{seedDraft=newStudioSeed().toString()},Modifier.widthIn(min=112.dp),height=40.dp,size=9.5f)
+                }
+            }
             Spacer(Modifier.height(10.dp))
 
             AksaraButton("Kosongkan sejarah",{studioDialog="clear"},Modifier.fillMaxWidth(),height=38.dp,enabled=records.isNotEmpty())
