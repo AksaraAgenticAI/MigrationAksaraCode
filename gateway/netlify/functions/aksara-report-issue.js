@@ -90,7 +90,6 @@ function validate(req) {
     "## Penerangan",
     "",
     description,
-    diagnostics ? "\n## Diagnostik (dipilih pengguna)\n\n" + diagnostics : "",
     "",
     "---",
     "_Laporan ini dihantar secara sukarela melalui Aksara. Kandungan chat, sejarah perbualan, token dan maklumat akaun tidak dilampirkan._"
