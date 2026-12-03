@@ -342,7 +342,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(c,/enabled=enabled,singleLine=true/);
  assert.match(chat,/adaptiveMessageWidth\(message.text/);
  assert.match(agent,/adaptiveMessageWidth\(value,cap/);
- assert.match(agent,/Box\(Modifier.width\(bubbleWidth\).clip\(bubbleShape\)/);
+ assert.match(agent,/AksaraGlassSurface\([\s\S]*?role=LiquidGlassRole\.Bubble/);
  assert.match(metrics,/messageNeedsWideLayout/);
  assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
  assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
