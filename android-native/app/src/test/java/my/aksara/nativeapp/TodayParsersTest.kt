@@ -106,10 +106,10 @@ class TodayParsersTest {
               {"type":"PushEvent","actor":{"login":"WrongUser"},"payload":{
                 "ref":"refs/heads/main","head":"abcdef123456789","size":4}},
               {"type":"PushEvent","actor":{"login":"OldUser"},"payload":{
-                "ref":"refs/heads/development","head":"oldsha","size":9}},
+                "ref":"refs/heads/main","head":"oldsha","size":9}},
               {"type":"PushEvent","actor":{"login":"ShaifulRidhwan"},
                 "created_at":"2026-11-10T18:00:00Z",
-                "payload":{"ref":"refs/heads/development",
+                "payload":{"ref":"refs/heads/main",
                   "head":"abcdef123456789","size":2}}
             ]
         }""")
@@ -126,7 +126,7 @@ class TodayParsersTest {
                 "committer":{"date":"2026-11-10T17:00:00Z"}}}],
             "workflow_runs":[],
             "events":[{"type":"PushEvent","actor":{"login":"OtherUser"},
-                "payload":{"ref":"refs/heads/development",
+                "payload":{"ref":"refs/heads/main",
                   "head":"oldsha","size":3}}]
         }""")
         assertNull(result.pushedBy)
