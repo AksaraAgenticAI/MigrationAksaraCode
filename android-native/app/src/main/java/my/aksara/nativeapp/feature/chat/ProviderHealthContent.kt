@@ -27,8 +27,8 @@ import java.util.Date
     val context=LocalContext.current
     val agentNames=listOf("OpenCode","Hermes Agent")
     var installedAgents by remember(context){mutableStateOf(emptySet<String>())}
-    var opencodeEvidence by remember(context){mutableStateOf("Unknown")}
-    var hermesEvidence by remember(context){mutableStateOf("Unknown")}
+    var opencodeEvidence by remember(context){mutableStateOf("Checking")}
+    var hermesEvidence by remember(context){mutableStateOf("Checking")}
     var hermesPhase by remember(context){mutableStateOf("")}
     LaunchedEffect(context,expandedId){
         if(expandedId!="opencode")return@LaunchedEffect
@@ -155,7 +155,7 @@ import java.util.Date
                                 AksaraText(name,size=15f,line=19f,weight=700,color=accent)
                                 AksaraText(if(id=="opencode")"Agentic Software Engineering" else "Adaptive Agentic Intelligence",size=10f,line=13f,color=AksaraColors.muted)
                             }
-                            AksaraText(if(active)"Session active" else when(evidence){"Not Installed"->"Not installed";"Interrupted"->"Install interrupted";"Degraded"->"Installed · Degraded";"Setup Required"->"Setup required";"Installed"->"Installed";"Verified"->"Verified";"Installed (last inference passed)"->"Verified";else->"Status unavailable"},size=9f,color=if(active||evidence in setOf("Installed","Verified","Installed (last inference passed)"))ProviderStatusPalette.online else accent)
+                            AksaraText(if(active)"Session active" else when(evidence){"Checking"->"Checking…";"Not Installed"->"Not installed";"Interrupted"->"Install interrupted";"Degraded"->"Installed · Degraded";"Setup Required"->"Setup required";"Installed"->"Installed";"Verified"->"Verified";"Installed (last inference passed)"->"Verified";else->"Status unavailable"},size=9f,color=if(active||evidence in setOf("Installed","Verified","Installed (last inference passed)"))ProviderStatusPalette.online else accent)
                         }
                         features.chunked(2).forEach{pair->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -168,9 +168,9 @@ import java.util.Date
                             }
                         }
                         if(id=="hermes"&&hermesEvidence=="Install pending"&&hermesPhase.isNotBlank()) AksaraText(when(hermesPhase){"Installing: python-deps"->"Installing Python dependencies";"Installing: venv"->"Preparing Python environment";"Installing: products"->"Installing Hermes runtime";"Installing: config"->"Preparing configuration";else->hermesPhase},size=9f,line=12f,color=accent)
-                        AksaraButton(if(active)"Open "+name else if(installed && !pending)"Launch "+name else if(evidence=="Setup Required")"Complete Setup · "+name else "First Setup · "+name,{
+                        AksaraButton(if(evidence=="Checking")"Checking…" else if(active)"Open "+name else if(installed && !pending)"Launch "+name else if(evidence=="Setup Required")"Complete Setup · "+name else "First Setup · "+name,{
                             onOpenLinux(id)
-                        },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f)
+                        },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f,enabled=evidence !in setOf("Checking","Unknown"))
                     }
                 }
             }
