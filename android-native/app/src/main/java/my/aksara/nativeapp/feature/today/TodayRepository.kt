@@ -212,10 +212,12 @@ internal object TodayParsers {
             if(head!=sha)continue
             val login=event.optJSONObject("actor")?.optString("login").orEmpty()
             if(login.isBlank())continue
+            val eventAt=event.optString("created_at").takeIf { it.isNotBlank() }
+            // Event feeds can contain multiple matching pushes; prefer the newest timestamp.
+            if(pushedAt!=null && (eventAt==null || eventAt<=pushedAt!!))continue
             pushedBy=login
             pushCount=payload.optInt("size",-1).takeIf { it>0 }
-            pushedAt=event.optString("created_at").takeIf { it.isNotBlank() }
-            break
+            pushedAt=eventAt
         }
         return TodayCommit(sha,message,date,commit.optString("html_url"),ci,ciUrl,
             author,pushedBy,pushCount,pushedAt)
