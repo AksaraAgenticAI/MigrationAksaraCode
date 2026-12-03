@@ -69,7 +69,13 @@ import java.util.Date
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
-            ProviderConnectionStatus.expected.chunked(2).forEach{pair->
+            // Presentation order only: keep backend/provider identity and routing order untouched.
+            val providerDisplayOrder=ProviderConnectionStatus.expected.toMutableList().apply {
+                val crow=indexOf("crowllm")
+                val kilo=indexOf("kilo")
+                if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
+            }
+            providerDisplayOrder.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
                         val normalized=normalizedStatus(id)
@@ -153,7 +159,7 @@ import java.util.Date
             val detail=snapshot?.providers?.firstOrNull{it.id==expandedId}
             val normalized=normalizedStatus(expandedId)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraIcon(ProviderIdentity.of(expandedId)?.icon?:"network",Modifier.size(19.dp))
+                ProviderBrandIcon(expandedId,Modifier.size(19.dp),AksaraColors.gold)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
                 AksaraText(healthLabel(normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }
