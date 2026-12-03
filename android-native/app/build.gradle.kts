@@ -71,16 +71,6 @@ android {
         buildConfigField("String", "SOURCE_COMMIT_SHA", "\"$sourceSha\"")
     }
     buildTypes {
-        getByName("benchmark") {
-            initWith(getByName("release"))
-            matchingFallbacks += listOf("release")
-            signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = false
-            // Capture ART profiles before R8 obfuscates benchmark classes.
-            isMinifyEnabled = providers.gradleProperty("aksaraGenerateBaseline").orNull != "true"
-            isShrinkResources = isMinifyEnabled
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
         getByName("debug") {
             if (stableCortex) {
                 applicationIdSuffix = ".cortex"
