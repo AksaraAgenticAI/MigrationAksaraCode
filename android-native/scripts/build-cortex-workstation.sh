@@ -65,6 +65,11 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+# Put Git at the first standard guest PATH entry so Go-based gh can resolve it reliably.
+sudo ln -sfn /usr/bin/git "$root/usr/local/bin/git"
+# Ship the browser launcher in the sealed rootfs; runtime asset staging is not a boot prerequisite.
+sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-browser "$root/usr/local/bin/aksara-browser"
+sudo ln -sfn aksara-browser "$root/usr/local/bin/xdg-open"
 inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
