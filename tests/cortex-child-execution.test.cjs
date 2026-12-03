@@ -43,3 +43,21 @@ test('Cortex Doctor exercises the actual gh Go-to-Git subprocess path in isolate
   assert.match(doctor,/GIT_CONFIG_GLOBAL=/);
   assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
 });
+
+test('Cortex exposes Git to gh and opens queued browser requests in the built-in WebView',()=>{
+ const build=fs.readFileSync('android-native/scripts/build-cortex-workstation.sh','utf8');
+ const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+ const screen=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+ const manifest=fs.readFileSync('android-native/app/src/cortex/AndroidManifest.xml','utf8');
+ const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
+ assert.match(build,/ln -sfn \/usr\/bin\/git "\$root\/usr\/local\/bin\/git"/);
+ assert.match(build,/aksara-browser "\$root\/usr\/local\/bin\/aksara-browser"/);
+ assert.match(runtime,/gh auth setup-git --hostname github\.com --force/);
+ assert.match(screen,/PATH=\/usr\/local\/bin:\/usr\/bin:\/bin gh auth login/);
+ assert.match(screen,/CortexBrowserActivity\.EXTRA_URL/);
+ assert.match(manifest,/\.core\.linux\.CortexBrowserActivity/);
+ assert.match(browser,/WebView\(viewContext\)/);
+ assert.match(browser,/MIXED_CONTENT_NEVER_ALLOW/);
+ assert.match(browser,/handler\.cancel\(\)/);
+ assert.match(browser,/allowFileAccess = false/);
+});
