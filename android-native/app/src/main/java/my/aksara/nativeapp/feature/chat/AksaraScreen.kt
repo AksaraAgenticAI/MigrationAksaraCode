@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.BuildConfig
+
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
