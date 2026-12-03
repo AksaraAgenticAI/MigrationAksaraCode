@@ -25,15 +25,14 @@ test('execution matrix includes absolute and physical Bash plus Node Python and 
   assert.match(script,/launcher success is not tool success/);
 });
 
-test('Cortex exposes physical rootfs paths to child processes without opening rootfs listing',()=>{
+test('Cortex keeps Go child execution in Ubuntu guest paths without widening rootfs permissions',()=>{
   const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
-  assert.match(runtime,/Os\.chmod\(root\.absolutePath, 0x1C9\)/);
-  assert.match(runtime,/BROWSER=\/usr\/local\/bin\/aksara-browser/);
-  assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
-  assert.match(runtime,/ensureChildExecTraversal\(context\)/);
+  assert.match(runtime,/BROWSER=\\/usr\\/local\\/bin\\/aksara-browser/);
+  assert.match(runtime,/Os\\.chmod\\(temp\\.absolutePath, 0x16D\\)/);
   assert.ok(runtime.includes('private fun guestPath(context: Context, path: String)'));
   assert.ok(runtime.includes('"PATH=" + guestPath(context, originalPath)'));
   assert.ok(runtime.includes("Go's os/exec"));
+  assert.doesNotMatch(runtime,/ensureChildExecTraversal|Os\\.chmod\\(root\\.absolutePath/);
   assert.ok(!runtime.includes('Os.chmod(context.filesDir'));
 });
 
