@@ -74,6 +74,7 @@ internal fun AksaraSettings(
                             "Chat & Lampiran"->uiLabel("Chat & Attachments","Chat & Lampiran")
                             "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
+                            "Notification Settings"->"Notification Settings"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
                             "Notification Settings"->"Notification Settings"
                             "account"->uiLabel("Account","Akaun")
@@ -207,6 +208,9 @@ internal fun AksaraSettings(
                                 }
                                 "Report a Problem" -> {
                                     AksaraReportIssuePage()
+                                }
+                                "Notification Settings" -> {
+                                    AksaraNotificationSettingsPage()
                                 }
                         }
                     }
