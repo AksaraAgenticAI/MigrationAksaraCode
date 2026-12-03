@@ -339,7 +339,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         onDragEnd={
                             if(dragDown>threshold) {
                                 epoch++
-                                gestureMessage="Menyegarkan data…"
+                                gestureMessage="Refreshing Data"
                             }
                             dragDown=0f
                         },
@@ -388,7 +388,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 Spacer(Modifier.height(if(compact)2.dp else 4.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                     AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),Modifier.weight(1f),size=if(compact)18f else 23f,line=if(compact)22f else 28f,weight=600)
-                                    AksaraIcon("location",Modifier.size(12.dp),todayGold)
                                 }
                                 AksaraText((dashboard.city?:"Lokasi semasa").take(38),size=9.5f,line=12f,color=todayMuted)
                                 if(!compact){
@@ -411,19 +410,16 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) " · Cache lama" else "",size=9f,line=12f,color=todayMuted)
                         }
                         if(value!=null) {
-                            if(!compact && value.hijri.isNotBlank())AksaraText(value.hijri,
-                                size=9.4f,line=12f,color=todayMuted)
-                            // Two columns keep the compact dashboard readable without a full-height stack.
-                            value.times.chunked(2).forEach { row ->
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { (name,time) ->
-                                        val upcoming=name==countdown?.first
-                                        Row(Modifier.weight(1f),horizontalArrangement=Arrangement.SpaceBetween) {
-                                            AksaraText(name,size=10.4f,line=14f,weight=if(upcoming)600 else 400,
-                                                color=if(upcoming)todayGold else AksaraUnifiedGlass.primary)
-                                            AksaraText(time,size=10.7f,line=14f,weight=600,
-                                                color=if(upcoming)todayGold else todayMuted)
-                                        }
+                            val prayerOrder=listOf("Subuh","Zohor","Asar","Maghrib","Isyak")
+                            val orderedTimes=value.times.filter{it.first in prayerOrder}.sortedBy{prayerOrder.indexOf(it.first)}
+                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                                orderedTimes.forEach { (name,time) ->
+                                    val upcoming=name==countdown?.first
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                                        AksaraText(name,size=10.4f,line=14f,weight=if(upcoming)600 else 400,
+                                            color=if(upcoming)todayGold else AksaraUnifiedGlass.primary)
+                                        AksaraText(time,size=10.7f,line=14f,weight=600,
+                                            color=if(upcoming)todayGold else todayMuted)
                                     }
                                 }
                             }

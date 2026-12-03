@@ -48,7 +48,6 @@ test("Capability registry covers all known provider IDs",()=>{
  assert.ok(p.includes("count<24&&rows.size<240"));
 });
 
-
 test("Agent input and previews use bounded isolated paths and actual engine records",()=>{
  const a=read("feature/chat/AutonomousInlineInput.kt"), p=read("core/storage/ArtifactPreviewWidgets.kt"), c=read("feature/chat/AutonomousCore.kt"), e=read("feature/chat/AutonomousOpenCodeProgress.kt"), i=read("feature/chat/AutonomousArtifactIndex.kt");
  assert.match(a,/InlineInput\(redacted\)/);assert.match(a,/total<=14_400_000/);assert.match(a,/NOFOLLOW_LINKS/);
@@ -58,7 +57,45 @@ test("Agent input and previews use bounded isolated paths and actual engine reco
  assert.match(e,/if\(!ended\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
 });
 
-
 test("provider benchmark uses normalized deduplicated evidence and avoids known cooldowns",()=>{
  const c=read("feature/chat/AutonomousRuntimeCatalog.kt");assert.match(c,/ProviderHealthParser.parse\(health\)/);assert.match(c,/snapshot.providers.associateBy/);assert.match(c,/retryAfterSeconds/);assert.match(c,/gateway reports verified/);assert.match(c,/optInt\("passed",-1\) in 0\.\./);
+});
+
+
+test("Locked UI refinements preserve the exact presentation and report contract",()=>{
+ const notification=read("feature/chat/AksaraNotificationSettings.kt");
+ assert.match(notification,/notificationChannels/);
+ assert.doesNotMatch(notification,/Enabled|Disabled|importanceLabel|\bManage\b|Refresh/);
+ const settings=read("feature/chat/AksaraSettings.kt");
+ assert.match(settings,/AksaraSettingsRow\("Notification"/);
+ assert.doesNotMatch(settings,/Notification Settings/);
+
+ const report=read("feature/chat/AksaraReportIssue.kt");
+ assert.match(report,/Dialog\(/);assert.match(report,/else "Submit"/);
+ assert.doesNotMatch(report,/AlertDialog|Review & Submit/);
+ assert.match(report,/\.put\("title",title\)/);assert.match(report,/\.put\("description",description\)/);
+
+ const provider=read("feature/chat/ProviderHealthContent.kt");
+ assert.match(provider,/id=="ai_horde"/);
+ assert.match(provider,/for Image Generation/);
+ assert.match(provider,/R\.drawable\.opencode_official_mark/);
+ assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
+ assert.match(provider,/Modifier\.size\(24\.dp\)/);
+ assert.doesNotMatch(provider,/First Setup|Complete Setup/);
+
+ const studio=read("feature/studio/StudioWorkspace.kt");
+ assert.match(studio,/Rawakkan Seed/);
+ assert.match(studio,/Modifier\.widthIn\(min=112\.dp\)/);
+ assert.doesNotMatch(studio,/AksaraText\("STUDIO ANTARA"|AksaraText\("✦ FLUX"/);
+
+ const today=read("feature/today/TodayScreen.kt");
+ assert.match(today,/listOf\("Subuh","Zohor","Asar","Maghrib","Isyak"\)/);
+ assert.match(today,/gestureMessage="Refreshing Data"/);
+
+ const about=read("feature/chat/AksaraAboutContent.kt");
+ for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","Intelligence with Identity.","An adaptive intelligence ecosystem built around creativity, technology and human thinking.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ assert.match(about,/R\.drawable\.aksara_icon_transparent/);
+
+ const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
+ for(const text of ["AKSARA CORTEX","RUNTIME ENVIRONMENT","The Core Behind Execution.","A runtime environment supporting Aksara's system operations and integrated components.","Part of the Aksara ecosystem"]) assert.ok(cortex.includes(text));
 });

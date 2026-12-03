@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.R
 import java.io.File
 import my.aksara.nativeapp.core.design.*
 import java.text.DateFormat
@@ -103,7 +104,7 @@ import java.util.Date
                                 AdaptiveProviderGlyph(id, normalized, state.providerRefreshing, state.lastProvider, state.busy, Modifier.size(15.dp))
                                 Column(Modifier.weight(1f)){
                                     AksaraText(label(id),size=10.5f,line=13f,weight=650)
-                                    AksaraText(healthLabel(normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+                                    AksaraText(providerHealthLabel(id,normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
                                 }
                             }
                         }
@@ -134,12 +135,10 @@ import java.util.Date
             }
             agentNames.forEach{name->
                 val id=if(name=="OpenCode")"opencode" else "hermes"
-                val installed=name in installedAgents
                 val active=liveSessions.any{it.name==name && it.running && !it.ended}
                 val features=if(id=="opencode")listOf("Code generation","Debugging","Repository analysis","Terminal execution") else listOf("Persistent memory","Skill learning","Adaptive reasoning","Tool execution")
                 val accent=AksaraColors.gold
                 val evidence=if(id=="hermes")hermesEvidence else opencodeEvidence
-                val pending=evidence in setOf("Interrupted","Setup Required","Install pending","Setup required")
                 val pulse=if(active&&aksaraMotionAllowed()){
                     val transition=rememberInfiniteTransition(label="agent-pulse")
                     val opacity by transition.animateFloat(initialValue=.55f,targetValue=1f,animationSpec=infiniteRepeatable(tween(420),RepeatMode.Reverse),label="agent-icon")
@@ -149,7 +148,12 @@ import java.util.Date
                     Column(Modifier.fillMaxWidth().background(accent.copy(alpha=.055f)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                             Box(Modifier.size(36.dp).background(accent.copy(alpha=.12f+.13f*pulse),androidx.compose.foundation.shape.RoundedCornerShape(11.dp)).border(1.5.dp,accent.copy(alpha=.85f*pulse),androidx.compose.foundation.shape.RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center){
-                                AksaraIcon(if(id=="opencode")"code" else "brain",Modifier.size(24.dp),accent.copy(alpha=.75f+.25f*pulse))
+                                androidx.compose.foundation.Image(
+                                    painter=androidx.compose.ui.res.painterResource(if(id=="opencode")R.drawable.opencode_official_mark else R.drawable.aksara_hermes_agent),
+                                    contentDescription=null,
+                                    modifier=Modifier.size(24.dp),
+                                    contentScale=androidx.compose.ui.layout.ContentScale.Fit
+                                )
                             }
                             Column(Modifier.weight(1f)){
                                 AksaraText(name,size=15f,line=19f,weight=700,color=accent)
@@ -168,7 +172,7 @@ import java.util.Date
                             }
                         }
                         if(id=="hermes"&&hermesEvidence=="Install pending"&&hermesPhase.isNotBlank()) AksaraText(when(hermesPhase){"Installing: python-deps"->"Installing Python dependencies";"Installing: venv"->"Preparing Python environment";"Installing: products"->"Installing Hermes runtime";"Installing: config"->"Preparing configuration";else->hermesPhase},size=9f,line=12f,color=accent)
-                        AksaraButton(if(evidence=="Checking")"Checking…" else if(active)"Open "+name else if(installed && !pending)"Launch "+name else if(evidence=="Setup Required")"Complete Setup · "+name else "First Setup · "+name,{
+                        AksaraButton(if(active)"Open "+name else "Launch "+name,{
                             onOpenLinux(id)
                         },Modifier.fillMaxWidth(),height=34.dp,radius=10.dp,size=11f,enabled=evidence !in setOf("Checking","Unknown"))
                     }
@@ -180,7 +184,7 @@ import java.util.Date
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ProviderBrandIcon(expandedId,Modifier.size(19.dp),AksaraColors.gold)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
-                AksaraText(healthLabel(normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+                AksaraText(providerHealthLabel(expandedId,normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -230,6 +234,10 @@ import java.util.Date
 }
 internal fun capabilityLabel(id:String):String=when(id){
     "textToSpeech"->"Text-to-Speech";"imageToImage"->"Image-to-Image";"inpainting"->"Inpainting";"speechToText"->"Speech-to-Text";"imageGeneration"->"Image Generation";"chat"->"Chat";"reasoning"->"Reasoning";"urlContext"->"URL Context";"googleSearch"->"Google Search";"codeExecution"->"Code Execution";"structuredOutput"->"Structured Output";"multimodal"->"Vision / Media";"embeddings"->"Embeddings";"functionCalling"->"Function Calling";"browserSearch"->"Browser Search";"rerank"->"Reranking";"webFetch"->"Web Fetch";"paidSearch"->"Paid Search";"nativeRead"->"Native Web Read";"nativeCrawl"->"Native Crawl";"calculator"->"Calculator";"tavily"->"Tavily";"brave"->"Brave";"workersRest"->"Workers REST";else->id
+}
+private fun providerHealthLabel(id:String,value:String):String {
+    val status=healthLabel(value)
+    return if(id=="ai_horde") "$status for Image Generation" else status
 }
 private fun healthLabel(value:String):String=when(value.lowercase()){
     "online","connected"->"Online"
