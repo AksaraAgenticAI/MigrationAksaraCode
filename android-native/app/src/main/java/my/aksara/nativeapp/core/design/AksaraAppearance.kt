@@ -19,7 +19,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="ocean",
+    val wallpaper:String="veil_of_clouds",
     val revision:Long=0L
 )
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
@@ -62,6 +62,11 @@ internal fun migratedAppearanceHex(raw:String?):String {
     val hex=raw?.trim()?.removePrefix("#")?.uppercase(java.util.Locale.ROOT)
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
+internal val builtInWallpaperIds=setOf(
+    "ocean","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_apothecarys_rose","the_creation_of_cat","the_opened_heavens",
+    "twilight_butterfly_meadow","veil_of_clouds","where_shadow_meets_light"
+)
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
     private val prefs=app.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE)
@@ -73,7 +78,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","ocean")?.takeIf{it=="ocean" || (it=="custom"&&photo.isFile)}?:"ocean"
+        wallpaper=prefs.getString("wallpaper","veil_of_clouds")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"veil_of_clouds"
     ))
         private set
     private fun apply(value:AksaraAppearance) {
@@ -88,7 +93,7 @@ internal class AksaraAppearanceController(context:Context) {
         return true
     }
     fun wallpaper(value:String) {
-        if(value=="ocean"||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
+        if(value in builtInWallpaperIds||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
     }
     fun reset(){apply(AksaraAppearance(revision=state.revision+1))}
     suspend fun importPhoto(uri:Uri):Boolean {
