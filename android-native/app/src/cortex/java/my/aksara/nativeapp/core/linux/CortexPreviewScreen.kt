@@ -1480,7 +1480,7 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("gh auth login --hostname github.com --web --git-protocol https")}
     if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","settings"){command(CortexPreviewRuntime.credentialCommand)}
     if(local["git"]=="Detected") {
-        CortexModalAction("Open Projects Folder","folder") {
+        CortexModalAction("Open Projects Folder","cortex-folder") {
             command("mkdir -p \"\$HOME/projects\" && cd \"\$HOME/projects\" && printf 'Projects: %s\\n' \"\$PWD\"")
         }
         CortexModalAction("Trust Current Repository","shield"){command(CortexPreviewRuntime.trustCommand)}
