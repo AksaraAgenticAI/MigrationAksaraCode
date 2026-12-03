@@ -54,7 +54,7 @@ jobs:
           if [[ "$CACHE_HIT" == true ]] && (
             cd "$payload" &&
             test -s WORKSTATION-SHA256SUMS &&
-            test "$(wc -l < WORKSTATION-SHA256SUMS)" -eq 10 &&
+            test "$(wc -l < WORKSTATION-SHA256SUMS)" -eq 11 &&
             sha256sum --strict -c WORKSTATION-SHA256SUMS &&
             grep -qx WORKSTATION_LOCAL_OK final-archive-smoke.txt &&
             grep -qx WORKSTATION_LOCAL_OK offline-repair-smoke.txt &&
@@ -86,7 +86,7 @@ jobs:
         run: |
           bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
           cd "$RUNNER_TEMP/workstation"
-          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz > WORKSTATION-SHA256SUMS
+          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz gh-linux-arm64 > WORKSTATION-SHA256SUMS
       - name: Save verified workstation immediately
         if: steps.workstation-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -262,6 +262,10 @@ jobs:
           assert manifest['pnpmVersion']=='10.34.7'
           assert hashlib.sha256((src/pnpm).read_bytes()).hexdigest()==manifest['pnpmSha256']
           shutil.copyfile(src/pnpm,out/pnpm)
+          gh='gh-linux-arm64'
+          assert manifest['ghVersion']=='2.46.0'
+          assert hashlib.sha256((src/gh).read_bytes()).hexdigest()==manifest['ghSha256']
+          shutil.copyfile(src/gh,out/gh)
           PY
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
@@ -334,6 +338,7 @@ jobs:
               assert digest==m['payloadSha256']
               assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
               assert m['pnpmVersion']=='10.34.7' and hashlib.sha256(z.read('assets/pnpm-10.34.7.tgz')).hexdigest()==m['pnpmSha256']
+              assert m['ghVersion']=='2.46.0' and hashlib.sha256(z.read('assets/gh-linux-arm64')).hexdigest()==m['ghSha256']
               assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
           assert __import__('os').path.getsize(sys.argv[1]) < 2000000000, 'APK exceeds single-file delivery budget'
           PY
