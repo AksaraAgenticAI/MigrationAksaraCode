@@ -74,9 +74,9 @@ internal fun AksaraSettings(
                             "Chat & Lampiran"->uiLabel("Chat & Attachments","Chat & Lampiran")
                             "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
-                            "Notification Settings"->"Notification Settings"
+                            "Notification"->"Notification"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
-                            "Notification Settings"->"Notification Settings"
+                            "Notification"->"Notification"
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
@@ -109,7 +109,7 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
-                            AksaraSettingsRow("Notification Settings","notification-settings",{notice="";expanded="Notification Settings"})
+                            AksaraSettingsRow("Notification","notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
@@ -209,7 +209,7 @@ internal fun AksaraSettings(
                                 "Report a Problem" -> {
                                     AksaraReportIssuePage()
                                 }
-                                "Notification Settings" -> {
+                                "Notification" -> {
                                     AksaraNotificationSettingsPage()
                                 }
                         }
