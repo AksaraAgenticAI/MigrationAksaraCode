@@ -339,7 +339,6 @@ internal object AksaraLinuxRuntime {
     /** Optional in-guest utilities; user modifications are never overwritten. */
     private fun installLinuxExtras(context: Context, root: File) {
         val scripts = listOf(
-            "linux/aksara-path.sh" to "etc/profile.d/00-aksara-path.sh",
             "linux/terminal-theme.sh" to "etc/profile.d/zz-aksara-theme.sh",
             "linux/aksara-doctor.sh" to "usr/local/bin/aksara-doctor",
             "linux/aksara-capabilities.sh" to "usr/local/bin/aksara-capabilities",
