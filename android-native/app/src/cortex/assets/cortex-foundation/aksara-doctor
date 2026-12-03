@@ -75,12 +75,20 @@ case "${1:-}" in
       gh_work=$(mktemp -d "${CORTEX_ROOT}/tmp/aksara-gh-exec.XXXXXX") || gh_work=''
       if [ -n "$gh_work" ]; then
         mkdir -p "$gh_work/home" "$gh_work/gh"
-        if HOME="$gh_work/home" GH_CONFIG_DIR="$gh_work/gh" GIT_CONFIG_GLOBAL="$gh_work/gitconfig" GH_TOKEN=aksara-local-exec-probe gh auth setup-git >/dev/null 2>&1 &&
+        gh_output=$(HOME="$gh_work/home" GH_CONFIG_DIR="$gh_work/gh" GIT_CONFIG_GLOBAL="$gh_work/gitconfig" GH_TOKEN=aksara-local-exec-probe gh auth setup-git 2>&1)
+        gh_rc=$?
+        if [ "$gh_rc" -eq 0 ] &&
            GIT_CONFIG_GLOBAL="$gh_work/gitconfig" git config --get-all credential.https://github.com.helper 2>/dev/null | grep -q 'gh auth git-credential'; then
           printf '[PASS] GitHub CLI Go subprocess -> Git config\n'
         else
           failed=1
-          printf '[FAIL] GitHub CLI Go subprocess -> Git config\n'
+          case "$gh_output" in
+            *'Permission denied'*) gh_reason='EACCES: gh resolved Git to an inaccessible physical app-data path' ;;
+            *'Operation not permitted'*) gh_reason='EPERM: native child-exec policy denied Git' ;;
+            *'No such file'*) gh_reason='Git executable or its interpreter was not found' ;;
+            *) gh_reason="gh auth setup-git failed (exit $gh_rc)" ;;
+          esac
+          printf '[FAIL] GitHub CLI Go subprocess -> Git config: %s\n' "$gh_reason"
         fi
         rm -rf -- "$gh_work"
       else

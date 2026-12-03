@@ -31,6 +31,10 @@ test('Cortex exposes physical rootfs paths to child processes without opening ro
   assert.match(runtime,/BROWSER=\/usr\/local\/bin\/aksara-browser/);
   assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
   assert.match(runtime,/ensureChildExecTraversal\(context\)/);
+  assert.ok(runtime.includes('private fun guestPath(context: Context, path: String)'));
+  assert.ok(runtime.includes('"PATH=" + guestPath(context, originalPath)'));
+  assert.ok(runtime.includes("Go's os/exec"));
+  assert.ok(!runtime.includes('Os.chmod(context.filesDir'));
 });
 
 test('Cortex Doctor exercises the actual gh Go-to-Git subprocess path in isolated config',()=>{
