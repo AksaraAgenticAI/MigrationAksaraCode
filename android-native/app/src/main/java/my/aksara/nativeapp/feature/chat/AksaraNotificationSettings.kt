@@ -25,12 +25,7 @@ internal fun AksaraNotificationSettingsPage(){
         if(Build.VERSION.SDK_INT>=26){
             channels.forEach { channel ->
                 AksaraSettingsCluster {
-                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                        AksaraText(channel.name.toString(),size=11.5f,weight=550)
-                        if(channel.importance==NotificationManager.IMPORTANCE_NONE)
-                            AksaraText("Disabled",size=9.5f,color=AksaraUnifiedGlass.secondary)
-                        else AksaraText(importanceLabel(channel.importance),size=9.5f,color=AksaraUnifiedGlass.secondary)
-                    }
+                    AksaraText(channel.name.toString(),size=11.5f,weight=550)
                 }
             }
             if(channels.isEmpty()){
@@ -38,12 +33,4 @@ internal fun AksaraNotificationSettingsPage(){
             }
         }
     }
-}
-
-private fun importanceLabel(value:Int)=when(value){
-    NotificationManager.IMPORTANCE_HIGH->"High"
-    NotificationManager.IMPORTANCE_DEFAULT->"Default"
-    NotificationManager.IMPORTANCE_LOW->"Low"
-    NotificationManager.IMPORTANCE_MIN->"Min"
-    else->"None"
 }
