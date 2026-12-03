@@ -9,7 +9,10 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  const c=read(cortex+'CortexPreviewScreen.kt');
  for(const title of ['Account','Keyboard & Input','Ubuntu','OpenCode','Hermes','Storage','Diagnostic','Runtime & Performance','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
- assert.ok(c.includes('view.dispatchKeyEvent(KeyEvent('));
+  assert.ok(c.includes('fun event(action:Int)=KeyEvent('));
+ assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))'));
+ assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
+ assert.ok(c.includes('TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('if(title=="Settings")Modifier else Modifier.verticalScroll'));
  assert.ok(c.includes('CortexModalAction("Paste","clipboard"){setInput(clipboardPreview);closeDialog()}'));
