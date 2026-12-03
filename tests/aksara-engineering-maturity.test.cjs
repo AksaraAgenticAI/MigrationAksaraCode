@@ -418,6 +418,10 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
   assert.equal((agentic.match(/AksaraGlassSurface\(/g)||[]).length,1);
   assert.match(agentic,/agentNames\.forEach/);
+  assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);
+  assert.match(agentic,/evidence=="Degraded" -> "Installed · Degraded"/);
+  assert.match(agentic,/evidence=="Installed \(last inference passed\)" -> "Verified"/);
+  assert.match(agentic,/evidence in setOf\("Setup Required","Degraded"\) -> ProviderStatusPalette.ready/);
   assert.match(agentic,/heightIn\(min=47\.dp\)/);
   assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
@@ -425,6 +429,12 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
   assert.match(notification,/App Notifications",Modifier\.fillMaxWidth\(\)\.heightIn\(min=43\.dp\)/);
   assert.match(notification,/heightIn\(min=43\.dp\)/);
+  assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
+  assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
+  assert.match(today,/weight\(if\(compact\)\.31f else \.26f\)/);
+  assert.match(today,/weight\(if\(compact\)\.29f else \.33f\)/);
+  assert.match(today,/weight\(if\(compact\)\.20f else \.20f\),\"Pasaran kripto\"/);
+  assert.match(today,/weight\(if\(compact\)\.20f else \.21f\),\"GitHub\"/);
 
   const runtime=read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt");
   assert.match(runtime,/"linux\/aksara-path\.sh" to "etc\/profile\.d\/00-aksara-path\.sh"/);
