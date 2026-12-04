@@ -48,18 +48,15 @@ private data class Section(val title:String,val paragraphs:List<String>)
         }catch(e:Exception){error=e.message?:"Arkib puisi gagal dibaca."}
     }
     Spacer(Modifier.height(14.dp))
-    AksaraButton("Baca novel · Antara Cahaya dan Gelap",{onNavigate("novel")},Modifier.fillMaxWidth(),height=49.dp,icon="book")
-    Spacer(Modifier.height(14.dp))
-    AksaraText("Arkib puisi · "+poems.size+" karya",size=12f,weight=600)
     Spacer(Modifier.height(8.dp))
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(52.dp),radius=14.dp){
-        Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-        AksaraIcon("search",Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        BasicTextField(query,{query=it.take(100)},Modifier.weight(1f).semantics { contentDescription="Cari karya" },
-            singleLine=true,textStyle=AksaraTypography.style(12f,19f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(AksaraColors.gold))
-        }
-    }
+    AksaraSearchField(
+        value=query,
+        onValueChange={query=it.take(100)},
+        placeholder="",
+        modifier=Modifier.fillMaxWidth(),
+        height=52.dp,
+        contentDescription="Cari karya"
+    )
     if(error!=null)AksaraText(error.orEmpty(),size=11f,color=Color(0xffffaa9d))
     LaunchedEffect(poems,initialPoemId){ if(initialPoemId>=0 && query.isBlank()) poems.firstOrNull{it.id==initialPoemId}?.let{query=it.title} }
     val filtered=remember(poems,query){
