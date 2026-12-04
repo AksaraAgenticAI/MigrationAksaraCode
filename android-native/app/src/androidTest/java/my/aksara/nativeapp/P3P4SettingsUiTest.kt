@@ -16,7 +16,7 @@ class P3P4SettingsUiTest {
         }
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
         compose.onNodeWithText("Game").performClick()
-        compose.onNodeWithText("Game • Chess").assertExists()
+        compose.onNodeWithText("Chess").assertExists()
     }
     @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
