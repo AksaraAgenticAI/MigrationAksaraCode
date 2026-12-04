@@ -1013,7 +1013,6 @@ private fun CortexStorageBrowser(
 
 @Composable
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
-    val selectedTint=aksaraMotionColor(if(selected) Color(0x625F7C90) else Color(0x350A1722),springSelection=true)
     val foreground=aksaraMotionColor(if(selected) pale else muted)
     val iconScale by animateFloatAsState(
         if(selected)1.06f else 1f,
@@ -1021,11 +1020,17 @@ private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,mod
         label="engine switcher icon spring"
     )
     AksaraGlassSurface(modifier.height(51.dp).aksaraMotionClick(selected=selected,onClick=onSelect),
-        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,surfaceTint=selectedTint) {
+        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraIcon(slot.icon,Modifier.size(18.dp).graphicsLayer{scaleX=iconScale;scaleY=iconScale},
-                aksaraMotionColor(if(selected) uiIconAccent() else muted))
+            Box(
+                Modifier.size(26.dp).clip(CircleShape)
+                    .background(if(selected) AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent),
+                contentAlignment=Alignment.Center
+            ) {
+                AksaraIcon(slot.icon,Modifier.size(18.dp).graphicsLayer{scaleX=iconScale;scaleY=iconScale},
+                    aksaraMotionColor(if(selected) uiIconAccent() else muted))
+            }
             Text(slot.navigationLabel,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
