@@ -633,7 +633,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value=="browser"){
             overlay=null
             runCatching {
-                context.startActivity(Intent(context,my.aksara.nativeapp.core.linux.AksaraBrowserActivity::class.java))
+                context.startActivity(Intent(context,my.aksara.nativeapp.feature.browser.AksaraBrowserActivity::class.java))
             }.onFailure {
                 android.widget.Toast.makeText(context,"Aksara Browser tidak dapat dibuka.",android.widget.Toast.LENGTH_SHORT).show()
             }
