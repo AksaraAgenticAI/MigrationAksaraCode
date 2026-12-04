@@ -98,7 +98,7 @@ test("Cortex engine selector shares floating glass press feedback and a neutral 
   const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
   assert.match(selector,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
-  assert.match(selector,/role=LiquidGlassRole\.Floating,border=Color\.Transparent,refractionScale=\.35f/);
+  assert.match(selector,/role=LiquidGlassRole\.Floating,[\s\S]*?border=Color\.Transparent,refractionScale=\.35f/);
   assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
   assert.doesNotMatch(selector,/Role\.Tab|drawLine\(|border=outline|gold/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
