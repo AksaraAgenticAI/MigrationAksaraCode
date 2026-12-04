@@ -1282,8 +1282,7 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Ubuntu","Python Packages","Senarai pakej Python dipasang.","python3 -m pip list"),
     CortexCommandEntry("Ubuntu","Available Updates","Senarai pakej yang boleh dikemas kini.","apt list --upgradable"),
     CortexCommandEntry("Ubuntu","Java Version","Semak versi Java jika tersedia.","java -version"),
-    CortexCommandEntry("Ubuntu","Curl Version","Semak versi curl.","curl --version")
-),
+    CortexCommandEntry("Ubuntu","Curl Version","Semak versi curl.","curl --version"),
     CortexCommandEntry("Aksara","Runtime Summary","Arahan runtime summary untuk Aksara dalam Cortex.","printf 'Aksara runtime: %s\\n' \"$(command -v aksara-doctor)\""),
     CortexCommandEntry("Aksara","Network Check","Arahan network check untuk Aksara dalam Cortex.","getent ahosts github.com"),
     CortexCommandEntry("Aksara","Dependency Check","Arahan dependency check untuk Aksara dalam Cortex.","dpkg-query -W | grep -Ei 'python|curl|git' | head -30"),
