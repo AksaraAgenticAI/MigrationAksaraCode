@@ -112,8 +112,8 @@ import my.aksara.nativeapp.core.design.*
                 AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                     Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                         androidx.compose.foundation.Image(
-                            painter=androidx.compose.ui.res.painterResource(R.drawable.termux_official_mark),
-                            contentDescription="Termux",
+                            painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
+                            contentDescription="Nous Research Hermes Agent",
                             modifier=Modifier.size(15.dp),
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
