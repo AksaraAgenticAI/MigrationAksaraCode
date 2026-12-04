@@ -231,3 +231,11 @@ test('Engine switcher uses Ubuntu as the navigation alias while preserving Main 
  assert.match(chip,/spring\(dampingRatio=\.88f,stiffness=650f\)/);
  assert.match(s,/Text\(selectedSlot\.label/);
 });
+
+test('Ubuntu, OpenCode and Hermes chips share the Chat/Linux Liquid Glass material',()=>{
+ const chip=s.slice(s.indexOf('private fun CortexSessionChip('),s.indexOf('private fun CortexAgentSlotPreview('));
+ assert.match(chip,/role=LiquidGlassRole\.Floating/);
+ assert.match(chip,/refractionScale=\.35f/);
+ assert.doesNotMatch(chip,/surfaceTint=selectedTint/);
+ assert.match(chip,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
+});
