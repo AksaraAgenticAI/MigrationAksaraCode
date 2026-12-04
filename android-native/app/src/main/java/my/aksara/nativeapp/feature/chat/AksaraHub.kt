@@ -39,11 +39,7 @@ internal val AksaraHubDestinations=listOf(
                 Spacer(Modifier.height(10.dp))
                 AksaraSettingsCluster {
                     AksaraHubDestinations.forEach{destination->
-                        val label=when(destination.route){
-                            "external-home"->uiLabel("Main Website","Laman Utama")
-                            "studio"->uiLabel("Image Generation","Jana Imej")
-                            else->destination.title
-                        }
+                        val label=if(destination.route=="external-home")uiLabel("Main Website","Laman Utama") else destination.title
                         AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)})
                     }
                 }
