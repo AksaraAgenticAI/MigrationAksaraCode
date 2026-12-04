@@ -1385,7 +1385,7 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Ubuntu","Bash Options","Arahan bash options untuk Ubuntu dalam Cortex.","set -o"),
     CortexCommandEntry("OpenCode","OpenCode Help","Arahan opencode help untuk OpenCode dalam Cortex.","command -v opencode && opencode --help",recommended=true),
     CortexCommandEntry("OpenCode","OpenCode Version","Arahan opencode version untuk OpenCode dalam Cortex.","command -v opencode && opencode --version"),
-    CortexCommandEntry("OpenCode","OpenCode Models","Arahan opencode models untuk OpenCode dalam Cortex.","opencode models"),
+    CortexCommandEntry("OpenCode","OpenCode Models","Arahan opencode models untuk OpenCode dalam Cortex.","opencode models --help"),
     CortexCommandEntry("OpenCode","OpenCode Auth Help","Arahan opencode auth help untuk OpenCode dalam Cortex.","opencode auth --help"),
     CortexCommandEntry("OpenCode","OpenCode Debug Help","Arahan opencode debug help untuk OpenCode dalam Cortex.","opencode debug --help"),
     CortexCommandEntry("OpenCode","OpenCode Stats Help","Arahan opencode stats help untuk OpenCode dalam Cortex.","opencode stats --help"),
