@@ -57,7 +57,8 @@ test("Cortex tab retains selectable semantics without rectangular indication",()
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
  assert.ok(motion.includes("pressLayer.selectable("));
  assert.ok(motion.includes("indication=null,role=Role.Tab,onClick=activate"));
- assert.ok(chip.includes("border=Color.Transparent,surfaceTint=selectedTint"));
+ assert.ok(chip.includes("border=Color.Transparent,refractionScale=.35f"));
+ assert.ok(chip.includes("LiquidGlassRole.Floating"));
  assert.ok(!chip.includes("drawLine("));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));

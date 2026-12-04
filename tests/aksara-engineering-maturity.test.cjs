@@ -97,8 +97,9 @@ test("Cortex sessions share actual press interaction with a spring-selected tint
   const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
   const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
   assert.match(chip,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
-  assert.match(chip,/springSelection=true/);
-  assert.match(chip,/border=Color.Transparent,surfaceTint=selectedTint/);
+  assert.match(chip,/animateFloatAsState\([\s\S]*?animationSpec=spring\(dampingRatio=\.88f,stiffness=650f\)/);
+  assert.match(chip,/role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=\.35f/);
+  assert.match(chip,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
   assert.doesNotMatch(chip,/drawLine\(|border=outline/);
   assert.match(m,/val pressed by interaction.collectIsPressedAsState\(\)/);
   assert.match(m,/pressLayer.selectable\([\s\S]*?interactionSource=interaction/);
@@ -148,7 +149,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(a,/language:String="en"/);
   assert.match(a,/iconHex:String="F4F7FB"/);
   assert.match(a,/accentHex:String="F4F7FB"/);
-  assert.match(a,/wallpaper:String="veil_of_clouds"/);
+  assert.match(a,/wallpaper:String="behind_the_rose_wall"/);
   assert.match(a,/builtInWallpaperIds/);
   assert.match(a,/getSharedPreferences\("aksara_appearance_v1"/);
   assert.match(a,/Regex\("\[0-9A-F\]\{6\}"\)/);
@@ -169,7 +170,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(w,/R.drawable.aksara_ocean/);
   assert.match(w,/R.drawable.veil_of_clouds/);
   assert.match(u,/"Veil of Clouds"/);
-  assert.match(u,/"Deep Ocean"/);
+  assert.doesNotMatch(u,/"Deep Ocean"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
   assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
 });

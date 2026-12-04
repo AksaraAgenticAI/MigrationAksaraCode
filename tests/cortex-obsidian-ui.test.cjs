@@ -155,8 +155,11 @@ test('Command Library is searchable, scrollable and copies each exact command',(
  assert.match(s,/private val cortexCommandLibrary = listOf/);
  assert.match(s,/CortexSearchField\(query/);
  const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
- assert.match(library,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(library,/categories=listOf\("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested"\)/);
+ assert.match(library,/expandedCategories/);
+ assert.match(library,/visibleCategories/);
+ assert.match(library,/items\(entries\)/);
+ assert.match(library,/category-\$category/);
+ assert.doesNotMatch(library,/horizontalScroll\(rememberScrollState\(\)\)/);
  assert.match(s,/LazyColumn\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
  assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\(entry\.title,entry\.command\)\)/);
  for(const command of ["aksara-doctor --network","git status --short --branch","gh auth status","gh pr list --limit 10","aksara-agents run opencode","aksara-agents run hermes","dpkg-query -W"]) {
@@ -193,9 +196,10 @@ test('Cortex Command Library matches Main Chat search and removes explanatory cl
  const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
  assert.match(search,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(52\.dp\),radius=14\.dp/);
  assert.match(search,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
- assert.match(library,/categories=listOf\("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested"\)/);
- assert.match(library,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(library,/selectedCategory=="Suggested" && entry.recommended/);
+ assert.match(library,/val categories=listOf\("Aksara","Ubuntu","Git","Hermes","OpenCode"\)/);
+ assert.match(library,/expandedCategories/);
+ assert.match(library,/if\(expanded\) items\(entries\)/);
+ assert.doesNotMatch(library,/selectedCategory|horizontalScroll\(rememberScrollState\(\)\)/);
  assert.doesNotMatch(search,/Text\("Search"/);
  assert.match(s,/AksaraSettingsRow\("Packages","package"/);
  assert.doesNotMatch(library,/Text\(entry\.description/);
@@ -226,4 +230,12 @@ test('Engine switcher uses Ubuntu as the navigation alias while preserving Main 
  assert.match(chip,/Text\(slot\.navigationLabel/);
  assert.match(chip,/spring\(dampingRatio=\.88f,stiffness=650f\)/);
  assert.match(s,/Text\(selectedSlot\.label/);
+});
+
+test('Ubuntu, OpenCode and Hermes chips share the Chat/Linux Liquid Glass material',()=>{
+ const chip=s.slice(s.indexOf('private fun CortexSessionChip('),s.indexOf('private fun CortexAgentSlotPreview('));
+ assert.match(chip,/role=LiquidGlassRole\.Floating/);
+ assert.match(chip,/refractionScale=\.35f/);
+ assert.doesNotMatch(chip,/surfaceTint=selectedTint/);
+ assert.match(chip,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
 });

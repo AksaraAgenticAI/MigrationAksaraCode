@@ -82,7 +82,11 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
  assert.match(provider,/R\.drawable\.termux_official_mark/);
  assert.match(provider,/contentDescription="Termux"/);
- assert.match(provider,/modifier=Modifier\.size\(18\.dp\)/);
+ assert.match(provider,/agenticStatus/);
+ assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
+ const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
+ assert.match(termux,/android:fillColor="#FF000000"/);
+ assert.match(provider,/modifier=Modifier\.size\(15\.dp\)/);
  assert.match(provider,/Modifier\.size\(24\.dp\)/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
 
@@ -147,4 +151,15 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(chat,/if\(state\.nextJourney!=null\) AksaraButton\(state\.nextJourney/);
  assert.doesNotMatch(chat,/Modifier\.align\(Alignment\.BottomEnd\)[\s\S]{0,180}chat-jump-latest/);
 
+});
+
+test("Behind The Rose Wall is the default and Deep Ocean is retired",()=>{
+ const appearance=read("core/design/AksaraAppearance.kt");
+ const customize=read("feature/chat/AksaraCustomize.kt");
+ assert.match(appearance,/wallpaper:String="behind_the_rose_wall"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","behind_the_rose_wall"\)/);
+ assert.match(appearance,/\?:"behind_the_rose_wall"/);
+ assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
+ assert.match(customize,/private val builtInWallpaperOptions=listOf\([\s\S]*?"behind_the_rose_wall" to "Behind The Rose Wall"/);
+ assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);
 });

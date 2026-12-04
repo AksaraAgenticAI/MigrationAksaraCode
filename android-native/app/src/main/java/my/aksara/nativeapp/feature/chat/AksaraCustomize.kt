@@ -37,7 +37,6 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "ocean" to "Deep Ocean",
     "behind_the_rose_wall" to "Behind The Rose Wall",
     "moonlight_farewell" to "Moonlight Farewell",
     "nostalgic_horizon" to "Nostalgic Horizon",
