@@ -96,7 +96,12 @@ import my.aksara.nativeapp.core.design.*
                 )
                 AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                     Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                        AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
+                        androidx.compose.foundation.Image(
+                            painter=androidx.compose.ui.res.painterResource(R.drawable.termux_official_mark),
+                            contentDescription="Termux",
+                            modifier=Modifier.size(18.dp),
+                            contentScale=androidx.compose.ui.layout.ContentScale.Fit
+                        )
                         AksaraText("Agentic AI",Modifier.weight(1f),size=11.5f,line=15f,weight=650)
                     }
                 }

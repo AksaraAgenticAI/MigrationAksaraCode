@@ -80,6 +80,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/for Image Generation/);
  assert.match(provider,/R\.drawable\.opencode_official_mark/);
  assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
+ assert.match(provider,/R\.drawable\.termux_official_mark/);
+ assert.match(provider,/contentDescription="Termux"/);
+ assert.match(provider,/modifier=Modifier\.size\(18\.dp\)/);
  assert.match(provider,/Modifier\.size\(24\.dp\)/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
 
