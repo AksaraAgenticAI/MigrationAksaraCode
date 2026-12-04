@@ -10,7 +10,7 @@ test('shared modal and fixed runtime layout',()=>{
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
  const about=s.slice(s.indexOf('"About Cortex" -> {'),s.indexOf('"Smart Clipboard" -> {'));
  assert.ok(about.length>0,"About Cortex dialog block exists");
- assert.match(about,/painterResource\(R\.drawable\.ubuntu_circle_of_friends\)/);
+ assert.match(about,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);
  assert.doesNotMatch(about,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);
@@ -49,7 +49,9 @@ test('diagnostics and runtime are grounded in measured values',()=>{
 test('probe source remains bounded and grouped inventory is searchable; full inventory button retired',()=>{
  assert.ok(p.length<20000);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);
- assert.match(s,/Search Packages/);
+ assert.match(s,/private fun CortexSearchField\(value:String,onChange:\(String\)->Unit\)/);
+ assert.match(s,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
+ assert.doesNotMatch(s,/Text\("Search"/);
  assert.doesNotMatch(s,/Text\("Full Inventory"/);
  assert.match(s,/Lifecycle.Event.ON_RESUME/);
  assert.match(s,/dismissTerminalKeyboard\(\)/);

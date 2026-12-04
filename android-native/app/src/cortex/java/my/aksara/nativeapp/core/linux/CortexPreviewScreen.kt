@@ -778,7 +778,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             when(dialog.removePrefix("Settings:")) {
                 "Cortex Hub" -> AksaraSettingsCluster {
                     AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Packages","grid",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
@@ -819,10 +819,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             Box(Modifier.size(52.dp),contentAlignment=Alignment.Center){
                                 Image(
-                                    painter=painterResource(R.drawable.ubuntu_circle_of_friends),
-                                    contentDescription="Ubuntu",
+                                    painter=painterResource(R.drawable.ubuntu_cortex_mark),
+                                    contentDescription="Ubuntu mark",
                                     contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-                                    modifier=Modifier.size(46.dp).clip(CircleShape)
+                                    modifier=Modifier.size(42.dp)
                                 )
                             }
                             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.gold)
@@ -972,7 +972,7 @@ private fun CortexStorageBrowser(
             Text(if(folder.isEmpty()) "/home" else "/$folder",color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
             if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=uiAccent()) }
         }
-        CortexSearchField(query,{query=it},"Search Files…")
+        CortexSearchField(query,{query=it})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick=onImport) { Text("Import",color=uiAccent()) }
             TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected?.let{it.bytes<=256L*1024*1024}==true) { Text("Export",color=if(selected!=null)uiAccent() else muted) }
@@ -1220,69 +1220,210 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
 }
 
 
-private data class CortexCommandEntry(val category:String,val title:String,val description:String,val command:String)
+private data class CortexCommandEntry(val category:String,val title:String,val description:String,val command:String,val recommended:Boolean=false)
 
 private val cortexCommandLibrary = listOf(
-    CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen Aksara.","aksara-doctor"),
-    CortexCommandEntry("Aksara","Network Diagnostics","Semak DNS dan sambungan rangkaian.","aksara-doctor --network"),
+CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen Aksara.","aksara-doctor",recommended=true),
+    CortexCommandEntry("Aksara","Network Diagnostics","Semak DNS dan sambungan rangkaian.","aksara-doctor --network",recommended=true),
     CortexCommandEntry("Aksara","Dependency Inventory","Senarai dependency dan status pemasangan.","aksara-doctor --dependencies"),
     CortexCommandEntry("Aksara","Hermes Diagnostics","Semak komponen dan kesiapsiagaan Hermes.","aksara-doctor --hermes"),
     CortexCommandEntry("Aksara","Agent Status","Status launcher OpenCode dan Hermes.","aksara-agents status"),
     CortexCommandEntry("Aksara","Agent Doctor","Diagnostik integrasi agent.","aksara-agents doctor"),
     CortexCommandEntry("Aksara","Aksara Capabilities","Lihat capability yang tersedia dalam runtime.","aksara-capabilities"),
-    CortexCommandEntry("Linux","Current Folder","Papar lokasi direktori semasa.","pwd"),
-    CortexCommandEntry("Linux","List Files","Papar fail termasuk hidden files.","ls -lah"),
-    CortexCommandEntry("Linux","Disk Space","Semak ruang filesystem.","df -h"),
-    CortexCommandEntry("Linux","Memory","Semak penggunaan dan baki RAM.","free -h"),
-    CortexCommandEntry("Linux","System Info","Papar maklumat kernel dan architecture.","uname -a"),
-    CortexCommandEntry("Linux","Process List","Papar proses yang sedang berjalan.","ps -ef"),
-    CortexCommandEntry("Git","Working Tree","Semak perubahan dan branch semasa.","git status --short --branch"),
+    CortexCommandEntry("Ubuntu","Current Folder","Papar lokasi direktori semasa.","pwd",recommended=true),
+    CortexCommandEntry("Ubuntu","List Files","Papar fail termasuk hidden files.","ls -lah",recommended=true),
+    CortexCommandEntry("Ubuntu","Disk Space","Semak ruang filesystem.","df -h",recommended=true),
+    CortexCommandEntry("Ubuntu","Memory","Semak penggunaan dan baki RAM.","free -h",recommended=true),
+    CortexCommandEntry("Ubuntu","System Info","Papar maklumat kernel dan architecture.","uname -a",recommended=true),
+    CortexCommandEntry("Ubuntu","Process List","Papar proses yang sedang berjalan.","ps -ef"),
+    CortexCommandEntry("Git","Working Tree","Semak perubahan dan branch semasa.","git status --short --branch",recommended=true),
     CortexCommandEntry("Git","Current Branch","Papar nama branch aktif.","git branch --show-current"),
-    CortexCommandEntry("Git","Recent Commits","Lima commit terkini.","git log -5 --oneline --decorate"),
+    CortexCommandEntry("Git","Recent Commits","Lima commit terkini.","git log -5 --oneline --decorate",recommended=true),
     CortexCommandEntry("Git","Diff Summary","Ringkasan perubahan working tree.","git diff --stat"),
-    CortexCommandEntry("GitHub","Authentication","Semak status login GitHub CLI tanpa memaparkan token.","gh auth status"),
-    CortexCommandEntry("GitHub","Repository Info","Papar maklumat repository semasa.","gh repo view"),
-    CortexCommandEntry("GitHub","Pull Request Status","Ringkasan PR untuk repository semasa.","gh pr status"),
-    CortexCommandEntry("GitHub","List Pull Requests","Senarai PR terkini.","gh pr list --limit 10"),
-    CortexCommandEntry("GitHub","List Issues","Senarai issue terkini.","gh issue list --limit 10"),
-    CortexCommandEntry("GitHub","Workflow Runs","Senarai GitHub Actions runs.","gh run list --limit 10"),
-    CortexCommandEntry("OpenCode","Launch OpenCode","Mulakan CLI OpenCode dalam terminal semasa.","aksara-agents run opencode"),
+    CortexCommandEntry("Git","Authentication","Semak status login GitHub CLI tanpa memaparkan token.","gh auth status"),
+    CortexCommandEntry("Git","Repository Info","Papar maklumat repository semasa.","gh repo view"),
+    CortexCommandEntry("Git","Pull Request Status","Ringkasan PR untuk repository semasa.","gh pr status"),
+    CortexCommandEntry("Git","List Pull Requests","Senarai PR terkini.","gh pr list --limit 10"),
+    CortexCommandEntry("Git","List Issues","Senarai issue terkini.","gh issue list --limit 10"),
+    CortexCommandEntry("Git","Workflow Runs","Senarai GitHub Actions runs.","gh run list --limit 10"),
+    CortexCommandEntry("OpenCode","Launch OpenCode","Mulakan CLI OpenCode dalam terminal semasa.","aksara-agents run opencode",recommended=true),
     CortexCommandEntry("OpenCode","OpenCode Help","Papar bantuan CLI OpenCode.","opencode --help"),
-    CortexCommandEntry("Hermes","Launch Hermes","Mulakan Hermes dalam terminal semasa.","aksara-agents run hermes"),
+    CortexCommandEntry("Hermes","Launch Hermes","Mulakan Hermes dalam terminal semasa.","aksara-agents run hermes",recommended=true),
     CortexCommandEntry("Hermes","Hermes Help","Papar bantuan CLI Hermes.","hermes --help"),
-    CortexCommandEntry("Packages","Installed Packages","Senarai pakej Debian yang dipasang.","dpkg-query -W"),
-    CortexCommandEntry("Packages","Python Version","Semak versi Python.","python3 --version"),
-    CortexCommandEntry("Packages","Node Version","Semak versi Node.js.","node --version"),
-    CortexCommandEntry("Packages","pnpm Version","Semak versi pnpm.","pnpm --version"),
+    CortexCommandEntry("Ubuntu","Installed Packages","Senarai pakej Debian yang dipasang.","dpkg-query -W"),
+    CortexCommandEntry("Ubuntu","Python Version","Semak versi Python.","python3 --version"),
+    CortexCommandEntry("Ubuntu","Node Version","Semak versi Node.js.","node --version"),
+    CortexCommandEntry("Ubuntu","pnpm Version","Semak versi pnpm.","pnpm --version"),
     CortexCommandEntry("Aksara","Storage Diagnostics","Semak keadaan ruang kerja Aksara.","aksara-doctor --storage"),
     CortexCommandEntry("Aksara","Agent Inventory","Semak agent yang tersedia.","aksara-agents list"),
     CortexCommandEntry("Aksara","Capability Details","Papar senarai capability secara terperinci.","aksara-capabilities --help"),
-    CortexCommandEntry("Linux","Current User","Papar identiti pengguna aktif.","whoami"),
-    CortexCommandEntry("Linux","Hostname","Papar nama host persekitaran Linux.","hostname"),
-    CortexCommandEntry("Linux","User Groups","Papar UID, GID dan kumpulan pengguna.","id"),
-    CortexCommandEntry("Linux","System Uptime","Papar tempoh sistem berjalan.","uptime"),
-    CortexCommandEntry("Linux","Current Date","Papar tarikh dan masa ISO.","date -Is"),
-    CortexCommandEntry("Linux","Directory Size","Anggar saiz direktori semasa.","du -sh ."),
-    CortexCommandEntry("Linux","Recent Files","Cari fail dalam dua aras direktori.","find . -maxdepth 2 -type f"),
-    CortexCommandEntry("Linux","Network Interfaces","Papar interface rangkaian.","ip -brief address"),
-    CortexCommandEntry("Linux","Listening Ports","Papar port yang sedang listen.","ss -tuln"),
-    CortexCommandEntry("Linux","DNS Lookup","Semak resolusi DNS untuk github.com.","getent hosts github.com"),
-    CortexCommandEntry("Linux","Top Processes","Papar proses utama mengikut penggunaan sumber.","top -b -n 1 | head -20"),
-    CortexCommandEntry("Linux","Installed Tool Paths","Semak lokasi executable utama.","command -v git gh python3 node pnpm"),
+    CortexCommandEntry("Ubuntu","Current User","Papar identiti pengguna aktif.","whoami"),
+    CortexCommandEntry("Ubuntu","Hostname","Papar nama host persekitaran Linux.","hostname"),
+    CortexCommandEntry("Ubuntu","User Groups","Papar UID, GID dan kumpulan pengguna.","id"),
+    CortexCommandEntry("Ubuntu","System Uptime","Papar tempoh sistem berjalan.","uptime"),
+    CortexCommandEntry("Ubuntu","Current Date","Papar tarikh dan masa ISO.","date -Is"),
+    CortexCommandEntry("Ubuntu","Directory Size","Anggar saiz direktori semasa.","du -sh ."),
+    CortexCommandEntry("Ubuntu","Recent Files","Cari fail dalam dua aras direktori.","find . -maxdepth 2 -type f"),
+    CortexCommandEntry("Ubuntu","Network Interfaces","Papar interface rangkaian.","ip -brief address"),
+    CortexCommandEntry("Ubuntu","Listening Ports","Papar port yang sedang listen.","ss -tuln"),
+    CortexCommandEntry("Ubuntu","DNS Lookup","Semak resolusi DNS untuk github.com.","getent hosts github.com"),
+    CortexCommandEntry("Ubuntu","Top Processes","Papar proses utama mengikut penggunaan sumber.","top -b -n 1 | head -20"),
+    CortexCommandEntry("Ubuntu","Installed Tool Paths","Semak lokasi executable utama.","command -v git gh python3 node pnpm"),
     CortexCommandEntry("Git","Tracked Changes","Papar perubahan fail tracked.","git diff"),
     CortexCommandEntry("Git","Staged Changes","Papar perubahan yang telah di-stage.","git diff --cached"),
     CortexCommandEntry("Git","Remote Repositories","Papar remote repository.","git remote -v"),
     CortexCommandEntry("Git","Git Version","Semak versi Git.","git --version"),
-    CortexCommandEntry("GitHub","View Pull Request","Papar PR semasa atau PR yang dipilih.","gh pr view"),
-    CortexCommandEntry("GitHub","View Issue","Papar issue semasa atau issue yang dipilih.","gh issue view"),
-    CortexCommandEntry("GitHub","Latest Workflow","Papar workflow run terkini.","gh run view"),
+    CortexCommandEntry("Git","View Pull Request","Papar PR semasa atau PR yang dipilih.","gh pr view"),
+    CortexCommandEntry("Git","View Issue","Papar issue semasa atau issue yang dipilih.","gh issue view"),
+    CortexCommandEntry("Git","Latest Workflow","Papar workflow run terkini.","gh run view"),
     CortexCommandEntry("OpenCode","OpenCode Version","Semak versi OpenCode.","opencode --version"),
     CortexCommandEntry("OpenCode","OpenCode Models","Papar model yang dikonfigurasi.","opencode models"),
     CortexCommandEntry("Hermes","Hermes Version","Semak versi Hermes.","hermes --version"),
-    CortexCommandEntry("Packages","Python Packages","Senarai pakej Python dipasang.","python3 -m pip list"),
-    CortexCommandEntry("Packages","Available Updates","Senarai pakej yang boleh dikemas kini.","apt list --upgradable"),
-    CortexCommandEntry("Packages","Java Version","Semak versi Java jika tersedia.","java -version"),
-    CortexCommandEntry("Packages","Curl Version","Semak versi curl.","curl --version")
+    CortexCommandEntry("Ubuntu","Python Packages","Senarai pakej Python dipasang.","python3 -m pip list"),
+    CortexCommandEntry("Ubuntu","Available Updates","Senarai pakej yang boleh dikemas kini.","apt list --upgradable"),
+    CortexCommandEntry("Ubuntu","Java Version","Semak versi Java jika tersedia.","java -version"),
+    CortexCommandEntry("Ubuntu","Curl Version","Semak versi curl.","curl --version")
+),
+    CortexCommandEntry("Aksara","Runtime Summary","Arahan runtime summary untuk Aksara dalam Cortex.","printf 'Aksara runtime: %s\\n' \"$(command -v aksara-doctor)\""),
+    CortexCommandEntry("Aksara","Network Check","Arahan network check untuk Aksara dalam Cortex.","getent ahosts github.com"),
+    CortexCommandEntry("Aksara","Dependency Check","Arahan dependency check untuk Aksara dalam Cortex.","dpkg-query -W | grep -Ei 'python|curl|git' | head -30"),
+    CortexCommandEntry("Aksara","Storage Check","Arahan storage check untuk Aksara dalam Cortex.","find \"$HOME\" -maxdepth 2 -type d -print 2>/dev/null"),
+    CortexCommandEntry("Aksara","Hermes Check","Arahan hermes check untuk Aksara dalam Cortex.","command -v hermes && ls -l \"$(command -v hermes)\""),
+    CortexCommandEntry("Aksara","Agent Inventory","Arahan agent inventory untuk Aksara dalam Cortex.","aksara-agents list --help"),
+    CortexCommandEntry("Aksara","Agent Status","Arahan agent status untuk Aksara dalam Cortex.","aksara-agents status --help"),
+    CortexCommandEntry("Aksara","Agent Diagnostics","Arahan agent diagnostics untuk Aksara dalam Cortex.","aksara-agents doctor --help"),
+    CortexCommandEntry("Aksara","Capabilities","Arahan capabilities untuk Aksara dalam Cortex.","command -v aksara-capabilities && aksara-capabilities --help"),
+    CortexCommandEntry("Aksara","Capabilities Help","Arahan capabilities help untuk Aksara dalam Cortex.","type -a aksara-capabilities 2>/dev/null"),
+    CortexCommandEntry("Aksara","Aksara Executables","Arahan aksara executables untuk Aksara dalam Cortex.","command -v aksara-doctor aksara-agents aksara-capabilities"),
+    CortexCommandEntry("Aksara","Aksara Scripts","Arahan aksara scripts untuk Aksara dalam Cortex.","ls -lah /usr/local/bin/aksara*"),
+    CortexCommandEntry("Aksara","Aksara Config Folders","Arahan aksara config folders untuk Aksara dalam Cortex.","find ~/.config -maxdepth 2 -iname '*aksara*' -type d 2>/dev/null"),
+    CortexCommandEntry("Aksara","Agent Config Folders","Arahan agent config folders untuk Aksara dalam Cortex.","find ~/.config -maxdepth 3 \\( -iname '*opencode*' -o -iname '*hermes*' \\) -type d 2>/dev/null"),
+    CortexCommandEntry("Aksara","Aksara Home","Arahan aksara home untuk Aksara dalam Cortex.","printf 'HOME=%s\\n' \"$HOME\""),
+    CortexCommandEntry("Aksara","Workspace Size","Arahan workspace size untuk Aksara dalam Cortex.","du -sh \"$HOME\" 2>/dev/null"),
+    CortexCommandEntry("Aksara","Aksara Browser","Minta Aksara membuka URL dalam browser native selepas pengesahan.","aksara-browser https://example.com"),
+    CortexCommandEntry("Aksara","Agent Environment","Arahan agent environment untuk Aksara dalam Cortex.","env | grep -Ei '^(HERMES|OPENCODE)_'"),
+    CortexCommandEntry("Aksara","Shell Identity","Arahan shell identity untuk Aksara dalam Cortex.","printf 'Shell: %s\\nUser: %s\\n' \"$SHELL\" \"$USER\""),
+    CortexCommandEntry("Aksara","Aksara PATH","Arahan aksara path untuk Aksara dalam Cortex.","printf '%s\\n' \"$PATH\" | tr ':' '\\n'"),
+    CortexCommandEntry("Git","Git Status","Arahan git status untuk Git dalam Cortex.","git status"),
+    CortexCommandEntry("Git","Branch List","Arahan branch list untuk Git dalam Cortex.","git branch --list"),
+    CortexCommandEntry("Git","All Branches","Arahan all branches untuk Git dalam Cortex.","git branch --all"),
+    CortexCommandEntry("Git","Recent Graph","Arahan recent graph untuk Git dalam Cortex.","git log --oneline --graph --decorate -12"),
+    CortexCommandEntry("Git","Commit Authors","Arahan commit authors untuk Git dalam Cortex.","git shortlog -sn --all"),
+    CortexCommandEntry("Git","Changed Files","Arahan changed files untuk Git dalam Cortex.","git diff --name-only"),
+    CortexCommandEntry("Git","Staged Files","Arahan staged files untuk Git dalam Cortex.","git diff --cached --name-only"),
+    CortexCommandEntry("Git","Untracked Files","Arahan untracked files untuk Git dalam Cortex.","git ls-files --others --exclude-standard"),
+    CortexCommandEntry("Git","Diff Names Status","Arahan diff names status untuk Git dalam Cortex.","git diff --name-status"),
+    CortexCommandEntry("Git","Last Commit","Arahan last commit untuk Git dalam Cortex.","git show --stat --oneline HEAD"),
+    CortexCommandEntry("Git","Commit Date","Arahan commit date untuk Git dalam Cortex.","git log -1 --format='%h %ad %s' --date=iso"),
+    CortexCommandEntry("Git","File History","Arahan file history untuk Git dalam Cortex.","git log -8 --oneline --follow -- README.md"),
+    CortexCommandEntry("Git","Remote URLs","Arahan remote urls untuk Git dalam Cortex.","git remote get-url --all origin"),
+    CortexCommandEntry("Git","Remote Branches","Arahan remote branches untuk Git dalam Cortex.","git branch -r"),
+    CortexCommandEntry("Git","Tag List","Arahan tag list untuk Git dalam Cortex.","git tag --list --sort=-version:refname | head -20"),
+    CortexCommandEntry("Git","Stash List","Arahan stash list untuk Git dalam Cortex.","git stash list"),
+    CortexCommandEntry("Git","Git Config","Arahan git config untuk Git dalam Cortex.","git config --list --show-origin"),
+    CortexCommandEntry("Git","Ignore Rules","Arahan ignore rules untuk Git dalam Cortex.","git check-ignore -v .gitignore"),
+    CortexCommandEntry("Git","Tracked File Count","Arahan tracked file count untuk Git dalam Cortex.","git ls-files | wc -l"),
+    CortexCommandEntry("Git","Repository Root","Arahan repository root untuk Git dalam Cortex.","git rev-parse --show-toplevel"),
+    CortexCommandEntry("Git","Git Directory","Arahan git directory untuk Git dalam Cortex.","git rev-parse --git-dir"),
+    CortexCommandEntry("Git","Ahead Behind","Arahan ahead behind untuk Git dalam Cortex.","git status -sb"),
+    CortexCommandEntry("Git","Diff Summary Cached","Arahan diff summary cached untuk Git dalam Cortex.","git diff --cached --stat"),
+    CortexCommandEntry("Git","Whitespace Check","Arahan whitespace check untuk Git dalam Cortex.","git diff --check"),
+    CortexCommandEntry("Git","Blame README","Arahan blame readme untuk Git dalam Cortex.","git blame -L 1,20 -- README.md"),
+    CortexCommandEntry("Git","Show HEAD Name","Arahan show head name untuk Git dalam Cortex.","git name-rev --name-only HEAD"),
+    CortexCommandEntry("Git","Object Database Size","Arahan object database size untuk Git dalam Cortex.","git count-objects -vH"),
+    CortexCommandEntry("Git","Git Build Info","Arahan git build info untuk Git dalam Cortex.","git version --build-options"),
+    CortexCommandEntry("Git","GitHub CLI Version","Arahan github cli version untuk Git dalam Cortex.","gh --version"),
+    CortexCommandEntry("Git","Git Remote Details","Arahan git remote details untuk Git dalam Cortex.","git remote show origin"),
+    CortexCommandEntry("Ubuntu","OS Release","Arahan os release untuk Ubuntu dalam Cortex.","cat /etc/os-release"),
+    CortexCommandEntry("Ubuntu","Kernel Release","Arahan kernel release untuk Ubuntu dalam Cortex.","uname -r"),
+    CortexCommandEntry("Ubuntu","Architecture","Arahan architecture untuk Ubuntu dalam Cortex.","dpkg --print-architecture"),
+    CortexCommandEntry("Ubuntu","CPU Details","Arahan cpu details untuk Ubuntu dalam Cortex.","lscpu"),
+    CortexCommandEntry("Ubuntu","Memory Details","Arahan memory details untuk Ubuntu dalam Cortex.","cat /proc/meminfo | head -15"),
+    CortexCommandEntry("Ubuntu","Disk Usage","Arahan disk usage untuk Ubuntu dalam Cortex.","df -hT"),
+    CortexCommandEntry("Ubuntu","Home Directory Usage","Arahan home directory usage untuk Ubuntu dalam Cortex.","du -h -d 1 \"$HOME\" 2>/dev/null"),
+    CortexCommandEntry("Ubuntu","Directory Tree","Arahan directory tree untuk Ubuntu dalam Cortex.","find . -maxdepth 2 -type d -print"),
+    CortexCommandEntry("Ubuntu","Large Files","Arahan large files untuk Ubuntu dalam Cortex.","find \"$HOME\" -type f -size +50M -printf '%s %p\\n' 2>/dev/null | sort -nr | head -20"),
+    CortexCommandEntry("Ubuntu","Recent Modified Files","Arahan recent modified files untuk Ubuntu dalam Cortex.","find . -type f -mmin -60 -print 2>/dev/null | head -50"),
+    CortexCommandEntry("Ubuntu","File Types","Arahan file types untuk Ubuntu dalam Cortex.","find . -maxdepth 2 -type f -print0 | xargs -0 -r file | head -40"),
+    CortexCommandEntry("Ubuntu","Symlink Inventory","Arahan symlink inventory untuk Ubuntu dalam Cortex.","find . -maxdepth 3 -type l -ls 2>/dev/null"),
+    CortexCommandEntry("Ubuntu","Directory Permissions","Arahan directory permissions untuk Ubuntu dalam Cortex.","namei -l \"$HOME\""),
+    CortexCommandEntry("Ubuntu","Current Processes","Arahan current processes untuk Ubuntu dalam Cortex.","ps aux"),
+    CortexCommandEntry("Ubuntu","Process Tree","Arahan process tree untuk Ubuntu dalam Cortex.","ps -ef --forest | head -60"),
+    CortexCommandEntry("Ubuntu","Process Count","Arahan process count untuk Ubuntu dalam Cortex.","ps -e --no-headers | wc -l"),
+    CortexCommandEntry("Ubuntu","Top CPU Processes","Arahan top cpu processes untuk Ubuntu dalam Cortex.","ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -15"),
+    CortexCommandEntry("Ubuntu","Open File Limits","Arahan open file limits untuk Ubuntu dalam Cortex.","ulimit -a"),
+    CortexCommandEntry("Ubuntu","Environment","Arahan environment untuk Ubuntu dalam Cortex.","printenv | sort"),
+    CortexCommandEntry("Ubuntu","Mounted Filesystems","Arahan mounted filesystems untuk Ubuntu dalam Cortex.","mount | head -40"),
+    CortexCommandEntry("Ubuntu","Block Devices","Arahan block devices untuk Ubuntu dalam Cortex.","lsblk"),
+    CortexCommandEntry("Ubuntu","Network Addresses","Arahan network addresses untuk Ubuntu dalam Cortex.","ip address show"),
+    CortexCommandEntry("Ubuntu","Network Routes","Arahan network routes untuk Ubuntu dalam Cortex.","ip route show"),
+    CortexCommandEntry("Ubuntu","DNS Configuration","Arahan dns configuration untuk Ubuntu dalam Cortex.","cat /etc/resolv.conf"),
+    CortexCommandEntry("Ubuntu","DNS Test","Arahan dns test untuk Ubuntu dalam Cortex.","getent ahosts ubuntu.com"),
+    CortexCommandEntry("Ubuntu","HTTP Headers","Arahan http headers untuk Ubuntu dalam Cortex.","curl -I --max-time 10 https://ubuntu.com"),
+    CortexCommandEntry("Ubuntu","Ping Test","Arahan ping test untuk Ubuntu dalam Cortex.","ping -c 3 -W 2 1.1.1.1"),
+    CortexCommandEntry("Ubuntu","Socket Summary","Arahan socket summary untuk Ubuntu dalam Cortex.","ss -s"),
+    CortexCommandEntry("Ubuntu","Listening TCP Ports","Arahan listening tcp ports untuk Ubuntu dalam Cortex.","ss -ltn"),
+    CortexCommandEntry("Ubuntu","Listening UDP Ports","Arahan listening udp ports untuk Ubuntu dalam Cortex.","ss -lun"),
+    CortexCommandEntry("Ubuntu","APT Package Search","Arahan apt package search untuk Ubuntu dalam Cortex.","apt-cache search git | head -30"),
+    CortexCommandEntry("Ubuntu","APT Package Policy","Arahan apt package policy untuk Ubuntu dalam Cortex.","apt-cache policy git"),
+    CortexCommandEntry("Ubuntu","APT Package List","Arahan apt package list untuk Ubuntu dalam Cortex.","apt list --installed 2>/dev/null | head -50"),
+    CortexCommandEntry("Ubuntu","APT Update Preview","Arahan apt update preview untuk Ubuntu dalam Cortex.","apt-get -s update"),
+    CortexCommandEntry("Ubuntu","APT Upgrade Preview","Arahan apt upgrade preview untuk Ubuntu dalam Cortex.","apt-get -s upgrade"),
+    CortexCommandEntry("Ubuntu","Package Details","Arahan package details untuk Ubuntu dalam Cortex.","dpkg-query -s bash"),
+    CortexCommandEntry("Ubuntu","Package File List","Arahan package file list untuk Ubuntu dalam Cortex.","dpkg-query -L bash | head -40"),
+    CortexCommandEntry("Ubuntu","Package Ownership","Arahan package ownership untuk Ubuntu dalam Cortex.","dpkg-query -S /bin/bash"),
+    CortexCommandEntry("Ubuntu","Python Runtime","Arahan python runtime untuk Ubuntu dalam Cortex.","python3 -VV"),
+    CortexCommandEntry("Ubuntu","Python Module List","Arahan python module list untuk Ubuntu dalam Cortex.","python3 -m pip list --format=columns"),
+    CortexCommandEntry("Ubuntu","Node Runtime","Arahan node runtime untuk Ubuntu dalam Cortex.","node -p 'process.versions'"),
+    CortexCommandEntry("Ubuntu","Compiler Version","Arahan compiler version untuk Ubuntu dalam Cortex.","cc --version | head -2"),
+    CortexCommandEntry("Ubuntu","Archive Tools","Arahan archive tools untuk Ubuntu dalam Cortex.","command -v tar gzip xz unzip zip"),
+    CortexCommandEntry("Ubuntu","Find Executables","Arahan find executables untuk Ubuntu dalam Cortex.","type -a bash sh git python3 node"),
+    CortexCommandEntry("Ubuntu","Locale Settings","Arahan locale settings untuk Ubuntu dalam Cortex.","locale"),
+    CortexCommandEntry("Ubuntu","Date and Time","Arahan date and time untuk Ubuntu dalam Cortex.","date '+%Y-%m-%d %H:%M:%S %Z'"),
+    CortexCommandEntry("Ubuntu","Uptime Details","Arahan uptime details untuk Ubuntu dalam Cortex.","uptime -p"),
+    CortexCommandEntry("Ubuntu","Temporary Directory","Arahan temporary directory untuk Ubuntu dalam Cortex.","printf 'TMPDIR=%s\\n' \"${TMPDIR:-/tmp}\"; df -h \"${TMPDIR:-/tmp}\""),
+    CortexCommandEntry("Ubuntu","Bash Options","Arahan bash options untuk Ubuntu dalam Cortex.","set -o"),
+    CortexCommandEntry("OpenCode","OpenCode Help","Arahan opencode help untuk OpenCode dalam Cortex.","command -v opencode && opencode --help",recommended=true),
+    CortexCommandEntry("OpenCode","OpenCode Version","Arahan opencode version untuk OpenCode dalam Cortex.","command -v opencode && opencode --version"),
+    CortexCommandEntry("OpenCode","OpenCode Models","Arahan opencode models untuk OpenCode dalam Cortex.","opencode models --help"),
+    CortexCommandEntry("OpenCode","OpenCode Auth Help","Arahan opencode auth help untuk OpenCode dalam Cortex.","opencode auth --help"),
+    CortexCommandEntry("OpenCode","OpenCode Debug Help","Arahan opencode debug help untuk OpenCode dalam Cortex.","opencode debug --help"),
+    CortexCommandEntry("OpenCode","OpenCode Stats Help","Arahan opencode stats help untuk OpenCode dalam Cortex.","opencode stats --help"),
+    CortexCommandEntry("OpenCode","OpenCode Export Help","Arahan opencode export help untuk OpenCode dalam Cortex.","opencode export --help"),
+    CortexCommandEntry("OpenCode","OpenCode Import Help","Arahan opencode import help untuk OpenCode dalam Cortex.","opencode import --help"),
+    CortexCommandEntry("OpenCode","OpenCode Run Help","Arahan opencode run help untuk OpenCode dalam Cortex.","opencode run --help"),
+    CortexCommandEntry("OpenCode","OpenCode Serve Help","Arahan opencode serve help untuk OpenCode dalam Cortex.","opencode serve --help"),
+    CortexCommandEntry("OpenCode","OpenCode Agent Help","Arahan opencode agent help untuk OpenCode dalam Cortex.","opencode agent --help"),
+    CortexCommandEntry("OpenCode","OpenCode MCP Help","Arahan opencode mcp help untuk OpenCode dalam Cortex.","opencode mcp --help"),
+    CortexCommandEntry("OpenCode","OpenCode Session Help","Arahan opencode session help untuk OpenCode dalam Cortex.","opencode session --help"),
+    CortexCommandEntry("OpenCode","OpenCode Upgrade Help","Arahan opencode upgrade help untuk OpenCode dalam Cortex.","opencode upgrade --help"),
+    CortexCommandEntry("OpenCode","OpenCode Auth List Help","Arahan opencode auth list help untuk OpenCode dalam Cortex.","opencode auth list --help"),
+    CortexCommandEntry("OpenCode","OpenCode Model Help","Arahan opencode model help untuk OpenCode dalam Cortex.","command -v opencode && opencode models --help"),
+    CortexCommandEntry("OpenCode","OpenCode Log Help","Arahan opencode log help untuk OpenCode dalam Cortex.","opencode --print-logs --help"),
+    CortexCommandEntry("OpenCode","OpenCode Continue Help","Arahan opencode continue help untuk OpenCode dalam Cortex.","opencode --continue --help"),
+    CortexCommandEntry("OpenCode","OpenCode JSON Help","Arahan opencode json help untuk OpenCode dalam Cortex.","opencode --format json --help"),
+    CortexCommandEntry("OpenCode","OpenCode Local Bind Help","Arahan opencode local bind help untuk OpenCode dalam Cortex.","opencode serve --hostname 127.0.0.1 --help"),
+    CortexCommandEntry("Hermes","Hermes Help","Arahan hermes help untuk Hermes dalam Cortex.","command -v hermes && hermes --help"),
+    CortexCommandEntry("Hermes","Hermes Version","Arahan hermes version untuk Hermes dalam Cortex.","command -v hermes && hermes --version"),
+    CortexCommandEntry("Hermes","Hermes Setup Help","Arahan hermes setup help untuk Hermes dalam Cortex.","hermes setup --help"),
+    CortexCommandEntry("Hermes","Hermes Update Help","Arahan hermes update help untuk Hermes dalam Cortex.","hermes update --help"),
+    CortexCommandEntry("Hermes","Hermes Gateway Help","Arahan hermes gateway help untuk Hermes dalam Cortex.","hermes gateway --help"),
+    CortexCommandEntry("Hermes","Hermes Model Help","Arahan hermes model help untuk Hermes dalam Cortex.","hermes model --help"),
+    CortexCommandEntry("Hermes","Hermes Tools Help","Arahan hermes tools help untuk Hermes dalam Cortex.","hermes tools --help"),
+    CortexCommandEntry("Hermes","Hermes Skills Help","Arahan hermes skills help untuk Hermes dalam Cortex.","hermes skills --help"),
+    CortexCommandEntry("Hermes","Hermes Memory Help","Arahan hermes memory help untuk Hermes dalam Cortex.","hermes memory --help"),
+    CortexCommandEntry("Hermes","Hermes Cron Help","Arahan hermes cron help untuk Hermes dalam Cortex.","hermes cron --help"),
+    CortexCommandEntry("Hermes","Hermes Auth Help","Arahan hermes auth help untuk Hermes dalam Cortex.","hermes auth --help"),
+    CortexCommandEntry("Hermes","Hermes Config Help","Arahan hermes config help untuk Hermes dalam Cortex.","hermes config --help"),
+    CortexCommandEntry("Hermes","Hermes Doctor Help","Arahan hermes doctor help untuk Hermes dalam Cortex.","hermes doctor --help"),
+    CortexCommandEntry("Hermes","Hermes Status Help","Arahan hermes status help untuk Hermes dalam Cortex.","hermes status --help"),
+    CortexCommandEntry("Hermes","Hermes Logs Help","Arahan hermes logs help untuk Hermes dalam Cortex.","hermes logs --help"),
+    CortexCommandEntry("Hermes","Hermes Sessions Help","Arahan hermes sessions help untuk Hermes dalam Cortex.","hermes sessions --help"),
+    CortexCommandEntry("Hermes","Hermes Import Help","Arahan hermes import help untuk Hermes dalam Cortex.","hermes import --help"),
+    CortexCommandEntry("Hermes","Hermes Export Help","Arahan hermes export help untuk Hermes dalam Cortex.","hermes export --help"),
+    CortexCommandEntry("Hermes","Hermes Chat Help","Arahan hermes chat help untuk Hermes dalam Cortex.","hermes chat --help"),
+    CortexCommandEntry("Hermes","Hermes Agents Help","Arahan hermes agents help untuk Hermes dalam Cortex.","hermes agents --help"),
+    CortexCommandEntry("Ubuntu","Shell Functions","Senaraikan fungsi shell yang tersedia.","compgen -A function | head -40")
 )
 
 @Composable
@@ -1291,16 +1432,29 @@ private fun CortexCommandLibrary() {
     val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     var query by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf("") }
-    val filtered=remember(query) {
+    var selectedCategory by remember { mutableStateOf("All") }
+    val categories=listOf("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested")
+    val filtered=remember(query,selectedCategory) {
         cortexCommandLibrary.filter { entry ->
-            query.isBlank() || entry.title.contains(query,true) || entry.command.contains(query,true) ||
-                entry.category.contains(query,true) || entry.description.contains(query,true)
+            (selectedCategory=="All" || (selectedCategory=="Suggested" && entry.recommended) || entry.category==selectedCategory) &&
+                (query.isBlank() || entry.title.contains(query,true) || entry.command.contains(query,true) ||
+                entry.category.contains(query,true) || entry.description.contains(query,true))
         }
     }
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        CortexSearchField(query,{query=it},"Search")
+        CortexSearchField(query,{query=it})
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+            categories.forEach { category ->
+                val active=selectedCategory==category
+                AksaraGlassSurface(Modifier.clip(RoundedCornerShape(14.dp)).clickable { selectedCategory=category },
+                    radius=14.dp,blur=2.dp,brush=if(active) selectedTabTint else GlassGradient,border=Color.Transparent) {
+                    Text(category,color=if(active) Color.White else uiTextColor(pale),fontSize=10.sp,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier=Modifier.padding(horizontal=11.dp,vertical=8.dp))
+                }
+            }
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            items(filtered,key={it.title}) { entry ->
+            items(filtered) { entry ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -1443,7 +1597,7 @@ private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
 }
 
 @Composable
-private fun CortexSearchField(value:String,onChange:(String)->Unit,hint:String) {
+private fun CortexSearchField(value:String,onChange:(String)->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().height(52.dp),radius=14.dp,border=Color.Transparent) {
         Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
             AksaraIcon("search",Modifier.size(18.dp),Color.White)
@@ -1452,7 +1606,7 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit,hint:String) 
                 value=value,onValueChange={onChange(it.take(120))},singleLine=true,
                 textStyle=AksaraTypography.style(12f,19f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body),
                 cursorBrush=SolidColor(uiTextColor(pale)),modifier=Modifier.weight(1f),
-                decorationBox={inner -> Box { if(value.isEmpty()) Text("Search",color=uiTextColor(pale).copy(alpha=.65f),fontSize=12.sp); inner() } }
+                decorationBox={inner -> Box { inner() } }
             )
             if(value.isNotEmpty()) {
                 AksaraIcon("close",Modifier.size(16.dp).clickable { onChange("") },Color.White)
@@ -1592,7 +1746,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         val group=selected!!
         TextButton(onClick={selected=null}){Text("Back to Packages",color=uiAccent())}
         Text(group.name,color=uiAccent(),fontSize=14.sp,fontFamily=FluidityTypography.heading)
-        CortexSearchField(query,{query=it},"Search Packages…")
+        CortexSearchField(query,{query=it})
         group.packages.filter{it.contains(query,true)}.forEach{pkg->
             CortexStatusLine(pkg,inventory?.get(pkg) ?: if(inventory==null) "Checking" else "Missing",if(inventory?.containsKey(pkg)==true) green else muted)
         }
