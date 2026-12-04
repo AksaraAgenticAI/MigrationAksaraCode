@@ -101,35 +101,15 @@ internal fun AksaraSearchHub(
             Spacer(Modifier.height(13.dp))
 
             if (!management) {
-                AksaraGlassSurface(Modifier.fillMaxWidth().height(52.dp), radius = 14.dp) {
-                    Row(
-                        Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AksaraIcon("search", Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it.take(160) },
-                            modifier = Modifier.weight(1f).semantics {
-                                contentDescription = "Cari mesej, tajuk atau sesi"
-                            },
-                            singleLine = true,
-                            textStyle = AksaraTypography.style(12f, 19f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
-                            cursorBrush = SolidColor(AksaraColors.gold),
-                            decorationBox = { inner ->
-                                Box {
-                                    inner()
-                                }
-                            }
-                        )
-                        if (query.isNotEmpty()) AksaraButton(
-                            "", { query = "" }, Modifier.width(30.dp).semantics {
-                                contentDescription = "Kosongkan carian"
-                            }, icon="close",height = 30.dp, size = 15f
-                        )
-                    }
-                }
+                AksaraGlobalSearchField(
+                    value=query,
+                    onValueChange={query=it},
+                    modifier=Modifier.fillMaxWidth(),
+                    placeholder="",
+                    contentDescription="Cari mesej, tajuk atau sesi",
+                    height=52.dp,
+                    maxLength=160
+                )
                 Spacer(Modifier.height(12.dp))
                 AksaraFixedLazyPages(
                     Modifier.weight(1f).fillMaxWidth(),

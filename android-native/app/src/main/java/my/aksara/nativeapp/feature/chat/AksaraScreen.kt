@@ -47,6 +47,7 @@ import my.aksara.nativeapp.R
 import my.aksara.nativeapp.NativeLaunch
 import my.aksara.nativeapp.feature.today.TodayScreen
 import my.aksara.nativeapp.core.linux.AksaraLinuxScreen
+import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.platform.Attachment
@@ -628,6 +629,8 @@ const val WelcomeText = "Good to see you, curious mind."
             overlay="literary-notice"
             return
         }
+        if(value=="novel"){overlay="library";return}
+        if(value=="browser"){context.startActivity(Intent(context,AksaraBrowserActivity::class.java));return}
         if(value=="literary-notice")literarySearchId=-1
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){

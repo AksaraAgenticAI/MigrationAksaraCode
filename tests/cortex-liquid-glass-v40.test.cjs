@@ -50,7 +50,7 @@ test('probe source remains bounded and grouped inventory is searchable; full inv
  assert.ok(p.length<20000);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);
  assert.match(s,/private fun CortexSearchField\(value:String,onChange:\(String\)->Unit\)/);
- assert.match(s,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
+ assert.match(s,/AksaraGlobalSearchField\(/);
  assert.doesNotMatch(s,/Text\("Search"/);
  assert.doesNotMatch(s,/Text\("Full Inventory"/);
  assert.match(s,/Lifecycle.Event.ON_RESUME/);

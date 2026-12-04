@@ -51,20 +51,21 @@ test('Cortex exposes Git to gh and opens queued browser requests in the built-in
  const screen=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
  const manifest=fs.readFileSync('android-native/app/src/cortex/AndroidManifest.xml','utf8');
  const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
+  const sharedBrowser=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/browser/AksaraBrowserActivity.kt','utf8');
  assert.match(build,/ln -sfn \/usr\/bin\/git "\$root\/usr\/local\/bin\/git"/);
  assert.match(build,/aksara-browser "\$root\/usr\/local\/bin\/aksara-browser"/);
  assert.match(runtime,/gh auth setup-git --hostname github\.com --force/);
  assert.match(screen,/PATH=\/usr\/local\/bin:\/usr\/bin:\/bin gh auth login/);
  assert.match(screen,/CortexBrowserActivity\.EXTRA_URL/);
  assert.match(manifest,/\.core\.linux\.CortexBrowserActivity/);
- assert.match(browser,/WebView\(viewContext\)/);
- assert.match(browser,/MIXED_CONTENT_NEVER_ALLOW/);
- assert.match(browser,/handler\.cancel\(\)/);
- assert.match(browser,/allowFileAccess = false/);
+ assert.match(sharedBrowser,/WebView\(viewContext\)/);
+ assert.match(sharedBrowser,/MIXED_CONTENT_NEVER_ALLOW/);
+ assert.match(sharedBrowser,/handler\.cancel\(\)/);
+ assert.match(sharedBrowser,/allowFileAccess = false/);
 });
 
 test('Aksara Browser uses shared Liquid Glass, legible address input and a floating navigation dock',()=>{
- const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
+  const browser=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/browser/AksaraBrowserActivity.kt','utf8');
  assert.match(browser,/AksaraGlassSurface/);
  assert.match(browser,/AksaraText\(/);
  assert.match(browser,/AksaraIcon\(/);

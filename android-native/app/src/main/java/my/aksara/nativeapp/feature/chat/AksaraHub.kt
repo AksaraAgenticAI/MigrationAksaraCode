@@ -25,6 +25,7 @@ private val tools=listOf(
 internal data class HubDestination(val title:String,val description:String,val icon:String,val route:String)
 internal val AksaraHubDestinations=listOf(
     HubDestination("Laman Utama","Laman web rasmi Shaiful Ridhwan","home","external-home"),
+    HubDestination("Browser","Shared web browser","globe","browser"),
     HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
     HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub")
@@ -40,7 +41,7 @@ internal val AksaraHubDestinations=listOf(
                 AksaraSettingsCluster {
                     AksaraHubDestinations.forEach{destination->
                         val label=if(destination.route=="external-home")uiLabel("Main Website","Laman Utama") else destination.title
-                        AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)})
+                        AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)},iconColor=if(destination.route=="browser") Color.White else AksaraUnifiedGlass.primary)
                     }
                 }
             }

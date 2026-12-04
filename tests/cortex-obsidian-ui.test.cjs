@@ -194,8 +194,7 @@ test('New Cortex UI uses white customizable icon and text tokens without gold ac
 test('Cortex Command Library matches Main Chat search and removes explanatory clutter',()=>{
  const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
  const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
- assert.match(search,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(52\.dp\),radius=14\.dp/);
- assert.match(search,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
+ assert.match(search,/AksaraGlobalSearchField\(/);
  assert.match(library,/val categories=listOf\("Aksara","Ubuntu","Git","Hermes","OpenCode"\)/);
  assert.match(library,/expandedCategories/);
  assert.match(library,/if\(expanded\) items\(entries\)/);

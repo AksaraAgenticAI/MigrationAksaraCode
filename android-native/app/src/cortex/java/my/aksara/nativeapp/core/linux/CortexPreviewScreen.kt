@@ -778,6 +778,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             when(dialog.removePrefix("Settings:")) {
                 "Cortex Hub" -> AksaraSettingsCluster {
                     AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Browser","globe",{
+                        vm.selectSlot(CortexSlot.MAIN)
+                        vm.submit("aksara-browser")
+                        dialog=""
+                    },iconColor=Color.White)
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
@@ -1632,21 +1637,15 @@ private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
 
 @Composable
 private fun CortexSearchField(value:String,onChange:(String)->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(52.dp),radius=14.dp,border=Color.Transparent) {
-        Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-            AksaraIcon("search",Modifier.size(18.dp),Color.White)
-            Spacer(Modifier.width(10.dp))
-            BasicTextField(
-                value=value,onValueChange={onChange(it.take(120))},singleLine=true,
-                textStyle=AksaraTypography.style(12f,19f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body),
-                cursorBrush=SolidColor(uiTextColor(pale)),modifier=Modifier.weight(1f),
-                decorationBox={inner -> Box { inner() } }
-            )
-            if(value.isNotEmpty()) {
-                AksaraIcon("close",Modifier.size(16.dp).clickable { onChange("") },Color.White)
-            }
-        }
-    }
+    AksaraGlobalSearchField(
+        value=value,
+        onValueChange=onChange,
+        modifier=Modifier.fillMaxWidth(),
+        placeholder="",
+        contentDescription="Carian Cortex",
+        height=52.dp,
+        maxLength=120
+    )
 }
 
 private fun CortexThermalLabel(context:Context):String = when(context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus) {
