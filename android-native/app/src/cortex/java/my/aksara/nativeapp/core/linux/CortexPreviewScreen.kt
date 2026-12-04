@@ -1300,7 +1300,7 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Aksara","Agent Config Folders","Arahan agent config folders untuk Aksara dalam Cortex.","find ~/.config -maxdepth 3 \\( -iname '*opencode*' -o -iname '*hermes*' \\) -type d 2>/dev/null"),
     CortexCommandEntry("Aksara","Aksara Home","Arahan aksara home untuk Aksara dalam Cortex.","printf 'HOME=%s\\n' \"$HOME\""),
     CortexCommandEntry("Aksara","Workspace Size","Arahan workspace size untuk Aksara dalam Cortex.","du -sh \"$HOME\" 2>/dev/null"),
-    CortexCommandEntry("Aksara","Aksara Environment","Arahan aksara environment untuk Aksara dalam Cortex.","env | grep -i '^AKSARA_'"),
+    CortexCommandEntry("Aksara","Aksara Browser","Minta Aksara membuka URL dalam browser native selepas pengesahan.","aksara-browser https://example.com"),
     CortexCommandEntry("Aksara","Agent Environment","Arahan agent environment untuk Aksara dalam Cortex.","env | grep -Ei '^(HERMES|OPENCODE)_'"),
     CortexCommandEntry("Aksara","Shell Identity","Arahan shell identity untuk Aksara dalam Cortex.","printf 'Shell: %s\\nUser: %s\\n' \"$SHELL\" \"$USER\""),
     CortexCommandEntry("Aksara","Aksara PATH","Arahan aksara path untuk Aksara dalam Cortex.","printf '%s\\n' \"$PATH\" | tr ':' '\\n'"),
