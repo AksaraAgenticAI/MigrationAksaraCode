@@ -209,8 +209,7 @@ fun AksaraLinuxScreen(
                             val active = vm.selected == index
                             Row(
                                 Modifier.clip(RoundedCornerShape(11.dp))
-                                    .background(if (active) Color(0x669A1722) else Color(0x201B0A0D))
-                                        RoundedCornerShape(11.dp))
+                                    .background(if (active) Color(0x669A1722) else Color(0x201B0A0D), RoundedCornerShape(11.dp))
                                     .clickable { vm.selectSession(index) }
                                     .padding(start = 11.dp, end = 7.dp, top = 8.dp, bottom = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -506,8 +505,7 @@ private val LinuxDeckRose = Color(0xFFFFA9A9)
     label: String, icon: String, active: Boolean, modifier: Modifier, onClick: () -> Unit
 ) {
     Row(modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(10.dp))
-        .background(if (active) Color(0x63952229) else Color(0x252B1014))
-            RoundedCornerShape(10.dp))
+        .background(if (active) Color(0x63952229) else Color(0x252B1014), RoundedCornerShape(10.dp))
         .clickable(onClick = onClick)
         .padding(horizontal = 5.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
@@ -535,8 +533,7 @@ private val LinuxDeckRose = Color(0xFFFFA9A9)
 
 @Composable private fun LinuxDeckSwitch(label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.clip(RoundedCornerShape(9.dp))
-        .background(if (active) Color(0x668F1B25) else Color(0x1E300D12))
-            RoundedCornerShape(9.dp))
+        .background(if (active) Color(0x668F1B25) else Color(0x1E300D12), RoundedCornerShape(9.dp))
         .clickable(onClick = onClick).padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
         AksaraText(label, size = 9f, weight = if (active) 700 else 500,
             color = if (active) LinuxDeckCrimson else AksaraColors.muted)
@@ -548,8 +545,7 @@ private val LinuxDeckRose = Color(0xFFFFA9A9)
 ) {
     Box(modifier.heightIn(min = 39.dp)
         .clip(RoundedCornerShape(9.dp))
-        .background(if (active) Color(0x779A1A21) else Color(0x33360D12))
-            RoundedCornerShape(9.dp))
+        .background(if (active) Color(0x779A1A21) else Color(0x33360D12), RoundedCornerShape(9.dp))
         .clickable(onClick = onClick)
         .padding(horizontal = 1.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center) {
