@@ -192,7 +192,11 @@ test('Cortex Command Library matches Main Chat search and removes explanatory cl
  const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
  assert.match(search,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(52\.dp\),radius=14\.dp/);
  assert.match(search,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
- assert.doesNotMatch(library,/categories=listOf/);
+ assert.match(library,/categories=listOf\("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested"\)/);
+ assert.match(library,/horizontalScroll\(rememberScrollState\(\)\)/);
+ assert.match(library,/selectedCategory=="Suggested" && entry.recommended/);
+ assert.doesNotMatch(search,/Text\("Search"/);
+ assert.match(s,/AksaraSettingsRow\("Packages","package"/);
  assert.doesNotMatch(library,/Text\(entry\.description/);
  assert.doesNotMatch(library,/Copy untuk salin ke terminal/);
  assert.match(library,/Modifier\.size\(40\.dp\)/);
@@ -200,7 +204,7 @@ test('Cortex Command Library matches Main Chat search and removes explanatory cl
  assert.match(s,/clipboard_history/);
  assert.match(s,/clip\.itemCount/);
  const entries=s.slice(s.indexOf('private val cortexCommandLibrary = listOf'),s.indexOf('@Composable\\nprivate fun CortexCommandLibrary'));
- assert.equal(entries.split("CortexCommandEntry(").length-1,60,"expected 31 existing plus 29 new commands");
+ assert.equal(entries.split("CortexCommandEntry(").length-1,200,"expected 200 searchable Cortex commands");
 });
 test('Cortex command dock has no separator before the placeholder',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
