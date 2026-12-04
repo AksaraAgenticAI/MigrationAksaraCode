@@ -1282,7 +1282,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
-            // Command Library owns a bounded LazyColumn; other detail pages retain the shared scroll behavior.
+            // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
                 "Settings" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
