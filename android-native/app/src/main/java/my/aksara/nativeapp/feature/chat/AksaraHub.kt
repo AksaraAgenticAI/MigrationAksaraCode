@@ -25,7 +25,7 @@ private val tools=listOf(
 internal data class HubDestination(val title:String,val description:String,val icon:String,val route:String)
 internal val AksaraHubDestinations=listOf(
     HubDestination("Laman Utama","Laman web rasmi Shaiful Ridhwan","home","external-home"),
-    HubDestination("Browser","Shared browser","globe","browser"),
+    HubDestination("Browser","Shared web browser","globe","browser"),
     HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
     HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub")
