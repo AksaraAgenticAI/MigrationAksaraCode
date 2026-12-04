@@ -826,7 +826,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Smart Clipboard" -> {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        Text("Select an item to paste into " + if(mainSelected) "Cortex Ubuntu" else selectedSlot.label,
+                        Text("Select an item to paste into " + selectedSlot.label,
                             color=uiTextColor(muted),fontSize=10.sp,modifier=Modifier.weight(1f))
                         if(clipboardItems.isNotEmpty()) TextButton(onClick={confirmClearClipboard=true}) { Text("Clear",color=uiAccent()) }
                     }
@@ -1285,7 +1285,8 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
             // Command Library owns a bounded LazyColumn; other detail pages retain the shared scroll behavior.
             val bodyModifier=when(title) {
                 "Settings" -> Modifier.weight(1f,fill=false)
-                "Tutorial Library","Smart Clipboard" -> Modifier.weight(1f).fillMaxWidth()
+                "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
+                "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
             }
             Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
