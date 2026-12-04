@@ -1272,7 +1272,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     val preferred = when(title) {
         "Settings" -> 530.dp
         "Tutorial Library" -> 620.dp
-        "Cortex Hub" -> 330.dp
+        "Cortex Hub" -> 315.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
@@ -1280,7 +1280,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
-        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Command Library owns a bounded LazyColumn; other detail pages retain the shared scroll behavior.
             val bodyModifier=when(title) {
