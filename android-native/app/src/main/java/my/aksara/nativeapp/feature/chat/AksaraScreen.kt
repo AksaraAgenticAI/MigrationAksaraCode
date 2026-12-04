@@ -745,7 +745,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
-                                    AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
+                                    AksaraText("↗  $title",Modifier.clickable { onJourney(question) }.padding(horizontal=5.dp,vertical=7.dp),
+                                        size=11.5f,line=16.1f,weight=500,color=AksaraColors.text,readable=true)
                                 }
                             }
                             if(state.messages.isNotEmpty() && (state.nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
