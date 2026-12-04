@@ -675,6 +675,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 CortexEngineSelector(selectedSlot,onSelect=vm::selectSlot)
                 Spacer(Modifier.weight(1f))
+                if(!mainSelected && vm.raw(selectedSlot)) {
+                    Text("Native UI",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
+                    if(vm.rawActive(selectedSlot)) Text("Stop",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
+                    else Text("Relaunch",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                }
                 if(mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
