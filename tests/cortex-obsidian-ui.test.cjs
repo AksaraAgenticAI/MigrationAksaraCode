@@ -196,9 +196,10 @@ test('Cortex Command Library matches Main Chat search and removes explanatory cl
  const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
  assert.match(search,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(52\.dp\),radius=14\.dp/);
  assert.match(search,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
- assert.match(library,/categories=listOf\("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested"\)/);
- assert.match(library,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(library,/selectedCategory=="Suggested" && entry.recommended/);
+ assert.match(library,/val categories=listOf\("Aksara","Ubuntu","Git","Hermes","OpenCode"\)/);
+ assert.match(library,/expandedCategories/);
+ assert.match(library,/if\(expanded\) items\(entries\)/);
+ assert.doesNotMatch(library,/selectedCategory|horizontalScroll\(rememberScrollState\(\)\)/);
  assert.doesNotMatch(search,/Text\("Search"/);
  assert.match(s,/AksaraSettingsRow\("Packages","package"/);
  assert.doesNotMatch(library,/Text\(entry\.description/);
