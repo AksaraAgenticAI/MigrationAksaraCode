@@ -140,7 +140,7 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*AksaraSettingsRow\("Packages","grid"[\s\S]*AksaraSettingsRow\("Doctor","activity"[\s\S]*AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","activity"[\s\S]*AksaraSettingsRow\("Storage","cortex-folder"/);
  const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexSessionChip');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
