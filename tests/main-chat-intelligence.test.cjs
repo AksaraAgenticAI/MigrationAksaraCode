@@ -83,9 +83,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/R\.drawable\.termux_official_mark/);
  assert.match(provider,/contentDescription="Termux"/);
  assert.match(provider,/agenticStatus/);
+ assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
- assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  assert.match(provider,/modifier=Modifier\.size\(15\.dp\)/);
  assert.match(provider,/Modifier\.size\(24\.dp\)/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
@@ -113,8 +113,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
 test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within their UI contracts",()=>{
  const search=read("feature/chat/AksaraSearchHub.kt");
- assert.match(search,/icon="new-message"[^
-]*contentColor=androidx\.compose\.ui\.graphics\.Color\.White/);
+ assert.match(search,/icon="new-message"[^\n]*contentColor=androidx\.compose\.ui\.graphics\.Color\.White/);
 
  const today=read("feature/today/TodayScreen.kt");
  assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
