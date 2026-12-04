@@ -49,7 +49,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     }
     Spacer(Modifier.height(14.dp))
     Spacer(Modifier.height(8.dp))
-    AksaraSearchField(
+    AksaraGlobalSearchField(
         value=query,
         onValueChange={query=it.take(100)},
         placeholder="",
