@@ -6,6 +6,10 @@ import android.os.Build
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
@@ -20,24 +24,41 @@ internal fun AksaraNotificationSettingsPage(){
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraSettingsCluster {
-            AksaraText("App Notifications",Modifier.fillMaxWidth().heightIn(min=43.dp),size=12f,weight=600)
+            NotificationCenteredLabel("App Notifications",12f,FontWeight.SemiBold)
         }
         if(Build.VERSION.SDK_INT>=26){
             channels.forEach { channel ->
                 AksaraSettingsCluster {
-                    AksaraText(
-                        channel.name.toString(),
-                        Modifier.fillMaxWidth().heightIn(min=43.dp),
-                        size=12.5f,
-                        weight=550
-                    )
+                    NotificationCenteredLabel(channel.name.toString(),12.5f,FontWeight.Medium)
                 }
             }
             if(channels.isEmpty()){
                 AksaraSettingsCluster {
-                    AksaraText("No notification channels registered yet.",Modifier.fillMaxWidth().heightIn(min=43.dp),size=10.5f,color=AksaraUnifiedGlass.secondary)
+                    NotificationCenteredLabel("No notification channels registered yet.",10.5f,FontWeight.Normal,AksaraUnifiedGlass.secondary)
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun NotificationCenteredLabel(
+    value:String,
+    size:Float,
+    weight:FontWeight,
+    color:androidx.compose.ui.graphics.Color=AksaraUnifiedGlass.primary
+){
+    Box(Modifier.fillMaxWidth().heightIn(min=43.dp),contentAlignment=Alignment.Center){
+        androidx.compose.material3.Text(
+            text=value,
+            modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp),
+            style=AksaraTypography.style(size,size*1.45f,color=color).copy(
+                fontFamily=FluidityTypography.body,
+                fontWeight=weight
+            ),
+            textAlign=TextAlign.Center,
+            maxLines=2
+        )
     }
 }
