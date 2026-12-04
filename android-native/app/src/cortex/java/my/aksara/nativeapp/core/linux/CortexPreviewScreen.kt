@@ -1431,62 +1431,94 @@ private fun CortexCommandLibrary() {
     val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     var query by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("All") }
-    val categories=listOf("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested")
-    val filtered=remember(query,selectedCategory) {
-        cortexCommandLibrary.filter { entry ->
-            (selectedCategory=="All" || (selectedCategory=="Suggested" && entry.recommended) || entry.category==selectedCategory) &&
-                (query.isBlank() || entry.title.contains(query,true) || entry.command.contains(query,true) ||
-                entry.category.contains(query,true) || entry.description.contains(query,true))
+    var expandedCategories by remember { mutableStateOf(setOf<String>()) }
+    val categories=listOf("Aksara","Ubuntu","Git","Hermes","OpenCode")
+    val visibleCategories=remember(query) {
+        val term=query.trim()
+        categories.filter { category ->
+            term.isBlank() || category.contains(term,true) || cortexCommandLibrary.any { entry ->
+                entry.category==category && (
+                    entry.title.contains(term,true) ||
+                    entry.command.contains(term,true) ||
+                    entry.description.contains(term,true)
+                )
+            }
         }
     }
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         CortexSearchField(query,{query=it})
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
-            categories.forEach { category ->
-                val active=selectedCategory==category
-                AksaraGlassSurface(Modifier.clip(RoundedCornerShape(14.dp)).clickable { selectedCategory=category },
-                    radius=14.dp,blur=2.dp,brush=if(active) selectedTabTint else GlassGradient,border=Color.Transparent) {
-                    Text(category,color=if(active) Color.White else uiTextColor(pale),fontSize=10.sp,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Medium,
-                        modifier=Modifier.padding(horizontal=11.dp,vertical=8.dp))
-                }
-            }
-        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            items(filtered) { entry ->
-                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                            Text(entry.title,color=uiTextColor(pale),fontSize=11.sp,fontWeight=FontWeight.SemiBold)
-                            Text(entry.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp)
-                            if(copied==entry.title) Text("Copied",color=green,fontSize=9.sp)
-                        }
-                        AksaraGlassSurface(
-                            Modifier.size(40.dp).aksaraBouncyClick(onClick={
-                                clipboard.setPrimaryClip(ClipData.newPlainText(entry.title,entry.command))
-                                val prefs=context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)
-                                val previous=runCatching { org.json.JSONArray(prefs.getString("clipboard_history","[]") ?: "[]") }.getOrDefault(org.json.JSONArray())
-                                val next=org.json.JSONArray().put(entry.command)
-                                for(i in 0 until previous.length()) {
-                                    val value=previous.optString(i)
-                                    if(value.isNotBlank() && value!=entry.command && next.length()<19) next.put(value)
-                                }
-                                prefs.edit().putString("clipboard_history",next.toString()).apply()
-                                copied=entry.title
-                            }),
-                            radius=20.dp,blur=1.dp,border=Color.Transparent
+            visibleCategories.forEach { category ->
+                val entries=remember(query) {
+                    cortexCommandLibrary.filter { entry ->
+                        entry.category==category && (
+                            query.isBlank() ||
+                            category.contains(query.trim(),true) ||
+                            entry.title.contains(query,true) ||
+                            entry.command.contains(query,true) ||
+                            entry.description.contains(query,true)
+                        )
+                    }
+                }
+                val expanded=category in expandedCategories || query.isNotBlank()
+                item(key="category-$category") {
+                    AksaraGlassSurface(
+                        Modifier.fillMaxWidth().aksaraBouncyClick {
+                            expandedCategories=if(category in expandedCategories) expandedCategories-category else expandedCategories+category
+                        },
+                        radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),
+                            verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(9.dp)
                         ) {
-                            Box(Modifier.fillMaxSize().semantics { contentDescription="Copy ${entry.title} command" },
-                                contentAlignment=Alignment.Center) {
-                                AksaraIcon(if(copied==entry.title)"check" else "copy",Modifier.size(18.dp),
-                                    if(copied==entry.title)green else Color.White)
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                Text(category,color=uiTextColor(pale),fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                                Text("${entries.size} commands",color=uiTextColor(muted),fontSize=9.sp)
+                            }
+                            AksaraIcon(if(expanded)"chevron-up" else "chevron-down",Modifier.size(15.dp),AksaraUnifiedGlass.secondary)
+                        }
+                    }
+                }
+                if(expanded) items(entries) { entry ->
+                    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),
+                            verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                Text(entry.title,color=uiTextColor(pale),fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                                Text(entry.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp)
+                                if(copied==entry.title) Text("Copied",color=green,fontSize=9.sp)
+                            }
+                            AksaraGlassSurface(
+                                Modifier.size(40.dp).aksaraBouncyClick(onClick={
+                                    clipboard.setPrimaryClip(ClipData.newPlainText(entry.title,entry.command))
+                                    val prefs=context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)
+                                    val previous=runCatching { org.json.JSONArray(prefs.getString("clipboard_history","[]") ?: "[]") }.getOrDefault(org.json.JSONArray())
+                                    val next=org.json.JSONArray().put(entry.command)
+                                    for(i in 0 until previous.length()) {
+                                        val value=previous.optString(i)
+                                        if(value.isNotBlank() && value!=entry.command && next.length()<19) next.put(value)
+                                    }
+                                    prefs.edit().putString("clipboard_history",next.toString()).apply()
+                                    copied=entry.title
+                                }),
+                                radius=20.dp,blur=1.dp,border=Color.Transparent
+                            ) {
+                                Box(Modifier.fillMaxSize().semantics { contentDescription="Copy ${entry.title} command" },
+                                    contentAlignment=Alignment.Center) {
+                                    AksaraIcon(if(copied==entry.title)"check" else "copy",Modifier.size(18.dp),
+                                        if(copied==entry.title)green else Color.White)
+                                }
                             }
                         }
                     }
                 }
             }
-            if(filtered.isEmpty()) item {
+            if(visibleCategories.isEmpty()) item {
                 Text("No matching commands.",color=uiTextColor(pale),fontSize=11.sp,
                     modifier=Modifier.fillMaxWidth().padding(16.dp))
             }
