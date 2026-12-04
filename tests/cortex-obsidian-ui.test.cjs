@@ -225,7 +225,7 @@ test('Engine selector replaces the three tabs while preserving Ubuntu terminal i
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
  assert.match(s,/CortexEngineSelector\(selectedSlot,onSelect=vm::selectSlot\)/);
- assert.match(s,/Text\(selectedSlot\.navigationLabel/);
+ assert.match(s,/Text\(\s*selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
 test('Floating engine dropdown uses official logos, neutral active material and Customize text color',()=>{

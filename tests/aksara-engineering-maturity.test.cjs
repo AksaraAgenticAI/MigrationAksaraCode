@@ -260,7 +260,7 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
-  assert.ok(c.includes('Text(selectedSlot.navigationLabel,color=uiTextColor(pale)'));
+  assert.match(c,/Text\(\s*selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
   assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);

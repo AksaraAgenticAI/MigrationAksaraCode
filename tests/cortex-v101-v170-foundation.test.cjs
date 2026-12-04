@@ -41,7 +41,7 @@ test('compact Cortex header uses the floating engine selector instead of tabs',(
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
   assert.match(selector,/height\(42\.dp\)/);
-  assert.match(selector,/Text\(slot\.navigationLabel/);
+  assert.match(selector,/Text\(\s*slot\.navigationLabel/);
   assert.doesNotMatch(selector,/Text\(status/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
