@@ -29,7 +29,7 @@ internal object MaturityContracts {
             "Sapaan menggunakan effort ringan" to (NativeCognitivePlan.adaptiveEffort("hai","general","normal","default","gelap")=="low"&&NativeCognitivePlan.adaptiveEffort("hai","general","normal","default","cahaya")=="low"),
             "Gabungan pemerhatian setempat" to (NativeRuntimePlanner.plan("status peranti; semak workspace; status studio")?.requests?.size==3),
             "Tiada campuran private dan cloud automatik" to (NativeRuntimePlanner.plan("status peranti; jana imej: bulan")==null),
-            "Hub empat aplikasi" to (AksaraHubDestinations.size==4&&AksaraHubDestinations.last().description=="Stockfish Engine")
+            "Hub lima aplikasi" to (AksaraHubDestinations.size==5&&AksaraHubDestinations.last().description=="Stockfish Engine")
         )
     }
 }
