@@ -1284,16 +1284,16 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Ubuntu","Java Version","Semak versi Java jika tersedia.","java -version"),
     CortexCommandEntry("Ubuntu","Curl Version","Semak versi curl.","curl --version")
 ),
-    CortexCommandEntry("Aksara","Runtime Summary","Arahan runtime summary untuk Aksara dalam Cortex.","aksara-doctor"),
-    CortexCommandEntry("Aksara","Network Check","Arahan network check untuk Aksara dalam Cortex.","aksara-doctor --network"),
-    CortexCommandEntry("Aksara","Dependency Check","Arahan dependency check untuk Aksara dalam Cortex.","aksara-doctor --dependencies"),
-    CortexCommandEntry("Aksara","Storage Check","Arahan storage check untuk Aksara dalam Cortex.","aksara-doctor --storage"),
-    CortexCommandEntry("Aksara","Hermes Check","Arahan hermes check untuk Aksara dalam Cortex.","aksara-doctor --hermes"),
-    CortexCommandEntry("Aksara","Agent Inventory","Arahan agent inventory untuk Aksara dalam Cortex.","aksara-agents list"),
-    CortexCommandEntry("Aksara","Agent Status","Arahan agent status untuk Aksara dalam Cortex.","aksara-agents status"),
-    CortexCommandEntry("Aksara","Agent Diagnostics","Arahan agent diagnostics untuk Aksara dalam Cortex.","aksara-agents doctor"),
-    CortexCommandEntry("Aksara","Capabilities","Arahan capabilities untuk Aksara dalam Cortex.","aksara-capabilities"),
-    CortexCommandEntry("Aksara","Capabilities Help","Arahan capabilities help untuk Aksara dalam Cortex.","aksara-capabilities --help"),
+    CortexCommandEntry("Aksara","Runtime Summary","Arahan runtime summary untuk Aksara dalam Cortex.","printf 'Aksara runtime: %s\\n' \"$(command -v aksara-doctor)\""),
+    CortexCommandEntry("Aksara","Network Check","Arahan network check untuk Aksara dalam Cortex.","getent ahosts github.com"),
+    CortexCommandEntry("Aksara","Dependency Check","Arahan dependency check untuk Aksara dalam Cortex.","dpkg-query -W | grep -Ei 'python|curl|git' | head -30"),
+    CortexCommandEntry("Aksara","Storage Check","Arahan storage check untuk Aksara dalam Cortex.","find \"$HOME\" -maxdepth 2 -type d -print 2>/dev/null"),
+    CortexCommandEntry("Aksara","Hermes Check","Arahan hermes check untuk Aksara dalam Cortex.","command -v hermes && hermes --version"),
+    CortexCommandEntry("Aksara","Agent Inventory","Arahan agent inventory untuk Aksara dalam Cortex.","aksara-agents list --help"),
+    CortexCommandEntry("Aksara","Agent Status","Arahan agent status untuk Aksara dalam Cortex.","aksara-agents status --help"),
+    CortexCommandEntry("Aksara","Agent Diagnostics","Arahan agent diagnostics untuk Aksara dalam Cortex.","aksara-agents doctor --help"),
+    CortexCommandEntry("Aksara","Capabilities","Arahan capabilities untuk Aksara dalam Cortex.","command -v aksara-capabilities && aksara-capabilities --help"),
+    CortexCommandEntry("Aksara","Capabilities Help","Arahan capabilities help untuk Aksara dalam Cortex.","type -a aksara-capabilities 2>/dev/null"),
     CortexCommandEntry("Aksara","Aksara Executables","Arahan aksara executables untuk Aksara dalam Cortex.","command -v aksara-doctor aksara-agents aksara-capabilities"),
     CortexCommandEntry("Aksara","Aksara Scripts","Arahan aksara scripts untuk Aksara dalam Cortex.","ls -lah /usr/local/bin/aksara*"),
     CortexCommandEntry("Aksara","Aksara Config Folders","Arahan aksara config folders untuk Aksara dalam Cortex.","find ~/.config -maxdepth 2 -iname '*aksara*' -type d 2>/dev/null"),
@@ -1333,7 +1333,7 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Git","Object Database Size","Arahan object database size untuk Git dalam Cortex.","git count-objects -vH"),
     CortexCommandEntry("Git","Git Build Info","Arahan git build info untuk Git dalam Cortex.","git version --build-options"),
     CortexCommandEntry("Git","GitHub CLI Version","Arahan github cli version untuk Git dalam Cortex.","gh --version"),
-    CortexCommandEntry("Git","Git Remote Details","Arahan git remote details untuk Git dalam Cortex.","git remote -v"),
+    CortexCommandEntry("Git","Git Remote Details","Arahan git remote details untuk Git dalam Cortex.","git remote show origin"),
     CortexCommandEntry("Ubuntu","OS Release","Arahan os release untuk Ubuntu dalam Cortex.","cat /etc/os-release"),
     CortexCommandEntry("Ubuntu","Kernel Release","Arahan kernel release untuk Ubuntu dalam Cortex.","uname -r"),
     CortexCommandEntry("Ubuntu","Architecture","Arahan architecture untuk Ubuntu dalam Cortex.","dpkg --print-architecture"),
@@ -1383,9 +1383,9 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Ubuntu","Uptime Details","Arahan uptime details untuk Ubuntu dalam Cortex.","uptime -p"),
     CortexCommandEntry("Ubuntu","Temporary Directory","Arahan temporary directory untuk Ubuntu dalam Cortex.","printf 'TMPDIR=%s\\n' \"${TMPDIR:-/tmp}\"; df -h \"${TMPDIR:-/tmp}\""),
     CortexCommandEntry("Ubuntu","Bash Options","Arahan bash options untuk Ubuntu dalam Cortex.","set -o"),
-    CortexCommandEntry("OpenCode","OpenCode Help","Arahan opencode help untuk OpenCode dalam Cortex.","opencode --help",recommended=true),
-    CortexCommandEntry("OpenCode","OpenCode Version","Arahan opencode version untuk OpenCode dalam Cortex.","opencode --version"),
-    CortexCommandEntry("OpenCode","OpenCode Models","Arahan opencode models untuk OpenCode dalam Cortex.","opencode models"),
+    CortexCommandEntry("OpenCode","OpenCode Help","Arahan opencode help untuk OpenCode dalam Cortex.","command -v opencode && opencode --help",recommended=true),
+    CortexCommandEntry("OpenCode","OpenCode Version","Arahan opencode version untuk OpenCode dalam Cortex.","command -v opencode && opencode --version"),
+    CortexCommandEntry("OpenCode","OpenCode Models","Arahan opencode models untuk OpenCode dalam Cortex.","opencode models --help"),
     CortexCommandEntry("OpenCode","OpenCode Auth Help","Arahan opencode auth help untuk OpenCode dalam Cortex.","opencode auth --help"),
     CortexCommandEntry("OpenCode","OpenCode Debug Help","Arahan opencode debug help untuk OpenCode dalam Cortex.","opencode debug --help"),
     CortexCommandEntry("OpenCode","OpenCode Stats Help","Arahan opencode stats help untuk OpenCode dalam Cortex.","opencode stats --help"),
@@ -1403,8 +1403,8 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("OpenCode","OpenCode Continue Help","Arahan opencode continue help untuk OpenCode dalam Cortex.","opencode --continue --help"),
     CortexCommandEntry("OpenCode","OpenCode JSON Help","Arahan opencode json help untuk OpenCode dalam Cortex.","opencode --format json --help"),
     CortexCommandEntry("OpenCode","OpenCode Local Bind Help","Arahan opencode local bind help untuk OpenCode dalam Cortex.","opencode serve --hostname 127.0.0.1 --help"),
-    CortexCommandEntry("Hermes","Hermes Help","Arahan hermes help untuk Hermes dalam Cortex.","hermes --help"),
-    CortexCommandEntry("Hermes","Hermes Version","Arahan hermes version untuk Hermes dalam Cortex.","hermes --version"),
+    CortexCommandEntry("Hermes","Hermes Help","Arahan hermes help untuk Hermes dalam Cortex.","command -v hermes && hermes --help"),
+    CortexCommandEntry("Hermes","Hermes Version","Arahan hermes version untuk Hermes dalam Cortex.","command -v hermes && hermes --version"),
     CortexCommandEntry("Hermes","Hermes Setup Help","Arahan hermes setup help untuk Hermes dalam Cortex.","hermes setup --help"),
     CortexCommandEntry("Hermes","Hermes Update Help","Arahan hermes update help untuk Hermes dalam Cortex.","hermes update --help"),
     CortexCommandEntry("Hermes","Hermes Gateway Help","Arahan hermes gateway help untuk Hermes dalam Cortex.","hermes gateway --help"),
@@ -1422,7 +1422,8 @@ CortexCommandEntry("Aksara","Runtime Health","Semakan asas runtime dan komponen 
     CortexCommandEntry("Hermes","Hermes Import Help","Arahan hermes import help untuk Hermes dalam Cortex.","hermes import --help"),
     CortexCommandEntry("Hermes","Hermes Export Help","Arahan hermes export help untuk Hermes dalam Cortex.","hermes export --help"),
     CortexCommandEntry("Hermes","Hermes Chat Help","Arahan hermes chat help untuk Hermes dalam Cortex.","hermes chat --help"),
-    CortexCommandEntry("Hermes","Hermes Agents Help","Arahan hermes agents help untuk Hermes dalam Cortex.","hermes agents --help")
+    CortexCommandEntry("Hermes","Hermes Agents Help","Arahan hermes agents help untuk Hermes dalam Cortex.","hermes agents --help"),
+    CortexCommandEntry("Ubuntu","Shell Functions","Senaraikan fungsi shell yang tersedia.","compgen -A function | head -40")
 )
 
 @Composable
@@ -1453,7 +1454,7 @@ private fun CortexCommandLibrary() {
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            items(filtered,key={it.command}) { entry ->
+            items(filtered) { entry ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
