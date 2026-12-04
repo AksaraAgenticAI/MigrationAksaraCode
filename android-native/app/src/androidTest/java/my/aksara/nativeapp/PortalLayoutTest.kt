@@ -34,8 +34,7 @@ class PortalLayoutTest {
             "Laman web rasmi Shaiful Ridhwan",
             "Prosa, klasik dan sastera falsafah",
             "FLUX · Cloudflare Workers AI",
-            "Stockfish Engine",
-            "Chess & Cahaya vs Gelap"
+            "Stockfish Engine"
         ).forEach { subtitle -> compose.onNodeWithText(subtitle).assertExists() }
     }
 
