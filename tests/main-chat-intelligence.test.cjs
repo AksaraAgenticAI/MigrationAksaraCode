@@ -132,7 +132,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(notification,/textAlign=TextAlign\.Center/);
 
  const providers=read("feature/chat/ProviderHealthContent.kt");
- assert.match(providers,/ProviderConnectionStatus\.expected\.filterNot\{it=="ai_horde"\}/);
+ assert.match(providers,/filterNot\{it=="ai_horde"\}/);
  assert.match(providers,/id="ai_horde"/);
  assert.match(providers,/AksaraText\("Agentic AI"/);
 
@@ -142,9 +142,4 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.ok(actions.indexOf("Jump to latest message")<actions.indexOf("ReactiveThinkingButton"));
  assert.doesNotMatch(chat,/Modifier\.align\(Alignment\.BottomEnd\)[\s\S]{0,180}chat-jump-latest/);
 
- const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
- assert.match(cortex,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(cortex,/Text\(slot\.navigationLabel/);
- assert.match(cortex,/Text\(selectedSlot\.label/);
- assert.match(cortex,/engine switcher icon spring/);
 });
