@@ -736,18 +736,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
-                            if(!autoFollow && list.canScrollForward && state.messages.isNotEmpty()) {
-                                AksaraButton(uiLabel("Jump to latest message","Ke mesej terkini"),{
-                                    autoFollow=true
-                                    jumpScope.launch {
-                                        val last=(list.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
-                                        list.scrollToItem(last)
-                                    }
-                                },Modifier.align(Alignment.BottomEnd)
-                                    .padding(end=12.dp,bottom=8.dp)
-                                    .testTagCompat("chat-jump-latest"),
-                                    size=10f,height=35.dp,radius=999.dp)
-                            }
                             }
                             if(state.messages.isEmpty()) FlowRow(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
@@ -839,17 +827,29 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }})
                         },
                         actions={
-                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                if(state.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.width(56.dp)
-                                    .semantics { contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
-                                ReactiveThinkingButton(
-                                    processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,
-                                    controlSize=40.dp,onClick={open("thinking")})
-                                ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-permission")}
-                                ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
-                                    val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
-                                    val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
-                                    if(accepted) {draft="";editingId=null;autoFollow=true}
+                            Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                if(!autoFollow && list.canScrollForward && state.messages.isNotEmpty()) {
+                                    AksaraButton(uiLabel("Jump to latest message","Ke mesej terkini"),{
+                                        autoFollow=true
+                                        jumpScope.launch {
+                                            val last=(list.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
+                                            list.scrollToItem(last)
+                                        }
+                                    },Modifier.testTagCompat("chat-jump-latest"),
+                                        size=9.5f,height=29.dp,radius=999.dp)
+                                }
+                                Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    if(state.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.width(56.dp)
+                                        .semantics { contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
+                                    ReactiveThinkingButton(
+                                        processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,
+                                        controlSize=40.dp,onClick={open("thinking")})
+                                    ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-permission")}
+                                    ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
+                                        val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
+                                        val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
+                                        if(accepted) {draft="";editingId=null;autoFollow=true}
+                                    }
                                 }
                             }
                         }
