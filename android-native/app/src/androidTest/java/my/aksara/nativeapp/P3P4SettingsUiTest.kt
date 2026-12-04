@@ -15,7 +15,7 @@ class P3P4SettingsUiTest {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
-        compose.onNodeWithText("Game").performClick()
+        compose.onNodeWithText("Play Station").performClick()
         compose.onNodeWithText("Chess").assertExists()
     }
     @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
