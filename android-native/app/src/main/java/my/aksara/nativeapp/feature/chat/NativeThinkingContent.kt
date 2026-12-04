@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
