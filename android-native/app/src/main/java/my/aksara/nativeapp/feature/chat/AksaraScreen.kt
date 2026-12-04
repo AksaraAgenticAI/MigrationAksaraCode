@@ -20,12 +20,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -745,8 +747,10 @@ const val WelcomeText = "Good to see you, curious mind."
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
-                                    AksaraText("↗  $title",Modifier.clickable { onJourney(question) }.padding(horizontal=5.dp,vertical=7.dp),
-                                        size=11.5f,line=16.1f,weight=500,color=AksaraColors.text,readable=true)
+                                    Box(Modifier.shadow(5.dp,RoundedCornerShape(999.dp),clip=false).height(37.dp)
+                                        .clickable { onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
+                                        AksaraText("↗  $title",size=11.5f,line=16.1f,weight=500,color=AksaraColors.text)
+                                    }
                                 }
                             }
                             if(state.messages.isNotEmpty() && (state.nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
