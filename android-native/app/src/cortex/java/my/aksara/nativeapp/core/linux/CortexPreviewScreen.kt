@@ -1606,7 +1606,7 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit) {
                 value=value,onValueChange={onChange(it.take(120))},singleLine=true,
                 textStyle=AksaraTypography.style(12f,19f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body),
                 cursorBrush=SolidColor(uiTextColor(pale)),modifier=Modifier.weight(1f),
-                decorationBox={inner -> Box { if(value.isEmpty()) Text("Search",color=uiTextColor(pale).copy(alpha=.65f),fontSize=12.sp); inner() } }
+                decorationBox={inner -> Box { inner() } }
             )
             if(value.isNotEmpty()) {
                 AksaraIcon("close",Modifier.size(16.dp).clickable { onChange("") },Color.White)
