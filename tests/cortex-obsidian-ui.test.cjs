@@ -175,8 +175,8 @@ test('Smart Clipboard selects individual entries, pastes without sending and can
 });
 
 test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizing',()=>{
- assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,2);
- assert.doesNotMatch(s,/height\(54\.dp\)/);
+ assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
+ assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(54\.dp\),radius=27\.dp/);
 });
 test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
  const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
