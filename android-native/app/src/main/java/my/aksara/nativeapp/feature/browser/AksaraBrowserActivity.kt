@@ -381,77 +381,70 @@ private fun AksaraBrowserScreen(
                     border = Color(0x3DE6C58B),
                     role = LiquidGlassRole.Floating
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.fillMaxWidth().height(43.dp).padding(horizontal = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    Row(
+                        Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AksaraIcon("globe", Modifier.size(19.dp), Color.White)
+                        Column(
+                            Modifier.widthIn(min = 72.dp, max = 92.dp),
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            AksaraIcon("globe", Modifier.size(20.dp), Color.White)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                AksaraText(
-                                    "AKSARA BROWSER",
-                                    size = 12f,
-                                    line = 15f,
-                                    weight = 700,
-                                    tracking = .8f,
-                                    color = AksaraUnifiedGlass.primary,
-                                    family = AksaraTypography.heading
-                                )
-                                AksaraText(
-                                    pageTitle,
-                                    size = 9f,
-                                    line = 12f,
-                                    color = AksaraUnifiedGlass.secondary,
-                                    readable = true
-                                )
-                            }
-                            if (loading) AksaraText(
-                                "${progress.coerceIn(0, 99)}%",
-                                size = 9f,
-                                color = AksaraColors.gold
+                            AksaraText(
+                                "AKSARA BROWSER",
+                                size = 9.5f,
+                                line = 12f,
+                                weight = 700,
+                                tracking = .45f,
+                                color = AksaraUnifiedGlass.primary,
+                                family = AksaraTypography.heading
                             )
-                            BrowserDockAction("Tutup browser", "close", onClose)
+                            AksaraText(
+                                pageTitle,
+                                size = 8f,
+                                line = 10f,
+                                color = AksaraUnifiedGlass.secondary,
+                                readable = true,
+                                maxLines = 1
+                            )
                         }
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                            androidx.compose.material3.HorizontalDivider(color = AksaraUnifiedGlass.secondary.copy(alpha = .18f))
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().height(47.dp).padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            AksaraIcon("search", Modifier.size(17.dp), AksaraUnifiedGlass.secondary)
-                            BasicTextField(
-                                value = address,
-                                onValueChange = { newValue: String -> address = newValue },
-                                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
-                                singleLine = true,
-                                textStyle = AksaraTypography.style(
-                                    size = 12f,
-                                    line = 17f,
-                                    weight = 500,
-                                    color = AksaraUnifiedGlass.primary
-                                ),
-                                cursorBrush = SolidColor(AksaraColors.gold),
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Uri,
-                                    imeAction = ImeAction.Go
-                                ),
-                                keyboardActions = KeyboardActions(onGo = { loadAddress() }),
-                                decorationBox = { innerTextField: @Composable () -> Unit ->
-                                    Box {
-                                        if (address.isBlank()) AksaraText(
-                                            "Cari atau masukkan alamat web",
-                                            size = 11f,
-                                            color = AksaraUnifiedGlass.muted
-                                        )
-                                        innerTextField()
-                                    }
+                        AksaraIcon("search", Modifier.size(15.dp), AksaraUnifiedGlass.secondary)
+                        BasicTextField(
+                            value = address,
+                            onValueChange = { newValue: String -> address = newValue },
+                            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                            singleLine = true,
+                            textStyle = AksaraTypography.style(
+                                size = 11f,
+                                line = 16f,
+                                weight = 500,
+                                color = AksaraUnifiedGlass.primary
+                            ),
+                            cursorBrush = SolidColor(AksaraColors.gold),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Go
+                            ),
+                            keyboardActions = KeyboardActions(onGo = { loadAddress() }),
+                            decorationBox = { innerTextField: @Composable () -> Unit ->
+                                Box {
+                                    if (address.isBlank()) AksaraText(
+                                        "URL atau carian",
+                                        size = 10f,
+                                        color = AksaraUnifiedGlass.muted
+                                    )
+                                    innerTextField()
                                 }
-                            )
-                            BrowserDockAction("Pergi", "arrow-right", { loadAddress() })
-                        }
+                            }
+                        )
+                        if (loading) AksaraText(
+                            "${progress.coerceIn(0, 99)}%",
+                            size = 8f,
+                            color = AksaraColors.gold
+                        )
+                        BrowserDockAction("Pergi", "arrow-right", { loadAddress() })
+                        BrowserDockAction("Tutup browser", "close", onClose)
                     }
                 }
                 if (loading && progress in 1..99) {
