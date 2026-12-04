@@ -24,7 +24,7 @@ import my.aksara.nativeapp.core.design.*
     var opencodeEvidence by remember(context){mutableStateOf("Checking")}
     var hermesEvidence by remember(context){mutableStateOf("Checking")}
     LaunchedEffect(context,expandedId){
-        if(expandedId.isNotBlank() && expandedId!="opencode")return@LaunchedEffect
+        if(expandedId!="opencode")return@LaunchedEffect
         while(true){
             val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
                 if(BuildConfig.CORTEX_PREVIEW){
@@ -62,7 +62,7 @@ import my.aksara.nativeapp.core.design.*
     val agenticStatus=when {
         agenticReadyCount==2 -> "Installed · 2/2"
         agenticReadyCount==1 -> "Partially Ready · 1/2"
-        opencodeEvidence=="Checking" || hermesEvidence=="Checking" -> "Checking…"
+        opencodeEvidence=="Checking" || hermesEvidence=="Checking" -> "Not checked"
         opencodeEvidence=="Interrupted" || hermesEvidence=="Interrupted" -> "Install interrupted"
         opencodeEvidence=="Setup Required" || hermesEvidence=="Setup Required" -> "Setup required"
         opencodeEvidence=="Not Installed" && hermesEvidence=="Not Installed" -> "Not installed"
