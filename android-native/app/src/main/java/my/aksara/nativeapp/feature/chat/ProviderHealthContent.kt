@@ -73,7 +73,11 @@ import my.aksara.nativeapp.core.design.*
         if(expandedId.isBlank()){
             // Presentation order only: keep backend/provider identity and routing order untouched.
             // AI Horde and Agentic AI intentionally share the final row to reduce dialog height.
-            val providerDisplayOrder=ProviderConnectionStatus.expected.filterNot{it=="ai_horde"}
+            val providerDisplayOrder=ProviderConnectionStatus.expected.toMutableList().apply {
+                val crow=indexOf("crowllm")
+                val kilo=indexOf("kilo")
+                if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
+            }.filterNot{it=="ai_horde"}
             providerDisplayOrder.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
