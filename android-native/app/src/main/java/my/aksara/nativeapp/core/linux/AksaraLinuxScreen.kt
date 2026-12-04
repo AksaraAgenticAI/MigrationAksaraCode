@@ -121,7 +121,7 @@ fun AksaraLinuxScreen(
                                 Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
                                     .background(Brush.linearGradient(
                                         listOf(Color(0x669A1722), Color(0x345B1017))
-                                    ))
+                                    )),
                                 contentAlignment = Alignment.Center
                             ) {
                                 AksaraIcon("terminal", Modifier.size(24.dp))
