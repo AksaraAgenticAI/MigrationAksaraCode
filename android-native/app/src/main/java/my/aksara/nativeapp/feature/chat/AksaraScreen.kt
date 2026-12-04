@@ -630,15 +630,6 @@ const val WelcomeText = "Good to see you, curious mind."
         }
         if(value=="novel"){overlay="library";return}
         if(value=="literary-notice")literarySearchId=-1
-        if(value=="browser"){
-            overlay=null
-            runCatching {
-                context.startActivity(Intent(context,my.aksara.nativeapp.feature.browser.AksaraBrowserActivity::class.java))
-            }.onFailure {
-                android.widget.Toast.makeText(context,"Aksara Browser tidak dapat dibuka.",android.widget.Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
