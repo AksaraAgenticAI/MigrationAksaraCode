@@ -80,7 +80,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/for Image Generation/);
  assert.match(provider,/R\.drawable\.opencode_official_mark/);
  assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
- assert.match(provider,/R\.drawable\.termux_official_mark/);
+ assert.match(provider,/R\.drawable\.nous_research_mark/);
  assert.match(provider,/contentDescription="Nous Research Hermes Agent"/);
  assert.match(provider,/agenticStatus/);
  assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
