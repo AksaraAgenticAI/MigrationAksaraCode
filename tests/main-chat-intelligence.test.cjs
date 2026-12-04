@@ -100,7 +100,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  for(const text of ["AKSARA CORTEX","RUNTIME ENVIRONMENT","The Core Behind Execution.","A runtime environment supporting Aksara's system operations and integrated components.","Part of the Aksara ecosystem","R.drawable.ubuntu_cortex_mark"]) assert.ok(cortex.includes(text));
  const aboutCortex=cortex.slice(cortex.indexOf('"About Cortex" -> {'),cortex.indexOf('"Smart Clipboard" -> {'));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
- assert.match(aboutCortex,/painterResource\(R\.drawable\.ubuntu_circle_of_friends\)/);
+ assert.match(aboutCortex,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);
 });
 
 
