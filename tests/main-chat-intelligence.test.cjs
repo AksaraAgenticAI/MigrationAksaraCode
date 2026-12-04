@@ -137,9 +137,11 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(providers,/AksaraText\("Agentic AI"/);
 
  const chat=read("feature/chat/AksaraScreen.kt");
- const actions=chat.slice(chat.indexOf("actions={"),chat.indexOf("\n                        }\n                    )",chat.indexOf("actions={")));
- assert.match(actions,/Jump to latest message/);
- assert.ok(actions.indexOf("Jump to latest message")<actions.indexOf("ReactiveThinkingButton"));
+ const jumpIndex=chat.indexOf("Jump to latest message");
+ const actionsIndex=chat.indexOf("actions={");
+ assert.ok(jumpIndex>=0 && jumpIndex<actionsIndex,"Jump to Latest sits in the suggested-question row above composer actions");
+ assert.match(chat,/state\.nextJourney!=null \|\| \(!autoFollow && list\.canScrollForward\)/);
+ assert.match(chat,/if\(state\.nextJourney!=null\) AksaraButton\(state\.nextJourney/);
  assert.doesNotMatch(chat,/Modifier\.align\(Alignment\.BottomEnd\)[\s\S]{0,180}chat-jump-latest/);
 
 });
