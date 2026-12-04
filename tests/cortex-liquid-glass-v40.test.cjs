@@ -49,7 +49,9 @@ test('diagnostics and runtime are grounded in measured values',()=>{
 test('probe source remains bounded and grouped inventory is searchable; full inventory button retired',()=>{
  assert.ok(p.length<20000);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);
- assert.match(s,/Search Packages/);
+ assert.match(s,/private fun CortexSearchField\(value:String,onChange:\(String\)->Unit\)/);
+ assert.match(s,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
+ assert.doesNotMatch(s,/Text\("Search"/);
  assert.doesNotMatch(s,/Text\("Full Inventory"/);
  assert.match(s,/Lifecycle.Event.ON_RESUME/);
  assert.match(s,/dismissTerminalKeyboard\(\)/);
