@@ -16,7 +16,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/COMPLEX_UNIT_SP, 10f/);
  assert.match(s,/private fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.White/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -154,7 +154,7 @@ test('Command Library is searchable, scrollable and copies each exact command',(
  assert.match(s,/private fun CortexCommandLibrary\(/);
  assert.match(s,/private val cortexCommandLibrary = listOf/);
  assert.match(s,/CortexSearchField\(query/);
- assert.match(s,/horizontalScroll\(rememberScrollState\(\)\)/);
+ assert.doesNotMatch(library,/horizontalScroll\(/);
  assert.match(s,/LazyColumn\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
  assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\(entry\.title,entry\.command\)\)/);
  for(const command of ["aksara-doctor --network","git status --short --branch","gh auth status","gh pr list --limit 10","aksara-agents run opencode","aksara-agents run hermes","dpkg-query -W"]) {
