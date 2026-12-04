@@ -115,7 +115,10 @@ private const val MAX_CORTEX_SESSIONS = 3
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
     OPENCODE("OpenCode","code","Agentic coding · Debugging · Project development"),
-    HERMES("Hermes Agent","brain","Autonomous tasks · Tools · Workflow")
+    HERMES("Hermes Agent","brain","Autonomous tasks · Tools · Workflow");
+
+    // Navigation alias only. Terminal/session identity remains "Main Session".
+    val navigationLabel:String get()=if(this==MAIN)"Ubuntu" else label
 }
 
 private object CortexSessionOwner {
@@ -1009,12 +1012,18 @@ private fun CortexStorageBrowser(
 private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
     val selectedTint=aksaraMotionColor(if(selected) Color(0x625F7C90) else Color(0x350A1722),springSelection=true)
     val foreground=aksaraMotionColor(if(selected) pale else muted)
+    val iconScale by animateFloatAsState(
+        if(selected)1.06f else 1f,
+        animationSpec=spring(dampingRatio=.88f,stiffness=650f),
+        label="engine switcher icon spring"
+    )
     AksaraGlassSurface(modifier.height(51.dp).aksaraMotionClick(selected=selected,onClick=onSelect),
         radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,surfaceTint=selectedTint) {
         Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraIcon(slot.icon,Modifier.size(16.dp),aksaraMotionColor(if(selected) uiIconAccent() else muted))
-            Text(slot.label,color=foreground,fontSize=10.sp,
+            AksaraIcon(slot.icon,Modifier.size(18.dp).graphicsLayer{scaleX=iconScale;scaleY=iconScale},
+                aksaraMotionColor(if(selected) uiIconAccent() else muted))
+            Text(slot.navigationLabel,color=foreground,fontSize=10.sp,
                 fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                 maxLines=1,overflow=TextOverflow.Ellipsis)
         }
