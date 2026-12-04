@@ -83,6 +83,8 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/R\.drawable\.termux_official_mark/);
  assert.match(provider,/contentDescription="Termux"/);
  assert.match(provider,/agenticStatus/);
+ const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
+ assert.match(termux,/android:fillColor="#FF000000"/);
  assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  assert.match(provider,/modifier=Modifier\.size\(15\.dp\)/);
  assert.match(provider,/Modifier\.size\(24\.dp\)/);
