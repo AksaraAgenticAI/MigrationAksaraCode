@@ -208,7 +208,7 @@ internal object StudioGateway {
         }
     }
     Spacer(Modifier.height(12.dp))
-    AksaraButton(if(job?.isActive==true)"Menghasilkan…" else "Jana imej",{
+    AksaraButton(if(job?.isActive==true)"Menghasilkan…" else "Generate Image",{
         if(job?.isActive!=true){
             job=scope.launch {
                 message="Menghubungi Studio…"
