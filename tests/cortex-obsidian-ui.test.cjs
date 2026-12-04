@@ -190,6 +190,7 @@ test('First journey prompts stand alone without glass while retaining the origin
  assert.match(prompts,/AksaraText\("↗",size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.gold\)/);
  assert.match(prompts,/AksaraText\(title,size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.text\)/);
  assert.match(prompts,/Modifier\.shadow\(5\.dp,RoundedCornerShape\(999\.dp\),clip=false\)/);
+ assert.match(prompts,/aksaraBouncyClick \{ onJourney\(question\) \}/);
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
 test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
