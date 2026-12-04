@@ -19,15 +19,15 @@ private val tools=listOf(
     HubTool("Deep Research","Kajian & sumber","research","research"),
     HubTool("Media Engine","FFmpeg","video","media"),
     HubTool(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Aksara Linux Cortex" else "Aksara Kali Linux",if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Native ELF Loader · Ubuntu ARM64" else "Rootless · on-demand","terminal","linux-observe"),
-    HubTool("Game","Chess & Cahaya vs Gelap","crossed-swords","game-hub")
+    HubTool("Play Station","Chess & Cahaya vs Gelap","crossed-swords","game-hub")
 )
 /** Hub is a launcher only; technical tools live in Settings. */
 internal data class HubDestination(val title:String,val description:String,val icon:String,val route:String)
 internal val AksaraHubDestinations=listOf(
     HubDestination("Laman Utama","Laman web rasmi Shaiful Ridhwan","home","external-home"),
-    HubDestination("Novel • Perpustakaan","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
-    HubDestination("Studio • Jana Imej","FLUX · Cloudflare Workers AI","image","studio"),
-    HubDestination("Game","Stockfish Engine","crossed-swords","game-hub")
+    HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
+    HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
+    HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub")
 )
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
@@ -41,7 +41,7 @@ internal val AksaraHubDestinations=listOf(
                     AksaraHubDestinations.forEach{destination->
                         val label=when(destination.route){
                             "external-home"->uiLabel("Main Website","Laman Utama")
-                            "studio"->uiLabel("Studio · Image Generation","Studio · Jana Imej")
+                            "studio"->uiLabel("Image Generation","Jana Imej")
                             else->destination.title
                         }
                         AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)})
