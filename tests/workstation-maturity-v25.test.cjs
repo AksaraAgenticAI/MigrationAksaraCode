@@ -40,6 +40,7 @@ test('new session clears old journey and uses the same capsule as next chapter',
  assert.match(clear,/journeyGeneration\+\+/);
  assert.match(vm,/generation!=journeyGeneration/);
  const s=read(main+'feature/chat/AksaraScreen.kt');
- assert.ok(s.includes('if(state.messages.isNotEmpty() && state.nextJourney!=null)'));
- assert.ok(s.includes('AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")'));
+ assert.ok(s.includes('state.nextJourney!=null || (!autoFollow && list.canScrollForward)'));
+ assert.ok(s.includes('if(state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)}'));
+ assert.ok(s.includes('chat-jump-latest'));
 });
