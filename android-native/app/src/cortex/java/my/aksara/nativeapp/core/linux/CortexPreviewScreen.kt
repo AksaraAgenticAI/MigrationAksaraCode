@@ -28,10 +28,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.sin
@@ -112,8 +108,6 @@ private val glassTint = Brush.verticalGradient(listOf(Color(0x850B1420), Color(0
 private val terminalTint = Brush.verticalGradient(listOf(Color(0xBD0B1420), Color(0xB30A121C)))
 // Dialog surface uses shared AksaraGlassModal / DialogGradient from Main Chat.
 private val shape = RoundedCornerShape(16.dp)
-private val selectedTabTint = Brush.verticalGradient(listOf(Color(0x956B5638), Color(0x870D1724)))
-private val inactiveTabTint = Brush.verticalGradient(listOf(Color(0x850D1724), Color(0x750A121C)))
 private const val MAX_CORTEX_SESSIONS = 3
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
@@ -676,30 +670,14 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
         WorkspaceLiveActivity(true)
-        Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            CortexSlot.entries.forEach { slot ->
-                key(slot) {
-                    CortexSessionChip(slot=slot,selected=slot==selectedSlot,
-                        status=vm.slotStatus(slot),modifier=Modifier.weight(1f),
-                        onSelect={vm.selectSlot(slot)})
-                }
-            }
-        }
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
-            if(!nativeSelected) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                if(mainSelected) AksaraIcon(selectedSlot.icon,Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                Text(selectedSlot.label,color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.heading,modifier=Modifier.weight(1f).aksaraMotionChange(selectedSlot))
+                CortexEngineSelector(selectedSlot,onSelect=vm::selectSlot)
+                Spacer(Modifier.weight(1f))
                 if(mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
-                if(!mainSelected && vm.raw(selectedSlot)) {
-                    Text("Native UI",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
-                    if(vm.rawActive(selectedSlot)) Text("Stop",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
-                    else Text("Relaunch",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
-                }
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
-            }
             if (nativeSelected) {
                 CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"})
             } else if (!mainSelected && vm.session==null) {
@@ -1017,28 +995,94 @@ private fun CortexStorageBrowser(
 }
 
 @Composable
-private fun CortexSessionChip(slot:CortexSlot,selected:Boolean,status:String,modifier:Modifier=Modifier,onSelect:()->Unit) {
-    val foreground=aksaraMotionColor(if(selected) pale else muted)
-    val iconScale by animateFloatAsState(
-        if(selected)1.06f else 1f,
-        animationSpec=spring(dampingRatio=.88f,stiffness=650f),
-        label="engine switcher icon spring"
+private fun CortexEngineLogo(slot:CortexSlot,modifier:Modifier=Modifier) {
+    val resource=when(slot) {
+        CortexSlot.MAIN -> R.drawable.ubuntu_circle_of_friends
+        CortexSlot.OPENCODE -> R.drawable.opencode_official_mark
+        CortexSlot.HERMES -> R.drawable.aksara_hermes_agent
+    }
+    Image(
+        painter=painterResource(resource),
+        contentDescription=null,
+        modifier=modifier,
+        contentScale=androidx.compose.ui.layout.ContentScale.Fit
     )
-    AksaraGlassSurface(modifier.height(51.dp).aksaraMotionClick(selected=selected,onClick=onSelect),
-        radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
-        Column(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=5.dp),
-            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(
-                Modifier.size(26.dp).clip(CircleShape)
-                    .background(if(selected) AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent),
-                contentAlignment=Alignment.Center
+}
+
+@Composable
+private fun CortexEngineSelector(
+    selectedSlot:CortexSlot,
+    modifier:Modifier=Modifier,
+    onSelect:(CortexSlot)->Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        AksaraGlassSurface(
+            Modifier.height(40.dp).widthIn(min=112.dp,max=154.dp)
+                .aksaraBouncyClick(onClick={expanded=true}),
+            radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,
+            border=Color.Transparent,refractionScale=.35f
+        ) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal=10.dp),
+                verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(8.dp)
             ) {
-                AksaraIcon(slot.icon,Modifier.size(18.dp).graphicsLayer{scaleX=iconScale;scaleY=iconScale},
-                    aksaraMotionColor(if(selected) uiIconAccent() else muted))
+                CortexEngineLogo(selectedSlot,Modifier.size(20.dp))
+                Text(
+                    selectedSlot.navigationLabel,
+                    color=uiTextColor(pale),
+                    fontSize=12.sp,
+                    fontFamily=FluidityTypography.heading,
+                    fontWeight=FontWeight.SemiBold,
+                    maxLines=1,
+                    overflow=TextOverflow.Ellipsis
+                )
             }
-            Text(slot.navigationLabel,color=foreground,fontSize=10.sp,
-                fontWeight=if(selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-                maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        DropdownMenu(
+            expanded=expanded,
+            onDismissRequest={expanded=false},
+            modifier=Modifier.width(184.dp),
+            offset=androidx.compose.ui.unit.DpOffset(0.dp,6.dp),
+            containerColor=Color.Transparent,
+            tonalElevation=0.dp,
+            shadowElevation=0.dp
+        ) {
+            AksaraGlassSurface(
+                Modifier.fillMaxWidth(),
+                radius=18.dp,blur=8.dp,role=LiquidGlassRole.Floating,
+                border=Color.Transparent,refractionScale=.35f
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(6.dp),
+                    verticalArrangement=Arrangement.spacedBy(3.dp)
+                ) {
+                    CortexSlot.entries.forEach { slot ->
+                        val selected=slot==selectedSlot
+                        Row(
+                            Modifier.fillMaxWidth().height(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if(selected) AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent)
+                                .aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})
+                                .padding(horizontal=10.dp),
+                            verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(9.dp)
+                        ) {
+                            CortexEngineLogo(slot,Modifier.size(20.dp))
+                            Text(
+                                slot.navigationLabel,
+                                color=uiTextColor(pale),
+                                fontSize=12.sp,
+                                fontFamily=FluidityTypography.body,
+                                fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines=1,
+                                overflow=TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -50,22 +50,25 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(!s.includes("jangan hantar data sensitif"));
  assert.ok(s.includes("if(message.isNotBlank())"));
 });
-test("Cortex tab retains selectable semantics without rectangular indication",()=>{
+test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  const s=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
- const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
- assert.ok(chip.includes("aksaraMotionClick(selected=selected,onClick=onSelect)"));
+ const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
+ assert.ok(selector.includes("aksaraBouncyClick(onClick={expanded=true})"));
+ assert.ok(selector.includes("DropdownMenu("));
+ assert.ok(selector.includes("LiquidGlassRole.Floating"));
+ assert.ok(selector.includes("AksaraUnifiedGlass.primary.copy(alpha=.15f)"));
+ assert.ok(!selector.includes("Role.Tab"));
+ assert.ok(!s.includes("SessionChip"));
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
- assert.ok(motion.includes("pressLayer.selectable("));
- assert.ok(motion.includes("indication=null,role=Role.Tab,onClick=activate"));
- assert.ok(chip.includes("border=Color.Transparent,refractionScale=.35f"));
- assert.ok(chip.includes("LiquidGlassRole.Floating"));
- assert.ok(!chip.includes("drawLine("));
+ assert.ok(motion.includes("pressLayer.clickable("));
+ assert.ok(s.includes('R.drawable.ubuntu_circle_of_friends'));
+ assert.ok(s.includes('R.drawable.opencode_official_mark'));
+ assert.ok(s.includes('R.drawable.aksara_hermes_agent'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
  assert.ok(s.includes("drawStopIndicator={}"));
 });
-
 test("All nine source marks are built in and catalogue rows contain no decorative chevrons",()=>{
  const dir="main/java/my/aksara/nativeapp/feature/chat/";
  const library=read(dir+"OfficialSkillLibrary.kt");

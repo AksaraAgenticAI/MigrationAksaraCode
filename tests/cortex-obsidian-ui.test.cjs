@@ -26,7 +26,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
 test('Cortex dialogs have one dismiss affordance and fixed slots cannot be closed',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
- assert.match(s,/private fun CortexSessionChip\(/);
+ assert.match(s,/private fun CortexEngineSelector\(/);
  assert.match(s,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
  const motion=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt','utf8');
  assert.match(motion,/pressLayer\.selectable\([\s\S]*?role=Role.Tab/);
@@ -221,20 +221,22 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 });
 
 
-test('Engine switcher uses Ubuntu as the navigation alias while preserving Main Session terminal identity',()=>{
+test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- const chip=s.slice(s.indexOf('private fun CortexSessionChip('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(chip,/AksaraIcon\(slot\.icon,Modifier\.size\(18\.dp\)/);
- assert.match(chip,/Text\(slot\.navigationLabel/);
- assert.match(chip,/spring\(dampingRatio=\.88f,stiffness=650f\)/);
- assert.match(s,/Text\(selectedSlot\.label/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,onSelect=vm::selectSlot\)/);
+ assert.match(s,/Text\(selectedSlot\.navigationLabel/);
+ assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
-
-test('Ubuntu, OpenCode and Hermes chips share the Chat/Linux Liquid Glass material',()=>{
- const chip=s.slice(s.indexOf('private fun CortexSessionChip('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(chip,/role=LiquidGlassRole\.Floating/);
- assert.match(chip,/refractionScale=\.35f/);
- assert.doesNotMatch(chip,/surfaceTint=selectedTint/);
- assert.match(chip,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
+test('Floating engine dropdown uses official logos, neutral active material and Customize text color',()=>{
+ const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
+ assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
+ assert.match(selector,/role=LiquidGlassRole\.Floating/);
+ assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
+ assert.match(selector,/uiTextColor\(pale\)/);
+ assert.match(s,/R\.drawable\.ubuntu_circle_of_friends/);
+ assert.match(s,/R\.drawable\.opencode_official_mark/);
+ assert.match(s,/R\.drawable\.aksara_hermes_agent/);
+ assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
+ assert.doesNotMatch(selector,/SessionChip|Role\.Tab/);
 });

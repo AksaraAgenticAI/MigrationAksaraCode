@@ -93,20 +93,18 @@ test("Header lens is scoped and content backing is transparent without changing 
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
-test("Cortex sessions share actual press interaction with a spring-selected tint and no gold line",()=>{
+test("Cortex engine selector shares floating glass press feedback and a neutral active tint",()=>{
   const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
-  const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
-  assert.match(chip,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
-  assert.match(chip,/animateFloatAsState\([\s\S]*?animationSpec=spring\(dampingRatio=\.88f,stiffness=650f\)/);
-  assert.match(chip,/role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=\.35f/);
-  assert.match(chip,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
-  assert.doesNotMatch(chip,/drawLine\(|border=outline/);
-  assert.match(m,/val pressed by interaction.collectIsPressedAsState\(\)/);
-  assert.match(m,/pressLayer.selectable\([\s\S]*?interactionSource=interaction/);
-  assert.match(m,/pressLayer.clickable\([\s\S]*?interactionSource=interaction/);
+  const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
+  assert.match(selector,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
+  assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
+  assert.match(selector,/role=LiquidGlassRole\.Floating,border=Color\.Transparent,refractionScale=\.35f/);
+  assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
+  assert.doesNotMatch(selector,/Role\.Tab|drawLine\(|border=outline|gold/);
+  assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
+  assert.match(m,/pressLayer\.clickable\([\s\S]*?interactionSource=interaction/);
   assert.match(m,/hapticFeedback&&selected!=true/);
 });
-
 
 test("Today has one direct workspace route, one overlay host and five shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
@@ -262,7 +260,7 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
-  assert.ok(c.includes('Text(selectedSlot.label,color=uiTextColor(pale)'));
+  assert.ok(c.includes('Text(selectedSlot.navigationLabel,color=uiTextColor(pale)'));
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
   assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
