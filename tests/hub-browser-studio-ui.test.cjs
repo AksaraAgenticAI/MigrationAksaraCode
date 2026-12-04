@@ -14,8 +14,8 @@ test("Aksara Hub opens the shared browser directly as item two",()=>{
  assert.ok(website>=0 && browser>website && literature>browser);
  assert.match(hub,/HubDestination\("Browser","Shared web browser","globe","browser"\)/);
  assert.match(hub,/destination\.route=="browser"[\s\S]{0,160}Color\.White/);
- const overlay=read("main/java/my/aksara/nativeapp/feature/chat","AksaraOverlay.kt");
- assert.match(overlay,/kind=="browser"[\s\S]{0,300}AksaraBrowserActivity::class\.java/);
+ const screen=read("main/java/my/aksara/nativeapp/feature/chat","AksaraScreen.kt");
+ assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });
 
 test("Cortex Hub routes Browser through the aksara-browser terminal command",()=>{
