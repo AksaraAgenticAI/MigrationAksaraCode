@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -434,7 +435,7 @@ private fun CortexBrowserScreen(
                         AksaraIcon("search", Modifier.size(17.dp), AksaraUnifiedGlass.secondary)
                         BasicTextField(
                             value = address,
-                            onValueChange = { address = it },
+                            onValueChange = { newValue: String -> address = newValue },
                             modifier = Modifier.weight(1f).padding(vertical = 11.dp),
                             singleLine = true,
                             textStyle = AksaraTypography.style(
@@ -449,7 +450,7 @@ private fun CortexBrowserScreen(
                                 imeAction = ImeAction.Go
                             ),
                             keyboardActions = KeyboardActions(onGo = { loadAddress() }),
-                            decorationBox = { innerTextField ->
+                            decorationBox = { innerTextField: @Composable () -> Unit ->
                                 Box {
                                     if (address.isBlank()) {
                                         AksaraText(
