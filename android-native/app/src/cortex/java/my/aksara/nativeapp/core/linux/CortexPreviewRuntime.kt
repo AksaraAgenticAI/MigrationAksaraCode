@@ -17,12 +17,71 @@ internal object CortexPreviewRuntime {
     const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
-    const val credentialCommand = "git config --global --unset-all credential.https://github.com.helper; git config --global --add credential.https://github.com.helper '' && git config --global --add credential.https://github.com.helper '!gh auth git-credential'"
+    const val credentialCommand = "PATH=/usr/local/bin:/usr/bin:/bin gh auth setup-git --hostname github.com --force"
     const val trustCommand = "repo=\$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\\n' 'Not inside a Git repository. Open ~/projects, then clone with gh repo clone OWNER/REPO.'; exit 2; }; git config --global --add safe.directory \"\$repo\" && git -C \"\$repo\" status"
     private val installLock = Any()
     @Volatile var workstationWarning: String? = null
         private set
     private const val repairWheel = "python_pptx-1.0.2-py3-none-any.whl"
+    private const val repairGh = "gh-linux-arm64"
+
+    /** Replace the bundled guest GitHub CLI atomically on fresh and upgraded rootfs installs. */
+    private fun stageGhRepair(context: Context) {
+        val manifest = context.assets.open("workstation-manifest.json").bufferedReader().use {
+            org.json.JSONObject(it.readText())
+        }
+        require(manifest.getString("ghVersion") == "2.46.0")
+        val expected = manifest.getString("ghSha256")
+        require(Regex("[a-f0-9]{64}").matches(expected))
+        val root = Environment.getCortexRoot(context).canonicalFile
+        val dir = File(root, "usr/bin").canonicalFile
+        check(dir.path.startsWith(root.path + "/") && dir.isDirectory)
+        val target = File(dir, "gh")
+        fun digest(file: File): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    md.update(buffer, 0, count)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
+        if (target.isFile && !Files.isSymbolicLink(target.toPath()) &&
+            runCatching { digest(target) == expected }.getOrDefault(false)) return
+        check(!Files.isSymbolicLink(target.toPath())) { "GitHub CLI target cannot be a symbolic link." }
+        val temp = File.createTempFile(".gh-repair-", ".tmp", dir)
+        try {
+            context.assets.open(repairGh).use { input ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(65536)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= 80L * 1024 * 1024) { "GitHub CLI repair asset exceeds limit." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            check(digest(temp) == expected) { "GitHub CLI repair checksum mismatch." }
+            android.system.Os.chmod(temp.absolutePath, 0x1ED)
+            try {
+                Files.move(temp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            temp.delete()
+        }
+    }
+
 
     fun home(context: Context): File = Environment.getHomeDir(context)
     fun runner(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcortex-exec.so")
@@ -249,6 +308,7 @@ internal object CortexPreviewRuntime {
         BootstrapManager.ensureDynamicLinkerSymlinks(root)
         BootstrapManager.fixAbsoluteSymlinks(root)
         BootstrapManager.patchAllDynamicLinkers(root)
+        if (hasWorkstation(context)) stageGhRepair(context)
         ensureTermuxHome(context)
         installFoundationScripts(context)
         runCatching { my.aksara.nativeapp.AksaraSharedStorage.initialize(context) }
@@ -321,6 +381,12 @@ internal object CortexPreviewRuntime {
                     Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 }
             } finally { temp.delete() }
+        }
+        // Keep gh's Go executable lookup stable on both fresh and upgraded rootfs installs.
+        // The absolute target is resolved inside the Ubuntu guest, not Android's host filesystem.
+        val git = File(dir,"git")
+        if (!git.exists() && !Files.isSymbolicLink(git.toPath())) {
+            Files.createSymbolicLink(git.toPath(), File("/usr/bin/git").toPath())
         }
         val opener = File(dir,"xdg-open")
         if (!opener.exists() && !Files.isSymbolicLink(opener.toPath())) {

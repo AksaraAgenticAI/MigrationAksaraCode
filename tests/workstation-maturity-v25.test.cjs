@@ -7,7 +7,9 @@ const cortex=root+'cortex/java/my/aksara/nativeapp/core/linux/';
 const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=read(cortex+'CortexPreviewScreen.kt');
- for(const title of ['Account','Keyboard & Input','Ubuntu','OpenCode','Hermes','Storage','Diagnostic','Runtime & Performance','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ['Account','Keyboard','Ubuntu','OpenCode','Hermes','System Monitor','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ assert.ok(c.includes('"Cortex Hub" -> AksaraSettingsCluster'));
+ for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
   assert.ok(c.includes('fun event(action:Int)=KeyEvent('));
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
@@ -16,7 +18,9 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
- assert.ok(c.includes('if(title=="Settings")Modifier else Modifier.verticalScroll'));
+ assert.ok(c.includes('"Settings" -> Modifier.weight(1f,fill=false)'));
+ assert.ok(c.includes('"Command Library" -> Modifier.weight(1f).fillMaxWidth()'));
+ assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
  assert.ok(c.includes('CortexModalAction("Paste","clipboard"){setInput(clipboardPreview);closeDialog()}'));
 });
 test('Journey capsules and source assets retain intended scope',()=>{

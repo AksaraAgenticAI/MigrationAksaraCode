@@ -16,7 +16,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/COMPLEX_UNIT_SP, 10f/);
  assert.match(s,/private fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -32,12 +32,15 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
  assert.match(motion,/pressLayer\.selectable\([\s\S]*?role=Role.Tab/);
  assert.match(s,/key\(slot\)/);
 });
-test('Runtime strip reflects state and stops animation outside resumed UI',()=>{
- assert.match(s,/CortexRuntimeStrip\(status=if\(mainSelected\) vm.status/);
- assert.match(s,/val live=activeCount>0 && status in setOf\("Ready","Active"\)/);
- assert.match(s,/repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
- assert.match(s,/animate=dialog.isEmpty\(\) && browserRequest==null/);
- assert.doesNotMatch(s,/Text\(vm.detail,color=muted,fontSize=10.sp/);
+test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
+ assert.match(s,/CortexCompactMetrics\(runtimeMetrics\)/);
+ assert.match(s,/App CPU excludes Linux child processes/);
+ assert.match(s,/System Monitor/);
+ assert.match(s,/getElapsedCpuTime\(\)/);
+ assert.match(s,/getMemoryInfo\(it\)/);
+ assert.match(s,/android\.os\.StatFs/);
+ assert.doesNotMatch(s,/CortexRuntimeStrip/);
+ assert.doesNotMatch(s,/listOf\("GitHub" to "repo-branch"/);
 });
 
 test('Fixed agent slots launch native sessions only on request',()=>{
@@ -52,7 +55,8 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
  assert.match(s,/CortexNativeAgentPanel\(selectedSlot/);
- assert.doesNotMatch(s,/horizontalScroll\(/);
+ const slotPicker=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().selectableGroup()'),s.indexOf('AksaraGlassSurface(Modifier.weight(1f)'));
+ assert.doesNotMatch(slotPicker,/horizontalScroll\(/);
  assert.equal((s.match(/val next\s*=\s*TerminalSession\(/g)||[]).length,2);
 });
 
@@ -124,4 +128,97 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
  assert.match(s,/KeyEvent\.FLAG_SOFT_KEYBOARD,InputDevice\.SOURCE_KEYBOARD/);
  assert.match(s,/override fun onSingleTapUp\(e: MotionEvent\) \{\s*showTerminalKeyboard\(\)/);
  assert.match(s,/listOf\(listOf\("Esc","Tab","Ctrl","Alt","Home","↑","End"\),listOf\("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"\)\)/);
+});
+
+test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()=>{
+ assert.match(s,/WorkspaceHeaderIcon\("search","Command Library"/);
+ assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex Hub"/);
+ assert.match(s,/WorkspaceHeaderIcon\("settings","Settings"/);
+ assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
+ const navigation=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
+ assert.match(navigation,/WorkspaceHeaderIcon\(icon:String,label:String/);
+ assert.match(navigation,/\.size\(40\.dp\)/);
+ assert.doesNotMatch(s,/CortexAction\(item,icon/);
+});
+
+test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
+ assert.match(s,/"Cortex Hub" -> AksaraSettingsCluster/);
+ for(const label of ["GitHub","Packages","Doctor","Storage"]) assert.match(s,new RegExp('AksaraSettingsRow\\("' + label + '"'));
+ const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
+ assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
+ assert.match(s,/AksaraSettingsRow\("System Monitor","gauge"/);
+});
+
+test('Command Library is searchable, scrollable and copies each exact command',()=>{
+ assert.match(s,/private fun CortexCommandLibrary\(/);
+ assert.match(s,/private val cortexCommandLibrary = listOf/);
+ assert.match(s,/CortexSearchField\(query/);
+ const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+ assert.doesNotMatch(library,/horizontalScroll\(/);
+ assert.match(s,/LazyColumn\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
+ assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\(entry\.title,entry\.command\)\)/);
+ for(const command of ["aksara-doctor --network","git status --short --branch","gh auth status","gh pr list --limit 10","aksara-agents run opencode","aksara-agents run hermes","dpkg-query -W"]) {
+   assert.ok(s.includes(command),"missing command: " + command);
+ }
+ assert.match(s,/dialogOrigin=="Cortex Hub"/);
+});
+
+test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
+ const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
+ const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
+ const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceLiveActivity(true)')[0];
+ assert.match(s,/Spacer\(Modifier\.height\(5\.dp\)\)/);
+ assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Command Library"/);
+ assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
+ assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
+ assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
+ const sessionHeader=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp)'),s.indexOf('HorizontalDivider(color=glassEdge.copy(alpha=.45f)'));
+ assert.ok(sessionHeader.indexOf('modifier=Modifier.weight(1f)') < sessionHeader.indexOf('CortexCompactMetrics(runtimeMetrics)'));
+ assert.match(sessionHeader,/CortexCompactMetrics\(runtimeMetrics\)/);
+});
+test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
+ assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
+ assert.match(s,/Text\(entry\.command,color=uiTextColor\(pale\)/);
+ assert.match(s,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(18\.dp\),[\s\S]*?Color\.White\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
+ const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
+ assert.match(shared,/iconColor:Color=AksaraColors\.gold/);
+ assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(20\.dp\),iconColor\)/);
+});
+
+test('Cortex Command Library matches Main Chat search and removes explanatory clutter',()=>{
+ const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+ const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
+ assert.match(search,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(52\.dp\),radius=14\.dp/);
+ assert.match(search,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
+ assert.doesNotMatch(library,/categories=listOf/);
+ assert.doesNotMatch(library,/Text\(entry\.description/);
+ assert.doesNotMatch(library,/Copy untuk salin ke terminal/);
+ assert.match(library,/Modifier\.size\(40\.dp\)/);
+ assert.match(library,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(18\.dp\)/);
+ assert.match(s,/clipboard_history/);
+ assert.match(s,/clip\.itemCount/);
+ const entries=s.slice(s.indexOf('private val cortexCommandLibrary = listOf'),s.indexOf('@Composable\\nprivate fun CortexCommandLibrary'));
+ assert.equal(entries.split("CortexCommandEntry(").length-1,60,"expected 31 existing plus 29 new commands");
+});
+test('Cortex command dock has no separator before the placeholder',()=>{
+ const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ assert.doesNotMatch(dock,/Modifier\.width\(1\.dp\)\.height\(21\.dp\)/);
+});
+test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
+ const linux=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxScreen.kt','utf8');
+ assert.match(linux,/LocalGlassOutlineAccent provides null/);
+ assert.doesNotMatch(linux,/\.border\(/);
+});
+
+
+test('Engine switcher uses Ubuntu as the navigation alias while preserving Main Session terminal identity',()=>{
+ assert.match(s,/MAIN\("Main Session","terminal"/);
+ assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
+ const chip=s.slice(s.indexOf('private fun CortexSessionChip('),s.indexOf('private fun CortexAgentSlotPreview('));
+ assert.match(chip,/AksaraIcon\(slot\.icon,Modifier\.size\(18\.dp\)/);
+ assert.match(chip,/Text\(slot\.navigationLabel/);
+ assert.match(chip,/spring\(dampingRatio=\.88f,stiffness=650f\)/);
+ assert.match(s,/Text\(selectedSlot\.label/);
 });

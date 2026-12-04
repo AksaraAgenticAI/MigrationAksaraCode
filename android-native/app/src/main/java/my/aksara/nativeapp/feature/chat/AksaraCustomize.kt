@@ -25,10 +25,10 @@ import my.aksara.nativeapp.core.design.*
         Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),content=content)
     }
 }
-@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null) {
+@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.gold) {
     Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        AksaraIcon(icon,Modifier.size(20.dp),AksaraColors.gold)
+        AksaraIcon(icon,Modifier.size(20.dp),iconColor)
         AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
         if(value!=null) AksaraText(value,size=10.5f,color=AksaraUnifiedGlass.secondary)
     }

@@ -28,6 +28,7 @@ test('execution matrix includes absolute and physical Bash plus Node Python and 
 test('Cortex keeps Go child execution in Ubuntu guest paths without widening rootfs permissions',()=>{
   const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
   assert.match(runtime,/BROWSER=\/usr\/local\/bin\/aksara-browser/);
+  assert.match(runtime,/Files\.createSymbolicLink\(git\.toPath\(\), File\("\/usr\/bin\/git"\)\.toPath\(\)\)/);
   assert.match(runtime,/Os\.chmod\(temp\.absolutePath, 0x16D\)/);
   assert.ok(runtime.includes('private fun guestPath(context: Context, path: String)'));
   assert.ok(runtime.includes('"PATH=" + guestPath(context, originalPath)'));
@@ -42,4 +43,74 @@ test('Cortex Doctor exercises the actual gh Go-to-Git subprocess path in isolate
   assert.match(doctor,/GH_TOKEN=aksara-local-exec-probe/);
   assert.match(doctor,/GIT_CONFIG_GLOBAL=/);
   assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+});
+
+test('Cortex exposes Git to gh and opens queued browser requests in the built-in WebView',()=>{
+ const build=fs.readFileSync('android-native/scripts/build-cortex-workstation.sh','utf8');
+ const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+ const screen=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+ const manifest=fs.readFileSync('android-native/app/src/cortex/AndroidManifest.xml','utf8');
+ const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
+ assert.match(build,/ln -sfn \/usr\/bin\/git "\$root\/usr\/local\/bin\/git"/);
+ assert.match(build,/aksara-browser "\$root\/usr\/local\/bin\/aksara-browser"/);
+ assert.match(runtime,/gh auth setup-git --hostname github\.com --force/);
+ assert.match(screen,/PATH=\/usr\/local\/bin:\/usr\/bin:\/bin gh auth login/);
+ assert.match(screen,/CortexBrowserActivity\.EXTRA_URL/);
+ assert.match(manifest,/\.core\.linux\.CortexBrowserActivity/);
+ assert.match(browser,/WebView\(viewContext\)/);
+ assert.match(browser,/MIXED_CONTENT_NEVER_ALLOW/);
+ assert.match(browser,/handler\.cancel\(\)/);
+ assert.match(browser,/allowFileAccess = false/);
+});
+
+test('Aksara Browser uses shared Liquid Glass, legible address input and a floating navigation dock',()=>{
+ const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
+ assert.match(browser,/AksaraGlassSurface/);
+ assert.match(browser,/AksaraText\(/);
+ assert.match(browser,/AksaraIcon\(/);
+ assert.match(browser,/hazeSource\(haze\)/);
+ assert.match(browser,/BasicTextField\(/);
+ assert.match(browser,/AksaraUnifiedGlass\.primary/);
+ assert.match(browser,/SolidColor\(AksaraColors\.gold\)/);
+ assert.match(browser,/BrowserDockAction\("Kembali"/);
+ assert.match(browser,/navigationBarsPadding\(\)/);
+ assert.match(browser,/imePadding\(\)/);
+ assert.match(browser,/LinearProgressIndicator/);
+ assert.match(browser,/AksaraColors\.gold/);
+ assert.match(browser,/Halaman tak dapat dibuka/);
+ assert.match(browser,/onReceivedHttpError/);
+ assert.match(browser,/onRenderProcessGone/);
+ assert.match(browser,/setBackgroundColor\(AndroidColor\.rgb/);
+ assert.match(browser,/LAYER_TYPE_HARDWARE/);
+ assert.match(browser,/override fun onResume\(\)/);
+ assert.match(browser,/override fun onPause\(\)/);
+ assert.doesNotMatch(browser,/OutlinedTextField|material3\.Button/);
+});
+
+test('Cortex GitHub CLI build avoids Android-seccomp-blocked Go executable lookup',()=>{
+ const resolver=fs.readFileSync('android-native/tools/cortex-gh-safeexec/lookpath.go','utf8');
+ const module=fs.readFileSync('android-native/tools/cortex-gh-safeexec/go.mod','utf8');
+ const build=fs.readFileSync('android-native/scripts/build-cortex-workstation.sh','utf8');
+ const workflow=fs.readFileSync('.github/workflows/aksara-cortex-preview.yml','utf8');
+ assert.match(module,/module github\.com\/cli\/safeexec/);
+ assert.match(resolver,/os\.Stat\(/);
+ assert.match(resolver,/Mode\(\)\.Perm\(\).*0111/);
+ assert.doesNotMatch(resolver,/exec\.LookPath\(/);
+ assert.match(build,/go mod edit -replace="github\.com\/cli\/safeexec=/);
+ assert.match(build,/GOOS=linux GOARCH=arm64 go build/);
+ assert.match(build,/sudo install -m 755 "\$work\/gh" "\$root\/usr\/bin\/gh"/);
+ assert.match(build,/gh auth setup-git --hostname github\.com --force/);
+ assert.match(build,/credential\.https:\/\/github\.com\.helper/);
+ assert.match(workflow,/actions\/setup-go@v5/);
+ assert.match(workflow,/android-native\/tools\/cortex-gh-safeexec/);
+});
+
+test('Cortex stages the patched GitHub CLI into upgraded rootfs installs',()=>{
+ const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
+ const workflow=fs.readFileSync('.github/workflows/aksara-cortex-preview.yml','utf8');
+ assert.match(runtime,/stageGhRepair\(context\)/);
+ assert.match(runtime,/assets\.open\(repairGh\)/);
+ assert.match(runtime,/ghSha256/);
+ assert.match(workflow,/gh-linux-arm64/);
+ assert.match(workflow,/m\['ghVersion'\]=='2\.46\.0'/);
 });

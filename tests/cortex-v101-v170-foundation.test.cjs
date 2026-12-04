@@ -39,7 +39,7 @@ test('compact header removes redundant status nodes and preserves tab controls',
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   const chip=section(screen,'private fun CortexSessionChip','private fun CortexAgentSlotPreview');
   assert.match(chip,/height\(51.dp\)/);assert.doesNotMatch(chip,/Text\(status/);
-  assert.match(screen,/"GitHub" to "repo-branch"/);
+  assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
@@ -91,7 +91,7 @@ test('team handoff shares workspace and unresolved review survives queue recover
  assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
  assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
  assert.match(controller,/state\(it\).workspace==old.workspace/);
- assert.match(screen,/onMonitor=\{dialog="Runtime"\}/);
+ assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)\{dialog="Runtime"\}/);
 });
 
 test('simple settings and storage icon keep advanced functionality opt-in',()=>{
@@ -99,7 +99,7 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(c,/openrouter\/openrouter\/free/);
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
- assert.match(screen,/"Storage" to "cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("Storage","cortex-folder"/);
  assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
  assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
@@ -140,13 +140,13 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/"GitHub" to "repo-branch","Packages" to "grid","Doctor" to "activity","Storage" to "cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*AksaraSettingsRow\("Packages","grid"[\s\S]*AksaraSettingsRow\("Doctor","activity"[\s\S]*AksaraSettingsRow\("Storage","cortex-folder"/);
  const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexSessionChip');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
  assert.ok(storage.indexOf('Text("Import"')<storage.indexOf('Text("Export"')&&storage.indexOf('Text("Export"')<storage.indexOf('Text("Download"'));
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
- assert.match(screen,/Aksara app CPU, excludes Linux child processes/);
+ assert.match(screen,/App CPU excludes Linux child processes/);
  assert.doesNotMatch(screen,/Text\("CPU aplikasi Aksara sahaja/);
 });
 
