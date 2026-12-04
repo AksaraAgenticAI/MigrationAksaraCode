@@ -283,7 +283,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         }
     }
     // Clock ticks should not recreate expensive date/time format patterns.
-    val dateFormatter=remember { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",malay) }
+    val dateFormatter=remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy",malay) }
     val timeFormatter=remember { DateTimeFormatter.ofPattern("HH:mm") }
     val dateLabel=remember(clock.toLocalDate()) { clock.format(dateFormatter) }
     val calendarDay=clock.toLocalDate()
@@ -362,10 +362,13 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
-                            AksaraText(if(compact)clock.format(DateTimeFormatter.ofPattern("d MMM yyyy",malay))else dateLabel,
-                                size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                            }
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                            AksaraText(malaysiaEvent,size=if(compact)8f else 9.5f,line=12f,color=todayMuted)
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                AksaraText(malaysiaEvent.take(38),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                            }
                         }
                     }
                     TodayCard(Modifier.weight(1f).fillMaxHeight(),"Cuaca dan lokasi",onClick={ if(!permissionLocation)explainLocation() else detailWindow="weather" }) {
@@ -373,17 +376,20 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
                             if(value!=null&&permissionLocation){
-                                Spacer(Modifier.height(if(compact)2.dp else 4.dp))
-                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                    AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),Modifier.weight(1f),size=if(compact)18f else 23f,line=if(compact)22f else 28f,weight=600)
+                                AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                    AksaraText((dashboard.city?:"Lokasi semasa").take(22),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
                                 }
-                                AksaraText((dashboard.city?:"Lokasi semasa").take(38),size=9.5f,line=12f,color=todayMuted)
-                                if(!compact){
-                                    Spacer(Modifier.height(3.dp))
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),size=9.2f,line=12f,color=todayMuted)
+                                Spacer(Modifier.height(if(compact)3.dp else 6.dp))
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
                                 }
                                 if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
-                            }else AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
+                            }else{
+                                AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
+                                Spacer(Modifier.height(if(compact)3.dp else 6.dp))
+                                AksaraText("Cuaca dan angin",size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                            }
                         }
                     }
                 }
@@ -455,16 +461,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Row(Modifier.fillMaxWidth(),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraIcon("activity",Modifier.size(14.dp),todayGold)
-                            AksaraText("GitHub",Modifier.weight(1f),
+                            AksaraText("Commit Terkini",Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            if(dashboard.github?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale cache","Cache lama"),size=9f,line=12f,color=todayMuted)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
-                            if(!compact)AksaraText("Android · "+commit.sha.take(7)+" · "+
-                                (localIsoTime(commit.date) ?: "masa tiada"),
-                                size=9.7f,line=13f,color=todayMuted)
                             AksaraText(commit.message.take(90),
                                 size=10.8f,line=14f,weight=600)
                             val ciColor=when(commit.ci) {
@@ -473,10 +474,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 "Sedang berjalan" -> todayGold
                                 else -> todayMuted
                             }
-                            val buildId=BuildConfig.SOURCE_COMMIT_SHA
-                            val apkIdentity=if(buildId.isNotBlank()) "APK "+buildId.take(7)
-                                else "APK "+BuildConfig.VERSION_NAME.take(17)
-                            AksaraText(apkIdentity+" · Commit CI: "+commit.ci,
+                            AksaraText("Release APK · "+commit.ci,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }

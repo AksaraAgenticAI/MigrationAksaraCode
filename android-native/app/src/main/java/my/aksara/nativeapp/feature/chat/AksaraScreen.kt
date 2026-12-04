@@ -736,18 +736,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
-                            if(!autoFollow && list.canScrollForward && state.messages.isNotEmpty()) {
-                                AksaraButton(uiLabel("Jump to latest message","Ke mesej terkini"),{
-                                    autoFollow=true
-                                    jumpScope.launch {
-                                        val last=(list.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
-                                        list.scrollToItem(last)
-                                    }
-                                },Modifier.align(Alignment.BottomEnd)
-                                    .padding(end=12.dp,bottom=8.dp)
-                                    .testTagCompat("chat-jump-latest"),
-                                    size=10f,height=35.dp,radius=999.dp)
-                            }
                             }
                             if(state.messages.isEmpty()) FlowRow(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
@@ -757,7 +745,25 @@ const val WelcomeText = "Good to see you, curious mind."
                                     AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
                                 }
                             }
-                            if(state.messages.isNotEmpty() && state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)},Modifier.padding(horizontal=12.dp,vertical=4.dp),size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
+                            if(state.messages.isNotEmpty() && (state.nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
+                                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
+                                horizontalArrangement=Arrangement.spacedBy(6.dp),
+                                verticalAlignment=Alignment.CenterVertically
+                            ) {
+                                if(state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)},
+                                    Modifier.weight(1f),size=11f,height=37.dp,radius=999.dp,leadingText="↗")
+                                else Spacer(Modifier.weight(1f))
+                                if(!autoFollow && list.canScrollForward) AksaraButton(
+                                    uiLabel("Jump to latest message","Ke mesej terkini"),{
+                                        autoFollow=true
+                                        jumpScope.launch {
+                                            val last=(list.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
+                                            list.scrollToItem(last)
+                                        }
+                                    },Modifier.testTagCompat("chat-jump-latest"),
+                                    size=9.5f,height=33.dp,radius=999.dp
+                                )
+                            }
                             if(state.error!=null) Row(Modifier.fillMaxWidth().aksaraMotionEntrance(state.error,enabled=!state.busy).padding(horizontal=8.dp,vertical=3.dp),
                                 verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(7.dp)) {

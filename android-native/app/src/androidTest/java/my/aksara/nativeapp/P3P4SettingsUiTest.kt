@@ -11,12 +11,12 @@ class P3P4SettingsUiTest {
     @Test fun compactHubUsesSharedModalAndOnlyFourDestinations(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        listOf("Laman Utama","Novel • Perpustakaan","Studio • Jana Imej","Game").forEach {
+        listOf("Laman Utama","Sastera","Image Generation","Play Station").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
-        compose.onNodeWithText("Game").performClick()
-        compose.onNodeWithText("Game • Chess").assertExists()
+        compose.onNodeWithText("Play Station").performClick()
+        compose.onNodeWithText("Chess").assertExists()
     }
     @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }

@@ -72,32 +72,32 @@ import my.aksara.nativeapp.core.design.*
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
             // Presentation order only: keep backend/provider identity and routing order untouched.
+            // AI Horde and Agentic AI intentionally share the final row to reduce dialog height.
             val providerDisplayOrder=ProviderConnectionStatus.expected.toMutableList().apply {
                 val crow=indexOf("crowllm")
                 val kilo=indexOf("kilo")
                 if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
-            }
+            }.filterNot{it=="ai_horde"}
             providerDisplayOrder.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     pair.forEach{id->
-                        val normalized=normalizedStatus(id)
-                        AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange(id)},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-                            Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                AdaptiveProviderGlyph(id, normalized, state.providerRefreshing, state.lastProvider, state.busy, Modifier.size(15.dp))
-                                Column(Modifier.weight(1f)){
-                                    AksaraText(label(id),size=10.5f,line=13f,weight=650)
-                                    AksaraText(providerHealthLabel(id,normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
-                                }
-                            }
-                        }
+                        ProviderOverviewCard(
+                            id=id,label=label(id),normalized=normalizedStatus(id),state=state,
+                            modifier=Modifier.weight(1f),onClick={onExpandedChange(id)}
+                        )
                     }
+                    if(pair.size==1)Spacer(Modifier.weight(1f))
                 }
             }
-            AksaraGlassSurface(Modifier.fillMaxWidth().height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-                Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                    AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
-                    Column(Modifier.weight(1f)){
-                        AksaraText("Agentic AI",size=11.5f,line=15f,weight=650)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                ProviderOverviewCard(
+                    id="ai_horde",label=label("ai_horde"),normalized=normalizedStatus("ai_horde"),
+                    state=state,modifier=Modifier.weight(1f),onClick={onExpandedChange("ai_horde")}
+                )
+                AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                    Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        AksaraIcon("terminal",Modifier.size(18.dp),AksaraColors.gold)
+                        AksaraText("Agentic AI",Modifier.weight(1f),size=11.5f,line=15f,weight=650)
                     }
                 }
             }
@@ -191,6 +191,26 @@ import my.aksara.nativeapp.core.design.*
         if(expandedId.isBlank()) AksaraButton(if(state.providerRefreshing)"Refreshing…" else "Refresh",onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
     }
 }
+@Composable
+private fun ProviderOverviewCard(
+    id:String,
+    label:String,
+    normalized:String,
+    state:ChatState,
+    modifier:Modifier=Modifier,
+    onClick:()->Unit
+){
+    AksaraGlassSurface(modifier.height(47.dp).aksaraBouncyClick(onClick=onClick),radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+        Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(15.dp))
+            Column(Modifier.weight(1f)){
+                AksaraText(label,size=10.5f,line=13f,weight=650)
+                AksaraText(providerHealthLabel(id,normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+            }
+        }
+    }
+}
+
 internal fun capabilityLabel(id:String):String=when(id){
     "textToSpeech"->"Text-to-Speech";"imageToImage"->"Image-to-Image";"inpainting"->"Inpainting";"speechToText"->"Speech-to-Text";"imageGeneration"->"Image Generation";"chat"->"Chat";"reasoning"->"Reasoning";"urlContext"->"URL Context";"googleSearch"->"Google Search";"codeExecution"->"Code Execution";"structuredOutput"->"Structured Output";"multimodal"->"Vision / Media";"embeddings"->"Embeddings";"functionCalling"->"Function Calling";"browserSearch"->"Browser Search";"rerank"->"Reranking";"webFetch"->"Web Fetch";"paidSearch"->"Paid Search";"nativeRead"->"Native Web Read";"nativeCrawl"->"Native Crawl";"calculator"->"Calculator";"tavily"->"Tavily";"brave"->"Brave";"workersRest"->"Workers REST";else->id
 }
