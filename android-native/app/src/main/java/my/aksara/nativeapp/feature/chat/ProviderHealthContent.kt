@@ -20,11 +20,11 @@ import my.aksara.nativeapp.core.design.*
     expandedId:String,onExpandedChange:(String)->Unit
 ){
     val context=LocalContext.current
-    val agentNames=listOf("OpenCode","Hermes Agent")
+    val agentNames=listOf("Hermes Agent","OpenCode")
     var opencodeEvidence by remember(context){mutableStateOf("Checking")}
     var hermesEvidence by remember(context){mutableStateOf("Checking")}
     LaunchedEffect(context,expandedId){
-        if(expandedId!="opencode")return@LaunchedEffect
+        if(expandedId.isNotBlank() && expandedId!="opencode")return@LaunchedEffect
         while(true){
             val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
                 if(BuildConfig.CORTEX_PREVIEW){
@@ -57,6 +57,21 @@ import my.aksara.nativeapp.core.design.*
             hermesEvidence=health["hermes"]?: "Unknown"
             kotlinx.coroutines.delay(5000)
         }
+    }
+    val agenticReadyCount=listOf(opencodeEvidence,hermesEvidence).count{it in setOf("Installed","Verified","Installed (last inference passed)")}
+    val agenticStatus=when {
+        agenticReadyCount==2 -> "Installed · 2/2"
+        agenticReadyCount==1 -> "Partially Ready · 1/2"
+        opencodeEvidence=="Checking" || hermesEvidence=="Checking" -> "Checking…"
+        opencodeEvidence=="Interrupted" || hermesEvidence=="Interrupted" -> "Install interrupted"
+        opencodeEvidence=="Setup Required" || hermesEvidence=="Setup Required" -> "Setup required"
+        opencodeEvidence=="Not Installed" && hermesEvidence=="Not Installed" -> "Not installed"
+        else -> "Status unavailable"
+    }
+    val agenticStatusColor=when {
+        agenticReadyCount==2 -> ProviderStatusPalette.online
+        agenticReadyCount==1 || agenticStatus=="Setup required" -> ProviderStatusPalette.ready
+        else -> AksaraUnifiedGlass.secondary
     }
     val snapshot=state.providerHealth
     val backend=state.providers.firstOrNull{it.first=="backend"}?.second
@@ -95,14 +110,17 @@ import my.aksara.nativeapp.core.design.*
                     state=state,modifier=Modifier.weight(1f),onClick={onExpandedChange("ai_horde")}
                 )
                 AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-                    Row(Modifier.fillMaxSize().padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                         androidx.compose.foundation.Image(
                             painter=androidx.compose.ui.res.painterResource(R.drawable.termux_official_mark),
                             contentDescription="Termux",
-                            modifier=Modifier.size(18.dp),
+                            modifier=Modifier.size(15.dp),
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
-                        AksaraText("Agentic AI",Modifier.weight(1f),size=11.5f,line=15f,weight=650)
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
+                            AksaraText("Agentic AI",size=10.5f,line=13f,weight=650)
+                            AksaraText(agenticStatus,size=9f,line=12f,color=aksaraMotionColor(agenticStatusColor))
+                        }
                     }
                 }
             }
