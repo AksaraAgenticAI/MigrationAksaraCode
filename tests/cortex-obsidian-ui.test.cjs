@@ -161,6 +161,7 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
  assert.match(library,/Copy command/);
  assert.match(s,/CortexTutorialStep\("8 · Advanced: inspect remote"/);
  assert.doesNotMatch(s,/CortexCommandLibrary|cortexCommandLibrary|CortexCommandEntry/);
+ assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
  assert.match(s,/dialogOrigin=="Cortex Hub"/);
 });
 test('Smart Clipboard selects individual entries, pastes without sending and can clear',()=>{
@@ -183,13 +184,21 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.match(logo,/R\.drawable\.ubuntu_cortex_mark/);
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
+ assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
+ assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(54\.dp\),radius=27\.dp/);
+ const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
+ assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier\.size\(32\.dp\),tint\)/);
+ assert.doesNotMatch(thinking,/nous_research_mark/);
+ const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
+ assert.match(provider,/painterResource\(R\.drawable\.nous_research_mark\)/);
+ assert.match(provider,/Nous Research Hermes Agent/);
 });
 test('First journey prompts stand alone without glass or shadow',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const prompts=main.slice(main.indexOf('if(state.messages.isEmpty()) FlowRow'),main.indexOf('if(state.messages.isNotEmpty() &&'));
  assert.match(prompts,/AksaraText\("↗",size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.gold\)/);
  assert.match(prompts,/AksaraText\(title,size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.text\)/);
- assert.match(prompts,/Modifier\.shadow\(5\.dp,RoundedCornerShape\(999\.dp\),clip=false\)/);
+ assert.doesNotMatch(prompts,/Modifier\.shadow|\.shadow\(/);
  assert.match(prompts,/aksaraBouncyClick \{ onJourney\(question\) \}/);
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
