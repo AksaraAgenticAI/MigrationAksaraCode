@@ -7,7 +7,7 @@ const cortex=root+'cortex/java/my/aksara/nativeapp/core/linux/';
 const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=read(cortex+'CortexPreviewScreen.kt');
- for(const title of ['Account','Keyboard','Ubuntu','OpenCode','Hermes','Monitor Runtime','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ['Account','Keyboard','Ubuntu','OpenCode','Hermes','System Monitor','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('"Cortex Hub" -> AksaraSettingsCluster'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
