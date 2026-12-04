@@ -35,6 +35,18 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  for(const s of ["thinkingModeIds.forEachIndexed","Image(painter=painterResource(R.drawable.nous_research_mark)","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
  assert.ok(!thinking.includes("Slider("));
 });
+test("Plugin search is icon-only and settings share compact modal spacing",()=>{
+ const plugin=read("main/java/my/aksara/nativeapp/feature/chat/OfficialPluginsDialog.kt");
+ assert.ok(plugin.includes('AksaraIcon("search"'));
+ assert.ok(plugin.includes('contentDescription="Search skills"'));
+ assert.ok(!plugin.includes('AksaraText("Search skills"'));
+ const design=read("main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+ assert.ok(design.includes("modalContentGap = 6.dp"));
+ assert.ok(design.includes("settingsClusterVertical = 4.dp"));
+ const settings=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
+ assert.ok(settings.includes("AksaraSpacing.dialogPadding"));
+ assert.ok(settings.includes("AksaraSpacing.modalContentGap"));
+});
 test("Studio uses continuous lazy lists with no pagination or decorative settings copy",()=>{
  const s=read("main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt");
  for(const x of ["STUDIO ANTARA  V3","Kanvas menunggu imaginasi kau."," karya · storan setempat","Tiada karya sepadan."])assert.ok(!s.includes(x),x);
