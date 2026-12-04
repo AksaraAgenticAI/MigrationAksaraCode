@@ -406,7 +406,6 @@ private fun AksaraBrowserScreen(
                                 line = 10f,
                                 color = AksaraUnifiedGlass.secondary,
                                 readable = true,
-                                maxLines = 1
                             )
                         }
                         AksaraIcon("search", Modifier.size(17.dp), AksaraUnifiedGlass.secondary)
