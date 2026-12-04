@@ -523,8 +523,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     override fun onPasteTextFromClipboard(session: TerminalSession?) {
         if (session != null && session === this.session && session.isRunning) {
+            // Read the active Android clipboard item; clipboard() is the history-list API.
+            val app = getApplication<Application>()
+            val manager = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val rawText = manager.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
             // Reject control sequences from clipboard; preserve tabs, Unicode and newlines.
-            val text = clipboard().replace("\r\n","\n").replace('\r','\n')
+            val text = rawText.replace("\r\n","\n").replace('\r','\n')
                 .filter { it == '\n' || it == '\t' || !Character.isISOControl(it) }
             session.emulator?.paste(text)
         }
