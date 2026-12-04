@@ -199,7 +199,7 @@ test('Cortex Command Library matches Main Chat search and removes explanatory cl
  assert.match(s,/clipboard_history/);
  assert.match(s,/clip\.itemCount/);
  const entries=s.slice(s.indexOf('private val cortexCommandLibrary = listOf'),s.indexOf('@Composable\\nprivate fun CortexCommandLibrary'));
- assert.equal((entries.match(/CortexCommandEntry\\(/g)||[]).length,60,'expected 31 existing plus 29 new commands');
+ assert.equal(entries.split("CortexCommandEntry(").length-1,60,"expected 31 existing plus 29 new commands");
 });
 test('Cortex command dock has no separator before the placeholder',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
