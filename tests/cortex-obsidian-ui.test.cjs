@@ -184,11 +184,11 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
 });
-test('First journey prompts stand alone without glass while retaining readable shadow',()=>{
+test('First journey prompts stand alone without glass while retaining the original 5dp shadow',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const prompts=main.slice(main.indexOf('if(state.messages.isEmpty()) FlowRow'),main.indexOf('if(state.messages.isNotEmpty() &&'));
  assert.match(prompts,/AksaraText\("↗  \$title"/);
- assert.match(prompts,/readable=true/);
+ assert.match(prompts,/Modifier\.shadow\(5\.dp,RoundedCornerShape\(999\.dp\),clip=false\)/);
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
 test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
