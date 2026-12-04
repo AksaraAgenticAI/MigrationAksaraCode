@@ -131,7 +131,7 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
 });
 
 test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()=>{
- assert.match(s,/WorkspaceHeaderIcon\("search","Command Library"/);
+ assert.match(s,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
  assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex Hub"/);
  assert.match(s,/WorkspaceHeaderIcon\("settings","Settings"/);
  assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
@@ -150,30 +150,48 @@ test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
  assert.match(s,/AksaraSettingsRow\("System Monitor","gauge"/);
 });
 
-test('Command Library is searchable, scrollable and copies each exact command',()=>{
- assert.match(s,/private fun CortexCommandLibrary\(/);
- assert.match(s,/private val cortexCommandLibrary = listOf/);
- assert.match(s,/CortexSearchField\(query/);
- const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
- assert.match(library,/expandedCategories/);
- assert.match(library,/visibleCategories/);
- assert.match(library,/items\(entries\)/);
- assert.match(library,/category-\$category/);
- assert.doesNotMatch(library,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(s,/LazyColumn\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
- assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\(entry\.title,entry\.command\)\)/);
- for(const command of ["aksara-doctor --network","git status --short --branch","gh auth status","gh pr list --limit 10","aksara-agents run opencode","aksara-agents run hermes","dpkg-query -W"]) {
-   assert.ok(s.includes(command),"missing command: " + command);
- }
+test('Tutorial Library replaces the command catalogue with searchable step-by-step guides',()=>{
+ assert.match(s,/private fun CortexTutorialLibrary\(/);
+ assert.match(s,/private val cortexTutorials=listOf/);
+ assert.match(s,/CortexTutorial\("Git & GitHub","Connect GitHub","Beginner → Advanced"/);
+ const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+ assert.match(library,/CortexSearchField\(query/);
+ assert.match(library,/LazyColumn/);
+ assert.match(library,/items\(tutorial\.steps\)/);
+ assert.match(library,/Copy command/);
+ assert.match(s,/CortexTutorialStep\("8 · Advanced: inspect remote"/);
+ assert.doesNotMatch(s,/CortexCommandLibrary|cortexCommandLibrary|CortexCommandEntry/);
  assert.match(s,/dialogOrigin=="Cortex Hub"/);
 });
+test('Smart Clipboard selects individual entries, pastes without sending and can clear',()=>{
+ assert.match(s,/clipboardItems=vm\.clipboard\(\)\.map/);
+ assert.match(s,/setInput\(item\);closeDialog\(\)/);
+ assert.match(s,/Text\("Clear",color=uiAccent\(\)\)/);
+ assert.match(s,/remove\("clipboard_history"\)/);
+ assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\("", ""\)\)/);
+ assert.match(s,/Tap to paste · not sent/);
+ assert.doesNotMatch(s,/clipboardPreview/);
+});
 
+test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
+ const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
+ assert.match(selector,/R\.drawable\.ubuntu_cortex_mark/);
+ assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
+ assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
+});
+test('First journey prompts stand alone without glass while retaining readable shadow',()=>{
+ const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
+ const prompts=main.slice(main.indexOf('if(state.messages.isEmpty()) FlowRow'),main.indexOf('if(state.messages.isNotEmpty() &&'));
+ assert.match(prompts,/AksaraText\("↗  \$title"/);
+ assert.match(prompts,/readable=true/);
+ assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
+});
 test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
  const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceLiveActivity(true)')[0];
  assert.match(s,/Spacer\(Modifier\.height\(5\.dp\)\)/);
- assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Command Library"/);
+ assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
  assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
  assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
@@ -183,32 +201,25 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
 });
 test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
- assert.match(s,/Text\(entry\.command,color=uiTextColor\(pale\)/);
- assert.match(s,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(18\.dp\),[\s\S]*?Color\.White\)/);
+ assert.match(s,/Text\(step\.command,color=uiTextColor\(pale\)/);
+ assert.match(s,/TextButton\(onClick=\{clipboard\.setPrimaryClip\(ClipData\.newPlainText\(step\.title,step\.command\)\)/);
  assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.gold/);
  assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(20\.dp\),iconColor\)/);
 });
 
-test('Cortex Command Library matches Main Chat search and removes explanatory clutter',()=>{
- const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+test('Tutorial Library uses searchable scrollable cards and copyable code steps',()=>{
+ const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private fun CortexCompactMetrics('));
  const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
  assert.match(search,/AksaraGlobalSearchField\(/);
- assert.match(library,/val categories=listOf\("Aksara","Ubuntu","Git","Hermes","OpenCode"\)/);
- assert.match(library,/expandedCategories/);
- assert.match(library,/if\(expanded\) items\(entries\)/);
- assert.doesNotMatch(library,/selectedCategory|horizontalScroll\(rememberScrollState\(\)\)/);
- assert.doesNotMatch(search,/Text\("Search"/);
- assert.match(s,/AksaraSettingsRow\("Packages","package"/);
- assert.doesNotMatch(library,/Text\(entry\.description/);
- assert.doesNotMatch(library,/Copy untuk salin ke terminal/);
- assert.match(library,/Modifier\.size\(40\.dp\)/);
- assert.match(library,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(18\.dp\)/);
+ assert.match(library,/CortexSearchField\(query/);
+ assert.match(library,/LazyColumn/);
+ assert.match(library,/items\(tutorial\.steps\)/);
+ assert.match(library,/Copy command/);
  assert.match(s,/clipboard_history/);
  assert.match(s,/clip\.itemCount/);
- const entries=s.slice(s.indexOf('private val cortexCommandLibrary = listOf'),s.indexOf('@Composable\\nprivate fun CortexCommandLibrary'));
- assert.equal(entries.split("CortexCommandEntry(").length-1,200,"expected 200 searchable Cortex commands");
+ assert.doesNotMatch(s,/CortexCommandEntry|cortexCommandLibrary/);
 });
 test('Cortex command dock has no separator before the placeholder',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
