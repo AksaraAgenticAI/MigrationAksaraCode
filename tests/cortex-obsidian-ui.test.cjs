@@ -178,8 +178,9 @@ test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizin
  assert.doesNotMatch(s,/height\(54\.dp\)/);
 });
 test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
+ const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
  const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(selector,/R\.drawable\.ubuntu_cortex_mark/);
+ assert.match(logo,/R\.drawable\.ubuntu_cortex_mark/);
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
 });
@@ -240,7 +241,7 @@ test('Engine selector replaces the three tabs while preserving Ubuntu terminal i
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
  assert.match(s,/CortexEngineSelector\(selectedSlot,onSelect=vm::selectSlot\)/);
- assert.match(s,/Text\(\s*selectedSlot\.navigationLabel/);
+ assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
 test('Floating engine dropdown uses official logos, neutral active material and Customize text color',()=>{
@@ -249,7 +250,7 @@ test('Floating engine dropdown uses official logos, neutral active material and 
  assert.match(selector,/role=LiquidGlassRole\.Floating/);
  assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
  assert.match(selector,/uiTextColor\(pale\)/);
- assert.match(s,/R\.drawable\.ubuntu_circle_of_friends/);
+ assert.match(s,/R\.drawable\.ubuntu_cortex_mark/);
  assert.match(s,/R\.drawable\.opencode_official_mark/);
  assert.match(s,/R\.drawable\.nous_research_mark/);
  assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
