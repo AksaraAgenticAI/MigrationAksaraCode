@@ -47,7 +47,7 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(s.includes('StudioSectionHeader("Kualiti")'));
  assert.ok(s.includes('StudioSectionHeader("Seed")'));
  assert.ok(s.includes('listOf("1:1","4:5","9:16","16:9","3:2")'));
- assert.ok(s.includes("jangan hantar data sensitif"));
+ assert.ok(!s.includes("jangan hantar data sensitif"));
  assert.ok(s.includes("if(message.isNotBlank())"));
 });
 test("Cortex tab retains selectable semantics without rectangular indication",()=>{
