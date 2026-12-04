@@ -32,6 +32,7 @@ import my.aksara.nativeapp.feature.voice.VoiceScreen
 import my.aksara.engine.voice.VoiceState
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.feature.studio.StudioContent
+import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.feature.library.LibraryContent
 import my.aksara.nativeapp.feature.library.NovelContent
 import my.aksara.nativeapp.feature.tools.*
@@ -49,6 +50,15 @@ import my.aksara.nativeapp.feature.tools.*
     onJumpToMessage:(String)->Unit={},
     onVoiceState:(String,Boolean)->Unit={_,_->},
     selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear,literarySearchId:Int=-1,onAttachWorkspace:(android.net.Uri)->Unit={}) {
+    // Shared browser is a native full-screen surface, launched directly from Aksara Hub.
+    if(kind=="browser") {
+        val context=LocalContext.current
+        LaunchedEffect(kind) {
+            runCatching { context.startActivity(Intent(context,AksaraBrowserActivity::class.java)) }
+            onClose()
+        }
+        return
+    }
     // Android Lite: preserve the engines on disk, but expose no inactive entry points.
     if(kind=="code" || kind=="terminal" || kind=="engines") return
     if(kind=="chess"){
