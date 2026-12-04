@@ -1356,7 +1356,7 @@ private val cortexTutorials=listOf(
     )),
     CortexTutorial("AI & API Integration","Connect an AI API","Beginner → Advanced","Simpan API key dalam environment atau secret store. Jangan letak credential dalam source code atau log.",listOf(
         CortexTutorialStep("Prepare environment","Tetapkan variable untuk sesi semasa.","export AI_API_KEY='YOUR_KEY'","Jangan paparkan nilai key."),
-        CortexTutorialStep("Verify presence","Semak variable tanpa mencetak kandungannya.","test -n \"$AI_API_KEY\" && echo 'API key configured'","Hanya status konfigurasi dipaparkan."),
+        CortexTutorialStep("Verify presence","Semak variable tanpa mencetak kandungannya.","test -n \"\$AI_API_KEY\" && echo 'API key configured'","Hanya status konfigurasi dipaparkan."),
         CortexTutorialStep("Provider request","Gunakan endpoint dan model rasmi provider.","","Rujuk dokumentasi provider untuk URL, headers dan schema."),
         CortexTutorialStep("Rotate exposed keys","Jika key terdedah, revoke dan cipta key baharu.","unset AI_API_KEY","Variable dibuang daripada shell semasa.")
     )),
