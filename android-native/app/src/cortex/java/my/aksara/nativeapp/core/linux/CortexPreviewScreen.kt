@@ -1449,16 +1449,14 @@ private fun CortexCommandLibrary() {
         CortexSearchField(query,{query=it})
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             visibleCategories.forEach { category ->
-                val entries=remember(query) {
-                    cortexCommandLibrary.filter { entry ->
-                        entry.category==category && (
-                            query.isBlank() ||
-                            category.contains(query.trim(),true) ||
-                            entry.title.contains(query,true) ||
-                            entry.command.contains(query,true) ||
-                            entry.description.contains(query,true)
-                        )
-                    }
+                val entries=cortexCommandLibrary.filter { entry ->
+                    entry.category==category && (
+                        query.isBlank() ||
+                        category.contains(query.trim(),true) ||
+                        entry.title.contains(query,true) ||
+                        entry.command.contains(query,true) ||
+                        entry.description.contains(query,true)
+                    )
                 }
                 val expanded=category in expandedCategories || query.isNotBlank()
                 item(key="category-$category") {
