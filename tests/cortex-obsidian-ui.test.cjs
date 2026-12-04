@@ -23,14 +23,14 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
 
-test('Cortex dialogs have one dismiss affordance and fixed slots cannot be closed',()=>{
+test('Cortex engine selector keeps all three engines without tab semantics',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexEngineSelector\(/);
- assert.match(s,/aksaraMotionClick\(selected=selected,onClick=onSelect\)/);
- const motion=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt','utf8');
- assert.match(motion,/pressLayer\.selectable\([\s\S]*?role=Role.Tab/);
- assert.match(s,/key\(slot\)/);
+ assert.match(s,/DropdownMenu\(\s*expanded=expanded/);
+ assert.match(s,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
+ assert.match(s,/CortexSlot\.entries\.forEach/);
+ assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
 test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
  assert.match(s,/CortexCompactMetrics\(runtimeMetrics\)/);
