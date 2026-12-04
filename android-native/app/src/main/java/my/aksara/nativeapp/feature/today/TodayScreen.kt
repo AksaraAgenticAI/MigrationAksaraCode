@@ -463,7 +463,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraText("Commit Terkini",Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            if(dashboard.github?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale cache","Cache lama"),size=9f,line=12f,color=todayMuted)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
