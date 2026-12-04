@@ -1004,7 +1004,7 @@ private fun CortexEngineLogo(slot:CortexSlot,modifier:Modifier=Modifier) {
     val resource=when(slot) {
         CortexSlot.MAIN -> R.drawable.ubuntu_circle_of_friends
         CortexSlot.OPENCODE -> R.drawable.opencode_official_mark
-        CortexSlot.HERMES -> R.drawable.aksara_hermes_agent
+        CortexSlot.HERMES -> R.drawable.nous_research_mark
     }
     Image(
         painter=painterResource(resource),

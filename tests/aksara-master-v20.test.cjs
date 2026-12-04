@@ -63,7 +63,7 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  assert.ok(motion.includes("pressLayer.clickable("));
  assert.ok(s.includes('R.drawable.ubuntu_circle_of_friends'));
  assert.ok(s.includes('R.drawable.opencode_official_mark'));
- assert.ok(s.includes('R.drawable.aksara_hermes_agent'));
+ assert.ok(s.includes('R.drawable.nous_research_mark'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
