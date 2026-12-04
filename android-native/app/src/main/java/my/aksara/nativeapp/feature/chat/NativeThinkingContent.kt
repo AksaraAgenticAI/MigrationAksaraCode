@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,14 +9,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
@@ -44,8 +41,7 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
                 val tint=aksaraMotionColor(if(active==index)uiAccent() else AksaraColors.muted)
                 Column(Modifier.weight(1f).aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Box(Modifier.size(42.dp).background(Brush.radialGradient(listOf(tint.copy(alpha=if(active==index).22f else 0f),Color.Transparent)),CircleShape),contentAlignment=Alignment.Center){
-                        if(id=="adaptive") Image(painter=painterResource(R.drawable.nous_research_mark),contentDescription="Hermes Agent",modifier=Modifier.size(29.dp))
-                        else AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
+                        AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
                     }
                     Text(thinkingModeLabel(id),style=AksaraTypography.style(12f,16f,650,tint),textAlign=TextAlign.Center)
                     Text(thinkingModePhrases[index],Modifier.fillMaxWidth(),style=AksaraTypography.style(9f,12f,400,tint),textAlign=TextAlign.Center)

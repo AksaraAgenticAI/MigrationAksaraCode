@@ -52,7 +52,7 @@ const checks=[
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt",
     [
       "thinkingModeIds.forEachIndexed",
-      "Image(painter=painterResource(R.drawable.nous_research_mark)",
+      "AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)",
       "semantics{selected=active==index}",
       "hapticFeedback=false",
       "CircleShape"

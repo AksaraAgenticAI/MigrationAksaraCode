@@ -32,7 +32,7 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
  assert.ok(!search.includes("Sesi Terkini ("));
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
- for(const s of ["thinkingModeIds.forEachIndexed","Image(painter=painterResource(R.drawable.nous_research_mark)","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
+ for(const s of ["thinkingModeIds.forEachIndexed","AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
  assert.ok(!thinking.includes("Slider("));
 });
 test("Plugin search is icon-only and settings share compact modal spacing",()=>{

@@ -1053,7 +1053,7 @@ private fun CortexEngineSelector(
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
         AksaraGlassSurface(
-            Modifier.height(40.dp).widthIn(min=112.dp,max=154.dp)
+            Modifier.height(40.dp).widthIn(min=112.dp,max=138.dp)
                 .aksaraBouncyClick(onClick={expanded=true}),
             radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,
             border=Color.Transparent,refractionScale=.35f
@@ -1181,7 +1181,7 @@ private fun CortexCommandBar(
         }
         return
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp),radius=27.dp,blur=1.dp,
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=1.dp,
         role=LiquidGlassRole.Floating,border=edge) {
         Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
@@ -1401,11 +1401,6 @@ private fun CortexTutorialLibrary() {
     } else {
         val tutorial=selected!!
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick={selected=null;copied=""}) { Text("← Library",color=uiAccent()) }
-                Spacer(Modifier.weight(1f))
-                Text(tutorial.level,color=uiTextColor(muted),fontSize=9.sp)
-            }
             Text(tutorial.title,color=uiTextColor(pale),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
             Text(tutorial.introduction,color=uiTextColor(muted),fontSize=11.sp,lineHeight=17.sp)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
