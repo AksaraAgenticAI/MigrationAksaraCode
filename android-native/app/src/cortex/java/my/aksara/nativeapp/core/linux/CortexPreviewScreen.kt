@@ -1246,6 +1246,7 @@ private val cortexCommandLibrary = listOf(
     CortexCommandEntry("Aksara","Agent Inventory","Semak agent yang tersedia.","aksara-agents list"),
     CortexCommandEntry("Aksara","Capability Details","Papar senarai capability secara terperinci.","aksara-capabilities --help"),
     CortexCommandEntry("Linux","Current User","Papar identiti pengguna aktif.","whoami"),
+    CortexCommandEntry("Linux","Hostname","Papar nama host persekitaran Linux.","hostname"),
     CortexCommandEntry("Linux","User Groups","Papar UID, GID dan kumpulan pengguna.","id"),
     CortexCommandEntry("Linux","System Uptime","Papar tempoh sistem berjalan.","uptime"),
     CortexCommandEntry("Linux","Current Date","Papar tarikh dan masa ISO.","date -Is"),
