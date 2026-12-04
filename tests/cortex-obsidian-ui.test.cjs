@@ -155,8 +155,11 @@ test('Command Library is searchable, scrollable and copies each exact command',(
  assert.match(s,/private val cortexCommandLibrary = listOf/);
  assert.match(s,/CortexSearchField\(query/);
  const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
- assert.match(library,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(library,/categories=listOf\("All","Aksara","Git","Ubuntu","OpenCode","Hermes","Suggested"\)/);
+ assert.match(library,/expandedCategories/);
+ assert.match(library,/visibleCategories/);
+ assert.match(library,/items\(entries\)/);
+ assert.match(library,/category-\$category/);
+ assert.doesNotMatch(library,/horizontalScroll\(rememberScrollState\(\)\)/);
  assert.match(s,/LazyColumn\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
  assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\(entry\.title,entry\.command\)\)/);
  for(const command of ["aksara-doctor --network","git status --short --branch","gh auth status","gh pr list --limit 10","aksara-agents run opencode","aksara-agents run hermes","dpkg-query -W"]) {
