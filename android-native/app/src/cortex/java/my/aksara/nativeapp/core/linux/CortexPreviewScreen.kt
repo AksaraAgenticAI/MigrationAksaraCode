@@ -972,7 +972,7 @@ private fun CortexStorageBrowser(
             Text(if(folder.isEmpty()) "/home" else "/$folder",color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
             if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=uiAccent()) }
         }
-        CortexSearchField(query,{query=it},"Search Files…")
+        CortexSearchField(query,{query=it})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick=onImport) { Text("Import",color=uiAccent()) }
             TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected?.let{it.bytes<=256L*1024*1024}==true) { Text("Export",color=if(selected!=null)uiAccent() else muted) }
