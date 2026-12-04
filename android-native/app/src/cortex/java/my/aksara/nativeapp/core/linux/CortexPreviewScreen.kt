@@ -1149,7 +1149,7 @@ private fun CortexCommandBar(
         animationSpec=tween(140),label="Command focus")
     if(adaptive) {
         val style=AksaraTypography.style(12f,18f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body)
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=1.dp,
+        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp),radius=27.dp,blur=1.dp,
             role=LiquidGlassRole.Floating,border=edge) {
             AdaptiveComposerLayout(draft=value,style=style,animate=aksaraAnimationsEnabled(),
                 attachment={
@@ -1181,7 +1181,7 @@ private fun CortexCommandBar(
         }
         return
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp),radius=27.dp,blur=1.dp,
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=1.dp,
         role=LiquidGlassRole.Floating,border=edge) {
         Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
