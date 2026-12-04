@@ -427,7 +427,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
-  assert.match(notification,/App Notifications",Modifier\.fillMaxWidth\(\)\.heightIn\(min=43\.dp\)/);
+  assert.match(notification,/NotificationCenteredLabel\("App Notifications",12f,FontWeight\.SemiBold\)/);
   assert.match(notification,/heightIn\(min=43\.dp\)/);
   assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
   assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
