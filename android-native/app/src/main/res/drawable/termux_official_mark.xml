@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Official Termux launcher foreground mark, adapted from termux/termux-app
+         app/src/main/res/drawable/ic_foreground.xml (GPL-3.0-only). -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,38 h6 l12,16 l-12,16 h-6 l12,-16" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M56,66 h18 v4 h-18" />
+</vector>
