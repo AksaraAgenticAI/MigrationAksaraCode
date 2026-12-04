@@ -236,7 +236,7 @@ test('Floating engine dropdown uses official logos, neutral active material and 
  assert.match(selector,/uiTextColor\(pale\)/);
  assert.match(s,/R\.drawable\.ubuntu_circle_of_friends/);
  assert.match(s,/R\.drawable\.opencode_official_mark/);
- assert.match(s,/R\.drawable\.aksara_hermes_agent/);
+ assert.match(s,/R\.drawable\.nous_research_mark/);
  assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
  assert.doesNotMatch(selector,/SessionChip|Role\.Tab/);
 });
