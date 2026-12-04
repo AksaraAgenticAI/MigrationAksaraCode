@@ -187,7 +187,8 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
 test('First journey prompts stand alone without glass while retaining the original 5dp shadow',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const prompts=main.slice(main.indexOf('if(state.messages.isEmpty()) FlowRow'),main.indexOf('if(state.messages.isNotEmpty() &&'));
- assert.match(prompts,/AksaraText\("↗  \$title"/);
+ assert.match(prompts,/AksaraText\("↗",size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.gold\)/);
+ assert.match(prompts,/AksaraText\(title,size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.text\)/);
  assert.match(prompts,/Modifier\.shadow\(5\.dp,RoundedCornerShape\(999\.dp\),clip=false\)/);
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
