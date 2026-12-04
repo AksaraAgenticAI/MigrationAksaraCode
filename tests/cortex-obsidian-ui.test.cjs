@@ -35,7 +35,7 @@ test('Cortex dialogs have one dismiss affordance and fixed slots cannot be close
 test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
  assert.match(s,/CortexCompactMetrics\(runtimeMetrics\)/);
  assert.match(s,/App CPU excludes Linux child processes/);
- assert.match(s,/Monitor Runtime/);
+ assert.match(s,/System Monitor/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -147,7 +147,7 @@ test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
  const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage","cortex-folder"/);
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
- assert.match(s,/AksaraSettingsRow\("Monitor Runtime","gauge"/);
+ assert.match(s,/AksaraSettingsRow\("System Monitor","gauge"/);
 });
 
 test('Command Library is searchable, scrollable and copies each exact command',()=>{
@@ -179,9 +179,34 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
 test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
  assert.match(s,/Text\(entry\.command,color=uiTextColor\(pale\)/);
- assert.match(s,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(16\.dp\),if\(copied==entry\.title\)green else AksaraUnifiedGlass\.primary\)/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.White\.copy\(alpha=\.14f\)\)/);
+ assert.match(s,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(18\.dp\),[\s\S]*?Color\.White\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.gold/);
  assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(20\.dp\),iconColor\)/);
+});
+
+test('Cortex Command Library matches Main Chat search and removes explanatory clutter',()=>{
+ const library=s.slice(s.indexOf('private fun CortexCommandLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+ const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
+ assert.match(search,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(52\.dp\),radius=14\.dp/);
+ assert.match(search,/AksaraIcon\("search",Modifier\.size\(18\.dp\)/);
+ assert.doesNotMatch(library,/categories=listOf/);
+ assert.doesNotMatch(library,/Text\(entry\.description/);
+ assert.doesNotMatch(library,/Copy untuk salin ke terminal/);
+ assert.match(library,/Modifier\.size\(40\.dp\)/);
+ assert.match(library,/AksaraIcon\(if\(copied==entry\.title\)"check" else "copy",Modifier\.size\(18\.dp\)/);
+ assert.match(s,/clipboard_history/);
+ assert.match(s,/clip\.itemCount/);
+ const entries=s.slice(s.indexOf('private val cortexCommandLibrary = listOf'),s.indexOf('@Composable\\nprivate fun CortexCommandLibrary'));
+ assert.equal((entries.match(/CortexCommandEntry\\(/g)||[]).length,59,'expected 30 existing plus 29 new commands');
+});
+test('Cortex command dock has no separator before the placeholder',()=>{
+ const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ assert.doesNotMatch(dock,/Modifier\.width\(1\.dp\)\.height\(21\.dp\)/);
+});
+test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
+ const linux=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxScreen.kt','utf8');
+ assert.match(linux,/LocalGlassOutlineAccent provides null/);
+ assert.doesNotMatch(linux,/\.border\(/);
 });
