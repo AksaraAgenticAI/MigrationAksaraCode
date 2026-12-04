@@ -211,3 +211,14 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
  assert.match(linux,/LocalGlassOutlineAccent provides null/);
  assert.doesNotMatch(linux,/\.border\(/);
 });
+
+
+test('Engine switcher uses Ubuntu as the navigation alias while preserving Main Session terminal identity',()=>{
+ assert.match(s,/MAIN\("Main Session","terminal"/);
+ assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
+ const chip=s.slice(s.indexOf('private fun CortexSessionChip('),s.indexOf('private fun CortexAgentSlotPreview('));
+ assert.match(chip,/AksaraIcon\(slot\.icon,Modifier\.size\(18\.dp\)/);
+ assert.match(chip,/Text\(slot\.navigationLabel/);
+ assert.match(chip,/spring\(dampingRatio=\.88f,stiffness=650f\)/);
+ assert.match(s,/Text\(selectedSlot\.label/);
+});
