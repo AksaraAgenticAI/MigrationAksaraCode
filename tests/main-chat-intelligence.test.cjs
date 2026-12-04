@@ -102,3 +102,49 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.ubuntu_circle_of_friends\)/);
 });
+
+
+test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within their UI contracts",()=>{
+ const search=read("feature/chat/AksaraSearchHub.kt");
+ assert.match(search,/icon="new-message"[^\n]*contentColor=androidx\.compose\.ui\.graphics\.Color\.White/);
+
+ const today=read("feature/today/TodayScreen.kt");
+ assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
+ assert.match(today,/String\.format\(Locale\.US,"%.1f°C",value\.celsius\),size=if\(compact\)25f else 33f/);
+ assert.match(today,/AksaraText\(dateLabel,Modifier\.weight\(1f\)/);
+ assert.match(today,/AksaraText\(\(dashboard\.city\?:"Lokasi semasa"\)\.take\(22\),Modifier\.weight\(1f\)/);
+ assert.match(today,/AksaraText\(malaysiaEvent\.take\(38\),Modifier\.weight\(1f\)/);
+ assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);
+ assert.doesNotMatch(today,/Android ·|commit\.sha|localIsoTime\(commit\.date\)|apkIdentity/);
+ assert.doesNotMatch(today,/AksaraIcon\("activity"/);
+ assert.match(today,/"Commit Terkini"/);
+ assert.match(today,/"Release APK · "\+commit\.ci/);
+
+ const hub=read("feature/chat/AksaraHub.kt");
+ for(const label of ["HubDestination(\"Sastera\"","HubDestination(\"Image Generation\"","HubDestination(\"Play Station\""]) assert.ok(hub.includes(label));
+ const overlay=read("feature/chat/AksaraOverlay.kt");
+ assert.match(overlay,/FeatureRow\("Chess"/);
+ assert.match(overlay,/FeatureRow\("Cahaya vs Gelap"/);
+ assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
+
+ const notification=read("feature/chat/AksaraNotificationSettings.kt");
+ assert.match(notification,/NotificationCenteredLabel/);
+ assert.match(notification,/textAlign=TextAlign\.Center/);
+
+ const providers=read("feature/chat/ProviderHealthContent.kt");
+ assert.match(providers,/ProviderConnectionStatus\.expected\.filterNot\{it=="ai_horde"\}/);
+ assert.match(providers,/id="ai_horde"/);
+ assert.match(providers,/AksaraText\("Agentic AI"/);
+
+ const chat=read("feature/chat/AksaraScreen.kt");
+ const actions=chat.slice(chat.indexOf("actions={"),chat.indexOf("\n                        }\n                    )",chat.indexOf("actions={")));
+ assert.match(actions,/Jump to latest message/);
+ assert.ok(actions.indexOf("Jump to latest message")<actions.indexOf("ReactiveThinkingButton"));
+ assert.doesNotMatch(chat,/Modifier\.align\(Alignment\.BottomEnd\)[\s\S]{0,180}chat-jump-latest/);
+
+ const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
+ assert.match(cortex,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
+ assert.match(cortex,/Text\(slot\.navigationLabel/);
+ assert.match(cortex,/Text\(selectedSlot\.label/);
+ assert.match(cortex,/engine switcher icon spring/);
+});
