@@ -343,15 +343,14 @@ fun StudioContent() {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            AksaraButton(if(busy)"Hentikan penjanaan" else "✦  Jana Imej",{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.trim().length>=4&&picking==0,contentColor=AksaraColors.gold)
-            Spacer(Modifier.height(5.dp));AksaraButton("Studio Audio · TTS",{studioDialog="speech"},Modifier.fillMaxWidth(),height=34.dp,size=11f,enabled=!busy)
+            AksaraButton(if(busy)"Hentikan penjanaan" else "Generate Image",{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.trim().length>=4&&picking==0,contentColor=AksaraColors.gold)
             if(message.isNotBlank()){Spacer(Modifier.height(5.dp));AksaraText(message,size=10.5f,line=15f,color=AksaraColors.muted)}
         }
         StudioPage.GALLERY.name,StudioPage.HISTORY.name->{
             val gallery=page==StudioPage.GALLERY.name
             AksaraText(if(gallery)"Galeri Studio" else "Sejarah penjanaan",size=14f,weight=650,family=AksaraTypography.heading)
             Spacer(Modifier.height(8.dp))
-            StudioInput(search,{search=it.take(100)},"Cari karya atau model",39.dp)
+            AksaraGlobalSearchField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),placeholder="",contentDescription=if(gallery)"Carian Galeri Studio" else "Carian Sejarah Studio",height=39.dp,maxLength=100)
             Spacer(Modifier.height(8.dp))
             val found=records.filter{search.isBlank()||it.prompt.contains(search,true)||it.model.contains(search,true)}
             // One continuous, virtualized list: no page counters or navigation arrows.
@@ -383,7 +382,7 @@ fun StudioContent() {
         }
         else->{
             StudioSectionHeader("Settings")
-            listOf(Triple("klein","FLUX.2 Klein","Nisbah fleksibel · seed"),Triple("schnell","FLUX.1 Schnell","Pantas · 1:1"),Triple("ovh","OVH Beta","Eksperimen · 1:1"),Triple("horde","AI Horde","Queue sukarelawan · 512×512 · jangan hantar data sensitif")).forEach{(id,label,note)->
+            listOf(Triple("klein","FLUX.2 Klein","Nisbah fleksibel · seed"),Triple("schnell","FLUX.1 Schnell","Pantas · 1:1"),Triple("ovh","OVH Beta","Eksperimen · 1:1"),Triple("horde","AI Horde","Queue sukarelawan · 512×512")).forEach{(id,label,note)->
                 AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selectModel(id)},radius=13.dp,border=if(model==id)AksaraColors.gold else AksaraColors.border){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){AksaraText(label,size=13f,weight=650);AksaraText(note,size=10f,color=AksaraColors.muted)};if(model==id)AksaraText("✓",color=AksaraColors.gold)}};Spacer(Modifier.height(6.dp))
             }
             StudioSectionHeader("Nisbah")
