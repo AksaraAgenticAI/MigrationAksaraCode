@@ -234,7 +234,7 @@ internal fun AksaraSearchHub(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage)
+                AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewMessage,Modifier.fillMaxWidth(),icon="new-message",height=45.dp,size=11.5f,enabled=canManage,contentColor=androidx.compose.ui.graphics.Color.White)
             } else {
                 AksaraModalPages(
                     Modifier.weight(1f).fillMaxWidth(),
