@@ -746,7 +746,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
-                                    Box(Modifier.shadow(5.dp,RoundedCornerShape(999.dp),clip=false).height(37.dp)
+                                    Box(Modifier.height(37.dp)
                                         .aksaraBouncyClick { onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
                                         Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
                                             AksaraText("↗",size=11.5f,line=16.1f,weight=500,color=AksaraColors.gold)
