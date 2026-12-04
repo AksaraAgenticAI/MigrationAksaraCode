@@ -1,0 +1,61 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.join(__dirname,"../android-native/app/src");
+const read=(source,p)=>fs.readFileSync(path.join(root,source,p),"utf8");
+
+test("Aksara Hub opens the shared browser directly as item two",()=>{
+ const hub=read("main/java/my/aksara/nativeapp/feature/chat","AksaraHub.kt");
+ const website=hub.indexOf('HubDestination("Laman Utama"');
+ const browser=hub.indexOf('HubDestination("Browser"');
+ const literature=hub.indexOf('HubDestination("Sastera"');
+ assert.ok(website>=0 && browser>website && literature>browser);
+ assert.match(hub,/HubDestination\("Browser","Shared web browser","globe","browser"\)/);
+ assert.match(hub,/destination\.route=="browser"[\s\S]{0,160}Color\.White/);
+ const overlay=read("main/java/my/aksara/nativeapp/feature/chat","AksaraOverlay.kt");
+ assert.match(overlay,/kind=="browser"[\s\S]{0,300}AksaraBrowserActivity::class\.java/);
+});
+
+test("Cortex Hub routes Browser through the aksara-browser terminal command",()=>{
+ const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexPreviewScreen.kt");
+ const hub=cortex.slice(cortex.indexOf('"Cortex Hub" -> AksaraSettingsCluster'),cortex.indexOf('"Command Library" -> CortexCommandLibrary'));
+ const github=hub.indexOf('AksaraSettingsRow("GitHub"');
+ const browser=hub.indexOf('AksaraSettingsRow("Browser"');
+ const packages=hub.indexOf('AksaraSettingsRow("Packages"');
+ assert.ok(github>=0 && browser>github && packages>browser);
+ assert.match(hub,/vm\.submit\("aksara-browser"\)/);
+ assert.match(hub,/iconColor=Color\.White/);
+});
+
+test("Both Hub entry points use one shared browser activity and unified glass URL header",()=>{
+ const shared=read("main/java/my/aksara/nativeapp/feature/browser","AksaraBrowserActivity.kt");
+ const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexBrowserActivity.kt");
+ const manifest=fs.readFileSync(path.join(root,"main/AndroidManifest.xml"),"utf8");
+ assert.match(shared,/open class AksaraBrowserActivity/);
+ assert.match(shared,/AksaraIcon\("globe", Modifier\.size\(20\.dp\), Color\.White\)/);
+ assert.match(shared,/AksaraIcon\("search", Modifier\.size\(17\.dp\)/);
+ assert.match(shared,/Modifier\.align\(Alignment\.TopCenter\)[\s\S]{0,1200}AksaraGlassSurface/);
+ assert.match(cortex,/CortexBrowserActivity : AksaraBrowserActivity\(\)/);
+ assert.match(manifest,/\.feature\.browser\.AksaraBrowserActivity/);
+});
+
+test("Studio image action, temporary TTS hiding, and AI Horde settings copy are UI-only",()=>{
+ const studio=read("main/java/my/aksara/nativeapp/feature/studio","StudioWorkspace.kt");
+ assert.match(studio,/else "Generate Image"/);
+ assert.doesNotMatch(studio,/Studio Audio · TTS/);
+ assert.match(studio,/"speech"->StudioSpeechDialog/);
+ assert.doesNotMatch(studio,/jangan hantar data sensitif/i);
+ assert.match(studio,/AksaraGlobalSearchField/);
+ assert.doesNotMatch(studio,/Cari karya atau model/);
+});
+
+test("Global Search UI is shared by Studio, Main Chat, and Cortex",()=>{
+ const component=read("main/java/my/aksara/nativeapp/core/design","AksaraGlobalSearchField.kt");
+ const mainChat=read("main/java/my/aksara/nativeapp/feature/chat","AksaraSearchHub.kt");
+ const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexPreviewScreen.kt");
+ assert.match(component,/AksaraIcon\("search"/);
+ assert.match(mainChat,/AksaraGlobalSearchField/);
+ assert.match(cortex,/AksaraGlobalSearchField/);
+});
