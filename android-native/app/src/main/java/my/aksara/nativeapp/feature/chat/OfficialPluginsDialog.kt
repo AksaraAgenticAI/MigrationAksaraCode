@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.design.*
@@ -38,7 +40,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
                     AksaraIcon("search",Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
                     BasicTextField(query,{query=it.take(100)},Modifier.weight(1f),singleLine=true,
                         textStyle=AksaraTypography.style(13f,18f,color=AksaraUnifiedGlass.primary),cursorBrush=SolidColor(AksaraUnifiedGlass.accent),
-                        decorationBox={inner->Box{if(query.isEmpty())AksaraText("Search skills",size=13f,color=AksaraUnifiedGlass.muted);inner()}})
+                        decorationBox={inner->Box(Modifier.semantics { contentDescription="Search skills" }){inner()}})
                 }
             }
             if(failure!=null) AksaraText(failure.orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)

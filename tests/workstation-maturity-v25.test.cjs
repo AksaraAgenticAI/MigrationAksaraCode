@@ -19,9 +19,11 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('"Settings" -> Modifier.weight(1f,fill=false)'));
- assert.ok(c.includes('"Command Library" -> Modifier.weight(1f).fillMaxWidth()'));
+ assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
  assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
- assert.ok(c.includes('CortexModalAction("Paste","clipboard"){setInput(clipboardPreview);closeDialog()}'));
+ assert.ok(c.includes('clipboardItems.forEachIndexed { index,item ->'));
+ assert.ok(c.includes('setInput(item);closeDialog()'));
+ assert.ok(c.includes('remove("clipboard_history")'));
 });
 test('Journey capsules and source assets retain intended scope',()=>{
  const s=read(main+'feature/chat/AksaraScreen.kt');

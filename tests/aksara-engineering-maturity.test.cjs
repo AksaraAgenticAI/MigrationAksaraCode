@@ -260,7 +260,7 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
-  assert.match(c,/Text\(\s*selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
+  assert.match(c,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
   assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
@@ -340,8 +340,8 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=nativeSelected/);
- assert.match(c,/heightIn\(min=54.dp,max=164.dp\)/);
- assert.match(c,/height\(54.dp\)/);
+ assert.equal((c.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,2);
+ assert.doesNotMatch(c,/height\(54\.dp\)/);
  assert.match(c,/enabled=enabled,singleLine=true/);
  assert.match(chat,/adaptiveMessageWidth\(message.text/);
  assert.match(agent,/adaptiveMessageWidth\(value,cap/);

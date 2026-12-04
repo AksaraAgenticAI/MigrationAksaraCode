@@ -22,7 +22,7 @@ import my.aksara.nativeapp.core.design.*
 /** Navigation rows have one shared glass parent, no dividers or redundant next icons. */
 @Composable internal fun AksaraSettingsCluster(content:@Composable ColumnScope.()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=17.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
-        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),content=content)
+        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=AksaraSpacing.settingsClusterVertical),content=content)
     }
 }
 @Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.gold) {
