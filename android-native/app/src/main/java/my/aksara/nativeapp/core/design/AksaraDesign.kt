@@ -243,6 +243,7 @@ private val iconPaths = mapOf(
     "arrow-right" to listOf("M5 12h14m-7-7 7 7-7 7"),
     "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
     "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
+    "globe" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20Z","M2 12h20","M12 2c-3 3-3 17 0 20","M12 2c3 3 3 17 0 20"),
     "language" to listOf("M3 6h12M9 3v3M5 6c1 5 4 8 8 10M13 6c-1 5-4 9-9 12M13 21l4-11 4 11M15 17h4"),
     "user" to listOf("M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8Z","M4 21v-2a8 8 0 0 1 16 0v2"),
     "info" to listOf("M12 22a10 10 0 1 0 0-20a10 10 0 1 0 0 20Z","M12 11v6M12 7v.2"),
