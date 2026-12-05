@@ -21,9 +21,13 @@ class UnifiedContextEngineTest {
         val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
         val rows = eligibleAndExcludedRows()
 
-        assertEquals(1, engine.rebuildIndex(rows, memoryEnabled = true))
-        assertEquals(setOf(hash("eligible-user")), index.sourceHashes)
-        assertFalse(index.sourceHashes.any { "kata laluan" in it || "alpha target" in it })
+        assertEquals(9, engine.rebuildIndex(rows, memoryEnabled = true))
+        assertEquals(
+            setOf("eligible-user", *(1..8).map { "recent-user-$it" }.toTypedArray()).map(::hash).toSet(),
+            index.sourceHashes
+        )
+        listOf("private-user", "card-user", "memory-user", "partial-user", "local-user")
+            .forEach { assertFalse("$it must not enter the semantic index", hash(it) in index.sourceHashes) }
         assertEquals("e5-test-v1", index.modelVersion)
         engine.close()
     }
