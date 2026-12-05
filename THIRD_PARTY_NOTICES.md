@@ -50,7 +50,7 @@ Review outcome: Conclude Apache-2.0 for these two library artifacts, not GPL-3.0
 
 ### Multilingual E5-Small model and tokenizer
 
-The optional local semantic-retrieval feature installs `intfloat/multilingual-e5-small` and its matching Hugging Face tokenizer into app-private storage on demand. The selected upstream model revision is pinned in `E5SmallModelManifest.kt`; the ONNX model and tokenizer are independently SHA-256 verified before use. Upstream model metadata declares the model MIT-licensed and describes support for 94 languages. The selected files are not bundled in the base APK; first installation is restricted to an unmetered connection. Model card and license evidence: [official Hugging Face model card](https://huggingface.co/intfloat/multilingual-e5-small), [Multilingual E5 technical report](https://arxiv.org/abs/2402.05672). The MIT license text is included in the Android notice assets. Exact model provenance is pinned in source; final copyright/redistribution review remains part of the open release inventory.
+The local semantic-retrieval feature ships `intfloat/multilingual-e5-small` and its matching Hugging Face tokenizer as build-generated APK assets. The Gradle build fetches both artifacts from the immutable upstream revision pinned in `E5SmallModelManifest.kt` and verifies each SHA-256 before packaging. On first use, the app copies the bundled assets into app-private storage and verifies them again; the device does not download model files and does not require an unmetered connection. Upstream model metadata declares the model MIT-licensed and describes support for 94 languages. Model card and license evidence: [official Hugging Face model card](https://huggingface.co/intfloat/multilingual-e5-small), [Multilingual E5 technical report](https://arxiv.org/abs/2402.05672). The MIT license text is included in the Android notice assets. Exact model provenance is pinned in source; final copyright/redistribution review remains part of the open release inventory.
 
 ### Android Hugging Face tokenizer JNI
 
@@ -58,13 +58,13 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 ## Additional distribution inventory: separate from the 212-component Maven SBOM
 
-The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. These remain separate release gates:
+The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. The E5-Small model and tokenizer are build-time downloaded, checksum-pinned APK assets and must appear in the APK asset hash inventory. These remain separate release gates:
 
 | Material | Required evidence before distribution | Status |
 |---|---|---|
 | Native shared libraries, JNI and prebuilt executables | Exact binary SHA-256, upstream repository/tag/commit, license and corresponding source/offer obligations | Open |
 | Kali/Ubuntu rootfs and package payloads | Package-level manifest (name/version/source/repository/license), copyright files and source availability for GPL/LGPL packages | Open |
-| AI model weights/tokenizers | Exact model revision and hashes, model-specific license/acceptable-use terms, redistribution and commercial-use permission | Open |
+| AI model weights/tokenizers | Exact model revision and hashes, model-specific license/acceptable-use terms, redistribution and commercial-use permission | E5-Small pinned + MIT notice; legal redistribution review open |
 | Fonts | Font file inventory, upstream family/version and OFL or other license text | Open |
 | Images, icons, avatars and wallpapers | Asset inventory, author/source, permission/license, trademark/brand-use restrictions and hashes | Open |
 | Bundled archives, tools and scripts | Component manifest, exact version/revision, license text, source offer and hash | Open |
