@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * MCP Streamable HTTP client. Tool discovery is read-only; calls require an allow-list and
@@ -47,6 +48,7 @@ internal class StreamableMcpClient(
     private var initialized = false
     private var closed = false
     private var discoveredTools: Map<String, Tool> = emptyMap()
+    private val activeCalls = ConcurrentHashMap.newKeySet<okhttp3.Call>()
 
     init {
         require(allowedTools.size <= 64 && allowedTools.all {
@@ -144,6 +146,7 @@ internal class StreamableMcpClient(
             }
             .post(payload.toString().toRequestBody(jsonType)).build()
         val call = client.newCall(request)
+        activeCalls.add(call)
         val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
             if (cause is CancellationException) call.cancel()
         }
@@ -178,6 +181,7 @@ internal class StreamableMcpClient(
                     }
                     String(output.toByteArray(), Charsets.UTF_8)
                 }.orEmpty()
+                if (expectedId == null && body.isBlank()) return JSONObject()
                 val contentType = response.header("Content-Type")?.substringBefore(';')?.trim()
                 return when {
                     contentType.equals("text/event-stream", ignoreCase = true) -> {
@@ -194,6 +198,7 @@ internal class StreamableMcpClient(
             }
         } finally {
             cancellation.dispose()
+            activeCalls.remove(call)
         }
     }
 
@@ -203,8 +208,8 @@ internal class StreamableMcpClient(
         closed = true
         sessionId = null
         discoveredTools = emptyMap()
-        client.dispatcher.cancelAll()
-        client.connectionPool.evictAll()
+        activeCalls.toList().forEach { it.cancel() }
+        activeCalls.clear()
     }
 
     companion object {
