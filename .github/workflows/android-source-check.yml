@@ -27,6 +27,7 @@ jobs:
           node-version: '22'
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
+      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs tests/hub-browser-studio-ui.test.cjs
 
