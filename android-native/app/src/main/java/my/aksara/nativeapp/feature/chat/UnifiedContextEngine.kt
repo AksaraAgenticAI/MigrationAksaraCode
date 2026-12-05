@@ -186,7 +186,7 @@ internal class UnifiedContextEngine(
         maxChars: Int = 12_000
     ): DocumentRecall = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
-        val safeName = documentName.filterNot { it.isISOControl() }.take(120).ifBlank { "Document" }
+        val safeName = documentName.filterNot { Character.isISOControl(it) }.take(120).ifBlank { "Document" }
         val chunks = DocumentTextChunker.chunk(documentText)
         if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
         val budget = maxChars.coerceIn(1000, 20_000)
@@ -334,7 +334,7 @@ internal object DocumentTextChunker {
         fun flush() {
             val value = body.toString().trim()
             if (value.isNotBlank()) sections += location to value
-            body.clear()
+            body.setLength(0)
         }
         for (line in source.lines()) {
             val page = Regex("^Halaman\\s+(\\d+)\\s*:", RegexOption.IGNORE_CASE).find(line.trim())
