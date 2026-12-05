@@ -37,6 +37,8 @@ interface KnowledgeGraphStore : AutoCloseable {
     fun findNode(id: String): GraphNode?
     fun findNodeByNormalizedLabel(kind: String, normalizedLabel: String): GraphNode?
     fun neighbors(nodeId: String, limit: Int): List<GraphNeighbor>
+    /** Clear derived graph data when its canonical memory source is disabled or rebuilt. */
+    fun clear(): Int
     override fun close() = Unit
 }
 
@@ -66,6 +68,13 @@ class InMemoryKnowledgeGraphStore : KnowledgeGraphStore {
 
     override fun findNodeByNormalizedLabel(kind: String, normalizedLabel: String): GraphNode? =
         lock.read { nodes.values.firstOrNull { it.kind == kind && it.normalizedLabel == normalizedLabel } }
+
+    override fun clear(): Int = lock.write {
+        val removed = nodes.size + edges.size
+        edges.clear()
+        nodes.clear()
+        removed
+    }
 
     override fun neighbors(nodeId: String, limit: Int): List<GraphNeighbor> = lock.read {
         require(limit in 1..500)

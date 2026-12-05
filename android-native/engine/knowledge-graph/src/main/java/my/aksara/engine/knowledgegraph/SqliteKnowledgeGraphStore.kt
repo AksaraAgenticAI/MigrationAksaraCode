@@ -96,6 +96,19 @@ class SqliteKnowledgeGraphStore(context: Context) : KnowledgeGraphStore {
         }
     }
 
+    override fun clear(): Int {
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            val edges = db.delete("graph_edges", null, null)
+            val nodes = db.delete("graph_nodes", null, null)
+            db.setTransactionSuccessful()
+            return edges + nodes
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     override fun close() = helper.close()
 
     private fun nodeExists(db: SQLiteDatabase, id: String): Boolean =
