@@ -151,7 +151,7 @@ internal class StreamableMcpClient(
             call.execute().use { response ->
                 require(response.request.url.scheme == uri.scheme &&
                     response.request.url.host.equals(uri.host, ignoreCase = true) &&
-                    response.request.url.port == uri.port) {
+                    response.request.url.port == (uri.port.takeIf { it >= 0 } ?: if (uri.scheme.equals("https", true)) 443 else 80)) {
                     "MCP redirects or origin changes are not allowed."
                 }
                 if (response.code == 202 || response.code == 204) {
