@@ -66,6 +66,21 @@ internal class McpIntegrationService(context: Context) : Closeable {
         clients.remove(serverId)?.close()
     }
 
+    fun updateAllowedTools(serverId: String, allowedTools: Set<String>): ServerSummary {
+        val existing = registry.list().firstOrNull { it.id == serverId }
+            ?: error("MCP server registration was not found.")
+        val updated = registry.register(
+            id = existing.id,
+            name = existing.name,
+            endpoint = existing.endpoint,
+            bearerToken = existing.bearerToken,
+            allowedTools = allowedTools
+        )
+        disconnect(serverId)
+        return ServerSummary(updated.id, updated.name, updated.endpoint,
+            updated.allowedTools, updated.createdAt)
+    }
+
     fun removeServer(serverId: String): Boolean {
         disconnect(serverId)
         return registry.remove(serverId)
