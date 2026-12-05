@@ -197,7 +197,7 @@ test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capab
  const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  assert.match(brain,/const REVISION=12/);
- const roster=mesh.match(/CHAT_PROVIDERS=Object\\.freeze\\(\\[([^\\]]+)\\]\\)/);
+ const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
