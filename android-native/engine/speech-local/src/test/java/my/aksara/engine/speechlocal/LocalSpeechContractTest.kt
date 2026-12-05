@@ -5,6 +5,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalSpeechContractTest {
+    private class FakeLocalSpeechEngine : LocalSpeechEngine {
+        override fun capabilities() = LocalSpeechCapabilities(
+            supportsAsr = true,
+            supportsTts = true,
+            supportsVad = false,
+            supportedLocales = setOf("ms-MY"),
+            isOffline = true
+        )
+
+        override suspend fun transcribe(request: LocalAsrRequest): LocalSpeechResult<LocalTranscript> =
+            if (request.audio.isEmpty()) LocalSpeechResult.Failure(LocalSpeechError.INVALID_AUDIO)
+            else LocalSpeechResult.Success(LocalTranscript("ujian", request.localeTag, true))
+
+        override suspend fun synthesize(request: LocalTtsRequest): LocalSpeechResult<LocalAudio> =
+            LocalSpeechResult.Success(LocalAudio(byteArrayOf(1, 2), request.sampleRateHz))
+
+        override suspend fun close() = Unit
+    }
+
+    @Test
+    fun fakeSpeechEngineSupportsDeterministicOfflineFixtures() {
+        val engine = FakeLocalSpeechEngine()
+        kotlinx.coroutines.runBlocking {
+            val invalid = engine.transcribe(LocalAsrRequest(byteArrayOf(), 16000, "ms-MY"))
+            assertEquals(LocalSpeechError.INVALID_AUDIO, (invalid as LocalSpeechResult.Failure).code)
+
+            val transcript = engine.transcribe(LocalAsrRequest(byteArrayOf(1, 2), 16000, "ms-MY"))
+            assertEquals("ujian", (transcript as LocalSpeechResult.Success).value.text)
+
+            val audio = engine.synthesize(LocalTtsRequest("ujian", "ms-MY"))
+            assertEquals(2, (audio as LocalSpeechResult.Success).value.pcm16.size)
+        }
+    }
+
     @Test
     fun speechCapabilitiesCanBeReportedWithoutLoadingNativeRuntime() {
         val capabilities = LocalSpeechCapabilities(
