@@ -304,6 +304,8 @@ private val iconPaths = mapOf(
     "end" to listOf("M4 8q8-7 16 0v6h-4v-4q-4-2-8 0v4H4Z"),
     "speaker" to listOf("M4 9h4l5-4v14l-5-4H4ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"),
     "notification-settings" to listOf("M12 3a7 7 0 0 0-7 7v4l-2 3h18l-2-3v-4a7 7 0 0 0-7-7Z","M9 20a3 3 0 0 0 6 0","M12 6v4m-2-2h4"),
+    "document-intelligence" to listOf("M5 2h9l5 5v15H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z","M14 2v5h5","M7 12h4","M7 16h4","M15 12l1.5 1.5L19 11"),
+    "benchmark-neural" to listOf("M4 19V5","M4 19h16","M8 16v-4","M12 16V8","M16 16V5","M18.5 5.5h.1"),
     "report-issue" to listOf("M5 3h14v18H5Z","M8 8h8M8 12h5","M15.5 15.5v.2","M15.5 18v.2")
 )
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
