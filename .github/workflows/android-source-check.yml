@@ -64,3 +64,10 @@ jobs:
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
+      - name: Verify third-party notice assets are packaged in the APK
+        working-directory: android-native
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -l "$apk" | grep -F 'assets/licenses/Apache-2.0.txt'
+          unzip -l "$apk" | grep -F 'assets/THIRD_PARTY_NOTICES.md'
