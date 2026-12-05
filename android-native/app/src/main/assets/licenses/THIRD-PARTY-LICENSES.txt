@@ -42,7 +42,7 @@ USED BY:
 - commons-codec 1.17.1 | pkg:maven/commons-codec/commons-codec@1.17.1?type=jar
 - commons-compress 1.27.1 | pkg:maven/org.apache.commons/commons-compress@1.27.1?type=jar
 - commons-io 2.16.1 | pkg:maven/commons-io/commons-io@2.16.1?type=jar
-- commons-lang3 3.18.0 | pkg:maven/org.apache.commons/commons-lang3@3.18.0?type=jar
+- commons-lang3 3.22.0 | pkg:maven/org.apache.commons/commons-lang3@3.22.0?type=jar
 - compose-bom 2025.06.01 | pkg:maven/androidx.compose/compose-bom@2025.06.01?type=pom
 - concurrent-futures 1.1.0 | pkg:maven/androidx.concurrent/concurrent-futures@1.1.0?type=jar
 - concurrent-futures-ktx 1.1.0 | pkg:maven/androidx.concurrent/concurrent-futures-ktx@1.1.0?type=jar
