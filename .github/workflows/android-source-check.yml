@@ -72,3 +72,9 @@ jobs:
           test -s "$apk"
           unzip -l "$apk" | grep -F 'assets/licenses/Apache-2.0.txt'
           unzip -l "$apk" | grep -F 'assets/THIRD_PARTY_NOTICES.md'
+          python3 ci/inventory_release_payload.py \\
+            --apk "$apk" \\
+            --source-commit "$GITHUB_SHA" \\
+            --output "$RUNNER_TEMP/aksara-release-inventory"
+          test -s "$RUNNER_TEMP/aksara-release-inventory/release-payload-inventory.json"
+          test -s "$RUNNER_TEMP/aksara-release-inventory/release-payload-inventory.csv"
