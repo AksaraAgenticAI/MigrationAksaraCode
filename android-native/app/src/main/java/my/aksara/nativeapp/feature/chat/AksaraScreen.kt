@@ -191,16 +191,17 @@ const val WelcomeText = "Good to see you, curious mind."
                                 scope.launch { uploadStatus="Muat naik ${details.name}: ${percent}%" }
                             }.also { uploadStatus="Gemini siap memproses: ${details.name}" }
                         } else if(details.mimeType=="application/pdf") {
-                            Attachment(details.name,sizeBytes=details.sizeBytes)
+                            Attachment(details.name,sizeBytes=details.sizeBytes.coerceAtLeast(0))
                         } else {
                             uploadStatus="Membaca: ${details.name}"
                             AttachmentReader.read(context,uri)
                         }
-                        val localDocument=if(details.mimeType=="application/pdf") {
+                        fresh+=file
+                        if(details.mimeType=="application/pdf") {
                             uploadStatus="Memproses PDF secara setempat: ${details.name}"
-                            AttachmentReader.readPdfLocally(context,uri)
-                        } else file.text
-                        fresh+=if(details.mimeType=="application/pdf")file.copy(text=localDocument,media=null) else file
+                            val localDocument=AttachmentReader.readPdfLocally(context,uri)
+                            fresh[fresh.lastIndex]=file.copy(text=localDocument,media=null)
+                        }
                     }
                     val selected=attachments+fresh
                     val encoded=selected.sumOf{it.media?.optString("data")?.length?:0}
