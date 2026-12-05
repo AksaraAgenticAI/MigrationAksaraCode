@@ -21,7 +21,11 @@ for component in components:
     name = component.get("name", "unknown")
     version = component.get("version", "unspecified")
     purl = component.get("purl", "")
-    for entry in component.get("licenses") or []:
+    license_entries = component.get("licenses") or []
+    if not license_entries:
+        missing.append(f"{name}@{version}:no-license-metadata")
+        continue
+    for entry in license_entries:
         license_data = entry.get("license") or {}
         expression = entry.get("expression")
         license_name = license_data.get("id") or license_data.get("name") or expression or "unspecified"
