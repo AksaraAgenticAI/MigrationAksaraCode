@@ -35,15 +35,18 @@ internal class HfJsonEmbeddingTokenizer(
     override fun encode(text: String, maxTokens: Int): TokenizedInput {
         check(!closed) { "Embedding tokenizer is closed." }
         require(text.isNotBlank() && text.length <= MAX_INPUT_CHARS)
-        require(maxTokens in 2..TokenizedInput.MAX_SEQUENCE_LENGTH)
-        val ids = nativeEncode(handle, text)
+        require(maxTokens == TokenizedInput.MAX_SEQUENCE_LENGTH)
+        val packed = nativeEncode(handle, text)
             ?: error("Hugging Face tokenizer could not encode the input.")
-        require(ids.isNotEmpty() && ids.size <= maxTokens) {
+        require(packed.isNotEmpty() && packed.size % 3 == 0)
+        val tokenCount = packed.size / 3
+        require(tokenCount in 1..maxTokens) {
             "Tokenizer output exceeded its bounded sequence length."
         }
         return TokenizedInput(
-            inputIds = LongArray(ids.size) { ids[it].toLong() },
-            attentionMask = LongArray(ids.size) { 1L }
+            inputIds = LongArray(tokenCount) { packed[it].toLong() },
+            tokenTypeIds = LongArray(tokenCount) { packed[tokenCount + it].toLong() },
+            attentionMask = LongArray(tokenCount) { packed[tokenCount * 2 + it].toLong() }
         )
     }
 
