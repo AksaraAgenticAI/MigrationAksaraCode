@@ -39,8 +39,8 @@ jobs:
         working-directory: android-native/app/src/main/rust
         run: |
           cargo install cargo-about --version 0.9.3 --locked --features cli
-          cargo about generate about.hbs > ../../../build/reports/cyclonedx/rust-third-party-licenses.html
-          test -s ../../../build/reports/cyclonedx/rust-third-party-licenses.html
+          cargo about generate about.hbs > ../../../../build/reports/cyclonedx/rust-third-party-licenses.html
+          test -s ../../../../build/reports/cyclonedx/rust-third-party-licenses.html
       - name: Render Rust crate license metadata index
         working-directory: android-native
         run: python3 ci/render_sbom_license_index.py build/reports/cyclonedx/rust-bom.json build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
