@@ -39,6 +39,68 @@ val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
 }
 tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
 
+// E5-Small is shipped inside the APK. Artifacts are fetched only by the build,
+// pinned to an immutable upstream revision and SHA-256 verified before packaging.
+val e5SmallAssetsOutput = layout.buildDirectory.dir("generated/e5Small/assets")
+val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
+    val output = e5SmallAssetsOutput.get().asFile
+    outputs.dir(output)
+    inputs.property("e5Revision", "ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3")
+    inputs.property("e5ModelSha256", "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0")
+    inputs.property("e5TokenizerSha256", "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39")
+    doLast {
+        fun sha256(file: java.io.File): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        val artifacts = listOf(
+            Triple(
+                "e5-small/model_O4.onnx",
+                "https://huggingface.co/intfloat/multilingual-e5-small/resolve/ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3/onnx/model_O4.onnx",
+                "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0"
+            ),
+            Triple(
+                "e5-small/tokenizer.json",
+                "https://huggingface.co/intfloat/multilingual-e5-small/resolve/ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3/onnx/tokenizer.json",
+                "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+            )
+        )
+        artifacts.forEach { (relativePath, url, expectedHash) ->
+            val destination = output.resolve(relativePath)
+            destination.parentFile.mkdirs()
+            if (destination.isFile && sha256(destination) == expectedHash) return@forEach
+            val temporary = java.io.File(destination.parentFile, destination.name + ".partial")
+            temporary.delete()
+            try {
+                val connection = java.net.URL(url).openConnection().apply {
+                    connectTimeout = 30_000
+                    readTimeout = 180_000
+                    useCaches = false
+                }
+                connection.getInputStream().use { input ->
+                    temporary.outputStream().buffered().use { target -> input.copyTo(target, 1024 * 1024) }
+                }
+                check(sha256(temporary) == expectedHash) {
+                    "E5-Small build asset checksum mismatch: $relativePath"
+                }
+                check(temporary.renameTo(destination)) {
+                    "Unable to publish verified E5-Small build asset: $relativePath"
+                }
+            } finally {
+                temporary.delete()
+            }
+        }
+    }
+}
+
 android {
     ndkVersion = "29.0.13113456"
     namespace = "my.aksara.nativeapp"
@@ -83,6 +145,7 @@ android {
         }
     }
     sourceSets.getByName("main").res.srcDir(providerFaviconsOutput)
+    sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
     sourceSets.getByName("main").apply {
         assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
@@ -109,6 +172,8 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets) }
+
 cargo {
     module = "src/main/rust"
     libname = "aksara_hf_tokenizer"
