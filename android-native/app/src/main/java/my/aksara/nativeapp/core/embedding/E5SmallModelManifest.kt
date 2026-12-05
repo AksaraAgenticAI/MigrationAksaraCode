@@ -2,7 +2,7 @@ package my.aksara.nativeapp.core.embedding
 
 /**
  * Immutable provenance for the selected multilingual E5-Small artifact pair.
- * Files are installed into app-private storage on demand; never bundle them in the APK.
+ * Build-pinned assets ship in the APK and are copied into app-private storage on first use.
  */
 internal object E5SmallModelManifest {
     const val MODEL_ID = "intfloat/multilingual-e5-small"
