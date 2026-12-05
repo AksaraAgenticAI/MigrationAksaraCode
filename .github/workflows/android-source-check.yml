@@ -82,3 +82,5 @@ jobs:
             --output "$RUNNER_TEMP/aksara-release-inventory"
           test -s "$RUNNER_TEMP/aksara-release-inventory/release-payload-inventory.json"
           test -s "$RUNNER_TEMP/aksara-release-inventory/release-payload-inventory.csv"
+          python3 ci/check_e5_tokenizer_alignment.py "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
