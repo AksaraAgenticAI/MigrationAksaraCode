@@ -30,7 +30,7 @@ jobs:
         with:
           name: aksara-android-sbom-and-license-index
           path: |
-            android-native/build/reports/aksara-android.json
+            android-native/build/reports/cyclonedx/bom.json
             android-native/build/reports/THIRD-PARTY-LICENSE-INDEX.md
           if-no-files-found: error
           retention-days: 30
