@@ -284,7 +284,12 @@ jobs:
           fi
           unzip -p "$apk" assets/linux/kali-payload.properties | cmp - "$RUNNER_TEMP/kali-delivery/kali-payload.properties"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
-          (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk > SHA256SUMS)
+          python3 android-native/ci/inventory_release_payload.py \
+            --apk "$apk" \
+            --archive "$RUNNER_TEMP/kali-delivery/kali-arm64.bundle" \
+            --source-commit "$GITHUB_SHA" \
+            --output delivery
+          (cd delivery && sha256sum Aksara-AI-Beta-Kali-Linux.apk release-payload-inventory.json release-payload-inventory.csv > SHA256SUMS)
           echo "APK bytes: $(stat -c %s "$apk")"
       - name: Publish immutable QA release with matching payload
         env:
