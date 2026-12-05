@@ -23,7 +23,7 @@ class UnifiedContextEngineTest {
 
         assertEquals(9, engine.rebuildIndex(rows, memoryEnabled = true))
         assertEquals(
-            setOf("eligible-user", *(1..8).map { "recent-user-$it" }.toTypedArray()).map(::hash).toSet(),
+            setOf("eligible-user", *(1..8).map { "recent-user-$it" }.toTypedArray()).map { hash(it) }.toSet(),
             index.sourceHashes
         )
         listOf("private-user", "card-user", "memory-user", "partial-user", "local-user")
