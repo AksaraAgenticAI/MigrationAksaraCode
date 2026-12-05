@@ -93,8 +93,8 @@ internal class StreamableMcpClient(
         val payload = JSONObject().put("jsonrpc", "2.0").put("id", id)
             .put("method", method).put("params", params)
         val response = post(payload)
-        val error = response.optJSONObject("error")
-        if (error != null) error("MCP $method failed: ${error.optString("message").take(300)}")
+        val rpcError = response.optJSONObject("error")
+        if (rpcError != null) error("MCP $method failed: ${rpcError.optString("message").take(300)}")
         require(response.optLong("id", -1) == id) { "MCP response ID mismatch." }
         return response
     }
