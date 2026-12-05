@@ -107,10 +107,16 @@ internal class UnifiedContextEngine(
         val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
             .filter { !it.incomplete && it.role in setOf("user", "assistant") }
         val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars)
+        // Memory OFF and privacy-filtered requests must never receive saved notes,
+        // even when this engine is called directly rather than through ChatViewModel.
+        val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question)) {
+            ContextPolicy.selectMemory(memoryNotes, question)
+        } else {
+            ""
+        }
         if (!memoryEnabled || question.length !in 4..400 ||
             NativeSemanticRetrieval.isPrivate(question)) {
-            return@withContext RetrievedContext(history, emptyList(),
-                ContextPolicy.selectMemory(memoryNotes, question), emptyList())
+            return@withContext RetrievedContext(history, emptyList(), selectedMemory, emptyList())
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
@@ -167,7 +173,7 @@ internal class UnifiedContextEngine(
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = ContextPolicy.selectMemory(memoryNotes, question),
+            selectedMemory = selectedMemory,
             graphMatches = graph
         )
     }

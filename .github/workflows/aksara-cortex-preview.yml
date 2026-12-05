@@ -321,6 +321,26 @@ jobs:
           else
             echo "Signing not configured: SHA-scoped QA APK only. See docs/android-rebuild/cortex-signing.md." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Verify real E5 ONNX CPU inference
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/e5-verify"
+          "$RUNNER_TEMP/e5-verify/bin/python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
+            numpy==2.2.6 onnxruntime==1.22.0 tokenizers==0.21.1
+          apk=android-native/app/build/outputs/apk/debug/app-debug.apk
+          model="$RUNNER_TEMP/e5-model_O4.onnx"
+          tokenizer="$RUNNER_TEMP/e5-tokenizer.json"
+          python3 - "$apk" "$model" "$tokenizer" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              with archive.open("assets/e5-small/model_O4.onnx") as source, open(sys.argv[2], "wb") as target:
+                  while chunk := source.read(1024 * 1024):
+                      target.write(chunk)
+              with archive.open("assets/e5-small/tokenizer.json") as source, open(sys.argv[3], "wb") as target:
+                  while chunk := source.read(1024 * 1024):
+                      target.write(chunk)
+          PY
+          "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_e5_onnx_runtime.py "$model" "$tokenizer"
       - name: Verify APK contents
         run: |
           set -euo pipefail
