@@ -21,13 +21,6 @@ class NativeAnalysisContractTest{
         assertEquals(1,NativeEvidenceLinks.parse(payload).size)
         assertEquals("https://example.org/a",NativeEvidenceLinks.parse(payload).first().sourceUrl)
     }
-    @Test fun evidenceParserPreservesBoundedProvenanceWithoutCallingItProof(){
-        val payload=JSONObject("""{"evidenceGraph":{"sources":[{"id":"s1","url":"https://example.org/a","title":"Source"}],"claims":[{"id":"c1","text":"Latency is reported as 20 ms","edges":[{"source":"s1","relation":"lexical_overlap","sharedTerms":3,"matchedTerms":["latency","reported"],"evidenceExcerpt":"The source reports average latency as 20 ms."}]}],"scope":"citation_and_text_alignment_not_entailment"}}""")
-        val link=NativeEvidenceLinks.parse(payload).single()
-        assertEquals(listOf("latency","reported"),link.matchedTerms)
-        assertEquals("The source reports average latency as 20 ms.",link.evidenceExcerpt)
-        assertEquals("lexical_overlap",link.relation)
-    }
     @Test fun schedulerBoundsConcurrencyAndReleasesAfterCancellation()=runBlocking{
         val peak=java.util.concurrent.atomic.AtomicInteger()
         val jobs=(1..5).map{launch{

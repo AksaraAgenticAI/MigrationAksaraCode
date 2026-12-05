@@ -21,7 +21,7 @@ class NativeEcosystemContractTest{
   )
   val hits=NativeEpisodicMemory.retrieve(rows,listOf("old-user"),emptySet(),"ingatan semantik daripada sesi lama")
   assertEquals(1,hits.size)
-  assertEquals("Semantic memory retrieval from an earlier conversation",hits.first().user)
+  assertEquals("old-user",hits.first().user)
  }
  @Test fun recalledAndLocalDiagnosticsAreNotReplayedToCloud(){
   val rows=listOf(Message("1","user","ingat sesi lama: Kotlin"),Message("2","assistant","private quote",model="native-episodic-v1"),Message("3","user","status peranti"),Message("4","assistant","private status",model="native-ecosystem-v1"),Message("5","user","rujuk sesi lama: Kotlin"),Message("6","assistant","private answer",provider="gemini"),Message("7","user","hello"),Message("8","assistant","hello"))

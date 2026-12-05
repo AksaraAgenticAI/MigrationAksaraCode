@@ -36,19 +36,9 @@ function graph(reply,refs){
  const text=String(reply||"").slice(0,14000).replace(/\x60{3}[\s\S]*?\x60{3}/g,"");
  const claims=text.split(/(?<=[.!?])\s+|\n+/).map(x=>x.trim()).filter(x=>terms(x).size>=5).slice(0,12);
  const nodes=claims.map((claim,i)=>{
-  const tokens=terms(claim);
-  const matches=sources.map(s=>{
-   const matchedTerms=[...tokens].filter(t=>s.words.has(t));
-   const overlap=matchedTerms.length,linked=claim.includes(s.url);
-   const evidence=s.extract.split(/(?<=[.!?])\s+|\n+/).filter(x=>x.trim().length>=20)
-    .map(value=>({value,shared:[...tokens].filter(t=>terms(value).has(t))}))
-    .sort((a,b)=>b.shared.length-a.shared.length)[0];
-   const lexical=overlap>=3&&overlap/tokens.size>=0.45;
-   return {source:s.id,relation:linked?"cited":"lexical_overlap",overlap,linked,lexical,
-    matchedTerms:lexical?matchedTerms.slice(0,12):[],
-    evidenceExcerpt:!linked&&lexical&&evidence?evidence.value.trim().slice(0,360):""};
-  }).filter(x=>x.linked||x.lexical);
-  return {id:"c"+(i+1),text:claim.slice(0,240),edges:matches.map(({source,relation,overlap,matchedTerms,evidenceExcerpt})=>({source,relation,sharedTerms:overlap,matchedTerms,evidenceExcerpt}))};
+  const tokens=terms(claim),matches=sources.map(s=>({source:s.id,overlap:[...tokens].filter(t=>s.words.has(t)).length,linked:claim.includes(s.url)}))
+   .filter(x=>x.linked||x.overlap>=3&&x.overlap/tokens.size>=0.45);
+  return {id:"c"+(i+1),text:claim.slice(0,240),edges:matches.map(x=>({source:x.source,relation:x.linked?"cited":"lexical_overlap",sharedTerms:x.overlap}))};
  });
  const normalized=s=>String(s||"").toLowerCase().replace(/\s+/g," ").trim();
  const quoteChecks=[];
@@ -68,15 +58,7 @@ function graph(reply,refs){
   const common=[...a.tokens].filter(t=>b.tokens.has(t)).length;
   if(common>=5&&common/Math.max(a.tokens.size,b.tokens.size)>=0.7)conflictCandidates.push({a:a.source,b:b.source,scope:"similar_text_different_quantity_review_required"});
  }
- const numericClaimChecks=nodes.map(node=>{
-  const values=[...numbers(node.text)];
-  if(!values.length)return null;
-  const relevant=node.edges.filter(edge=>edge.relation==="lexical_overlap");
-  const sourceNumbers=new Set(sources.filter(s=>relevant.some(edge=>edge.source===s.id)).flatMap(s=>[...numbers(s.extract)]));
-  const found=values.filter(value=>sourceNumbers.has(value));
-  return {claimId:node.id,values,matchedValues:found,status:found.length===values.length?"source_number_found":"no_matching_source_number",scope:"surface_number_match_not_fact_verification"};
- }).filter(Boolean);
- return {sources:sources.map(({id,url,title})=>({id,url,title})),claims:nodes,linkedClaims:nodes.filter(c=>c.edges.length).length,unlinkedClaims:nodes.filter(c=>!c.edges.length).length,quotesMatched:quoteChecks.filter(q=>q.matched).length,quotesUnmatched:quoteChecks.filter(q=>!q.matched).length,quoteChecks,numericClaimChecks,conflictCandidates:conflictCandidates.length,scope:"citation_and_text_alignment_not_entailment"};
+ return {sources:sources.map(({id,url,title})=>({id,url,title})),claims:nodes,linkedClaims:nodes.filter(c=>c.edges.length).length,unlinkedClaims:nodes.filter(c=>!c.edges.length).length,quotesMatched:quoteChecks.filter(q=>q.matched).length,quotesUnmatched:quoteChecks.filter(q=>!q.matched).length,conflictCandidates:conflictCandidates.length,scope:"citation_and_text_alignment_not_entailment"};
 }
 function prompt(parts){
  const raw=parts.filter(x=>typeof x==="string"&&x.trim()),seen=new Set(),unique=[];

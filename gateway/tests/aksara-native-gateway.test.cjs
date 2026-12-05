@@ -149,7 +149,7 @@ test("evidence graph preserves source excerpts, unsupported claims, quote checks
   {url:"https://example.org/a",title:"Benchmark A",extract:"The benchmark reports average request latency under controlled laboratory conditions as 20 ms."},
   {url:"https://example.com/b",title:"Benchmark B",extract:"The benchmark reports average request latency under controlled laboratory conditions as 30 ms."}
  ];
- const graph=A.graph('The benchmark reports average request latency as 25 ms. The moon is made of cheese and all oceans are dry. A report says "average request latency under controlled laboratory conditions". A report says "invented quotation with no source support whatsoever".',refs);
+ const graph=A.graph('The benchmark reports average request latency as 25 ms, citing "average request latency under controlled laboratory conditions" and "invented quotation with no source support whatsoever". The moon is made of cheese and all oceans are dry.',refs);
  assert.equal(graph.linkedClaims,1);
  assert.equal(graph.unlinkedClaims,1);
  assert.equal(graph.claims[0].edges[0].relation,"lexical_overlap");
