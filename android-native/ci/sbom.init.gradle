@@ -15,8 +15,8 @@ rootProject {
     apply plugin: org.cyclonedx.gradle.CyclonedxPlugin
     afterEvaluate {
         tasks.named("cyclonedxBom") {
-            setProperty("schemaVersion", "1.6")
-            setProperty("projectType", "application")
+            setProperty("schemaVersion", org.cyclonedx.Version.VERSION_16)
+            setProperty("projectType", org.cyclonedx.model.Component.Type.APPLICATION)
         }
     }
 }
