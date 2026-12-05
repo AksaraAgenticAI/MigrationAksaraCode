@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -745,7 +746,13 @@ const val WelcomeText = "Good to see you, curious mind."
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
-                                    AksaraButton(title,{onJourney(question)},size=11.5f,height=37.dp,radius=999.dp,leadingText="↗")
+                                    Box(Modifier.height(37.dp)
+                                        .aksaraBouncyClick { onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
+                                        Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+                                            AksaraText("↗",size=11.5f,line=16.1f,weight=500,color=AksaraColors.gold)
+                                            AksaraText(title,size=11.5f,line=16.1f,weight=500,color=AksaraColors.text)
+                                        }
+                                    }
                                 }
                             }
                             if(state.messages.isNotEmpty() && (state.nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(

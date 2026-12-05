@@ -33,14 +33,18 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
   assert.ok(quick.length<1500);
   assert.match(doctor,/\[MISSING\].*failed=1/);
 });
-test('compact header removes redundant status nodes and preserves tab controls',()=>{
+test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/if\(!nativeSelected\)/);
+  assert.match(screen,/CortexEngineSelector\(selectedSlot,onSelect=vm::selectSlot\)/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
-  const chip=section(screen,'private fun CortexSessionChip','private fun CortexAgentSlotPreview');
-  assert.match(chip,/height\(51.dp\)/);assert.doesNotMatch(chip,/Text\(status/);
+  assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
+  const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
+  assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
+  assert.match(selector,/height\(42\.dp\)/);
+  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu" else slot\.navigationLabel/);
+  assert.doesNotMatch(selector,/Text\(status/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"/);
-  assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
+  assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
 });
@@ -141,7 +145,7 @@ test('provider online requires successful inference; storage order and CPU are l
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","activity"[\s\S]*AksaraSettingsRow\("Storage","cortex-folder"/);
- const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexSessionChip');
+ const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexEngineLogo');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
  assert.ok(storage.indexOf('Text("Import"')<storage.indexOf('Text("Export"')&&storage.indexOf('Text("Export"')<storage.indexOf('Text("Download"'));

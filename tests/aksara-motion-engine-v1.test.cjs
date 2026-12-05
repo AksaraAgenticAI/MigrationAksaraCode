@@ -48,12 +48,12 @@ const checks=[
     ]
   ],
   [
-    "Thinking circular slider and instant drag",
+    "Thinking discrete choices with Hermes logo and no slider",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt",
     [
-      "Slider(value=visualPosition",
-      "dragging=true;position=it",
-      "dragging=false;select(position.roundToInt()",
+      "thinkingModeIds.forEachIndexed",
+      "AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)",
+      "semantics{selected=active==index}",
       "hapticFeedback=false",
       "CircleShape"
     ]

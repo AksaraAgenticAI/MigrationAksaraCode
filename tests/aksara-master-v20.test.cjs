@@ -32,7 +32,20 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
  assert.ok(!search.includes("Sesi Terkini ("));
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
- for(const s of ["steps=1","activeTickColor=Color.Transparent","inactiveTickColor=Color.Transparent","drawStopIndicator={}","select(position.roundToInt().coerceIn(0,2))"])assert.ok(thinking.includes(s),s);
+ for(const s of ["thinkingModeIds.forEachIndexed","AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
+ assert.ok(!thinking.includes("Slider("));
+});
+test("Plugin search is icon-only and settings share compact modal spacing",()=>{
+ const plugin=read("main/java/my/aksara/nativeapp/feature/chat/OfficialPluginsDialog.kt");
+ assert.ok(plugin.includes('AksaraIcon("search"'));
+ assert.ok(plugin.includes('contentDescription="Search skills"'));
+ assert.ok(!plugin.includes('AksaraText("Search skills"'));
+ const design=read("main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+ assert.ok(design.includes("modalContentGap = 6.dp"));
+ assert.ok(design.includes("settingsClusterVertical = 4.dp"));
+ const settings=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
+ assert.ok(settings.includes("AksaraSpacing.dialogPadding"));
+ assert.ok(settings.includes("AksaraSpacing.modalContentGap"));
 });
 test("Studio uses continuous lazy lists with no pagination or decorative settings copy",()=>{
  const s=read("main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt");
@@ -50,22 +63,26 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(!s.includes("jangan hantar data sensitif"));
  assert.ok(s.includes("if(message.isNotBlank())"));
 });
-test("Cortex tab retains selectable semantics without rectangular indication",()=>{
+test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  const s=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
- const chip=s.split("private fun CortexSessionChip(")[1].split("private fun CortexAgentSlotPreview(")[0];
- assert.ok(chip.includes("aksaraMotionClick(selected=selected,onClick=onSelect)"));
+ const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
+ assert.ok(selector.includes("aksaraBouncyClick(onClick={expanded=true})"));
+ assert.ok(selector.includes("DropdownMenu("));
+ assert.ok(selector.includes("LiquidGlassRole.Floating"));
+ assert.ok(selector.includes("AksaraUnifiedGlass.primary.copy(alpha=.15f)"));
+ assert.ok(!selector.includes("Role.Tab"));
+ assert.ok(!s.includes("SessionChip"));
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
- assert.ok(motion.includes("pressLayer.selectable("));
- assert.ok(motion.includes("indication=null,role=Role.Tab,onClick=activate"));
- assert.ok(chip.includes("border=Color.Transparent,refractionScale=.35f"));
- assert.ok(chip.includes("LiquidGlassRole.Floating"));
- assert.ok(!chip.includes("drawLine("));
+ assert.ok(motion.includes("pressLayer.clickable("));
+ assert.ok(s.includes('R.drawable.ubuntu_cortex_mark'));
+ assert.ok(selector.includes('if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel'));
+ assert.ok(s.includes('R.drawable.opencode_official_mark'));
+ assert.ok(s.includes('R.drawable.nous_research_mark'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
  assert.ok(s.includes("drawStopIndicator={}"));
 });
-
 test("All nine source marks are built in and catalogue rows contain no decorative chevrons",()=>{
  const dir="main/java/my/aksara/nativeapp/feature/chat/";
  const library=read(dir+"OfficialSkillLibrary.kt");
