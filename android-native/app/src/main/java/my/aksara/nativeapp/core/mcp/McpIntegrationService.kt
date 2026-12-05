@@ -12,11 +12,21 @@ import java.util.concurrent.ConcurrentHashMap
  * and approved tool calls. It deliberately exposes no shell/task runner or autonomous execution.
  */
 internal class McpIntegrationService(context: Context) : Closeable {
+    data class ServerSummary(
+        val id: String,
+        val name: String,
+        val endpoint: String,
+        val allowedTools: Set<String>,
+        val createdAt: Long
+    )
+
     private val registry = McpServerRegistry(context)
     private val clients = ConcurrentHashMap<String, StreamableMcpClient>()
     private val connectionMutex = Mutex()
 
-    fun registrations(): List<McpServerRegistry.Registration> = registry.list()
+    fun registrations(): List<ServerSummary> = registry.list().map {
+        ServerSummary(it.id, it.name, it.endpoint, it.allowedTools, it.createdAt)
+    }
 
     fun registerServer(
         id: String? = null,
@@ -24,9 +34,10 @@ internal class McpIntegrationService(context: Context) : Closeable {
         endpoint: String,
         bearerToken: String? = null,
         allowedTools: Set<String>
-    ): McpServerRegistry.Registration {
+    ): ServerSummary {
         id?.let(::disconnect)
-        return registry.register(id, name, endpoint, bearerToken, allowedTools)
+        val row = registry.register(id, name, endpoint, bearerToken, allowedTools)
+        return ServerSummary(row.id, row.name, row.endpoint, row.allowedTools, row.createdAt)
     }
 
     suspend fun connectServer(id: String): List<StreamableMcpClient.Tool> = connectionMutex.withLock {
