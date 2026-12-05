@@ -111,7 +111,13 @@ The current Gradle configuration explicitly enforces:
 - [x] Correct source-input cache keying and invalid-cache recovery strategy.
 - [x] Add regression tests for cache integrity and preview separation.
 - [x] Owner confirms branch protection is applied to `main` (required-check enforcement still needs live PR verification).
-- [x] Run and inspect the aggregate CycloneDX SBOM/license index artifact; identify all 13 external components whose license text is not embedded.\n- [x] Document ML Kit service terms and privacy/metrics implications.\n- [x] Verify the Termux terminal-view and terminal-emulator modules are Apache-2.0 using upstream maintainer confirmation.\n- [ ] Verify the four Google Maven AAR/POM license mappings against exact upstream publication metadata.\n- [ ] Add Apache-2.0 text to the actual APK notice bundle and verify packaged presence.\n- [ ] Inventory native libraries, rootfs packages, models, fonts, images, archives and bundled tools with source/license/hash evidence.\n- [ ] Confirm privacy policy/store disclosures for ML Kit metrics and obtain qualified legal review of Google terms.
+- [x] Run and inspect the aggregate CycloneDX SBOM/license index artifact; identify all 13 external components whose license text is not embedded.
+- [x] Document ML Kit service terms and privacy/metrics implications.
+- [x] Verify the Termux terminal-view and terminal-emulator modules are Apache-2.0 using upstream maintainer confirmation.
+- [ ] Verify the four Google Maven AAR/POM license mappings against exact upstream publication metadata.
+- [x] Add Apache-2.0 text and third-party notices to Android app assets; [ ] verify their presence in the built APK.
+- [ ] Inventory native libraries, rootfs packages, models, fonts, images, archives and bundled tools with source/license/hash evidence.
+- [ ] Confirm privacy policy/store disclosures for ML Kit metrics and obtain qualified legal review of Google terms.
 - [x] Pin external GitHub Actions in repository workflows to immutable commit SHAs.
 - [x] Replace dynamic favicon downloads with deterministic local monogram assets and SHA-256 provenance.
 - [ ] Complete physical-device acceptance and signing review before stable distribution.
