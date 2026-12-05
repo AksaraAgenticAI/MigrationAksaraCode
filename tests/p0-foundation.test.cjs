@@ -59,3 +59,18 @@ test('provider icons are deterministic local assets and never call a remote favi
   assert.match(script, /PROVIDER-ICON-PROVENANCE\.json/);
   assert.match(script, /generated locally/);
 });
+
+
+test('third-party notice assets preserve Apache-2.0 and Google service-term boundaries', () => {
+  const license = read('android-native/app/src/main/assets/licenses/Apache-2.0.txt');
+  const appNotices = read('android-native/app/src/main/assets/THIRD_PARTY_NOTICES.md');
+  const repoNotices = read('THIRD_PARTY_NOTICES.md');
+  assert.match(license, /Apache License\\s+Version 2\\.0/);
+  assert.match(license, /4\\. Redistribution/);
+  assert.match(appNotices, /Apache License 2\\.0/);
+  assert.match(appNotices, /developers\\.google\\.com\\/ml-kit\\/terms/);
+  assert.match(repoNotices, /terminal-emulator/);
+  assert.match(repoNotices, /play-services-mlkit-text-recognition/);
+  assert.match(repoNotices, /Android Software Development Kit License Agreement/);
+  assert.doesNotMatch(repoNotices, /relicense.*MIT/i);
+});
