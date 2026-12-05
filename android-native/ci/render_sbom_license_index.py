@@ -16,8 +16,8 @@ lines = [
     "",
     "Generated from the resolved CycloneDX SBOM. CycloneDX-embedded license text is retained in the JSON artifact. This index is an inventory, not legal clearance or a substitute for reviewing upstream attribution, source-offer and redistribution obligations.",
     "",
-    "| Component | Version | Declared license | License text in SBOM | Package URL |",
-    "|---|---|---|---|---|",
+    "| Component | Version | Declared license | License text in SBOM | Upstream source | Package URL |",
+    "|---|---|---|---|---|---|",
 ]
 for component in components:
     name = component.get("name", "unknown")
@@ -30,11 +30,14 @@ for component in components:
     else:
         licenses = component.get("licenses") or []
         labels = []
+        source_urls = []
         text_present = False
         for entry in licenses:
             lic = entry.get("license") or {}
             expr = entry.get("expression")
             labels.append(expr or lic.get("id") or lic.get("name") or lic.get("url") or "unspecified")
+            if lic.get("url"):
+                source_urls.append(lic["url"])
             if lic.get("text", {}).get("content"):
                 text_present = True
         if not labels:
@@ -43,10 +46,11 @@ for component in components:
         if labels and not text_present:
             missing_text.append(f"{name}@{version} ({', '.join(labels)})")
         text_status = "Embedded" if text_present else "Not embedded; obtain/review upstream notice"
+    safe_sources = "<br>".join(f"[upstream]({url.replace('|', '%7C')})" for url in sorted(set(source_urls)))
     safe_name = name.replace("|", "\\|")
     safe_version = version.replace("|", "\\|")
     safe_purl = purl.replace("|", "\\|")
-    lines.append(f"| {safe_name} | {safe_version} | {', '.join(labels)} | {text_status} | {safe_purl} |")
+    lines.append(f"| {safe_name} | {safe_version} | {', '.join(labels)} | {text_status} | {safe_sources} | {safe_purl} |")
 external_count = len(components) - len(project_owned)
 lines += [
     "",
