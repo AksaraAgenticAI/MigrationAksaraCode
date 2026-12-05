@@ -180,10 +180,13 @@ internal class UnifiedContextEngine(
             normalizedLabel = sourceHash, createdAtEpochMs = now
         ))
         extractConcepts(user.text + " " + assistant.text).forEach { concept ->
-            val conceptId = "concept:" + hash(concept)
+            // Graph labels are opaque hashes: the relational index must not become a
+            // plaintext side channel beside the encrypted canonical conversation archive.
+            val conceptHash = hash(concept)
+            val conceptId = "concept:$conceptHash"
             store.upsertNode(GraphNode(
-                id = conceptId, kind = "concept", label = concept,
-                normalizedLabel = concept, createdAtEpochMs = now
+                id = conceptId, kind = "concept", label = conceptHash,
+                normalizedLabel = conceptHash, createdAtEpochMs = now
             ))
             store.upsertEdge(GraphEdge(
                 id = "edge:" + hash("$conceptId:$turnId"),
@@ -202,7 +205,7 @@ internal class UnifiedContextEngine(
             .associate { hash(it.value.id) to it.index }
         val found = linkedMapOf<String, List<Message>>()
         for (concept in extractConcepts(question).take(MAX_GRAPH_QUERY_CONCEPTS)) {
-            val seed = store.findNodeByNormalizedLabel("concept", concept) ?: continue
+            val seed = store.findNodeByNormalizedLabel("concept", hash(concept)) ?: continue
             val neighbors = traversal.traverse(GraphTraversalRequest(
                 seedNodeId = seed.id, maxDepth = 1, maxResults = MAX_GRAPH_RESULTS,
                 allowedRelations = setOf("mentioned_in")
