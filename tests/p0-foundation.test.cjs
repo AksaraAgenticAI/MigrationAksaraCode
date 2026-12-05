@@ -75,6 +75,6 @@ test('third-party notice assets preserve Apache-2.0 and Google service-term boun
   assert.match(repoNotices, /Android Software Development Kit License Agreement/);
   assert.doesNotMatch(repoNotices, /relicense.*MIT/i);
   assert.match(privacyUi, /ML Kit OCR/);
-  assert.match(privacyUi, /metrik prestasi\\/penggunaan/);
+  assert.match(privacyUi, /metrik prestasi\/penggunaan/);
   assert.match(privacyUi, /imej dan hasil OCR tidak dihantar ke Google/);
 });
