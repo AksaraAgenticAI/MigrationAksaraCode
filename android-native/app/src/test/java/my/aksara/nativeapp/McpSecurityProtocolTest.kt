@@ -95,6 +95,47 @@ class McpSecurityProtocolTest {
         }
     }
 
+    @Test fun rejectsRedirectsAndOversizedHttpBodies() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "https://attacker.example/mcp"))
+            val redirectClient = StreamableMcpClient(
+                endpoint = server.url("/mcp").toString(),
+                bearerToken = null,
+                allowedTools = emptySet(),
+                client = OkHttpClient.Builder().callTimeout(3, TimeUnit.SECONDS).build(),
+                allowLocalDevelopment = true
+            )
+            try {
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { redirectClient.connectAndListTools() }
+                }
+            } finally {
+                redirectClient.close()
+            }
+
+            server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("x".repeat(1_000_001)))
+            val oversizedClient = StreamableMcpClient(
+                endpoint = server.url("/mcp").toString(),
+                bearerToken = null,
+                allowedTools = emptySet(),
+                client = OkHttpClient.Builder().callTimeout(3, TimeUnit.SECONDS).build(),
+                allowLocalDevelopment = true
+            )
+            try {
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { oversizedClient.connectAndListTools() }
+                }
+            } finally {
+                oversizedClient.close()
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun streamableHttpNegotiatesSseAndRequiresApprovalAndAllowlist() = runBlocking {
         val server = MockWebServer()
         server.start()
