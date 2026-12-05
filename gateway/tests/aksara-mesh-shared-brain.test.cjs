@@ -12,7 +12,7 @@ test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("
 test("Shared Brain V12 reflects the merged P2.5 product architecture without overstating providers",()=>{
  assert.equal(B.REVISION,12);
  for(const value of ["E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(B.IDENTITY.includes(value),value);
- for(const stale of ["Z.AI","Typhoon ialah provider chat","NVIDIA NIM ialah provider chat"])assert.ok(!B.IDENTITY.includes(stale),stale);
+ assert.match(B.IDENTITY,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
  assert.match(B.IDENTITY,/22 MiB/);
  assert.match(B.IDENTITY,/tiga halaman/);
  assert.match(B.IDENTITY,/Memory OFF/);
