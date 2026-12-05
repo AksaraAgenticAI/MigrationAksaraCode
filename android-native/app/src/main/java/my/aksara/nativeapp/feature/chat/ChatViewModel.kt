@@ -34,7 +34,7 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val pendingDrafts: List<PendingDraft> = emptyList(),
     val completedRequests: Int = 0, val failedRequests: Int = 0,
     val executionTools:Map<String,String> = emptyMap(), val nativeTrace:NativeRequestTrace?=null, val responsePhase: String = "idle", val lastRequestMs:Long?=null, val lastFirstTokenMs:Long?=null, val healthRoundTripMs:Long?=null, val providerRefreshing:Boolean=false,
-    val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null)
+    val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null,\n    val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0)
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {
@@ -266,7 +266,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun clearAnswerDiagnostics(value: ChatState) = value.copy(
         lastProvider = "", lastModel = "", lastResearchStatus = "",
         lastToolsUsed = emptyList(), lastEvidenceLevel = "not_checked",
-        lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,nativeTrace=null
+        lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,nativeTrace=null
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
@@ -865,9 +865,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 engine.rebuildIndex(completed, memoryEnabled = true)
                                 indexedContextFingerprint = fingerprint
                             }
+                            val retrievalStarted = android.os.SystemClock.elapsedRealtime()
                             val retrieval = engine.retrieve(
                                 completed, question, savedContext.memoryNotes, memoryEnabled = true
                             )
+                            mutable.update { it.copy(
+                                lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
+                                lastSemanticMatches = retrieval.semanticMatches.size,
+                                lastGraphMatches = retrieval.graphMatches.size
+                            ) }
                             inferenceHistory = retrieval.history
                             inferenceMemoryNotes = retrieval.selectedMemory
                             semanticContextEngine = engine
