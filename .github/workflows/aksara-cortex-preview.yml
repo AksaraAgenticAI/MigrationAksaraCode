@@ -69,7 +69,8 @@ jobs:
           fi
           echo "valid=$valid" >> "$GITHUB_OUTPUT"
       - name: Prepare ARM64 host tooling on cache miss
-        if: steps.workstation-verify.outputs.valid != 'true'        run: |
+        if: steps.workstation-verify.outputs.valid != 'true'
+        run: |
           command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
       - name: Prepare attested Ubuntu ARM64 base
         if: steps.workstation-verify.outputs.valid != 'true'
@@ -138,7 +139,8 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Bootstrap checksum-pinned Gradle with official mirror        env:
+      - name: Bootstrap checksum-pinned Gradle with official mirror
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -207,7 +209,8 @@ jobs:
               verified_pom=true
               break
             fi
-            echo "::notice::Verified Kotlin POM not available from $base; trying another official/mirror source"          done
+            echo "::notice::Verified Kotlin POM not available from $base; trying another official/mirror source"
+          done
           if [ "$verified_pom" != true ]; then
             rm -f "$pom"
             echo "::warning::Kotlin POM mirrors rate-limited; using SHA-256 verified compiler JAR via Gradle artifact() metadata. Full Kotlin/Android tests remain mandatory."
@@ -276,7 +279,8 @@ jobs:
           CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"          mode=(-PaksaraPreviewSuffix=.preview.p700.c"$tag")
+          tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          mode=(-PaksaraPreviewSuffix=.preview.p700.c"$tag")
           stable=false
           if [[ -n "$CORTEX_KEYSTORE_B64" || -n "$CORTEX_KEYSTORE_PASSWORD" || -n "$CORTEX_KEY_ALIAS" || -n "$CORTEX_KEY_PASSWORD" || -n "$CORTEX_CERT_SHA256" ]]; then
             : "${CORTEX_KEYSTORE_B64:?Missing signing secret}" "${CORTEX_KEYSTORE_PASSWORD:?Missing signing password}" "${CORTEX_KEY_ALIAS:?Missing key alias}" "${CORTEX_KEY_PASSWORD:?Missing key password}" "${CORTEX_CERT_SHA256:?Missing certificate fingerprint}"
@@ -345,7 +349,8 @@ jobs:
           cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
           cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
           echo "Single APK: $(stat -c %s "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "Workstation + Cortex APK integrity: PASS · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"          test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
+          echo "Workstation + Cortex APK integrity: PASS · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
           cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > delivery/APK-SIGNATURE.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > delivery/APK-METADATA.txt
