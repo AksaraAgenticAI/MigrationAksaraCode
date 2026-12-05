@@ -10,8 +10,21 @@ import java.nio.LongBuffer
 import java.security.MessageDigest
 
 /** Tokenizer adapter contract. Tokenizer/model revisions must be pinned as one artifact set. */
-internal fun interface EmbeddingTokenizer {
+internal interface EmbeddingTokenizer : Closeable {
     fun encode(text: String, maxTokens: Int): TokenizedInput
+    override fun close() = Unit
+}
+
+internal enum class EmbeddingPurpose(val prefix: String) {
+    QUERY("query: "),
+    PASSAGE("passage: ")
+}
+
+internal object E5InputFormatter {
+    fun format(text: String, purpose: EmbeddingPurpose): String {
+        require(text.isNotBlank())
+        return purpose.prefix + text.trim()
+    }
 }
 
 internal data class TokenizedInput(
@@ -79,7 +92,7 @@ internal class OnnxTextEmbeddingRuntime(
     private var closed = false
 
     @Synchronized
-    fun embed(text: String): FloatArray {
+    fun embed(text: String, purpose: EmbeddingPurpose = EmbeddingPurpose.PASSAGE): FloatArray {
         require(text.isNotBlank() && text.length <= MAX_INPUT_CHARS)
         check(!closed) { "Embedding runtime is closed." }
         val encoded = tokenizer.encode(E5InputFormatter.format(text, purpose), TokenizedInput.MAX_SEQUENCE_LENGTH)
@@ -167,6 +180,7 @@ internal class OnnxTextEmbeddingRuntime(
                 runCatching { loaded.session.close() }
                 runCatching { loaded.options.close() }
             }
+            runCatching { tokenizer.close() }
         }
     }
 
