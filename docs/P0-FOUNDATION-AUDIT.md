@@ -52,7 +52,7 @@ The application build currently declares (among others):
 - MapLibre Android OpenGL 13.7.1, Markwon 4.6.2 and ML Kit text recognition 16.0.1.
 - Engine modules are declared as project dependencies; runtime, voice, avatar and chess have their own build files and dependency declarations.
 
-This is a direct-declaration map. The new `android-sbom.yml` workflow resolves Android runtime configurations and emits a CycloneDX 1.6 JSON SBOM plus a license-metadata index. The generated artifact must still be inspected for missing metadata, native/bundled binaries and upstream notice obligations before production distribution.
+This is a direct-declaration map. The `android-sbom.yml` workflow successfully generated a CycloneDX 1.6 SBOM for the Android runtime dependency graph (212 components in the inspected artifact) and uploaded it with a license index. The 6 entries initially reported without license metadata are Aksara-owned Gradle modules, not third-party dependencies; the index generator now maps those modules to the repository MIT license. The inspected external dependency set had license metadata for all 206 entries. The SBOM embeds license text for most, but 13 external components have no embedded text: 7 ML Kit Terms of Service entries, 4 Android SDK License entries and 2 Termux `Other` entries. These require manual upstream notice/terms review. This Android Maven SBOM does not inventory every native library, rootfs package, model, font, image, archive or bundled tool.
 
 ## Security, provenance and licensing findings
 
@@ -73,7 +73,7 @@ The repository root now includes the MIT License for original Aksara project cod
 ### Gaps that remain open
 
 1. **Provider icons are now deterministic local assets.** `tools/bundle_provider_favicons.py` no longer makes network requests. It generates local monogram PNGs and a SHA-256 provenance manifest, avoiding third-party logo reproduction and build-time resource drift.
-2. **Resolved SBOM and notice review remains open until CI publishes the artifact.** The new SBOM workflow emits the aggregate resolved dependency graph and a license metadata index. The index does not replace full upstream license texts, source-offer obligations or legal review. Native libraries, rootfs packages, models, fonts, images, archives and bundled tools still require separate provenance/notice checks.
+2. **Resolved SBOM and notice review remains open until CI publishes the artifact.** The SBOM workflow emits the resolved Android runtime dependency graph and a license index. The inspected artifact contains 212 components (206 external), with metadata on every external component. License text is embedded for most components; 13 external entries still need manual upstream terms/notice review (ML Kit, Android SDK and Termux). This does not replace source-offer obligations or legal review. Native libraries, rootfs packages, models, fonts, images, archives and bundled tools still require separate provenance/notice checks.
 3. **GitHub Actions are pinned.** External action references in repository workflows now use full immutable commit SHAs, with human-readable release versions retained as comments. The P0 regression test rejects future unpinned workflow actions.
 4. **Branch protection is owner-confirmed but not independently API-verified here.** Owner reports the `main` rule is applied to one branch. Verify the exact required status-check names and merge restrictions on PR #94.
 6. **Device acceptance remains separate.** A successful cloud build does not establish physical-device runtime, thermal, memory, permission or stable-signing acceptance.
@@ -111,7 +111,7 @@ The current Gradle configuration explicitly enforces:
 - [x] Correct source-input cache keying and invalid-cache recovery strategy.
 - [x] Add regression tests for cache integrity and preview separation.
 - [x] Owner confirms branch protection is applied to `main` (required-check enforcement still needs live PR verification).
-- [ ] Run and inspect the aggregate CycloneDX SBOM/license index artifact; complete upstream notice-text and legal review.
+- [x] Run and inspect the aggregate CycloneDX SBOM/license index artifact; identify the 13 external components whose license text is not embedded.\n- [ ] Complete upstream notice-text/terms review for ML Kit, Android SDK and Termux, and verify native/rootfs/model/font/image/archive/tool notices.
 - [x] Pin external GitHub Actions in repository workflows to immutable commit SHAs.
 - [x] Replace dynamic favicon downloads with deterministic local monogram assets and SHA-256 provenance.
 - [ ] Complete physical-device acceptance and signing review before stable distribution.
