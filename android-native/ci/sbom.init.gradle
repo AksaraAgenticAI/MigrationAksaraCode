@@ -18,7 +18,10 @@ gradle.rootProject { root ->
         schemaVersion = "1.6"
         outputFormat = "json"
         outputName = "aksara-android"
-        destination = file("$root.buildDir/reports")
+        destination = root.file("${root.buildDir}/reports")
         includeBomSerialNumber = true
+        includeLicenseText = true
+        includeMetadataResolution = true
+        failOnUnresolvedDependencies = true
     }
 }
