@@ -169,13 +169,14 @@ test("MCP is managed inside Adaptive AI with explicit per-call approval",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
+ const client=read("core/mcp/StreamableMcpClient.kt");
  assert.match(overlay,/"connection" -> Column[\s\S]*?McpAdaptiveContent\(\)/);
  assert.match(mcp,/McpIntegrationService\(context\.applicationContext\)/);
  assert.match(mcp,/service\.connectServer\(row\.id\)/);
  assert.match(mcp,/service\.callTool\(serverId, selectedTool, parsed, userApproved = true\)/);
  assert.match(mcp,/Approve & Run/);
- assert.match(service,/require\(userApproved\)/);
- assert.match(service,/require\(name in allowedTools\)/);
+ assert.match(client,/require\(userApproved\)/);
+ assert.match(client,/require\(name in allowedTools\)/);
  assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)[\s\S]{0,120}terminal/);
 });
 
