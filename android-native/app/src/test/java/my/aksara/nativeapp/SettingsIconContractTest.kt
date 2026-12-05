@@ -48,4 +48,10 @@ class SettingsIconContractTest {
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }
     }
+    @Test fun documentsEntryPrecedesPluginsInAttachmentMenu() {
+        val documents= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Documents" }
+        val plugins= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Plugins" }
+        assertTrue(documents>=0 && plugins>documents)
+        assertEquals("document-intelligence",my.aksara.nativeapp.feature.chat.attachmentMenuItems[documents].icon)
+    }
 }
