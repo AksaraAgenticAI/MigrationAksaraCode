@@ -3,6 +3,7 @@ package my.aksara.nativeapp.core.embedding
 import android.content.Context
 import android.os.StatFs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
