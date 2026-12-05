@@ -65,6 +65,7 @@ test('third-party notice assets preserve Apache-2.0 and Google service-term boun
   const license = read('android-native/app/src/main/assets/licenses/Apache-2.0.txt');
   const appNotices = read('android-native/app/src/main/assets/THIRD_PARTY_NOTICES.md');
   const repoNotices = read('THIRD_PARTY_NOTICES.md');
+  const privacyUi = read('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraPrivacyDataControl.kt');
   assert.match(license, /Apache License\s+Version 2\.0/);
   assert.match(license, /4\. Redistribution/);
   assert.match(appNotices, /Apache License 2\.0/);
@@ -73,4 +74,7 @@ test('third-party notice assets preserve Apache-2.0 and Google service-term boun
   assert.match(repoNotices, /play-services-mlkit-text-recognition/);
   assert.match(repoNotices, /Android Software Development Kit License Agreement/);
   assert.doesNotMatch(repoNotices, /relicense.*MIT/i);
+  assert.match(privacyUi, /ML Kit OCR/);
+  assert.match(privacyUi, /metrik prestasi\\/penggunaan/);
+  assert.match(privacyUi, /imej dan hasil OCR tidak dihantar ke Google/);
 });
