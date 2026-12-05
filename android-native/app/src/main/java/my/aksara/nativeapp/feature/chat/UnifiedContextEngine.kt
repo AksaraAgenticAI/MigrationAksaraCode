@@ -78,6 +78,7 @@ internal class UnifiedContextEngine(
         withContext(Dispatchers.IO) {
             if (!memoryEnabled) {
                 vectorIndex.clear()
+                graphStore?.clear()
                 return@withContext false
             }
             if (user.role != "user" || user.incomplete || assistant.role != "assistant" || assistant.incomplete ||
@@ -235,7 +236,6 @@ internal class UnifiedContextEngine(
 
     override fun close() {
         runCatching { embeddingRuntime.close() }
-        runCatching { graphStore?.close() }
     }
 
     private fun hash(value: String): String =
