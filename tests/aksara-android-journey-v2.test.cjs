@@ -206,3 +206,14 @@ test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capab
   assert.ok(brain.includes(fact),fact);
  assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
 });
+
+test("Gemini Live voice assets inherit Shared Brain V12 without inheriting chat tool permissions",()=>{
+ const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
+ assert.match(script,/aksara-shared-brain/);
+ for(const mode of ["cahaya","gelap"]){
+  const voice=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/voice-web-brain-"+mode+".txt"),"utf8");
+  assert.match(voice,/AKSARA SHARED BRAIN V12/);
+  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
+  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
+ }
+});
