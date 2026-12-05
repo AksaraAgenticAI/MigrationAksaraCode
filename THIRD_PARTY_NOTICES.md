@@ -48,6 +48,14 @@ The SBOM reports Other, but the upstream Termux maintainer explicitly confirmed 
 
 Review outcome: Conclude Apache-2.0 for these two library artifacts, not GPL-3.0 and not Other. Preserve Apache-2.0 attribution and include the full Apache-2.0 license text in the distribution notice bundle. Canonical text: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt). This conclusion is limited to the two named library modules; it does not license other Termux app code, termux-shared, bootstrap packages or rootfs packages.
 
+### Multilingual E5-Small model and tokenizer
+
+The optional local semantic-retrieval feature installs `intfloat/multilingual-e5-small` and its matching Hugging Face tokenizer into app-private storage on demand. The selected upstream model revision is pinned in `E5SmallModelManifest.kt`; the ONNX model and tokenizer are independently SHA-256 verified before use. Upstream model metadata declares the model MIT-licensed and describes support for 94 languages. The selected files are not bundled in the base APK; first installation is restricted to an unmetered connection. Model card and license evidence: [official Hugging Face model card](https://huggingface.co/intfloat/multilingual-e5-small), [Multilingual E5 technical report](https://arxiv.org/abs/2402.05672). The MIT license text is included in the Android notice assets. Exact model provenance is pinned in source; final copyright/redistribution review remains part of the open release inventory.
+
+### Android Hugging Face tokenizer JNI
+
+The Android tokenizer bridge is built from the pinned Rust crate graph in `android-native/app/src/main/rust/Cargo.toml` and `Cargo.lock`. Hugging Face `tokenizers` 0.22.1 is Apache-2.0; `jni` 0.21.1 is dual MIT/Apache-2.0. The Android JNI shared library is compiled from Aksara-owned bridge code with the Android NDK and a 16 KB maximum-page-size linker flag. Transitive Rust crate licenses remain those declared by their upstream packages; the complete locked dependency graph is retained for license inventory. Canonical texts: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), [MIT License](https://opensource.org/license/mit).
+
 ## Additional distribution inventory: separate from the 212-component Maven SBOM
 
 The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. These remain separate release gates:
