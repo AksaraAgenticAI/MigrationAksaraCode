@@ -28,3 +28,10 @@ Shared intelligence instruction and context continuity do **not** make Live a mu
 5. Distinguish product quality and security findings from UI screenshot similarity (the historical 98% visual gate is separate).
 
 No test harness can prove the LLM became "equally intelligent". This implementation aims for shared authoritative instructions and comparable context handling while surfacing unverified live capability honestly.
+
+
+## 2026-12-05 Shared Brain V12 alignment
+- Android Gemini Live's generated Cahaya/Gelap prompt assets now include the same provider-neutral Shared Brain V12 used by Adaptive AI text providers.
+- Voice-specific capability boundaries remain explicit: Gemini Live does not inherit MCP, attachment, Linux, Native Bridge or research execution rights merely because those features are described in shared product knowledge.
+- The Android Native eight-provider text roster and the separate Bilik Antara web four-provider contract are named separately to prevent the voice model from merging them.
+- Regenerate and verify both Android voice assets with `node scripts/sync-android-voice-brain.cjs --check`.
