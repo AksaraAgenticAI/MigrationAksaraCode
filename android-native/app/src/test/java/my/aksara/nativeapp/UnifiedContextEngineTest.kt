@@ -6,6 +6,7 @@ import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.VectorIndex
 import my.aksara.nativeapp.core.storage.VectorMatch
 import my.aksara.nativeapp.core.storage.VectorMath
+import my.aksara.engine.knowledgegraph.InMemoryKnowledgeGraphStore
 import my.aksara.nativeapp.feature.chat.UnifiedContextEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +49,23 @@ class UnifiedContextEngineTest {
         assertTrue(result.history.sumOf { it.text.length } <= 5000)
         assertFalse(result.history.any { it.text.contains("kata laluan peribadi") })
         assertFalse(result.history.any { it.text.contains("4111 1111") })
+        engine.close()
+    }
+
+    @Test fun knowledgeGraphRecallsRelatedTurnsAlongsideE5WithoutEmbeddingMatch() = runBlocking {
+        val index = FakeIndex()
+        val embedding = FakeEmbedding()
+        val graph = InMemoryKnowledgeGraphStore()
+        val engine = UnifiedContextEngine(index, embedding, "e5-test-v1", graph)
+        val rows = eligibleAndExcludedRows()
+        engine.rebuildIndex(rows, memoryEnabled = true)
+
+        val result = engine.retrieve(rows, "bentuk", "", memoryEnabled = true, maxHistoryChars = 5000)
+        assertTrue(result.graphMatches.any { it.id == "eligible-user" })
+        assertTrue(result.history.any {
+            it.id == "eligible-user" && it.text.startsWith("[Konteks graf pengetahuan setempat")
+        })
+        assertTrue(result.history.sumOf { it.text.length } <= 5000)
         engine.close()
     }
 
