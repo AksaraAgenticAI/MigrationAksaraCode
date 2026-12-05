@@ -33,14 +33,7 @@ internal class StreamableMcpClient(
     data class ToolResult(val content: JSONArray, val isError: Boolean)
 
     private val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment)
-    private val client = client ?: OkHttpClient.Builder()
-        .callTimeout(20, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .dns(McpEndpointPolicy.dns(allowLocalDevelopment))
-        .build()
+    private val client = buildClient(client, allowLocalDevelopment)
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val protocolMutex = Mutex()
     private var sessionId: String? = null
@@ -201,6 +194,20 @@ internal class StreamableMcpClient(
             cancellation.dispose()
             activeCalls.remove(call)
         }
+    }
+
+
+    private fun buildClient(injected: OkHttpClient?, allowLocalDevelopment: Boolean): OkHttpClient {
+        val builder = (injected ?: OkHttpClient()).newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .dns(McpEndpointPolicy.dns(allowLocalDevelopment))
+        if (injected == null) {
+            builder.callTimeout(20, TimeUnit.SECONDS)
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+        }
+        return builder.build()
     }
 
     private fun checkOpen() = check(!closed) { "MCP client is closed." }
