@@ -131,6 +131,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Lazy, CPU-first local embedding inference. Model assets are not bundled in this P1 runtime commit.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
