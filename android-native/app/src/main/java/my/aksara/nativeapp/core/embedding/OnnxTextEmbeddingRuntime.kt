@@ -62,7 +62,7 @@ internal class OnnxTextEmbeddingRuntime(
     private val expectedDimensions: Int = 384,
     private val outputName: String = "last_hidden_state",
     private val intraOpThreads: Int = 2
-) : Closeable {
+) : TextEmbeddingRuntime {
     private val environment by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         OrtEnvironment.getEnvironment()
     }
@@ -92,7 +92,7 @@ internal class OnnxTextEmbeddingRuntime(
     private var closed = false
 
     @Synchronized
-    fun embed(text: String, purpose: EmbeddingPurpose = EmbeddingPurpose.PASSAGE): FloatArray {
+    override fun embed(text: String, purpose: EmbeddingPurpose): FloatArray {
         require(text.isNotBlank() && text.length <= MAX_INPUT_CHARS)
         check(!closed) { "Embedding runtime is closed." }
         val encoded = tokenizer.encode(E5InputFormatter.format(text, purpose), TokenizedInput.MAX_SEQUENCE_LENGTH)
