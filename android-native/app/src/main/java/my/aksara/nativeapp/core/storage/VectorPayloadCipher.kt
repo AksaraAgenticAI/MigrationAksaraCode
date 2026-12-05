@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.core.storage
 
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
