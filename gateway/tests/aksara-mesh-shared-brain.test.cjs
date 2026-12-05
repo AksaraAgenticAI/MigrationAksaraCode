@@ -11,11 +11,13 @@ test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("
 
 test("Shared Brain V12 reflects the merged P2.5 product architecture without overstating providers",()=>{
  assert.equal(B.REVISION,12);
+ const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
+ assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
  for(const value of ["E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(B.IDENTITY.includes(value),value);
  assert.match(B.IDENTITY,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
  assert.match(B.IDENTITY,/22 MiB/);
  assert.match(B.IDENTITY,/tiga halaman/);
  assert.match(B.IDENTITY,/Memory OFF/);
- assert.match(B.IDENTITY,/bukan Linux\/Kali/);
+ assert.match(B.IDENTITY,/jangan samakan Kali PRoot dengan Cortex Ubuntu/);
  assert.equal(B.attach(B.attach("task")),B.attach("task"));
 });
