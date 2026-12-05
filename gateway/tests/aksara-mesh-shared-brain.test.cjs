@@ -13,7 +13,7 @@ test("Shared Brain V12 reflects the merged P2.5 product architecture without ove
  assert.equal(B.REVISION,12);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
- for(const value of ["E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(B.IDENTITY.includes(value),value);
+ for(const value of ["E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","Aksara Intelligence V9","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(B.IDENTITY.includes(value),value);
  assert.match(B.IDENTITY,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
  assert.match(B.IDENTITY,/22 MiB/);
  assert.match(B.IDENTITY,/tiga halaman/);
