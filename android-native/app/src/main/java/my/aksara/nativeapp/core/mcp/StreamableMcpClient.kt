@@ -94,6 +94,7 @@ internal class StreamableMcpClient(
                     parsed[name] = Tool(name, row.optString("description").take(1000), schema)
                 }
                 cursor = page.optString("nextCursor").takeIf { it.isNotBlank() && it != "null" }
+                if (cursor != null) require(cursor!!.length <= 1024) { "MCP pagination cursor is too long." }
                 if (cursor != null) require(seenCursors.add(cursor!!)) {
                     "MCP server repeated a pagination cursor."
                 }
