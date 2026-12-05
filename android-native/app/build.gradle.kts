@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.mozilla.rust-android-gradle.rust-android") version "0.9.6"
 }
 // Studio V3 is Cloud-only; obsolete SD-Turbo flags no longer package JNI.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
@@ -39,6 +40,7 @@ val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
 tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
 
 android {
+    ndkVersion = "29.0.13113456"
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
     defaultConfig {
@@ -107,6 +109,15 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
+cargo {
+    module = "src/main/rust"
+    libname = "aksara_hf_tokenizer"
+    prebuiltToolchains = true
+    targets = listOf("arm64")
+    profile = "release"
+    targetDirectory = "src/main/jniLibs/"
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":engine:chess"))
@@ -133,8 +144,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Lazy, CPU-first local embedding inference. Model assets are not bundled in this P1 runtime commit.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
-    // Android-capable Hugging Face tokenizer JNI; JSON is loaded locally, never resolved by model ID.
-    implementation("ai.djl.huggingface:tokenizers:0.36.0")
+    // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.
+    // The linker enforces 16 KB ELF page alignment; tokenizer.json stays in app-private storage.
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
