@@ -32,17 +32,19 @@ class SettingsIconContractTest {
         assertEquals(listOf("external-home","browser","literary-notice","studio","game-hub"),routes)
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
-        assertEquals(4, SettingsCategoryIcons.size)
-        assertEquals(4, SettingsCategoryIcons.values.toSet().size)
+        assertEquals(5, SettingsCategoryIcons.size)
+        assertEquals(5, SettingsCategoryIcons.values.toSet().size)
         assertFalse(SettingsCategoryIcons.containsKey("Kecerdasan & Model"))
         SettingsCategoryIcons.forEach { (category, icon) ->
             assertTrue("Unknown icon for $category: $icon", isKnownAksaraIcon(icon))
         }
         assertEquals("chat", SettingsCategoryIcons["Chat & Lampiran"])
-        assertFalse("Diagnostics is owned by Advanced Settings", SettingsCategoryIcons.containsKey("Sistem & Diagnostik"))
+        assertTrue(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
+        assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
+        assertFalse("Evaluation icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)
         assertTrue(isKnownAksaraIcon("settings"))
         assertTrue(isKnownAksaraIcon("home"))
-        listOf("image","video","file-text","audio").forEach { icon ->
+        listOf("image","video","file-text","audio","document-intelligence","benchmark-neural").forEach { icon ->
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }
     }
