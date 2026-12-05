@@ -13,6 +13,10 @@ source = pathlib.Path(sys.argv[1])
 target = pathlib.Path(sys.argv[2])
 bom = json.loads(source.read_text(encoding="utf-8"))
 components = sorted(bom.get("components", []), key=lambda item: (item.get("name", "").lower(), item.get("version", "")))
+termux_library_overrides = {"terminal-emulator", "terminal-view"}
+termux_license_source = "https://github.com/termux/termux-app/blob/v0.118.0/LICENSE.md"
+apache_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/licenses/Apache-2.0.txt"
+apache_license_text = apache_license_path.read_text(encoding="utf-8")
 bundles = {}
 references = []
 missing = []
@@ -42,6 +46,11 @@ for component in components:
             bundle["used_by"].add((name, version, purl))
         elif license_data.get("url"):
             references.append((name, version, license_name, license_data["url"], purl))
+        elif component.get("group") == "com.termux.termux-app" and name in termux_library_overrides:
+            key = ("Apache-2.0", hashlib.sha256(apache_license_text.encode("utf-8")).hexdigest())
+            bundle = bundles.setdefault(key, {"name": "Apache-2.0", "text": apache_license_text, "used_by": set(), "sources": set()})
+            bundle["used_by"].add((name, version, purl))
+            bundle["sources"].add(termux_license_source)
         else:
             missing.append(f"{name}@{version}:{license_name}")
 
@@ -66,6 +75,8 @@ for (license_name, _digest), bundle in sorted(bundles.items(), key=lambda item: 
     ]
     for name, version, purl in sorted(bundle["used_by"]):
         lines.append(f"- {name} {version} | {purl}")
+    for url in sorted(bundle.get("sources", set())):
+        lines.append(f"UPSTREAM ATTRIBUTION SOURCE: {url}")
     lines += ["", "FULL LICENSE TEXT:", bundle["text"].rstrip(), ""]
 for name, version, license_name, url, purl in sorted(references):
     lines += [
