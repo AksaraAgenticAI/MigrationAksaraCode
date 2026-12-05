@@ -323,7 +323,7 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     SettingsFact("Health RTT",state.healthRoundTripMs?.let { "$it ms" } ?: "Not measured")
     SettingsFact("Request duration",state.lastRequestMs?.let { "$it ms" } ?: "Not measured")
     SettingsFact("First token",state.lastFirstTokenMs?.let { "$it ms" } ?: "Not measured")
-    SettingsFact("Requests",state.completedRequests.toString()+" completed / "+state.failedRequests+" failed")
+    SettingsFact("Requests",state.completedRequests.toString()+" completed, "+state.failedRequests+" failed")
     Spacer(Modifier.height(8.dp))
     SettingsLabel("Memory")
     SettingsFact("Status",if(state.memoryEnabled)"ON" else "OFF")
