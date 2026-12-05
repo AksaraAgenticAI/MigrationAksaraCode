@@ -163,3 +163,31 @@ test("Behind The Rose Wall is the default and Deep Ocean is retired",()=>{
  assert.match(customize,/private val builtInWallpaperOptions=listOf\([\s\S]*?"behind_the_rose_wall" to "Behind The Rose Wall"/);
  assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);
 });
+
+
+test("MCP is managed inside Adaptive AI with explicit per-call approval",()=>{
+ const overlay=read("feature/chat/AksaraOverlay.kt");
+ const mcp=read("feature/chat/McpAdaptiveContent.kt");
+ const service=read("core/mcp/McpIntegrationService.kt");
+ assert.match(overlay,/"connection" -> Column[\s\S]*?McpAdaptiveContent\(\)/);
+ assert.match(mcp,/McpIntegrationService\(context\.applicationContext\)/);
+ assert.match(mcp,/service\.connectServer\(row\.id\)/);
+ assert.match(mcp,/service\.callTool\(serverId, selectedTool, parsed, userApproved = true\)/);
+ assert.match(mcp,/Approve & Run/);
+ assert.match(service,/require\(userApproved\)/);
+ assert.match(service,/require\(name in allowedTools\)/);
+ assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)[\s\S]{0,120}terminal/);
+});
+
+test("PDF document intelligence stays local and bounded before semantic retrieval",()=>{
+ const reader=read("core/platform/AttachmentReader.kt");
+ const ocr=read("core/platform/NativeLocalOcr.kt");
+ const context=read("feature/chat/UnifiedContextEngine.kt");
+ assert.match(reader,/MAX_LOCAL_PDF_BYTES = 22_000_000/);
+ assert.match(reader,/NativeLocalOcr\.read\(context,temp\)/);
+ assert.match(reader,/file\.mimeType=="application\/pdf"\|\|file\.sizeBytes<=0/);
+ assert.match(ocr,/PdfRenderer/);
+ assert.match(ocr,/minOf\(total,3\)/);
+ assert.match(context,/retrieveDocument\(/);
+ assert.match(context,/MAX_CHUNKS = 80/);
+});
