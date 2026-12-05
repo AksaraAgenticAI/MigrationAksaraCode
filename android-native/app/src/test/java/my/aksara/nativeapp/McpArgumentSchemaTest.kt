@@ -1,0 +1,58 @@
+package my.aksara.nativeapp
+
+import my.aksara.nativeapp.core.mcp.McpArgumentSchema
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class McpArgumentSchemaTest {
+    @Test fun acceptsTypedRequiredAndNestedArguments() {
+        val schema = JSONObject()
+            .put("type", "object")
+            .put("required", JSONArray().put("query"))
+            .put("properties", JSONObject()
+                .put("query", JSONObject().put("type", "string").put("minLength", 2))
+                .put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 10))
+                .put("options", JSONObject().put("type", "object")
+                    .put("properties", JSONObject().put("lang", JSONObject().put("type", "string")))
+                    .put("additionalProperties", false)))
+        McpArgumentSchema.validate(
+            JSONObject().put("query", "hello").put("limit", 5)
+                .put("options", JSONObject().put("lang", "ms")),
+            schema
+        )
+    }
+
+    @Test fun rejectsMissingRequiredAndUnexpectedProperties() {
+        val schema = JSONObject().put("type", "object")
+            .put("required", JSONArray().put("query"))
+            .put("properties", JSONObject().put("query", JSONObject().put("type", "string")))
+            .put("additionalProperties", false)
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject(), schema)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject().put("query", "hello").put("shell", "id"), schema)
+        }
+    }
+
+    @Test fun rejectsTypeAndNumericRangeViolations() {
+        val schema = JSONObject().put("type", "object").put("properties", JSONObject()
+            .put("count", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 5)))
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject().put("count", 2.5), schema)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject().put("count", 9), schema)
+        }
+    }
+
+    @Test fun rejectsOversizedArgumentStrings() {
+        val schema = JSONObject().put("type", "object").put("properties", JSONObject()
+            .put("query", JSONObject().put("type", "string")))
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject().put("query", "x".repeat(9000)), schema)
+        }
+    }
+}
