@@ -34,6 +34,7 @@ internal class UnifiedContextEngine(
                 vectorIndex.clear()
                 return@withContext 0
             }
+            vectorIndex.clear()
             vectorIndex.retainModelVersion(modelVersion)
             var indexed = 0
             var previousUser: Message? = null
@@ -58,6 +59,27 @@ internal class UnifiedContextEngine(
             indexed
         }
 
+    /** Index one newly completed, eligible turn without rebuilding the entire archive. */
+    suspend fun indexCompletedTurn(user: Message, assistant: Message, memoryEnabled: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!memoryEnabled) {
+                vectorIndex.clear()
+                return@withContext false
+            }
+            if (user.role != "user" || assistant.role != "assistant" || assistant.incomplete ||
+                user.text.isBlank() || assistant.text.isBlank() ||
+                NativeSemanticRetrieval.isPrivate(user.text) ||
+                NativeSemanticRetrieval.isPrivate(assistant.text) ||
+                NativeEpisodicMemory.request(user.text) != null ||
+                NativeEpisodicMemory.cloudHistory(listOf(user, assistant)).size != 2) {
+                return@withContext false
+            }
+            val source = (user.text.take(1800) + "\\n" + assistant.text.take(1800)).take(3600)
+            vectorIndex.upsert(user.id, modelVersion,
+                embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE))
+            true
+        }
+
     suspend fun retrieve(
         messages: List<Message>,
         question: String,
@@ -73,11 +95,17 @@ internal class UnifiedContextEngine(
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
-        val byHash = messages.asSequence()
-            .filter { it.role == "user" && !it.incomplete }
-            .associateBy { hash(it.id) }
-        val semantic = matches.mapNotNull { byHash[it.sourceIdHash] }
-            .filterNot { NativeSemanticRetrieval.isPrivate(it.text) }
+        val positions = messages.withIndex().asSequence()
+            .filter { it.value.role == "user" && !it.value.incomplete }
+            .associate { hash(it.value.id) to it.index }
+        val semantic = matches.flatMap { match ->
+            val index = positions[match.sourceIdHash] ?: return@flatMap emptyList()
+            val user = messages[index]
+            val assistant = messages.getOrNull(index + 1)?.takeIf {
+                it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
+            }
+            listOfNotNull(user, assistant)
+        }.filterNot { NativeSemanticRetrieval.isPrivate(it.text) }
             .distinctBy { it.id }
         val combined = (history + semantic).distinctBy { it.id }
             .sortedBy { row -> messages.indexOfFirst { it.id == row.id } }
