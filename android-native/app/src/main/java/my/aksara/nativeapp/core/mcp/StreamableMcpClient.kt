@@ -9,6 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,6 +23,8 @@ internal class StreamableMcpClient(
     private val allowedTools: Set<String>,
     private val client: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(20, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
@@ -38,8 +41,9 @@ internal class StreamableMcpClient(
 
     init {
         val uri = java.net.URI(endpoint)
-        require(uri.scheme == "https" || uri.host == "10.0.2.2" || uri.host == "localhost") {
-            "MCP endpoint must use HTTPS (local development endpoints are allowed)."
+        val localHost = uri.host?.lowercase() in setOf("10.0.2.2", "localhost", "127.0.0.1", "::1")
+        require(uri.host != null && (uri.scheme == "https" || (uri.scheme == "http" && localHost))) {
+            "MCP endpoint must use HTTPS (HTTP is allowed only for local development)."
         }
         require(uri.userInfo == null && uri.fragment == null)
         require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
@@ -77,10 +81,9 @@ internal class StreamableMcpClient(
             checkOpen()
             check(initialized) { "Connect to the MCP server before calling a tool." }
             require(userApproved) { "MCP tool execution requires explicit user approval." }
-            require(name in allowedTools && name in discoveredTools) {
-                "MCP tool is not in the configured allow-list."
-            }
-            require(arguments.toString().length <= 32_000) { "MCP arguments exceed the size limit." }
+            require(name in allowedTools) { "MCP tool is not in the configured allow-list." }
+            val tool = discoveredTools[name] ?: error("MCP tool has not been discovered.")
+            McpArgumentSchema.validate(arguments, tool.inputSchema)
             val result = rpc("tools/call", JSONObject()
                 .put("name", name).put("arguments", arguments))
                 .optJSONObject("result") ?: error("MCP tool response is invalid.")
@@ -115,10 +118,25 @@ internal class StreamableMcpClient(
             }
             .post(payload.toString().toRequestBody(jsonType)).build()
         client.newCall(request).execute().use { response ->
+            require(response.request.url.scheme == java.net.URI(endpoint).scheme &&
+                response.request.url.host.equals(java.net.URI(endpoint).host, ignoreCase = true)) {
+                "MCP redirects to another origin are not allowed."
+            }
             require(response.isSuccessful) { "MCP HTTP status ${response.code}." }
             response.header("Mcp-Session-Id")?.let { sessionId = it.take(256) }
-            val body = response.body?.string().orEmpty()
-            require(body.length <= MAX_RESPONSE_CHARS) { "MCP response exceeds the size limit." }
+            val body = response.body?.byteStream()?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_RESPONSE_BYTES) { "MCP response exceeds the size limit." }
+                    output.write(buffer, 0, count)
+                }
+                String(output.toByteArray(), Charsets.UTF_8)
+            }.orEmpty()
             val json = if (body.trimStart().startsWith("data:")) {
                 body.lineSequence().filter { it.startsWith("data:") }
                     .map { it.removePrefix("data:").trim() }
@@ -138,5 +156,5 @@ internal class StreamableMcpClient(
         client.connectionPool.evictAll()
     }
 
-    companion object { private const val MAX_RESPONSE_CHARS = 1_000_000 }
+    companion object { private const val MAX_RESPONSE_BYTES = 1_000_000 }
 }
