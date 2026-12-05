@@ -87,7 +87,9 @@ internal class UnifiedContextEngine(
         memoryEnabled: Boolean,
         maxHistoryChars: Int = 28_000
     ): RetrievedContext = withContext(Dispatchers.IO) {
-        val history = ContextPolicy.selectHistory(messages, question, maxHistoryChars)
+        val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
+            .filter { !it.incomplete && it.role in setOf("user", "assistant") }
+        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars)
         if (!memoryEnabled || question.length !in 4..400 ||
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(history, emptyList(),
@@ -95,20 +97,20 @@ internal class UnifiedContextEngine(
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
-        val positions = messages.withIndex().asSequence()
+        val positions = eligibleMessages.withIndex().asSequence()
             .filter { it.value.role == "user" && !it.value.incomplete }
             .associate { hash(it.value.id) to it.index }
         val semantic = matches.flatMap { match ->
             val index = positions[match.sourceIdHash] ?: return@flatMap emptyList()
-            val user = messages[index]
-            val assistant = messages.getOrNull(index + 1)?.takeIf {
+            val user = eligibleMessages[index]
+            val assistant = eligibleMessages.getOrNull(index + 1)?.takeIf {
                 it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
             }
             listOfNotNull(user, assistant)
         }.filterNot { NativeSemanticRetrieval.isPrivate(it.text) }
             .distinctBy { it.id }
         val combined = (history + semantic).distinctBy { it.id }
-            .sortedBy { row -> messages.indexOfFirst { it.id == row.id } }
+            .sortedBy { row -> eligibleMessages.indexOfFirst { it.id == row.id } }
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
