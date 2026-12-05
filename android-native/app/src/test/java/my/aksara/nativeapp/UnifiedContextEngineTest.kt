@@ -1,0 +1,137 @@
+package my.aksara.nativeapp
+
+import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
+import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
+import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.VectorIndex
+import my.aksara.nativeapp.core.storage.VectorMatch
+import my.aksara.nativeapp.core.storage.VectorMath
+import my.aksara.nativeapp.feature.chat.UnifiedContextEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.security.MessageDigest
+
+class UnifiedContextEngineTest {
+    @Test fun rebuildIndexesOnlyEligibleCompleteNonPrivatePairs() {
+        val index = FakeIndex()
+        val embedding = FakeEmbedding()
+        val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
+        val rows = eligibleAndExcludedRows()
+
+        assertEquals(1, engine.rebuildIndex(rows, memoryEnabled = true))
+        assertEquals(setOf(hash("eligible-user")), index.sourceHashes)
+        assertFalse(index.sourceHashes.any { "kata laluan" in it || "alpha target" in it })
+        assertEquals("e5-test-v1", index.modelVersion)
+        engine.close()
+    }
+
+    @Test fun semanticRecallCarriesLocalArchiveProvenanceAndStaysWithinBudget() {
+        val index = FakeIndex()
+        val embedding = FakeEmbedding()
+        val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
+        val rows = eligibleAndExcludedRows()
+        engine.rebuildIndex(rows, memoryEnabled = true)
+
+        val result = kotlinx.coroutines.runBlocking {
+            engine.retrieve(rows, "needle query", "", memoryEnabled = true, maxHistoryChars = 5000)
+        }
+        assertTrue(result.semanticMatches.any { it.id == "eligible-user" })
+        assertTrue(result.history.any {
+            it.id == "eligible-user" && it.text.startsWith("[Memori semantik setempat")
+        })
+        assertTrue(result.history.any { it.id == "eligible-answer" })
+        assertTrue(result.history.sumOf { it.text.length } <= 5000)
+        assertFalse(result.history.any { it.text.contains("kata laluan peribadi") })
+        engine.close()
+    }
+
+    @Test fun memoryOffClearsDerivedIndexAndPrivateQueryDoesNotEmbed() {
+        val index = FakeIndex()
+        val embedding = FakeEmbedding()
+        val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
+        val rows = eligibleAndExcludedRows()
+        engine.rebuildIndex(rows, memoryEnabled = true)
+        val before = embedding.calls
+
+        kotlinx.coroutines.runBlocking {
+            engine.retrieve(rows, "kata laluan peribadi", "", memoryEnabled = true)
+            assertEquals(0, engine.rebuildIndex(rows, memoryEnabled = false))
+        }
+        assertEquals(before, embedding.calls)
+        assertTrue(index.sourceHashes.isEmpty())
+        assertTrue(index.clearCount > 0)
+        engine.close()
+    }
+
+    private fun eligibleAndExcludedRows(): List<Message> {
+        val rows = mutableListOf(
+            Message("eligible-user", "user", "alpha target: keputusan tentang reka bentuk"),
+            Message("eligible-answer", "assistant", "alpha answer: keputusan disimpan dalam arkib")
+        )
+        rows += listOf(
+            Message("private-user", "user", "kata laluan peribadi untuk akaun"),
+            Message("private-answer", "assistant", "token rahsia"),
+            Message("memory-user", "user", "ingat sesi lama: alpha target"),
+            Message("memory-answer", "assistant", "Petikan arkib lama"),
+            Message("partial-user", "user", "perbualan tidak lengkap"),
+            Message("partial-answer", "assistant", "jawapan separa", incomplete = true),
+            Message("local-user", "user", "diagnostik tempatan"),
+            Message("local-answer", "assistant", "log peranti", model = "native-episodic-v1")
+        )
+        for (number in 1..8) {
+            rows += Message("recent-user-$number", "user", "topik biasa nombor $number")
+            rows += Message("recent-answer-$number", "assistant", "jawapan biasa nombor $number")
+        }
+        return rows
+    }
+
+    private class FakeEmbedding : TextEmbeddingRuntime {
+        var calls = 0
+        override fun embed(text: String, purpose: EmbeddingPurpose): FloatArray {
+            calls++
+            return if ("needle" in text || "alpha target" in text) floatArrayOf(1f, 0f)
+            else floatArrayOf(0f, 1f)
+        }
+    }
+
+    private class FakeIndex : VectorIndex {
+        private data class Row(val version: String, val vector: FloatArray)
+        private val rows = linkedMapOf<String, Row>()
+        var modelVersion: String? = null
+        var clearCount = 0
+        val sourceHashes get() = rows.keys.toSet()
+
+        override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray) {
+            this.modelVersion = modelVersion
+            rows[hash(sourceId)] = Row(modelVersion, VectorMath.normalized(vector))
+        }
+
+        override fun search(query: FloatArray, modelVersion: String, limit: Int): List<VectorMatch> =
+            rows.mapNotNull { (id, row) ->
+                if (row.version != modelVersion) null
+                else VectorMatch(id, VectorMath.cosineNormalized(VectorMath.normalized(query), row.vector))
+            }.sortedByDescending { it.similarity }.take(limit)
+
+        override fun deleteSource(sourceId: String): Int = if (rows.remove(hash(sourceId)) != null) 1 else 0
+        override fun retainModelVersion(modelVersion: String): Int {
+            val before = rows.size
+            rows.entries.removeAll { it.value.version != modelVersion }
+            this.modelVersion = modelVersion
+            return before - rows.size
+        }
+        override fun clear(): Int {
+            val count = rows.size
+            rows.clear()
+            clearCount++
+            return count
+        }
+    }
+
+    companion object {
+        private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+}
