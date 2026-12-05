@@ -49,7 +49,7 @@ internal object ModelCapabilityProfiler {
                     ?: return@mapNotNull null
                 val model = message.model?.trim()?.take(96)?.takeIf { it.isNotEmpty() }
                     ?: return@mapNotNull null
-                val failure = message.failureClass in FAILURE_CLASSES
+                val failure = message.failureClass?.let { it in FAILURE_CLASSES } == true
                 val success = message.failureClass == null && !message.incomplete && message.text.isNotBlank()
                 if (!failure && !success) return@mapNotNull null
                 Triple(provider, model, message)
@@ -60,7 +60,7 @@ internal object ModelCapabilityProfiler {
 
         return grouped.mapNotNull { (_, rows) ->
             val successes = rows.filter { it.third.failureClass == null && !it.third.incomplete && it.third.text.isNotBlank() }
-            val failures = rows.count { it.third.failureClass in FAILURE_CLASSES }
+            val failures = rows.count { it.third.failureClass?.let { value -> value in FAILURE_CLASSES } == true }
             if (rows.size < minimum || successes.isEmpty()) return@mapNotNull null
             val durations = successes.mapNotNull { it.third.durationMs }.sorted()
             if (durations.isEmpty()) return@mapNotNull null
