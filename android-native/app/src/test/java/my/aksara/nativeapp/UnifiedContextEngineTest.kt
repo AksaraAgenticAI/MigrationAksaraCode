@@ -69,6 +69,28 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun localDocumentRecallPreservesPageSourcesAndRanksRelevantChunks() = runBlocking {
+        val engine = UnifiedContextEngine(FakeIndex(), FakeEmbedding(), "e5-test-v1")
+        val document = "Halaman 1:\nUnrelated material about cooking and travel.\n\n" +
+            "Halaman 2:\nalpha target details about the requested design decision."
+        val result = engine.retrieveDocument("needle query", document, "notes.pdf")
+        assertEquals(2, result.totalChunks)
+        assertEquals(1, result.selectedChunks)
+        assertTrue(result.text.contains("notes.pdf · Page 2"))
+        assertTrue(result.text.contains("alpha target"))
+        assertFalse(result.text.contains("Unrelated material"))
+        engine.close()
+    }
+
+    @Test fun documentChunkerKeepsMarkdownSectionNamesAndBoundsChunkCount() {
+        val source = "# First section\n" + "alpha ".repeat(900) + "\n## Second section\nbeta"
+        val chunks = my.aksara.nativeapp.feature.chat.DocumentTextChunker.chunk(source)
+        assertTrue(chunks.isNotEmpty())
+        assertTrue(chunks.size <= 80)
+        assertTrue(chunks.any { it.location == "First section" })
+        assertTrue(chunks.any { it.location == "Second section" })
+    }
+
     @Test fun memoryOffClearsDerivedIndexAndPrivateQueryDoesNotEmbed() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()
