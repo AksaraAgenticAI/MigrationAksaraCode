@@ -18,6 +18,15 @@ class P3P4SettingsUiTest {
         compose.onNodeWithText("Play Station").performClick()
         compose.onNodeWithText("Chess").assertExists()
     }
+
+    @Test fun evaluationBenchmarkIsAvailableBelowMemoryPrivacy() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
+        compose.onNodeWithText("Memory & Privacy").assertExists()
+        compose.onNodeWithText("Evaluation & Benchmark").performClick()
+        compose.onNodeWithText("Latest request").assertExists()
+        compose.onNodeWithText("Retrieval benchmark").assertExists()
+        compose.onNodeWithText("No measured E5-Small retrieval benchmark is available yet.").assertExists()
+    }
     @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
         compose.onNodeWithText("Advanced Settings").performClick()
