@@ -1163,8 +1163,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                     } else message.text
                                     message.copy(
                                         text = displayText,
-                                        provider = message.provider ?: if (failureClass != null) value.lastProvider else null,
-                                        model = message.model ?: if (failureClass != null) value.lastModel else null,
+                                        provider = message.provider ?: if (failureClass != null) value.nativeTrace?.provider else null,
+                                        model = message.model ?: if (failureClass != null) value.nativeTrace?.model else null,
                                         durationMs = message.durationMs ?: elapsed,
                                         failureClass = failureClass
                                     )
