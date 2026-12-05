@@ -99,14 +99,14 @@ internal fun McpAdaptiveContent() {
                     }
                 }, Modifier.fillMaxWidth(), height = 36.dp, size = 10f, enabled = !busy)
             }
-            AksaraButton("Disconnect", {
-                service.disconnect(serverId)
+            AksaraButton("Remove MCP server", {
+                service.removeServer(serverId)
                 serverId = ""
                 serverName = ""
                 tools = emptyList()
                 selectedTool = ""
                 output = ""
-                status = "Disconnected"
+                status = "Server removed"
             }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f)
         }
         if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraColors.gold)
