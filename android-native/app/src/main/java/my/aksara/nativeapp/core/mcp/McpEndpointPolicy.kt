@@ -61,14 +61,14 @@ internal object McpEndpointPolicy {
         if (address is Inet6Address) {
             val first = bytes[0].toInt() and 0xff
             val second = bytes[1].toInt() and 0xff
-            if ((first and 0xfe) == 0xfc) return false // Unique-local fc00::/7.
-            if (first == 0xfe && (second and 0xc0) == 0x80) return false // Link-local.
-            if (first == 0xff) return false
-            if (bytes.take(4).all { it == 0.toByte() } &&
-                (bytes.drop(4).all { it == 0.toByte() } ||
-                    bytes.drop(4).dropLast(1).all { it == 0.toByte() } && bytes.last() == 1.toByte())) return false
-            if (first == 0x20 && second == 0x01 &&
-                bytes[2] == 0x0d.toByte() && bytes[3] == 0xb8.toByte()) return false // Documentation.
+            // Accept only global-unicast 2000::/3; reject ULA, link-local, multicast and
+            // transition/documentation ranges that can encode non-public IPv4 destinations.
+            if (first !in 0x20..0x3f) return false
+            if ((first == 0x20 && second == 0x01 &&
+                    (bytes[2] == 0x0d.toByte() && bytes[3] == 0xb8.toByte() ||
+                        bytes[2] == 0x00.toByte() && bytes[3] == 0x00.toByte())) ||
+                first == 0x20 && second == 0x02) return false
+            if (bytes.take(12).all { it == 0.toByte() }) return false
             // Reject IPv4-mapped IPv6 so the embedded address cannot bypass IPv4 checks.
             if (bytes.take(10).all { it == 0.toByte() } &&
                 bytes[10] == 0xff.toByte() && bytes[11] == 0xff.toByte()) {
