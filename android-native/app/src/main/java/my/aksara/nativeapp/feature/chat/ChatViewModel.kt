@@ -60,6 +60,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var remoteEpoch=0L
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
+    private val semanticVectorIndex = my.aksara.nativeapp.core.storage.VectorIndexStore(app)
     private val embeddingInstallMutex = Mutex()
     private var unifiedContextEngine: UnifiedContextEngine? = null
     private var indexedContextFingerprint: String? = null
@@ -185,7 +186,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             val ready = runtime ?: return@withLock null
             UnifiedContextEngine(
-                my.aksara.nativeapp.core.storage.VectorIndexStore(getApplication<Application>()),
+                semanticVectorIndex,
                 ready,
                 my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION
             ).also { unifiedContextEngine = it }
@@ -244,7 +245,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error = "Tetapan memori belum boleh disimpan. Fail asal dikekalkan.") }
             return
         }
-        if(!enabled){deviceLink.stopShared();NativeThinkingBenchmark(getApplication<Application>()).clear();NativeRuntimeBus.clearSkillMetrics()}
+        if(!enabled){
+            deviceLink.stopShared()
+            NativeThinkingBenchmark(getApplication<Application>()).clear()
+            NativeRuntimeBus.clearSkillMetrics()
+            indexedContextFingerprint = null
+            viewModelScope.launch(Dispatchers.IO) { runCatching { semanticVectorIndex.clear() } }
+        }
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(8000),
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
