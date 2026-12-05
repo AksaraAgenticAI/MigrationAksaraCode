@@ -21,7 +21,11 @@ internal class McpServerRegistry(context: Context) {
         val bearerToken: String?,
         val allowedTools: Set<String>,
         val createdAt: Long
-    )
+    ) {
+        override fun toString(): String =
+            "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
+                "allowedTools=$allowedTools, createdAt=$createdAt)"
+    }
 
     private val lock = Any()
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
