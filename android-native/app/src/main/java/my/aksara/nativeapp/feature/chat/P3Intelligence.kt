@@ -87,6 +87,10 @@ object P3Intelligence {
         }
     }
 
+    /** Read-only empirical hints for Adaptive Routing; never mutates provider order or initiates a request. */
+    fun observedRoutingHints(messages:List<Message>):List<ModelCapabilityProfiler.RoutingHint> =
+        ModelCapabilityProfiler.routingHints(messages)
+
     fun reviewLabel(reviewApplied:Boolean?,evidence:String):String {
         val review=when(reviewApplied) {
             true->"Semakan model dilaporkan berlaku"
