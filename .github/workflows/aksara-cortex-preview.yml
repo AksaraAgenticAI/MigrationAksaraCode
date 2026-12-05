@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, main, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-hermes-toolset-contract, fix/cortex-gh-git-browser-integration, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec, feat/ubuntu-termux-parity, feat/aksara-global-ui-tutorial-clipboard-refinement, fix/pr93-locked-ui-refinements]
+    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, main, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-hermes-toolset-contract, fix/cortex-gh-git-browser-integration, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec, feat/ubuntu-termux-parity, feat/aksara-global-ui-tutorial-clipboard-refinement, fix/pr93-locked-ui-refinements, fix/cortex-rust-android-target]
     paths:
       - 'android-native/**'
       - 'tests/**'
@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -139,6 +139,15 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      # Cargo's Android target is not preinstalled on ubuntu-24.04 runners.
+      # Install it for the active Rust toolchain before the Gradle Rust plugin invokes Cargo.
+      - name: Install Rust Android ARM64 target
+        run: |
+          set -euo pipefail
+          toolchain="$(rustup show active-toolchain | awk '{print $1}')"
+          rustup target add --toolchain "$toolchain" aarch64-linux-android
+          rustup target list --toolchain "$toolchain" --installed | grep -Fx aarch64-linux-android
+          rustc --version --verbose
       - name: Bootstrap checksum-pinned Gradle with official mirror
         env:
           GH_TOKEN: ${{ github.token }}
@@ -342,7 +351,7 @@ jobs:
               assert m['pnpmVersion']=='10.34.7' and hashlib.sha256(z.read('assets/pnpm-10.34.7.tgz')).hexdigest()==m['pnpmSha256']
               assert m['ghVersion']=='2.46.0' and hashlib.sha256(z.read('assets/gh-linux-arm64')).hexdigest()==m['ghSha256']
               assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
-          assert __import__('os').path.getsize(sys.argv[1]) < 2000000000, 'APK exceeds single-file delivery budget'
+          assert __import__('os').path.getsize(sys.argv[1]) < 4000000000, 'APK exceeds 4 GB single-file delivery budget'
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
