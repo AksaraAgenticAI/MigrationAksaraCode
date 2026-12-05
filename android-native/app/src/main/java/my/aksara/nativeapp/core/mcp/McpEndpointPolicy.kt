@@ -61,8 +61,8 @@ internal object McpEndpointPolicy {
         if (address is Inet6Address) {
             val first = bytes[0].toInt() and 0xff
             val second = bytes[1].toInt() and 0xff
-            if (first and 0xfe == 0xfc) return false // Unique-local fc00::/7.
-            if (first == 0xfe && second and 0xc0 == 0x80) return false // Link-local.
+            if ((first and 0xfe) == 0xfc) return false // Unique-local fc00::/7.
+            if (first == 0xfe && (second and 0xc0) == 0x80) return false // Link-local.
             if (first == 0xff) return false
             if (bytes.take(4).all { it == 0.toByte() } &&
                 (bytes.drop(4).all { it == 0.toByte() } ||
