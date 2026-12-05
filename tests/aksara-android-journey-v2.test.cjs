@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "a8bbed87";
-const cortexChapterFingerprint = "5320aecb";
+const chapterFingerprint = "ab5c9035";
+const cortexChapterFingerprint = "4e04e8a1";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -64,7 +64,7 @@ test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturi
   assert.equal(rows[30].question,"Apa Itu Aksara Local?");
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
   assert.match(rows[16].answer,/Aksara Memory/);
-  assert.match(rows[17].answer,/status memory mengikut tetapan yang disimpan/);
+  assert.match(rows[17].answer,/Memory OFF/);
   assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
   assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
   assert.match(rows[6].answer,/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
@@ -79,6 +79,7 @@ test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturi
   assert.match(rows[27].answer,/Evaluation & Benchmark/);
   assert.match(rows[27].answer,/MCP/);
   assert.match(rows[28].answer,/22 MiB/);
+  assert.match(rows[28].answer,/OCR Latin/);
   assert.doesNotMatch(JSON.stringify(rows),/Advanced Settings/);
   for (const provider of ["Gemini","Groq","Cloudflare Workers AI","OpenRouter","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
   assert.match(rows[0].answer,/10 AI, 1 otak/);
@@ -201,7 +202,7 @@ test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capab
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
- for(const fact of ["Gemini Live","AI Horde","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
+ for(const fact of ["Gemini Live","AI Horde","OCR Latin","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
   assert.ok(brain.includes(fact),fact);
  assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
 });
