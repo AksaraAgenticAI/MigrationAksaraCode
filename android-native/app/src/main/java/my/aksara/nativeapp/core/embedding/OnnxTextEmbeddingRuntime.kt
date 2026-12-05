@@ -7,6 +7,7 @@ import my.aksara.nativeapp.core.storage.VectorMath
 import java.io.Closeable
 import java.io.File
 import java.nio.LongBuffer
+import java.security.MessageDigest
 
 /** Tokenizer adapter contract. Tokenizer/model revisions must be pinned as one artifact set. */
 internal fun interface EmbeddingTokenizer {
@@ -44,6 +45,7 @@ internal class OnnxTextEmbeddingRuntime(
     private val modelFile: File,
     private val tokenizer: EmbeddingTokenizer,
     private val modelRevision: String,
+    private val expectedModelSha256: String,
     private val expectedDimensions: Int = 384,
     private val outputName: String = "last_hidden_state",
     private val intraOpThreads: Int = 2
@@ -57,6 +59,10 @@ internal class OnnxTextEmbeddingRuntime(
             "ONNX embedding model is missing or outside the allowed size."
         }
         require(modelRevision.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
+        require(expectedModelSha256.matches(Regex("[a-fA-F0-9]{64}")))
+        require(sha256(modelFile).equals(expectedModelSha256, ignoreCase = true)) {
+            "ONNX model checksum does not match its pinned manifest."
+        }
         require(expectedDimensions in 1..4096)
         require(intraOpThreads in 1..4)
         val options = OrtSession.SessionOptions()
@@ -117,6 +123,19 @@ internal class OnnxTextEmbeddingRuntime(
         } finally {
             tensors.values.forEach { runCatching { it.close() } }
         }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun tensor(values: LongArray): OnnxTensor =
