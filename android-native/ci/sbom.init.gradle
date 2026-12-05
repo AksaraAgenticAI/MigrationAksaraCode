@@ -25,6 +25,8 @@ allprojects {
     afterEvaluate {
         tasks.named("cyclonedxDirectBom") {
             setProperty("schemaVersion", "1.6")
+            setProperty("includeConfigs", [".*RuntimeClasspath"])
+            setProperty("skipConfigs", ["(?i).*test.*"])
             setProperty("includeLicenseText", true)
             setProperty("includeMetadataResolution", true)
             setProperty("failOnUnresolvedDependencies", true)
