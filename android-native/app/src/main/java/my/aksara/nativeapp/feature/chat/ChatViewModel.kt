@@ -42,6 +42,7 @@ internal object ChatResponseLifecycle {
         "saving" -> "Menyimpan mesej"
         "context" -> "Menyediakan konteks"
         "recall" -> "Mencari ingatan sesi setempat"
+        "embedding_install" -> "Memasang model semantik E5-Small"
         "native_tool" -> "Menyemak modul native"
         "semantic_intent" -> "Memahami niat · Semantic Routing"
         "connecting" -> "Menghubungi backend"
