@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "44c95ffe";
-const cortexChapterFingerprint = "3b36cf14";
+const chapterFingerprint = "2551cb7a";
+const cortexChapterFingerprint = "7976eece";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
