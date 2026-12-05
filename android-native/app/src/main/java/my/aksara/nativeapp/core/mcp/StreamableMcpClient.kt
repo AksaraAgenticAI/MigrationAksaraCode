@@ -1,7 +1,9 @@
 package my.aksara.nativeapp.core.mcp
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -90,7 +92,7 @@ internal class StreamableMcpClient(
             ToolResult(result.optJSONArray("content") ?: JSONArray(), result.optBoolean("isError"))
         }
 
-    private fun rpc(method: String, params: JSONObject): JSONObject {
+    private suspend fun rpc(method: String, params: JSONObject): JSONObject {
         checkOpen()
         val id = ++requestId
         val payload = JSONObject().put("jsonrpc", "2.0").put("id", id)
@@ -102,12 +104,12 @@ internal class StreamableMcpClient(
         return response
     }
 
-    private fun notification(method: String) {
+    private suspend fun notification(method: String) {
         val payload = JSONObject().put("jsonrpc", "2.0").put("method", method)
         post(payload)
     }
 
-    private fun post(payload: JSONObject): JSONObject {
+    private suspend fun post(payload: JSONObject): JSONObject {
         val request = Request.Builder().url(endpoint)
             .header("Accept", "application/json, text/event-stream")
             .header("MCP-Protocol-Version", "2025-03-26")
@@ -117,7 +119,12 @@ internal class StreamableMcpClient(
                 sessionId?.let { header("Mcp-Session-Id", it) }
             }
             .post(payload.toString().toRequestBody(jsonType)).build()
-        client.newCall(request).execute().use { response ->
+        val call = client.newCall(request)
+        val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
+        try {
+            call.execute().use { response ->
             require(response.request.url.scheme == java.net.URI(endpoint).scheme &&
                 response.request.url.host.equals(java.net.URI(endpoint).host, ignoreCase = true)) {
                 "MCP redirects to another origin are not allowed."
@@ -145,6 +152,9 @@ internal class StreamableMcpClient(
                     .firstOrNull { it.startsWith("{") } ?: "{}"
             } else body
             return if (json.isBlank()) JSONObject() else JSONObject(json)
+            }
+        } finally {
+            cancellation.dispose()
         }
     }
 
