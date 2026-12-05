@@ -9,7 +9,6 @@ import android.security.keystore.KeyProperties
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.security.MessageDigest
-import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
