@@ -33,7 +33,7 @@ internal fun AksaraPrivacyDataControl(
         )
         AksaraText("Privacy Policy", size = 13f, weight = 650)
         AksaraText(
-            "Dalam penyediaan",
+            "Notis privasi beta: data Chat/AI cloud dihantar kepada penyedia yang dipilih; retensi pihak ketiga ikut terma penyedia.",
             size = 11f, line = 17f, color = AksaraColors.muted
         )
         AksaraText("Chat, History & Memory", size = 13f, weight = 650)
@@ -42,6 +42,11 @@ internal fun AksaraPrivacyDataControl(
             size = 11f, line = 17f, color = AksaraColors.muted
         )
         AksaraButton("Eksport arkib sesi", onExport, Modifier.fillMaxWidth(), height = 38.dp)
+        AksaraText("ML Kit OCR", size = 13f, weight = 650)
+        AksaraText(
+            "OCR imej diproses pada peranti. SDK boleh hubungi Google untuk kemas kini model, pembaikan dan keserasian serta menghantar metrik prestasi/penggunaan; imej dan hasil OCR tidak dihantar ke Google untuk pemprosesan OCR.",
+            size = 11f, line = 17f, color = AksaraColors.muted
+        )
         AksaraText("Voice & AI Data", size = 13f, weight = 650)
         AksaraText(
             "Audio, chat dan prompt imej boleh dihantar kepada penyedia AI cloud.",

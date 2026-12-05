@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Hash inventory for the exact APK and optional Kali rootfs archive.
+
+Evidence collection only. Unknown source/license mappings remain explicit.
+"""
+from __future__ import annotations
+import argparse, csv, hashlib, json, pathlib, re, tarfile, zipfile
+from datetime import datetime, timezone
+
+IMAGE={'.png','.jpg','.jpeg','.webp','.gif','.svg','.avif','.heic'}
+FONT={'.ttf','.otf','.woff','.woff2'}
+ARCHIVE={'.zip','.gz','.tgz','.tar','.xz','.zst','.7z','.whl'}
+MODEL={'.gguf','.onnx','.tflite','.task','.safetensors','.bin','.pt','.pth'}
+NATIVE={'.so','.dll','.dylib','.a'}
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+def classify(name: str) -> str:
+    p=pathlib.PurePosixPath(name); low=name.lower(); ext=p.suffix.lower()
+    if name.startswith('lib/') or ext in NATIVE: return 'native_library_or_executable'
+    if ext in FONT: return 'font'
+    if ext in IMAGE: return 'image_or_icon'
+    if ext in MODEL or any(x in low for x in ('model','tokenizer','vocab')): return 'model_or_tokenizer'
+    if ext in ARCHIVE: return 'archive_or_package'
+    if '/licenses/' in low or 'license' in p.name.lower() or 'notice' in p.name.lower() or p.name.lower()=='copyright': return 'license_or_notice'
+    if low.startswith('assets/') and ext in {'.sh','.py','.js','.mjs','.cjs'}: return 'bundled_tool_or_script'
+    return 'application_resource_or_other'
+
+def record(name, data, origin):
+    return {'path':name,'category':classify(name),'bytes':len(data),'sha256':sha(data),
+            'origin':origin,'license_evidence':'not mapped automatically; manual review required'}
+
+def apk_inventory(path):
+    rows=[]
+    with zipfile.ZipFile(path) as z:
+        bad=z.testzip()
+        if bad: raise SystemExit(f'Corrupt APK entry: {bad}')
+        for info in sorted(z.infolist(),key=lambda x:x.filename):
+            if not info.is_dir():
+                rows.append(record(info.filename,z.read(info),'APK entry; map to Gradle/SBOM or project asset provenance'))
+    return rows
+
+def tar_inventory(path):
+    rows=[]; packages=[]; package_docs={}; owners={}
+    with tarfile.open(path,'r:*') as t:
+        for m in t:
+            name=m.name.removeprefix('./').lstrip('/')
+            if '..' in pathlib.PurePosixPath(name).parts: raise SystemExit(f'Unsafe archive path: {name}')
+            if not m.isfile(): continue
+            f=t.extractfile(m)
+            if f is None: continue
+            data=f.read()
+            rows.append(record(name,data,'Kali ARM64 rootfs archive; dpkg ownership mapped where available'))
+            if name.startswith('var/lib/dpkg/info/') and name.endswith('.list'):
+                pkg=pathlib.PurePosixPath(name).name[:-5]
+                for owned in data.decode('utf-8','replace').splitlines():
+                    owned=owned.strip().lstrip('/')
+                    if owned: owners.setdefault(owned,[]).append(pkg)
+            if name=='var/lib/dpkg/status':
+                for block in data.decode('utf-8','replace').split('\n\n'):
+                    fields={}
+                    for line in block.splitlines():
+                        if line and not line[0].isspace() and ': ' in line:
+                            k,v=line.split(': ',1); fields[k]=v
+                    if fields.get('Package'):
+                        packages.append({k:fields.get(k,'') for k in ('Package','Version','Architecture','Source','Status')})
+            if name.startswith('usr/share/doc/') and name.endswith('/copyright'):
+                package_docs[name]=sha(data)
+    pkg_by_name={p['Package']:p for p in packages}
+    for row in rows:
+        names=owners.get(row['path'],[])
+        if names:
+            row['dpkg_owners']=names
+            row['package_sources']=[pkg_by_name.get(n,{}) for n in names]
+            for n in names:
+                doc='usr/share/doc/'+n+'/copyright'
+                if doc in package_docs:
+                    row.setdefault('copyright_evidence',[]).append({'path':doc,'sha256':package_docs[doc]})
+    return rows,packages,package_docs
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--apk',type=pathlib.Path,required=True)
+    ap.add_argument('--archive',type=pathlib.Path)
+    ap.add_argument('--source-commit',required=True)
+    ap.add_argument('--output',type=pathlib.Path,required=True)
+    a=ap.parse_args()
+    if not re.fullmatch(r'[0-9a-f]{40}',a.source_commit): raise SystemExit('source commit must be a full lowercase SHA')
+    if not a.apk.is_file() or a.apk.stat().st_size==0: raise SystemExit('APK missing or empty')
+    rows=apk_inventory(a.apk); packages=[]; docs={}
+    inputs=[{'kind':'apk','file':a.apk.name,'bytes':a.apk.stat().st_size,'sha256':sha(a.apk.read_bytes())}]
+    if a.archive:
+        if not a.archive.is_file(): raise SystemExit('rootfs archive missing')
+        more,packages,docs=tar_inventory(a.archive); rows.extend(more)
+        inputs.append({'kind':'rootfs_archive','file':a.archive.name,'bytes':a.archive.stat().st_size,'sha256':sha(a.archive.read_bytes())})
+    categories={}
+    for row in rows: categories[row['category']]=categories.get(row['category'],0)+1
+    result={'schema':'aksara.release-payload-inventory.v1','generated_at':datetime.now(timezone.utc).isoformat(),
+      'source_commit':a.source_commit,'inputs':inputs,
+      'summary':{'files':len(rows),'categories':categories,'rootfs_packages':len(packages),
+        'copyright_documents':len(docs),'license_clearance':'NOT_ASSERTED; unmapped entries require manual provenance/license review'},
+      'rootfs_packages':packages,
+      'rootfs_copyright_documents':[{'path':k,'sha256':v} for k,v in sorted(docs.items())],
+      'files':rows}
+    a.output.mkdir(parents=True,exist_ok=True)
+    (a.output/'release-payload-inventory.json').write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
+    with (a.output/'release-payload-inventory.csv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=['path','category','bytes','sha256','origin','license_evidence']);w.writeheader()
+        for row in rows: w.writerow({k:row.get(k,'') for k in w.fieldnames})
+    print(json.dumps(result['summary'],sort_keys=True))
+if __name__=='__main__': main()
