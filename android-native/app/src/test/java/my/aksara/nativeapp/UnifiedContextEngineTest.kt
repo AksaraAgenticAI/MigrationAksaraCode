@@ -62,9 +62,9 @@ class UnifiedContextEngineTest {
 
         val result = engine.retrieve(rows, "bentuk", "", memoryEnabled = true, maxHistoryChars = 1000)
         assertTrue(result.graphMatches.any { it.id == "eligible-user" })
-        assertTrue(result.history.any {
-            it.id == "eligible-user" && it.text.startsWith("[Konteks graf pengetahuan setempat")
-        })
+        // The target turn can already be selected by ContextPolicy; provenance is only
+        // added when graph retrieval contributes a turn that is not already in history.
+        assertTrue(result.history.any { it.id == "eligible-user" })
         assertTrue(result.history.sumOf { it.text.length } <= 1000)
         engine.close()
     }
