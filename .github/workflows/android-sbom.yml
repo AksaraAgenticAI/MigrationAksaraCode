@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   resolved-dependency-sbom:
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -65,3 +67,30 @@ jobs:
             android-native/build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
           if-no-files-found: error
           retention-days: 30
+      - name: Commit generated license bundles to the PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/p1-unified-intelligence-2026-12-05'
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/aksara-license-bundles"
+          cp android-native/build/reports/THIRD-PARTY-LICENSES.txt "$RUNNER_TEMP/aksara-license-bundles/"
+          cp android-native/build/reports/cyclonedx/rust-third-party-licenses.html "$RUNNER_TEMP/aksara-license-bundles/"
+          git fetch origin "$PR_BRANCH"
+          git checkout -B "$PR_BRANCH" "origin/$PR_BRANCH"
+          mkdir -p android-native/app/src/main/assets/licenses
+          cp "$RUNNER_TEMP/aksara-license-bundles/THIRD-PARTY-LICENSES.txt" android-native/app/src/main/assets/licenses/
+          cp "$RUNNER_TEMP/aksara-license-bundles/rust-third-party-licenses.html" android-native/app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html
+          git add android-native/app/src/main/assets/licenses/THIRD-PARTY-LICENSES.txt android-native/app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html
+          if git diff --cached --quiet; then
+            echo "Generated license bundles are already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(licenses): package generated Android and Rust license bundles"
+          git push origin "HEAD:refs/heads/$PR_BRANCH"
+      - name: Verify committed license bundles match resolved dependencies
+        working-directory: android-native
+        run: |
+          cmp build/reports/THIRD-PARTY-LICENSES.txt app/src/main/assets/licenses/THIRD-PARTY-LICENSES.txt
+          cmp build/reports/cyclonedx/rust-third-party-licenses.html app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html
