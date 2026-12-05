@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.core.embedding
 
 import ai.djl.huggingface.tokenizers.jni.TokenizersLibrary
-import java.io.Closeable
 import java.io.File
 import java.security.MessageDigest
 
@@ -13,7 +12,8 @@ import java.security.MessageDigest
  * is created only on the first embedding request.
  */
 internal class DjlJsonEmbeddingTokenizer(
-    private val tokenizerFile: File
+    private val tokenizerFile: File,
+    private val expectedSha256: String
 ) : EmbeddingTokenizer {
     private val handleDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         require(tokenizerFile.isFile && tokenizerFile.length() in 1..MAX_TOKENIZER_BYTES) {
