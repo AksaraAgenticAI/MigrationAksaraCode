@@ -35,7 +35,7 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val completedRequests: Int = 0, val failedRequests: Int = 0,
     val executionTools:Map<String,String> = emptyMap(), val nativeTrace:NativeRequestTrace?=null, val responsePhase: String = "idle", val lastRequestMs:Long?=null, val lastFirstTokenMs:Long?=null, val healthRoundTripMs:Long?=null, val providerRefreshing:Boolean=false,
     val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null,
-    val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0)
+    val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0,\n    val lastDocumentRetrievalMs:Long?=null, val lastDocumentChunks:Int=0, val lastDocumentSelectedChunks:Int=0)
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {
@@ -268,7 +268,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun clearAnswerDiagnostics(value: ChatState) = value.copy(
         lastProvider = "", lastModel = "", lastResearchStatus = "",
         lastToolsUsed = emptyList(), lastEvidenceLevel = "not_checked",
-        lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,nativeTrace=null
+        lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
@@ -904,6 +904,31 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     try{withTimeoutOrNull(1_200L){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList()}
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
                 }else emptyList()
+                val rawDocumentText = effective?.documentText ?: documentText
+                var documentTextForInference = rawDocumentText
+                if (rawDocumentText.isNotBlank() && !nativeAgent && !hasPlugin &&
+                    NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
+                    try {
+                        val documentEngine = ensureUnifiedContextEngine()
+                        if (documentEngine != null) {
+                            val recall = documentEngine.retrieveDocument(
+                                question, rawDocumentText, effective?.documentName ?: documentName
+                            )
+                            if (recall.text.isNotBlank()) documentTextForInference = recall.text
+                            mutable.update { it.copy(
+                                lastDocumentRetrievalMs = recall.elapsedMs,
+                                lastDocumentChunks = recall.totalChunks,
+                                lastDocumentSelectedChunks = recall.selectedChunks
+                            ) }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Document extraction remains usable if optional local E5 ranking is unavailable.
+                    } catch (_: LinkageError) {
+                        // Keep the existing attachment path on unsupported native runtimes.
+                    }
+                }
                 val payload = WebBrainBridge.chatPayload(
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
@@ -913,7 +938,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }, thoughtMode = state.value.mode,
                     summary = if(isolatedContext) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
                     memoryNotes = if(isolatedContext) "" else inferenceMemoryNotes, thoughtLedger = if(isolatedContext) emptyList() else savedContext.thoughtLedger,
-                    documentText = listOf(effective?.documentText ?: documentText,pluginContext).filter{it.isNotBlank()}.joinToString("\n\n"),
+                    documentText = listOf(documentTextForInference,pluginContext).filter{it.isNotBlank()}.joinToString("\n\n"),
                     documentName = (effective?.documentName ?: documentName).ifBlank{if(hasPlugin)"Selected official skills" else ""},
                     media = effective?.let { JSONArray(it.mediaJson) },
                     fileUploads = effective?.let { JSONArray(it.receiptsJson) },
