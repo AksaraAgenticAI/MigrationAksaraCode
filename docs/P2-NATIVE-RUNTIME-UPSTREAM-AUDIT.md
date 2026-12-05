@@ -17,7 +17,7 @@
 | llama.cpp | `ggml-org/llama.cpp@171527522610996f5f0acf12334e185156ca8f44` (b12774 release commit) | MIT at repository root | Candidate only |
 | sherpa-onnx | `k2-fsa/sherpa-onnx@38016c6e0622e90bf417c35e8b47e0eb805af417` (v2.0.3) | Apache-2.0 at repository root | Candidate only |
 
-The llama.cpp pin is an immutable release commit identified from the upstream b12774 release. The sherpa-onnx pin is the verified v2.0.3 release commit. These pins are for reproducible review; they do not constitute an approval of every vendored component or build artifact.
+The llama.cpp pin is an immutable upstream snapshot associated with the b12774 pre-release series; it is not represented as a stable release. The sherpa-onnx pin is the verified v2.0.3 release commit. These pins are for reproducible review; they do not constitute an approval of every vendored component or build artifact.
 
 ## llama.cpp findings
 
