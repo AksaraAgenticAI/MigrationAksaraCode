@@ -30,8 +30,8 @@ internal class E5SmallAssetInstaller(context: Context) {
         .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.MINUTES)
-        .followRedirects(true)
-        .followSslRedirects(true)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     data class InstallResult(val modelFile: File, val tokenizerFile: File)
@@ -63,51 +63,74 @@ internal class E5SmallAssetInstaller(context: Context) {
     private suspend fun download(url: String, destination: File, expectedHash: String, maxBytes: Long) {
         val temporary = File(destination.parentFile, destination.name + ".partial")
         temporary.delete()
-        val request = Request.Builder().url(url).header("Accept", "application/octet-stream").build()
-        val call = client.newCall(request)
+        var activeCall: okhttp3.Call? = null
         val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
-            if (cause is CancellationException) call.cancel()
+            if (cause is CancellationException) activeCall?.cancel()
         }
         try {
-            call.execute().use { response ->
-                require(response.isSuccessful) { "Muat turun model gagal: HTTP ${response.code}." }
-                val host = response.request.url.host.lowercase()
-                require(response.request.url.isHttps && host in ALLOWED_DOWNLOAD_HOSTS) {
+            var currentUrl = url
+            for (hop in 0..5) {
+                val currentUri = java.net.URI(currentUrl)
+                require(currentUri.scheme == "https" &&
+                    currentUri.host?.lowercase() in ALLOWED_DOWNLOAD_HOSTS) {
                     "Sumber muat turun model tidak dibenarkan."
                 }
-                val body = response.body ?: error("Respons muat turun model kosong.")
-                val declaredLength = body.contentLength()
-                require(declaredLength == -1L || declaredLength in 1..maxBytes) {
-                    "Saiz artifak model di luar had."
+                val request = Request.Builder().url(currentUrl)
+                    .header("Accept", "application/octet-stream").build()
+                val call = client.newCall(request)
+                activeCall = call
+                val response = call.execute()
+                if (response.isRedirect) {
+                    val location = response.header("Location")
+                        ?: run { response.close(); error("Redirect muat turun model tiada lokasi.") }
+                    val next = currentUri.resolve(location)
+                    response.close()
+                    require(next.scheme == "https" &&
+                        next.host?.lowercase() in ALLOWED_DOWNLOAD_HOSTS) {
+                        "Redirect muat turun model menuju host yang tidak dibenarkan."
+                    }
+                    currentUrl = next.toString()
+                    continue
                 }
-                val digest = MessageDigest.getInstance("SHA-256")
-                var total = 0L
-                body.byteStream().use { input ->
-                    FileOutputStream(temporary).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= maxBytes) { "Artifak model melebihi had saiz." }
-                            digest.update(buffer, 0, count)
-                            output.write(buffer, 0, count)
+                response.use { finalResponse ->
+                    require(finalResponse.isSuccessful) {
+                        "Muat turun model gagal: HTTP ${finalResponse.code}."
+                    }
+                    val body = finalResponse.body ?: error("Respons muat turun model kosong.")
+                    val declaredLength = body.contentLength()
+                    require(declaredLength == -1L || declaredLength in 1..maxBytes) {
+                        "Saiz artifak model di luar had."
+                    }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var total = 0L
+                    body.byteStream().use { input ->
+                        FileOutputStream(temporary).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= maxBytes) { "Artifak model melebihi had saiz." }
+                                digest.update(buffer, 0, count)
+                                output.write(buffer, 0, count)
+                            }
+                            output.fd.sync()
                         }
-                        output.fd.sync()
+                    }
+                    require(total > 0 && (declaredLength < 0 || total == declaredLength))
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    require(actual.equals(expectedHash, ignoreCase = true)) {
+                        "Checksum artifak model tidak sepadan."
                     }
                 }
-                require(total > 0 && (declaredLength < 0 || total == declaredLength))
-                val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                require(actual.equals(expectedHash, ignoreCase = true)) {
-                    "Checksum artifak model tidak sepadan."
+                if (destination.exists()) destination.delete()
+                check(temporary.renameTo(destination)) {
+                    "Tidak dapat menerbitkan fail model yang disahkan."
                 }
+                return
             }
-            if (destination.exists()) destination.delete()
-            check(temporary.renameTo(destination)) { "Tidak dapat menerbitkan fail model yang disahkan." }
-        } catch (failure: Throwable) {
-            temporary.delete()
-            throw failure
+            error("Terlalu banyak redirect ketika memuat turun model.")
         } finally {
             cancellation.dispose()
         }
