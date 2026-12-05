@@ -88,7 +88,7 @@ def main():
     a=ap.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}',a.source_commit): raise SystemExit('source commit must be a full lowercase SHA')
     if not a.apk.is_file() or a.apk.stat().st_size==0: raise SystemExit('APK missing or empty')
-    rows=apk_inventory(a.apk); packages=[]; docs=[]
+    rows=apk_inventory(a.apk); packages=[]; docs={}
     inputs=[{'kind':'apk','file':a.apk.name,'bytes':a.apk.stat().st_size,'sha256':sha(a.apk.read_bytes())}]
     if a.archive:
         if not a.archive.is_file(): raise SystemExit('rootfs archive missing')
