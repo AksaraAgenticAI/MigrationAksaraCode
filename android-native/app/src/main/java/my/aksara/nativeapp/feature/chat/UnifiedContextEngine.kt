@@ -3,10 +3,10 @@ package my.aksara.nativeapp.feature.chat
 import java.io.Closeable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import my.aksara.nativeapp.core.embedding.OnnxTextEmbeddingRuntime
+import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.storage.Message
-import my.aksara.nativeapp.core.storage.VectorIndexStore
+import my.aksara.nativeapp.core.storage.VectorIndex
 import java.security.MessageDigest
 
 /**
@@ -14,8 +14,8 @@ import java.security.MessageDigest
  * The encrypted SessionStore archive remains the sole source of truth.
  */
 internal class UnifiedContextEngine(
-    private val vectorIndex: VectorIndexStore,
-    private val embeddingRuntime: OnnxTextEmbeddingRuntime,
+    private val vectorIndex: VectorIndex,
+    private val embeddingRuntime: TextEmbeddingRuntime,
     private val modelVersion: String
 ) : Closeable {
     data class RetrievedContext(
