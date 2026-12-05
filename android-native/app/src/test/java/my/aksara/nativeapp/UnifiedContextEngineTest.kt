@@ -94,16 +94,19 @@ class UnifiedContextEngineTest {
     @Test fun memoryOffClearsDerivedIndexAndPrivateQueryDoesNotEmbed() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()
-        val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
+        val graph = InMemoryKnowledgeGraphStore()
+        val engine = UnifiedContextEngine(index, embedding, "e5-test-v1", graph)
         val rows = eligibleAndExcludedRows()
         engine.rebuildIndex(rows, memoryEnabled = true)
         val before = embedding.calls
+        assertTrue(graph.findNodeByNormalizedLabel("concept", hash("alpha")) != null)
 
         engine.retrieve(rows, "kata laluan peribadi", "", memoryEnabled = true)
         assertEquals(0, engine.rebuildIndex(rows, memoryEnabled = false))
         assertEquals(before, embedding.calls)
         assertTrue(index.sourceHashes.isEmpty())
         assertTrue(index.clearCount > 0)
+        assertTrue(graph.findNodeByNormalizedLabel("concept", hash("alpha")) == null)
         engine.close()
     }
 
