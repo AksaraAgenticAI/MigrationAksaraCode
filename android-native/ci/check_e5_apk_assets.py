@@ -16,6 +16,7 @@ NOTICES = (
     "assets/THIRD_PARTY_NOTICES.md",
     "assets/licenses/MIT.txt",
     "assets/licenses/ONNX-Runtime-MIT.txt",
+    "assets/licenses/jni-MIT.txt",
     "assets/licenses/ONNX-Runtime-MIT.txt",
     "assets/licenses/Apache-2.0.txt",
 )
