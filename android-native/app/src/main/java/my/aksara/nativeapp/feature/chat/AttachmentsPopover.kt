@@ -21,7 +21,7 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
     AttachmentMenuItem("Videos","Video","attachment-film"),
     AttachmentMenuItem("Audio","Audio","attachment-waveform"),
-    AttachmentMenuItem("Files","Dokumen","attach"),
+    AttachmentMenuItem("Documents","Dokumen","document-intelligence"),
     AttachmentMenuItem("Plugins","Plugins","plugin")
 )
 

@@ -23,7 +23,8 @@ internal val SettingsCategoryIcons = mapOf(
     "Chat & Lampiran" to "chat",
     "Voice & Audio" to "voice",
     "Memori & Privasi" to "shield",
-    "Tentang Aksara" to "home"
+    "Tentang Aksara" to "home",
+    "Evaluation & Benchmark" to "benchmark-neural"
 )
 
 /** P3 + P4 user-facing settings. Controls here are wired to real storage/backend metadata. */
@@ -53,13 +54,14 @@ internal fun AksaraSettings(
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
+    var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var style by rememberSaveable { mutableStateOf(
         preferences.getString("language_style","Bahasa Santai") ?: "Bahasa Santai") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose = {back()},
@@ -68,6 +70,7 @@ internal fun AksaraSettings(
                 AksaraDialogHeader(
                     when {
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
+                        evaluationPage->uiLabel("Evaluation & Benchmark","Evaluation & Benchmark")
                         privacyPage->uiLabel("Privacy & Data","Privasi & Data")
                         advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
@@ -82,12 +85,14 @@ internal fun AksaraSettings(
                     },onBack={back()}
                 )
                 Spacer(Modifier.height(10.dp))
-                key(expanded,privacyPage,advancedPage,customizePage) {
-                AksaraModalPages(Modifier.weight(1f).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || expanded.isNotBlank()) {
+                key(expanded,privacyPage,evaluationPage,advancedPage,customizePage) {
+                AksaraModalPages(Modifier.weight(1f).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
+                    } else if(evaluationPage) {
+                        AksaraEvaluationBenchmark(state)
                     } else if(privacyPage) {
                         AksaraPrivacyDataControl(onBack={privacyPage=false},onExport=onExport,onErase=onErase)
                     } else if(advancedPage) {
@@ -114,6 +119,7 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
                             AksaraSettingsRow(uiLabel("Voice & Audio","Suara & Audio"),"voice",{notice="";expanded="Voice & Audio"})
                             AksaraSettingsRow(uiLabel("Memory & Privacy","Memori & Privasi"),"shield",{notice="";expanded="Memori & Privasi"})
+                            AksaraSettingsRow("Evaluation & Benchmark","benchmark-neural",{notice="";evaluationPage=true})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
@@ -305,4 +311,24 @@ internal fun AksaraIntelligenceDiagnostics(state:ChatState){
     }
     AksaraText(uiLabel("Counts co-occurrences in user messages only; not verified knowledge.","Hanya mengira sebutan bersama dalam mesej pengguna. Bukan pengetahuan yang terbukti."),
         size=9.5f,color=AksaraColors.muted)
+}
+
+
+@Composable
+private fun AksaraEvaluationBenchmark(state:ChatState) {
+    SettingsLabel("Latest request")
+    SettingsFact("Provider",state.lastProvider.ifBlank { "Not reported" })
+    SettingsFact("Model",state.lastModel.ifBlank { "Not reported" })
+    SettingsFact("Evidence",state.lastEvidenceLevel.ifBlank { "Not reported" })
+    SettingsFact("Health RTT",state.healthRoundTripMs?.let { "$it ms" } ?: "Not measured")
+    SettingsFact("Request duration",state.lastRequestMs?.let { "$it ms" } ?: "Not measured")
+    SettingsFact("First token",state.lastFirstTokenMs?.let { "$it ms" } ?: "Not measured")
+    SettingsFact("Requests",state.completedRequests.toString()+" completed, "+state.failedRequests+" failed")
+    Spacer(Modifier.height(8.dp))
+    SettingsLabel("Memory")
+    SettingsFact("Status",if(state.memoryEnabled)"ON" else "OFF")
+    SettingsFact("Stored notes",state.memoryNotes.length.toString()+" characters")
+    Spacer(Modifier.height(8.dp))
+    SettingsLabel("Retrieval benchmark")
+    AksaraText("No measured E5-Small retrieval benchmark is available yet.",size=10f,color=AksaraColors.muted)
 }
