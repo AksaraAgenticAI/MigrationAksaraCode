@@ -93,23 +93,30 @@ Initial upstream observations (not blanket clearance):
 - [x] Do not add native runtime dependencies or model weights in this slice.
 
 ### P2.2 - llama.cpp native runtime
-- Complete dependency/provenance audit and obtain approval.
-- Pin upstream source and build flags.
-- Build ARM64 native library in CI.
-- Add a minimal deterministic native smoke test with no model weights.
-- Add model loading only after separate model approval and memory-budget tests.
+- [x] Pin the verified b12774 upstream commit and portable CPU/ARM64 build flags.
+- [x] Add the CMake/JNI bridge to the isolated local-inference module.
+- [x] Add a host-executable smoke target and Android ARM64 JNI/smoke targets.
+- [x] Add CI ELF, JNI symbol and dependency inspection.
+- [ ] Complete ScanCode/Syft transitive source audit and review the generated artifacts.
+- [ ] Obtain explicit owner approval before adding the module to the app dependency graph.
+- [ ] Add model loading only after separate model approval and memory-budget tests.
 
 ### P2.3 - sherpa-onnx local speech
-- Complete dependency/provenance and ONNX Runtime compatibility audit.
-- Pin source and build flags.
-- Build ARM64 native libraries in CI.
-- Add deterministic offline fixture tests before exposing any UI.
+- [x] Pin v2.0.3.
+- [x] Resolve ONNX Runtime compatibility by building against Aksara's exact ONNX Runtime Android 1.31.1 AAR and comparing the artifact across independent Maven mirrors.
+- [x] Add a JNI version probe and ARM64 C API/JNI build checks.
+- [ ] Complete ScanCode/Syft transitive source audit and review the generated artifacts.
+- [ ] Pass ARM64 native build/linkage CI.
+- [ ] Run an Android runtime fixture test on a supported ARM64 device before enabling ASR/TTS/VAD.
+- [ ] Audit each proposed speech model independently.
 
 ### P2.4 - Knowledge Graph and ecosystem
-- Define graph schema and lifecycle on top of the approved P1 persistence boundary.
-- Keep MCP connector permissions explicit and least-privilege.
-- Isolate marketplace/workbench integrations from execution engines.
-- Add observability without logging prompts, secrets, audio or personal content by default.
+- [x] Add the isolated knowledge-graph module, SQLite node/edge schema, bounded BFS traversal and deterministic JVM tests.
+- [x] Keep graph persistence relational and separate from P1 vector storage; no second vector database is introduced.
+- [ ] Connect graph facts to P1 retrieval through an explicit adapter after the P1 storage contract is reviewed.
+- [ ] Keep MCP connector permissions explicit and least-privilege.
+- [ ] Isolate marketplace/workbench integrations from execution engines.
+- [ ] Add observability without logging prompts, secrets, audio or personal content by default.
 
 ## CI acceptance policy
 
