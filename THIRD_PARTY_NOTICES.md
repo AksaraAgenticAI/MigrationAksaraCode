@@ -50,7 +50,7 @@ Review outcome: Conclude Apache-2.0 for these two library artifacts, not GPL-3.0
 
 ### Complete dependency license text bundles
 
-The Android dependency license texts are consolidated at android-native/app/src/main/assets/licenses/THIRD-PARTY-LICENSES.txt. The locked Rust dependency license texts are consolidated at android-native/app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html. Both bundles are generated from the resolved CycloneDX/Cargo dependency graphs and checked against the locked dependency metadata in CI.
+The six Aksara-owned Android modules are covered by the repository MIT license, copied to `android-native/app/src/main/assets/licenses/AKSARA-MIT.txt`. The Android dependency license texts are consolidated at `android-native/app/src/main/assets/licenses/THIRD-PARTY-LICENSES.txt`. The locked Rust dependency license texts are consolidated at android-native/app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html. Both bundles are generated from the resolved CycloneDX/Cargo dependency graphs and checked against the locked dependency metadata in CI.
 
 ### Google ML Kit and Android SDK terms
 
