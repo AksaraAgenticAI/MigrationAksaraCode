@@ -124,7 +124,8 @@ The current Gradle configuration explicitly enforces:
 - [x] Verify the Termux terminal-view and terminal-emulator modules are Apache-2.0 using upstream maintainer confirmation.
 - [x] Verify the four Google Maven AAR/POM license mappings against resolved metadata and independent third-party notice inventories.
 - [x] Add Apache-2.0 text and third-party notices to Android app assets; CI now verifies their presence in the built APK.
-- [ ] Inventory native libraries, rootfs packages, models, fonts, images, archives and bundled tools with source/license/hash evidence.
+- [x] Add reproducible per-file SHA-256 inventory generation for APKs and the Kali rootfs, with dpkg package/source and copyright-document linkage where available.
+- [ ] Complete manual source/license/redistribution review for native libraries, rootfs packages, models, fonts, images, archives and bundled tools; expand the Cortex Ubuntu rootfs inventory beyond its current package manifest and payload checksum.
 - [ ] Confirm privacy policy/store disclosures for ML Kit metrics and obtain qualified legal review of Google terms.
 - [x] Pin external GitHub Actions in repository workflows to immutable commit SHAs.
 - [x] Replace dynamic favicon downloads with deterministic local monogram assets and SHA-256 provenance.
