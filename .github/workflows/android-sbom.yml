@@ -35,6 +35,12 @@ jobs:
           # --override-filename is the literal output filename; it suppresses the automatic .cdx suffix.
           test -s app/src/main/rust/rust-bom.json
           cp app/src/main/rust/rust-bom.json build/reports/cyclonedx/rust-bom.json
+      - name: Generate full Rust third-party license text bundle
+        working-directory: android-native/app/src/main/rust
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          cargo about generate about.hbs > ../../../build/reports/cyclonedx/rust-third-party-licenses.html
+          test -s ../../../build/reports/cyclonedx/rust-third-party-licenses.html
       - name: Render Rust crate license metadata index
         working-directory: android-native
         run: python3 ci/render_sbom_license_index.py build/reports/cyclonedx/rust-bom.json build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
@@ -50,6 +56,7 @@ jobs:
           path: |
             android-native/build/reports/cyclonedx/bom.json
             android-native/build/reports/cyclonedx/rust-bom.json
+            android-native/build/reports/cyclonedx/rust-third-party-licenses.html
             android-native/build/reports/THIRD-PARTY-LICENSE-INDEX.md
             android-native/build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
           if-no-files-found: error
