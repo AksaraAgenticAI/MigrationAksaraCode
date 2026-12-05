@@ -184,16 +184,23 @@ const val WelcomeText = "Good to see you, curious mind."
                     }
                     for(uri in uris){
                         val details=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){AttachmentReader.inspect(context,uri)}
-                        val file=if(AttachmentReader.needsLargeUpload(details)){
+                        val large=AttachmentReader.needsLargeUpload(details)
+                        val file=if(large){
                             uploadStatus="Menyediakan upload: ${details.name}"
                             uploader.upload(context,uri,details){ percent ->
                                 scope.launch { uploadStatus="Muat naik ${details.name}: ${percent}%" }
                             }.also { uploadStatus="Gemini siap memproses: ${details.name}" }
+                        } else if(details.mimeType=="application/pdf") {
+                            Attachment(details.name,sizeBytes=details.sizeBytes)
                         } else {
                             uploadStatus="Membaca: ${details.name}"
                             AttachmentReader.read(context,uri)
                         }
-                        fresh+=file
+                        val localDocument=if(details.mimeType=="application/pdf") {
+                            uploadStatus="Memproses PDF secara setempat: ${details.name}"
+                            AttachmentReader.readPdfLocally(context,uri)
+                        } else file.text
+                        fresh+=if(details.mimeType=="application/pdf")file.copy(text=localDocument,media=null) else file
                     }
                     val selected=attachments+fresh
                     val encoded=selected.sumOf{it.media?.optString("data")?.length?:0}
