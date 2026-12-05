@@ -77,6 +77,15 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 
 The E5 runtime is lazy and resource-gated. The APK carries approximately 252 MB of model/tokenizer source assets before APK compression; first use only copies and verifies those bundled assets into app-private storage. CI verifies both APK asset hashes and performs real host CPU ONNX inference with multilingual fixtures, while Android ARM64 peak-memory/thermal behavior remains device-only. MCP server registrations and bearer tokens are encrypted at rest; this P1 scope adds no registration UI or marketplace. No provider is probed automatically and no paid calls are triggered.
 
+## Dependency and license inventory
+
+- The resolved Android CycloneDX SBOM inventories 213 components: six Aksara-owned modules and 207 external components.
+- Full Android dependency license texts are packaged in `android-native/app/src/main/assets/licenses/THIRD-PARTY-LICENSES.txt`.
+- The locked Rust dependency graph contains 80 crates. Full Rust license texts are packaged in `android-native/app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html`, generated with pinned cargo-about 0.9.3 from Cargo.lock.
+- Aksara-owned Android modules ship the repository MIT license at `licenses/AKSARA-MIT.txt`. The Termux terminal-emulator and terminal-view 0.118.0 components are attributed to the upstream Apache-2.0 library exception, with the source and full Apache text included.
+- Eleven Google ML Kit / Android SDK dependency entries declare upstream terms that are not embedded in CycloneDX. Their official URLs and affected package versions are shipped in the app's license source notices; current upstream terms still require qualified legal review before distribution.
+- The SBOM workflow regenerates both license bundles from resolved dependency metadata, commits them to this PR branch, and byte-compares the packaged copies against the generated reports.
+
 ## Acceptance gates
 
 - Unit tests cover tokenizer inputs, ONNX output shapes, vector math and authenticated encryption; CI runs real E5 CPU inference and verifies APK asset hashes.
