@@ -9,10 +9,8 @@ import org.json.JSONObject
 import java.io.File
 import java.security.KeyStore
 import java.util.UUID
-import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /** Encrypted owner-managed MCP endpoint registry. Tokens never enter plaintext preferences or logs. */
 internal class McpServerRegistry(context: Context) {
@@ -27,6 +25,7 @@ internal class McpServerRegistry(context: Context) {
 
     private val lock = Any()
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
+    private val registryCipher = McpRegistryCipher(::key)
 
     fun list(): List<Registration> = synchronized(lock) {
         if (!exists()) emptyList() else McpServerRegistryCodec.decode(decrypt(file.readFully()))
@@ -95,23 +94,13 @@ internal class McpServerRegistry(context: Context) {
             }.generateKey()
     }
 
-    private fun encrypt(plain: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        return byteArrayOf(1) + cipher.iv + cipher.doFinal(plain)
-    }
+    private fun encrypt(plain: ByteArray): ByteArray = registryCipher.encrypt(plain)
 
-    private fun decrypt(payload: ByteArray): ByteArray {
-        require(payload.size in 30..MAX_REGISTRY_BYTES) { "MCP registry file is invalid." }
-        require(payload[0].toInt() == 1) { "MCP registry version is unsupported." }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, payload.copyOfRange(1, 13)))
-        return cipher.doFinal(payload.copyOfRange(13, payload.size))
-    }
+    private fun decrypt(payload: ByteArray): ByteArray = registryCipher.decrypt(payload)
 
     companion object {
         private const val KEY_ALIAS = "aksara.mcp-registry.v1"
         private const val MAX_SERVERS = 16
-        private const val MAX_REGISTRY_BYTES = 256 * 1024
     }
 }
 
