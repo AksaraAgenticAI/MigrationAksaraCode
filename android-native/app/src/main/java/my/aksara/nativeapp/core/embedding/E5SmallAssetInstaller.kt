@@ -76,7 +76,10 @@ internal class E5SmallAssetInstaller(context: Context) {
                     "Sumber muat turun model tidak dibenarkan."
                 }
                 val body = response.body ?: error("Respons muat turun model kosong.")
-                require(body.contentLength() in 1..maxBytes) { "Saiz artifak model di luar had." }
+                val declaredLength = body.contentLength()
+                require(declaredLength == -1L || declaredLength in 1..maxBytes) {
+                    "Saiz artifak model di luar had."
+                }
                 val digest = MessageDigest.getInstance("SHA-256")
                 var total = 0L
                 body.byteStream().use { input ->
@@ -94,7 +97,7 @@ internal class E5SmallAssetInstaller(context: Context) {
                         output.fd.sync()
                     }
                 }
-                require(total > 0 && (body.contentLength() < 0 || total == body.contentLength()))
+                require(total > 0 && (declaredLength < 0 || total == declaredLength))
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
                 require(actual.equals(expectedHash, ignoreCase = true)) {
                     "Checksum artifak model tidak sepadan."
