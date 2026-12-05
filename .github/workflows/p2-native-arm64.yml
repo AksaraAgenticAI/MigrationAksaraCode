@@ -18,7 +18,7 @@ concurrency:
 jobs:
   llama-cpp-arm64:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph'
-        runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
@@ -79,7 +79,7 @@ jobs:
 
   sherpa-onnx-arm64:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph'
-        runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
@@ -101,7 +101,7 @@ jobs:
 
   native-license-and-sbom-audit:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph'
-        runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
