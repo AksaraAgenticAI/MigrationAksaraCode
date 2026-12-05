@@ -82,7 +82,7 @@ internal class OnnxTextEmbeddingRuntime(
     fun embed(text: String): FloatArray {
         require(text.isNotBlank() && text.length <= MAX_INPUT_CHARS)
         check(!closed) { "Embedding runtime is closed." }
-        val encoded = tokenizer.encode(text, TokenizedInput.MAX_SEQUENCE_LENGTH)
+        val encoded = tokenizer.encode(E5InputFormatter.format(text, purpose), TokenizedInput.MAX_SEQUENCE_LENGTH)
         val activeTokens = encoded.attentionMask.count { it == 1L }
         require(activeTokens in 1..TokenizedInput.MAX_SEQUENCE_LENGTH)
 
