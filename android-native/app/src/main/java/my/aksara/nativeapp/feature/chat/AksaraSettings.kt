@@ -342,7 +342,7 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     Spacer(Modifier.height(8.dp))
     SettingsLabel("Benchmark history")
     SettingsFact("Samples",benchmarkRows.size.toString())
-    SettingsFact("Pass rate",if(benchmarkRows.isEmpty())"Not measured" else "$passed / \${benchmarkRows.size}")
+    SettingsFact("Pass rate",if(benchmarkRows.isEmpty())"Not measured" else passed.toString()+" / "+benchmarkRows.size.toString())
     SettingsFact("P50 latency",percentile(0.50)?.let{"$it ms"}?:"Not measured")
     SettingsFact("P95 latency",percentile(0.95)?.let{"$it ms"}?:"Not measured")
     benchmarkRows.takeLast(4).asReversed().forEach { row ->
