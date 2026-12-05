@@ -21,7 +21,7 @@ internal fun McpAdaptiveContent() {
     val context = LocalContext.current
     val service = remember(context) { McpIntegrationService(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    var savedServers by remember { mutableStateOf(service.registrations()) }
+    var savedServers by remember { mutableStateOf(runCatching { service.registrations() }.getOrDefault(emptyList())) }
     var name by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
@@ -71,7 +71,7 @@ internal fun McpAdaptiveContent() {
                         }, height = 30.dp, size = 9f, enabled = !busy)
                         AksaraButton("×", {
                             service.removeServer(server.id)
-                            savedServers = service.registrations()
+                            savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
                             if (serverId == server.id) {
                                 serverId = ""
                                 serverName = ""
