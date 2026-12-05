@@ -105,8 +105,8 @@ internal class VectorIndexStore(context: Context) {
 
     private fun decode(bytes: ByteArray, dimensions: Int): FloatArray {
         require(bytes.size == dimensions * 4)
-        return FloatArray(dimensions) { ByteBuffer.wrap(bytes, it * 4, 4).float }
-            .also { require(it.all(Float::isFinite)) }
+        return FloatArray(dimensions) { ByteBuffer.wrap(bytes, it * 4, 4).getFloat() }
+            .also { values -> require(values.all { value -> value.isFinite() }) }
     }
 
     private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
