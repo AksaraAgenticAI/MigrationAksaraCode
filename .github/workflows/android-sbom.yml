@@ -20,6 +20,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable Rust for Cargo dependency inventory
+        with:
+          toolchain: stable
+      - name: Generate locked Rust tokenizer CycloneDX SBOM
+        working-directory: android-native
+        run: |
+          cargo install cargo-cyclonedx --version 0.5.9 --locked
+          cargo cyclonedx --manifest-path app/src/main/rust/Cargo.toml --format json --all
+          mkdir -p build/reports/cyclonedx
+          cp app/src/main/rust/bom.json build/reports/cyclonedx/rust-bom.json
+      - name: Render Rust crate license metadata index
+        working-directory: android-native
+        run: python3 ci/render_sbom_license_index.py build/reports/cyclonedx/rust-bom.json build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
       - name: Resolve Android runtime dependencies and generate CycloneDX SBOM
         working-directory: android-native
         run: ./gradlew --no-daemon --init-script ci/sbom.init.gradle cyclonedxBom
@@ -31,6 +44,8 @@ jobs:
           name: aksara-android-sbom-and-license-index
           path: |
             android-native/build/reports/cyclonedx/bom.json
+            android-native/build/reports/cyclonedx/rust-bom.json
             android-native/build/reports/THIRD-PARTY-LICENSE-INDEX.md
+            android-native/build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
           if-no-files-found: error
           retention-days: 30
