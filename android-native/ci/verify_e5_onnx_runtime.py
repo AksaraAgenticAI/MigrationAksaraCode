@@ -55,6 +55,8 @@ def main() -> int:
         if "token_type_ids" in inputs:
             feed["token_type_ids"] = np.asarray(encoded.type_ids, dtype=np.int64).reshape(1, -1)
         raw = session.run(["last_hidden_state"], feed)[0]
+        if raw.dtype != np.float32:
+            raise SystemExit(f"ONNX output dtype {raw.dtype} is incompatible with the Android FloatBuffer runtime.")
         if raw.ndim == 3 and raw.shape == (1, ids.shape[1], DIMENSIONS):
             active = mask.astype(np.float32)[..., None]
             pooled = (raw * active).sum(axis=1)[0] / active.sum()
