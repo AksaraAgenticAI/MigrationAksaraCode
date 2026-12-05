@@ -107,15 +107,17 @@ internal class OnnxTextEmbeddingRuntime(
         require(inputNames.all { it in setOf("input_ids", "attention_mask", "token_type_ids") }) {
             "Embedding model declares unsupported inputs."
         }
-        require(("token_type_ids" in inputNames) == (encoded.tokenTypeIds != null)) {
-            "Tokenizer and ONNX model input signatures do not match."
+        require("token_type_ids" !in inputNames || encoded.tokenTypeIds != null) {
+            "Tokenizer did not provide token_type_ids required by the ONNX model."
         }
 
         val tensors = LinkedHashMap<String, OnnxTensor>()
         try {
             tensors["input_ids"] = tensor(encoded.inputIds)
             tensors["attention_mask"] = tensor(encoded.attentionMask)
-            encoded.tokenTypeIds?.let { tensors["token_type_ids"] = tensor(it) }
+            if ("token_type_ids" in inputNames) {
+                encoded.tokenTypeIds?.let { tensors["token_type_ids"] = tensor(it) }
+            }
             require(outputName in current.outputNames) { "Embedding model output is missing." }
 
             return current.run(tensors, setOf(outputName)).use { result ->
