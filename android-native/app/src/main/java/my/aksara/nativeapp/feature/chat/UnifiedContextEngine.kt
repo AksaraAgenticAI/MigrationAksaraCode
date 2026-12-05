@@ -70,7 +70,7 @@ internal class UnifiedContextEngine(
                 vectorIndex.clear()
                 return@withContext false
             }
-            if (user.role != "user" || assistant.role != "assistant" || assistant.incomplete ||
+            if (user.role != "user" || user.incomplete || assistant.role != "assistant" || assistant.incomplete ||
                 user.text.isBlank() || assistant.text.isBlank() ||
                 NativeSemanticRetrieval.isPrivate(user.text) ||
                 NativeSemanticRetrieval.isPrivate(assistant.text) ||
