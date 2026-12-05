@@ -234,6 +234,8 @@ import my.aksara.nativeapp.feature.tools.*
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
                             ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
                                 onExpandedChange={expandedProviderId=it})
+                            Spacer(Modifier.height(12.dp))
+                            McpAdaptiveContent()
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
