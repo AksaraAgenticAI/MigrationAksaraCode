@@ -60,12 +60,12 @@ class UnifiedContextEngineTest {
         val rows = eligibleAndExcludedRows()
         engine.rebuildIndex(rows, memoryEnabled = true)
 
-        val result = engine.retrieve(rows, "bentuk", "", memoryEnabled = true, maxHistoryChars = 5000)
+        val result = engine.retrieve(rows, "bentuk", "", memoryEnabled = true, maxHistoryChars = 1000)
         assertTrue(result.graphMatches.any { it.id == "eligible-user" })
         assertTrue(result.history.any {
             it.id == "eligible-user" && it.text.startsWith("[Konteks graf pengetahuan setempat")
         })
-        assertTrue(result.history.sumOf { it.text.length } <= 5000)
+        assertTrue(result.history.sumOf { it.text.length } <= 1000)
         engine.close()
     }
 
