@@ -66,6 +66,11 @@ jobs:
           toolchain: stable
           targets: aarch64-linux-android
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Validate locked Rust tokenizer crate
+        working-directory: android-native/app/src/main/rust
+        run: |
+          cargo fmt --all -- --check
+          cargo metadata --locked --format-version 1 --no-deps
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
