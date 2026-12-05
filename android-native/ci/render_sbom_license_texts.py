@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Bundle all CycloneDX-embedded Android dependency license texts with source references."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import pathlib
+import sys
+from collections import defaultdict
+
+source = pathlib.Path(sys.argv[1])
+target = pathlib.Path(sys.argv[2])
+bom = json.loads(source.read_text(encoding="utf-8"))
+components = sorted(bom.get("components", []), key=lambda item: (item.get("name", "").lower(), item.get("version", "")))
+bundles = {}
+references = []
+missing = []
+
+for component in components:
+    name = component.get("name", "unknown")
+    version = component.get("version", "unspecified")
+    purl = component.get("purl", "")
+    for entry in component.get("licenses") or []:
+        license_data = entry.get("license") or {}
+        expression = entry.get("expression")
+        license_name = license_data.get("id") or license_data.get("name") or expression or "unspecified"
+        text_data = license_data.get("text") or {}
+        raw = text_data.get("content")
+        if raw:
+            if text_data.get("encoding") == "base64":
+                text = base64.b64decode(raw, validate=True).decode("utf-8", errors="strict")
+            else:
+                text = raw
+            digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            key = (license_name, digest)
+            bundle = bundles.setdefault(key, {"name": license_name, "text": text, "used_by": set()})
+            bundle["used_by"].add((name, version, purl))
+        elif license_data.get("url"):
+            references.append((name, version, license_name, license_data["url"], purl))
+        else:
+            missing.append(f"{name}@{version}:{license_name}")
+
+if missing:
+    raise SystemExit("License text/source missing for components: " + ", ".join(sorted(set(missing))))
+
+lines = [
+    "AKSARA ANDROID THIRD-PARTY LICENSE TEXTS",
+    "Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.",
+    "This file is an attribution bundle, not legal advice or legal clearance.",
+    "",
+    f"Resolved components: {len(components)}",
+    f"Distinct embedded license texts: {len(bundles)}",
+    f"Upstream terms references without embedded text: {len(references)}",
+    "",
+]
+for (license_name, _digest), bundle in sorted(bundles.items(), key=lambda item: item[0][0].lower()):
+    lines += [
+        "=" * 78,
+        f"LICENSE: {license_name}",
+        "USED BY:",
+    ]
+    for name, version, purl in sorted(bundle["used_by"]):
+        lines.append(f"- {name} {version} | {purl}")
+    lines += ["", "FULL LICENSE TEXT:", bundle["text"].rstrip(), ""]
+for name, version, license_name, url, purl in sorted(references):
+    lines += [
+        "=" * 78,
+        f"UPSTREAM TERMS REFERENCE: {license_name}",
+        f"PACKAGE: {name} {version}",
+        f"PACKAGE URL: {purl}",
+        f"OFFICIAL SOURCE: {url}",
+        "The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.",
+        "",
+    ]
+
+target.parent.mkdir(parents=True, exist_ok=True)
+target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+print(
+    f"Bundled {len(bundles)} embedded license texts for {len(components)} components; "
+    f"{len(references)} components retain official upstream terms references; "
+    f"{len(missing)} unresolved."
+)
