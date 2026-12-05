@@ -58,7 +58,7 @@ The local semantic-retrieval feature ships `intfloat/multilingual-e5-small` and 
 
 ### Android Hugging Face tokenizer JNI
 
-The Android tokenizer bridge is built from the pinned Rust crate graph in `android-native/app/src/main/rust/Cargo.toml` and `Cargo.lock`. Hugging Face `tokenizers` 0.22.1 is Apache-2.0; `jni` 0.21.1 is dual MIT/Apache-2.0. The Android JNI shared library is compiled from Aksara-owned bridge code with the Android NDK and a 16 KB maximum-page-size linker flag. Transitive Rust crate licenses remain those declared by their upstream packages; the complete locked dependency graph is retained for license inventory. Canonical texts: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), [MIT License](https://opensource.org/license/mit).
+The Android tokenizer bridge is built from the pinned Rust crate graph in `android-native/app/src/main/rust/Cargo.toml` and `Cargo.lock`. Hugging Face `tokenizers` 0.22.1 is Apache-2.0; `jni` 0.21.1 is dual MIT/Apache-2.0. The Android JNI shared library is compiled from Aksara-owned bridge code with the Android NDK and a 16 KB maximum-page-size linker flag. The jni crate's MIT copyright notice is shipped at `android-native/app/src/main/assets/licenses/jni-MIT.txt`; Apache-2.0 text is shipped separately. Transitive Rust crate licenses remain those declared by their upstream packages; the complete locked dependency graph is retained for license inventory. Canonical texts: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), [MIT License](https://opensource.org/license/mit).
 
 ## Additional distribution inventory: separate from the 212-component Maven SBOM
 
