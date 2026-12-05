@@ -33,7 +33,7 @@ internal object McpEndpointPolicy {
             }
         }
         require(uri.scheme.equals("https", true) || uri.scheme.equals("http", true))
-        require(uri.rawQuery == null || uri.rawQuery.length <= 1024)
+        require(uri.rawQuery == null) { "MCP endpoint query parameters are not allowed; use the encrypted bearer-token field." }
         return uri
     }
 
