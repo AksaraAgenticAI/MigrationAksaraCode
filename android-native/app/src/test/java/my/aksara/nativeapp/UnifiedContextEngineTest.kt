@@ -12,9 +12,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
-    @Test fun rebuildIndexesOnlyEligibleCompleteNonPrivatePairs() {
+    @Test fun rebuildIndexesOnlyEligibleCompleteNonPrivatePairs() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()
         val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
@@ -27,16 +28,14 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
-    @Test fun semanticRecallCarriesLocalArchiveProvenanceAndStaysWithinBudget() {
+    @Test fun semanticRecallCarriesLocalArchiveProvenanceAndStaysWithinBudget() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()
         val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
         val rows = eligibleAndExcludedRows()
         engine.rebuildIndex(rows, memoryEnabled = true)
 
-        val result = kotlinx.coroutines.runBlocking {
-            engine.retrieve(rows, "needle query", "", memoryEnabled = true, maxHistoryChars = 5000)
-        }
+        val result = engine.retrieve(rows, "needle query", "", memoryEnabled = true, maxHistoryChars = 5000)
         assertTrue(result.semanticMatches.any { it.id == "eligible-user" })
         assertTrue(result.history.any {
             it.id == "eligible-user" && it.text.startsWith("[Memori semantik setempat")
@@ -48,7 +47,7 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
-    @Test fun memoryOffClearsDerivedIndexAndPrivateQueryDoesNotEmbed() {
+    @Test fun memoryOffClearsDerivedIndexAndPrivateQueryDoesNotEmbed() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()
         val engine = UnifiedContextEngine(index, embedding, "e5-test-v1")
@@ -56,10 +55,8 @@ class UnifiedContextEngineTest {
         engine.rebuildIndex(rows, memoryEnabled = true)
         val before = embedding.calls
 
-        kotlinx.coroutines.runBlocking {
-            engine.retrieve(rows, "kata laluan peribadi", "", memoryEnabled = true)
-            assertEquals(0, engine.rebuildIndex(rows, memoryEnabled = false))
-        }
+        engine.retrieve(rows, "kata laluan peribadi", "", memoryEnabled = true)
+        assertEquals(0, engine.rebuildIndex(rows, memoryEnabled = false))
         assertEquals(before, embedding.calls)
         assertTrue(index.sourceHashes.isEmpty())
         assertTrue(index.clearCount > 0)
