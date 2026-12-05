@@ -40,3 +40,22 @@ test('preview build modes remain mutually exclusive and isolated from normal SDK
   assert.match(gradle, /enableLinuxModernProbe -> 36/);
   assert.match(gradle, /else -> 35/);
 });
+
+test('every external GitHub Actions workflow dependency is pinned to a full commit SHA', () => {
+  const workflows = path.join(root, '.github/workflows');
+  for (const name of fs.readdirSync(workflows).filter((entry) => entry.endsWith('.yml') || entry.endsWith('.yaml'))) {
+    const content = fs.readFileSync(path.join(workflows, name), 'utf8');
+    for (const match of content.matchAll(/uses:\\s*([^\\s#]+)/g)) {
+      const ref = match[1];
+      if (ref.startsWith('./')) continue;
+      assert.match(ref, /@\\w{40}$/, `${name} contains an unpinned action: ${ref}`);
+    }
+  }
+});
+
+test('provider icons are deterministic local assets and never call a remote favicon service', () => {
+  const script = read('tools/bundle_provider_favicons.py');
+  assert.doesNotMatch(script, /urllib|urlopen|google\\.com\\/s2\\/favicons|https?:\\/\\//i);
+  assert.match(script, /PROVIDER-ICON-PROVENANCE\\.json/);
+  assert.match(script, /generated locally/);
+});
