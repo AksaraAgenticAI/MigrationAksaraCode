@@ -73,11 +73,15 @@ jobs:
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
-      - name: Verify third-party notice assets are packaged in the APK
+      - name: Install pinned E5 CPU validation dependencies
+        run: python3 -m pip install --disable-pip-version-check --no-cache-dir "numpy==1.26.4" "onnxruntime==1.22.1" "tokenizers==0.22.1"
+      - name: Verify bundled E5 assets and run real ONNX inference
         working-directory: android-native
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
+          python3 ci/check_e5_apk_assets.py "$apk"
+          python3 ci/verify_e5_onnx_runtime.py app/build/generated/e5Small/assets/e5-small/model_O4.onnx app/build/generated/e5Small/assets/e5-small/tokenizer.json
           unzip -l "$apk" | grep -F 'assets/licenses/Apache-2.0.txt'
           unzip -l "$apk" | grep -F 'assets/THIRD_PARTY_NOTICES.md'
           python3 ci/inventory_release_payload.py \
