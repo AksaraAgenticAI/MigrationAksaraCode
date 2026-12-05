@@ -137,7 +137,9 @@ internal class StreamableMcpClient(
                 }
                 String(output.toByteArray(), Charsets.UTF_8)
             }.orEmpty()
-            val json = if (body.trimStart().startsWith("data:")) {
+            val isSse = response.header("Content-Type")
+                ?.substringBefore(';')?.trim()?.equals("text/event-stream", ignoreCase = true) == true
+            val json = if (isSse) {
                 body.lineSequence().filter { it.startsWith("data:") }
                     .map { it.removePrefix("data:").trim() }
                     .firstOrNull { it.startsWith("{") } ?: "{}"
