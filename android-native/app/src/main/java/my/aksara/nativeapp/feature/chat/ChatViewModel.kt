@@ -1143,13 +1143,34 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 checkpoint?.cancel()
                 pending.flush() // Stop/error must never discard the last streamed token.
                 if (activeRequestId == requestId) {
-                    mutable.update { value -> value.copy(responsePhase = "finalizing",executionTools=emptyMap(),messages=value.messages.map{m->
-                        if(m.id==assistant.id && m.incomplete && m.text.isBlank())m.copy(text=when {
-                            value.nativeTrace?.http!=null -> "Respons gagal · HTTP "+value.nativeTrace.http+"."
-                            value.nativeTrace?.privateContext==true && value.nativeTrace.eligible==1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
-                            else -> "Respons tidak diterima. Semak Butiran untuk punca."
-                        }) else m
-                    }) }
+                    mutable.update { value ->
+                        val failureClass = when (value.nativeTrace?.outcome) {
+                            "timeout" -> "timeout"
+                            "cancelled" -> "cancelled"
+                            "failed" -> if (value.nativeTrace.http != null) "backend" else "transport"
+                            "unavailable" -> "provider_unavailable"
+                            else -> null
+                        }
+                        val elapsed = (android.os.SystemClock.elapsedRealtime() - inferenceStarted)
+                            .coerceIn(1L, 600_000L)
+                        value.copy(responsePhase = "finalizing", executionTools = emptyMap(),
+                            messages = value.messages.map { message ->
+                                if (message.id != assistant.id) message else {
+                                    val displayText = if (message.incomplete && message.text.isBlank()) when {
+                                        value.nativeTrace?.http != null -> "Respons gagal · HTTP " + value.nativeTrace.http + "."
+                                        value.nativeTrace?.privateContext == true && value.nativeTrace.eligible == 1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
+                                        else -> "Respons tidak diterima. Semak Butiran untuk punca."
+                                    } else message.text
+                                    message.copy(
+                                        text = displayText,
+                                        provider = message.provider ?: if (failureClass != null) value.lastProvider else null,
+                                        model = message.model ?: if (failureClass != null) value.lastModel else null,
+                                        durationMs = message.durationMs ?: elapsed,
+                                        failureClass = failureClass
+                                    )
+                                }
+                            })
+                    }
                 }
                 withContext(NonCancellable) {
                     try {
