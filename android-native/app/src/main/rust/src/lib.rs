@@ -51,15 +51,23 @@ pub extern "system" fn Java_my_aksara_nativeapp_core_embedding_HfJsonEmbeddingTo
         Ok(value) => value,
         Err(_) => return std::ptr::null_mut(),
     };
-    let ids: Vec<i32> = encoding.get_ids().iter().map(|id| *id as i32).collect();
-    if ids.is_empty() || ids.len() > MAX_SEQUENCE_LENGTH {
+    let ids = encoding.get_ids();
+    let type_ids = encoding.get_type_ids();
+    let attention_mask = encoding.get_attention_mask();
+    if ids.is_empty() || ids.len() > MAX_SEQUENCE_LENGTH ||
+        type_ids.len() != ids.len() || attention_mask.len() != ids.len() {
         return std::ptr::null_mut();
     }
-    let output = match env.new_int_array(ids.len() as i32) {
+    // Packed layout: input_ids[n], token_type_ids[n], attention_mask[n].
+    let mut packed = Vec::with_capacity(ids.len() * 3);
+    packed.extend(ids.iter().map(|id| *id as i32));
+    packed.extend(type_ids.iter().map(|id| *id as i32));
+    packed.extend(attention_mask.iter().map(|value| *value as i32));
+    let output = match env.new_int_array(packed.len() as i32) {
         Ok(value) => value,
         Err(_) => return std::ptr::null_mut(),
     };
-    if env.set_int_array_region(&output, 0, &ids).is_err() {
+    if env.set_int_array_region(&output, 0, &packed).is_err() {
         return std::ptr::null_mut();
     }
     output.into_raw()
