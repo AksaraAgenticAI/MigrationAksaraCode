@@ -23,5 +23,5 @@ internal object E5SmallModelManifest {
     const val TOKENIZER_MAX_BYTES = 24L * 1024L * 1024L
     const val LICENSE = "MIT"
 
-    const val MODEL_VERSION = "intfloat.multilingual-e5-small-$REVISION:$MODEL_SHA256"
+    const val MODEL_VERSION = "e5small-$REVISION:$MODEL_SHA256"
 }
