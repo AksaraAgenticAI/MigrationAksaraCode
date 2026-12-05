@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "2551cb7a";
-const cortexChapterFingerprint = "7976eece";
+const chapterFingerprint = "d53269ff";
+const cortexChapterFingerprint = "ab57fbd3";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -57,7 +57,9 @@ test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturi
   for(const row of rows) assert.ok(typeof row.answer === "string" && row.answer.length > 250, row.question);
   assert.match(rows[0].answer,/Android/);
   assert.match(rows[1].answer,/Kernel Android/);
-  assert.match(rows[23].answer,/100 core playbook/);
+  assert.match(rows[23].answer,/150 entri skill\/playbook/);
+  assert.match(rows[23].answer,/40 adaptasi NVIDIA/);
+  assert.match(rows[23].answer,/10 adaptasi Hermes/);
   assert.match(rows[29].answer,/Tamat · Tentang Aksara A\.I dan Shaiful Ridhwan \(30\/30\)/);
   assert.equal(rows[30].question,"Apa Itu Aksara Local?");
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
