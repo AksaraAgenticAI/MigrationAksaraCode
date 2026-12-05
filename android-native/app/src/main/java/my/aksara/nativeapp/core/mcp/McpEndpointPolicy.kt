@@ -81,15 +81,17 @@ internal object McpEndpointPolicy {
     private fun isIpLiteral(host: String): Boolean =
         host.contains(':') || host.matches(Regex("[0-9.]+"))
 
-    fun dns(allowLocalDevelopment: Boolean): Dns = Dns { host ->
-        val normalized = host.trim('[', ']').lowercase()
-        if (allowLocalDevelopment && normalized in localNames) {
-            return@Dns Dns.SYSTEM.lookup(host)
+    fun dns(allowLocalDevelopment: Boolean): Dns = object : Dns {
+        override fun lookup(host: String): List<InetAddress> {
+            val normalized = host.trim('[', ']').lowercase()
+            if (allowLocalDevelopment && normalized in localNames) {
+                return Dns.SYSTEM.lookup(host)
+            }
+            val addresses = InetAddress.getAllByName(host).toList()
+            require(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) {
+                "MCP endpoint resolves to a non-public or reserved network address."
+            }
+            return addresses
         }
-        val addresses = InetAddress.getAllByName(host).toList()
-        require(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) {
-            "MCP endpoint resolves to a non-public or reserved network address."
-        }
-        addresses
     }
 }
