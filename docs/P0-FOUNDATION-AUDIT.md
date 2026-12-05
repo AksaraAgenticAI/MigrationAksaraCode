@@ -10,7 +10,7 @@ This document records the P0 foundation review and the changes made on the imple
 
 | Area | Result | Notes |
 |---|---|---|
-| Repository licensing | **Blocked for owner decision** | No root `LICENSE` or `LICENSE.md` was found. Do not infer a permissive repository-wide license. |
+| Repository licensing | **MIT selected and added** | Root `LICENSE` applies to original Aksara project code; third-party components retain their own licenses and notices. |
 | Architecture/dependency map | **Documented** | Android host, engine modules, Native Intelligence boundaries, Cortex/Workstation payload and preview build split are mapped below. |
 | Native Intelligence contracts | **Reviewed** | Existing local episodic archive and remote opt-in semantic retrieval are distinct. No new memory database or model runtime was added. |
 | Third-party provenance | **Partially verified** | Several important artifacts have pinned revisions/checksums; dynamic provider favicons and complete transitive dependency notices remain open. |
@@ -56,6 +56,10 @@ This is a direct-declaration map, not a full resolved transitive dependency inve
 
 ## Security, provenance and licensing findings
 
+### Project license decision
+
+The repository root now includes the MIT License for original Aksara project code and documentation authored for this project, unless a file or directory carries a separate license or notice. Third-party dependencies, models, fonts, images, binaries, bundled tools and upstream skills are **not relicensed by this root MIT file**; each remains governed by its upstream license and applicable attribution, source-distribution and notice obligations. The root license is not a blanket legal clearance for every artifact in the repository. The copyright notice currently identifies the repository-owning organization, `AksaraAgenticAI`.
+
 ### Confirmed safeguards
 
 - Android manifest declares `allowBackup=false` and `usesCleartextTraffic=false`.
@@ -68,8 +72,7 @@ This is a direct-declaration map, not a full resolved transitive dependency inve
 
 ### Gaps that remain open
 
-1. **No repository-wide license is declared.** The root `LICENSE` and `LICENSE.md` paths both returned not found. A missing license is not permission to reuse, redistribute or sublicense this code. The repository owner must choose and approve the intended project license after reviewing contributor ownership and bundled third-party material. No license file was invented in this change.
-2. **Provider favicons are not reproducible assets yet.** `tools/bundle_provider_favicons.py` downloads icons from Google's favicon service at build time without a pinned content digest. It falls back to a transparent placeholder on failure. This is not an execution-critical binary, but it can make resource output vary between builds. Replace with reviewed, locally pinned assets and provenance records in a separate focused change.
+1. **Provider favicons are not reproducible assets yet.** `tools/bundle_provider_favicons.py` downloads icons from Google's favicon service at build time without a pinned content digest. It falls back to a transparent placeholder on failure. This is not an execution-critical binary, but it can make resource output vary between builds. Replace with reviewed, locally pinned assets and provenance records in a separate focused change.
 3. **Complete binary and notice inventory remains incomplete.** The current CI verifies several high-impact artifacts, but this review did not independently extract and inspect every native library, rootfs package, model, font, image, archive and transitive Maven artifact. Do not describe this as a complete SBOM or legal clearance.
 4. **GitHub Actions are referenced by version tags** such as `@v4`, not immutable commit SHAs. Dependabot tracks Actions, Gradle and gateway npm updates, but immutable SHA pinning and review of each upstream action remain hardening work.
 5. **Repository ruleset is an owner-side task.** The existing CI audit records the need for required PR checks and blocked force-push/deletion. This implementation does not claim those settings are enabled.
@@ -102,12 +105,11 @@ The current Gradle configuration explicitly enforces:
 
 ## P0 exit criteria
 
-- [x] Record repository-wide license absence without inventing a license choice.
+- [x] Record and implement the owner's MIT license decision for original Aksara project code, while preserving third-party license boundaries.
 - [x] Map current Android modules, Native Intelligence contracts and preview boundaries.
 - [x] Record verified artifact provenance and unresolved binary/notice gaps.
 - [x] Correct source-input cache keying and invalid-cache recovery strategy.
 - [x] Add regression tests for cache integrity and preview separation.
-- [ ] Owner selects and approves the repository-wide license.
 - [ ] Owner enables and verifies the `main` branch ruleset and required status checks.
 - [ ] Generate and review a complete resolved-dependency SBOM and third-party notice bundle.
 - [ ] Pin GitHub Actions to reviewed immutable commit SHAs.
