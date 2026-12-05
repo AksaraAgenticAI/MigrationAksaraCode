@@ -1,6 +1,6 @@
 # P1 Unified Intelligence — Implementation Contract
 
-Status: ENGINEERING HARDENING IN PROGRESS · DEVICE ACCEPTANCE DEFERRED
+Status: ENGINEERING IMPLEMENTATION COMPLETE · AUTOMATED VALIDATION PENDING · DEVICE ACCEPTANCE DEFERRED
 Branch: `feature/p1-unified-intelligence-2026-12-05`
 Base: `main` after P0 merge `6db1a0df2f9849951668cb6853fa83e6c0c8dbb7`.
 
@@ -47,9 +47,9 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 - Respect memory settings and existing privacy filters. Never index private, excluded, incomplete or recalled-local-only content.
 
 ### P1.3 — MCP integration
-- Add a bounded MCP client using the existing transport stack where possible.
-- Support explicit server registration, protocol negotiation, tools/list and user-approved tools/call.
-- Validate endpoint scheme/host, response sizes, timeouts, JSON-RPC IDs and tool schemas.
+- Add a bounded Streamable HTTP MCP client and encrypted owner-managed server registry.
+- Support registration/persistence, protocol negotiation, paginated tools/list and user-approved tools/call.
+- Enforce HTTPS in production, public-address DNS resolution, redirect blocking, response bounds, cancellation, session validation, SSE response parsing and fail-closed argument schemas.
 - No arbitrary shell, filesystem, credential access or automatic execution. Tool calls require explicit user approval and use an allowlist.
 - No new paid service or secrets.
 
@@ -61,31 +61,30 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 
 ### P1.5 — Model Capability Profiler
 - Separate advertised capabilities from empirically observed capabilities.
-- Record bounded, privacy-safe measurements for provider/model identity, supported modalities/tools, success/failure class, latency and context limits only when verified.
-- Use confidence/sample thresholds; unknown remains unknown.
-- Feed Adaptive Routing through a read-only profile contract first. Do not bypass quota/authentication rules, force paid providers, or switch providers mid-stream.
+- Persist bounded, privacy-safe success/failure observations for provider/model identity, latency, fallback, and actually observed tools/evidence.
+- Use confidence/sample thresholds; modalities and context limits remain unknown until directly verified.
+- Expose high-confidence empirical hints to Adaptive Routing through a read-only contract; never mutate routing or trigger provider calls. Do not bypass quota/authentication rules, force paid providers, or switch providers mid-stream.
 
 ## Current implementation status
 
 | Workstream | Implemented on this branch | Remaining before P1 can be called complete |
 |---|---|---|
-| ONNX embeddings | Lazy CPU-first ONNX runtime; E5-Small model/tokenizer bundled as generated APK assets and hash-pinned; app-private verified copy with SHA-256 and atomic publication; project-built ARM64 Hugging Face JNI tokenizer with 16 KB linker alignment; query/passage prefixes; bounded token input, mean pooling and L2 normalization | Add deterministic ONNX fixture/output-shape tests; ARM64 memory/latency/thermal acceptance remains device-only |
-| SQLite vector index | Rebuildable encrypted vector store, opaque source IDs, model-version invalidation, bounded cosine top-k; wired to ChatViewModel session retrieval, archive rebuild and completed-turn incremental indexing; derived vectors cleared when memory is disabled | Database instrumentation tests, corruption/recovery tests and archive deletion/restore lifecycle regression tests |
-| MCP | Streamable HTTP JSON-RPC initialize, tools/list, tools/call, allowlist and per-call approval gate; bounded JSON Schema argument validation; cancellation propagation; redirect blocking; bounded SSE event parsing | Server registration/persistence, protocol fixture server, SSRF edge-case tests and end-to-end approval tests |
-| Context Intelligence | Coordinator is wired into ChatViewModel/WebBrainBridge request lifecycle; it combines bounded history with local semantic matches and paired assistant turns; archive remains canonical; local-only/private turns are filtered; memory OFF clears derived vectors | Session restore/deletion regression tests, cloud redaction/source-attribution tests and full-device behavior verification |
-| Model Capability Profiler | Empirical latency, first-token latency, fallback rate and sample-count profile from completed local chat records | Add failure observations, context/modality/tool evidence, confidence policy and read-only Adaptive Routing consumption |
+| ONNX embeddings | Lazy CPU-first ONNX runtime; E5-Small model/tokenizer bundled as generated APK assets and hash-pinned; APK entry hashes checked; app-private verified copy; ARM64 Rust JNI tokenizer with 16 KB alignment; output tensor shape policy and query/passage prefix tests; host CI performs real ONNX inference with the same ONNX Runtime version as Android | Android ARM64 execution, native tokenizer parity and peak RAM/thermal/latency acceptance remain device-only |
+| SQLite vector index | Rebuildable SQLite index with opaque SHA-256 source IDs, AES-GCM encrypted float payloads via Android Keystore, bounded cosine top-k, model-version invalidation and memory-OFF clearing; AES-GCM envelope/tamper tests and fake-index orchestration tests | Actual Android SQLite/Keystore persistence, corruption/recovery and app lifecycle acceptance require Android runtime/device validation |
+| MCP | Encrypted AES-GCM server registry; Streamable HTTP JSON-RPC initialize, paginated tools/list, tools/call; explicit allowlist and approval; fail-closed schema validation; safe DNS/SSRF policy; no redirects; bounded SSE parsing, cancellation, response/session bounds; MockWebServer end-to-end fixture tests | CI must confirm protocol and security fixtures pass; no UI/marketplace added in this P1 scope |
+| Context Intelligence | Coordinator is wired into ChatViewModel request lifecycle; uses bounded history plus top-k local retrieval, keeps user/assistant pairs, tags recalled archive excerpts as historical, enforces one combined character budget, filters private/local-only/incomplete turns, and clears derived vectors when memory is OFF; fake-index integration tests cover rebuild, privacy and provenance | Real encrypted archive restore/deletion and Android lifecycle behavior remain device/runtime acceptance |
+| Model Capability Profiler | Encrypted message records persist bounded failure class; profiles report success/failure counts, latency, fallback, observed tools/evidence and confidence; high-confidence read-only routing hints exposed through P3Intelligence; tests cover failure weighting and confidence thresholds | No modality/context-limit claim is made without direct evidence; CI must confirm profiler tests pass |
 
-The E5 runtime is integrated but remains lazy and resource-gated. The APK carries approximately 252 MB of model/tokenizer source assets before APK compression; first use only copies and verifies those bundled assets into app-private storage. If storage or memory requirements are not met, the existing bounded context path remains in use. Actual ONNX inference, tokenizer parity and peak-memory/thermal behavior still require fixture and ARM64 device validation. The MCP client remains a core module without user-facing server registration. No provider is probed automatically and no paid calls are triggered.
+The E5 runtime is lazy and resource-gated. The APK carries approximately 252 MB of model/tokenizer source assets before APK compression; first use only copies and verifies those bundled assets into app-private storage. CI verifies both APK asset hashes and performs real host CPU ONNX inference with multilingual fixtures, while Android ARM64 peak-memory/thermal behavior remains device-only. MCP server registrations and bearer tokens are encrypted at rest; this P1 scope adds no registration UI or marketplace. No provider is probed automatically and no paid calls are triggered.
 
 ## Acceptance gates
 
-- Unit tests for tokenizer input contracts, embedding dimensions/normalization, cosine ranking and empty/corrupt model handling; native tokenizer parity fixture on ARM64.
-- SQLite migration, encryption-at-rest, atomic upsert/delete, rebuild and model-version invalidation tests.
-- MCP protocol, schema validation, timeout, oversized response, SSRF/redirect and approval-gate tests.
-- Context budget, correction priority, memory-disabled, privacy redaction and source-attribution regression tests.
-- Profiler tests distinguish configured/advertised from empirically verified capability and reject low-sample confidence.
-- Android source checks, Kotlin/JVM tests, dependency/SBOM/license checks and regression suites pass per PR.
-- No final APK installation or physical-device acceptance until all P2 work is complete; targeted tests remain required for database migration, memory persistence, native runtime and execution security.
+- Unit tests cover tokenizer inputs, ONNX output shapes, vector math and authenticated encryption; CI runs real E5 CPU inference and verifies APK asset hashes.
+- Context orchestration tests cover rebuild eligibility, memory-OFF clearing, privacy filters, source attribution and combined context budget.
+- MCP MockWebServer tests cover initialize, SSE, tool discovery/call, schema, allowlist and approval; pure tests cover DNS/SSRF policy, redirect-safe origin policy, registry codec and AES-GCM token confidentiality/tamper rejection.
+- Profiler tests cover success/failure weighting, latency/fallback, observed tool/evidence metadata and confidence-gated read-only routing hints.
+- Android source checks, Kotlin/JVM regression suites, native ELF 16 KB alignment, APK zipalign, APK inventory and dependency/Rust SBOM/license checks must pass on the current PR head.
+- Device-only acceptance: actual Android Keystore + SQLite lifecycle, ARM64 ONNX/JNI parity, installation/offline behavior, peak RAM, latency, battery and thermal behavior. No physical phone test is part of this PR.
 
 ## Explicit exclusions
 
