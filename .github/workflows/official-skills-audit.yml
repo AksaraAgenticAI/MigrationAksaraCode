@@ -17,13 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
       - name: Test licensing fixture
         run: python3 android-native/tools/test_bundle_official_skills.py
       - name: Generate pinned built-in library without executing upstream scripts
         run: python3 android-native/tools/bundle_official_skills.py --output "$RUNNER_TEMP/official-skills"
       - name: Preserve evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: official-skills-audit
           path: |
