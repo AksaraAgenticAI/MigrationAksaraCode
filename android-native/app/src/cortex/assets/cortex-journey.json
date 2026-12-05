@@ -109,7 +109,7 @@
   },
   {
     "question": "Macam Mana Nak Semak Otak Aksara?",
-    "answer": "Semak Aksara Intelligence, Aksara Skill, Memory dan Adaptive AI melalui permukaan Settings yang tersedia. **Evaluation & Benchmark** berada dalam Main Chat Settings, tepat di bawah Memory & Privacy. Ia memaparkan maklumat request yang benar-benar direkodkan; retrieval benchmark yang belum diukur ditandakan unavailable.\n\nMCP diurus melalui sambungan Adaptive AI. Documents berada dalam attachment menu di atas Plugins. Advanced Settings bukan kategori Settings pengguna semasa.\n\nDalam varian Cortex, Ubuntu, OpenCode dan Hermes mempunyai status pemasangan serta sesi tersendiri. Status mesti disahkan melalui runtime."
+    "answer": "Semak Aksara Intelligence, Aksara Skill, Memory dan Adaptive AI melalui permukaan Settings yang tersedia. **Evaluation & Benchmark** berada dalam Main Chat Settings, tepat di bawah Memory & Privacy. Ia memaparkan maklumat request yang benar-benar direkodkan; retrieval benchmark yang belum diukur ditandakan unavailable.\n\nMCP diurus melalui sambungan Adaptive AI. Documents berada dalam attachment menu di atas Plugins.\n\nDalam varian Cortex, Ubuntu, OpenCode dan Hermes mempunyai status pemasangan serta sesi tersendiri. Status mesti disahkan melalui runtime."
   },
   {
     "question": "Apa Fungsi Studio dan Deep Research?",
