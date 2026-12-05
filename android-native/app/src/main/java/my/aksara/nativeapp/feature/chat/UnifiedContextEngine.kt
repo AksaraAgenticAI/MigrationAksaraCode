@@ -1,0 +1,93 @@
+package my.aksara.nativeapp.feature.chat
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.embedding.OnnxTextEmbeddingRuntime
+import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.VectorIndexStore
+import java.security.MessageDigest
+
+/**
+ * Coordinates bounded conversational context with the rebuildable local semantic index.
+ * The encrypted SessionStore archive remains the sole source of truth.
+ */
+internal class UnifiedContextEngine(
+    private val vectorIndex: VectorIndexStore,
+    private val embeddingRuntime: OnnxTextEmbeddingRuntime,
+    private val modelVersion: String
+) {
+    data class RetrievedContext(
+        val history: List<Message>,
+        val semanticMatches: List<Message>,
+        val selectedMemory: String
+    )
+
+    init {
+        require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
+    }
+
+    /** Rebuild derived vectors from eligible user/assistant turns; never persist message text. */
+    suspend fun rebuildIndex(messages: List<Message>, memoryEnabled: Boolean): Int =
+        withContext(Dispatchers.IO) {
+            if (!memoryEnabled) {
+                vectorIndex.clear()
+                return@withContext 0
+            }
+            vectorIndex.retainModelVersion(modelVersion)
+            var indexed = 0
+            var previousUser: Message? = null
+            val localSafe = NativeEpisodicMemory.cloudHistory(messages)
+            for (row in localSafe) {
+                if (row.role == "user") {
+                    previousUser = row
+                    continue
+                }
+                if (row.role != "assistant" || row.incomplete || row.text.isBlank()) continue
+                val user = previousUser ?: continue
+                previousUser = null
+                if (user.incomplete || user.text.isBlank() ||
+                    NativeSemanticRetrieval.isPrivate(user.text) ||
+                    NativeSemanticRetrieval.isPrivate(row.text) ||
+                    NativeEpisodicMemory.request(user.text) != null) continue
+                val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
+                val vector = embeddingRuntime.embed(source)
+                vectorIndex.upsert(user.id, modelVersion, vector)
+                indexed++
+            }
+            indexed
+        }
+
+    suspend fun retrieve(
+        messages: List<Message>,
+        question: String,
+        memoryNotes: String,
+        memoryEnabled: Boolean,
+        maxHistoryChars: Int = 28_000
+    ): RetrievedContext = withContext(Dispatchers.IO) {
+        val history = ContextPolicy.selectHistory(messages, question, maxHistoryChars)
+        if (!memoryEnabled || question.length !in 4..400 ||
+            NativeSemanticRetrieval.isPrivate(question)) {
+            return@withContext RetrievedContext(history, emptyList(),
+                ContextPolicy.selectMemory(memoryNotes, question))
+        }
+        val queryVector = embeddingRuntime.embed(question.take(400))
+        val matches = vectorIndex.search(queryVector, modelVersion, 8)
+        val byHash = messages.asSequence()
+            .filter { it.role == "user" && !it.incomplete }
+            .associateBy { hash(it.id) }
+        val semantic = matches.mapNotNull { byHash[it.sourceIdHash] }
+            .filterNot { NativeSemanticRetrieval.isPrivate(it.text) }
+            .distinctBy { it.id }
+        val combined = (history + semantic).distinctBy { it.id }
+            .sortedBy { row -> messages.indexOfFirst { it.id == row.id } }
+        RetrievedContext(
+            history = combined,
+            semanticMatches = semantic,
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes, question)
+        )
+    }
+
+    private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
