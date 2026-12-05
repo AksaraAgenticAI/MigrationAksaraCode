@@ -191,7 +191,15 @@ cargo {
     prebuiltToolchains = true
     targets = listOf("arm64")
     profile = "release"
-    targetDirectory = "src/main/jniLibs/"
+}
+
+// The Rust Android plugin exposes cargoBuild but does not automatically attach it
+// to Android application compilation in this project configuration. Ensure JNI is
+// built before Java/Kotlin compile so the generated ARM64 .so is merged into APK.
+tasks.whenTaskAdded {
+    if (name == "javaPreCompileDebug" || name == "javaPreCompileRelease") {
+        dependsOn("cargoBuild")
+    }
 }
 
 dependencies {
