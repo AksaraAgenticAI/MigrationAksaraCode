@@ -171,6 +171,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         embeddingInstallMutex.withLock {
             unifiedContextEngine?.let { return@withLock it }
             val app = getApplication<Application>()
+            if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
             if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
             var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
                 .createIfInstalled(getApplication<Application>())
@@ -879,6 +880,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (_: Exception) {
                         // E5 is an optional local enhancement. Existing bounded context remains authoritative.
                         semanticContextEngine = null
+                        runCatching { unifiedContextEngine?.close() }
+                        unifiedContextEngine = null
+                        indexedContextFingerprint = null
+                        inferenceHistory = completed
+                        inferenceMemoryNotes = savedContext.memoryNotes
+                    } catch (_: LinkageError) {
+                        // Unsupported/missing native ABI must fall back instead of breaking chat.
+                        semanticContextEngine = null
+                        runCatching { unifiedContextEngine?.close() }
+                        unifiedContextEngine = null
+                        indexedContextFingerprint = null
                         inferenceHistory = completed
                         inferenceMemoryNotes = savedContext.memoryNotes
                     }
