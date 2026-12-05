@@ -22,6 +22,7 @@ NOTICES = (
     "assets/licenses/TERMUX-TERMINAL-LIBRARIES-SOURCE.md",
     "assets/licenses/THIRD-PARTY-LICENSES.txt",
     "assets/licenses/THIRD-PARTY-RUST-LICENSES.html",
+    "assets/licenses/AKSARA-MIT.txt",
     "assets/licenses/ONNX-Runtime-MIT.txt",
     "assets/licenses/Apache-2.0.txt",
 )
