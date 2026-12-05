@@ -240,7 +240,7 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
-    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.apache.commons:commons-compress:1.28.0")
     // Native OpenGL MapLibre for broad Android GPU compatibility; OpenFreeMap needs no paid key.
     implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
     implementation("io.noties.markwon:core:4.6.2")
@@ -377,7 +377,7 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
-    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.apache.commons:commons-compress:1.28.0")
     // Native OpenGL MapLibre for broad Android GPU compatibility; OpenFreeMap needs no paid key.
     implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
     implementation("io.noties.markwon:core:4.6.2")
