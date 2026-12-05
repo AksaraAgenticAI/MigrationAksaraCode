@@ -24,15 +24,15 @@ internal object McpEndpointPolicy {
         require(uri.port == -1 || uri.port in 1..65535) { "MCP endpoint port is invalid." }
         val local = host in localNames || isIpLiteral(host) && !isPublicAddress(InetAddress.getByName(host))
         if (local) {
-            require(allowLocalDevelopment && uri.scheme.equals("http", true)) {
+            require(allowLocalDevelopment && uri.scheme == "http") {
                 "Local MCP endpoints are permitted only over HTTP in debug builds."
             }
         } else {
-            require(uri.scheme.equals("https", true)) {
+            require(uri.scheme == "https") {
                 "MCP endpoint must use HTTPS."
             }
         }
-        require(uri.scheme.equals("https", true) || uri.scheme.equals("http", true))
+        require(uri.scheme == "https" || uri.scheme == "http")
         require(uri.rawQuery == null) { "MCP endpoint query parameters are not allowed; use the encrypted bearer-token field." }
         return uri
     }
