@@ -22,6 +22,8 @@ include(":app")
 
 include(":engine:runtime")
 include(":engine:voice")
+include(":engine:local-inference")
+include(":engine:speech-local")
 include(":engine:avatar")
 
 include(":engine:chess")
