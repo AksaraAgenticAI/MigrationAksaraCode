@@ -101,19 +101,38 @@ internal class UnifiedContextEngine(
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
+            .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
         val positions = eligibleMessages.withIndex().asSequence()
             .filter { it.value.role == "user" && !it.value.incomplete }
             .associate { hash(it.value.id) to it.index }
-        val semantic = matches.flatMap { match ->
-            val index = positions[match.sourceIdHash] ?: return@flatMap emptyList()
+        val semanticPairs = matches.mapNotNull { match ->
+            val index = positions[match.sourceIdHash] ?: return@mapNotNull null
             val user = eligibleMessages[index]
             val assistant = eligibleMessages.getOrNull(index + 1)?.takeIf {
                 it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
             }
-            listOfNotNull(user, assistant)
-        }.filterNot { NativeSemanticRetrieval.isPrivate(it.text) }
-            .distinctBy { it.id }
-        val combined = (history + semantic).distinctBy { it.id }
+            val pair = listOfNotNull(user, assistant)
+            pair.takeIf { it.isNotEmpty() && it.none { row -> NativeSemanticRetrieval.isPrivate(row.text) } }
+        }
+        val semantic = semanticPairs.flatten().distinctBy { it.id }
+        val historyIds = history.mapTo(HashSet()) { it.id }
+        val budget = maxHistoryChars.coerceIn(1000, 60_000)
+        var remaining = (budget - history.sumOf { it.text.length }).coerceAtLeast(0)
+        val attributedSemantic = mutableListOf<Message>()
+        for (pair in semanticPairs) {
+            val missing = pair.filterNot { it.id in historyIds || attributedSemantic.any { added -> added.id == it.id } }
+            if (missing.isEmpty()) continue
+            val tagged = missing.map { row ->
+                row.copy(text = SEMANTIC_SOURCE_MARKER + "\n" + row.text)
+            }
+            val required = tagged.sumOf { it.text.length }
+            // Keep each recalled turn paired and never exceed the caller's context budget.
+            if (required <= remaining) {
+                attributedSemantic += tagged
+                remaining -= required
+            }
+        }
+        val combined = (history + attributedSemantic).distinctBy { it.id }
             .sortedBy { row -> eligibleMessages.indexOfFirst { it.id == row.id } }
         RetrievedContext(
             history = combined,
@@ -133,5 +152,7 @@ internal class UnifiedContextEngine(
 
     companion object {
         private const val MAX_REBUILD_MESSAGES = 120
+        private const val MIN_SEMANTIC_SIMILARITY = 0.62f
+        private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
     }
 }
