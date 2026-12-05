@@ -12,7 +12,6 @@ import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Rebuildable semantic index. The encrypted SessionContextStore/SessionStore archives
@@ -23,6 +22,7 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     private val appContext = context.applicationContext
     private val helper = IndexDatabase(appContext)
     private val keyAlias = "aksara.vector-index.v1"
+    private val payloadCipher = VectorPayloadCipher(::key)
 
     override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray) {
         require(sourceId.isNotBlank() && sourceId.length <= 240)
@@ -85,18 +85,9 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             }.generateKey()
     }
 
-    private fun encrypt(plain: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        return cipher.iv + cipher.doFinal(plain)
-    }
+    private fun encrypt(plain: ByteArray): ByteArray = payloadCipher.encrypt(plain)
 
-    private fun decrypt(payload: ByteArray): ByteArray {
-        require(payload.size in 29..(MAX_DIMENSIONS * 4 + 64))
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
-        return cipher.doFinal(payload.copyOfRange(12, payload.size))
-    }
+    private fun decrypt(payload: ByteArray): ByteArray = payloadCipher.decrypt(payload)
 
     private fun encode(vector: FloatArray): ByteArray =
         ByteBuffer.allocate(vector.size * 4).apply { vector.forEach(::putFloat) }.array()
