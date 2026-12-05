@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "8cde5a43";
-const cortexChapterFingerprint = "4b4ecf24";
+const chapterFingerprint = "44c95ffe";
+const cortexChapterFingerprint = "3b36cf14";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -49,7 +49,7 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturity answers and ten native-only extras", () => {
+test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturity answers and ten native-only extras", () => {
   const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
   assert.equal(rows.length,40);
   assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
@@ -70,7 +70,14 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturi
   assert.match(rows[14].answer,/bukan High Thinking/);
   assert.match(rows[28].answer,/Web Reader/);
   assert.match(rows[28].answer,/Crawler/);
-  assert.match(rows[28].answer,/AI Horde Queue Beta/);
+  assert.match(rows[28].answer,/AI Horde queue/);
+  assert.match(rows[11].answer,/Knowledge Graph/);
+  assert.match(rows[11].answer,/E5-Small/);
+  assert.match(rows[12].answer,/Gemini Live/);
+  assert.match(rows[27].answer,/Evaluation & Benchmark/);
+  assert.match(rows[27].answer,/MCP/);
+  assert.match(rows[28].answer,/22 MiB/);
+  assert.doesNotMatch(JSON.stringify(rows),/Advanced Settings/);
   for (const provider of ["Gemini","Groq","Cloudflare Workers AI","OpenRouter","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
   assert.match(rows[0].answer,/10 AI, 1 otak/);
   assert.equal(rows[39].question,"Macam Mana Aksara Ingat Pilihan Lama?");
