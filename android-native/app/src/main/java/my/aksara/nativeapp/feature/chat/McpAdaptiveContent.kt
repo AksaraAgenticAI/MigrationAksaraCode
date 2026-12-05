@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpIntegrationService
@@ -135,7 +136,7 @@ private fun McpInput(
                 modifier = Modifier.fillMaxWidth().padding(9.dp),
                 singleLine = !multiline,
                 visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                textStyle = androidx.compose.ui.text.TextStyle(color = AksaraUnifiedGlass.primary, fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp))
+                textStyle = androidx.compose.ui.text.TextStyle(color = AksaraUnifiedGlass.primary, fontSize = 11.sp)
             )
         }
     }
