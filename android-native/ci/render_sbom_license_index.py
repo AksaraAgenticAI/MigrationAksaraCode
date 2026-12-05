@@ -61,5 +61,5 @@ if missing_metadata:
 if missing_text:
     lines += ["", "## Upstream notice text still requiring manual review", ""] + [f"- {item}" for item in missing_text]
 target.parent.mkdir(parents=True, exist_ok=True)
-target.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+target.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Indexed {len(components)} components ({external_count} external); {len(missing_metadata)} missing license metadata; {len(missing_text)} missing embedded license text")
