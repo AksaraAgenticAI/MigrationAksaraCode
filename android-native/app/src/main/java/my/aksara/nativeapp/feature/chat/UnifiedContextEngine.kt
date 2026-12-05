@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.chat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.embedding.OnnxTextEmbeddingRuntime
+import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.VectorIndexStore
 import java.security.MessageDigest
@@ -50,7 +51,7 @@ internal class UnifiedContextEngine(
                     NativeSemanticRetrieval.isPrivate(row.text) ||
                     NativeEpisodicMemory.request(user.text) != null) continue
                 val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
-                val vector = embeddingRuntime.embed(source)
+                val vector = embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE)
                 vectorIndex.upsert(user.id, modelVersion, vector)
                 indexed++
             }
@@ -70,7 +71,7 @@ internal class UnifiedContextEngine(
             return@withContext RetrievedContext(history, emptyList(),
                 ContextPolicy.selectMemory(memoryNotes, question))
         }
-        val queryVector = embeddingRuntime.embed(question.take(400))
+        val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
         val byHash = messages.asSequence()
             .filter { it.role == "user" && !it.incomplete }
