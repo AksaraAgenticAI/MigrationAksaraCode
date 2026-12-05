@@ -44,6 +44,7 @@ class UnifiedContextEngineTest {
         assertTrue(result.history.any { it.id == "eligible-answer" })
         assertTrue(result.history.sumOf { it.text.length } <= 5000)
         assertFalse(result.history.any { it.text.contains("kata laluan peribadi") })
+        assertFalse(result.history.any { it.text.contains("4111 1111") })
         engine.close()
     }
 
@@ -73,6 +74,8 @@ class UnifiedContextEngineTest {
         rows += listOf(
             Message("private-user", "user", "kata laluan peribadi untuk akaun"),
             Message("private-answer", "assistant", "token rahsia"),
+            Message("card-user", "user", "kad kredit 4111 1111 1111 1111"),
+            Message("card-answer", "assistant", "nombor kad diterima"),
             Message("memory-user", "user", "ingat sesi lama: alpha target"),
             Message("memory-answer", "assistant", "Petikan arkib lama"),
             Message("partial-user", "user", "perbualan tidak lengkap"),
