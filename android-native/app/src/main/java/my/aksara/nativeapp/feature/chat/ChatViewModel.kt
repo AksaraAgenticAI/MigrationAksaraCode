@@ -480,6 +480,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             var renderer: Job? = null
             var checkpoint: Job? = null
+            var inferenceStarted = android.os.SystemClock.elapsedRealtime()
             try {
                 // Persist the user's prompt before any summarization or inference.
                 // Cancellation, process death or upstream failure must not erase this turn.
@@ -953,7 +954,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "connecting") }
-                val inferenceStarted=android.os.SystemClock.elapsedRealtime()
+                inferenceStarted = android.os.SystemClock.elapsedRealtime()
                 checkpoint=launch {
                     var savedChars=0
                     while(isActive){
