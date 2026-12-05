@@ -17,6 +17,8 @@ termux_library_overrides = {"terminal-emulator", "terminal-view"}
 termux_license_source = "https://github.com/termux/termux-app/blob/v0.118.0/LICENSE.md"
 apache_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/licenses/Apache-2.0.txt"
 apache_license_text = apache_license_path.read_text(encoding="utf-8")
+aksara_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/licenses/AKSARA-MIT.txt"
+aksara_license_text = aksara_license_path.read_text(encoding="utf-8")
 bundles = {}
 references = []
 missing = []
@@ -25,6 +27,11 @@ for component in components:
     name = component.get("name", "unknown")
     version = component.get("version", "unspecified")
     purl = component.get("purl", "")
+    if purl.startswith("pkg:maven/AksaraNative"):
+        key = ("MIT (Aksara-owned)", hashlib.sha256(aksara_license_text.encode("utf-8")).hexdigest())
+        bundle = bundles.setdefault(key, {"name": "MIT (Aksara-owned)", "text": aksara_license_text, "used_by": set(), "sources": set()})
+        bundle["used_by"].add((name, version, purl))
+        continue
     license_entries = component.get("licenses") or []
     if not license_entries:
         missing.append(f"{name}@{version}:no-license-metadata")
