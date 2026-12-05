@@ -21,6 +21,7 @@ internal fun McpAdaptiveContent() {
     val context = LocalContext.current
     val service = remember(context) { McpIntegrationService(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    var savedServers by remember { mutableStateOf(service.registrations()) }
     var name by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
@@ -43,6 +44,45 @@ internal fun McpAdaptiveContent() {
         McpInput("HTTPS endpoint", endpoint, { endpoint = it })
         McpInput("Bearer token · optional", token, { token = it }, secret = true)
         McpInput("Allowed tool names · comma separated", allowlist, { allowlist = it })
+        if (savedServers.isNotEmpty()) {
+            AksaraText("Registered servers", size = 10.5f, weight = 600)
+            savedServers.forEach { server ->
+                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
+                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            AksaraText(server.name, size = 10.5f, weight = 600)
+                            AksaraText(server.endpoint, size = 8.5f, color = AksaraColors.muted)
+                        }
+                        AksaraButton("Connect", {
+                            if (!busy) {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        serverId = server.id
+                                        serverName = server.name
+                                        tools = service.connectServer(server.id)
+                                        selectedTool = tools.firstOrNull()?.name.orEmpty()
+                                        status = "Connected · ${tools.size} tools discovered"
+                                    } catch (failure: Exception) {
+                                        status = failure.message?.take(180) ?: "MCP connection failed"
+                                    } finally { busy = false }
+                                }
+                            }
+                        }, height = 30.dp, size = 9f, enabled = !busy)
+                        AksaraButton("×", {
+                            service.removeServer(server.id)
+                            savedServers = service.registrations()
+                            if (serverId == server.id) {
+                                serverId = ""
+                                serverName = ""
+                                tools = emptyList()
+                                selectedTool = ""
+                            }
+                        }, height = 30.dp, size = 9f, enabled = !busy)
+                    }
+                }
+            }
+        }
         AksaraButton(if (busy) "Connecting…" else "Register & Connect", {
             if (busy) return@AksaraButton
             busy = true
@@ -58,6 +98,7 @@ internal fun McpAdaptiveContent() {
                     )
                     serverId = row.id
                     serverName = row.name
+                    savedServers = service.registrations()
                     tools = service.connectServer(row.id)
                     status = "Connected · ${tools.size} tools discovered"
                     selectedTool = tools.firstOrNull()?.name.orEmpty()
@@ -101,6 +142,7 @@ internal fun McpAdaptiveContent() {
             }
             AksaraButton("Remove MCP server", {
                 service.removeServer(serverId)
+                savedServers = service.registrations()
                 serverId = ""
                 serverName = ""
                 tools = emptyList()
