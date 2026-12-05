@@ -23,6 +23,7 @@ for component in components:
     name = component.get("name", "unknown")
     version = component.get("version", "unspecified")
     purl = component.get("purl", "")
+    source_urls = []
     if purl.startswith("pkg:maven/AksaraNative"):
         labels = ["MIT (Aksara-owned module; see repository LICENSE)"]
         text_status = "Root license applies"
@@ -30,7 +31,6 @@ for component in components:
     else:
         licenses = component.get("licenses") or []
         labels = []
-        source_urls = []
         text_present = False
         for entry in licenses:
             lic = entry.get("license") or {}
