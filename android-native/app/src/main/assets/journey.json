@@ -113,7 +113,7 @@
   },
   {
     "question": "Apa Fungsi Studio dan Deep Research?",
-    "answer": "**Studio Antara** mengendalikan penjanaan imej melalui provider yang disokong termasuk FLUX dan AI Horde queue. Horde menggunakan sistem queue; masa siap bergantung pada worker dan tidak dijamin. Jangan hantar data sensitif.\n\n**Deep Research** menggabungkan carian, Web Reader, Crawler, sumber dan sintesis. **Documents** pula membolehkan pemprosesan attachment secara lokal: PDF terpilih sehingga 22 MiB dan tiga halaman pertama melalui OCR, manakala DOCX/teks diekstrak setempat. Chunks boleh diranking dengan E5-Small apabila tersedia. Ini bukan persistent indexing seluruh Library."
+    "answer": "**Studio Antara** mengendalikan penjanaan imej melalui provider yang disokong termasuk FLUX dan AI Horde queue. Horde menggunakan sistem queue; masa siap bergantung pada worker dan tidak dijamin. Jangan hantar data sensitif.\n\n**Deep Research** menggabungkan carian, Web Reader, Crawler, sumber dan sintesis. **Documents** pula membolehkan pemprosesan attachment secara lokal: PDF terpilih sehingga 22 MiB dan tiga halaman pertama melalui OCR Latin, manakala DOCX/teks diekstrak setempat. Chunks boleh diranking dengan E5-Small apabila tersedia. Ini bukan persistent indexing seluruh Library."
   },
   {
     "question": "Tentang Aksara A.I dan Shaiful Ridhwan",
