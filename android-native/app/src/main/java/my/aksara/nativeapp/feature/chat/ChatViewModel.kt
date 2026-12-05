@@ -888,7 +888,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
                         question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
-                    } else question, completed = completed.map { row ->
+                    } else question, completed = inferenceHistory.map { row ->
                         row.copy(text=LinuxMigrationContext.historyForInference(row.text))
                     }, thoughtMode = state.value.mode,
                     summary = if(isolatedContext) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
