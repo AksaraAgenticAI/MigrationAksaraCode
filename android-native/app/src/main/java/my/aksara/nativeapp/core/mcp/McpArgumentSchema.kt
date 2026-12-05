@@ -22,7 +22,7 @@ internal object McpArgumentSchema {
         val allowed = setOf(
             "type", "properties", "required", "additionalProperties", "items", "enum",
             "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems",
-            "minProperties", "maxProperties", "description", "title", "$schema"
+            "minProperties", "maxProperties", "description", "title", "\\$schema"
         )
         val keys = schema.keys()
         while (keys.hasNext()) {
