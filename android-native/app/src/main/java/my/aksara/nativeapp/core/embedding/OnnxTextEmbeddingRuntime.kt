@@ -105,7 +105,7 @@ internal class OnnxTextEmbeddingRuntime(
             encoded.tokenTypeIds?.let { tensors["token_type_ids"] = tensor(it) }
             require(outputName in current.outputNames) { "Embedding model output is missing." }
 
-            current.run(tensors, setOf(outputName)).use { result ->
+            return current.run(tensors, setOf(outputName)).use { result ->
                 val output = result.get(outputName).orElseThrow() as? OnnxTensor
                     ?: error("Embedding model output is not a tensor.")
                 val values = output.floatBuffer
