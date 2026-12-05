@@ -33,6 +33,10 @@ internal object McpArgumentSchema {
         require(type in setOf("object", "array", "string", "integer", "number", "boolean", "null")) {
             "MCP tool schema declares an unsupported type."
         }
+        if (schema.has("properties")) require(schema.opt("properties") is JSONObject)
+        if (schema.has("required")) require(schema.opt("required") is JSONArray)
+        if (schema.has("items")) require(schema.opt("items") is JSONObject)
+        if (schema.has("enum")) require(schema.opt("enum") is JSONArray)
         schema.optJSONObject("properties")?.let { properties ->
             require(properties.length() <= MAX_PROPERTIES)
             val names = properties.keys()
@@ -46,6 +50,10 @@ internal object McpArgumentSchema {
             require(required.length() <= MAX_PROPERTIES)
             val names = (0 until required.length()).map { required.getString(it) }
             require(names.all { it.isNotBlank() && it.length <= 128 } && names.distinct().size == names.size)
+            if (schema.optBoolean("additionalProperties", true) == false) {
+                val properties = schema.optJSONObject("properties") ?: JSONObject()
+                require(names.all { properties.has(it) }) { "Required MCP properties must be declared." }
+            }
         }
         if (schema.has("additionalProperties")) {
             require(schema.get("additionalProperties") is Boolean) {
@@ -60,6 +68,15 @@ internal object McpArgumentSchema {
         }
         listOf("minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties")
             .forEach { key -> if (schema.has(key)) require(schema.optInt(key, -1) >= 0) }
+        listOf("minLength" to "maxLength", "minItems" to "maxItems", "minProperties" to "maxProperties")
+            .forEach { (minimum, maximum) ->
+                if (schema.has(minimum) && schema.has(maximum)) {
+                    require(schema.optInt(minimum) <= schema.optInt(maximum))
+                }
+            }
+        if (schema.has("minimum") && schema.has("maximum")) {
+            require(schema.optDouble("minimum") <= schema.optDouble("maximum"))
+        }
     }
 
     private fun validateValue(value: Any, schema: JSONObject, depth: Int) {
