@@ -1,0 +1,24 @@
+// CI-only CycloneDX plugin bootstrap. The plugin version is deliberately pinned.
+initscript {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("org.cyclonedx:cyclonedx-gradle-plugin:2.2.0")
+    }
+}
+
+gradle.rootProject { root ->
+    root.pluginManager.apply("org.cyclonedx.bom")
+    root.extensions.configure(org.cyclonedx.gradle.CycloneDxTaskExtension) {
+        includeConfigs = [".*RuntimeClasspath"]
+        skipConfigs = ["^detachedConfiguration.*"]
+        projectType = "application"
+        schemaVersion = "1.6"
+        outputFormat = "json"
+        outputName = "aksara-android"
+        destination = file("$root.buildDir/reports")
+        includeBomSerialNumber = true
+    }
+}
