@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Aksara A.I dan Shaiful Ridhwan"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "8cde5a43";
-const cortexChapterFingerprint = "4b4ecf24";
+const chapterFingerprint = "ab5c9035";
+const cortexChapterFingerprint = "4e04e8a1";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -49,7 +49,7 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturity answers and ten native-only extras", () => {
+test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturity answers and ten native-only extras", () => {
   const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
   assert.equal(rows.length,40);
   assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
@@ -57,12 +57,14 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturi
   for(const row of rows) assert.ok(typeof row.answer === "string" && row.answer.length > 250, row.question);
   assert.match(rows[0].answer,/Android/);
   assert.match(rows[1].answer,/Kernel Android/);
-  assert.match(rows[23].answer,/100 core playbook/);
+  assert.match(rows[23].answer,/150 entri skill\/playbook/);
+  assert.match(rows[23].answer,/40 adaptasi NVIDIA/);
+  assert.match(rows[23].answer,/10 adaptasi Hermes/);
   assert.match(rows[29].answer,/Tamat · Tentang Aksara A\.I dan Shaiful Ridhwan \(30\/30\)/);
   assert.equal(rows[30].question,"Apa Itu Aksara Local?");
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
   assert.match(rows[16].answer,/Aksara Memory/);
-  assert.match(rows[17].answer,/status memory mengikut tetapan yang disimpan/);
+  assert.match(rows[17].answer,/Memory OFF/);
   assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
   assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
   assert.match(rows[6].answer,/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
@@ -70,7 +72,15 @@ test("Android Journey retains Shared Brain V11 30 chapter titles, revised maturi
   assert.match(rows[14].answer,/bukan High Thinking/);
   assert.match(rows[28].answer,/Web Reader/);
   assert.match(rows[28].answer,/Crawler/);
-  assert.match(rows[28].answer,/AI Horde Queue Beta/);
+  assert.match(rows[28].answer,/AI Horde queue/);
+  assert.match(rows[11].answer,/Knowledge Graph/);
+  assert.match(rows[11].answer,/E5-Small/);
+  assert.match(rows[12].answer,/Gemini Live/);
+  assert.match(rows[27].answer,/Evaluation & Benchmark/);
+  assert.match(rows[27].answer,/MCP/);
+  assert.match(rows[28].answer,/22 MiB/);
+  assert.match(rows[28].answer,/OCR Latin/);
+  assert.doesNotMatch(JSON.stringify(rows),/Advanced Settings/);
   for (const provider of ["Gemini","Groq","Cloudflare Workers AI","OpenRouter","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
   assert.match(rows[0].answer,/10 AI, 1 otak/);
   assert.equal(rows[39].question,"Macam Mana Aksara Ingat Pilihan Lama?");
@@ -182,4 +192,28 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.match(cortex,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/bubbleTint=if\(fromUser\)AksaraUnifiedGlass\.userBubble else AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
+});
+
+test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
+ const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
+ const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
+ assert.match(brain,/const REVISION=12/);
+ const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
+ assert.ok(roster,"Adaptive AI chat provider registry exists");
+ assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
+  ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
+ for(const fact of ["Gemini Live","AI Horde","OCR Latin","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
+  assert.ok(brain.includes(fact),fact);
+ assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
+});
+
+test("Gemini Live voice assets inherit Shared Brain V12 without inheriting chat tool permissions",()=>{
+ const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
+ assert.match(script,/aksara-shared-brain/);
+ for(const mode of ["cahaya","gelap"]){
+  const voice=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/voice-web-brain-"+mode+".txt"),"utf8");
+  assert.match(voice,/AKSARA SHARED BRAIN V12/);
+  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
+  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
+ }
 });
