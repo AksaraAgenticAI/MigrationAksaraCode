@@ -80,7 +80,7 @@ def main() -> int:
     repeated = embed(fixtures[0][0], fixtures[0][1])
     if not np.allclose(vectors[0], repeated, rtol=1e-5, atol=1e-6):
         raise SystemExit("E5 inference is not deterministic for a fixed input.")
-    if tokenizer.encode(fixtures[-1][0]).ids.__len__() > MAX_TOKENS:
+    if len(tokenizer.encode(fixtures[-1][0]).ids) > MAX_TOKENS:
         raise SystemExit("Tokenizer truncation did not enforce the sequence bound.")
     print(
         "E5 CPU inference PASS: "
