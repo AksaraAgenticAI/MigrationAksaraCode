@@ -7,6 +7,12 @@ import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.VectorIndex
+import my.aksara.nativeapp.core.storage.VectorMath
+import my.aksara.engine.knowledgegraph.GraphEdge
+import my.aksara.engine.knowledgegraph.GraphNode
+import my.aksara.engine.knowledgegraph.GraphTraversalRequest
+import my.aksara.engine.knowledgegraph.KnowledgeGraphStore
+import my.aksara.engine.knowledgegraph.KnowledgeGraphTraversal
 import java.security.MessageDigest
 
 /**
@@ -16,12 +22,14 @@ import java.security.MessageDigest
 internal class UnifiedContextEngine(
     private val vectorIndex: VectorIndex,
     private val embeddingRuntime: TextEmbeddingRuntime,
-    private val modelVersion: String
+    private val modelVersion: String,
+    private val graphStore: KnowledgeGraphStore? = null
 ) : Closeable {
     data class RetrievedContext(
         val history: List<Message>,
         val semanticMatches: List<Message>,
-        val selectedMemory: String
+        val selectedMemory: String,
+        val graphMatches: List<Message> = emptyList()
     )
 
     init {
@@ -33,9 +41,11 @@ internal class UnifiedContextEngine(
         withContext(Dispatchers.IO) {
             if (!memoryEnabled) {
                 vectorIndex.clear()
+                graphStore?.clear()
                 return@withContext 0
             }
             vectorIndex.clear()
+            graphStore?.clear()
             vectorIndex.retainModelVersion(modelVersion)
             var indexed = 0
             var previousUser: Message? = null
@@ -58,6 +68,7 @@ internal class UnifiedContextEngine(
                 val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
                 val vector = embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE)
                 vectorIndex.upsert(user.id, modelVersion, vector)
+                indexGraphTurn(user, row)
                 indexed++
             }
             indexed
@@ -68,6 +79,7 @@ internal class UnifiedContextEngine(
         withContext(Dispatchers.IO) {
             if (!memoryEnabled) {
                 vectorIndex.clear()
+                graphStore?.clear()
                 return@withContext false
             }
             if (user.role != "user" || user.incomplete || assistant.role != "assistant" || assistant.incomplete ||
@@ -81,6 +93,7 @@ internal class UnifiedContextEngine(
             val source = (user.text.take(1800) + "\n" + assistant.text.take(1800)).take(3600)
             vectorIndex.upsert(user.id, modelVersion,
                 embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE))
+            indexGraphTurn(user, assistant)
             true
         }
 
@@ -97,7 +110,7 @@ internal class UnifiedContextEngine(
         if (!memoryEnabled || question.length !in 4..400 ||
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(history, emptyList(),
-                ContextPolicy.selectMemory(memoryNotes, question))
+                ContextPolicy.selectMemory(memoryNotes, question), emptyList())
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
@@ -115,6 +128,8 @@ internal class UnifiedContextEngine(
             pair.takeIf { it.isNotEmpty() && it.none { row -> NativeSemanticRetrieval.isPrivate(row.text) } }
         }
         val semantic = semanticPairs.flatten().distinctBy { it.id }
+        val graphPairs = retrieveGraphPairs(question, eligibleMessages)
+        val graph = graphPairs.flatten().distinctBy { it.id }
         val historyIds = history.mapTo(HashSet()) { it.id }
         val budget = maxHistoryChars.coerceIn(1000, 60_000)
         var remaining = (budget - history.sumOf { it.text.length }).coerceAtLeast(0)
@@ -132,14 +147,141 @@ internal class UnifiedContextEngine(
                 remaining -= required
             }
         }
-        val combined = (history + attributedSemantic).distinctBy { it.id }
+        val attributedGraph = mutableListOf<Message>()
+        for (pair in graphPairs) {
+            val missing = pair.filterNot { it.id in historyIds ||
+                attributedSemantic.any { added -> added.id == it.id } ||
+                attributedGraph.any { added -> added.id == it.id } }
+            if (missing.isEmpty()) continue
+            val tagged = missing.map { row ->
+                row.copy(text = GRAPH_SOURCE_MARKER + "\n" + row.text)
+            }
+            val required = tagged.sumOf { it.text.length }
+            if (required <= remaining) {
+                attributedGraph += tagged
+                remaining -= required
+            }
+        }
+        val combined = (history + attributedSemantic + attributedGraph).distinctBy { it.id }
             .sortedBy { row -> eligibleMessages.indexOfFirst { it.id == row.id } }
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = ContextPolicy.selectMemory(memoryNotes, question)
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes, question),
+            graphMatches = graph
         )
     }
+
+    data class DocumentRecall(
+        val text: String,
+        val totalChunks: Int,
+        val selectedChunks: Int,
+        val elapsedMs: Long
+    )
+
+    /** On-demand local E5 ranking for an explicitly attached document. Content is not persisted. */
+    suspend fun retrieveDocument(
+        question: String,
+        documentText: String,
+        documentName: String,
+        maxChars: Int = 12_000
+    ): DocumentRecall = withContext(Dispatchers.IO) {
+        val started = System.nanoTime()
+        val safeName = documentName.filterNot { Character.isISOControl(it) }.take(120).ifBlank { "Document" }
+        val chunks = DocumentTextChunker.chunk(documentText)
+        if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
+        val budget = maxChars.coerceIn(1000, 20_000)
+        if (question.length !in 4..400 || chunks.size == 1) {
+            val selected = chunks.take(1)
+            val text = selected.joinToString("\n\n") {
+                "[Document source: " + safeName + " · " + it.location + "]\n" + it.text
+            }.take(budget)
+            return@withContext DocumentRecall(text, chunks.size, selected.size,
+                (System.nanoTime() - started) / 1_000_000)
+        }
+        val query = VectorMath.normalized(embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY))
+        val ranked = chunks.map { chunk ->
+            val vector = VectorMath.normalized(embeddingRuntime.embed(chunk.text, EmbeddingPurpose.PASSAGE))
+            chunk to VectorMath.cosineNormalized(query, vector)
+        }.sortedByDescending { it.second }
+        val relevant = ranked.filter { it.second >= MIN_DOCUMENT_SIMILARITY }
+        val selected = (if (relevant.isEmpty()) ranked.take(1) else relevant.take(MAX_DOCUMENT_RECALL_CHUNKS))
+            .sortedBy { it.first.index }.map { it.first }
+        val builder = StringBuilder()
+        var included = 0
+        for (chunk in selected) {
+            val section = "[Document source: " + safeName + " · " + chunk.location + " · local semantic match]\n"
+            val addition = section + chunk.text + "\n\n"
+            if (builder.length + addition.length > budget) continue
+            builder.append(addition)
+            included++
+        }
+        DocumentRecall(builder.toString().trim(), chunks.size, included,
+            (System.nanoTime() - started) / 1_000_000)
+    }
+
+    private fun indexGraphTurn(user: Message, assistant: Message) {
+        val store = graphStore ?: return
+        val sourceHash = hash(user.id)
+        val now = System.currentTimeMillis()
+        val turnId = "turn:$sourceHash"
+        store.upsertNode(GraphNode(
+            id = turnId, kind = "turn", label = "Conversation",
+            normalizedLabel = sourceHash, createdAtEpochMs = now
+        ))
+        extractConcepts(user.text + " " + assistant.text).forEach { concept ->
+            // Graph labels are opaque hashes: the relational index must not become a
+            // plaintext side channel beside the encrypted canonical conversation archive.
+            val conceptHash = hash(concept)
+            val conceptId = "concept:$conceptHash"
+            store.upsertNode(GraphNode(
+                id = conceptId, kind = "concept", label = conceptHash,
+                normalizedLabel = conceptHash, createdAtEpochMs = now
+            ))
+            store.upsertEdge(GraphEdge(
+                id = "edge:" + hash("$conceptId:$turnId"),
+                sourceNodeId = conceptId, targetNodeId = turnId,
+                relation = "mentioned_in", weight = 0.72f,
+                sourceRef = sourceHash, createdAtEpochMs = now
+            ))
+        }
+    }
+
+    private fun retrieveGraphPairs(question: String, messages: List<Message>): List<List<Message>> {
+        val store = graphStore ?: return emptyList()
+        val traversal = KnowledgeGraphTraversal(store)
+        val positions = messages.withIndex().asSequence()
+            .filter { it.value.role == "user" && !it.value.incomplete }
+            .associate { hash(it.value.id) to it.index }
+        val found = linkedMapOf<String, List<Message>>()
+        for (concept in extractConcepts(question).take(MAX_GRAPH_QUERY_CONCEPTS)) {
+            val seed = store.findNodeByNormalizedLabel("concept", hash(concept)) ?: continue
+            val neighbors = traversal.traverse(GraphTraversalRequest(
+                seedNodeId = seed.id, maxDepth = 1, maxResults = MAX_GRAPH_RESULTS,
+                allowedRelations = setOf("mentioned_in")
+            ))
+            for (neighbor in neighbors) {
+                if (neighbor.node.kind != "turn") continue
+                val index = positions[neighbor.node.normalizedLabel] ?: continue
+                val user = messages[index]
+                val assistant = messages.getOrNull(index + 1)?.takeIf {
+                    it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
+                }
+                val pair = listOfNotNull(user, assistant)
+                if (pair.isNotEmpty() && pair.none { NativeSemanticRetrieval.isPrivate(it.text) }) {
+                    found.putIfAbsent(user.id, pair)
+                }
+            }
+        }
+        return found.values.toList()
+    }
+
+    private fun extractConcepts(text: String): List<String> =
+        CONCEPT_PATTERN.findAll(text).map { it.value }
+            .filter { it.firstOrNull()?.isLowerCase() == true }
+            .map { it.lowercase() }
+            .filterNot { it in GRAPH_STOP_WORDS }
+            .distinct().take(MAX_GRAPH_CONCEPTS).toList()
 
     override fun close() {
         runCatching { embeddingRuntime.close() }
@@ -154,5 +296,70 @@ internal class UnifiedContextEngine(
         private const val MAX_REBUILD_MESSAGES = 120
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
+        private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
+        private const val MAX_GRAPH_CONCEPTS = 8
+        private const val MAX_GRAPH_QUERY_CONCEPTS = 6
+        private const val MAX_GRAPH_RESULTS = 24
+        private const val MAX_DOCUMENT_RECALL_CHUNKS = 6
+        private const val MIN_DOCUMENT_SIMILARITY = 0.28f
+        private val CONCEPT_PATTERN = Regex("[\\\\p{L}]{5,}")
+        private val GRAPH_STOP_WORDS = setOf(
+            "adalah", "antara", "apabila", "bahawa", "belum", "boleh", "dalam",
+            "dengan", "untuk", "kerana", "kepada", "daripada", "sebagai", "sudah",
+            "tidak", "yang", "this", "that", "there", "their", "about", "would",
+            "could", "should", "these", "those", "where", "which", "while", "after",
+            "before", "from", "have", "been", "were", "will", "your", "with"
+        )
+    }
+}
+
+
+internal data class DocumentTextChunk(
+    val index: Int,
+    val location: String,
+    val text: String
+)
+
+/** Bounded structural chunking; preserves PDF page markers and Markdown headings. */
+internal object DocumentTextChunker {
+    private const val CHUNK_CHARS = 1_200
+    private const val OVERLAP_CHARS = 160
+    private const val MAX_CHUNKS = 80
+
+    fun chunk(input: String): List<DocumentTextChunk> {
+        val source = input.replace("\u0000", "").trim()
+        if (source.isBlank()) return emptyList()
+        val sections = mutableListOf<Pair<String, String>>()
+        var location = "Section 1"
+        val body = StringBuilder()
+        fun flush() {
+            val value = body.toString().trim()
+            if (value.isNotBlank()) sections += location to value
+            body.setLength(0)
+        }
+        for (line in source.lines()) {
+            val page = Regex("^Halaman\\s+(\\d+)\\s*:", RegexOption.IGNORE_CASE).find(line.trim())
+            val heading = Regex("^#{1,3}\\s+(.+)$").find(line.trim())
+            if (page != null || heading != null) {
+                flush()
+                location = if (page != null) "Page " + page.groupValues[1]
+                    else heading?.groupValues?.get(1)?.trim()?.take(100) ?: location
+            }
+            body.append(line).append('\n')
+        }
+        flush()
+        val chunks = mutableListOf<DocumentTextChunk>()
+        for ((section, text) in sections) {
+            var start = 0
+            while (start < text.length && chunks.size < MAX_CHUNKS) {
+                val end = minOf(text.length, start + CHUNK_CHARS)
+                val value = text.substring(start, end).trim()
+                if (value.isNotBlank()) chunks += DocumentTextChunk(chunks.size, section, value)
+                if (end >= text.length) break
+                start = (end - OVERLAP_CHARS).coerceAtLeast(start + 1)
+            }
+            if (chunks.size >= MAX_CHUNKS) break
+        }
+        return chunks
     }
 }

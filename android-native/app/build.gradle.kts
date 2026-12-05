@@ -218,6 +218,7 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation(project(":engine:runtime"))
+    implementation(project(":engine:knowledge-graph"))
     implementation(project(":engine:voice"))
     implementation(project(":engine:avatar"))
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")

@@ -316,6 +316,14 @@ internal fun AksaraIntelligenceDiagnostics(state:ChatState){
 
 @Composable
 private fun AksaraEvaluationBenchmark(state:ChatState) {
+    val context=LocalContext.current
+    val benchmarkRows=remember(context,state.completedRequests){NativeThinkingBenchmark(context).rows()}
+    val feedbackRows=remember(context,state.completedRequests){NativeQualityFeedback(context).rows()}
+    val latencies=benchmarkRows.map{it.ms}.sorted()
+    fun percentile(fraction:Double):Long? =
+        latencies.takeIf{it.isNotEmpty()}?.let { values -> values[((values.size-1)*fraction).toInt()] }
+    val passed=benchmarkRows.count{it.status=="LULUS"}
+    val pssMb=android.os.Debug.getPss().coerceAtLeast(0)/1024
     SettingsLabel("Latest request")
     SettingsFact("Provider",state.lastProvider.ifBlank { "Not reported" })
     SettingsFact("Model",state.lastModel.ifBlank { "Not reported" })
@@ -325,10 +333,33 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     SettingsFact("First token",state.lastFirstTokenMs?.let { "$it ms" } ?: "Not measured")
     SettingsFact("Requests",state.completedRequests.toString()+" completed, "+state.failedRequests+" failed")
     Spacer(Modifier.height(8.dp))
-    SettingsLabel("Memory")
-    SettingsFact("Status",if(state.memoryEnabled)"ON" else "OFF")
+    SettingsLabel("Memory retrieval")
+    SettingsFact("Memory",if(state.memoryEnabled)"ON" else "OFF")
+    SettingsFact("E5-Small retrieval",state.lastRetrievalMs?.let { "$it ms" } ?: "Not measured")
+    SettingsFact("Semantic matches",state.lastSemanticMatches.toString())
+    SettingsFact("Graph matches",state.lastGraphMatches.toString())
     SettingsFact("Stored notes",state.memoryNotes.length.toString()+" characters")
     Spacer(Modifier.height(8.dp))
-    SettingsLabel("Retrieval benchmark")
-    AksaraText("No measured E5-Small retrieval benchmark is available yet.",size=10f,color=AksaraColors.muted)
+    SettingsLabel("Document intelligence")
+    SettingsFact("Indexed chunks",state.lastDocumentChunks.toString())
+    SettingsFact("Selected chunks",state.lastDocumentSelectedChunks.toString())
+    SettingsFact("Local retrieval",state.lastDocumentRetrievalMs?.let { "$it ms" } ?: "Not measured")
+    Spacer(Modifier.height(8.dp))
+    SettingsLabel("Benchmark history")
+    SettingsFact("Samples",benchmarkRows.size.toString())
+    SettingsFact("Pass rate",if(benchmarkRows.isEmpty())"Not measured" else passed.toString()+" / "+benchmarkRows.size.toString())
+    SettingsFact("P50 latency",percentile(0.50)?.let{"$it ms"}?:"Not measured")
+    SettingsFact("P95 latency",percentile(0.95)?.let{"$it ms"}?:"Not measured")
+    benchmarkRows.takeLast(4).asReversed().forEach { row ->
+        AksaraText(row.mode+" · "+row.fixture+" · "+row.status+" · "+row.ms+" ms",
+            size=10f,color=AksaraUnifiedGlass.secondary)
+    }
+    Spacer(Modifier.height(8.dp))
+    SettingsLabel("Owner feedback")
+    SettingsFact("Recorded ratings",feedbackRows.size.toString())
+    SettingsFact("Positive",feedbackRows.count{it.good}.toString())
+    Spacer(Modifier.height(8.dp))
+    SettingsLabel("Device")
+    SettingsFact("App memory",pssMb.toString()+" MB PSS")
+    SettingsFact("Resource governor",if(NativeResourceGovernor.allowExtraWork(context))"Normal" else "Restricted")
 }

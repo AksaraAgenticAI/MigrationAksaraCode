@@ -50,6 +50,32 @@ object AttachmentReader {
         return UploadCandidate(name,mime,size)
     }
 
+    /** Bounded local PDF OCR. The temporary copy is deleted after the first three pages are read. */
+    suspend fun readPdfLocally(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+        val temp = java.io.File.createTempFile("aksara-document-", ".pdf", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalArgumentException("Dokumen PDF tidak boleh dibuka.")
+            input.use { source ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 22 * 1024 * 1024) { "PDF melebihi had pemprosesan setempat 22 MiB." }
+                        output.write(buffer, 0, count)
+                    }
+                    require(total > 0) { "PDF kosong." }
+                }
+            }
+            NativeLocalOcr.read(context, temp)
+        } finally {
+            temp.delete()
+        }
+    }
+
     /** Images up to 22 MB use local compression. Larger supported assets use Files API. */
     fun needsLargeUpload(file:UploadCandidate):Boolean{
         if(file.sizeBytes<=0)return false
