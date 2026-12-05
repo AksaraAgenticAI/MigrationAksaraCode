@@ -176,13 +176,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
                 .createIfInstalled(getApplication<Application>())
             if (runtime == null) {
-                val connectivity = app.getSystemService(android.net.ConnectivityManager::class.java)
-                val network = connectivity?.activeNetwork
-                val capabilities = network?.let { connectivity.getNetworkCapabilities(it) }
-                // The selected ~250 MB model pair is installed only on an unmetered connection.
-                if (capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true)
-                    return@withLock null
-                mutable.update { it.copy(responsePhase = "embedding_install") }
+                // Assets are already packaged in the APK; this only copies them locally.
+                mutable.update { it.copy(responsePhase = "embedding_prepare") }
                 my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
                 if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
                 runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
