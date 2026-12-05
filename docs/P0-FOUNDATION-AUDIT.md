@@ -27,6 +27,7 @@ This document records the P0 foundation review and the changes made on the imple
 - `android-native/engine/voice`: voice engine library; current module dependencies include OkHttp and coroutines.
 - `android-native/engine/avatar`: avatar rendering/assets; the current GLB asset is fetched from a pinned upstream commit and checked against a SHA-256 digest.
 - `android-native/engine/chess`: Java library module with its own Commons Lang dependency and JVM tests.
+- `gateway/`: standalone gateway runtime and regression tests, separate from the Android host. The repository README identifies it as the home of the standalone gateway.
 - `android-native/app/src/cortex` and `src/noCortex`: mutually selected source sets for Cortex preview and non-Cortex builds. Cortex-generated assets and JNI libraries are added only for the Cortex preview build.
 
 ### Native Intelligence boundary
