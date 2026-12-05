@@ -72,10 +72,10 @@ The repository root now includes the MIT License for original Aksara project cod
 
 ### Gaps that remain open
 
-1. **Provider favicons are not reproducible assets yet.** `tools/bundle_provider_favicons.py` downloads icons from Google's favicon service at build time without a pinned content digest. It falls back to a transparent placeholder on failure. This is not an execution-critical binary, but it can make resource output vary between builds. Replace with reviewed, locally pinned assets and provenance records in a separate focused change.
-3. **Complete binary and notice inventory remains incomplete.** The current CI verifies several high-impact artifacts, but this review did not independently extract and inspect every native library, rootfs package, model, font, image, archive and transitive Maven artifact. Do not describe this as a complete SBOM or legal clearance.
-4. **GitHub Actions are referenced by version tags** such as `@v4`, not immutable commit SHAs. Dependabot tracks Actions, Gradle and gateway npm updates, but immutable SHA pinning and review of each upstream action remain hardening work.
-5. **Repository ruleset is an owner-side task.** The existing CI audit records the need for required PR checks and blocked force-push/deletion. This implementation does not claim those settings are enabled.
+1. **Provider icons are now deterministic local assets.** `tools/bundle_provider_favicons.py` no longer makes network requests. It generates local monogram PNGs and a SHA-256 provenance manifest, avoiding third-party logo reproduction and build-time resource drift.
+2. **Resolved SBOM and notice review remains open until CI publishes the artifact.** The new SBOM workflow emits the aggregate resolved dependency graph and a license metadata index. The index does not replace full upstream license texts, source-offer obligations or legal review. Native libraries, rootfs packages, models, fonts, images, archives and bundled tools still require separate provenance/notice checks.
+3. **GitHub Actions are pinned.** External action references in repository workflows now use full immutable commit SHAs, with human-readable release versions retained as comments. The P0 regression test rejects future unpinned workflow actions.
+4. **Branch protection is owner-confirmed but not independently API-verified here.** Owner reports the `main` rule is applied to one branch. Verify the exact required status-check names and merge restrictions on PR #94.
 6. **Device acceptance remains separate.** A successful cloud build does not establish physical-device runtime, thermal, memory, permission or stable-signing acceptance.
 
 ## CI cache correction
@@ -110,8 +110,8 @@ The current Gradle configuration explicitly enforces:
 - [x] Record verified artifact provenance and unresolved binary/notice gaps.
 - [x] Correct source-input cache keying and invalid-cache recovery strategy.
 - [x] Add regression tests for cache integrity and preview separation.
-- [ ] Owner enables and verifies the `main` branch ruleset and required status checks.
-- [ ] Generate and review a complete resolved-dependency SBOM and third-party notice bundle.
-- [ ] Pin GitHub Actions to reviewed immutable commit SHAs.
-- [ ] Replace dynamic favicon downloads with pinned, reviewed assets.
+- [x] Owner confirms branch protection is applied to `main` (required-check enforcement still needs live PR verification).
+- [ ] Run and inspect the aggregate CycloneDX SBOM/license index artifact; complete upstream notice-text and legal review.
+- [x] Pin external GitHub Actions in repository workflows to immutable commit SHAs.
+- [x] Replace dynamic favicon downloads with deterministic local monogram assets and SHA-256 provenance.
 - [ ] Complete physical-device acceptance and signing review before stable distribution.
