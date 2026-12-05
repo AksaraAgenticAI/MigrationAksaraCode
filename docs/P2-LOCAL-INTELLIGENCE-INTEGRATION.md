@@ -85,10 +85,12 @@ Initial upstream observations (not blanket clearance):
 ## Integration sequence
 
 ### P2.1 - Local runtime contracts
-- Add isolated module interfaces and fake/test implementations first.
-- Add deterministic JVM tests for lifecycle, capability and error mapping.
-- Add CI source checks for module boundaries and protected-path exclusions.
-- Do not add native dependencies in this slice.
+- [x] Add isolated `engine:local-inference` and `engine:speech-local` Android library modules.
+- [x] Define local inference and local speech interfaces, capability models and stable error types.
+- [x] Add deterministic fake implementations and JVM contract tests for lifecycle, capability and error mapping.
+- [x] Register both modules in Gradle and run their unit-test tasks in Android CI.
+- [x] Change PR validation to Kotlin compilation and JVM tests without per-phase APK packaging.
+- [x] Do not add native runtime dependencies or model weights in this slice.
 
 ### P2.2 - llama.cpp native runtime
 - Complete dependency/provenance audit and obtain approval.
