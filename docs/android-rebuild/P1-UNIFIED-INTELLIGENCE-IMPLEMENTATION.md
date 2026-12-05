@@ -1,6 +1,6 @@
 # P1 Unified Intelligence — Implementation Contract
 
-Status: FOUNDATION IMPLEMENTED · INTEGRATION AND VALIDATION OPEN
+Status: ENGINEERING HARDENING IN PROGRESS · DEVICE ACCEPTANCE DEFERRED
 Branch: `feature/p1-unified-intelligence-2026-12-05`
 Base: `main` after P0 merge `6db1a0df2f9849951668cb6853fa83e6c0c8dbb7`.
 
@@ -34,7 +34,7 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 - Tokenizer adapter uses a project-built Hugging Face Rust `tokenizers` 0.22.1 JNI library, with `jni` 0.21.1. It reads only the verified local JSON file; no Hub resolver or remote tokenization is used.
 - The tokenizer JNI library is built for Android ARM64 with NDK 29 and an explicit `-Wl,-z,max-page-size=16384` linker argument. The obsolete prebuilt DJL Android tokenizer was rejected because its published binary is not 16 KB page aligned.
 - Apply E5's required `query: ` and `passage: ` prefixes according to embedding purpose.
-- Install model/tokenizer into app-private storage on demand, only on an unmetered connection; verify both SHA-256 values, enforce file-size and free-space limits, and publish only completed temporary files.
+- Bundle the pinned model/tokenizer in generated APK assets at build time; verify both SHA-256 values before packaging and again while copying to app-private storage on first use. No device-side network download is permitted.
 - Lazy-load runtime/tokenizer only when semantic retrieval is requested; never load or download them during app startup.
 - Keep execution bounded by 256 tokens, CPU thread count and a 256 MiB ONNX file ceiling. Require at least 768 MiB available system memory before initializing the model; peak RAM and ARM64 execution still require device measurement.
 - No model training and no fabricated embedding output. Missing/corrupt model assets must degrade to the existing retrieval path.
@@ -69,13 +69,13 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 
 | Workstream | Implemented on this branch | Remaining before P1 can be called complete |
 |---|---|---|
-| ONNX embeddings | Lazy CPU-first ONNX runtime; E5-Small model/tokenizer selected and hash-pinned; on-demand unmetered installer with SHA-256 and atomic publication; project-built ARM64 Hugging Face JNI tokenizer with 16 KB linker alignment; query/passage prefixes; bounded token input, mean pooling and L2 normalization | CI compile/ELF alignment check, real ONNX inference fixture, output signature verification and ARM64 memory/latency tests |
+| ONNX embeddings | Lazy CPU-first ONNX runtime; E5-Small model/tokenizer bundled as generated APK assets and hash-pinned; app-private verified copy with SHA-256 and atomic publication; project-built ARM64 Hugging Face JNI tokenizer with 16 KB linker alignment; query/passage prefixes; bounded token input, mean pooling and L2 normalization | Add deterministic ONNX fixture/output-shape tests; ARM64 memory/latency/thermal acceptance remains device-only |
 | SQLite vector index | Rebuildable encrypted vector store, opaque source IDs, model-version invalidation, bounded cosine top-k; wired to ChatViewModel session retrieval, archive rebuild and completed-turn incremental indexing; derived vectors cleared when memory is disabled | Database instrumentation tests, corruption/recovery tests and archive deletion/restore lifecycle regression tests |
 | MCP | Streamable HTTP JSON-RPC initialize, tools/list, tools/call, allowlist and per-call approval gate; bounded JSON Schema argument validation; cancellation propagation; redirect blocking; bounded SSE event parsing | Server registration/persistence, protocol fixture server, SSRF edge-case tests and end-to-end approval tests |
 | Context Intelligence | Coordinator is wired into ChatViewModel/WebBrainBridge request lifecycle; it combines bounded history with local semantic matches and paired assistant turns; archive remains canonical; local-only/private turns are filtered; memory OFF clears derived vectors | Session restore/deletion regression tests, cloud redaction/source-attribution tests and full-device behavior verification |
 | Model Capability Profiler | Empirical latency, first-token latency, fallback rate and sample-count profile from completed local chat records | Add failure observations, context/modality/tool evidence, confidence policy and read-only Adaptive Routing consumption |
 
-The E5 runtime is integrated but remains lazy and resource-gated. The first eligible semantic-context request may install approximately 252 MB of model/tokenizer assets over an unmetered connection; if storage, network or memory requirements are not met, the existing bounded context path remains in use. Actual ONNX inference and tokenizer parity still require fixture and ARM64 device validation. The MCP client remains a core module without user-facing server registration. No provider is probed automatically and no paid calls are triggered.
+The E5 runtime is integrated but remains lazy and resource-gated. The APK carries approximately 252 MB of model/tokenizer source assets before APK compression; first use only copies and verifies those bundled assets into app-private storage. If storage or memory requirements are not met, the existing bounded context path remains in use. Actual ONNX inference, tokenizer parity and peak-memory/thermal behavior still require fixture and ARM64 device validation. The MCP client remains a core module without user-facing server registration. No provider is probed automatically and no paid calls are triggered.
 
 ## Acceptance gates
 
