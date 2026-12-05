@@ -321,7 +321,7 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     val feedbackRows=remember(context,state.completedRequests){NativeQualityFeedback(context).rows()}
     val latencies=benchmarkRows.map{it.ms}.sorted()
     fun percentile(fraction:Double):Long? =
-        latencies.takeIf{it.isNotEmpty()}?.get(((it.size-1)*fraction).toInt())
+        latencies.takeIf{it.isNotEmpty()}?.let { values -> values[((values.size-1)*fraction).toInt()] }
     val passed=benchmarkRows.count{it.status=="LULUS"}
     val pssMb=android.os.Debug.getPss().coerceAtLeast(0)/1024
     SettingsLabel("Latest request")
