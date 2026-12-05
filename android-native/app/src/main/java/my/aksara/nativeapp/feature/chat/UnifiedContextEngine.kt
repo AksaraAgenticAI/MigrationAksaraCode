@@ -74,7 +74,7 @@ internal class UnifiedContextEngine(
                 NativeEpisodicMemory.cloudHistory(listOf(user, assistant)).size != 2) {
                 return@withContext false
             }
-            val source = (user.text.take(1800) + "\\n" + assistant.text.take(1800)).take(3600)
+            val source = (user.text.take(1800) + "\n" + assistant.text.take(1800)).take(3600)
             vectorIndex.upsert(user.id, modelVersion,
                 embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE))
             true
