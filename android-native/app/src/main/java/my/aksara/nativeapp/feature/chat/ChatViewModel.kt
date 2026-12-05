@@ -187,7 +187,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             UnifiedContextEngine(
                 semanticVectorIndex,
                 ready,
-                my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION
+                my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION,
+                my.aksara.engine.knowledgegraph.SqliteKnowledgeGraphStore(app)
             ).also { unifiedContextEngine = it }
         }
 
