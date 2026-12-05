@@ -1,7 +1,10 @@
 // CI-only CycloneDX bootstrap. Plugin and schema versions are pinned.
 initscript {
     repositories {
+        // Prefer the Google-hosted Maven Central mirror used by the Android build to avoid shared-runner 429s.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         gradlePluginPortal()
+        mavenCentral()
     }
     dependencies {
         classpath("org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1")
