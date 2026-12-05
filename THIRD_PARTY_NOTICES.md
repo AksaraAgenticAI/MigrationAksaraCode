@@ -48,6 +48,10 @@ The SBOM reports Other, but the upstream Termux maintainer explicitly confirmed 
 
 Review outcome: Conclude Apache-2.0 for these two library artifacts, not GPL-3.0 and not Other. Preserve Apache-2.0 attribution and include the full Apache-2.0 license text in the distribution notice bundle. Canonical text: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt). This conclusion is limited to the two named library modules; it does not license other Termux app code, termux-shared, bootstrap packages or rootfs packages.
 
+### Google ML Kit and Android SDK terms
+
+The resolved Android dependency graph includes `com.google.mlkit:common:18.11.0` (ML Kit Terms of Service) and `com.google.android.odml:image:1.0.0-beta1` (Android Software Development Kit License). Their authoritative source URLs are recorded in the app's shipped notice files at `android-native/app/src/main/assets/licenses/GOOGLE-ML-KIT-TERMS-SOURCE.md` and `ANDROID-SDK-LICENSE-SOURCE.md`. These upstream terms are not embedded in the SBOM; qualified review of current terms remains a distribution gate.
+
 ### ONNX Runtime Android
 
 The Android application uses `com.microsoft.onnxruntime:onnxruntime-android:1.31.1` for local CPU inference. The upstream ONNX Runtime project is MIT-licensed; the full MIT notice is shipped separately at `android-native/app/src/main/assets/licenses/ONNX-Runtime-MIT.txt`. This runtime is distinct from the E5 model weights and tokenizer, whose separate provenance and notice are recorded below.
