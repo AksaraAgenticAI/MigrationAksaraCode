@@ -1,0 +1,228 @@
+package my.aksara.nativeapp.core.mcp
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.Closeable
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * MCP Streamable HTTP client. Tool discovery is read-only; calls require an allow-list and
+ * explicit per-call user approval. Redirects and private-network DNS targets are rejected.
+ */
+internal class StreamableMcpClient(
+    private val endpoint: String,
+    private val bearerToken: String?,
+    private val allowedTools: Set<String>,
+    client: OkHttpClient? = null,
+    allowLocalDevelopment: Boolean = my.aksara.nativeapp.BuildConfig.DEBUG
+) : Closeable {
+    data class Tool(val name: String, val description: String, val inputSchema: JSONObject)
+    data class ToolResult(val content: JSONArray, val isError: Boolean)
+
+    private val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment)
+    private val client = buildClient(client, allowLocalDevelopment)
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+    private val protocolMutex = Mutex()
+    private var sessionId: String? = null
+    private var requestId = 0L
+    private var initialized = false
+    private var closed = false
+    private var discoveredTools: Map<String, Tool> = emptyMap()
+    private val activeCalls = ConcurrentHashMap.newKeySet<okhttp3.Call>()
+
+    init {
+        require(allowedTools.size <= 64 && allowedTools.all {
+            it.matches(Regex("[A-Za-z0-9_.-]{1,96}"))
+        })
+        require(bearerToken == null || bearerToken.length in 1..4096)
+    }
+
+    suspend fun connectAndListTools(): List<Tool> = protocolMutex.withLock {
+        withContext(Dispatchers.IO) {
+            checkOpen()
+            val init = rpc("initialize", JSONObject()
+                .put("protocolVersion", PROTOCOL_VERSION)
+                .put("capabilities", JSONObject())
+                .put("clientInfo", JSONObject().put("name", "Aksara Android").put("version", "1")))
+            val result = init.optJSONObject("result") ?: error("MCP initialize response is invalid.")
+            require(result.optString("protocolVersion") == PROTOCOL_VERSION) {
+                "MCP server negotiated an unsupported protocol version."
+            }
+            initialized = true
+            notification("notifications/initialized")
+
+            val parsed = linkedMapOf<String, Tool>()
+            var cursor: String? = null
+            val seenCursors = mutableSetOf<String>()
+            do {
+                val params = JSONObject()
+                cursor?.let { params.put("cursor", it) }
+                val page = rpc("tools/list", params).optJSONObject("result")
+                    ?: error("MCP tools/list response is invalid.")
+                val listed = page.optJSONArray("tools") ?: JSONArray()
+                require(parsed.size + listed.length() <= MAX_TOOLS) {
+                    "MCP server returned too many tools."
+                }
+                for (i in 0 until listed.length()) {
+                    val row = listed.optJSONObject(i) ?: continue
+                    val name = row.optString("name").take(96)
+                    if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
+                    val schema = row.optJSONObject("inputSchema")
+                        ?: error("MCP tool '$name' has no valid input schema.")
+                    McpArgumentSchema.validateSchema(schema)
+                    require(name !in parsed) { "MCP server returned a duplicate tool name." }
+                    parsed[name] = Tool(name, row.optString("description").take(1000), schema)
+                }
+                cursor = page.optString("nextCursor").takeIf { it.isNotBlank() && it != "null" }
+                if (cursor != null) require(cursor!!.length <= 1024) { "MCP pagination cursor is too long." }
+                if (cursor != null) require(seenCursors.add(cursor!!)) {
+                    "MCP server repeated a pagination cursor."
+                }
+            } while (cursor != null)
+            discoveredTools = parsed
+            parsed.values.toList()
+        }
+    }
+
+    suspend fun callTool(name: String, arguments: JSONObject, userApproved: Boolean): ToolResult =
+        protocolMutex.withLock {
+            withContext(Dispatchers.IO) {
+                checkOpen()
+                check(initialized) { "Connect to the MCP server before calling a tool." }
+                require(userApproved) { "MCP tool execution requires explicit user approval." }
+                require(name in allowedTools) { "MCP tool is not in the configured allow-list." }
+                val tool = discoveredTools[name] ?: error("MCP tool has not been discovered.")
+                McpArgumentSchema.validate(arguments, tool.inputSchema)
+                val result = rpc("tools/call", JSONObject()
+                    .put("name", name).put("arguments", arguments))
+                    .optJSONObject("result") ?: error("MCP tool response is invalid.")
+                ToolResult(result.optJSONArray("content") ?: JSONArray(), result.optBoolean("isError"))
+            }
+        }
+
+    private suspend fun rpc(method: String, params: JSONObject): JSONObject {
+        checkOpen()
+        val id = ++requestId
+        val response = post(JSONObject().put("jsonrpc", "2.0").put("id", id)
+            .put("method", method).put("params", params), id)
+        require(response.optString("jsonrpc") == "2.0") { "MCP response is not JSON-RPC 2.0." }
+        val rpcError = response.optJSONObject("error")
+        if (rpcError != null) error("MCP $method failed: ${rpcError.optString("message").take(300)}")
+        require(response.opt("id")?.toString() == id.toString()) { "MCP response ID mismatch." }
+        return response
+    }
+
+    private suspend fun notification(method: String) {
+        post(JSONObject().put("jsonrpc", "2.0").put("method", method), null)
+    }
+
+    private suspend fun post(payload: JSONObject, expectedId: Long?): JSONObject {
+        val request = Request.Builder().url(endpoint)
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", PROTOCOL_VERSION)
+            .header("Content-Type", "application/json")
+            .apply {
+                bearerToken?.let { header("Authorization", "Bearer $it") }
+                sessionId?.let { header("Mcp-Session-Id", it) }
+            }
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        val call = client.newCall(request)
+        activeCalls.add(call)
+        val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
+        try {
+            call.execute().use { response ->
+                require(response.request.url.scheme == uri.scheme &&
+                    response.request.url.host.equals(uri.host, ignoreCase = true) &&
+                    response.request.url.port == (uri.port.takeIf { it >= 0 } ?: if (uri.scheme.equals("https", true)) 443 else 80)) {
+                    "MCP redirects or origin changes are not allowed."
+                }
+                if (response.code == 202 || response.code == 204) {
+                    require(expectedId == null) { "MCP server accepted a request without returning its response." }
+                    return JSONObject()
+                }
+                require(response.isSuccessful) { "MCP HTTP status ${response.code}." }
+                response.header("Mcp-Session-Id")?.let { value ->
+                    require(value.length in 1..256 && value.all { it.code in 0x21..0x7e }) {
+                        "MCP session identifier is invalid."
+                    }
+                    sessionId = value
+                }
+                val body = response.body?.byteStream()?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_RESPONSE_BYTES) { "MCP response exceeds the size limit." }
+                        output.write(buffer, 0, count)
+                    }
+                    String(output.toByteArray(), Charsets.UTF_8)
+                }.orEmpty()
+                if (expectedId == null && body.isBlank()) return JSONObject()
+                val contentType = response.header("Content-Type")?.substringBefore(';')?.trim()
+                return when {
+                    contentType.equals("text/event-stream", ignoreCase = true) -> {
+                        require(expectedId != null) { "MCP notification unexpectedly returned an event stream." }
+                        McpSseParser.response(body, expectedId)
+                    }
+                    contentType.equals("application/json", ignoreCase = true) ||
+                        contentType.equals("application/json-rpc", ignoreCase = true) -> {
+                        require(body.isNotBlank()) { "MCP server returned an empty JSON response." }
+                        JSONObject(body)
+                    }
+                    else -> error("MCP server returned an unsupported content type.")
+                }
+            }
+        } finally {
+            cancellation.dispose()
+            activeCalls.remove(call)
+        }
+    }
+
+
+    private fun buildClient(injected: OkHttpClient?, allowLocalDevelopment: Boolean): OkHttpClient {
+        val builder = (injected ?: OkHttpClient()).newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .dns(McpEndpointPolicy.dns(allowLocalDevelopment))
+        if (injected == null) {
+            builder.callTimeout(20, TimeUnit.SECONDS)
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+        }
+        return builder.build()
+    }
+
+    private fun checkOpen() = check(!closed) { "MCP client is closed." }
+
+    override fun close() {
+        closed = true
+        sessionId = null
+        discoveredTools = emptyMap()
+        activeCalls.toList().forEach { it.cancel() }
+        activeCalls.clear()
+    }
+
+    companion object {
+        private const val PROTOCOL_VERSION = "2025-03-26"
+        private const val MAX_TOOLS = 128
+        private const val MAX_RESPONSE_BYTES = 1_000_000
+    }
+}

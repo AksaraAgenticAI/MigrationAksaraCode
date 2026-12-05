@@ -1,7 +1,13 @@
+import java.io.File as IoFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.mozilla.rust-android-gradle.rust-android") version "0.9.6"
 }
 // Studio V3 is Cloud-only; obsolete SD-Turbo flags no longer package JNI.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
@@ -38,7 +44,81 @@ val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
 }
 tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
 
+// E5-Small is shipped inside the APK. Artifacts are fetched only by the build,
+// pinned to an immutable upstream revision and SHA-256 verified before packaging.
+val e5SmallAssetsOutput = layout.buildDirectory.dir("generated/e5Small/assets")
+val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
+    val output = e5SmallAssetsOutput.get().asFile
+    outputs.dir(output)
+    inputs.property("e5Revision", "ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3")
+    inputs.property("e5ModelSha256", "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0")
+    inputs.property("e5TokenizerSha256", "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39")
+    doLast {
+        fun sha256(file: IoFile): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
+        val artifacts = listOf(
+            Triple(
+                "e5-small/model_O4.onnx",
+                "https://huggingface.co/intfloat/multilingual-e5-small/resolve/ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3/onnx/model_O4.onnx",
+                "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0"
+            ),
+            Triple(
+                "e5-small/tokenizer.json",
+                "https://huggingface.co/intfloat/multilingual-e5-small/resolve/ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3/onnx/tokenizer.json",
+                "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+            )
+        )
+        artifacts.forEach { (relativePath, url, expectedHash) ->
+            val destination = output.resolve(relativePath)
+            destination.parentFile.mkdirs()
+            if (destination.isFile && sha256(destination) == expectedHash) return@forEach
+            val temporary = IoFile(destination.parentFile, destination.name + ".partial")
+            temporary.delete()
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.apply {
+                    connectTimeout = 30_000
+                    readTimeout = 180_000
+                    useCaches = false
+                }
+                try {
+                    connection.instanceFollowRedirects = true
+                    connection.getInputStream().use { input ->
+                        temporary.outputStream().buffered().use { target -> input.copyTo(target, 1024 * 1024) }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+                check(sha256(temporary) == expectedHash) {
+                    "E5-Small build asset checksum mismatch: $relativePath"
+                }
+                check(temporary.renameTo(destination)) {
+                    "Unable to publish verified E5-Small build asset: $relativePath"
+                }
+            } finally {
+                temporary.delete()
+            }
+        }
+    }
+}
+
 android {
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/termux/Android.mk")
+        }
+    }
+    ndkVersion = "29.0.13113456"
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
     defaultConfig {
@@ -81,6 +161,7 @@ android {
         }
     }
     sourceSets.getByName("main").res.srcDir(providerFaviconsOutput)
+    sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
     sourceSets.getByName("main").apply {
         assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
@@ -103,10 +184,31 @@ android {
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
+        // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
+        jniLibs.pickFirsts += setOf("**/libtermux.so")
         jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets) }
+
+cargo {
+    module = "src/main/rust"
+    libname = "aksara_hf_tokenizer"
+    prebuiltToolchains = true
+    targets = listOf("arm64")
+    profile = "release"
+}
+
+// The Rust Android plugin exposes cargoBuild but does not automatically attach it
+// to Android application compilation in this project configuration. Ensure JNI is
+// built before Java/Kotlin compile so the generated ARM64 .so is merged into APK.
+tasks.whenTaskAdded {
+    if (name == "javaPreCompileDebug" || name == "javaPreCompileRelease") {
+        dependsOn("cargoBuild")
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":engine:chess"))
@@ -131,6 +233,10 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Lazy, CPU-first local embedding inference. Pinned E5-Small model/tokenizer are packaged as generated APK assets.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
+    // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.
+    // The linker enforces 16 KB ELF page alignment; tokenizer.json stays in app-private storage.
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
@@ -159,6 +265,11 @@ val bundleOfficialSkills = tasks.register<Exec>("bundleOfficialSkills") {
     commandLine("python3", script.absolutePath, "--output", officialSkillsOutput.get().asFile.absolutePath)
 }
 android {
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/termux/Android.mk")
+        }
+    }
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
     defaultConfig {
@@ -232,6 +343,8 @@ android {
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
+        // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
+        jniLibs.pickFirsts += setOf("**/libtermux.so")
         jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }

@@ -42,6 +42,7 @@ internal object ChatResponseLifecycle {
         "saving" -> "Menyimpan mesej"
         "context" -> "Menyediakan konteks"
         "recall" -> "Mencari ingatan sesi setempat"
+        "embedding_install" -> "Memasang model semantik E5-Small"
         "native_tool" -> "Menyemak modul native"
         "semantic_intent" -> "Memahami niat · Semantic Routing"
         "connecting" -> "Menghubungi backend"
@@ -60,6 +61,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var remoteEpoch=0L
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
+    private val semanticVectorIndex = my.aksara.nativeapp.core.storage.VectorIndexStore(app)
+    private val embeddingInstallMutex = Mutex()
+    private var unifiedContextEngine: UnifiedContextEngine? = null
+    private var indexedContextFingerprint: String? = null
     private val pendingStore = PendingDraftStore(app)
     private val pendingMutex = Mutex()
     private var pendingReadable = true
@@ -162,6 +167,43 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         refreshProviders()
     }
     fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
+    private suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? =
+        embeddingInstallMutex.withLock {
+            unifiedContextEngine?.let { return@withLock it }
+            val app = getApplication<Application>()
+            if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
+            if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
+            var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
+                .createIfInstalled(getApplication<Application>())
+            if (runtime == null) {
+                // Assets are already packaged in the APK; this only copies them locally.
+                mutable.update { it.copy(responsePhase = "embedding_prepare") }
+                my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
+                if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
+                runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
+                    .createIfInstalled(app)
+            }
+            val ready = runtime ?: return@withLock null
+            UnifiedContextEngine(
+                semanticVectorIndex,
+                ready,
+                my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION
+            ).also { unifiedContextEngine = it }
+        }
+
+    private fun contextFingerprint(messages: List<Message>): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        messages.forEach { row ->
+            digest.update(row.id.toByteArray(Charsets.UTF_8))
+            digest.update(0.toByte())
+            digest.update(row.role.toByteArray(Charsets.UTF_8))
+            digest.update(0.toByte())
+            digest.update(row.text.toByteArray(Charsets.UTF_8))
+            digest.update(if (row.incomplete) 1.toByte() else 0.toByte())
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
     private suspend fun persistContext() {
         if (contextReadable) contextMutex.withLock { contextStore.save(savedContext) }
     }
@@ -202,7 +244,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error = "Tetapan memori belum boleh disimpan. Fail asal dikekalkan.") }
             return
         }
-        if(!enabled){deviceLink.stopShared();NativeThinkingBenchmark(getApplication<Application>()).clear();NativeRuntimeBus.clearSkillMetrics()}
+        if(!enabled){
+            deviceLink.stopShared()
+            NativeThinkingBenchmark(getApplication<Application>()).clear()
+            NativeRuntimeBus.clearSkillMetrics()
+            indexedContextFingerprint = null
+            viewModelScope.launch(Dispatchers.IO) { runCatching { semanticVectorIndex.clear() } }
+        }
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(8000),
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
@@ -432,6 +480,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             var renderer: Job? = null
             var checkpoint: Job? = null
+            var inferenceStarted = android.os.SystemClock.elapsedRealtime()
             try {
                 // Persist the user's prompt before any summarization or inference.
                 // Cancellation, process death or upstream failure must not erase this turn.
@@ -799,6 +848,49 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch (_: Exception) { mutable.update { it.copy(summaryStatus = "unavailable") } }
                     }
                 }
+                var inferenceHistory = completed
+                var inferenceMemoryNotes = savedContext.memoryNotes
+                var semanticContextEngine: UnifiedContextEngine? = null
+                if (!isolatedContext && !publicOnly && question.length >= 24 && completed.size >= 4 &&
+                    savedContext.memoryEnabled && contextReadable && episode == null &&
+                    effective == null && documentText.isBlank() && !hasPlugin &&
+                    NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
+                    try {
+                        mutable.update { it.copy(responsePhase = "recall") }
+                        val engine = ensureUnifiedContextEngine()
+                        if (engine != null) {
+                            val fingerprint = contextFingerprint(completed)
+                            if (indexedContextFingerprint != fingerprint) {
+                                engine.rebuildIndex(completed, memoryEnabled = true)
+                                indexedContextFingerprint = fingerprint
+                            }
+                            val retrieval = engine.retrieve(
+                                completed, question, savedContext.memoryNotes, memoryEnabled = true
+                            )
+                            inferenceHistory = retrieval.history
+                            inferenceMemoryNotes = retrieval.selectedMemory
+                            semanticContextEngine = engine
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // E5 is an optional local enhancement. Existing bounded context remains authoritative.
+                        semanticContextEngine = null
+                        runCatching { unifiedContextEngine?.close() }
+                        unifiedContextEngine = null
+                        indexedContextFingerprint = null
+                        inferenceHistory = completed
+                        inferenceMemoryNotes = savedContext.memoryNotes
+                    } catch (_: LinkageError) {
+                        // Unsupported/missing native ABI must fall back instead of breaking chat.
+                        semanticContextEngine = null
+                        runCatching { unifiedContextEngine?.close() }
+                        unifiedContextEngine = null
+                        indexedContextFingerprint = null
+                        inferenceHistory = completed
+                        inferenceMemoryNotes = savedContext.memoryNotes
+                    }
+                }
                 val semanticTopics=if(!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
                     try{withTimeoutOrNull(1_200L){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList()}
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
@@ -807,11 +899,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
                         question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
-                    } else question, completed = completed.map { row ->
+                    } else question, completed = inferenceHistory.map { row ->
                         row.copy(text=LinuxMigrationContext.historyForInference(row.text))
                     }, thoughtMode = state.value.mode,
                     summary = if(isolatedContext) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
-                    memoryNotes = if(isolatedContext) "" else savedContext.memoryNotes, thoughtLedger = if(isolatedContext) emptyList() else savedContext.thoughtLedger,
+                    memoryNotes = if(isolatedContext) "" else inferenceMemoryNotes, thoughtLedger = if(isolatedContext) emptyList() else savedContext.thoughtLedger,
                     documentText = listOf(effective?.documentText ?: documentText,pluginContext).filter{it.isNotBlank()}.joinToString("\n\n"),
                     documentName = (effective?.documentName ?: documentName).ifBlank{if(hasPlugin)"Selected official skills" else ""},
                     media = effective?.let { JSONArray(it.mediaJson) },
@@ -862,7 +954,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "connecting") }
-                val inferenceStarted=android.os.SystemClock.elapsedRealtime()
+                inferenceStarted = android.os.SystemClock.elapsedRealtime()
                 checkpoint=launch {
                     var savedChars=0
                     while(isActive){
@@ -965,6 +1057,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 handoffEvent?.let{consumeEvent(it)}
                 val finished=finishedEvent
+                if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
+                    contextReadable && !publicOnly && effective == null && documentText.isBlank() &&
+                    !hasPlugin && episode == null && activeRequestId == requestId) {
+                    try {
+                        val completedAssistant = assistant.copy(
+                            text = finished.reply, incomplete = false,
+                            provider = finished.provider, model = finished.model
+                        )
+                        semanticContextEngine?.indexCompletedTurn(user, completedAssistant, memoryEnabled = true)
+                        indexedContextFingerprint = contextFingerprint(completed + user + completedAssistant)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Index failure never invalidates the completed canonical chat turn.
+                    }
+                }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
                 if(BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
                     val segment=completed.slice(window)
@@ -1036,13 +1144,34 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 checkpoint?.cancel()
                 pending.flush() // Stop/error must never discard the last streamed token.
                 if (activeRequestId == requestId) {
-                    mutable.update { value -> value.copy(responsePhase = "finalizing",executionTools=emptyMap(),messages=value.messages.map{m->
-                        if(m.id==assistant.id && m.incomplete && m.text.isBlank())m.copy(text=when {
-                            value.nativeTrace?.http!=null -> "Respons gagal · HTTP "+value.nativeTrace.http+"."
-                            value.nativeTrace?.privateContext==true && value.nativeTrace.eligible==1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
-                            else -> "Respons tidak diterima. Semak Butiran untuk punca."
-                        }) else m
-                    }) }
+                    mutable.update { value ->
+                        val failureClass = when (value.nativeTrace?.outcome) {
+                            "timeout" -> "timeout"
+                            "cancelled" -> "cancelled"
+                            "failed" -> if (value.nativeTrace.http != null) "backend" else "transport"
+                            "unavailable" -> "provider_unavailable"
+                            else -> null
+                        }
+                        val elapsed = (android.os.SystemClock.elapsedRealtime() - inferenceStarted)
+                            .coerceIn(1L, 600_000L)
+                        value.copy(responsePhase = "finalizing", executionTools = emptyMap(),
+                            messages = value.messages.map { message ->
+                                if (message.id != assistant.id) message else {
+                                    val displayText = if (message.incomplete && message.text.isBlank()) when {
+                                        value.nativeTrace?.http != null -> "Respons gagal · HTTP " + value.nativeTrace.http + "."
+                                        value.nativeTrace?.privateContext == true && value.nativeTrace.eligible == 1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
+                                        else -> "Respons tidak diterima. Semak Butiran untuk punca."
+                                    } else message.text
+                                    message.copy(
+                                        text = displayText,
+                                        provider = message.provider ?: if (failureClass != null) value.nativeTrace?.provider else null,
+                                        model = message.model ?: if (failureClass != null) value.nativeTrace?.model else null,
+                                        durationMs = message.durationMs ?: elapsed,
+                                        failureClass = failureClass
+                                    )
+                                }
+                            })
+                    }
                 }
                 withContext(NonCancellable) {
                     try {

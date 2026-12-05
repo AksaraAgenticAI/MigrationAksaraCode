@@ -16,18 +16,24 @@ lines = [
     "",
     "Generated from the resolved CycloneDX SBOM. CycloneDX-embedded license text is retained in the JSON artifact. This index is an inventory, not legal clearance or a substitute for reviewing upstream attribution, source-offer and redistribution obligations.",
     "",
-    "| Component | Version | Declared license | License text in SBOM | Package URL |",
-    "|---|---|---|---|---|",
+    "| Component | Version | Declared license | License text in SBOM | Upstream source | Package URL |",
+    "|---|---|---|---|---|---|",
 ]
 for component in components:
     name = component.get("name", "unknown")
     version = component.get("version", "unspecified")
     purl = component.get("purl", "")
+    source_urls = []
     if purl.startswith("pkg:maven/AksaraNative"):
         labels = ["MIT (Aksara-owned module; see repository LICENSE)"]
         text_status = "Root license applies"
         project_owned.append(name)
     else:
+        termux_apache_override = (
+            component.get("group") == "com.termux.termux-app"
+            and name in {"terminal-emulator", "terminal-view"}
+            and version == "0.118.0"
+        )
         licenses = component.get("licenses") or []
         labels = []
         text_present = False
@@ -35,19 +41,33 @@ for component in components:
             lic = entry.get("license") or {}
             expr = entry.get("expression")
             labels.append(expr or lic.get("id") or lic.get("name") or lic.get("url") or "unspecified")
+            if lic.get("url"):
+                source_urls.append(lic["url"])
             if lic.get("text", {}).get("content"):
                 text_present = True
-        if not labels:
-            missing_metadata.append(f"{name}@{version}")
-            labels = ["MISSING: manual review required"]
-        if labels and not text_present:
-            missing_text.append(f"{name}@{version} ({', '.join(labels)})")
-        text_status = "Embedded" if text_present else "Not embedded; obtain/review upstream notice"
+        if termux_apache_override:
+            labels = ["Apache-2.0 (Termux terminal-library exception)"]
+            source_urls = ["https://github.com/termux/termux-app/blob/v0.118.0/LICENSE.md"]
+            text_status = "Bundled separately in THIRD-PARTY-LICENSES.txt"
+        else:
+            if not labels:
+                missing_metadata.append(f"{name}@{version}")
+                labels = ["MISSING: manual review required"]
+            if labels and not text_present:
+                source_hint = f"; upstream: {', '.join(sorted(set(source_urls)))}" if source_urls else ""
+                missing_text.append(f"{name}@{version} ({', '.join(labels)}){source_hint}")
+            text_status = "Embedded" if text_present else "Not embedded; obtain/review upstream notice"
+    safe_sources = "<br>".join(f"[upstream]({url.replace('|', '%7C')})" for url in sorted(set(source_urls)))
     safe_name = name.replace("|", "\\|")
     safe_version = version.replace("|", "\\|")
     safe_purl = purl.replace("|", "\\|")
-    lines.append(f"| {safe_name} | {safe_version} | {', '.join(labels)} | {text_status} | {safe_purl} |")
+    lines.append(f"| {safe_name} | {safe_version} | {', '.join(labels)} | {text_status} | {safe_sources} | {safe_purl} |")
 external_count = len(components) - len(project_owned)
+if source.name == "rust-bom.json":
+    lines += [
+        "",
+        "Full upstream license texts for Rust crates are generated separately with cargo-about and packaged in the Android app at assets/licenses/THIRD-PARTY-RUST-LICENSES.html.",
+    ]
 lines += [
     "",
     f"Components inventoried: **{len(components)}**",

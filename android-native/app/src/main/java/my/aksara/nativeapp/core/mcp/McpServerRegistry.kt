@@ -1,0 +1,161 @@
+package my.aksara.nativeapp.core.mcp
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.KeyStore
+import java.util.UUID
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/** Encrypted owner-managed MCP endpoint registry. Tokens never enter plaintext preferences or logs. */
+internal class McpServerRegistry(context: Context) {
+    data class Registration(
+        val id: String,
+        val name: String,
+        val endpoint: String,
+        val bearerToken: String?,
+        val allowedTools: Set<String>,
+        val createdAt: Long
+    ) {
+        override fun toString(): String =
+            "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
+                "allowedTools=$allowedTools, createdAt=$createdAt)"
+    }
+
+    private val lock = Any()
+    private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
+    private val registryCipher = McpRegistryCipher(::key)
+
+    fun list(): List<Registration> = synchronized(lock) {
+        if (!exists()) emptyList() else McpServerRegistryCodec.decode(decrypt(file.readFully()))
+    }
+
+    fun register(
+        id: String? = null,
+        name: String,
+        endpoint: String,
+        bearerToken: String? = null,
+        allowedTools: Set<String>
+    ): Registration = synchronized(lock) {
+        val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment = false)
+        require(uri.scheme == "https") { "Registered MCP servers must use HTTPS." }
+        val normalizedName = name.trim()
+        require(normalizedName.length in 1..64)
+        require(bearerToken == null || bearerToken.length in 1..4096)
+        require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        val current = list().toMutableList()
+        val stableId = id ?: UUID.randomUUID().toString()
+        require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+        val previous = current.firstOrNull { it.id == stableId }
+        val row = Registration(stableId, normalizedName, uri.toASCIIString(), bearerToken,
+            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis())
+        if (previous == null) require(current.size < MAX_SERVERS) { "MCP server limit reached." }
+        current.removeAll { it.id == stableId }
+        current += row
+        persist(current)
+        row
+    }
+
+    fun remove(id: String): Boolean = synchronized(lock) {
+        val current = list().toMutableList()
+        val removed = current.removeAll { it.id == id }
+        if (removed) persist(current)
+        removed
+    }
+
+    fun createClient(id: String): StreamableMcpClient? = list().firstOrNull { it.id == id }?.let {
+        StreamableMcpClient(it.endpoint, it.bearerToken, it.allowedTools)
+    }
+
+    private fun exists() = file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()
+
+    private fun persist(rows: List<Registration>) {
+        val encrypted = encrypt(McpServerRegistryCodec.encode(rows))
+        val stream = file.startWrite()
+        try {
+            stream.write(encrypted)
+            file.finishWrite(stream)
+        } catch (failure: Exception) {
+            file.failWrite(stream)
+            throw failure
+        }
+    }
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return (store.getKey(KEY_ALIAS, null) as? SecretKey)
+            ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+                init(KeyGenParameterSpec.Builder(KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256).build())
+            }.generateKey()
+    }
+
+    private fun encrypt(plain: ByteArray): ByteArray = registryCipher.encrypt(plain)
+
+    private fun decrypt(payload: ByteArray): ByteArray = registryCipher.decrypt(payload)
+
+    companion object {
+        private const val KEY_ALIAS = "aksara.mcp-registry.v1"
+        private const val MAX_SERVERS = 16
+    }
+}
+
+/** Pure codec kept separate so registry schema and secret bounds are JVM-testable. */
+internal object McpServerRegistryCodec {
+    fun encode(rows: List<McpServerRegistry.Registration>): ByteArray {
+        require(rows.size <= 16 && rows.map { it.id }.distinct().size == rows.size)
+        val array = JSONArray()
+        rows.forEach { row ->
+            validate(row)
+            array.put(JSONObject()
+                .put("id", row.id).put("name", row.name).put("endpoint", row.endpoint)
+                .put("token", row.bearerToken ?: JSONObject.NULL)
+                .put("tools", JSONArray(row.allowedTools.sorted()))
+                .put("createdAt", row.createdAt))
+        }
+        val bytes = array.toString().toByteArray(Charsets.UTF_8)
+        require(bytes.size <= 256 * 1024)
+        return bytes
+    }
+
+    fun decode(bytes: ByteArray): List<McpServerRegistry.Registration> {
+        require(bytes.size in 2..256 * 1024)
+        val array = JSONArray(String(bytes, Charsets.UTF_8))
+        require(array.length() <= 16)
+        val rows = (0 until array.length()).map { index ->
+            val row = array.getJSONObject(index)
+            val tools = row.getJSONArray("tools")
+            require(tools.length() <= 64)
+            McpServerRegistry.Registration(
+                id = row.getString("id"),
+                name = row.getString("name"),
+                endpoint = row.getString("endpoint"),
+                bearerToken = row.optString("token").takeIf { !row.isNull("token") && it != "null" },
+                allowedTools = (0 until tools.length()).map { tools.getString(it) }.toSet(),
+                createdAt = row.getLong("createdAt")
+            ).also(::validate)
+        }
+        require(rows.map { it.id }.distinct().size == rows.size)
+        return rows
+    }
+
+    private fun validate(row: McpServerRegistry.Registration) {
+        require(row.id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+        require(row.name.length in 1..64)
+        require(row.endpoint.length in 1..2048)
+        val uri = McpEndpointPolicy.validate(row.endpoint, allowLocalDevelopment = false)
+        require(uri.scheme == "https")
+        require(row.bearerToken == null || row.bearerToken.length in 1..4096)
+        require(row.allowedTools.size <= 64 &&
+            row.allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        require(row.createdAt > 0)
+    }
+}

@@ -48,15 +48,35 @@ The SBOM reports Other, but the upstream Termux maintainer explicitly confirmed 
 
 Review outcome: Conclude Apache-2.0 for these two library artifacts, not GPL-3.0 and not Other. Preserve Apache-2.0 attribution and include the full Apache-2.0 license text in the distribution notice bundle. Canonical text: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt). This conclusion is limited to the two named library modules; it does not license other Termux app code, termux-shared, bootstrap packages or rootfs packages.
 
+### Complete dependency license text bundles
+
+The six Aksara-owned Android modules are covered by the repository MIT license, copied to `android-native/app/src/main/assets/licenses/AKSARA-MIT.txt`. The Android dependency license texts are consolidated at `android-native/app/src/main/assets/licenses/THIRD-PARTY-LICENSES.txt`. The locked Rust dependency license texts are consolidated at android-native/app/src/main/assets/licenses/THIRD-PARTY-RUST-LICENSES.html. Both bundles are generated from the resolved CycloneDX/Cargo dependency graphs and checked against the locked dependency metadata in CI.
+
+### Google ML Kit and Android SDK terms
+
+The resolved Android dependency graph includes `com.google.mlkit:common:18.11.0` (ML Kit Terms of Service) and `com.google.android.odml:image:1.0.0-beta1` (Android Software Development Kit License). Their authoritative source URLs are recorded in the app's shipped notice files at `android-native/app/src/main/assets/licenses/GOOGLE-ML-KIT-TERMS-SOURCE.md` and `ANDROID-SDK-LICENSE-SOURCE.md`. The Termux terminal libraries are attributed to the Apache-2.0 exception in `android-native/app/src/main/assets/licenses/TERMUX-TERMINAL-LIBRARIES-SOURCE.md`. These upstream terms are not embedded in the SBOM; qualified review of current terms remains a distribution gate.
+
+### ONNX Runtime Android
+
+The Android application uses `com.microsoft.onnxruntime:onnxruntime-android:1.31.1` for local CPU inference. The upstream ONNX Runtime project is MIT-licensed; the full MIT notice is shipped separately at `android-native/app/src/main/assets/licenses/ONNX-Runtime-MIT.txt`. This runtime is distinct from the E5 model weights and tokenizer, whose separate provenance and notice are recorded below.
+
+### Multilingual E5-Small model and tokenizer
+
+The local semantic-retrieval feature ships `intfloat/multilingual-e5-small` and its matching Hugging Face tokenizer as build-generated APK assets. The Gradle build fetches both artifacts from the immutable upstream revision pinned in `E5SmallModelManifest.kt` and verifies each SHA-256 before packaging. On first use, the app copies the bundled assets into app-private storage and verifies them again; the device does not download model files and does not require an unmetered connection. Upstream model metadata declares the model MIT-licensed and describes support for 94 languages. Immutable revision: `ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3`. ONNX asset SHA-256: `4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0`; tokenizer asset SHA-256: `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39`. Model card and license evidence: [official Hugging Face model card](https://huggingface.co/intfloat/multilingual-e5-small), [Multilingual E5 technical report](https://arxiv.org/abs/2402.05672). The MIT license text is included in the Android notice assets. Exact model provenance is pinned in source; final copyright/redistribution review remains part of the open release inventory.
+
+### Android Hugging Face tokenizer JNI
+
+The Android tokenizer bridge is built from the pinned Rust crate graph in `android-native/app/src/main/rust/Cargo.toml` and `Cargo.lock`. Hugging Face `tokenizers` 0.22.1 is Apache-2.0; `jni` 0.21.1 is dual MIT/Apache-2.0. The Android JNI shared library is compiled from Aksara-owned bridge code with the Android NDK and a 16 KB maximum-page-size linker flag. The jni crate's MIT copyright notice is shipped at `android-native/app/src/main/assets/licenses/jni-MIT.txt`; Apache-2.0 text is shipped separately. Transitive Rust crate licenses remain those declared by their upstream packages; the complete locked dependency graph is retained for license inventory. Canonical texts: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), [MIT License](https://opensource.org/license/mit).
+
 ## Additional distribution inventory: separate from the 212-component Maven SBOM
 
-The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. These remain separate release gates:
+The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. The E5-Small model and tokenizer are build-time downloaded, checksum-pinned APK assets and must appear in the APK asset hash inventory. These remain separate release gates:
 
 | Material | Required evidence before distribution | Status |
 |---|---|---|
 | Native shared libraries, JNI and prebuilt executables | Exact binary SHA-256, upstream repository/tag/commit, license and corresponding source/offer obligations | Open |
 | Kali/Ubuntu rootfs and package payloads | Package-level manifest (name/version/source/repository/license), copyright files and source availability for GPL/LGPL packages | Open |
-| AI model weights/tokenizers | Exact model revision and hashes, model-specific license/acceptable-use terms, redistribution and commercial-use permission | Open |
+| AI model weights/tokenizers | Exact model revision and hashes, model-specific license/acceptable-use terms, redistribution and commercial-use permission | E5-Small pinned + MIT notice; legal redistribution review open |
 | Fonts | Font file inventory, upstream family/version and OFL or other license text | Open |
 | Images, icons, avatars and wallpapers | Asset inventory, author/source, permission/license, trademark/brand-use restrictions and hashes | Open |
 | Bundled archives, tools and scripts | Component manifest, exact version/revision, license text, source offer and hash | Open |

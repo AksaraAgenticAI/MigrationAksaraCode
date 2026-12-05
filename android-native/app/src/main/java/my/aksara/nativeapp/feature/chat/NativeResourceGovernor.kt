@@ -30,4 +30,12 @@ internal object NativeResourceGovernor{
         am!=null&&!mem.lowMemory&&mem.availMem>=384L*1024*1024&&!heavyWorkBatteryWarning(context)&&
             power?.isPowerSaveMode!=true&&(power?.currentThermalStatus?:PowerManager.THERMAL_STATUS_NONE)<PowerManager.THERMAL_STATUS_SEVERE
     }.getOrDefault(false)
+    /** The 235 MB local embedding model needs a larger headroom than ordinary optional work. */
+    fun allowEmbeddingWork(context:Context):Boolean=runCatching{
+        if(!allowExtraWork(context))return false
+        val am=context.getSystemService(ActivityManager::class.java)?:return false
+        val mem=ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mem)
+        !mem.lowMemory&&mem.availMem>=768L*1024*1024
+    }.getOrDefault(false)
 }

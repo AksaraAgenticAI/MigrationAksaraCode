@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aksara Rust Third-Party Licenses</title>
+  <style>
+    body { font-family: sans-serif; line-height: 1.5; margin: 2rem auto; max-width: 960px; padding: 0 1rem; }
+    pre { overflow-wrap: anywhere; white-space: pre-wrap; border: 1px solid #8886; border-radius: 8px; padding: 1rem; }
+    section { margin: 2rem 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Aksara Rust Third-Party Licenses</h1>
+    <p>Generated from the locked Cargo dependency graph by cargo-about. Each license block lists the crates that use the selected SPDX license expression and includes the corresponding upstream license text. This report is an attribution inventory, not legal advice or legal clearance.</p>
+    <h2>License summary</h2>
+    <ul>
+      {{#each overview}}
+      <li><a href="#{{id}}">{{name}}</a> ({{count}} crates)</li>
+      {{/each}}
+    </ul>
+    <h2>License texts</h2>
+    {{#each licenses}}
+    <section>
+      {{#if first_of_kind}}<h2 id="{{id}}">{{name}}</h2>{{/if}}
+      <h3>{{name}}</h3>
+      <h4>Used by</h4>
+      <ul>
+        {{#each used_by}}
+        <li>
+          {{#if crate.repository}}<a href="{{crate.repository}}">{{crate.name}} {{crate.version}}</a>{{else}}{{crate.name}} {{crate.version}}{{/if}}
+        </li>
+        {{/each}}
+      </ul>
+      <pre>{{text}}</pre>
+    </section>
+    {{/each}}
+  </main>
+</body>
+</html>
