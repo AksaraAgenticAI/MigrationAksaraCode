@@ -78,7 +78,8 @@ object AttachmentReader {
 
     /** Images up to 22 MB use local compression. Larger supported assets use Files API. */
     fun needsLargeUpload(file:UploadCandidate):Boolean{
-        if(file.sizeBytes<=0)return false
+        // PDFs are processed locally through bounded OCR; never route them to cloud Files upload.
+        if(file.mimeType=="application/pdf"||file.sizeBytes<=0)return false
         val image=file.mimeType in supportedImages
         val limit=when {
             image -> MAX_IMAGE_INPUT_BYTES.toLong()
