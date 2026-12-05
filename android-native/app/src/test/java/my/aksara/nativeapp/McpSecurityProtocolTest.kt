@@ -98,7 +98,7 @@ class McpSecurityProtocolTest {
         }
     }
 
-    @Test fun rejectsRedirectsAndOversizedHttpBodies() = runBlocking {
+    @Test fun rejectsRedirectsAndOversizedHttpBodies(): Unit = runBlocking {
         val server = MockWebServer()
         server.start()
         try {
@@ -139,7 +139,7 @@ class McpSecurityProtocolTest {
         }
     }
 
-    @Test fun streamableHttpNegotiatesSseAndRequiresApprovalAndAllowlist() = runBlocking {
+    @Test fun streamableHttpNegotiatesSseAndRequiresApprovalAndAllowlist(): Unit = runBlocking {
         val server = MockWebServer()
         server.start()
         try {
