@@ -203,7 +203,9 @@ internal class UnifiedContextEngine(
             val vector = VectorMath.normalized(embeddingRuntime.embed(chunk.text, EmbeddingPurpose.PASSAGE))
             chunk to VectorMath.cosineNormalized(query, vector)
         }.sortedByDescending { it.second }
-        val selected = ranked.take(MAX_DOCUMENT_RECALL_CHUNKS).sortedBy { it.first.index }.map { it.first }
+        val relevant = ranked.filter { it.second >= MIN_DOCUMENT_SIMILARITY }
+        val selected = (if (relevant.isEmpty()) ranked.take(1) else relevant.take(MAX_DOCUMENT_RECALL_CHUNKS))
+            .sortedBy { it.first.index }.map { it.first }
         val builder = StringBuilder()
         var included = 0
         for (chunk in selected) {
@@ -298,6 +300,7 @@ internal class UnifiedContextEngine(
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24
         private const val MAX_DOCUMENT_RECALL_CHUNKS = 6
+        private const val MIN_DOCUMENT_SIMILARITY = 0.28f
         private val CONCEPT_PATTERN = Regex("[\\\\p{L}]{5,}")
         private val GRAPH_STOP_WORDS = setOf(
             "adalah", "antara", "apabila", "bahawa", "belum", "boleh", "dalam",
