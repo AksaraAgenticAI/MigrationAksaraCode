@@ -20,9 +20,9 @@ def main() -> int:
         names = archive.namelist()
         if names.count(REQUIRED) != 1:
             raise SystemExit(f"Expected exactly one ARM64 tokenizer library in APK: {REQUIRED}")
-        entries = [name for name in names if name.startswith("lib/") and name.endswith(".so")]
+        entries = [name for name in names if name.startswith("lib/arm64-v8a/") and name.endswith(".so")]
         if not entries:
-            raise SystemExit("APK contains no native libraries to verify.")
+            raise SystemExit("APK contains no ARM64 native libraries to verify.")
         failures = []
         with tempfile.TemporaryDirectory(prefix="aksara-elf-") as directory:
             root = Path(directory)
@@ -47,7 +47,7 @@ def main() -> int:
                     failures.append(f"{name}: " + ", ".join(hex(value) for value in alignments))
         if failures:
             raise SystemExit("Native ELF 16 KB alignment failure:\n" + "\n".join(failures))
-    print(f"Native ELF 16 KB alignment: PASS ({len(entries)} shared libraries)")
+    print(f"ARM64 ELF 16 KB alignment: PASS ({len(entries)} shared libraries)")
     return 0
 
 
