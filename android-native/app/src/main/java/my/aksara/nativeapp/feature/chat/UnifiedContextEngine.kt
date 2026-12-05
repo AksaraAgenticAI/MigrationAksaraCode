@@ -152,7 +152,7 @@ internal class UnifiedContextEngine(
                 attributedGraph.any { added -> added.id == it.id } }
             if (missing.isEmpty()) continue
             val tagged = missing.map { row ->
-                row.copy(text = GRAPH_SOURCE_MARKER + "\\n" + row.text)
+                row.copy(text = GRAPH_SOURCE_MARKER + "\n" + row.text)
             }
             val required = tagged.sumOf { it.text.length }
             if (required <= remaining) {
