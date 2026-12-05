@@ -855,7 +855,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var inferenceHistory = completed
                 var inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
-                if (!isolatedContext && !publicOnly && question.length >= 24 &&
+                if (!isolatedContext && !publicOnly && question.length >= 24 && completed.size >= 4 &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     effective == null && documentText.isBlank() && !hasPlugin &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
