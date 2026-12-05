@@ -19,7 +19,7 @@ internal object E5SmallEmbeddingRuntimeFactory {
         if (model.length() !in 1..E5SmallModelManifest.MODEL_MAX_BYTES) return null
         if (tokenizer.length() !in 1..E5SmallModelManifest.TOKENIZER_MAX_BYTES) return null
 
-        val tokenizerAdapter = DjlJsonEmbeddingTokenizer(tokenizer)
+        val tokenizerAdapter = DjlJsonEmbeddingTokenizer(tokenizer, E5SmallModelManifest.TOKENIZER_SHA256)
         return OnnxTextEmbeddingRuntime(
             modelFile = model,
             tokenizer = tokenizerAdapter,
