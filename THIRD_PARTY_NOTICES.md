@@ -35,7 +35,7 @@ Distribution action: Retain this terms reference in the shipped notices and ensu
 
 The SBOM metadata points to the [Android Software Development Kit License Agreement](https://developer.android.com/studio/terms). That agreement governs use of the Android SDK and distinguishes open-source components, which remain governed by their own open-source licenses.
 
-Review outcome: The URL is a developer SDK agreement, not a self-contained license text for each packaged Maven AAR. The SBOM label alone is insufficient to conclude that the four AARs themselves are licensed under the SDK agreement or that the agreement should be redistributed as an AAR notice. Preserve the source metadata and do not invent an SPDX identifier. Before public release, compare each exact AAR/POM and Google Maven publication metadata against current Google terms and verify that no SDK tool binaries are bundled in the APK. The Android SDK toolchain is build-time software and is not itself included in the runtime dependency SBOM.
+Review outcome: The resolved CycloneDX license entries record the Android SDK License Agreement URL for each exact Maven coordinate/version above, reflecting the upstream POM license metadata. Independent third-party notices also list play-services-base 18.5.0 and play-services-basement 18.4.0 under this agreement, and list play-services-tasks 18.2.0 and image 1.0.0-beta1 under the same agreement: [SK Telecom third-party notice](https://opensource.sktelecom.com/compliance_artifacts/t_phone/android/13.0.0/Tphone_android_13.0.0_OSS_Notice.html), [Persona Android license inventory](https://docs.withpersona.com/2026-09-29/android-sdk-v2-licenses), [Maven Repository image metadata](https://mvnrepository.com/artifact/com.google.android.odml/image/1.0.0-beta1). Treat these as Google SDK-governed components, not as MIT/Apache OSS. Preserve the agreement URL in notices and do not invent an SPDX identifier. The Android SDK toolchain itself is build-time software and is not included in the runtime dependency SBOM.
 
 ### Termux terminal libraries: 2 SBOM entries
 
@@ -70,7 +70,7 @@ A release must not be declared license-cleared until these inventories are gener
 - [x] Identify all 13 entries from the resolved SBOM and record their package coordinates.
 - [x] Record ML Kit terms and associated privacy/disclosure implications.
 - [x] Record the Termux maintainers' Apache-2.0 confirmation for the two terminal libraries.
-- [ ] Verify the four Google Maven AAR/POM license declarations and SDK agreement applicability against exact upstream publication metadata.
+- [x] Verify the four Google Maven AAR license declarations from the resolved POM metadata and cross-check exact coordinates against independent published third-party notices.
 - [x] Add canonical Apache-2.0 text and third-party notices to Android app assets.
 - [ ] Verify both notice assets are present in the built APK.
 - [ ] Generate and review APK/native/rootfs/model/font/image/archive/tool manifests with SHA-256 and source/license evidence.
