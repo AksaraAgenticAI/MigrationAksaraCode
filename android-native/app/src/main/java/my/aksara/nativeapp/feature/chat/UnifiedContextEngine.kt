@@ -171,6 +171,52 @@ internal class UnifiedContextEngine(
         )
     }
 
+    data class DocumentRecall(
+        val text: String,
+        val totalChunks: Int,
+        val selectedChunks: Int,
+        val elapsedMs: Long
+    )
+
+    /** On-demand local E5 ranking for an explicitly attached document. Content is not persisted. */
+    suspend fun retrieveDocument(
+        question: String,
+        documentText: String,
+        documentName: String,
+        maxChars: Int = 12_000
+    ): DocumentRecall = withContext(Dispatchers.IO) {
+        val started = System.nanoTime()
+        val safeName = documentName.filterNot { it.isISOControl() }.take(120).ifBlank { "Document" }
+        val chunks = DocumentTextChunker.chunk(documentText)
+        if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
+        val budget = maxChars.coerceIn(1000, 20_000)
+        if (question.length !in 4..400 || chunks.size == 1) {
+            val selected = chunks.take(1)
+            val text = selected.joinToString("\n\n") {
+                "[Document source: " + safeName + " · " + it.location + "]\n" + it.text
+            }.take(budget)
+            return@withContext DocumentRecall(text, chunks.size, selected.size,
+                (System.nanoTime() - started) / 1_000_000)
+        }
+        val query = VectorMath.normalized(embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY))
+        val ranked = chunks.map { chunk ->
+            val vector = VectorMath.normalized(embeddingRuntime.embed(chunk.text, EmbeddingPurpose.PASSAGE))
+            chunk to VectorMath.cosineNormalized(query, vector)
+        }.sortedByDescending { it.second }
+        val selected = ranked.take(MAX_DOCUMENT_RECALL_CHUNKS).sortedBy { it.first.index }.map { it.first }
+        val builder = StringBuilder()
+        var included = 0
+        for (chunk in selected) {
+            val section = "[Document source: " + safeName + " · " + chunk.location + " · local semantic match]\n"
+            val addition = section + chunk.text + "\n\n"
+            if (builder.length + addition.length > budget) continue
+            builder.append(addition)
+            included++
+        }
+        DocumentRecall(builder.toString().trim(), chunks.size, included,
+            (System.nanoTime() - started) / 1_000_000)
+    }
+
     private fun indexGraphTurn(user: Message, assistant: Message) {
         val store = graphStore ?: return
         val sourceHash = hash(user.id)
@@ -251,6 +297,7 @@ internal class UnifiedContextEngine(
         private const val MAX_GRAPH_CONCEPTS = 8
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24
+        private const val MAX_DOCUMENT_RECALL_CHUNKS = 6
         private val CONCEPT_PATTERN = Regex("[\\\\p{L}]{5,}")
         private val GRAPH_STOP_WORDS = setOf(
             "adalah", "antara", "apabila", "bahawa", "belum", "boleh", "dalam",
@@ -259,5 +306,56 @@ internal class UnifiedContextEngine(
             "could", "should", "these", "those", "where", "which", "while", "after",
             "before", "from", "have", "been", "were", "will", "your", "with"
         )
+    }
+}
+
+
+internal data class DocumentTextChunk(
+    val index: Int,
+    val location: String,
+    val text: String
+)
+
+/** Bounded structural chunking; preserves PDF page markers and Markdown headings. */
+internal object DocumentTextChunker {
+    private const val CHUNK_CHARS = 1_200
+    private const val OVERLAP_CHARS = 160
+    private const val MAX_CHUNKS = 80
+
+    fun chunk(input: String): List<DocumentTextChunk> {
+        val source = input.replace("\u0000", "").trim()
+        if (source.isBlank()) return emptyList()
+        val sections = mutableListOf<Pair<String, String>>()
+        var location = "Section 1"
+        val body = StringBuilder()
+        fun flush() {
+            val value = body.toString().trim()
+            if (value.isNotBlank()) sections += location to value
+            body.clear()
+        }
+        for (line in source.lines()) {
+            val page = Regex("^Halaman\\s+(\\d+)\\s*:", RegexOption.IGNORE_CASE).find(line.trim())
+            val heading = Regex("^#{1,3}\\s+(.+)$").find(line.trim())
+            if (page != null || heading != null) {
+                flush()
+                location = if (page != null) "Page " + page.groupValues[1]
+                    else heading?.groupValues?.get(1)?.trim()?.take(100) ?: location
+            }
+            body.append(line).append('\n')
+        }
+        flush()
+        val chunks = mutableListOf<DocumentTextChunk>()
+        for ((section, text) in sections) {
+            var start = 0
+            while (start < text.length && chunks.size < MAX_CHUNKS) {
+                val end = minOf(text.length, start + CHUNK_CHARS)
+                val value = text.substring(start, end).trim()
+                if (value.isNotBlank()) chunks += DocumentTextChunk(chunks.size, section, value)
+                if (end >= text.length) break
+                start = (end - OVERLAP_CHARS).coerceAtLeast(start + 1)
+            }
+            if (chunks.size >= MAX_CHUNKS) break
+        }
+        return chunks
     }
 }
