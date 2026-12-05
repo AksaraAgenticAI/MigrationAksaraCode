@@ -19,6 +19,9 @@ NOTICES = (
     "assets/licenses/jni-MIT.txt",
     "assets/licenses/GOOGLE-ML-KIT-TERMS-SOURCE.md",
     "assets/licenses/ANDROID-SDK-LICENSE-SOURCE.md",
+    "assets/licenses/TERMUX-TERMINAL-LIBRARIES-SOURCE.md",
+    "assets/licenses/THIRD-PARTY-LICENSES.txt",
+    "assets/licenses/THIRD-PARTY-RUST-LICENSES.html",
     "assets/licenses/ONNX-Runtime-MIT.txt",
     "assets/licenses/Apache-2.0.txt",
 )
