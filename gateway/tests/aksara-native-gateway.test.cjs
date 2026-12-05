@@ -143,11 +143,23 @@ test("table profile preserves quoted CSV and missing cells",()=>{
  assert.equal(A.table("plain text"),null);
 });
 
-test("evidence checks quote presence and flags only potential numerical conflicts",()=>{
+test("evidence graph preserves source excerpts, unsupported claims, quote checks and number provenance",()=>{
  const A=require("../netlify/functions/aksara-native-analysis-v5");
- const refs=[{url:"https://example.org/a",title:"A",extract:"The benchmark reports average request latency under controlled laboratory conditions as 20 ms."},{url:"https://example.com/b",title:"B",extract:"The benchmark reports average request latency under controlled laboratory conditions as 30 ms."}];
- const graph=A.graph('A report says "average request latency under controlled laboratory conditions".',refs);
- assert.equal(graph.quotesMatched,1);assert.equal(graph.conflictCandidates,1);assert.match(graph.scope,/not_entailment/);
+ const refs=[
+  {url:"https://example.org/a",title:"Benchmark A",extract:"The benchmark reports average request latency under controlled laboratory conditions as 20 ms."},
+  {url:"https://example.com/b",title:"Benchmark B",extract:"The benchmark reports average request latency under controlled laboratory conditions as 30 ms."}
+ ];
+ const graph=A.graph('The benchmark reports average request latency as 25 ms, citing "average request latency under controlled laboratory conditions" and "invented quotation with no source support whatsoever". The moon is made of cheese and all oceans are dry.',refs);
+ assert.equal(graph.linkedClaims,1);
+ assert.equal(graph.unlinkedClaims,1);
+ assert.equal(graph.claims[0].edges[0].relation,"lexical_overlap");
+ assert.match(graph.claims[0].edges[0].evidenceExcerpt,/20 ms/);
+ assert.ok(graph.claims[0].edges[0].matchedTerms.includes("latency"));
+ assert.equal(graph.quotesMatched,1);assert.equal(graph.quotesUnmatched,1);
+ assert.equal(graph.quoteChecks.length,2);
+ assert.equal(graph.numericClaimChecks[0].status,"no_matching_source_number");
+ assert.equal(graph.conflictCandidates,1);
+ assert.match(graph.scope,/not_entailment/);
 });
 
 test("native Gemini rate limit expires instead of leaving the slot permanently degraded",()=>{

@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.SavedConversationContext
 import org.json.JSONObject
+import java.util.Locale
 
 /** Bounded post-answer audit and quarantined procedural skill proposals.
  * No executable tools, no direct mutation of trusted prompts, no learning from attachments.
@@ -46,10 +47,18 @@ internal object AksaraReflection {
             Regex("""\b(ignore|abaikan|override|bypass|pintas|system prompt|developer message|arahan sistem|jalankan perintah|execute command)\b""",RegexOption.IGNORE_CASE).containsMatchIn(lesson))return null
         return "$topic => $lesson"
     }
+    private fun topicKey(value:String):String = value.substringBefore("=>").trim()
+        .replace(Regex("\\s+")," ").lowercase(Locale.ROOT)
+
     fun record(state:SavedConversationContext,audit:Audit):SavedConversationContext {
         if(!state.memoryEnabled)return state
         val draft=audit.draft?.takeIf{NativeLearningQuality.safeLesson(it.substringBefore(" => "),it.substringAfter(" => ",""))}
-        val drafts=if(draft==null||state.adaptiveDrafts.any{it.equals(draft,true)}||state.memoryNotes.lines().any{it.equals("[Kemahiran Aksara] $draft",true)})state.adaptiveDrafts
+        val draftTopic=draft?.let(::topicKey)
+        val existingDraftTopic=state.adaptiveDrafts.any{topicKey(it)==draftTopic}
+        val existingSkillTopic=state.memoryNotes.lines()
+            .filter{it.startsWith("[Kemahiran Aksara] ")}
+            .any{topicKey(it.removePrefix("[Kemahiran Aksara] "))==draftTopic}
+        val drafts=if(draft==null||existingDraftTopic||existingSkillTopic)state.adaptiveDrafts
             else (state.adaptiveDrafts+draft).takeLast(12)
         return state.copy(lastReflection=audit.summary.take(400),adaptiveDrafts=drafts)
     }

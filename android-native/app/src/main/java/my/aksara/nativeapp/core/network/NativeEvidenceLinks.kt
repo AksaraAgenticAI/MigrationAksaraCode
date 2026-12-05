@@ -2,7 +2,15 @@ package my.aksara.nativeapp.core.network
 
 import org.json.JSONObject
 
-data class NativeEvidenceLink(val claimId:String,val claim:String,val sourceTitle:String,val sourceUrl:String,val relation:String)
+data class NativeEvidenceLink(
+    val claimId:String,
+    val claim:String,
+    val sourceTitle:String,
+    val sourceUrl:String,
+    val relation:String,
+    val matchedTerms:List<String> = emptyList(),
+    val evidenceExcerpt:String = ""
+)
 internal object NativeEvidenceLinks {
     fun parse(item:JSONObject):List<NativeEvidenceLink>{
         val graph=item.optJSONObject("evidenceGraph")?:return emptyList()
@@ -27,7 +35,14 @@ internal object NativeEvidenceLinks {
                 val e=edges.optJSONObject(j)?:continue
                 val source=allowed[e.optString("source")]?:continue
                 val relation=e.optString("relation")
-                if(relation in setOf("cited","lexical_overlap"))result.add(NativeEvidenceLink(id,text,source.first,source.second,relation))
+                if(relation in setOf("cited","lexical_overlap")){
+                    val terms=e.optJSONArray("matchedTerms")
+                    val matchedTerms=if(terms==null) emptyList() else (0 until minOf(terms.length(),12))
+                        .mapNotNull{terms.optString(it).takeIf{value->value.matches(Regex("[\\p{L}\\p{N}]{3,40}"))}}
+                    val excerpt=if(relation=="lexical_overlap")e.optString("evidenceExcerpt")
+                        .filterNot{Character.isISOControl(it)}.take(360) else ""
+                    result.add(NativeEvidenceLink(id,text,source.first,source.second,relation,matchedTerms,excerpt))
+                }
             }
         }
         return result.distinct().take(36)
