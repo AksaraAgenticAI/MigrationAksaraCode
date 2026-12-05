@@ -126,12 +126,11 @@ internal class OnnxTextEmbeddingRuntime(
                 val values = output.floatBuffer
                 val raw = FloatArray(values.remaining())
                 values.get(raw)
-                val pooled = when (raw.size) {
-                    expectedDimensions -> raw
-                    encoded.inputIds.size * expectedDimensions -> meanPool(
-                        raw, encoded.attentionMask, expectedDimensions
-                    )
-                    else -> error("Embedding model output dimensions do not match its manifest.")
+                val layout = OnnxOutputShapePolicy.layout(output.info.shape, encoded.inputIds.size, expectedDimensions)
+                val pooled = when (layout) {
+                    OnnxOutputShapePolicy.Layout.POOLED -> raw
+                    OnnxOutputShapePolicy.Layout.TOKEN_EMBEDDINGS ->
+                        meanPool(raw, encoded.attentionMask, expectedDimensions)
                 }
                 VectorMath.normalized(pooled)
             }
@@ -189,5 +188,21 @@ internal class OnnxTextEmbeddingRuntime(
     companion object {
         private const val MAX_INPUT_CHARS = 4000
         private const val MAX_MODEL_BYTES = 256L * 1024L * 1024L
+    }
+}
+
+
+/** Validate actual runtime tensor rank, batch, sequence and feature dimensions before pooling. */
+internal object OnnxOutputShapePolicy {
+    enum class Layout { POOLED, TOKEN_EMBEDDINGS }
+
+    fun layout(shape: LongArray, sequenceLength: Int, dimensions: Int): Layout {
+        require(sequenceLength in 1..TokenizedInput.MAX_SEQUENCE_LENGTH && dimensions in 1..4096)
+        if (shape.contentEquals(longArrayOf(1L, dimensions.toLong()))) return Layout.POOLED
+        if (shape.size == 3 && shape[0] == 1L &&
+            shape[1] == sequenceLength.toLong() && shape[2] == dimensions.toLong()) {
+            return Layout.TOKEN_EMBEDDINGS
+        }
+        throw IllegalArgumentException("Embedding model output tensor shape does not match its manifest.")
     }
 }
