@@ -16,7 +16,7 @@ test('full workstation uses arm64 sealed payload, network-isolated checks, singl
   assert.match(wf,/ubuntu-24\.04-arm/);
   assert.match(wf,/integration\/cortex-full-workstation/);
   assert.match(wf,/payloadSha256/);
-  assert.match(wf,/APK exceeds single-file delivery budget/);
+  assert.match(wf,/APK exceeds (?:4 GB )?single-file delivery budget/);
 });
 test('fresh initialization checks actual local execution before a durable receipt',()=>{
   assert.match(runtime,/if \(!installed\(context\)\)/);
