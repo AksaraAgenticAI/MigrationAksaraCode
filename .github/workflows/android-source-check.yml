@@ -72,7 +72,27 @@ jobs:
           cargo metadata --locked --format-version 1 --no-deps
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
-        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
+        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug
+      - name: Verify real E5 ONNX CPU inference
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/e5-verify"
+          "$RUNNER_TEMP/e5-verify/bin/python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
+            numpy==2.2.6 onnxruntime==1.22.0 tokenizers==0.21.1
+          apk=android-native/app/build/outputs/apk/debug/app-debug.apk
+          model="$RUNNER_TEMP/e5-model_O4.onnx"
+          tokenizer="$RUNNER_TEMP/e5-tokenizer.json"
+          python3 - "$apk" "$model" "$tokenizer" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              with archive.open("assets/e5-small/model_O4.onnx") as source, open(sys.argv[2], "wb") as target:
+                  while chunk := source.read(1024 * 1024):
+                      target.write(chunk)
+              with archive.open("assets/e5-small/tokenizer.json") as source, open(sys.argv[3], "wb") as target:
+                  while chunk := source.read(1024 * 1024):
+                      target.write(chunk)
+          PY
+          "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_e5_onnx_runtime.py "$model" "$tokenizer"
       - name: Run P2 Knowledge Graph JVM tests
         if: github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline'
         working-directory: android-native
