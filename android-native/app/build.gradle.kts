@@ -113,6 +113,11 @@ val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
 }
 
 android {
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/termux/Android.mk")
+        }
+    }
     ndkVersion = "29.0.13113456"
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
@@ -179,6 +184,8 @@ android {
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
+        // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
+        jniLibs.pickFirsts += setOf("**/libtermux.so")
         jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
@@ -258,6 +265,11 @@ val bundleOfficialSkills = tasks.register<Exec>("bundleOfficialSkills") {
     commandLine("python3", script.absolutePath, "--output", officialSkillsOutput.get().asFile.absolutePath)
 }
 android {
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/termux/Android.mk")
+        }
+    }
     namespace = "my.aksara.nativeapp"
     compileSdk = if (enableLinuxModernProbe) 36 else 35
     defaultConfig {
@@ -331,6 +343,8 @@ android {
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
+        // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
+        jniLibs.pickFirsts += setOf("**/libtermux.so")
         jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
