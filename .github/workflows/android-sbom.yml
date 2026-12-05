@@ -47,6 +47,9 @@ jobs:
       - name: Resolve Android runtime dependencies and generate CycloneDX SBOM
         working-directory: android-native
         run: ./gradlew --no-daemon --init-script ci/sbom.init.gradle cyclonedxBom
+      - name: Bundle all embedded Android dependency license texts
+        working-directory: android-native
+        run: python3 ci/render_sbom_license_texts.py build/reports/cyclonedx/bom.json build/reports/THIRD-PARTY-LICENSES.txt
       - name: Render third-party license metadata index
         working-directory: android-native
         run: python3 ci/render_sbom_license_index.py build/reports/cyclonedx/bom.json build/reports/THIRD-PARTY-LICENSE-INDEX.md
@@ -57,6 +60,7 @@ jobs:
             android-native/build/reports/cyclonedx/bom.json
             android-native/build/reports/cyclonedx/rust-bom.json
             android-native/build/reports/cyclonedx/rust-third-party-licenses.html
+            android-native/build/reports/THIRD-PARTY-LICENSES.txt
             android-native/build/reports/THIRD-PARTY-LICENSE-INDEX.md
             android-native/build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
           if-no-files-found: error
