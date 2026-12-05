@@ -3,27 +3,78 @@ package my.aksara.nativeapp.core.mcp
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Small, fail-closed subset of JSON Schema used to validate MCP tool arguments locally. */
+/** Fail-closed JSON Schema subset for MCP tool arguments. Unsupported constraints reject the tool. */
 internal object McpArgumentSchema {
+    fun validateSchema(schema: JSONObject) {
+        validateSchemaNode(schema, 0)
+        require(schema.optString("type") == "object") {
+            "MCP tool input schema must declare an object at its root."
+        }
+    }
+
     fun validate(arguments: JSONObject, schema: JSONObject) {
         require(arguments.toString().length <= MAX_ARGUMENT_CHARS)
         validateValue(arguments, schema, 0)
     }
 
+    private fun validateSchemaNode(schema: JSONObject, depth: Int) {
+        require(depth <= MAX_DEPTH) { "MCP input schema is nested too deeply." }
+        val allowed = setOf(
+            "type", "properties", "required", "additionalProperties", "items", "enum",
+            "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems",
+            "minProperties", "maxProperties", "description", "title", "$schema"
+        )
+        val keys = schema.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            require(key in allowed) { "MCP tool schema uses an unsupported constraint: $key" }
+        }
+        val type = schema.optString("type")
+        require(type in setOf("object", "array", "string", "integer", "number", "boolean", "null")) {
+            "MCP tool schema declares an unsupported type."
+        }
+        schema.optJSONObject("properties")?.let { properties ->
+            require(properties.length() <= MAX_PROPERTIES)
+            val names = properties.keys()
+            while (names.hasNext()) {
+                val name = names.next()
+                require(name.isNotBlank() && name.length <= 128)
+                validateSchemaNode(properties.getJSONObject(name), depth + 1)
+            }
+        }
+        schema.optJSONArray("required")?.let { required ->
+            require(required.length() <= MAX_PROPERTIES)
+            val names = (0 until required.length()).map { required.getString(it) }
+            require(names.all { it.isNotBlank() && it.length <= 128 } && names.distinct().size == names.size)
+        }
+        if (schema.has("additionalProperties")) {
+            require(schema.get("additionalProperties") is Boolean) {
+                "Schema-valued additionalProperties is not supported."
+            }
+        }
+        schema.optJSONObject("items")?.let { validateSchemaNode(it, depth + 1) }
+        schema.optJSONArray("enum")?.let { require(it.length() in 1..MAX_ENUM_VALUES) }
+        listOf("minimum", "maximum").forEach { key ->
+            if (schema.has(key)) require(schema.get(key) is Number &&
+                schema.optDouble(key).isFinite()) { "MCP schema numeric bound is invalid." }
+        }
+        listOf("minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties")
+            .forEach { key -> if (schema.has(key)) require(schema.optInt(key, -1) >= 0) }
+    }
+
     private fun validateValue(value: Any, schema: JSONObject, depth: Int) {
         require(depth <= MAX_DEPTH) { "MCP input schema is nested too deeply." }
-        val type = schema.optString("type").ifBlank {
-            if (schema.has("properties") || schema.has("required")) "object" else ""
-        }
-
+        val type = schema.optString("type")
         when (type) {
             "object" -> {
                 require(value is JSONObject) { "MCP argument must be an object." }
                 val properties = schema.optJSONObject("properties") ?: JSONObject()
                 val required = schema.optJSONArray("required") ?: JSONArray()
                 require(properties.length() <= MAX_PROPERTIES && required.length() <= MAX_PROPERTIES)
+                if (schema.has("minProperties")) require(value.length() >= schema.optInt("minProperties"))
+                if (schema.has("maxProperties")) require(value.length() <= schema.optInt("maxProperties"))
                 for (i in 0 until required.length()) {
-                    val key = required.optString(i)
+                    val key = required.getString(i)
                     require(key.isNotBlank() && value.has(key) && value.opt(key) != JSONObject.NULL) {
                         "MCP required argument is missing: $key"
                     }
@@ -71,8 +122,7 @@ internal object McpArgumentSchema {
             }
             "boolean" -> require(value is Boolean) { "MCP argument must be a boolean." }
             "null" -> require(value == JSONObject.NULL) { "MCP argument must be null." }
-            "" -> Unit
-            else -> throw IllegalArgumentException("Unsupported MCP schema type: $type")
+            else -> throw IllegalArgumentException("MCP argument schema type is missing or unsupported.")
         }
 
         val enumValues = schema.optJSONArray("enum")
@@ -94,4 +144,5 @@ internal object McpArgumentSchema {
     private const val MAX_ARRAY_ITEMS = 128
     private const val MAX_STRING_CHARS = 8192
     private const val MAX_ARGUMENT_CHARS = 32_000
+    private const val MAX_ENUM_VALUES = 64
 }
