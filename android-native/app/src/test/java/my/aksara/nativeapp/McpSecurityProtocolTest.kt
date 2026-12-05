@@ -1,0 +1,136 @@
+package my.aksara.nativeapp
+
+import kotlinx.coroutines.runBlocking
+import my.aksara.nativeapp.core.mcp.McpArgumentSchema
+import my.aksara.nativeapp.core.mcp.McpEndpointPolicy
+import my.aksara.nativeapp.core.mcp.McpServerRegistry
+import my.aksara.nativeapp.core.mcp.McpServerRegistryCodec
+import my.aksara.nativeapp.core.mcp.McpSseParser
+import my.aksara.nativeapp.core.mcp.StreamableMcpClient
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
+
+class McpSecurityProtocolTest {
+    @Test fun rejectsPrivateAndReservedDnsTargets() {
+        listOf("10.1.2.3", "172.20.1.2", "192.168.1.1", "100.64.0.1", "169.254.1.1", "127.0.0.1")
+            .forEach { assertFalse("$it must not be a remote MCP target",
+                McpEndpointPolicy.isPublicAddress(InetAddress.getByName(it))) }
+        assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("fd12::1")))
+        assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("fe80::1")))
+        assertTrue(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("8.8.8.8")))
+    }
+
+    @Test fun productionEndpointRequiresHttpsAndNoEmbeddedCredentials() {
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate("http://example.com/mcp", allowLocalDevelopment = false)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate("https://user:pass@example.com/mcp", allowLocalDevelopment = false)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate("https://example.com/mcp?token=secret", allowLocalDevelopment = false)
+        }
+        assertEquals("https", McpEndpointPolicy.validate(
+            "https://mcp.example.com/api", allowLocalDevelopment = false).scheme)
+    }
+
+    @Test fun sseParserJoinsDataLinesAndMatchesRequestId() {
+        val body = "event: message\ndata: {\"jsonrpc\":\"2.0\",\ndata: \"id\":7,\"result\":{\"ok\":true}}\n\n"
+        val parsed = McpSseParser.response(body, 7)
+        assertTrue(parsed.getJSONObject("result").getBoolean("ok"))
+        assertThrows(IllegalArgumentException::class.java) {
+            McpSseParser.response(body, 8)
+        }
+    }
+
+    @Test fun registryCodecRoundTripsOnlyBoundedHttpsRegistrations() {
+        val row = McpServerRegistry.Registration(
+            id = "server-1",
+            name = "Research",
+            endpoint = "https://mcp.example.com/api",
+            bearerToken = "secret-token",
+            allowedTools = setOf("search", "fetch"),
+            createdAt = 1_800_000_000_000L
+        )
+        val decoded = McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(row)))
+        assertEquals(row, decoded.single())
+        val invalid = row.copy(endpoint = "http://127.0.0.1:8080/mcp")
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(listOf(invalid))
+        }
+    }
+
+    @Test fun schemaRejectsUnsupportedValidationKeywordsAndInvalidArguments() {
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validateSchema(JSONObject()
+                .put("type", "object")
+                .put("properties", JSONObject().put("path", JSONObject()
+                    .put("type", "string").put("pattern", ".*"))))
+        }
+        val schema = JSONObject().put("type", "object")
+            .put("required", JSONArray().put("query"))
+            .put("properties", JSONObject().put("query", JSONObject()
+                .put("type", "string").put("minLength", 2)))
+            .put("additionalProperties", false)
+        McpArgumentSchema.validateSchema(schema)
+        McpArgumentSchema.validate(JSONObject().put("query", "hello"), schema)
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject().put("query", "x"), schema)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpArgumentSchema.validate(JSONObject().put("query", "hello").put("shell", "id"), schema)
+        }
+    }
+
+    @Test fun streamableHttpNegotiatesSseAndRequiresApprovalAndAllowlist() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}"""))
+            server.enqueue(MockResponse().setResponseCode(202))
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream")
+                .setBody("""event: message
+data: {"jsonrpc":"2.0",
+data: "id":2,"result":{"tools":[{"name":"search","description":"Search","inputSchema":{"type":"object","properties":{"query":{"type":"string","minLength":2}},"required":["query"],"additionalProperties":false}}]}}
+
+"""))
+            server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"ok"}],"isError":false}}"""))
+
+            val client = StreamableMcpClient(
+                endpoint = server.url("/mcp").toString(),
+                bearerToken = null,
+                allowedTools = setOf("search"),
+                client = OkHttpClient.Builder().callTimeout(3, TimeUnit.SECONDS).build(),
+                allowLocalDevelopment = true
+            )
+            try {
+                assertEquals("search", client.connectAndListTools().single().name)
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { client.callTool("search", JSONObject().put("query", "hello"), userApproved = false) }
+                }
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { client.callTool("shell", JSONObject(), userApproved = true) }
+                }
+                val result = client.callTool("search", JSONObject().put("query", "hello"), userApproved = true)
+                assertFalse(result.isError)
+                assertEquals("ok", result.content.getJSONObject(0).getString("text"))
+            } finally {
+                client.close()
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+}
