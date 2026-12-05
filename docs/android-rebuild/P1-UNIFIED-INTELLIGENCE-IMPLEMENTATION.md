@@ -29,7 +29,7 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 
 ### P1.1 — ONNX embedding runtime
 - Selected model: `intfloat/multilingual-e5-small` (MIT), multilingual retrieval model with 384-dimensional embeddings.
-- Selected upstream ONNX artifact: `onnx/model_O4.onnx` at revision `ccc66d3`, SHA-256 `4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0` (upstream listing: 235 MB).
+- Selected upstream ONNX artifact: `onnx/model_O4.onnx` at immutable revision `ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3`, SHA-256 `4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0` (upstream listing: 235 MB).
 - Paired tokenizer: upstream `onnx/tokenizer.json` at the same revision, SHA-256 `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39` (upstream listing: 17.1 MB).
 - Tokenizer adapter uses a project-built Hugging Face Rust `tokenizers` 0.22.1 JNI library, with `jni` 0.21.1. It reads only the verified local JSON file; no Hub resolver or remote tokenization is used.
 - The tokenizer JNI library is built for Android ARM64 with NDK 29 and an explicit `-Wl,-z,max-page-size=16384` linker argument. The obsolete prebuilt DJL Android tokenizer was rejected because its published binary is not 16 KB page aligned.
