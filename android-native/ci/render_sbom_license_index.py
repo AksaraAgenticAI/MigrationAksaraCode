@@ -44,7 +44,8 @@ for component in components:
             missing_metadata.append(f"{name}@{version}")
             labels = ["MISSING: manual review required"]
         if labels and not text_present:
-            missing_text.append(f"{name}@{version} ({', '.join(labels)})")
+            source_hint = f"; upstream: {', '.join(sorted(set(source_urls)))}" if source_urls else ""
+            missing_text.append(f"{name}@{version} ({', '.join(labels)}){source_hint}")
         text_status = "Embedded" if text_present else "Not embedded; obtain/review upstream notice"
     safe_sources = "<br>".join(f"[upstream]({url.replace('|', '%7C')})" for url in sorted(set(source_urls)))
     safe_name = name.replace("|", "\\|")
@@ -52,6 +53,11 @@ for component in components:
     safe_purl = purl.replace("|", "\\|")
     lines.append(f"| {safe_name} | {safe_version} | {', '.join(labels)} | {text_status} | {safe_sources} | {safe_purl} |")
 external_count = len(components) - len(project_owned)
+if source.name == "rust-bom.json":
+    lines += [
+        "",
+        "Full upstream license texts for Rust crates are generated separately with cargo-about and packaged in the Android app at assets/licenses/THIRD-PARTY-RUST-LICENSES.html.",
+    ]
 lines += [
     "",
     f"Components inventoried: **{len(components)}**",
