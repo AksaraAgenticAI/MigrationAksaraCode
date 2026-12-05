@@ -192,3 +192,16 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.match(cortex,/bubbleTint=if\(fromUser\)AksaraUnifiedGlass\.userBubble else AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
 });
+
+test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
+ const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
+ const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
+ assert.match(brain,/const REVISION=12/);
+ const roster=mesh.match(/CHAT_PROVIDERS=Object\\.freeze\\(\\[([^\\]]+)\\]\\)/);
+ assert.ok(roster,"Adaptive AI chat provider registry exists");
+ assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
+  ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
+ for(const fact of ["Gemini Live","AI Horde","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
+  assert.ok(brain.includes(fact),fact);
+ assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
+});
