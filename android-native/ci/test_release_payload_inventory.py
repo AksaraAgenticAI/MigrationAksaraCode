@@ -1,4 +1,5 @@
-import importlib.util, io, pathlib, tempfile, tarfile, unittest, zipfile
+import importlib.util, io, json, pathlib, sys, tempfile, tarfile, unittest, zipfile
+from unittest.mock import patch
 SCRIPT = pathlib.Path(__file__).with_name('inventory_release_payload.py')
 spec = importlib.util.spec_from_file_location('inventory_release_payload', SCRIPT)
 mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
@@ -13,6 +14,19 @@ class InventoryTests(unittest.TestCase):
             rows=mod.apk_inventory(p)
             self.assertEqual({r['category'] for r in rows},{'native_library_or_executable','font'})
             self.assertTrue(all(len(r['sha256'])==64 for r in rows))
+
+    def test_apk_only_writes_inventory_without_rootfs_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d); apk=root/'app.apk'; output=root/'inventory'
+            with zipfile.ZipFile(apk,'w') as z:
+                z.writestr('assets/THIRD_PARTY_NOTICES.md',b'notices')
+            with patch.object(sys,'argv',['inventory_release_payload.py','--apk',str(apk),
+                '--source-commit','309b9a9f3bdf739fb2d806a0ee785f08516acce8','--output',str(output)]):
+                mod.main()
+            result=json.loads((output/'release-payload-inventory.json').read_text())
+            self.assertEqual(result['rootfs_packages'],[])
+            self.assertEqual(result['rootfs_copyright_documents'],[])
+            self.assertEqual(result['summary']['files'],1)
 
     def test_rootfs_package_and_copyright_link(self):
         with tempfile.TemporaryDirectory() as d:
