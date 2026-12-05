@@ -39,7 +39,10 @@ internal class UnifiedContextEngine(
             vectorIndex.retainModelVersion(modelVersion)
             var indexed = 0
             var previousUser: Message? = null
+            // Rebuild only the most recent 60 complete turns; older records remain in the
+            // encrypted canonical archive and are never bulk-embedded on first use.
             val localSafe = NativeEpisodicMemory.cloudHistory(messages)
+                .takeLast(MAX_REBUILD_MESSAGES)
             for (row in localSafe) {
                 if (row.role == "user") {
                     previousUser = row
@@ -124,6 +127,8 @@ internal class UnifiedContextEngine(
     }
 
     private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
+
+    companion object { private const val MAX_REBUILD_MESSAGES = 120 }
         .digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
 }
