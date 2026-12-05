@@ -93,7 +93,7 @@
   },
   {
     "question": "Apa Itu Aksara Intelligence V9?",
-    "answer": "**Aksara Intelligence V9** mengurus registry strategi native, termasuk core playbook dan adaptasi yang tersedia. Ia bukan 150 model baharu.\n\n**Aksara Shared Brain V12** menyelaraskan identiti, provider roster, memory, Knowledge Graph, Documents, MCP, batas native runtime dan prinsip keselamatan merentasi provider. Registry skills, retrieval dan Adaptive Thinking menentukan cara kerja; model cloud memberikan inferens, sementara Native Bridge hanya melaksanakan capability yang disokong."
+    "answer": "**Aksara Intelligence V9** mempunyai 150 entri skill/playbook: 100 core playbook, 40 adaptasi NVIDIA dan 10 adaptasi Hermes. Ini bukan 150 model. Registry native memilih playbook terhad mengikut tugasan; pemilihan memberi panduan, bukan permission atau bukti tindakan.\n\n**Aksara Shared Brain V12** menyelaraskan identiti, provider roster, memory, Knowledge Graph, Documents, MCP, batas native runtime dan prinsip keselamatan merentasi provider. Model cloud memberi inferens; Native Bridge hanya melaksanakan capability yang disokong."
   },
   {
     "question": "Macam Mana Skill Dipilih?",
