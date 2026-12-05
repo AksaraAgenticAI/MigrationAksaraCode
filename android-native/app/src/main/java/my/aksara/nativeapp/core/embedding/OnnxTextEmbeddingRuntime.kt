@@ -51,7 +51,8 @@ internal class OnnxTextEmbeddingRuntime(
     private val environment by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         OrtEnvironment.getEnvironment()
     }
-    private val session by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    private data class LoadedSession(val options: OrtSession.SessionOptions, val session: OrtSession)
+    private val loadedDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         require(modelFile.isFile && modelFile.length() in 1..MAX_MODEL_BYTES) {
             "ONNX embedding model is missing or outside the allowed size."
         }
@@ -62,20 +63,24 @@ internal class OnnxTextEmbeddingRuntime(
         try {
             options.setIntraOpNumThreads(intraOpThreads)
             options.setInterOpNumThreads(1)
-            environment.createSession(modelFile.absolutePath, options)
-        } finally {
+            LoadedSession(options, environment.createSession(modelFile.absolutePath, options))
+        } catch (failure: Throwable) {
             options.close()
+            throw failure
         }
     }
+    private val loaded by loadedDelegate
+    private var closed = false
 
     @Synchronized
     fun embed(text: String): FloatArray {
         require(text.isNotBlank() && text.length <= MAX_INPUT_CHARS)
+        check(!closed) { "Embedding runtime is closed." }
         val encoded = tokenizer.encode(text, TokenizedInput.MAX_SEQUENCE_LENGTH)
         val activeTokens = encoded.attentionMask.count { it == 1L }
         require(activeTokens in 1..TokenizedInput.MAX_SEQUENCE_LENGTH)
 
-        val current = session
+        val current = loaded.session
         val inputNames = current.inputNames
         require("input_ids" in inputNames && "attention_mask" in inputNames) {
             "Embedding model input signature is unsupported."
@@ -136,14 +141,15 @@ internal class OnnxTextEmbeddingRuntime(
     }
 
     override fun close() {
-        if (this::class.java.desiredAssertionStatus()) Unit
         synchronized(this) {
-            if (sessionDelegateInitialized()) runCatching { session.close() }
+            if (closed) return
+            closed = true
+            if (loadedDelegate.isInitialized()) {
+                runCatching { loaded.session.close() }
+                runCatching { loaded.options.close() }
+            }
         }
     }
-
-    private fun sessionDelegateInitialized(): Boolean =
-        runCatching { session.isInitialized() }.getOrDefault(false)
 
     companion object {
         private const val MAX_INPUT_CHARS = 4000
