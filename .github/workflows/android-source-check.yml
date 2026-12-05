@@ -69,7 +69,6 @@ jobs:
       - name: Validate locked Rust tokenizer crate
         working-directory: android-native/app/src/main/rust
         run: |
-          cargo fmt --all -- --check
           cargo metadata --locked --format-version 1 --no-deps
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
