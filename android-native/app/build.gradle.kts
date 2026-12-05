@@ -1,3 +1,8 @@
+import java.io.File as IoFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -49,8 +54,8 @@ val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
     inputs.property("e5ModelSha256", "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0")
     inputs.property("e5TokenizerSha256", "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39")
     doLast {
-        fun sha256(file: java.io.File): String {
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+        fun sha256(file: IoFile): String {
+            val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().buffered().use { input ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
@@ -59,7 +64,7 @@ val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
                     digest.update(buffer, 0, count)
                 }
             }
-            return digest.digest().joinToString("") { "%02x".format(it) }
+            return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }
         val artifacts = listOf(
             Triple(
@@ -77,16 +82,22 @@ val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
             val destination = output.resolve(relativePath)
             destination.parentFile.mkdirs()
             if (destination.isFile && sha256(destination) == expectedHash) return@forEach
-            val temporary = java.io.File(destination.parentFile, destination.name + ".partial")
+            val temporary = IoFile(destination.parentFile, destination.name + ".partial")
             temporary.delete()
             try {
-                val connection = java.net.URL(url).openConnection().apply {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.apply {
                     connectTimeout = 30_000
                     readTimeout = 180_000
                     useCaches = false
                 }
-                connection.getInputStream().use { input ->
-                    temporary.outputStream().buffered().use { target -> input.copyTo(target, 1024 * 1024) }
+                try {
+                    connection.instanceFollowRedirects = true
+                    connection.getInputStream().use { input ->
+                        temporary.outputStream().buffered().use { target -> input.copyTo(target, 1024 * 1024) }
+                    }
+                } finally {
+                    connection.disconnect()
                 }
                 check(sha256(temporary) == expectedHash) {
                     "E5-Small build asset checksum mismatch: $relativePath"
