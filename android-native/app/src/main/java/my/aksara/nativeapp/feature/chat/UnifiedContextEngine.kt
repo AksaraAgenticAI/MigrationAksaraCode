@@ -302,7 +302,7 @@ internal class UnifiedContextEngine(
         private const val MAX_GRAPH_RESULTS = 24
         private const val MAX_DOCUMENT_RECALL_CHUNKS = 6
         private const val MIN_DOCUMENT_SIMILARITY = 0.28f
-        private val CONCEPT_PATTERN = Regex("[\\\\p{L}]{5,}")
+        private val CONCEPT_PATTERN = Regex("""[\p{L}]{5,}""")
         private val GRAPH_STOP_WORDS = setOf(
             "adalah", "antara", "apabila", "bahawa", "belum", "boleh", "dalam",
             "dengan", "untuk", "kerana", "kepada", "daripada", "sebagai", "sudah",
