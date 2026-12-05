@@ -1,6 +1,6 @@
 # P1 Unified Intelligence — Implementation Contract
 
-Status: IN PROGRESS
+Status: FOUNDATION IMPLEMENTED · INTEGRATION AND VALIDATION OPEN
 Branch: `feature/p1-unified-intelligence-2026-12-05`
 Base: `main` after P0 merge `6db1a0df2f9849951668cb6853fa83e6c0c8dbb7`.
 
@@ -60,6 +60,18 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 - Record bounded, privacy-safe measurements for provider/model identity, supported modalities/tools, success/failure class, latency and context limits only when verified.
 - Use confidence/sample thresholds; unknown remains unknown.
 - Feed Adaptive Routing through a read-only profile contract first. Do not bypass quota/authentication rules, force paid providers, or switch providers mid-stream.
+
+## Current implementation status
+
+| Workstream | Implemented on this branch | Remaining before P1 can be called complete |
+|---|---|---|
+| ONNX embeddings | Lazy CPU-first ONNX runtime, SHA-256 model verification, bounded token input contract, mean pooling and L2 normalization | Reviewed multilingual model + tokenizer pair, tokenizer adapter, pinned artifact hashes/licenses, real model fixture and device memory/latency tests |
+| SQLite vector index | Rebuildable encrypted vector store, opaque source IDs, model-version invalidation, bounded cosine top-k | Database instrumentation tests, corruption/recovery tests, production archive lifecycle wiring |
+| MCP | Streamable HTTP JSON-RPC initialize, tools/list, tools/call, allowlist and per-call approval gate | Server registration/persistence, schema-level argument validation, SSE interoperability tests, cancellation/redirect/SSRF tests and a real test server |
+| Context Intelligence | Coordinator combines bounded history with local vector retrieval and existing privacy checks | Wire coordinator into ChatViewModel/WebBrainBridge request lifecycle, preserve session boundaries and memory toggles, regression-test cloud redaction and source attribution |
+| Model Capability Profiler | Empirical latency, first-token latency, fallback rate and sample-count profile from completed local chat records | Add failure observations, context/modality/tool evidence, confidence policy and read-only Adaptive Routing consumption |
+
+The new runtime is deliberately not enabled by default: no model/tokenizer artifacts are packaged, so the current app continues to use its existing retrieval path. The context coordinator and MCP client are core modules, not yet surfaced as user-facing integrations. No provider is probed automatically and no paid calls are triggered.
 
 ## Acceptance gates
 
