@@ -28,11 +28,13 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 ## Implementation sequence
 
 ### P1.1 — ONNX embedding runtime
-- Select a multilingual model suitable for Malay and English.
-- Verify model, tokenizer, ONNX Runtime and transitive dependency licenses before packaging.
-- Pin model/tokenizer revisions and SHA-256 provenance.
-- Lazy-load the runtime only when semantic retrieval is requested; never load it during app startup.
-- Keep model execution bounded by input length, sequence length, thread count and memory budget.
+- Selected model: `intfloat/multilingual-e5-small` (MIT), multilingual retrieval model with 384-dimensional embeddings.
+- Selected upstream ONNX artifact: `onnx/model_O4.onnx` at revision `ccc66d3`, SHA-256 `4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0` (upstream listing: 235 MB).
+- Paired tokenizer: upstream `onnx/tokenizer.json` at the same revision, SHA-256 `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39` (upstream listing: 17.1 MB).
+- Tokenizer adapter uses the local Hugging Face JSON/JNI path from DJL tokenizers `0.36.0` (Apache-2.0); it does not resolve model IDs or send tokenizer text to a remote service.
+- Apply E5's required `query: ` and `passage: ` prefixes according to embedding purpose.
+- Lazy-load runtime/tokenizer only when semantic retrieval is requested; never load them during app startup.
+- Keep execution bounded by 256 tokens, CPU thread count and a 256 MiB ONNX file ceiling. Model artifact fits the ceiling; peak RAM and ARM64 execution still require device measurement.
 - No model training and no fabricated embedding output. Missing/corrupt model assets must degrade to the existing retrieval path.
 
 ### P1.2 — SQLite vector index
@@ -65,13 +67,13 @@ Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, prov
 
 | Workstream | Implemented on this branch | Remaining before P1 can be called complete |
 |---|---|---|
-| ONNX embeddings | Lazy CPU-first ONNX runtime, SHA-256 model verification, bounded token input contract, mean pooling and L2 normalization | Reviewed multilingual model + tokenizer pair, tokenizer adapter, pinned artifact hashes/licenses, real model fixture and device memory/latency tests |
+| ONNX embeddings | Lazy CPU-first ONNX runtime; E5-Small model/tokenizer selected and hash-pinned; local DJL JSON tokenizer adapter; query/passage prefixes; bounded token input, mean pooling and L2 normalization | Model/tokenizer asset installer and integrity/recovery tests, real ONNX inference fixture, output signature verification and ARM64 memory/latency tests |
 | SQLite vector index | Rebuildable encrypted vector store, opaque source IDs, model-version invalidation, bounded cosine top-k | Database instrumentation tests, corruption/recovery tests, production archive lifecycle wiring |
 | MCP | Streamable HTTP JSON-RPC initialize, tools/list, tools/call, allowlist and per-call approval gate | Server registration/persistence, schema-level argument validation, SSE interoperability tests, cancellation/redirect/SSRF tests and a real test server |
 | Context Intelligence | Coordinator combines bounded history with local vector retrieval and existing privacy checks | Wire coordinator into ChatViewModel/WebBrainBridge request lifecycle, preserve session boundaries and memory toggles, regression-test cloud redaction and source attribution |
 | Model Capability Profiler | Empirical latency, first-token latency, fallback rate and sample-count profile from completed local chat records | Add failure observations, context/modality/tool evidence, confidence policy and read-only Adaptive Routing consumption |
 
-The new runtime is deliberately not enabled by default: no model/tokenizer artifacts are packaged, so the current app continues to use its existing retrieval path. The context coordinator and MCP client are core modules, not yet surfaced as user-facing integrations. No provider is probed automatically and no paid calls are triggered.
+The new runtime is deliberately not enabled by default: model/tokenizer assets are not yet installed into app-private storage and the inference path has not yet passed a real-artifact fixture. The current app therefore continues to use its existing retrieval path. The context coordinator and MCP client are core modules, not yet surfaced as user-facing integrations. No provider is probed automatically and no paid calls are triggered.
 
 ## Acceptance gates
 
