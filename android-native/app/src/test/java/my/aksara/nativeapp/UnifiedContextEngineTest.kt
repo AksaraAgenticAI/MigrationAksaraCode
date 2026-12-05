@@ -91,6 +91,22 @@ class UnifiedContextEngineTest {
         assertTrue(chunks.any { it.location == "Second section" })
     }
 
+    @Test fun memoryOffAndPrivateQueriesNeverExposeSavedMemoryNotes() = runBlocking {
+        val engine = UnifiedContextEngine(FakeIndex(), FakeEmbedding(), "e5-test-v1")
+        val rows = listOf(
+            Message("history-user", "user", "alpha target"),
+            Message("history-answer", "assistant", "A bounded historical answer")
+        )
+        val notes = "[Pilihan pengguna] Prefer jawapan ringkas tentang alpha"
+        val disabled = engine.retrieve(rows, "alpha", notes, memoryEnabled = false)
+        assertEquals("", disabled.selectedMemory)
+        assertTrue(disabled.semanticMatches.isEmpty())
+        val privateQuery = engine.retrieve(rows, "kata laluan peribadi", notes, memoryEnabled = true)
+        assertEquals("", privateQuery.selectedMemory)
+        assertTrue(privateQuery.semanticMatches.isEmpty())
+        engine.close()
+    }
+
     @Test fun memoryOffClearsDerivedIndexAndPrivateQueryDoesNotEmbed() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()

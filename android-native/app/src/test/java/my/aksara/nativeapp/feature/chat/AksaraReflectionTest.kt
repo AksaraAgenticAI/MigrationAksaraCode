@@ -22,6 +22,13 @@ class AksaraReflectionTest {
         assertTrue(ContextPolicy.selectMemory(approved.memoryNotes,"Kotlin").contains("semak hasil"))
         assertFalse(ContextPolicy.selectMemory(approved.memoryNotes,"cuaca").contains("semak hasil"))
     }
+    @Test fun draftDeduplicationUsesNormalizedTopicNotFullWording(){
+        val original=SavedConversationContext()
+        val first=AksaraReflection.record(original,AksaraReflection.Audit("first","Kotlin debugging => semak hasil"))
+        val second=AksaraReflection.record(first,AksaraReflection.Audit("second"," kotlin   debugging => jalankan ujian regresi"))
+        assertEquals(1,second.adaptiveDrafts.size)
+        assertEquals("Kotlin debugging => semak hasil",second.adaptiveDrafts.single())
+    }
     @Test fun auditNeverTreatsLinksAsProof(){
         val event=ChatEvent.Done("Jawapan","gemini",listOf("Sumber" to "https://example.com"),evidenceLevel="links_only")
         val audit=AksaraReflection.audit("kajian",event)

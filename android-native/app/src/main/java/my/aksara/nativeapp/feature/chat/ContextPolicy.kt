@@ -116,7 +116,14 @@ object ContextPolicy {
         setOf("memory","memori","ingatan"),
         setOf("test","tests","testing","ujian","menguji"),
         setOf("workflow","prosedur","langkah"),
-        setOf("code","coding","kod","pengaturcaraan")
+        setOf("code","coding","kod","pengaturcaraan"),
+        // Cross-language concept bridges improve bounded episodic recall without
+        // introducing a second embedding index or changing provider routing.
+        setOf("semantic","semantik","meaning","makna","erti"),
+        setOf("memory","memori","ingatan","remember","remembering"),
+        setOf("episodic","episodik","episode","sesi","perbualan","conversation"),
+        setOf("retrieval","retrieve","recall","carian","cari","rujuk","rujukan"),
+        setOf("context","konteks","continuity","kesinambungan","sambungan")
     )
     internal fun conceptTokens(text:String):Set<String>{
         val base=tokens(text)
