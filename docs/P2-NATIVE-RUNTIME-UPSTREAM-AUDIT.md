@@ -49,16 +49,31 @@ The llama.cpp pin is an immutable upstream snapshot associated with the b12774 p
 - Prefer a source build with a single, explicitly selected ONNX Runtime provider/version. Do not ship two copies of ONNX Runtime or assume binary compatibility across versions.
 - Speech models are separate artifacts with independent licenses, provenance, checksums and redistribution conditions.
 
-### Remaining sherpa-onnx blockers
+### ONNX Runtime compatibility decision
 
-- [ ] Determine exact ONNX Runtime version and build options for v2.0.3.
-- [ ] Compare it with Aksara's 1.31.1 dependency and decide whether to align, rebuild or isolate.
-- [ ] Inventory all vendored libraries, licenses and NOTICE requirements for the selected Android build.
-- [ ] Verify Android NDK/CMake compatibility and native ABI closure.
-- [ ] Inspect v2.0.3 Android archive contents and checksums; do not import opaque prebuilt binaries without provenance review.
-- [ ] Build ARM64 CPU-only CI target and run JNI + ASR/TTS/VAD fixture smoke tests.
+The v2.0.3 Android build script defaults to ONNX Runtime 1.28.2, but it explicitly supports externally supplied `SHERPA_ONNXRUNTIME_LIB_DIR` and `SHERPA_ONNXRUNTIME_INCLUDE_DIR`. Aksara's existing `com.microsoft.onnxruntime:onnxruntime-android:1.31.1` AAR includes the Android shared library and headers. The selected build therefore supplies those exact AAR paths to sherpa-onnx instead of allowing its script to download the default 1.28.2 runtime.
+
+The sherpa build output must contain a byte-identical copy of Aksara's `libonnxruntime.so`; CI verifies this with `cmp`. It also verifies that the sherpa JNI library has an AArch64 ELF header and a dynamic dependency on `libonnxruntime.so`, and that the C API version symbol is exported. This avoids packaging a second ONNX Runtime shared library version.
+
+### Remaining sherpa-onnx acceptance checks
+
+- [x] Resolve the version mismatch at build time by reusing the exact Aksara ONNX Runtime 1.31.1 AAR.
+- [x] Add a JNI runtime-version probe using `SherpaOnnxGetOnnxruntimeVersionStr()`.
+- [ ] Complete transitive license scan and CycloneDX SBOM for sherpa source, submodules and the ONNX Runtime AAR.
+- [ ] Build ARM64 CPU-only JNI/C API libraries in CI and verify ABI/linkage.
+- [ ] Run an Android runtime fixture test on a supported ARM64 device before enabling ASR/TTS/VAD.
 - [ ] Audit each proposed speech model independently.
-- [ ] Owner approval before adding sherpa source, Maven artifacts or native libraries.
+- [ ] Owner approval before shipping sherpa binaries or model assets.
+
+## Native build and audit implementation
+
+The P2 implementation branch adds:
+- A pinned llama.cpp CMake integration for ARM64 Android, with CPU-only flags and a host-executable smoke target.
+- A sherpa-onnx build script that consumes the exact ONNX Runtime 1.31.1 AAR already used by Aksara.
+- A JNI probe for the ONNX Runtime version linked into sherpa.
+- A native source audit workflow that generates ScanCode license/copyright inventories and CycloneDX SBOMs from pinned upstream source trees and the ONNX Runtime AAR.
+
+These checks are not considered passed until the corresponding GitHub Actions jobs complete successfully and their artifacts are reviewed.
 
 ## Aksara-specific compatibility constraints
 
