@@ -126,9 +126,12 @@ internal class UnifiedContextEngine(
         runCatching { embeddingRuntime.close() }
     }
 
-    private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
+    private fun hash(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
-    companion object { private const val MAX_REBUILD_MESSAGES = 120 }
-        .digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    companion object {
+        private const val MAX_REBUILD_MESSAGES = 120
+    }
 }
