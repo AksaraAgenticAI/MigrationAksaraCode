@@ -7,9 +7,9 @@ const MAX_SEQUENCE_LENGTH: usize = 256;
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_my_aksara_nativeapp_core_embedding_HfJsonEmbeddingTokenizer_nativeCreate(
-    mut env: JNIEnv,
-    _this: JObject,
-    tokenizer_json: JByteArray,
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    tokenizer_json: JByteArray<'_>,
 ) -> jlong {
     let bytes = match env.convert_byte_array(&tokenizer_json) {
         Ok(value) if !value.is_empty() && value.len() <= 24 * 1024 * 1024 => value,
@@ -34,7 +34,7 @@ pub extern "system" fn Java_my_aksara_nativeapp_core_embedding_HfJsonEmbeddingTo
     mut env: JNIEnv,
     _this: JObject,
     tokenizer_ptr: jlong,
-    text: JString,
+    text: JString<'_>,
 ) -> jintArray {
     if tokenizer_ptr == 0 {
         return std::ptr::null_mut();
@@ -75,7 +75,7 @@ pub extern "system" fn Java_my_aksara_nativeapp_core_embedding_HfJsonEmbeddingTo
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_my_aksara_nativeapp_core_embedding_HfJsonEmbeddingTokenizer_nativeDestroy(
-    _env: JNIEnv,
+    _env: JNIEnv<'_>,
     _this: JObject,
     tokenizer_ptr: jlong,
 ) {
