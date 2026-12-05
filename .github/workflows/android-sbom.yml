@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Commit generated license bundles to the PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/p1-unified-intelligence-2026-12-05'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
