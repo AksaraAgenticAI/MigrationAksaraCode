@@ -83,7 +83,6 @@ object AttachmentReader {
         val image=file.mimeType in supportedImages
         val limit=when {
             image -> MAX_IMAGE_INPUT_BYTES.toLong()
-            file.mimeType=="application/pdf" -> MAX_LOCAL_PDF_BYTES.toLong()
             else -> MAX_INLINE_BYTES.toLong()
         }
         return (image||file.mimeType in inlineMedia)&&file.sizeBytes>limit
