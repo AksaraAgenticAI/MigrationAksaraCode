@@ -71,7 +71,7 @@ A release must not be declared license-cleared until these inventories are gener
 - [x] Record ML Kit terms and associated privacy/disclosure implications.
 - [x] Record the Termux maintainers' Apache-2.0 confirmation for the two terminal libraries.
 - [ ] Verify the four Google Maven AAR/POM license declarations and SDK agreement applicability against exact upstream publication metadata.
-- [ ] Add canonical Apache-2.0 text to the actual APK/distribution notice bundle and verify it is present in the built APK.
+- [x] Add canonical Apache-2.0 text and third-party notices to Android app assets.\n- [ ] Verify both notice assets are present in the built APK.
 - [ ] Generate and review APK/native/rootfs/model/font/image/archive/tool manifests with SHA-256 and source/license evidence.
 - [ ] Confirm privacy policy and store disclosures for ML Kit metrics/network behavior.
 - [ ] Obtain qualified legal review of Google service terms and distribution obligations before stable/public release.
