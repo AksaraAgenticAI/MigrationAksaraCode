@@ -24,7 +24,7 @@ See [Android build and device testing](docs/android-rebuild/TESTING.md) for inst
 - **Kali Linux** remains an in-app runtime. Its payload workflow is manual maintenance only and does not own the main APK pipeline.
 - **Dedicated Gateway** workflows are migration/preflight utilities. Production-facing acceptance probes are serialized to avoid overlapping provider requests.
 
-The CI audit and remaining repository-level settings are documented in [CI Pipeline Audit](docs/CI-PIPELINE-AUDIT.md).
+The current architecture, licensing, provenance and CI foundation review is documented in [P0 Foundation Audit](docs/P0-FOUNDATION-AUDIT.md). The earlier [CI Pipeline Audit](docs/CI-PIPELINE-AUDIT.md) records its historical baseline.
 
 ## Release status
 
