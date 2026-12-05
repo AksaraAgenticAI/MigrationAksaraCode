@@ -27,6 +27,9 @@ class McpSecurityProtocolTest {
                 McpEndpointPolicy.isPublicAddress(InetAddress.getByName(it))) }
         assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("fd12::1")))
         assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("fe80::1")))
+        assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("2001:db8::1")))
+        assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("2002::1")))
+        assertFalse(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("::ffff:8.8.8.8")))
         assertTrue(McpEndpointPolicy.isPublicAddress(InetAddress.getByName("8.8.8.8")))
         assertThrows(IllegalArgumentException::class.java) {
             McpEndpointPolicy.dns(allowLocalDevelopment = false).lookup("10.0.0.9")
