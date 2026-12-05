@@ -7,6 +7,7 @@ import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.VectorIndex
+import my.aksara.nativeapp.core.storage.VectorMath
 import my.aksara.engine.knowledgegraph.GraphEdge
 import my.aksara.engine.knowledgegraph.GraphNode
 import my.aksara.engine.knowledgegraph.GraphTraversalRequest
