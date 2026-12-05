@@ -1,0 +1,152 @@
+package my.aksara.nativeapp.core.embedding
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import my.aksara.nativeapp.core.storage.VectorMath
+import java.io.Closeable
+import java.io.File
+import java.nio.LongBuffer
+
+/** Tokenizer adapter contract. Tokenizer/model revisions must be pinned as one artifact set. */
+internal fun interface EmbeddingTokenizer {
+    fun encode(text: String, maxTokens: Int): TokenizedInput
+}
+
+internal data class TokenizedInput(
+    val inputIds: LongArray,
+    val attentionMask: LongArray,
+    val tokenTypeIds: LongArray? = null
+) {
+    init {
+        require(inputIds.isNotEmpty() && inputIds.size <= MAX_SEQUENCE_LENGTH)
+        require(attentionMask.size == inputIds.size)
+        require(tokenTypeIds == null || tokenTypeIds.size == inputIds.size)
+        require(attentionMask.all { it == 0L || it == 1L })
+        require(attentionMask.any { it == 1L })
+    }
+
+    companion object { const val MAX_SEQUENCE_LENGTH = 256 }
+}
+
+/**
+ * Lazy CPU-first ONNX text encoder.
+ *
+ * Construction does not load native libraries or model files. The ONNX session is created on
+ * first embed() call, which must be dispatched from a worker/IO dispatcher. This class accepts
+ * only a verified local model file; it does not download models or guess tokenizer behavior.
+ *
+ * Supported output layouts:
+ * - token embeddings [1, sequence, dimension], mean pooled using attention_mask;
+ * - already pooled embeddings [1, dimension].
+ */
+internal class OnnxTextEmbeddingRuntime(
+    private val modelFile: File,
+    private val tokenizer: EmbeddingTokenizer,
+    private val modelRevision: String,
+    private val expectedDimensions: Int = 384,
+    private val outputName: String = "last_hidden_state",
+    private val intraOpThreads: Int = 2
+) : Closeable {
+    private val environment by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OrtEnvironment.getEnvironment()
+    }
+    private val session by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        require(modelFile.isFile && modelFile.length() in 1..MAX_MODEL_BYTES) {
+            "ONNX embedding model is missing or outside the allowed size."
+        }
+        require(modelRevision.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
+        require(expectedDimensions in 1..4096)
+        require(intraOpThreads in 1..4)
+        val options = OrtSession.SessionOptions()
+        try {
+            options.setIntraOpNumThreads(intraOpThreads)
+            options.setInterOpNumThreads(1)
+            environment.createSession(modelFile.absolutePath, options)
+        } finally {
+            options.close()
+        }
+    }
+
+    @Synchronized
+    fun embed(text: String): FloatArray {
+        require(text.isNotBlank() && text.length <= MAX_INPUT_CHARS)
+        val encoded = tokenizer.encode(text, TokenizedInput.MAX_SEQUENCE_LENGTH)
+        val activeTokens = encoded.attentionMask.count { it == 1L }
+        require(activeTokens in 1..TokenizedInput.MAX_SEQUENCE_LENGTH)
+
+        val current = session
+        val inputNames = current.inputNames
+        require("input_ids" in inputNames && "attention_mask" in inputNames) {
+            "Embedding model input signature is unsupported."
+        }
+        require(inputNames.all { it in setOf("input_ids", "attention_mask", "token_type_ids") }) {
+            "Embedding model declares unsupported inputs."
+        }
+        require(("token_type_ids" in inputNames) == (encoded.tokenTypeIds != null)) {
+            "Tokenizer and ONNX model input signatures do not match."
+        }
+
+        val tensors = LinkedHashMap<String, OnnxTensor>()
+        try {
+            tensors["input_ids"] = tensor(encoded.inputIds)
+            tensors["attention_mask"] = tensor(encoded.attentionMask)
+            encoded.tokenTypeIds?.let { tensors["token_type_ids"] = tensor(it) }
+            require(outputName in current.outputNames) { "Embedding model output is missing." }
+
+            current.run(tensors, setOf(outputName)).use { result ->
+                val output = result.get(outputName).orElseThrow() as? OnnxTensor
+                    ?: error("Embedding model output is not a tensor.")
+                val values = output.floatBuffer
+                val raw = FloatArray(values.remaining())
+                values.get(raw)
+                val pooled = when (raw.size) {
+                    expectedDimensions -> raw
+                    encoded.inputIds.size * expectedDimensions -> meanPool(
+                        raw, encoded.attentionMask, expectedDimensions
+                    )
+                    else -> error("Embedding model output dimensions do not match its manifest.")
+                }
+                VectorMath.normalized(pooled)
+            }
+        } finally {
+            tensors.values.forEach { runCatching { it.close() } }
+        }
+    }
+
+    private fun tensor(values: LongArray): OnnxTensor =
+        OnnxTensor.createTensor(environment, LongBuffer.wrap(values), longArrayOf(1, values.size.toLong()))
+
+    private fun meanPool(hidden: FloatArray, mask: LongArray, dimensions: Int): FloatArray {
+        require(hidden.size == mask.size * dimensions)
+        val output = DoubleArray(dimensions)
+        var count = 0
+        for (token in mask.indices) {
+            if (mask[token] != 1L) continue
+            count++
+            val offset = token * dimensions
+            for (dimension in 0 until dimensions) {
+                val value = hidden[offset + dimension]
+                require(value.isFinite())
+                output[dimension] += value.toDouble()
+            }
+        }
+        require(count > 0)
+        return FloatArray(dimensions) { (output[it] / count).toFloat() }
+    }
+
+    override fun close() {
+        if (this::class.java.desiredAssertionStatus()) Unit
+        synchronized(this) {
+            if (sessionDelegateInitialized()) runCatching { session.close() }
+        }
+    }
+
+    private fun sessionDelegateInitialized(): Boolean =
+        runCatching { session.isInitialized() }.getOrDefault(false)
+
+    companion object {
+        private const val MAX_INPUT_CHARS = 4000
+        private const val MAX_MODEL_BYTES = 256L * 1024L * 1024L
+    }
+}
