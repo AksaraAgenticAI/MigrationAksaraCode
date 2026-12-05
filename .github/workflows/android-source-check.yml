@@ -74,7 +74,7 @@ jobs:
         working-directory: android-native
         run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test
       - name: Run P2 Knowledge Graph JVM tests
-        if: github.head_ref == 'p2/native-runtime-knowledge-graph'
+        if: github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline'
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
-      # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P2.
+      # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
