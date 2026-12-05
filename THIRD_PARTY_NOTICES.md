@@ -72,8 +72,9 @@ A release must not be declared license-cleared until these inventories are gener
 - [x] Record the Termux maintainers' Apache-2.0 confirmation for the two terminal libraries.
 - [x] Verify the four Google Maven AAR license declarations from the resolved POM metadata and cross-check exact coordinates against independent published third-party notices.
 - [x] Add canonical Apache-2.0 text and third-party notices to Android app assets.
-- [ ] Verify both notice assets are present in the built APK.
-- [ ] Generate and review APK/native/rootfs/model/font/image/archive/tool manifests with SHA-256 and source/license evidence.
+- [x] Verify both notice assets are present in the CI-built APK (Android Source Checks run 47474901937, `android-compile` job).
+- [x] Generate exact APK-entry SHA-256 inventory in Android compile CI; generate APK plus Kali rootfs archive/dpkg/copyright inventory in the on-demand Kali QA workflow, bound to the source commit.
+- [ ] Complete manual review of native/rootfs/model/font/image/archive/tool source and license evidence. The automated inventory deliberately does not claim legal clearance; Cortex Ubuntu rootfs per-file expansion remains outstanding.
 - [ ] Confirm privacy policy and store disclosures for ML Kit metrics/network behavior.
 - [ ] Obtain qualified legal review of Google service terms and distribution obligations before stable/public release.
 
