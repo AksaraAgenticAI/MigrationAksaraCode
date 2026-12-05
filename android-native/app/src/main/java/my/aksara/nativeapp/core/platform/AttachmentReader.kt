@@ -80,7 +80,11 @@ object AttachmentReader {
     fun needsLargeUpload(file:UploadCandidate):Boolean{
         if(file.sizeBytes<=0)return false
         val image=file.mimeType in supportedImages
-        val limit=if(image)MAX_IMAGE_INPUT_BYTES.toLong() else MAX_INLINE_BYTES.toLong()
+        val limit=when {
+            image -> MAX_IMAGE_INPUT_BYTES.toLong()
+            file.mimeType=="application/pdf" -> MAX_LOCAL_PDF_BYTES.toLong()
+            else -> MAX_INLINE_BYTES.toLong()
+        }
         return (image||file.mimeType in inlineMedia)&&file.sizeBytes>limit
     }
 
@@ -90,6 +94,7 @@ object AttachmentReader {
     private val supportedImages = setOf("image/jpeg","image/png","image/webp","image/heic","image/heif","image/gif")
     private const val MAX_INLINE_BYTES = 3_600_000
     private const val MAX_IMAGE_INPUT_BYTES = 22_000_000
+    private const val MAX_LOCAL_PDF_BYTES = 22_000_000
     private fun extensionMime(extension:String):String?=when(extension) {
         "jpg","jpeg" -> "image/jpeg"
         "png" -> "image/png"
@@ -138,12 +143,19 @@ object AttachmentReader {
         val docx=extension=="docx"||mime=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         val image=mime in supportedImages
         val media=mime in inlineMedia || image
-        val limit=if(image)MAX_IMAGE_INPUT_BYTES else if(media||docx)MAX_INLINE_BYTES else 100_000
+        val pdf=mime=="application/pdf"
+        val limit=when {
+            image -> MAX_IMAGE_INPUT_BYTES
+            pdf -> MAX_LOCAL_PDF_BYTES
+            media||docx -> MAX_INLINE_BYTES
+            else -> 100_000
+        }
         val bytes=resolver.openInputStream(uri)?.use{it.readBounded(limit+1)}
             ?:throw IllegalArgumentException("Fail tidak boleh dibaca.")
         require(bytes.size<=limit) {
             when {
                 image -> "Gambar melebihi had 22 MB untuk pengecilan. Pilih gambar lebih kecil."
+                pdf -> "PDF melebihi had OCR setempat 22 MB."
                 media -> "Lampiran melebihi had penghantaran terus 3.6 MB. Pilih klip atau fail lebih kecil."
                 docx -> "Dokumen DOCX melebihi had 3.6 MB."
                 else -> "Dokumen teks melebihi had 100 KB."
@@ -151,6 +163,16 @@ object AttachmentReader {
         }
         val result=when {
             docx -> Attachment(name,text=DocxTextExtractor.extract(bytes))
+            pdf -> {
+                require(bytes.size>=5 && bytes.copyOfRange(0,5).contentEquals("%PDF-".toByteArray())) {
+                    "Kandungan PDF tidak sah."
+                }
+                val temp=java.io.File.createTempFile("aksara-document-",".pdf",context.cacheDir)
+                try {
+                    temp.writeBytes(bytes)
+                    Attachment(name,text=NativeLocalOcr.read(context,temp))
+                } finally { temp.delete() }
+            }
             image -> {
                 val (imageMime,processed)=prepareImage(bytes,mime)
                 Attachment(name,media=JSONObject().put("name",name)
