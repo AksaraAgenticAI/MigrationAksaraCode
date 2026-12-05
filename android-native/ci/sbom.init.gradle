@@ -1,27 +1,30 @@
-// CI-only CycloneDX plugin bootstrap. The plugin version is deliberately pinned.
+// CI-only CycloneDX bootstrap. Plugin and schema versions are pinned.
 initscript {
     repositories {
         gradlePluginPortal()
-        mavenCentral()
     }
     dependencies {
-        classpath("org.cyclonedx:cyclonedx-gradle-plugin:2.2.0")
+        classpath("org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1")
     }
 }
 
-gradle.rootProject { root ->
-    root.pluginManager.apply("org.cyclonedx.bom")
-    root.extensions.configure(org.cyclonedx.gradle.CycloneDxTaskExtension) {
-        includeConfigs = [".*RuntimeClasspath"]
-        skipConfigs = ["^detachedConfiguration.*"]
-        projectType = "application"
-        schemaVersion = "1.6"
-        outputFormat = "json"
-        outputName = "aksara-android"
-        destination = root.file("${root.buildDir}/reports")
-        includeBomSerialNumber = true
-        includeLicenseText = true
-        includeMetadataResolution = true
-        failOnUnresolvedDependencies = true
+rootProject {
+    apply plugin: org.cyclonedx.gradle.CyclonedxPlugin
+    afterEvaluate {
+        tasks.named("cyclonedxBom") {
+            setProperty("schemaVersion", "1.6")
+            setProperty("projectType", "application")
+        }
+    }
+}
+
+allprojects {
+    afterEvaluate {
+        tasks.named("cyclonedxDirectBom") {
+            setProperty("schemaVersion", "1.6")
+            setProperty("includeLicenseText", true)
+            setProperty("includeMetadataResolution", true)
+            setProperty("failOnUnresolvedDependencies", true)
+        }
     }
 }
