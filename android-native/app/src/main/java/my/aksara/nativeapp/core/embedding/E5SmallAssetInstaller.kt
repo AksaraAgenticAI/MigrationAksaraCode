@@ -131,6 +131,9 @@ internal class E5SmallAssetInstaller(context: Context) {
                 return
             }
             error("Terlalu banyak redirect ketika memuat turun model.")
+        } catch (failure: Throwable) {
+            temporary.delete()
+            throw failure
         } finally {
             cancellation.dispose()
         }
