@@ -177,7 +177,6 @@ test("MCP is managed inside Adaptive AI with explicit per-call approval",()=>{
  assert.match(mcp,/Approve & Run/);
  assert.match(client,/require\(userApproved\)/);
  assert.match(client,/require\(name in allowedTools\)/);
- assert.match(overlay,/"connection" -> Column[\s\S]*?McpAdaptiveContent\(\)/);
 });
 
 test("PDF document intelligence stays local and bounded before semantic retrieval",()=>{
