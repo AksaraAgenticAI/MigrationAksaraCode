@@ -31,6 +31,7 @@ import androidx.media3.session.SessionToken
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.Effect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -252,12 +253,13 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
 
     val videoPicker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if(uris.isNotEmpty()) {
+            val wasEmpty=clips.isEmpty()
             uris.forEach { uri ->
                 runCatching { context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 clips.add(uri)
                 clipNames.add(queryDisplayName(context,uri) ?: "Clip ${clips.size}")
             }
-            if(clips.size==uris.size) {
+            if(wasEmpty) {
                 selectedIndex=0
                 title=clipNames.firstOrNull() ?: "Video clip"
                 player.setMediaItem(MediaItem.fromUri(clips.first()))
@@ -327,7 +329,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         .build()
                 )
             }
-            val effects=mutableListOf<androidx.media3.common.Effect>()
+            val effects=mutableListOf<Effect>()
             if(rotation!=0) effects.add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
             when(aspect) {
                 "9:16" -> effects.add(Presentation.createForAspectRatio(9f/16f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
