@@ -8,7 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
 
@@ -56,7 +55,7 @@ internal fun AksaraUtilityPage(route:String,state:ChatState,onBack:()->Unit,onCl
     val tool=tools.firstOrNull{it.route==route}?:if(route=="studio-observe")HubTool("Studio Antara","Creative Intelligence","image",route)else return
     var workspace by remember(route){mutableStateOf(false)}
     fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()){if(workspace)workspace=false else onBack()}
-    Box(Modifier.fillMaxSize().background(Color(6,10,17,205)).safeDrawingPadding().padding(9.dp)){
+    Box(Modifier.fillMaxSize().background(AksaraThemeState.background.copy(alpha=.82f)).safeDrawingPadding().padding(9.dp)){
         AksaraGlassSurface(Modifier.fillMaxSize(),radius=20.dp,blur=8.dp,border=AksaraModalStyle.border){
             Column(Modifier.fillMaxSize().padding(14.dp)){
                 AksaraDialogHeader(tool.title,onBack={if(workspace)workspace=false else onBack()},size=18f)
