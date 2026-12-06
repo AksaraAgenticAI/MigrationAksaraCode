@@ -187,7 +187,7 @@ class VideoEditorStore(
     }
 
     @Synchronized
-    fun addTrack(name: String, kind: TrackKind, allowOverlap: Boolean = kind == TrackKind.VIDEO || kind == TrackKind.OVERLAY): String {
+    fun addTrack(name: String, kind: TrackKind, allowOverlap: Boolean = true): String {
         val id = idFactory()
         commit(project.copy(tracks = project.tracks + TimelineTrack(id = id, name = name, kind = kind, allowOverlap = allowOverlap)))
         return id
