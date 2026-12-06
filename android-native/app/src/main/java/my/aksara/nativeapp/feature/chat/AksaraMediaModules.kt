@@ -515,102 +515,69 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
 
     fun exportComposition(){
-        if(clips.isEmpty()||exporting)return
-        exporting=true;status="Menyediakan timeline untuk export…"
+        if(timelineProject.durationUs<=0L||exporting)return
+        exporting=true
+        status="Menyediakan komposisi daripada V6 timeline…"
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
-        val videoItems=clips.mapIndexed{index,uri->
-            val trim=clipTrims.getOrNull(index)
-            val mediaBuilder=MediaItem.Builder().setUri(uri)
-            if(trim!=null&&trim.second>trim.first)mediaBuilder.setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(trim.first).setEndPositionMs(trim.second).build())
-            val effects=mutableListOf<Effect>()
-            if(rotation!=0)effects.add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
-            when(aspect){
-                "9:16"->effects.add(Presentation.createForAspectRatio(9f/16f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-                "16:9"->effects.add(Presentation.createForAspectRatio(16f/9f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-                "1:1"->effects.add(Presentation.createForAspectRatio(1f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-            }
-            val clipDurationUs=((trim?.second?:duration)-(trim?.first?:0L)).coerceAtLeast(1L)*1000L
-            when(filter){"B&W"->effects.add(RgbFilter.createGrayscaleFilter());"Negative"->effects.add(RgbFilter.createInvertedFilter())}
-            if(transition=="Fade through black"){
-                val requestedFadeUs=(fadeDurationMs*1000f).toLong().coerceAtLeast(1L)
-                val effectiveFadeUs=minOf(requestedFadeUs,(clipDurationUs/2).coerceAtLeast(1L))
-                effects.add(object:RgbMatrix{
-                    override fun getMatrix(presentationTimeUs:Long,useHdr:Boolean):FloatArray{
-                        val fadeIn=(presentationTimeUs.toFloat()/effectiveFadeUs.toFloat()).coerceIn(0f,1f)
-                        val fadeOut=((clipDurationUs-presentationTimeUs).toFloat()/effectiveFadeUs.toFloat()).coerceIn(0f,1f)
-                        return Brightness(minOf(fadeIn,fadeOut)-1f).getMatrix(presentationTimeUs,useHdr)
-                    }
-                })
-            }
-            if(brightness!=0f)effects.add(Brightness(brightness))
-            if(contrast!=0f)effects.add(Contrast(contrast))
-            if(zoomStart!=1f||zoomEnd!=1f||panStartX!=0f||panEndX!=0f||panStartY!=0f||panEndY!=0f){
-                effects.add(MatrixTransformation{timeUs->
-                    val progress=(timeUs.toFloat()/clipDurationUs.toFloat()).coerceIn(0f,1f)
-                    val zoom=zoomStart+(zoomEnd-zoomStart)*progress
-                    val panX=panStartX+(panEndX-panStartX)*progress
-                    val panY=panStartY+(panEndY-panStartY)*progress
-                    android.graphics.Matrix().apply{postScale(zoom,zoom);postTranslate(panX*0.5f,panY*0.5f)}
-                })
-            }
-            val overlays=mutableListOf<androidx.media3.effect.TextureOverlay>()
-            val anchorY=when(overlayPosition){"Top"->0.78f;"Center"->0f;else->-0.78f}
-            if(overlayText.isNotBlank()){
-                val styled=SpannableString(overlayText).apply{
-                    setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    if(overlayStyle=="Bold")setSpan(StyleSpan(Typeface.BOLD),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    if(overlayStyle=="Italic")setSpan(StyleSpan(Typeface.ITALIC),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                val settings=StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f,anchorY).setOverlayFrameAnchor(0f,0f).build()
-                overlays.add(TextOverlay.createStaticTextOverlay(styled,settings))
-            }
-            if(overlaySubtitle.isNotBlank()){
-                val styled=SpannableString(overlaySubtitle).apply{setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);setSpan(RelativeSizeSpan(0.68f),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
-                val subtitleY=if(overlayPosition=="Top")0.55f else if(overlayPosition=="Center")-0.25f else -0.92f
-                val settings=StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f,subtitleY).setOverlayFrameAnchor(0f,0f).setAlphaScale(0.92f).build()
-                overlays.add(TextOverlay.createStaticTextOverlay(styled,settings))
-            }
-            if(overlays.isNotEmpty())effects.add(OverlayEffect(overlays))
-            val speedProvider=object:SpeedProvider{
-                override fun getSpeed(presentationTimeUs:Long)=speed
-                override fun getNextSpeedChangeTimeUs(timeUs:Long)=C.TIME_UNSET
-            }
-            val clipAudioProcessors=if(keepOriginalAudio&&originalVolume<0.999f)listOf(GainProcessor(DefaultGainProvider.Builder(originalVolume).build())) else emptyList()
-            EditedMediaItem.Builder(mediaBuilder.build()).setEffects(Effects(clipAudioProcessors,effects)).setSpeed(speedProvider).build()
-        }
-        val videoSequence=if(keepOriginalAudio)EditedMediaItemSequence.withAudioAndVideoFrom(videoItems)else EditedMediaItemSequence.withVideoFrom(videoItems)
-        val audio=audioUri
-        val composition=if(audio!=null){
-            val fadeInUs=(musicFadeInMs*1000f).toLong().coerceAtLeast(1L)
-            val musicGain=DefaultGainProvider.Builder(musicVolume).addFadeAt(0L,fadeInUs,DefaultGainProvider.FADE_IN_LINEAR).build()
-            val music=EditedMediaItem.Builder(MediaItem.fromUri(audio)).setEffects(Effects(listOf(GainProcessor(musicGain)),emptyList())).build()
-            val musicSequence=EditedMediaItemSequence.withAudioFrom(listOf(music)).buildUpon().setIsLooping(true).build()
-            Composition.Builder(videoSequence,musicSequence).build()
-        }else Composition.Builder(videoSequence).build()
-        val transformer=Transformer.Builder(context).setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(object:Transformer.Listener{
-            override fun onCompleted(composition:Composition,exportResult:ExportResult){
-                scope.launch{
-                    try{
-                        val values=ContentValues().apply{
-                            put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
-                            put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
-                            if(Build.VERSION.SDK_INT>=29){put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara");put(MediaStore.MediaColumns.IS_PENDING,1)}
+        val build=runCatching {
+            VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio)
+        }.onFailure {
+            status="Render tidak dapat dimulakan: ${it.message?: "timeline tidak sah"}"
+            exporting=false
+            output.delete()
+        }.getOrNull() ?: return
+        val composition=build.composition
+        status="Merender ${build.videoSequenceCount} visual layers · ${build.audioSequenceCount} audio layers…"
+        val transformer=Transformer.Builder(context)
+            .setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object:Transformer.Listener{
+                override fun onCompleted(composition:Composition,exportResult:ExportResult){
+                    scope.launch{
+                        try{
+                            val values=ContentValues().apply{
+                                put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
+                                put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
+                                if(Build.VERSION.SDK_INT>=29){
+                                    put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara")
+                                    put(MediaStore.MediaColumns.IS_PENDING,1)
+                                }
+                            }
+                            val target=context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values)
+                                ?:error("Tak dapat cipta fail output.")
+                            try{
+                                context.contentResolver.openOutputStream(target)?.use{sink->
+                                    output.inputStream().use{it.copyTo(sink)}
+                                }?:error("Tak dapat tulis fail output.")
+                                if(Build.VERSION.SDK_INT>=29)context.contentResolver.update(
+                                    target,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null
+                                )
+                            }catch(error:Exception){
+                                context.contentResolver.delete(target,null,null)
+                                throw error
+                            }
+                            status=if(build.warnings.isEmpty()) "Export V6 selesai · Movies/Aksara"
+                                else "Export selesai · Movies/Aksara · Nota: ${build.warnings.joinToString(" ")}"
+                        }catch(error:Exception){
+                            status="Export gagal: ${error.message?: "ralat storan"}"
+                        }finally{
+                            output.delete()
+                            exporting=false
                         }
-                        val target=context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values)?:error("Tak dapat cipta fail output.")
-                        context.contentResolver.openOutputStream(target)?.use{sink->output.inputStream().use{it.copyTo(sink)}}?:error("Tak dapat tulis fail output.")
-                        if(Build.VERSION.SDK_INT>=29)context.contentResolver.update(target,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
-                        status="Export selesai · Movies/Aksara"
-                    }catch(e:Exception){status="Export gagal: ${e.message?:"ralat storan"}"}
-                    finally{output.delete();exporting=false}
+                    }
                 }
-            }
-            override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){
-                scope.launch{status="Export gagal: ${exportException.message?:"ralat pemprosesan"}";exporting=false;output.delete()}
-            }
-        }).build()
+                override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){
+                    scope.launch{
+                        status="Export gagal: ${exportException.message?: "ralat pemprosesan"}"
+                        exporting=false
+                        output.delete()
+                    }
+                }
+            }).build()
         runCatching{transformer.start(composition,output.absolutePath)}.onFailure{
-            status="Export gagal: ${it.message?:"ralat"}";exporting=false;output.delete()
+            status="Export gagal: ${it.message?: "ralat"}"
+            exporting=false
+            output.delete()
         }
     }
 
