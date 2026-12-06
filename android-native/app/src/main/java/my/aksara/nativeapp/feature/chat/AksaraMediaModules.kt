@@ -305,6 +305,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var timelineStore by remember { mutableStateOf(VideoEditorStore(initialTimelineProject)) }
     var timelineProject by remember { mutableStateOf(timelineStore.project) }
     var keepOriginalAudio by remember{mutableStateOf(true)}
+    var importTargetTrackId by remember{mutableStateOf<String?>(null)}
+    var importTargetKind by remember{mutableStateOf<TrackKind?>(null)}
     var speed by remember{mutableFloatStateOf(1f)}
     var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
     var renderSettingsProvider:()->VideoEditorMedia3Pipeline.RenderSettings = { VideoEditorMedia3Pipeline.RenderSettings() }
@@ -322,10 +324,11 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         timelineProject=timelineStore.project
         runCatching{refreshPreview()}.onFailure{status="Preview timeline gagal: ${it.message?: "ralat komposisi"}"}
     }
-    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri):Boolean {
+    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri,targetTrackId:String?=null):Boolean {
         val durationUs=if(kind==TrackKind.IMAGE||kind==TrackKind.OVERLAY||kind==TrackKind.STICKER)5_000_000L
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readMediaDurationUs(context,uri)}?:return false
-        val track=timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
+        val explicit=targetTrackId?.let{id->timelineStore.project.tracks.firstOrNull{it.id==id&&it.kind==kind&&!it.locked}}
+        val track=explicit?:timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
         val added=timelineStore.addSegment(trackId,uri.toString(),0L,durationUs,startUs)
@@ -493,7 +496,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             val importedUris=uris.toList()
             scope.launch{
                 var missingDuration=false
-                importedUris.forEach{if(!addTimelineAsset(TrackKind.VIDEO,it))missingDuration=true}
+                importedUris.forEach{if(!addTimelineAsset(TrackKind.VIDEO,it,importTargetTrackId))missingDuration=true}
+                importTargetTrackId=null;importTargetKind=null
                 if(clips.isNotEmpty())selectClip(selectedIndex.coerceAtMost(clips.lastIndex))
                 status=if(missingDuration)"Klip ditambah; sebahagian metadata durasi belum tersedia untuk V6." else "${clips.size} klip dalam multi-track timeline"
             }
@@ -565,17 +569,20 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
         if(uris.isNotEmpty()){
             recordUndo()
+            val targetKind=importTargetKind?:TrackKind.IMAGE
             uris.forEach{uri->
                 runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-                scope.launch{if(!addTimelineAsset(TrackKind.IMAGE,uri))status="Imej tidak dapat dimasukkan ke timeline."}
+                scope.launch{if(!addTimelineAsset(targetKind,uri,importTargetTrackId))status="Imej tidak dapat dimasukkan ke timeline."}
             }
+            importTargetTrackId=null;importTargetKind=null
         }
     }
     val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null){
             recordUndo();runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
             audioUri=uri;audioName=queryDisplayName(context,uri)?:"Background music"
-            scope.launch{status=if(!addTimelineAsset(TrackKind.AUDIO,uri))"Audio ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6." else "Background music ditambah ke multi-track timeline"}
+            scope.launch{status=if(!addTimelineAsset(TrackKind.AUDIO,uri,importTargetTrackId))"Audio ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6." else "Background music ditambah ke multi-track timeline"}
+            importTargetTrackId=null;importTargetKind=null
         }
     }
     DisposableEffect(player){
@@ -660,9 +667,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Spacer(Modifier.height(10.dp))
         AksaraText(title,size=14f,weight=650,color=AksaraUnifiedGlass.primary)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            MediaAction("Import clips",{videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
-            MediaAction("Import images",{imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
-            MediaAction("Add music",{audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
+            MediaAction("Import clips",{importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
+            MediaAction("Import images",{importTargetTrackId=null;importTargetKind=TrackKind.IMAGE;imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
+            MediaAction("Add music",{importTargetTrackId=null;importTargetKind=TrackKind.AUDIO;audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             MediaAction("Undo",::undo,Modifier.weight(1f),enabled=undoStack.isNotEmpty())
@@ -690,7 +697,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                             AksaraText("${track.kind.name} · ${track.name}",size=10f,weight=650,color=AksaraUnifiedGlass.primary)
                             AksaraText("${track.segments.size} segments · ${if(track.locked)"Locked" else "Editable"}",size=9f,color=AksaraUnifiedGlass.secondary)
                         }
-                        MediaAction(if(track.muted)"Unmute" else "Mute",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(67.dp))
+                        if(!track.locked&&track.kind in setOf(TrackKind.VIDEO,TrackKind.AUDIO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)){
+                            MediaAction("Add",{importTargetTrackId=track.id;importTargetKind=track.kind;when(track.kind){
+                                TrackKind.VIDEO->videoPicker.launch(arrayOf("video/*"))
+                                TrackKind.AUDIO->audioPicker.launch(arrayOf("audio/*"))
+                                else->imagePicker.launch(arrayOf("image/*"))
+                            }},Modifier.width(48.dp))
+                        }
+                        MediaAction(if(track.muted)"Unmute" else "Mute",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(58.dp))
                         MediaAction(if(track.solo)"Unsolo" else "Solo",{recordUndo();timelineStore.updateTrack(track.id,solo=!track.solo);syncTimeline()},Modifier.width(62.dp))
                         MediaAction(if(track.locked)"Unlock" else "Lock",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(62.dp))
                         MediaAction(if(track.visible)"Hide" else "Show",{recordUndo();timelineStore.updateTrack(track.id,visible=!track.visible);syncTimeline()},Modifier.width(58.dp))
@@ -822,7 +836,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         AksaraSettingsRow(audioName?:"No background music","audio",{
             if(audioUri!=null){
-                val track=timelineProject.tracks.firstOrNull{it.kind==TrackKind.AUDIO}
+                val track=timelineProject.tracks.firstOrNull{it.kind==TrackKind.AUDIO&&it.segments.any{segment->segment.assetUri==audioUri.toString()}}
                 val segment=track?.segments?.firstOrNull{it.assetUri==audioUri.toString()}
                 if(track?.locked==true){status="Audio track terkunci."}
                 else{
