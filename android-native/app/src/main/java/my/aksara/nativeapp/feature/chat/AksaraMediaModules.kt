@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.OverlayEffect
@@ -52,6 +53,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.Presentation
@@ -285,12 +287,12 @@ private fun rememberAksaraMediaController(context:Context):Pair<MediaController?
     return controller to isPlaying
 }
 
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 @Composable
 private fun AksaraVideoEditor(onBack:()->Unit) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
-    val player=remember(context){ExoPlayer.Builder(context).build()}
+    val player=remember(context){CompositionPlayer.Builder(context).setVideoGraphFactory(MultipleInputVideoGraph.Factory()).build()}
     val clips=remember{mutableStateListOf<Uri>()}
     val clipNames=remember{mutableStateListOf<String>()}
     val clipTrims=remember{mutableStateListOf<Pair<Long,Long>?>()}
@@ -302,7 +304,21 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
     var timelineStore by remember { mutableStateOf(VideoEditorStore(initialTimelineProject)) }
     var timelineProject by remember { mutableStateOf(timelineStore.project) }
-    fun syncTimeline(){ timelineProject=timelineStore.project }
+
+    var activeComposition by remember{mutableStateOf<Composition?>(null)}
+    fun refreshPreview(){
+        val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
+        if(!hasVisual){activeComposition=null;player.stop();return}
+        val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio)
+        activeComposition=built.composition
+        player.setComposition(built.composition)
+        player.prepare()
+        if(built.warnings.isNotEmpty())status=built.warnings.joinToString(" ")
+    }
+    fun syncTimeline(){
+        timelineProject=timelineStore.project
+        runCatching{refreshPreview()}.onFailure{status="Preview timeline gagal: ${it.message?: "ralat komposisi"}"}
+    }
     suspend fun addTimelineAsset(kind:TrackKind,uri:Uri):Boolean {
         val durationUs=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readMediaDurationUs(context,uri)}?:return false
         val track=timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
@@ -355,7 +371,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var trimBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
     var motionBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
 
-    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY,musicVolume,originalVolume,musicFadeInMs,overlaySubtitle,overlayStyle,overlayPosition,outputCodec,projectName)
+    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY,musicVolume,originalVolume,musicFadeInMs,overlaySubtitle,overlayStyle,overlayPosition,outputCodec,projectName,timelineProject)
     fun recordUndo(){
         undoStack.add(snapshot())
         if(undoStack.size>30)undoStack.removeAt(0)
@@ -384,35 +400,61 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
     fun undo(){if(undoStack.isNotEmpty()){redoStack.add(snapshot());restoreSnapshot(undoStack.removeAt(undoStack.lastIndex));status="Undo · perubahan dipulihkan"}}
     fun redo(){if(redoStack.isNotEmpty()){undoStack.add(snapshot());restoreSnapshot(redoStack.removeAt(redoStack.lastIndex));status="Redo · perubahan digunakan"}}
+    fun timelineVideoSegments()=timelineProject.tracks.filter{it.kind==TrackKind.VIDEO}.flatMap{track->track.segments.map{track.id to it}}.sortedBy{it.second.timelineStartUs}
     fun selectClip(index:Int){
         if(index !in clips.indices)return
         selectedIndex=index;title=clipNames.getOrNull(index)?:"Clip ${index+1}"
-        val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L;duration=0L
-        player.setMediaItem(MediaItem.fromUri(clips[index]));player.prepare();player.setPlaybackSpeed(speed)
+        val segment=timelineVideoSegments().getOrNull(index)?.second
+        if(segment!=null){
+            startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
+            duration=(readMediaDurationUs(context,clips[index])?:segment.sourceEndUs)/1000L
+            player.seekTo(segment.timelineStartUs/1000L)
+        }else{
+            val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L
+        }
     }
     fun moveClip(index:Int,delta:Int){
         val target=index+delta
         if(target !in clips.indices)return
+        val segments=timelineVideoSegments()
+        val trackAndSegment=segments.getOrNull(index)?:return
+        val targetSegment=segments.getOrNull(target)?:return
         recordUndo()
+        val oldStart=trackAndSegment.second.timelineStartUs
+        val targetStart=targetSegment.second.timelineStartUs
+        val moved=timelineStore.move(trackAndSegment.first,trackAndSegment.second.id,targetStart)
+        val swapped=timelineStore.move(targetSegment.first,targetSegment.second.id,oldStart)
+        if(!moved||!swapped){status="Track terkunci atau susunan tidak sah.";return}
         val uri=clips.removeAt(index);val name=clipNames.removeAt(index);val trim=clipTrims.removeAt(index)
-        clips.add(target,uri);clipNames.add(target,name);clipTrims.add(target,trim);selectClip(target)
-        status="Susunan klip dikemas kini"
+        clips.add(target,uri);clipNames.add(target,name);clipTrims.add(target,trim)
+        syncTimeline();selectClip(target);status="Susunan klip dikemas kini"
     }
     fun duplicateSelected(){
         if(selectedIndex !in clips.indices)return
-        recordUndo();val target=selectedIndex+1
+        val segment=timelineVideoSegments().getOrNull(selectedIndex)?:return
+        recordUndo()
+        if(timelineStore.duplicate(segment.first,segment.second.id)==null){status="Track terkunci atau klip tidak boleh diduplikasi.";return}
+        val target=selectedIndex+1
         clips.add(target,clips[selectedIndex]);clipNames.add(target,(clipNames.getOrNull(selectedIndex)?:"Clip")+" · Copy")
-        clipTrims.add(target,clipTrims.getOrNull(selectedIndex));selectClip(target);status="Klip diduplikasi"
+        clipTrims.add(target,clipTrims.getOrNull(selectedIndex))
+        syncTimeline();selectClip(target);status="Klip diduplikasi dalam timeline"
     }
     fun splitSelected(){
         if(selectedIndex !in clips.indices||duration<=0L)return
-        val cut=player.currentPosition.coerceIn(startMs,endMs)
-        if(cut<=startMs+250L||cut>=endMs-250L){status="Letakkan playhead di tengah klip sebelum Split.";return}
+        val pair=timelineVideoSegments().getOrNull(selectedIndex)?:return
+        val segment=pair.second
+        val cutTimelineUs=player.currentPosition.coerceAtLeast(0L)*1000L
+        if(cutTimelineUs<=segment.timelineStartUs+250_000L||cutTimelineUs>=segment.timelineEndUs-250_000L){
+            status="Letakkan playhead di tengah klip sebelum Split.";return
+        }
+        val cutSourceUs=segment.sourceStartUs+((cutTimelineUs-segment.timelineStartUs)*segment.speed).toLong()
         recordUndo()
+        if(!timelineStore.split(pair.first,segment.id,cutTimelineUs)){status="Split gagal pada kedudukan ini.";return}
         val index=selectedIndex;val uri=clips[index];val name=clipNames[index]
-        clipTrims[index]=startMs to cut
-        clips.add(index+1,uri);clipNames.add(index+1,name+" · B");clipTrims.add(index+1,cut to endMs)
-        selectClip(index+1);status="Klip dipisahkan pada "+formatMediaTime(cut)
+        clipTrims[index]=segment.sourceStartUs/1000L to cutSourceUs/1000L
+        clips.add(index+1,uri);clipNames.add(index+1,name+" · B")
+        clipTrims.add(index+1,cutSourceUs/1000L to segment.sourceEndUs/1000L)
+        syncTimeline();selectClip(index+1);status="Klip dipisahkan pada "+formatMediaTime(cutSourceUs/1000L)
     }
 
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
@@ -427,6 +469,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             scope.launch{
                 var missingDuration=false
                 importedUris.forEach{if(!addTimelineAsset(TrackKind.VIDEO,it))missingDuration=true}
+                if(clips.isNotEmpty())selectClip(selectedIndex.coerceAtMost(clips.lastIndex))
                 status=if(missingDuration)"Klip ditambah; sebahagian metadata durasi belum tersedia untuk V6." else "${clips.size} klip dalam multi-track timeline"
             }
         }
@@ -469,7 +512,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             val savedTimeline=project.optString("timelineV6")
             if(savedTimeline.isNotBlank()){
                 val decoded=VideoEditorProjectJson.decode(savedTimeline)
-                timelineStore=VideoEditorStore(decoded);timelineProject=decoded
+                timelineStore=VideoEditorStore(decoded);timelineProject=decoded;refreshPreview()
             }else{
                 val migrated=VideoEditorProject(name=projectName,tracks=listOf(
                     TimelineTrack(id="video-main",name="Video 1",kind=TrackKind.VIDEO),
@@ -483,13 +526,13 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 audioUri?.let{audio->readMediaDurationUs(context,audio)?.let{length->
                     migratedStore.addSegment("audio-main",audio.toString(),0L,length,0L)
                 }}
-                timelineStore=migratedStore;timelineProject=migratedStore.project
+                timelineStore=migratedStore;timelineProject=migratedStore.project;refreshPreview()
             }
             musicVolume=project.optDouble("musicVolume",0.8).toFloat().coerceIn(0f,1f);originalVolume=project.optDouble("originalVolume",1.0).toFloat().coerceIn(0f,1f);musicFadeInMs=project.optDouble("musicFadeInMs",500.0).toFloat().coerceIn(0f,5000f)
             speed=project.optDouble("speed",1.0).toFloat().coerceIn(0.25f,2f);filter=project.optString("filter","Original");transition=project.optString("transition","Cut");fadeDurationMs=project.optDouble("fadeDurationMs",350.0).toFloat().coerceIn(150f,1000f);brightness=project.optDouble("brightness",0.0).toFloat().coerceIn(-1f,1f);contrast=project.optDouble("contrast",0.0).toFloat().coerceIn(-1f,1f)
             zoomStart=project.optDouble("zoomStart",1.0).toFloat().coerceIn(1f,2.5f);zoomEnd=project.optDouble("zoomEnd",1.0).toFloat().coerceIn(1f,2.5f);panStartX=project.optDouble("panStartX",0.0).toFloat().coerceIn(-1f,1f);panEndX=project.optDouble("panEndX",0.0).toFloat().coerceIn(-1f,1f);panStartY=project.optDouble("panStartY",0.0).toFloat().coerceIn(-1f,1f);panEndY=project.optDouble("panEndY",0.0).toFloat().coerceIn(-1f,1f);outputCodec=project.optString("outputCodec","H.264")
             undoStack.clear();redoStack.clear()
-            if(clips.isNotEmpty())selectClip(selectedIndex) else {player.clearMediaItems();title="Belum pilih klip";duration=0L}
+            if(clips.isNotEmpty())selectClip(selectedIndex) else {player.stop();title="Belum pilih klip";duration=0L}
             status="Projek dimuatkan · ${clips.size} klip"
         }.onFailure { status="Buka projek gagal: ${it.message}" }
     }
@@ -502,13 +545,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
     DisposableEffect(player){
         val listener=object:Player.Listener{
-            override fun onPlaybackStateChanged(state:Int){
-                if(state==Player.STATE_READY){
-                    duration=player.duration.coerceAtLeast(0L)
-                    val existing=clipTrims.getOrNull(selectedIndex)
-                    startMs=existing?.first?:0L;endMs=(existing?.second?:duration).coerceAtMost(duration)
-                    if(selectedIndex in clipTrims.indices&&clipTrims[selectedIndex]==null)clipTrims[selectedIndex]=0L to duration
-                }
+            override fun onPlayerError(error:androidx.media3.common.PlaybackException){
+                status="Preview media gagal: ${error.message?: "format atau codec tidak disokong"}"
             }
         }
         player.addListener(listener);onDispose{player.removeListener(listener);player.release()}
@@ -520,14 +558,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         status="Menyediakan komposisi daripada V6 timeline…"
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
         val build=runCatching {
-            VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio)
+            activeComposition ?: VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio).composition
         }.onFailure {
             status="Render tidak dapat dimulakan: ${it.message?: "timeline tidak sah"}"
             exporting=false
             output.delete()
         }.getOrNull() ?: return
-        val composition=build.composition
-        status="Merender ${build.videoSequenceCount} visual layers · ${build.audioSequenceCount} audio layers…"
+        val composition=build
+        status="Merender komposisi V6 yang sama seperti preview…"
         val transformer=Transformer.Builder(context)
             .setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
@@ -556,8 +594,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 context.contentResolver.delete(target,null,null)
                                 throw error
                             }
-                            status=if(build.warnings.isEmpty()) "Export V6 selesai · Movies/Aksara"
-                                else "Export selesai · Movies/Aksara · Nota: ${build.warnings.joinToString(" ")}"
+                            status="Export V6 selesai · Movies/Aksara"
                         }catch(error:Exception){
                             status="Export gagal: ${error.message?: "ralat storan"}"
                         }finally{
