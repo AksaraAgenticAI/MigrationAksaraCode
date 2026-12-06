@@ -64,6 +64,10 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(pipeline,/ToInt16PcmAudioProcessor/);
  assert.match(pipeline,/ChannelMixingAudioProcessor/);
  assert.match(pipeline,/KeyframeProperty\.VOLUME/);
+ assert.match(pipeline,/KeyframeProperty\.BRIGHTNESS/);
+ assert.match(pipeline,/KeyframeProperty\.CONTRAST/);
+ assert.match(pipeline,/KeyframeProperty\.SATURATION/);
+ assert.match(pipeline,/HslAdjustment/);
  assert.match(pipeline,/VideoCompositorSettings/);
  assert.match(pipeline,/TimelineRenderPlan\.evaluate/);
  assert.match(modules,/musicVolume/);assert.match(modules,/originalVolume/);assert.match(modules,/musicFadeInMs/);
@@ -80,12 +84,12 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/TimelineRenderPlan\.build\(timelineProject/);
  assert.match(modules,/VideoEditorProjectJson\.encode\(timelineProject\)/);
  assert.match(modules,/VideoEditorProjectJson\.decode\(savedTimeline\)/);
- assert.match(modules,/addTimelineAsset\(TrackKind\.VIDEO,it\)/);
+ assert.match(modules,/addTimelineAsset\(TrackKind\.VIDEO,it,targetTrackId\)/);
  assert.match(modules,/imagePicker\.launch\(arrayOf\("image\/\*"\)\)/);
  assert.match(modules,/timelineStore\.trim/);
  assert.match(modules,/timelineStore\.split/);
  assert.match(modules,/timelineStore\.remove/);
- assert.match(modules,/addTimelineAsset\(TrackKind\.AUDIO,uri\)/);
+ assert.match(modules,/addTimelineAsset\(TrackKind\.AUDIO,uri,targetTrackId\)/);
  assert.match(modules,/timelineStore\.updateTrack\(track\.id,muted=/);
  assert.match(modules,/MediaMetadataRetriever\.METADATA_KEY_DURATION/);
  assert.doesNotMatch(modules,/player\.setMediaItem\(MediaItem\.fromUri\(clips\[/);
