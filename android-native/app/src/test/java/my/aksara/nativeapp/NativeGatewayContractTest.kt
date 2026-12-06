@@ -93,6 +93,26 @@ class NativeGatewayContractTest {
         assertEquals(1,optOut.getJSONArray("providers").length())
         assertFalse(optOut.getBoolean("safeContextFallback"))
     }
+    @Test fun cameraVisionSearchKeepsImagePrivateAndUsesDedicatedGatewayFlag(){
+        val image=JSONObject().put("mimeType","image/jpeg").put("data","AAAA")
+        val payload=JSONObject().put("question","CAMERA_VISION_SEARCH: Cari maklumat awam tentang subjek utama imej ini")
+            .put("media",org.json.JSONArray().put(image))
+        val prepared=NativeRequestPolicy.prepare(payload)
+        val plan=prepared.getJSONObject("nativePlan")
+        assertTrue(prepared.getBoolean("cameraVisionSearch"))
+        assertTrue(plan.getBoolean("visionSearch"))
+        assertTrue(plan.getBoolean("private"))
+        assertFalse(plan.getBoolean("search"))
+        assertEquals("research",plan.getString("task"))
+        assertEquals(listOf("gemini"),(0 until plan.getJSONArray("providers").length()).map{plan.getJSONArray("providers").getString(it)})
+    }
+    @Test fun cameraVisionSearchDoesNotAcceptNonImageMedia(){
+        val media=org.json.JSONArray().put(JSONObject().put("mimeType","audio/mpeg").put("data","AAAA"))
+        val payload=JSONObject().put("question","CAMERA_VISION_SEARCH: Cari maklumat awam tentang kandungan ini").put("media",media)
+        val prepared=NativeRequestPolicy.prepare(payload)
+        assertFalse(prepared.getBoolean("cameraVisionSearch"))
+        assertFalse(prepared.getJSONObject("nativePlan").getBoolean("visionSearch"))
+    }
     @Test fun fullTextFallbackDoesNotPermitUnsupportedCurrentInput(){
         val base=JSONObject().put("question","kontena").put("memoryNotes","nota pemilik").put("contextFallback",true)
         val plan=NativeRequestPolicy.prepare(base).getJSONObject("nativePlan")
