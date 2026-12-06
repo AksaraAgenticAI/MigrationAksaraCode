@@ -3,6 +3,9 @@ on:
   push:
     branches: [migration/dedicated-gateway-preflight]
     paths: ['.github/workflows/dedicated-gateway-focused.yml']
+  pull_request:
+    branches: [main]
+    paths: ['gateway/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
   focused-live:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
