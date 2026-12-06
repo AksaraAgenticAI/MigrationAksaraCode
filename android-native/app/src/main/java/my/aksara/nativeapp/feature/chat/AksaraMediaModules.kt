@@ -308,7 +308,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     fun refreshPreview(){
         val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
         if(!hasVisual){activeComposition=null;player.stop();return}
-        val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio)
+        val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed)
         activeComposition=built.composition
         player.setComposition(built.composition)
         player.prepare()
@@ -406,7 +406,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(segment!=null){
             startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
             duration=segment.sourceEndUs/1000L
-            player.seekTo(segment.timelineStartUs/1000L)
+            player.seekTo((segment.timelineStartUs/speed/1000L).toLong())
         }else{
             val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L
         }
@@ -441,7 +441,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(selectedIndex !in clips.indices||duration<=0L)return
         val pair=timelineVideoSegments().getOrNull(selectedIndex)?:return
         val segment=pair.second
-        val cutTimelineUs=player.currentPosition.coerceAtLeast(0L)*1000L
+        val cutTimelineUs=(player.currentPosition.coerceAtLeast(0L)*1000L*speed).toLong()
         if(cutTimelineUs<=segment.timelineStartUs+250_000L||cutTimelineUs>=segment.timelineEndUs-250_000L){
             status="Letakkan playhead di tengah klip sebelum Split.";return
         }
@@ -529,6 +529,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             musicVolume=project.optDouble("musicVolume",0.8).toFloat().coerceIn(0f,1f);originalVolume=project.optDouble("originalVolume",1.0).toFloat().coerceIn(0f,1f);musicFadeInMs=project.optDouble("musicFadeInMs",500.0).toFloat().coerceIn(0f,5000f)
             speed=project.optDouble("speed",1.0).toFloat().coerceIn(0.25f,2f);filter=project.optString("filter","Original");transition=project.optString("transition","Cut");fadeDurationMs=project.optDouble("fadeDurationMs",350.0).toFloat().coerceIn(150f,1000f);brightness=project.optDouble("brightness",0.0).toFloat().coerceIn(-1f,1f);contrast=project.optDouble("contrast",0.0).toFloat().coerceIn(-1f,1f)
             zoomStart=project.optDouble("zoomStart",1.0).toFloat().coerceIn(1f,2.5f);zoomEnd=project.optDouble("zoomEnd",1.0).toFloat().coerceIn(1f,2.5f);panStartX=project.optDouble("panStartX",0.0).toFloat().coerceIn(-1f,1f);panEndX=project.optDouble("panEndX",0.0).toFloat().coerceIn(-1f,1f);panStartY=project.optDouble("panStartY",0.0).toFloat().coerceIn(-1f,1f);panEndY=project.optDouble("panEndY",0.0).toFloat().coerceIn(-1f,1f);outputCodec=project.optString("outputCodec","H.264")
+            refreshPreview()
             undoStack.clear();redoStack.clear()
             if(clips.isNotEmpty())selectClip(selectedIndex) else {player.stop();title="Belum pilih klip";duration=0L}
             status="Projek dimuatkan · ${clips.size} klip"
@@ -680,7 +681,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         MediaAction("Remove",{
                             recordUndo();clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)
                             if(clips.isNotEmpty())selectClip(index.coerceAtMost(clips.lastIndex))
-                            else{selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.clearMediaItems()}
+                            else{selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.stop();activeComposition=null}
                             status="${clips.size} klip dalam timeline"
                         },Modifier.weight(1f))
                     }
@@ -723,7 +724,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         AksaraText("Contrast · ${"%.2f".format(contrast)}",size=10f,color=AksaraUnifiedGlass.secondary)
         Slider(value=contrast,onValueChange={if(motionBefore==null)motionBefore=snapshot();contrast=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf(.5f,1f,1.5f,2f).forEach{value->MediaAction("${value}×",{recordUndo();speed=value;player.setPlaybackParameters(androidx.media3.common.PlaybackParameters(value,1f))},Modifier.weight(1f),enabled=speed!=value)}
+            listOf(.5f,1f,1.5f,2f).forEach{value->MediaAction("${value}×",{recordUndo();speed=value;refreshPreview()},Modifier.weight(1f),enabled=speed!=value)}
         }
         Spacer(Modifier.height(12.dp))
         AksaraText("V2 · KEYFRAMED ZOOM & PAN",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
@@ -771,7 +772,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             recordUndo()
             if(audioUri!=null){audioUri=null;audioName=null;status="Background music dibuang"}else audioPicker.launch(arrayOf("audio/*"))
         },iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{recordUndo();keepOriginalAudio=!keepOriginalAudio},iconColor=AksaraUnifiedGlass.primary)
+        AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{recordUndo();keepOriginalAudio=!keepOriginalAudio;refreshPreview()},iconColor=AksaraUnifiedGlass.primary)
         Spacer(Modifier.height(10.dp))
         MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=clips.isNotEmpty()&&!exporting)
         AksaraText(status,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
