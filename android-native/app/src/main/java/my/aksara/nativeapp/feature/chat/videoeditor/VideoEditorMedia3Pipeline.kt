@@ -147,7 +147,7 @@ object VideoEditorMedia3Pipeline {
 
             override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
                 val segment = videoLayers.getOrNull(inputId) ?: return object : OverlaySettings {}
-                val localUs = ((presentationTimeUs - (segment.timelineStartUs / playbackRate)).coerceAtLeast(0L) * playbackRate).toLong()
+                val localUs = ((presentationTimeUs - (segment.timelineStartUs / playbackRate).toLong()).coerceAtLeast(0L) * playbackRate).toLong()
                 fun value(property: KeyframeProperty, fallback: Float): Float =
                     TimelineRenderPlan.evaluate(segment.keyframes.filter { it.property == property }, localUs, fallback)
                 val x = value(KeyframeProperty.X, 0f).coerceIn(-1f, 1f)
@@ -164,7 +164,7 @@ object VideoEditorMedia3Pipeline {
                 }
             }
         }
-        val composition = Composition.Builder(*sequences.toTypedArray())
+        val composition = Composition.Builder(sequences)
             .setVideoCompositorSettings(compositor)
             .setEffects(Effects(emptyList(), compositionEffects(project, settings, playbackRate)))
             .build()
