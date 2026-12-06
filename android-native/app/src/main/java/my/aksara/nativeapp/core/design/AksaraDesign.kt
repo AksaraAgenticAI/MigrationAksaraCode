@@ -181,9 +181,12 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
     val accent = LocalGlassOutlineAccent.current
     val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null else accent ?: border.takeIf { it.alpha >= .8f }
+    // Default Liquid Glass stays borderless at the optical rim; a white hairline
+    // reads as a hard outline and breaks the continuous frosted-glass material.
+    // Explicit local accents remain available, and Light/Dark retain a restrained edge.
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
-        else if(optical) Modifier.border(.5.dp,AksaraUnifiedGlass.edge.copy(alpha=if(useShader).17f else .25f),shape)
+        else if(optical && !AksaraThemeState.isDefault) Modifier.border(.5.dp,AksaraUnifiedGlass.edge.copy(alpha=if(useShader).17f else .25f),shape)
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
     Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {

@@ -53,6 +53,8 @@ test("Main chat message metadata and icon actions share one bubble", () => {
   const bubble = chat.slice(chat.indexOf("@Composable fun AksaraChatBubble("), chat.indexOf("/** Restored Aksara identity:"));
   assert.match(bubble, /AksaraGlassSurface[\s\S]*AksaraBrandAvatar[\s\S]*NativeMarkdown[\s\S]*Diterima[\s\S]*ChatBubbleIconAction/);
   assert.match(bubble, /ChatBubbleIconAction\("copy","Copy",onCopy,showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\("repeat","Reuse",onClick=\{onReuse\(message\.text\)\},showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\("pencil","Edit",onEdit,showLabel=true\)/);
   assert.match(bubble, /ChatBubbleIconAction\("git-branch","Branch",onBranch,showLabel=true\)/);
   assert.match(bubble, /ChatBubbleIconAction\(if\(listening\)"stop" else "speaker",if\(listening\)"Stop" else "Listen",onListen,showLabel=true\)/);
   assert.match(bubble, /ChatBubbleIconAction\("refresh","Regenerate",onRetry,showLabel=true\)/);
@@ -75,4 +77,11 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\)/);
   assert.match(voice, /remember\(AksaraThemeState\.theme\)/);
+});
+
+test("Default optical glass removes hard white rim while preserving optional edges", () => {
+  const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+  assert.match(design, /optical && !AksaraThemeState\.isDefault/);
+  assert.match(design, /if\(selected != null\) Modifier\.border/);
+  assert.match(design, /Default Liquid Glass stays borderless at the optical rim/);
 });
