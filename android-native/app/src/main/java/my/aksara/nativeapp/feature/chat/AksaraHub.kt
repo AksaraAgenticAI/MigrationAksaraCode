@@ -28,9 +28,9 @@ internal val AksaraHubDestinations=listOf(
     HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
     HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub"),
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
-    HubDestination("Music Player","Local music · Offline playback","music-note","music-player"),
+    HubDestination("Music Player","Local music · Offline playback","audio","music-player"),
     HubDestination("Video Player","Local video · Playback controls","video","video-player"),
-    HubDestination("Video Editor","Trim · Edit · Export","scissors","video-editor")
+    HubDestination("Video Editor","Trim · Edit · Export","image","video-editor")
 )
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
