@@ -184,9 +184,11 @@ object VideoEditorMedia3Pipeline {
                 .build()
         }
         val itemBuilder = EditedMediaItem.Builder(mediaItem)
-            .setDurationUs(if (image) (segment.timelineDurationUs / playbackRate).toLong().coerceAtLeast(1L) else sourceDurationUs)
             .setRemoveAudio(true)
-        if (!image) itemBuilder.setSpeed(staticSpeed(segment.speed * playbackRate))
+        if (!image) {
+            itemBuilder.setDurationUs(segment.assetDurationUs)
+            itemBuilder.setSpeed(staticSpeed(segment.speed * playbackRate))
+        }
         val item = itemBuilder.setEffects(Effects(emptyList(), visualEffects(segment, settings, playbackRate))).build()
         val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
         if (segment.timelineStartUs > 0L) sequence.addGap((segment.timelineStartUs / playbackRate).toLong())
@@ -234,7 +236,7 @@ object VideoEditorMedia3Pipeline {
         }
         val resampler = SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }
         val item = EditedMediaItem.Builder(mediaItem)
-            .setDurationUs(segment.sourceDurationUs.coerceAtLeast(1L))
+            .setDurationUs(segment.assetDurationUs)
             .setRemoveVideo(true)
             .setSpeed(staticSpeed(segment.speed * playbackRate))
             .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), channelMixer, resampler, GainProcessor(gain)), emptyList()))
