@@ -29,7 +29,8 @@ class SettingsIconContractTest {
     }
     @Test fun hubOnlyContainsUserFacingApplications(){
         val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
-        assertEquals(listOf("external-home","browser","literary-notice","game-hub","studio","music-player","video-player","video-editor"),routes)
+        assertEquals(listOf("external-home","browser","literary-notice","game-hub","studio","music-player","video-editor"),routes)
+        assertEquals("video",my.aksara.nativeapp.feature.chat.AksaraHubDestinations.last().icon)
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
         assertEquals(5, SettingsCategoryIcons.size)

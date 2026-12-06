@@ -140,6 +140,10 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
  const providers=read("feature/chat/ProviderHealthContent.kt");
  assert.match(providers,/filterNot\{it=="ai_horde"\}/);
+ assert.match(providers,/reasonText!=summary/);
+ const chatBubble=read("feature/chat/AksaraScreen.kt");
+ assert.match(chatBubble,/if\(showActions\)if\(ai\)220\.dp else 340\.dp/);
+ assert.match(chatBubble,/"Reuse","Branch"->56\.dp/);
  assert.match(providers,/id="ai_horde"/);
  assert.match(providers,/AksaraText\("Agentic AI"/);
 
@@ -153,14 +157,16 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("Behind The Rose Wall is the default and Deep Ocean is retired",()=>{
+test("Moonlight Farewell is the default and Twilight Butterfly Meadow is retired",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="behind_the_rose_wall"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","behind_the_rose_wall"\)/);
- assert.match(appearance,/\?:"behind_the_rose_wall"/);
+ assert.match(appearance,/wallpaper:String="moonlight_farewell"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","moonlight_farewell"\)/);
+ assert.match(appearance,/\?:"moonlight_farewell"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
  assert.match(customize,/private val builtInWallpaperOptions=listOf\([\s\S]*?"behind_the_rose_wall" to "Behind The Rose Wall"/);
+ assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow/);
+ assert.doesNotMatch(appearance,/"twilight_butterfly_meadow"/);
  assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);
 });
 
@@ -190,4 +196,17 @@ test("PDF document intelligence stays local and bounded before semantic retrieva
  assert.match(ocr,/minOf\(total,3\)/);
  assert.match(context,/retrieveDocument\(/);
  assert.match(context,/MAX_CHUNKS = 80/);
+});
+
+
+test("Camera Vision failures can be copied from local diagnostics without ADB",()=>{
+ const diagnostics=read("feature/chat/CameraVisionDiagnostics.kt");
+ const camera=read("feature/chat/CameraVisionDialog.kt");
+ const activity=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt"),"utf8");
+ assert.match(diagnostics,/setDefaultUncaughtExceptionHandler/);
+ assert.ok(diagnostics.includes("last-crash.txt"));
+ assert.match(diagnostics,/recordHandled/);
+ assert.match(camera,/Salin log diagnostik kamera/);
+ assert.ok(camera.includes("CameraVisionDiagnostics.beginSession"));
+ assert.ok(activity.includes("CameraVisionDiagnostics.install"));
 });

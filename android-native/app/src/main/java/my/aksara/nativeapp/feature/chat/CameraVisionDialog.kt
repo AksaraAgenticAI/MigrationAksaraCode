@@ -2,6 +2,9 @@ package my.aksara.nativeapp.feature.chat
 
 import android.Manifest
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -53,6 +56,11 @@ internal fun CameraVisionDialog(
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    var previousCrash by remember { mutableStateOf(CameraVisionDiagnostics.read(context)) }
+    DisposableEffect(Unit) {
+        CameraVisionDiagnostics.beginSession()
+        onDispose { CameraVisionDiagnostics.endSession() }
+    }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
@@ -112,6 +120,8 @@ internal fun CameraVisionDialog(
             imageCapture = capture
             cameraError = null
         } catch (error: Exception) {
+            CameraVisionDiagnostics.recordHandled(context,"CameraX preview bind",error)
+            previousCrash=CameraVisionDiagnostics.read(context)
             imageCapture = null
             cameraError = error.message ?: "Kamera tidak dapat dimulakan."
         }
@@ -199,6 +209,8 @@ internal fun CameraVisionDialog(
                                                 }
                                             }
                                             override fun onError(exception: ImageCaptureException) {
+                                                CameraVisionDiagnostics.recordHandled(context,"CameraX image capture",exception)
+                                                previousCrash=CameraVisionDiagnostics.read(context)
                                                 cameraError = exception.message ?: "Gagal mengambil gambar. Cuba lagi."
                                             }
                                         })
@@ -214,6 +226,13 @@ internal fun CameraVisionDialog(
                             Modifier.fillMaxWidth(), height = 42.dp)
                         AksaraButton("Pilih foto", ::choosePhoto, Modifier.fillMaxWidth(), height = 42.dp)
                         Spacer(Modifier.weight(1f))
+                    }
+                    previousCrash?.let { diagnostic ->
+                        AksaraButton("Salin log diagnostik kamera", {
+                            val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara Camera Vision diagnostic",diagnostic))
+                            Toast.makeText(context,"Log diagnostik disalin",Toast.LENGTH_SHORT).show()
+                        },Modifier.fillMaxWidth(),height=34.dp,size=10f)
                     }
                     AksaraButton("Tutup", onClose, Modifier.fillMaxWidth(), height = 40.dp)
                 }

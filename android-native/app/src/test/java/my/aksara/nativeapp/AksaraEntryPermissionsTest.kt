@@ -5,16 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraEntryPermissionsTest {
-    @Test fun modernAndroidRequiresAllFiveRuntimeGroups(){
+    @Test fun modernAndroidRequiresAllSixRuntimeGroups(){
         val all=AksaraEntryPermissions.requirements(35)
-        assertEquals(5,all.size)
+        assertEquals(6,all.size)
         assertEquals(setOf(Manifest.permission.POST_NOTIFICATIONS,Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.READ_CALENDAR,Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.BLUETOOTH_CONNECT),AksaraEntryPermissions.missing(35){false}.toSet())
+            Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.CAMERA),AksaraEntryPermissions.missing(35){false}.toSet())
+        assertFalse(Manifest.permission.CAMERA in AksaraEntryPermissions.missingRequired(35){false})
         val granted=setOf(Manifest.permission.POST_NOTIFICATIONS,Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.READ_CALENDAR,Manifest.permission.RECORD_AUDIO,Manifest.permission.BLUETOOTH_CONNECT)
+            Manifest.permission.READ_CALENDAR,Manifest.permission.RECORD_AUDIO,Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.CAMERA)
         assertTrue(AksaraEntryPermissions.missing(35){it in granted}.isEmpty())
         assertEquals(listOf(Manifest.permission.READ_CALENDAR),AksaraEntryPermissions.missing(35){it in granted&&it!=Manifest.permission.READ_CALENDAR})
+    }
+    @Test fun cameraPermissionIsRequestedButDoesNotGateCoreEntry(){
+        val required=setOf(Manifest.permission.POST_NOTIFICATIONS,Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.READ_CALENDAR,Manifest.permission.RECORD_AUDIO,Manifest.permission.BLUETOOTH_CONNECT)
+        assertTrue(AksaraEntryPermissions.missingRequired(35){it in required}.isEmpty())
+        assertEquals(listOf(Manifest.permission.CAMERA),AksaraEntryPermissions.nextGroup(35,required){it in required})
     }
     @Test fun requestsGroupsSequentiallyAndDoesNotLoopDeniedPermissions(){
         val attempted=linkedSetOf<String>()
@@ -23,7 +30,8 @@ class AksaraEntryPermissionsTest {
             listOf(Manifest.permission.POST_NOTIFICATIONS),
             listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION),
             listOf(Manifest.permission.READ_CALENDAR),
-            listOf(Manifest.permission.BLUETOOTH_CONNECT)
+            listOf(Manifest.permission.BLUETOOTH_CONNECT),
+            listOf(Manifest.permission.CAMERA)
         )
         expected.forEach{group->
             val next=AksaraEntryPermissions.nextGroup(35,attempted){it in granted}

@@ -232,7 +232,7 @@ const val WelcomeText = "Good to see you, curious mind."
             }
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    fun handlePickedAttachments(uris:List<Uri>) {
         if(uris.isNotEmpty() && !attachmentLoading) {
             val requiresApproval=uris.any { uri ->
                 runCatching {
@@ -241,6 +241,31 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             if(requiresApproval) pendingRemoteSelection=uris
             else beginAttachmentRead(uris)
+        }
+    }
+    // Photos and videos use Android's dedicated system Photo Picker.
+    val photosPicker=rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    val videosPicker=rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    // Android has no dedicated Audio Picker contract; GetMultipleContents with audio/*
+    // opens a type-filtered audio content picker instead of the generic document browser.
+    val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    val documentsPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    fun launchAttachmentPicker(category:String) {
+        when(AttachmentSendPolicy.pickerRoute(category)) {
+            AttachmentSendPolicy.PickerRoute.Photos ->
+                photosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            AttachmentSendPolicy.PickerRoute.Videos ->
+                videosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            AttachmentSendPolicy.PickerRoute.Audio -> audioPicker.launch("audio/*")
+            AttachmentSendPolicy.PickerRoute.Documents -> documentsPicker.launch(AttachmentSendPolicy.mimeTypes(category))
         }
     }
     // Direct workspace navigation; no swipe or pager composition.
@@ -403,7 +428,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onSelectPlugin=::choosePlugin,onRemovePlugin={id->activePlugins=activePlugins.filterNot{it.skill.id==id}},
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
-        onPickAttachment = { category -> picker.launch(AttachmentSendPolicy.mimeTypes(category)) },
+        onPickAttachment = ::launchAttachmentPicker,
         onCameraVision = { cameraVisionOpen = true },
         cameraVisionPrompt = cameraVisionPrompt,
         onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
@@ -695,7 +720,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
-            "media","game-hub","music-player","video-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null
@@ -958,7 +983,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
-            wide=studio||video,minimum=if(showActions)220.dp else 170.dp)
+            wide=studio||video,minimum=if(showActions)if(ai)220.dp else 340.dp else 170.dp)
         val timestamp=fixedTimestamp?:message.at
         val date=remember(timestamp){ChatDateFormatter.format(Instant.ofEpochMilli(timestamp))}
         val time=remember(timestamp){ChatTimeFormatter.format(Instant.ofEpochMilli(timestamp))}
@@ -1057,7 +1082,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         else->label
     }
     Row(
-        Modifier.defaultMinSize(minWidth=30.dp,minHeight=34.dp)
+        Modifier.defaultMinSize(minWidth=if(showLabel)when(label){"Reuse","Branch"->56.dp;"Copy"->48.dp;"Edit"->46.dp;else->48.dp}else 30.dp,minHeight=34.dp)
             .clip(CircleShape)
             .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
             .clickable(onClick=onClick)

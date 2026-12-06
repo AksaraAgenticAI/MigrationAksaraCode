@@ -30,7 +30,7 @@ internal object MaturityContracts {
             "Sapaan menggunakan effort ringan" to (NativeCognitivePlan.adaptiveEffort("hai","general","normal","default","gelap")=="low"&&NativeCognitivePlan.adaptiveEffort("hai","general","normal","default","cahaya")=="low"),
             "Gabungan pemerhatian setempat" to (NativeRuntimePlanner.plan("status peranti; semak workspace; status studio")?.requests?.size==3),
             "Tiada campuran private dan cloud automatik" to (NativeRuntimePlanner.plan("status peranti; jana imej: bulan")==null),
-            "Hub lapan aplikasi mengekalkan destinasi media" to (hubRoutes==listOf("external-home","browser","literary-notice","game-hub","studio","music-player","video-player","video-editor")&&AksaraHubDestinations[3].description=="Stockfish Engine"&&AksaraHubDestinations[4].description=="FLUX · Cloudflare Workers AI"&&AksaraHubDestinations[5].title=="Music Player"&&AksaraHubDestinations[6].title=="Video Player"&&AksaraHubDestinations[7].title=="Video Editor")
+            "Hub tujuh aplikasi mengekalkan destinasi media" to (hubRoutes==listOf("external-home","browser","literary-notice","game-hub","studio","music-player","video-editor")&&AksaraHubDestinations[3].description=="Stockfish Engine"&&AksaraHubDestinations[4].description=="FLUX · Cloudflare Workers AI"&&AksaraHubDestinations[5].title=="Music Player"&&AksaraHubDestinations[6].title=="Video Editor"&&AksaraHubDestinations[6].icon=="video")
         )
     }
 }

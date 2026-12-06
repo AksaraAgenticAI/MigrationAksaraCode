@@ -85,3 +85,15 @@ test("Default optical glass removes hard white rim while preserving optional edg
   assert.match(design, /if\(selected != null\) Modifier\.border/);
   assert.match(design, /Default Liquid Glass stays borderless at the optical rim/);
 });
+test("Attachment actions launch the matching Android media picker", () => {
+  const screen = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
+  const policy = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentSendPolicy.kt");
+  assert.match(screen, /PickMultipleVisualMedia\(\)/);
+  assert.match(screen, /PickVisualMedia\.ImageOnly/);
+  assert.match(screen, /PickVisualMedia\.VideoOnly/);
+  assert.match(screen, /GetMultipleContents\(\)/);
+  assert.match(screen, /audioPicker\.launch\("audio\/\*"\)/);
+  assert.match(screen, /OpenMultipleDocuments\(\)/);
+  assert.match(screen, /onPickAttachment = ::launchAttachmentPicker/);
+  assert.match(policy, /enum class PickerRoute \{ Photos, Videos, Audio, Documents \}/);
+});

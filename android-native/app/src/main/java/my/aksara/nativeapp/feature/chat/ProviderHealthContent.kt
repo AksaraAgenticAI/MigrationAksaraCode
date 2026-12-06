@@ -170,10 +170,12 @@ import my.aksara.nativeapp.core.design.*
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    AksaraText(healthSummary(detail,normalized),size=12f,line=16f,weight=650,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+                    val summary=healthSummary(detail,normalized)
+                    AksaraText(summary,size=12f,line=16f,weight=650,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
                     val reason=detail?.reason.orEmpty()
-                    AksaraText(when(reason){"native_gateway_configured"->"Dikonfigurasi · belum diuji";"synthetic_inference_verified"->"Ujian inferens berjaya";"model_metadata_verified"->"Sambungan API disahkan · inferens belum diuji";"metadata_rate_limit"->"Had API metadata Google";"recent_reply"->"Inferens sebenar berjaya";"cooldown"->"Cooldown provider";"not_configured"->"Belum dikonfigurasi";else->healthReason(reason).ifBlank{backend?:"Belum disahkan"}},size=10f,line=14f,color=AksaraColors.muted)
+                    val reasonText=when(reason){"native_gateway_configured"->"Dikonfigurasi · belum diuji";"synthetic_inference_verified"->"Ujian inferens berjaya";"model_metadata_verified"->"Sambungan API disahkan · inferens belum diuji";"metadata_rate_limit"->"Had API metadata Google";"recent_reply"->"Inferens sebenar berjaya";"cooldown"->"Cooldown provider";"not_configured"->"Belum dikonfigurasi";else->healthReason(reason).ifBlank{backend?:"Belum disahkan"}}
+                    if(reasonText.isNotBlank() && reasonText!=summary) AksaraText(reasonText,size=10f,line=14f,color=AksaraColors.muted)
                     if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText("Ujian langsung dihadkan oleh gateway.",size=9f,line=12f,color=AksaraColors.muted)
                     detail?.connectionProbe?.let{probe->
                         AksaraText("Probe: "+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)

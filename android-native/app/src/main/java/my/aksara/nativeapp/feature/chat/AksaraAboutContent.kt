@@ -7,11 +7,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 
 @Composable internal fun AksaraAboutContent(state:ChatState){
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=AksaraModalStyle.border){
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
             Image(
                 painter=painterResource(R.drawable.aksara_icon_transparent),

@@ -43,7 +43,6 @@ private val builtInWallpaperOptions=listOf(
     "the_apothecarys_rose" to "The Apothecarys Rose",
     "the_creation_of_cat" to "The Creation of Cat",
     "the_opened_heavens" to "The Opened Heavens",
-    "twilight_butterfly_meadow" to "Twilight Butterfly Meadow",
     "veil_of_clouds" to "Veil of Clouds",
     "where_shadow_meets_light" to "Where Shadow Meets Light"
 )
