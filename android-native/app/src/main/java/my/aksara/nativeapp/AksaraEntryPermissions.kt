@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 internal object AksaraEntryPermissions {
-    data class Requirement(val label:String,val permissions:List<String>,val any:Boolean=false){
+    data class Requirement(val label:String,val permissions:List<String>,val any:Boolean=false,val optional:Boolean=false){
         fun granted(check:(String)->Boolean)=if(any)permissions.any(check) else permissions.all(check)
     }
     fun requirements(sdk:Int,targetSdk:Int=sdk):List<Requirement> = buildList {
@@ -15,14 +15,16 @@ internal object AksaraEntryPermissions {
         add(Requirement("Kalendar · acara Malaysia",listOf(Manifest.permission.READ_CALENDAR)))
         add(Requirement("Mikrofon · Voice Chat",listOf(Manifest.permission.RECORD_AUDIO)))
         if(sdk>=31&&targetSdk>=31)add(Requirement("Bluetooth · audio Voice Chat",listOf(Manifest.permission.BLUETOOTH_CONNECT)))
-        add(Requirement("Kamera · Camera Vision",listOf(Manifest.permission.CAMERA)))
+        add(Requirement("Kamera · Camera Vision",listOf(Manifest.permission.CAMERA),optional=true))
     }
     fun missing(sdk:Int,targetSdk:Int=sdk,check:(String)->Boolean)=requirements(sdk,targetSdk).filterNot{it.granted(check)}.flatMap{it.permissions}
     fun missing(context:Context)=missing(Build.VERSION.SDK_INT,context.applicationInfo.targetSdkVersion){context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}
+    fun missingRequired(sdk:Int,targetSdk:Int=sdk,check:(String)->Boolean)=requirements(sdk,targetSdk).filterNot{it.optional}.filterNot{it.granted(check)}.flatMap{it.permissions}
+    fun missingRequired(context:Context)=missingRequired(Build.VERSION.SDK_INT,context.applicationInfo.targetSdkVersion){context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}
     fun deniedGroup(sdk:Int,requested:List<String>,check:(String)->Boolean):Boolean =
         requirements(sdk).any{r->r.permissions.any{it in requested}&&!r.granted(check)}
     fun nextGroup(sdk:Int,attempted:Set<String>,targetSdk:Int=sdk,check:(String)->Boolean):List<String> =
         requirements(sdk,targetSdk).firstOrNull{r->!r.granted(check)&&r.permissions.none{it in attempted}}?.permissions.orEmpty()
     fun nextGroup(context:Context,attempted:Set<String>)=nextGroup(Build.VERSION.SDK_INT,attempted,context.applicationInfo.targetSdkVersion){context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}
-    fun missingLabels(context:Context)=requirements(Build.VERSION.SDK_INT,context.applicationInfo.targetSdkVersion).filterNot{r->r.granted{context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}}.map{it.label}
+    fun missingLabels(context:Context)=requirements(Build.VERSION.SDK_INT,context.applicationInfo.targetSdkVersion).filterNot{it.optional}.filterNot{r->r.granted{context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}}.map{it.label}
 }
