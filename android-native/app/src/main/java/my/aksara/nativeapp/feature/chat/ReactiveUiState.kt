@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.ui.graphics.Color
+import my.aksara.nativeapp.core.design.AksaraThemeState
 
 /** This is pre-response processing, not access to hidden model reasoning. */
 internal object ThinkingActivity {
@@ -11,11 +12,18 @@ internal object ThinkingActivity {
 }
 
 /** Voice status must come from the LiveVoiceClient state, not the Gemini text health check. */
-internal enum class VoiceLinkState(val description: String, val tone: Color) {
-    IDLE("Sedia", Color(0xffe6c58b)),
-    CONNECTING("Menyambung", Color(0xff8bcafa)),
-    LIVE("LIVE", Color(0xff65dfb2)),
-    ERROR("Ralat sambungan", Color(0xffff878e));
+internal enum class VoiceLinkState(val description: String) {
+    IDLE("Sedia"),
+    CONNECTING("Menyambung"),
+    LIVE("LIVE"),
+    ERROR("Ralat sambungan");
+
+    val tone:Color get()=when(this) {
+        IDLE->AksaraThemeState.foreground
+        CONNECTING->Color(0xff8bcafa)
+        LIVE->Color(0xff65dfb2)
+        ERROR->Color(0xffff878e)
+    }
 
     companion object {
         fun from(phase: String, ready: Boolean): VoiceLinkState = when {
