@@ -28,12 +28,12 @@ test("Aksara Linux Settings mirrors Report a Problem before About", () => {
   assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);
 });
 
-test("Customize owns a persistent global pure monochrome theme selector", () => {
+test("Customize owns three persistent appearance modes and preserves the original wallpaper", () => {
   const appearance = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");
   const customize = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(appearance, /theme:String="dark"/);
+  assert.match(appearance, /theme:String="default"/);
   assert.match(appearance, /prefs\.getString\("theme","dark"\)/);
   assert.match(appearance, /fun theme\(value:String\)/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
@@ -54,3 +54,4 @@ test("Main chat message metadata and icon actions share one bubble", () => {
   assert.doesNotMatch(bubble, /AksaraText\(uiLabel\("Copy"/);
   assert.doesNotMatch(bubble, /AksaraText\("Edit",Modifier\.clickable/);
 });
+\n\ntest("Theme switching restores the original Liquid Glass tokens and keeps foregrounds theme-aware",()=>{\n const appearance=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");\n const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");\n const search=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");\n const hub=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");\n assert.match(appearance,/val isDefault:Boolean get\\(\\)=theme=="default"/);\n assert.match(design,/Color\\(0x6B1C2632\\)/);\n assert.match(design,/Color\\(255,247,224,9\\)/);\n assert.match(design,/LiquidGlassRole\\.Modal -> if\\(AksaraThemeState\\.isDefault\\)Color\\(0x650B1722\\)/);\n assert.match(search,/AksaraUnifiedGlass\\.primary/);\n assert.match(hub,/contentColor=AksaraUnifiedGlass\\.primary/);\n});\n
