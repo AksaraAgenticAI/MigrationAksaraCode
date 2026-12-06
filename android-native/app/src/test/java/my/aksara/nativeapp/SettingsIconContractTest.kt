@@ -44,14 +44,19 @@ class SettingsIconContractTest {
         assertFalse("Evaluation icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)
         assertTrue(isKnownAksaraIcon("settings"))
         assertTrue(isKnownAksaraIcon("home"))
-        listOf("image","video","file-text","audio","document-intelligence","benchmark-neural").forEach { icon ->
+        listOf("image","camera","video","file-text","audio","document-intelligence","benchmark-neural").forEach { icon ->
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }
     }
-    @Test fun pluginsEntryPrecedesDocumentsInAttachmentMenu() {
-        val plugins= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Plugins" }
-        val documents= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Documents" }
-        assertTrue(plugins>=0 && documents>plugins)
-        assertEquals("plugin",my.aksara.nativeapp.feature.chat.attachmentMenuItems[plugins].icon)
+    @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
+        val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
+        assertEquals(
+            listOf("Camera Vision","Skill Plugins","Photos","Videos","Audio","Documents"),
+            items.map { it.label }
+        )
+        assertEquals("camera", items[0].icon)
+        assertEquals("plugin", items[1].icon)
+        assertEquals("CameraVision", items[0].category)
+        assertEquals("Plugins", items[1].category)
     }
 }

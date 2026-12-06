@@ -395,6 +395,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun send(question: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
              uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = ""): Boolean {
+        if(question.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true) && !BuildConfig.NATIVE_CORE_ENABLED){
+            mutable.update { it.copy(error="Vision Search memerlukan Native Gateway aktif. Analisis imej biasa masih boleh digunakan.") }
+            return false
+        }
         if(question.isBlank()||archiveMutation||!state.value.loaded)return false
         if(pluginContext.toByteArray(Charsets.UTF_8).size>OfficialSkillLibrary.MAX_CONTEXT_BYTES){
             mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false

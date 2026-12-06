@@ -2,7 +2,7 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 217
+Resolved components: 223
 Distinct embedded license texts: 7
 Upstream terms references without embedded text: 11
 
@@ -34,7 +34,13 @@ USED BY:
 - appcompat-resources 1.6.1 | pkg:maven/androidx.appcompat/appcompat-resources@1.6.1?type=aar
 - atomicfu 0.23.2 | pkg:maven/org.jetbrains.kotlinx/atomicfu@0.23.2?type=pom
 - atomicfu-jvm 0.23.2 | pkg:maven/org.jetbrains.kotlinx/atomicfu-jvm@0.23.2?type=jar
+- auto-value-annotations 1.6.3 | pkg:maven/com.google.auto.value/auto-value-annotations@1.6.3?type=jar
 - autofill 1.0.0 | pkg:maven/androidx.autofill/autofill@1.0.0?type=aar
+- camera-camera2 1.4.2 | pkg:maven/androidx.camera/camera-camera2@1.4.2?type=aar
+- camera-core 1.4.2 | pkg:maven/androidx.camera/camera-core@1.4.2?type=aar
+- camera-lifecycle 1.4.2 | pkg:maven/androidx.camera/camera-lifecycle@1.4.2?type=aar
+- camera-video 1.4.2 | pkg:maven/androidx.camera/camera-video@1.4.2?type=aar
+- camera-view 1.4.2 | pkg:maven/androidx.camera/camera-view@1.4.2?type=aar
 - collection 1.5.0 | pkg:maven/androidx.collection/collection@1.5.0?type=pom
 - collection 1.7.3 | pkg:maven/org.jetbrains.compose.collection-internal/collection@1.7.3?type=pom
 - collection-jvm 1.5.0 | pkg:maven/androidx.collection/collection-jvm@1.5.0?type=jar
@@ -58,7 +64,7 @@ USED BY:
 - drawerlayout 1.0.0 | pkg:maven/androidx.drawerlayout/drawerlayout@1.0.0?type=aar
 - emoji2 1.4.0 | pkg:maven/androidx.emoji2/emoji2@1.4.0?type=aar
 - emoji2-views-helper 1.4.0 | pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0?type=aar
-- exifinterface 1.0.0 | pkg:maven/androidx.exifinterface/exifinterface@1.0.0?type=aar
+- exifinterface 1.3.2 | pkg:maven/androidx.exifinterface/exifinterface@1.3.2?type=aar
 - ext-tables 4.6.2 | pkg:maven/io.noties.markwon/ext-tables@4.6.2?type=aar
 - filament-android 1.56.0 | pkg:maven/com.google.android.filament/filament-android@1.56.0?type=aar
 - filament-utils-android 1.56.0 | pkg:maven/com.google.android.filament/filament-utils-android@1.56.0?type=aar
@@ -363,6 +369,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 LICENSE: BSD-4-Clause
 USED BY:
 - android-sdk-opengl 13.7.1 | pkg:maven/org.maplibre.gl/android-sdk-opengl@13.7.1?type=aar
+- camera-core 1.4.2 | pkg:maven/androidx.camera/camera-core@1.4.2?type=aar
 - maplibre-android-gestures 0.0.4 | pkg:maven/org.maplibre.gl/maplibre-android-gestures@0.0.4?type=aar
 
 FULL LICENSE TEXT:

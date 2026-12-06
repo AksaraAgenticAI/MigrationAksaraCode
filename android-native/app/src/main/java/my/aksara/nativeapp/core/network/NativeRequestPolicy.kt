@@ -17,7 +17,8 @@ internal object NativeRequestPolicy {
     fun prepare(payload:JSONObject):JSONObject{
         val out=JSONObject(payload.toString())
         val original=out.optString("question")
-        val q=NativeCognitivePlan.normalizeIntent(original)
+        val cameraVisionSearchRequested = original.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true)
+        val q=NativeCognitivePlan.normalizeIntent(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original)
         val directUrl=Regex("""https://[^\s<>]+""").containsMatchIn(q)
         val webFollow=Regex("""\b(buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check|crawl|crawler|rayap|merayap|teroka)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)
         val pastUrl=out.optJSONArray("history")?.let{ h -> (0 until h.length()).reversed().any{ i -> h.optJSONObject(i)?.let{ it.optString("role")=="user"&&Regex("""https://[^\s<>]+""").containsMatchIn(it.optString("content")) }==true } }?:false
@@ -55,10 +56,15 @@ internal object NativeRequestPolicy {
         val contextFallback=out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!privateWords.containsMatchIn(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
         val safeContextFallback=false
         val images=out.optJSONArray("media")
+        val cameraVisionSearch = cameraVisionSearchRequested && purpose=="chat" && images!=null && images.length() in 1..3 &&
+            (0 until images.length()).all { index -> images.optJSONObject(index)?.let { item ->
+                item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp") && item.optString("data").length in 4..4_800_000
+            } == true } && (out.optJSONArray("fileUploads")?.length()?:0)==0 && out.optString("documentText").isBlank() && !privateWords.containsMatchIn(q)
         val imageConsent=purpose=="chat"&&original.trim().startsWith("izin fallback imej:",ignoreCase=true)&&original.substringAfter(":").isNotBlank()&&!privateWords.containsMatchIn(q)&&!out.optBoolean("nativeSynthesis")&&format!="json"&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&images!=null&&images.length() in 1..3&&(0 until images.length()).all{index->images.optJSONObject(index)?.let{item->item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp")&&item.optString("data").length in 4..4_800_000}==true}
         val providers=if(imageConsent)listOf("gemini","openrouter","groq") else if((privateContext&&!contextFallback&&!safeContextFallback)||purpose in setOf("summary","reflection","semantic","benchmark"))listOf("gemini") else listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo")
+        out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativePlan",JSONObject()
-            .put("purpose",purpose).put("task",task).put("effort",effort)
+            .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
             .put("search",task=="research"&&(!privateContext||contextFallback)&&!privateWords.containsMatchIn(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q))
             .put("publicQuery",if(purpose=="chat"&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0)strategy.publicQuery else JSONObject.NULL)
             .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
