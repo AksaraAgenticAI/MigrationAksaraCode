@@ -104,6 +104,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity)
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
+    var cameraVisionOpen by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var attachmentLoading by remember { mutableStateOf(false) }
     var uploadStatus by remember { mutableStateOf<String?>(null) }
@@ -411,6 +412,10 @@ const val WelcomeText = "Good to see you, curious mind."
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
+        if(cameraVisionOpen) CameraVisionDialog(
+            onClose={ cameraVisionOpen=false },
+            onCaptured={ uri -> cameraVisionOpen=false; beginAttachmentRead(listOf(uri)) }
+        )
       }
       }
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
