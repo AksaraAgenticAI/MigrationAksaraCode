@@ -466,6 +466,11 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val newStartUs=segment.timelineStartUs+((sourceStartUs-segment.sourceStartUs)/segment.speed).toLong()
         val newEndUs=segment.timelineStartUs+((sourceEndUs-segment.sourceStartUs)/segment.speed).toLong()
         if(!timelineStore.trim(pair.first,segment.id,newStartUs,newEndUs)){
+            startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
+            if(timelineProject.tracks.firstOrNull{it.id==pair.first}?.kind==TrackKind.VIDEO){
+                val vi=timelineVideoSegments().indexOfFirst{it.second.id==segment.id}
+                if(vi in clipTrims.indices)clipTrims[vi]=startMs to endMs
+            }
             status="Trim gagal: julat masa klip tidak sah atau track terkunci."
             return
         }
