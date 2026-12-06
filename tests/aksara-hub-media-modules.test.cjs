@@ -15,15 +15,16 @@ test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",(
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
  for(const label of labels.slice(5)) assert.ok(hub.includes('HubDestination("'+label+'"'));
  assert.match(hub,/preferredHeight=445\.dp/);
- assert.match(hub,/HubDestination\\("Video Editor","Timeline · Effects · Export","video","video-editor"\\)/);
- assert.doesNotMatch(hub,/HubDestination\\("Video Player"/);
+ assert.ok(hub.includes('HubDestination("Video Editor","Timeline · Effects · Export","video","video-editor")'));
+ assert.doesNotMatch(hub,/Video Player/);
 });
 
 test("Media modules route through the existing Aksara overlay and Liquid Glass system",()=>{
  const overlay=read("main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt");
  const modules=read("main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
  const screen=read("main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
- assert.ok(screen.includes('"media","game-hub","music-player","video-player","video-editor","linux-observe","studio-observe","studio"->"portal"'));
+ assert.ok(screen.includes('"media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"'));
+ assert.doesNotMatch(screen,/video-player/);
  assert.match(overlay,/setOf\("music-player","video-editor"\)/);
  assert.doesNotMatch(overlay,/video-player/);
  assert.match(overlay,/AksaraMediaModuleScreen\(kind,onBack=onClose\)/);
