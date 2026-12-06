@@ -411,11 +411,23 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         timelineProject=value.timelineProject
         selectedTrackId=null;selectedSegmentId=null
         refreshPreview()
-        if(clips.isNotEmpty())selectClip(selectedIndex)
-        else{
+        if(clips.isNotEmpty()){
+            val pair=timelineProject.tracks.filter{it.kind==TrackKind.VIDEO}.flatMap{track->track.segments.map{track.id to it}}.sortedBy{it.second.timelineStartUs}.getOrNull(selectedIndex)
+            if(pair!=null){
+                selectedTrackId=pair.first;selectedSegmentId=pair.second.id
+                title=clipNames.getOrNull(selectedIndex)?:queryDisplayName(context,Uri.parse(pair.second.assetUri))?:"Video"
+                startMs=pair.second.sourceStartUs/1000L;endMs=pair.second.sourceEndUs/1000L;duration=pair.second.assetDurationUs/1000L
+                player.seekTo((pair.second.timelineStartUs/speed/1000L).toLong())
+            }
+        }else{
             val first=timelineProject.tracks.firstOrNull{it.segments.isNotEmpty()}
-            if(first!=null)selectTimelineSegment(first.id,first.segments.first().id)
-            else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L}
+            val segment=first?.segments?.firstOrNull()
+            if(first!=null&&segment!=null){
+                selectedTrackId=first.id;selectedSegmentId=segment.id
+                title=queryDisplayName(context,Uri.parse(segment.assetUri))?:first.name
+                startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L;duration=segment.assetDurationUs/1000L
+                player.seekTo((segment.timelineStartUs/speed/1000L).toLong())
+            }else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L}
         }
     }
     fun undo(){if(undoStack.isNotEmpty()){redoStack.add(snapshot());restoreSnapshot(undoStack.removeAt(undoStack.lastIndex));status="Undo · perubahan dipulihkan"}}
@@ -636,10 +648,23 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             refreshPreview()
             undoStack.clear();redoStack.clear()
             selectedTrackId=null;selectedSegmentId=null
-            if(clips.isNotEmpty())selectClip(selectedIndex) else {
+            if(clips.isNotEmpty()){
+                val pair=timelineProject.tracks.filter{it.kind==TrackKind.VIDEO}.flatMap{track->track.segments.map{track.id to it}}.sortedBy{it.second.timelineStartUs}.getOrNull(selectedIndex)
+                if(pair!=null){
+                    selectedTrackId=pair.first;selectedSegmentId=pair.second.id
+                    title=clipNames.getOrNull(selectedIndex)?:queryDisplayName(context,Uri.parse(pair.second.assetUri))?:"Video"
+                    startMs=pair.second.sourceStartUs/1000L;endMs=pair.second.sourceEndUs/1000L;duration=pair.second.assetDurationUs/1000L
+                    player.seekTo((pair.second.timelineStartUs/speed/1000L).toLong())
+                }
+            } else {
                 val first=timelineProject.tracks.firstOrNull{it.segments.isNotEmpty()}
-                if(first!=null)selectTimelineSegment(first.id,first.segments.first().id)
-                else{player.stop();title="Belum pilih klip";duration=0L}
+                val segment=first?.segments?.firstOrNull()
+                if(first!=null&&segment!=null){
+                    selectedTrackId=first.id;selectedSegmentId=segment.id
+                    title=queryDisplayName(context,Uri.parse(segment.assetUri))?:first.name
+                    startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L;duration=segment.assetDurationUs/1000L
+                    player.seekTo((segment.timelineStartUs/speed/1000L).toLong())
+                }else{player.stop();title="Belum pilih klip";duration=0L}
             }
             status="Projek dimuatkan · ${clips.size} klip"
         }.onFailure { status="Buka projek gagal: ${it.message}" }
