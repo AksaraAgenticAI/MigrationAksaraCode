@@ -420,7 +420,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     val zoom=zoomStart+(zoomEnd-zoomStart)*progress
                     val panX=panStartX+(panEndX-panStartX)*progress
                     val panY=panStartY+(panEndY-panStartY)*progress
-                    android.graphics.Matrix().apply{postScale(zoom,zoom);postTranslate(panX*320f,panY*320f)}
+                    android.graphics.Matrix().apply{postScale(zoom,zoom);postTranslate(panX*0.5f,panY*0.5f)}
                 })
             }
             if(overlayText.isNotBlank()){
