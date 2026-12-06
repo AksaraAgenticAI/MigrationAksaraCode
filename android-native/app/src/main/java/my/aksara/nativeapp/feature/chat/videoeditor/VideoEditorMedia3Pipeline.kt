@@ -74,10 +74,10 @@ object VideoEditorMedia3Pipeline {
                     TrackKind.IMAGE, TrackKind.OVERLAY, TrackKind.STICKER -> {
                         val mime = context.contentResolver.getType(Uri.parse(segment.assetUri)).orEmpty()
                         val isImage = mime.startsWith("image/") || track.kind != TrackKind.VIDEO
-                        videoSequences += visualSequence(segment, isImage)
+                        videoSequences += visualSequence(segment, isImage, playbackRate)
                         videoLayers += segment
                     }
-                    TrackKind.AUDIO -> audioSequences += audioSequence(segment)
+                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate)
                     TrackKind.TEXT -> warnings += "Track teks '${track.name}' belum mempunyai asset overlay yang boleh dirender."
                     TrackKind.EFFECT -> warnings += "Track kesan '${track.name}' belum dipetakan kepada Media3 Effect."
                 }
