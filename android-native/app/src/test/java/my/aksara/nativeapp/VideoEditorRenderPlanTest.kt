@@ -52,6 +52,14 @@ class VideoEditorRenderPlanTest {
         assertEquals(1, plan.audioLayers.size)
     }
 
+    @Test fun mutedVideoTrackKeepsPictureAndIndependentAudio() {
+        val original = project()
+        val mutedVideo = original.tracks.first().copy(muted = true)
+        val plan = TimelineRenderPlan.build(original.copy(tracks = listOf(mutedVideo, original.tracks.last())), 1_000_000)
+        assertEquals(1, plan.videoLayers.size)
+        assertEquals(1, plan.audioLayers.size)
+    }
+
     @Test fun visualSoloDoesNotMuteIndependentAudioTracks() {
         val original = project()
         val solo = original.tracks.first().copy(solo = true)
