@@ -136,32 +136,33 @@ internal class AksaraAppearanceController(context:Context) {
 }
 @Composable internal fun uiLabel(english:String,malay:String):String =
     if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
-@Composable internal fun uiAccent():Color =
-    if(LocalAksaraMotionLocked.current)AksaraColors.gold else LocalAksaraAppearance.current?.state?.accentHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
-@Composable internal fun uiIconAccent():Color =
-    if(LocalAksaraMotionLocked.current)AksaraColors.gold else LocalAksaraAppearance.current?.state?.iconHex?.let(::appearanceColor)?:AksaraUnifiedGlass.accent
+@Composable internal fun uiAccent():Color {
+    if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
+    val hex=LocalAksaraAppearance.current?.state?.accentHex
+    return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
+}
+@Composable internal fun uiIconAccent():Color {
+    if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
+    val hex=LocalAksaraAppearance.current?.state?.iconHex
+    return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
+}
 
-
-/** Preserve neutral defaults and status/brand colors, but honor an explicit icon choice. */
+/** Preserve brand/status colors while keeping the normal icon system monochrome. */
 @Composable internal fun uiCustomIcon(default:Color):Color {
     val hex=LocalAksaraAppearance.current?.state?.iconHex
-    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="F4F7FB") appearanceColor(hex)?:default else default
+    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="F4F7FB") appearanceColor(hex)?:default
+        else if(default==AksaraColors.gold||default==AksaraUnifiedGlass.accent||default==AksaraUnifiedGlass.primary||default==AksaraUnifiedGlass.secondary||default==AksaraUnifiedGlass.muted) AksaraThemeState.foreground
+        else default
 }
 
-/** Resolve normal text roles without modifying status, brand or terminal ANSI colors. */
-internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color {
-    if(hex==null || hex=="F4F7FB")return default
-    val chosen=appearanceColor(hex)?:return default
-    return when(default) {
-        AksaraUnifiedGlass.primary,AksaraColors.text -> chosen
-        AksaraUnifiedGlass.secondary,AksaraColors.muted -> chosen.copy(alpha=.86f)
-        AksaraUnifiedGlass.muted -> chosen.copy(alpha=.74f)
-        else -> default
-    }
+/** Resolve text roles to the selected black/white theme; semantic status text remains intact. */
+internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = when(default) {
+    AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.gold,AksaraUnifiedGlass.accent -> AksaraThemeState.foreground
+    AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted -> AksaraThemeState.secondary
+    else -> default
 }
-
 @Composable internal fun uiTextColor(default:Color):Color =
-    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,LocalAksaraAppearance.current?.state?.accentHex)
+    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null)
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }
