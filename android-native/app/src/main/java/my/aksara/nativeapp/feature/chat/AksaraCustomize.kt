@@ -142,7 +142,7 @@ private fun wallpaperDisplayName(id:String):String =
             appearancePresets.forEach { preset->
                 val color=appearanceColor(preset)?:Color.White
                 Box(Modifier.size(27.dp).clip(CircleShape).background(color)
-                    .border(if(current==preset)2.dp else if(preset=="000000")1.dp else 0.dp,Color.White,CircleShape)
+                    .border(if(current==preset)2.dp else 1.dp,AksaraThemeState.foreground.copy(alpha=.42f),CircleShape)
                     .semantics{contentDescription="#"+preset}.aksaraBouncyClick {onApply(preset);invalid=false})
             }
         }
