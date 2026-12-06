@@ -38,7 +38,7 @@ fun AksaraGlobalSearchField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AksaraIcon("search", Modifier.size(18.dp), Color.White)
+            AksaraIcon("search", Modifier.size(18.dp), AksaraUnifiedGlass.primary)
             BasicTextField(
                 value = value,
                 onValueChange = { onValueChange(it.take(maxLength.coerceAtLeast(1))) },
@@ -66,7 +66,7 @@ fun AksaraGlobalSearchField(
                     },
                     contentAlignment = Alignment.Center
                 ) {
-                    AksaraIcon("close", Modifier.size(15.dp), Color.White)
+                    AksaraIcon("close", Modifier.size(15.dp), AksaraUnifiedGlass.primary)
                 }
             }
         }
