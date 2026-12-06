@@ -1018,18 +1018,28 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     }
                     if(message.text.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(AksaraUnifiedGlass.edge.copy(alpha=.55f)))
-                        AksaraText((if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                            size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,tracking=.15f,readable=true)
-                        if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
-                            FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
-                                verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
-                                if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
-                                if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)},showLabel=true)
-                                if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit,showLabel=true)
-                                if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
-                                if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment=Alignment.CenterVertically
+                        ) {
+                            AksaraText(
+                                (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
+                                size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
+                                tracking=.1f,readable=true
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
+                                Row(
+                                    verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(1.dp)
+                                ) {
+                                    if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
+                                    if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
+                                    if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)},showLabel=true)
+                                    if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit,showLabel=true)
+                                    if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
+                                    if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
+                                }
                             }
                         }
                     }
@@ -1047,16 +1057,16 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         else->label
     }
     Row(
-        Modifier.defaultMinSize(minWidth=40.dp,minHeight=40.dp)
+        Modifier.defaultMinSize(minWidth=30.dp,minHeight=34.dp)
             .clip(CircleShape)
             .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
             .clickable(onClick=onClick)
-            .padding(horizontal=if(showLabel)8.dp else 0.dp),
+            .padding(horizontal=if(showLabel)4.dp else 0.dp),
         verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=if(showLabel)Arrangement.spacedBy(5.dp) else Arrangement.Center
     ) {
-        AksaraIcon(icon,Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
-        if(showLabel) AksaraText(label,size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+        AksaraIcon(icon,Modifier.size(15.dp),AksaraUnifiedGlass.secondary)
+        if(showLabel) AksaraText(label,size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
     }
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */

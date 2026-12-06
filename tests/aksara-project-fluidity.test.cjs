@@ -86,5 +86,6 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);
  assert.match(m,/role = LiquidGlassRole.Modal/);
+ assert.match(d,/material == LiquidGlassRole.Modal && AksaraThemeState.isDefault && accent == null/);
  assert.match(l,/role=LiquidGlassRole.Row,border=Color.Transparent/);
 });

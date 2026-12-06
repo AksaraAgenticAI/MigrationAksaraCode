@@ -180,7 +180,11 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else -> Color.Transparent
     }
     val accent = LocalGlassOutlineAccent.current
-    val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null else accent ?: border.takeIf { it.alpha >= .8f }
+    // Default-theme modal shells stay borderless like Floating attachment surfaces.
+    // Explicit composition-local accents remain available for intentionally outlined controls.
+    val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null
+        else if(material == LiquidGlassRole.Modal && AksaraThemeState.isDefault && accent == null) null
+        else accent ?: border.takeIf { it.alpha >= .8f }
     // Default Liquid Glass stays borderless at the optical rim; a white hairline
     // reads as a hard outline and breaks the continuous frosted-glass material.
     // Explicit local accents remain available, and Light/Dark retain a restrained edge.
