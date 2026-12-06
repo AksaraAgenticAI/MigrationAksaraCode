@@ -76,16 +76,19 @@ internal object AksaraStreamingCatalog {
         }
 
     private fun searchAudius(query: String): List<AksaraStreamTrack> {
+        val apiKey = BuildConfig.AUDIUS_API_KEY
+        if (apiKey.isBlank()) {
+            throw IOException("Audius belum dikonfigurasi. Tambah AUDIUS_API_KEY pada environment/Gradle properties.")
+        }
         val url = HttpUrl.Builder()
             .scheme("https")
-            .host("discoveryprovider.audius.co")
+            .host("api.audius.co")
             .addPathSegments("v1/tracks/search")
             .addQueryParameter("query", query)
             .addQueryParameter("limit", "25")
-            .addQueryParameter("app_name", "AksaraAI")
             .build()
         val request = Request.Builder().url(url).apply {
-            BuildConfig.AUDIUS_API_KEY.takeIf(String::isNotBlank)?.let { header("x-api-key", it) }
+            header("x-api-key", apiKey)
         }.get().build()
         val root = executeJson(request)
         val data = root.optJSONArray("data") ?: return emptyList()
@@ -100,11 +103,11 @@ internal object AksaraStreamingCatalog {
                 ?: artwork?.optString("150x150")?.takeIf(String::isNotBlank)
             val streamUrl = HttpUrl.Builder()
                 .scheme("https")
-                .host("discoveryprovider.audius.co")
+                .host("api.audius.co")
                 .addPathSegments("v1/tracks")
                 .addPathSegment(id)
                 .addPathSegment("stream")
-                .addQueryParameter("app_name", "AksaraAI")
+                .addQueryParameter("api_key", apiKey)
                 .build()
                 .toString()
             val duration = item.optLong("duration", 0L).takeIf { it > 0L }?.times(1000L)
