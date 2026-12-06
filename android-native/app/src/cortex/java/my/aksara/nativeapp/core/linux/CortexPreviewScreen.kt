@@ -69,6 +69,7 @@ import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraModalStyle
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
+import my.aksara.nativeapp.feature.chat.AksaraReportIssuePage
 import my.aksara.nativeapp.feature.chat.LocalAccountSettings
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeJournal
 import my.aksara.nativeapp.feature.chat.AksaraSelfDiagnostic
@@ -791,7 +792,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     AksaraSettingsCluster {
                         AksaraSettingsRow("System Monitor","gauge",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
                     }
-                    AksaraSettingsCluster { AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary) }
+                    AksaraSettingsCluster {
+                        AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
+                    }
                 }
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {
@@ -809,6 +813,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
                     }
                 }
+                "Report a Problem" -> AksaraReportIssuePage()
                 "About Cortex" -> {
                     AksaraGlassSurface(modifier=Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -1278,7 +1283,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         "Settings" -> 530.dp
         "Tutorial Library" -> 620.dp
         "Cortex Hub" -> 315.dp
-        "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
+        "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
