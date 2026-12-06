@@ -232,7 +232,7 @@ const val WelcomeText = "Good to see you, curious mind."
             }
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    fun handlePickedAttachments(uris:List<Uri>) {
         if(uris.isNotEmpty() && !attachmentLoading) {
             val requiresApproval=uris.any { uri ->
                 runCatching {
@@ -241,6 +241,31 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             if(requiresApproval) pendingRemoteSelection=uris
             else beginAttachmentRead(uris)
+        }
+    }
+    // Photos and videos use Android's dedicated system Photo Picker.
+    val photosPicker=rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    val videosPicker=rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    // Android has no dedicated Audio Picker contract; GetMultipleContents with audio/*
+    // opens a type-filtered audio content picker instead of the generic document browser.
+    val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    val documentsPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        handlePickedAttachments(uris)
+    }
+    fun launchAttachmentPicker(category:String) {
+        when(AttachmentSendPolicy.pickerRoute(category)) {
+            AttachmentSendPolicy.PickerRoute.Photos ->
+                photosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            AttachmentSendPolicy.PickerRoute.Videos ->
+                videosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            AttachmentSendPolicy.PickerRoute.Audio -> audioPicker.launch("audio/*")
+            AttachmentSendPolicy.PickerRoute.Documents -> documentsPicker.launch(AttachmentSendPolicy.mimeTypes(category))
         }
     }
     // Direct workspace navigation; no swipe or pager composition.
@@ -403,7 +428,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onSelectPlugin=::choosePlugin,onRemovePlugin={id->activePlugins=activePlugins.filterNot{it.skill.id==id}},
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
-        onPickAttachment = { category -> picker.launch(AttachmentSendPolicy.mimeTypes(category)) },
+        onPickAttachment = ::launchAttachmentPicker,
         onCameraVision = { cameraVisionOpen = true },
         cameraVisionPrompt = cameraVisionPrompt,
         onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
