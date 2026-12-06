@@ -30,14 +30,16 @@ test("Music Player searches providers and sends real stream URLs to Media3",()=>
  assert.match(service,/MediaSessionService/);
 });
 
-test("Video Player accepts direct streaming URLs while retaining local playback",()=>{
+test("Removed Video Player has no route or screen while Video Editor keeps local export",()=>{
  const source=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const hub=fs.readFileSync(path.join(root,"AksaraHub.kt"),"utf8");
  const gradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
- assert.match(source,/Play streaming URL/);
- assert.match(source,/MediaItem\.fromUri\(Uri\.parse\(value\)\)/);
- assert.match(source,/Choose local video/);
- assert.match(gradle,/media3-exoplayer-hls/);
- assert.match(gradle,/media3-exoplayer-dash/);
+ assert.doesNotMatch(source,/AksaraVideoPlayer|video-player/);
+ assert.doesNotMatch(hub,/Video Player|video-player/);
+ assert.match(source,/AksaraVideoEditor/);
+ assert.match(source,/Transformer\.Builder/);
+ assert.match(source,/Export video/);
+ assert.match(gradle,/media3-transformer/);
 });
 
 test("provider credentials are optional build-time configuration, not hard-coded secrets",()=>{
