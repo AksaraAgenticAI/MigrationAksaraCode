@@ -21,7 +21,7 @@ test("Media modules route through the existing Aksara overlay and Liquid Glass s
  const overlay=read("main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt");
  const modules=read("main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
  const screen=read("main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
- assert.match(screen,/music-player","video-player","video-editor","linux-observe"[\\s\\S]*->"portal"/);
+ assert.ok(screen.includes('"media","game-hub","music-player","video-player","video-editor","linux-observe","studio-observe","studio"->"portal"'));
  assert.match(overlay,/setOf\("music-player","video-player","video-editor"\)/);
  assert.match(overlay,/AksaraMediaModuleScreen\(kind,onBack=onClose\)/);
  assert.match(modules,/AksaraGlassSurface/);
