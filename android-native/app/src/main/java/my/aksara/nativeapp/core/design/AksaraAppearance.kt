@@ -27,7 +27,7 @@ internal object AksaraThemeState {
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
 internal data class AksaraAppearance(
-    val theme:String="dark",
+    val theme:String="default",
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
@@ -87,7 +87,7 @@ internal class AksaraAppearanceController(context:Context) {
         prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "F4F7FB"
     } else migratedAppearanceHex(prefs.getString(key,null))
     var state by mutableStateOf(AksaraAppearance(
-        theme=prefs.getString("theme","dark").takeIf{it=="light"||it=="dark"}?:"dark",
+        theme=prefs.getString("theme","default").takeIf{it in setOf("default","light","dark")}?:"default",
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
@@ -101,7 +101,7 @@ internal class AksaraAppearanceController(context:Context) {
         AksaraThemeState.set(value.theme)
         state=value
     }
-    fun theme(value:String){if(value in setOf("light","dark"))apply(state.copy(theme=value))}
+    fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
     fun colors(icon:String,accent:String):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
