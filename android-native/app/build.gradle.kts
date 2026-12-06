@@ -14,6 +14,9 @@ plugins {
 // Dedicated gateway accepted by live protocol and auxiliary probes. Legacy is explicit build-time rollback only.
 val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull?.let { it.toBooleanStrict() } ?: true
 val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
+fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
+val jamendoClientId = providers.gradleProperty("jamendoClientId").orElse(providers.environmentVariable("JAMENDO_CLIENT_ID")).getOrElse("")
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
 // Compatibility research only; Android target 36 enforces W^X app-data execution.
@@ -138,6 +141,8 @@ android {
         versionCode = if (stableCortex) (providers.environmentVariable("AKSARA_CORTEX_VERSION_CODE").orNull?.toIntOrNull() ?: error("Stable Cortex version code required")) else 5
         versionName = if (enableCortexPreview) "Aksara-AI-Beta-Cortex-Engine" else "Aksara-AI-Beta-Kali-Linux"
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
+        buildConfigField("String", "AUDIUS_API_KEY", quotedBuildConfig(audiusApiKey))
+        buildConfigField("String", "JAMENDO_CLIENT_ID", quotedBuildConfig(jamendoClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
         buildConfigField("String", "NATIVE_API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
@@ -245,6 +250,7 @@ dependencies {
     val media3Version = "1.11.1"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
+    implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-transformer:$media3Version")
