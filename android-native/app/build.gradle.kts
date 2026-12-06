@@ -120,7 +120,7 @@ android {
     }
     ndkVersion = "29.0.13113456"
     namespace = "my.aksara.nativeapp"
-    compileSdk = if (enableLinuxModernProbe) 36 else 35
+    compileSdk = 36
     defaultConfig {
         if (enableLinuxPreview || enableCortexPreview) {
             ndk { abiFilters.add("arm64-v8a") }
@@ -282,7 +282,7 @@ android {
         }
     }
     namespace = "my.aksara.nativeapp"
-    compileSdk = if (enableLinuxModernProbe) 36 else 35
+    compileSdk = 36
     defaultConfig {
         if (enableLinuxPreview || enableCortexPreview) {
             ndk { abiFilters.add("arm64-v8a") }
