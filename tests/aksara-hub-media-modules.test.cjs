@@ -63,6 +63,7 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(pipeline,/GainProvider/);assert.match(pipeline,/GainProcessor/);
  assert.match(pipeline,/ToInt16PcmAudioProcessor/);
  assert.match(pipeline,/ChannelMixingAudioProcessor/);
+ assert.match(pipeline,/SonicAudioProcessor/);
  assert.match(pipeline,/KeyframeProperty\.VOLUME/);
  assert.match(pipeline,/KeyframeProperty\.BRIGHTNESS/);
  assert.match(pipeline,/KeyframeProperty\.CONTRAST/);
