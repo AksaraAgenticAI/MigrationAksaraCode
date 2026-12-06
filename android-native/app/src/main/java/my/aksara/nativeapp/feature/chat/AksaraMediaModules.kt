@@ -710,7 +710,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 else->imagePicker.launch(arrayOf("image/*"))
                             }},Modifier.width(48.dp))
                         }
-                        MediaAction(if(track.muted)"Unmute" else "Mute",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(58.dp))
+                        if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO){
+                            MediaAction(if(track.muted)"Unmute" else if(track.kind==TrackKind.VIDEO)"Mute audio" else "Mute",
+                                {recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(58.dp))
+                        }
                         MediaAction(if(track.solo)"Unsolo" else "Solo",{recordUndo();timelineStore.updateTrack(track.id,solo=!track.solo);syncTimeline()},Modifier.width(62.dp))
                         MediaAction(if(track.locked)"Unlock" else "Lock",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(62.dp))
                         MediaAction(if(track.visible)"Hide" else "Show",{recordUndo();timelineStore.updateTrack(track.id,visible=!track.visible);syncTimeline()},Modifier.width(58.dp))
