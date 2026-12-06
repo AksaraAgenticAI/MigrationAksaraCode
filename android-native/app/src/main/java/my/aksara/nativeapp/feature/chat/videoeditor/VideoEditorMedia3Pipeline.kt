@@ -8,7 +8,7 @@ import android.util.Pair
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.OverlaySettings
-import androidx.media3.common.Size
+import androidx.media3.common.util.Size
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.audio.DefaultGainProvider
 import androidx.media3.common.audio.GainProcessor
