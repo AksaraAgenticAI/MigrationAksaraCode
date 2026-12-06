@@ -7,6 +7,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.BasicTextField
+import android.text.style.ForegroundColorSpan
+import android.text.Spanned
+import android.text.SpannableString
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -248,6 +256,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var audioName by remember { mutableStateOf<String?>(null) }
     var aspect by remember { mutableStateOf("Original") }
     var rotation by remember { mutableIntStateOf(0) }
+    var overlayText by remember { mutableStateOf("") }
     var keepOriginalAudio by remember { mutableStateOf(true) }
     var exporting by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Import beberapa klip untuk mula membina video.") }
@@ -339,6 +348,12 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 "9:16" -> effects.add(Presentation.createForAspectRatio(9f/16f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
                 "16:9" -> effects.add(Presentation.createForAspectRatio(16f/9f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
                 "1:1" -> effects.add(Presentation.createForAspectRatio(1f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+            }
+            if(overlayText.isNotBlank()) {
+                val styled=SpannableString(overlayText).apply {
+                    setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(styled))))
             }
             EditedMediaItem.Builder(mediaBuilder.build())
                 .setEffects(Effects(emptyList(),effects))
@@ -444,6 +459,13 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             MediaAction("Rotate 90°",{rotation=(rotation+90)%360},Modifier.weight(1f))
             MediaAction("Reset rotation",{rotation=0},Modifier.weight(1f),enabled=rotation!=0)
+        }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("TEXT OVERLAY",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent) {
+            BasicTextField(value=overlayText,onValueChange={overlayText=it},modifier=Modifier.fillMaxWidth().padding(12.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),decorationBox={inner->
+                Box { if(overlayText.isBlank()) AksaraText("Tambah tajuk atau caption pada video…",size=12f,color=AksaraUnifiedGlass.secondary);inner() }
+            })
         }
         Spacer(Modifier.height(12.dp))
         AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
