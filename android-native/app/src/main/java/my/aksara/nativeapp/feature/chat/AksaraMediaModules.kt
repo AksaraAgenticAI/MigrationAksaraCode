@@ -409,9 +409,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         overlaySubtitle=value.overlaySubtitle;overlayStyle=value.overlayStyle;overlayPosition=value.overlayPosition;outputCodec=value.outputCodec;projectName=value.projectName
         timelineStore=VideoEditorStore(value.timelineProject)
         timelineProject=value.timelineProject
+        selectedTrackId=null;selectedSegmentId=null
         refreshPreview()
         if(clips.isNotEmpty())selectClip(selectedIndex)
-        else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L}
+        else{
+            val first=timelineProject.tracks.firstOrNull{it.segments.isNotEmpty()}
+            if(first!=null)selectTimelineSegment(first.id,first.segments.first().id)
+            else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L}
+        }
     }
     fun undo(){if(undoStack.isNotEmpty()){redoStack.add(snapshot());restoreSnapshot(undoStack.removeAt(undoStack.lastIndex));status="Undo · perubahan dipulihkan"}}
     fun redo(){if(redoStack.isNotEmpty()){undoStack.add(snapshot());restoreSnapshot(redoStack.removeAt(redoStack.lastIndex));status="Redo · perubahan digunakan"}}
@@ -837,7 +842,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val selectedSegment=selectedTimelineSegment()
         val selectedTrackLocked=selectedSegment?.let{pair->timelineProject.tracks.firstOrNull{it.id==pair.first}?.locked}?:true
         Slider(value=player.currentPosition.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={player.seekTo(it.toLong())},valueRange=0f..timelineDurationMs,enabled=selectedSegment!=null)
-        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={commitSelectedTrim();finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));selectedSegment?.let{pair->if(timelineProject.tracks.firstOrNull{t->t.id==pair.first}?.kind==TrackKind.VIDEO){val vi=timelineVideoSegments().indexOfFirst{v->v.second.id==pair.second.id};if(vi in clipTrims.indices)clipTrims[vi]=startMs to endMs}}},onValueChangeFinished={commitSelectedTrim();finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
         Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={commitSelectedTrim();finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             MediaAction("Split at playhead",::splitSelected,Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
