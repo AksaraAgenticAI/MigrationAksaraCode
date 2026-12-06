@@ -495,10 +495,11 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             }
             if(wasEmpty)selectClip(0)
             val importedUris=uris.toList()
+            val targetTrackId=importTargetTrackId
+            importTargetTrackId=null;importTargetKind=null
             scope.launch{
                 var missingDuration=false
-                importedUris.forEach{if(!addTimelineAsset(TrackKind.VIDEO,it,importTargetTrackId))missingDuration=true}
-                importTargetTrackId=null;importTargetKind=null
+                importedUris.forEach{if(!addTimelineAsset(TrackKind.VIDEO,it,targetTrackId))missingDuration=true}
                 if(clips.isNotEmpty())selectClip(selectedIndex.coerceAtMost(clips.lastIndex))
                 status=if(missingDuration)"Klip ditambah; sebahagian metadata durasi belum tersedia untuk V6." else "${clips.size} klip dalam multi-track timeline"
             }
@@ -571,19 +572,21 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(uris.isNotEmpty()){
             recordUndo()
             val targetKind=importTargetKind?:TrackKind.IMAGE
+            val targetTrackId=importTargetTrackId
+            importTargetTrackId=null;importTargetKind=null
             uris.forEach{uri->
                 runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-                scope.launch{if(!addTimelineAsset(targetKind,uri,importTargetTrackId))status="Imej tidak dapat dimasukkan ke timeline."}
+                scope.launch{if(!addTimelineAsset(targetKind,uri,targetTrackId))status="Imej tidak dapat dimasukkan ke timeline."}
             }
-            importTargetTrackId=null;importTargetKind=null
         }
     }
     val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null){
             recordUndo();runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
             audioUri=uri;audioName=queryDisplayName(context,uri)?:"Background music"
-            scope.launch{status=if(!addTimelineAsset(TrackKind.AUDIO,uri,importTargetTrackId))"Audio ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6." else "Background music ditambah ke multi-track timeline"}
+            val targetTrackId=importTargetTrackId
             importTargetTrackId=null;importTargetKind=null
+            scope.launch{status=if(!addTimelineAsset(TrackKind.AUDIO,uri,targetTrackId))"Audio ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6." else "Background music ditambah ke multi-track timeline"}
         }
     }
     DisposableEffect(player){
