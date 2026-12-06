@@ -305,7 +305,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     fun syncTimeline(){ timelineProject=timelineStore.project }
     fun addTimelineAsset(kind:TrackKind,uri:Uri):Boolean {
         val durationUs=readMediaDurationUs(context,uri)?:return false
-        val track=timelineStore.project.tracks.firstOrNull{it.kind==kind}
+        val track=timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
         val added=timelineStore.addSegment(trackId,uri.toString(),0L,durationUs,startUs)
@@ -781,6 +781,16 @@ private data class VideoEditorSnapshot(
     val panStartY:Float,val panEndY:Float,
     val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String
 )
+
+private fun readMediaDurationUs(context:Context,uri:Uri):Long? {
+    val retriever=MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context,uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()?.takeIf{it>0L}?.times(1000L)
+    }catch(_:Exception){null}
+    finally{runCatching{retriever.release()}}
+}
 
 private fun queryDisplayName(context:Context,uri:Uri):String? {
     return runCatching {
