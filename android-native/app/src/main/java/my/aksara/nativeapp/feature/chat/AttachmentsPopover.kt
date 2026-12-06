@@ -18,9 +18,10 @@ import my.aksara.nativeapp.core.design.*
 
 internal data class AttachmentMenuItem(val label:String,val category:String,val icon:String)
 internal val attachmentMenuItems = listOf(
-    AttachmentMenuItem("Plugins","Plugins","plugin"),
+    AttachmentMenuItem("Camera Vision","CameraVision","camera"),
+    AttachmentMenuItem("Skill Plugin","Plugins","plugin"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
-    AttachmentMenuItem("Videos","Video","attachment-film"),
+    AttachmentMenuItem("Video","Video","attachment-film"),
     AttachmentMenuItem("Audio","Audio","attachment-waveform"),
     AttachmentMenuItem("Documents","Dokumen","document-intelligence")
 )
@@ -35,7 +36,7 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit) {
     val density=androidx.compose.ui.platform.LocalDensity.current
     val gap=with(density){8.dp.roundToPx()}
     val position=remember(gap){object:PopupPositionProvider {
@@ -49,7 +50,7 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
                 attachmentMenuItems.forEach { item ->
                     Row(Modifier.fillMaxWidth().height(45.dp)
                         .semantics { role=Role.Button }
-                        .aksaraBouncyClick { if(item.category=="Plugins") onPlugins() else {onDismiss();onPick(item.category)} },
+                        .aksaraBouncyClick { when(item.category) { "Plugins" -> onPlugins(); "CameraVision" -> { onDismiss(); onCameraVision() }; else -> { onDismiss(); onPick(item.category) } } },
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent) {
                             AksaraIcon(item.icon,Modifier.align(Alignment.Center).size(20.dp),AksaraUnifiedGlass.primary)
