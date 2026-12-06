@@ -305,12 +305,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var timelineStore by remember { mutableStateOf(VideoEditorStore(initialTimelineProject)) }
     var timelineProject by remember { mutableStateOf(timelineStore.project) }
     var keepOriginalAudio by remember{mutableStateOf(true)}
+    var speed by remember{mutableFloatStateOf(1f)}
     var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
+    var renderSettingsProvider:()->VideoEditorMedia3Pipeline.RenderSettings = { VideoEditorMedia3Pipeline.RenderSettings() }
     var activeComposition by remember{mutableStateOf<Composition?>(null)}
     fun refreshPreview(){
         val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
         if(!hasVisual){activeComposition=null;player.stop();return}
-        val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettings())
+        val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider())
         activeComposition=built.composition
         player.setComposition(built.composition)
         player.prepare()
@@ -356,7 +358,6 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var rotation by remember{mutableIntStateOf(0)}
     var overlayText by remember{mutableStateOf("")}
     var exporting by remember{mutableStateOf(false)}
-    var speed by remember{mutableFloatStateOf(1f)}
     var filter by remember{mutableStateOf("Original")}
     var transition by remember{mutableStateOf("Cut")}
     var fadeDurationMs by remember{mutableFloatStateOf(350f)}
@@ -372,13 +373,13 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var motionBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
 
     fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY,musicVolume,originalVolume,musicFadeInMs,overlaySubtitle,overlayStyle,overlayPosition,outputCodec,projectName,timelineProject)
-    fun renderSettings()=VideoEditorMedia3Pipeline.RenderSettings(
+    renderSettingsProvider = { VideoEditorMedia3Pipeline.RenderSettings(
         aspect=aspect,rotationDegrees=rotation.toFloat(),filter=filter,brightness=brightness,contrast=contrast,
         zoomStart=zoomStart,zoomEnd=zoomEnd,panStartX=panStartX,panEndX=panEndX,panStartY=panStartY,panEndY=panEndY,
         transition=transition,fadeDurationUs=(fadeDurationMs*1000f).toLong(),
         title=overlayText,subtitle=overlaySubtitle,textStyle=overlayStyle,textPosition=overlayPosition,
         originalAudioVolume=originalVolume,musicVolume=musicVolume,musicFadeInUs=(musicFadeInMs*1000f).toLong()
-    )
+    ) }
     fun recordUndo(){
         undoStack.add(snapshot())
         if(undoStack.size>30)undoStack.removeAt(0)
