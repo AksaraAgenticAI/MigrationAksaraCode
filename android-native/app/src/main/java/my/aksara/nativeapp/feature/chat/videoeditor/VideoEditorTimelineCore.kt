@@ -123,6 +123,70 @@ class VideoEditorStore(
     val canRedo: Boolean get() = redoHistory.isNotEmpty()
 
     @Synchronized
+    fun addSegment(
+        trackId: String,
+        assetUri: String,
+        sourceStartUs: Long,
+        sourceEndUs: Long,
+        timelineStartUs: Long,
+        speed: Float = 1f,
+        volume: Float = 1f,
+        opacity: Float = 1f
+    ): String? {
+        val track = project.tracks.firstOrNull { it.id == trackId } ?: return null
+        if (track.locked) return null
+        val segment = runCatching {
+            TimelineSegment(
+                id = idFactory(),
+                trackId = trackId,
+                assetUri = assetUri,
+                sourceStartUs = sourceStartUs,
+                sourceEndUs = sourceEndUs,
+                timelineStartUs = timelineStartUs,
+                timelineDurationUs = ((sourceEndUs - sourceStartUs) / speed).toLong(),
+                speed = speed,
+                volume = volume,
+                opacity = opacity
+            )
+        }.getOrNull() ?: return null
+        return runCatching {
+            replaceTrack(track.copy(segments = track.segments + segment))
+            segment.id
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun updateTrack(
+        trackId: String,
+        muted: Boolean? = null,
+        solo: Boolean? = null,
+        locked: Boolean? = null,
+        visible: Boolean? = null
+    ): Boolean {
+        val track = project.tracks.firstOrNull { it.id == trackId } ?: return false
+        val updated = track.copy(
+            muted = muted ?: track.muted,
+            solo = solo ?: track.solo,
+            locked = locked ?: track.locked,
+            visible = visible ?: track.visible
+        )
+        replaceTrack(updated)
+        return true
+    }
+
+    @Synchronized
+    fun moveTrack(trackId: String, newIndex: Int): Boolean {
+        val oldIndex = project.tracks.indexOfFirst { it.id == trackId }
+        if (oldIndex < 0 || newIndex !in project.tracks.indices) return false
+        if (oldIndex == newIndex) return true
+        val tracks = project.tracks.toMutableList()
+        val moved = tracks.removeAt(oldIndex)
+        tracks.add(newIndex, moved)
+        commit(project.copy(tracks = tracks))
+        return true
+    }
+
+    @Synchronized
     fun addTrack(name: String, kind: TrackKind, allowOverlap: Boolean = kind == TrackKind.VIDEO || kind == TrackKind.OVERLAY): String {
         val id = idFactory()
         commit(project.copy(tracks = project.tracks + TimelineTrack(id = id, name = name, kind = kind, allowOverlap = allowOverlap)))
