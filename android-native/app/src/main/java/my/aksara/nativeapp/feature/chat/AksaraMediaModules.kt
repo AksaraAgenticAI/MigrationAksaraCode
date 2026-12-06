@@ -47,6 +47,7 @@ import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -300,6 +301,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
     var speed by remember{mutableFloatStateOf(1f)}
     var filter by remember{mutableStateOf("Original")}
+    var transition by remember{mutableStateOf("Cut")}
+    var fadeDurationMs by remember{mutableFloatStateOf(350f)}
     var brightness by remember{mutableFloatStateOf(0f)}
     var contrast by remember{mutableFloatStateOf(0f)}
     var zoomStart by remember{mutableFloatStateOf(1f)}
@@ -311,7 +314,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var trimBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
     var motionBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
 
-    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY)
+    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY)
     fun recordUndo(){
         undoStack.add(snapshot())
         if(undoStack.size>30)undoStack.removeAt(0)
@@ -327,7 +330,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         selectedIndex=value.selected.coerceIn(0,(clips.size-1).coerceAtLeast(0))
         aspect=value.aspect;rotation=value.rotation;overlayText=value.overlayText
         keepOriginalAudio=value.keepOriginalAudio;audioUri=value.audioUri;audioName=value.audioName
-        speed=value.speed;filter=value.filter;brightness=value.brightness;contrast=value.contrast;zoomStart=value.zoomStart;zoomEnd=value.zoomEnd
+        speed=value.speed;filter=value.filter;transition=value.transition;fadeDurationMs=value.fadeDurationMs;brightness=value.brightness;contrast=value.contrast;zoomStart=value.zoomStart;zoomEnd=value.zoomEnd
         panStartX=value.panStartX;panEndX=value.panEndX;panStartY=value.panStartY;panEndY=value.panEndY
         if(clips.isNotEmpty()){
             title=clipNames.getOrNull(selectedIndex)?: "Video clip"
@@ -416,10 +419,21 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 "16:9"->effects.add(Presentation.createForAspectRatio(16f/9f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
                 "1:1"->effects.add(Presentation.createForAspectRatio(1f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
             }
+            val clipDurationUs=((trim?.second?:duration)-(trim?.first?:0L)).coerceAtLeast(1L)*1000L
             when(filter){"B&W"->effects.add(RgbFilter.createGrayscaleFilter());"Negative"->effects.add(RgbFilter.createInvertedFilter())}
+            if(transition=="Fade through black"){
+                val requestedFadeUs=(fadeDurationMs*1000f).toLong().coerceAtLeast(1L)
+                val effectiveFadeUs=minOf(requestedFadeUs,(clipDurationUs/2).coerceAtLeast(1L))
+                effects.add(object:RgbMatrix{
+                    override fun getMatrix(presentationTimeUs:Long,useHdr:Boolean):FloatArray{
+                        val fadeIn=(presentationTimeUs.toFloat()/effectiveFadeUs.toFloat()).coerceIn(0f,1f)
+                        val fadeOut=((clipDurationUs-presentationTimeUs).toFloat()/effectiveFadeUs.toFloat()).coerceIn(0f,1f)
+                        return Brightness(minOf(fadeIn,fadeOut)-1f).getMatrix(presentationTimeUs,useHdr)
+                    }
+                })
+            }
             if(brightness!=0f)effects.add(Brightness(brightness))
             if(contrast!=0f)effects.add(Contrast(contrast))
-            val clipDurationUs=((trim?.second?:duration)-(trim?.first?:0L)).coerceAtLeast(1L)*1000L
             if(zoomStart!=1f||zoomEnd!=1f||panStartX!=0f||panEndX!=0f||panStartY!=0f||panEndY!=0f){
                 effects.add(MatrixTransformation{timeUs->
                     val progress=(timeUs.toFloat()/clipDurationUs.toFloat()).coerceIn(0f,1f)
@@ -530,7 +544,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             MediaAction("Reset rotation",{recordUndo();rotation=0},Modifier.weight(1f),enabled=rotation!=0)
         }
         Spacer(Modifier.height(12.dp))
-        AksaraText("V2 · FILTERS, COLOR GRADING & SPEED",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraText("V2 · TRANSITIONS, FILTERS & COLOR GRADING",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            listOf("Cut","Fade through black").forEach{value->MediaAction(value,{recordUndo();transition=value},Modifier.weight(1f),enabled=transition!=value)}
+        }
+        if(transition=="Fade through black"){
+            AksaraText("Fade duration · ${fadeDurationMs.toInt()} ms",size=10f,color=AksaraUnifiedGlass.secondary)
+            Slider(value=fadeDurationMs,onValueChange={if(motionBefore==null)motionBefore=snapshot();fadeDurationMs=it},valueRange=150f..1000f,onValueChangeFinished={finishMotionEdit()})
+        }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             listOf("Original","B&W","Negative").forEach{value->MediaAction(value,{recordUndo();filter=value},Modifier.weight(1f),enabled=filter!=value)}
         }
@@ -577,7 +598,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
 private data class VideoEditorSnapshot(
     val clips:List<Uri>,val names:List<String>,val trims:List<Pair<Long,Long>?>,val selected:Int,
     val aspect:String,val rotation:Int,val overlayText:String,val keepOriginalAudio:Boolean,
-    val audioUri:Uri?,val audioName:String?,val speed:Float,val filter:String,
+    val audioUri:Uri?,val audioName:String?,val speed:Float,val filter:String,val transition:String,val fadeDurationMs:Float,
     val brightness:Float,val contrast:Float,val zoomStart:Float,val zoomEnd:Float,val panStartX:Float,val panEndX:Float,
     val panStartY:Float,val panEndY:Float
 )
