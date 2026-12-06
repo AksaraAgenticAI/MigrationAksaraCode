@@ -62,7 +62,6 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
             "the_creation_of_cat" -> R.drawable.the_creation_of_cat
             "the_opened_heavens" -> R.drawable.the_opened_heavens
-            "twilight_butterfly_meadow" -> R.drawable.twilight_butterfly_meadow
             "where_shadow_meets_light" -> R.drawable.where_shadow_meets_light
             else -> R.drawable.veil_of_clouds
         }
