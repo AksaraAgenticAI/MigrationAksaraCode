@@ -24,7 +24,8 @@ test("Music Player searches providers and sends real stream URLs to Media3",()=>
  assert.match(source,/track\.toMediaItem\(\)/);
  assert.match(source,/Add to queue/);
  assert.match(source,/Streaming catalog/);
- const service=fs.readFileSync(path.join(root,"AksaraMediaSessionService.kt"),"utf8");\n assert.match(service,/MediaSessionService/);
+ const service=fs.readFileSync(path.join(root,"AksaraMediaSessionService.kt"),"utf8");
+ assert.match(service,/MediaSessionService/);
 });
 
 test("Video Player accepts direct streaming URLs while retaining local playback",()=>{
