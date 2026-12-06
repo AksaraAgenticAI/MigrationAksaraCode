@@ -441,6 +441,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val segments=timelineVideoSegments()
         val trackAndSegment=segments.getOrNull(index)?:return
         val targetSegment=segments.getOrNull(target)?:return
+        val sourceLocked=timelineProject.tracks.firstOrNull{it.id==trackAndSegment.first}?.locked?:true
+        val destinationLocked=timelineProject.tracks.firstOrNull{it.id==targetSegment.first}?.locked?:true
+        if(sourceLocked||destinationLocked){status="Track terkunci; susunan tidak boleh diubah.";return}
         recordUndo()
         val oldStart=trackAndSegment.second.timelineStartUs
         val targetStart=targetSegment.second.timelineStartUs
