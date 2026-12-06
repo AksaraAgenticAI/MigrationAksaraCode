@@ -241,6 +241,13 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.
     // The linker enforces 16 KB ELF page alignment; tokenizer.json stays in app-private storage.
+    // Shared native media stack: one ExoPlayer engine for music/video and Transformer for local edits.
+    val media3Version = "1.11.1"
+    implementation("androidx.media3:media3-exoplayer:$media3Version")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
+    implementation("androidx.media3:media3-session:$media3Version")
+    implementation("androidx.media3:media3-ui:$media3Version")
+    implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
