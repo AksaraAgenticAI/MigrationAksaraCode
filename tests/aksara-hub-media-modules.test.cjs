@@ -54,9 +54,10 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/transformer\.start\(composition/);
  assert.match(modules,/splitSelected/);assert.match(modules,/duplicateSelected/);
  assert.match(modules,/undoStack/);assert.match(modules,/redoStack/);
- assert.match(modules,/RgbFilter\.createGrayscaleFilter/);assert.match(modules,/RgbFilter\.createInvertedFilter/);
+ assert.match(pipeline,/RgbFilter\.createGrayscaleFilter/);assert.match(pipeline,/RgbFilter\.createInvertedFilter/);
  assert.match(pipeline,/Brightness\(settings\.brightness/);assert.match(pipeline,/Contrast\(settings\.contrast/);
  assert.match(modules,/Fade through black/);
+ assert.match(pipeline,/RgbMatrix/);
  assert.match(pipeline,/SpeedProvider/);assert.match(pipeline,/\.setSpeed\(staticSpeed/);
  assert.match(pipeline,/MatrixTransformation/);assert.match(pipeline,/zoomStart/);assert.match(pipeline,/panEndY/);
  assert.match(pipeline,/DefaultGainProvider/);assert.match(pipeline,/GainProcessor/);
