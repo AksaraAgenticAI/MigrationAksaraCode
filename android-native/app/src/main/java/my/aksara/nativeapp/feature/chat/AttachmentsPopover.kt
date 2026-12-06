@@ -19,9 +19,9 @@ import my.aksara.nativeapp.core.design.*
 internal data class AttachmentMenuItem(val label:String,val category:String,val icon:String)
 internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Camera Vision","CameraVision","camera"),
-    AttachmentMenuItem("Skill Plugin","Plugins","plugin"),
+    AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
-    AttachmentMenuItem("Video","Video","attachment-film"),
+    AttachmentMenuItem("Videos","Video","attachment-film"),
     AttachmentMenuItem("Audio","Audio","attachment-waveform"),
     AttachmentMenuItem("Documents","Dokumen","document-intelligence")
 )

@@ -105,6 +105,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var cameraVisionOpen by remember { mutableStateOf(false) }
+    var cameraVisionPrompt by remember { mutableStateOf<String?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var attachmentLoading by remember { mutableStateOf(false) }
     var uploadStatus by remember { mutableStateOf<String?>(null) }
@@ -404,6 +405,8 @@ const val WelcomeText = "Good to see you, curious mind."
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = { category -> picker.launch(AttachmentSendPolicy.mimeTypes(category)) },
         onCameraVision = { cameraVisionOpen = true },
+        cameraVisionPrompt = cameraVisionPrompt,
+        onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
         onOpenLinux={navigation.linux()},
@@ -414,7 +417,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
         if(cameraVisionOpen) CameraVisionDialog(
             onClose={ cameraVisionOpen=false },
-            onCaptured={ uri -> cameraVisionOpen=false; beginAttachmentRead(listOf(uri)) }
+            onCaptured={ uri, prompt -> cameraVisionOpen=false; cameraVisionPrompt=prompt.takeIf { it.isNotBlank() }; beginAttachmentRead(listOf(uri)) }
         )
       }
       }
@@ -460,7 +463,7 @@ const val WelcomeText = "Good to see you, curious mind."
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onJourney: (String)->Unit = { onSend(it); Unit }, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -495,6 +498,11 @@ const val WelcomeText = "Good to see you, curious mind."
         if(draft.isBlank()&&editingId==null){draft=text;overlay=null}
         else{pendingTutorialDraft=text;overlay="tutorial-draft"}
         onTutorialDraftConsumed()
+    }
+    LaunchedEffect(cameraVisionPrompt) {
+        val prompt = cameraVisionPrompt ?: return@LaunchedEffect
+        draft = if (draft.isBlank()) prompt else draft.trimEnd() + "\n\n" + prompt
+        onCameraVisionPromptConsumed()
     }
     var selectedResponseId by remember { mutableStateOf<String?>(null) }
     val jumpScope = rememberCoroutineScope()
