@@ -77,7 +77,7 @@ object AksaraColors {
 object AksaraUnifiedGlass {
     val primary get()=AksaraThemeState.foreground
     val secondary get()=AksaraThemeState.secondary
-    val muted get()=if(AksaraThemeState.isLight)Color(0xFF777777) else Color(0xFF999999)
+    val muted get()=AksaraThemeState.foreground
     val accent get()=AksaraThemeState.foreground
     val ready = Color(0xFF9ED8B5)
     val edge get()=AksaraThemeState.edge
