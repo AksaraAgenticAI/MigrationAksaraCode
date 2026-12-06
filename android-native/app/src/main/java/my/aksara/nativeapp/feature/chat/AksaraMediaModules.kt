@@ -504,7 +504,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     android.graphics.Matrix().apply{postScale(zoom,zoom);postTranslate(panX*0.5f,panY*0.5f)}
                 })
             }
-            val overlays=mutableListOf<TextOverlay>()
+            val overlays=mutableListOf<androidx.media3.effect.TextureOverlay>()
             val anchorY=when(overlayPosition){"Top"->0.78f;"Center"->0f;else->-0.78f}
             if(overlayText.isNotBlank()){
                 val styled=SpannableString(overlayText).apply{
