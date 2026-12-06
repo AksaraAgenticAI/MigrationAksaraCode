@@ -45,9 +45,9 @@ USED BY:
 - collection 1.7.3 | pkg:maven/org.jetbrains.compose.collection-internal/collection@1.7.3?type=pom
 - collection-jvm 1.5.0 | pkg:maven/androidx.collection/collection-jvm@1.5.0?type=jar
 - collection-ktx 1.5.0 | pkg:maven/androidx.collection/collection-ktx@1.5.0?type=jar
-- commons-codec 1.17.1 | pkg:maven/commons-codec/commons-codec@1.17.1?type=jar
-- commons-compress 1.27.1 | pkg:maven/org.apache.commons/commons-compress@1.27.1?type=jar
-- commons-io 2.16.1 | pkg:maven/commons-io/commons-io@2.16.1?type=jar
+- commons-codec 1.19.0 | pkg:maven/commons-codec/commons-codec@1.19.0?type=jar
+- commons-compress 1.28.0 | pkg:maven/org.apache.commons/commons-compress@1.28.0?type=jar
+- commons-io 2.20.0 | pkg:maven/commons-io/commons-io@2.20.0?type=jar
 - commons-lang3 3.18.0 | pkg:maven/org.apache.commons/commons-lang3@3.18.0?type=jar
 - compose-bom 2025.06.01 | pkg:maven/androidx.compose/compose-bom@2025.06.01?type=pom
 - concurrent-futures 1.1.0 | pkg:maven/androidx.concurrent/concurrent-futures@1.1.0?type=jar
