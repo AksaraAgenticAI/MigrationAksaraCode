@@ -713,14 +713,20 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         MediaAction("Duplicate",{if(index==selectedIndex)duplicateSelected()else{selectClip(index);duplicateSelected()}},Modifier.weight(1.4f))
                         MediaAction("Remove",{
                             val selected=timelineVideoSegments().getOrNull(index)
-                            if(selected==null||!timelineStore.remove(selected.first,selected.second.id,ripple=true)){
+                            val locked=selected?.let{pair->timelineProject.tracks.firstOrNull{it.id==pair.first}?.locked}?:true
+                            if(selected==null||locked){
                                 status="Klip tidak dapat dibuang kerana track terkunci."
                             }else{
-                                recordUndo();clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)
-                                syncTimeline()
-                                if(clips.isNotEmpty())selectClip(index.coerceAtMost(clips.lastIndex))
-                                else{selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.stop();activeComposition=null}
-                                status="${clips.size} klip dalam timeline"
+                                recordUndo()
+                                if(!timelineStore.remove(selected.first,selected.second.id,ripple=true)){
+                                    status="Klip tidak dapat dibuang."
+                                }else{
+                                    clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)
+                                    syncTimeline()
+                                    if(clips.isNotEmpty())selectClip(index.coerceAtMost(clips.lastIndex))
+                                    else{selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.stop();activeComposition=null}
+                                    status="${clips.size} klip dalam timeline"
+                                }
                             }
                         },Modifier.weight(1f))
                     }
@@ -810,8 +816,16 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Slider(value=originalVolume,onValueChange={if(motionBefore==null)motionBefore=snapshot();originalVolume=it},valueRange=0f..1f,onValueChangeFinished={finishMotionEdit()},enabled=keepOriginalAudio)
         AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         AksaraSettingsRow(audioName?:"No background music","audio",{
-            recordUndo()
-            if(audioUri!=null){audioUri=null;audioName=null;status="Background music dibuang"}else audioPicker.launch(arrayOf("audio/*"))
+            if(audioUri!=null){
+                val track=timelineProject.tracks.firstOrNull{it.kind==TrackKind.AUDIO}
+                val segment=track?.segments?.firstOrNull{it.assetUri==audioUri.toString()}
+                if(track?.locked==true){status="Audio track terkunci."}
+                else{
+                    recordUndo()
+                    if(track!=null&&segment!=null)timelineStore.remove(track.id,segment.id,ripple=true)
+                    audioUri=null;audioName=null;syncTimeline();status="Background music dibuang"
+                }
+            }else audioPicker.launch(arrayOf("audio/*"))
         },iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{recordUndo();keepOriginalAudio=!keepOriginalAudio;refreshPreview()},iconColor=AksaraUnifiedGlass.primary)
         Spacer(Modifier.height(10.dp))
