@@ -266,13 +266,16 @@ private fun rememberAksaraMediaController(context:Context):Pair<MediaController?
 private fun AksaraVideoPlayer(onBack:()->Unit) {
     val context=LocalContext.current
     val player= remember(context) { ExoPlayer.Builder(context).build() }
-    var title by remember { mutableStateOf("Pilih video daripada peranti") }
+    var title by remember { mutableStateOf("Pilih video atau masukkan URL stream") }
+    var streamUrl by remember { mutableStateOf("") }
     var speed by remember { mutableFloatStateOf(1f) }
     var playing by remember { mutableStateOf(false) }
+    var streamError by remember { mutableStateOf<String?>(null) }
     val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri!=null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             title=queryDisplayName(context,uri) ?: "Video"
+            streamError=null
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             player.play()
@@ -285,13 +288,40 @@ private fun AksaraVideoPlayer(onBack:()->Unit) {
         player.addListener(listener)
         onDispose { player.removeListener(listener);player.release() }
     }
-    MediaModuleFrame("Video Player","Local video · Subtitles & tracks · Playback controls",onBack) {
+    MediaModuleFrame("Video Player","Local video · Direct streaming URL · HLS / DASH / MP4",onBack) {
         AksaraGlassSurface(Modifier.fillMaxWidth().height(245.dp),radius=18.dp,blur=3.dp,border=Color.Transparent) {
             AndroidView(factory={ctx->PlayerView(ctx).apply { this.player=player;useController=true }},update={it.player=player},modifier=Modifier.fillMaxSize())
         }
         Spacer(Modifier.height(12.dp))
         AksaraText(title,size=14f,weight=650,color=AksaraUnifiedGlass.primary)
-        MediaAction("Choose video",{picker.launch(arrayOf("video/*"))},Modifier.fillMaxWidth())
+        MediaAction("Choose local video",{picker.launch(arrayOf("video/*"))},Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=14.dp,blur=5.dp,border=AksaraModalStyle.border) {
+            Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
+                if(streamUrl.isBlank()) AksaraText("https://…  direct video / HLS / DASH",size=11f,color=AksaraUnifiedGlass.secondary)
+                BasicTextField(
+                    value=streamUrl,
+                    onValueChange={streamUrl=it;streamError=null},
+                    singleLine=true,
+                    textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp),
+                    modifier=Modifier.fillMaxWidth()
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        MediaAction("Play streaming URL",{
+            val value=streamUrl.trim()
+            if(value.startsWith("https://",true)||value.startsWith("http://",true)) {
+                streamError=null
+                title="Streaming video"
+                player.setMediaItem(MediaItem.fromUri(Uri.parse(value)))
+                player.prepare()
+                player.play()
+            } else {
+                streamError="Masukkan URL HTTP atau HTTPS yang boleh diakses terus."
+            }
+        },Modifier.fillMaxWidth(),enabled=streamUrl.isNotBlank())
+        streamError?.let { AksaraText(it,size=10f,color=AksaraUnifiedGlass.secondary) }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             MediaAction("−10s",{player.seekTo((player.currentPosition-10_000).coerceAtLeast(0))},Modifier.weight(1f))
@@ -304,7 +334,7 @@ private fun AksaraVideoPlayer(onBack:()->Unit) {
                 MediaAction("${value}×",{speed=value;player.setPlaybackSpeed(value)},Modifier.weight(1f))
             }
         }
-        AksaraText("Format dan subtitle yang tersedia bergantung pada fail dan decoder peranti. Playback setempat tidak memerlukan internet.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+        AksaraText("URL perlu menunjuk kepada stream atau fail video yang boleh diakses. Aksara tidak memintas login, DRM atau sekatan provider.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
     }
 }
 
