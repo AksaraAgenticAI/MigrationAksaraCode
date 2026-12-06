@@ -50,3 +50,12 @@ test("provider credentials are optional build-time configuration, not hard-coded
  assert.match(gradle,/buildConfigField\("String", "AUDIUS_API_KEY"/);
  assert.match(gradle,/buildConfigField\("String", "JAMENDO_CLIENT_ID"/);
 });
+
+test("media modules use dedicated workspaces and a single horizontal video timeline",()=>{
+ const source=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ for(const label of ["Now Playing","Discover","Queue","Edit","Visual","Audio","Export"]) assert.ok(source.includes('"'+label+'"'));
+ assert.match(source,/horizontalScroll\(rememberScrollState\(\)\)/);
+ assert.match(source,/height\(270\.dp\)/);
+ assert.doesNotMatch(source,/TIMELINE · \$\{clips\.size\} CLIPS/);
+ assert.doesNotMatch(source,/AksaraText\("♫"/);
+});
