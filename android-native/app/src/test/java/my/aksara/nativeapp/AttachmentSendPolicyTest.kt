@@ -11,6 +11,12 @@ class AttachmentSendPolicyTest {
         assertEquals("",AttachmentSendPolicy.submissionText(" ",false))
         assertEquals("Baca graf ini",AttachmentSendPolicy.submissionText(" Baca graf ini ",true))
     }
+    @Test fun eachAttachmentCategoryUsesItsDedicatedPickerRoute() {
+        assertEquals(AttachmentSendPolicy.PickerRoute.Photos,AttachmentSendPolicy.pickerRoute("Foto"))
+        assertEquals(AttachmentSendPolicy.PickerRoute.Videos,AttachmentSendPolicy.pickerRoute("Video"))
+        assertEquals(AttachmentSendPolicy.PickerRoute.Audio,AttachmentSendPolicy.pickerRoute("Audio"))
+        assertEquals(AttachmentSendPolicy.PickerRoute.Documents,AttachmentSendPolicy.pickerRoute("Dokumen"))
+    }
     @Test fun pickerDoesNotOfferCodeAndEachCategoryUsesCorrectMime() {
         assertArrayEquals(arrayOf("image/*"),AttachmentSendPolicy.mimeTypes("Foto"))
         assertArrayEquals(arrayOf("video/*"),AttachmentSendPolicy.mimeTypes("Video"))
