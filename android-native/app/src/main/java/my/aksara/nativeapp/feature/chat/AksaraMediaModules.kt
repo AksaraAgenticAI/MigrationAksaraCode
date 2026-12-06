@@ -731,7 +731,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         status="Menyediakan komposisi daripada V6 timeline…"
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
         val build=runCatching {
-            VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider()).composition
+            VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider())
         }.onFailure {
             status="Render tidak dapat dimulakan: ${it.message?: "timeline tidak sah"}"
             exporting=false
@@ -767,7 +767,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 context.contentResolver.delete(target,null,null)
                                 throw error
                             }
-                            status="Export V6 selesai · Movies/Aksara"
+                            status=if(build.warnings.isEmpty())"Export V6 selesai · Movies/Aksara"
+                                else "Export selesai · Movies/Aksara · Nota: ${build.warnings.joinToString(" ")}"
                         }catch(error:Exception){
                             status="Export gagal: ${error.message?: "ralat storan"}"
                         }finally{
