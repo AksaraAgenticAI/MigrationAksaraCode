@@ -78,3 +78,10 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\)/);
   assert.match(voice, /remember\(AksaraThemeState\.theme\)/);
 });
+
+test("Default optical glass removes hard white rim while preserving optional edges", () => {
+  const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+  assert.match(design, /optical && !AksaraThemeState\.isDefault/);
+  assert.match(design, /if\(selected != null\) Modifier\.border/);
+  assert.match(design, /Default Liquid Glass stays borderless at the optical rim/);
+});
