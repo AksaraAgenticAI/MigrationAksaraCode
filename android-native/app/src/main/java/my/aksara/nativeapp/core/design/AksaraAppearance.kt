@@ -16,13 +16,16 @@ import java.io.File
 
 /** Global monochrome appearance tokens shared by every Aksara workspace. */
 internal object AksaraThemeState {
-    var isLight by mutableStateOf(false)
+    var theme by mutableStateOf("default")
         private set
-    val background:Color get()=if(isLight)Color.White else Color.Black
-    val foreground:Color get()=if(isLight)Color.Black else Color.White
-    val secondary:Color get()=foreground
-    val edge:Color get()=if(isLight)Color(0xFF000000).copy(alpha=.14f) else Color(0xFFFFFFFF).copy(alpha=.18f)
-    fun set(theme:String){isLight=theme=="light"}
+    val isLight:Boolean get()=theme=="light"
+    val isDefault:Boolean get()=theme=="default"
+    val background:Color get()=when(theme){"light"->Color.White;"dark"->Color.Black;else->Color(0xFF080C17)}
+    val foreground:Color get()=when(theme){"light"->Color.Black;"dark"->Color.White;else->Color(0xFFF4F7FB)}
+    val secondary:Color get()=when(theme){"default"->Color(0xFFD6DEE8);"light","dark"->foreground;else->foreground}
+    val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light","dark"->foreground;else->foreground}
+    val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
+    fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
 }
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
