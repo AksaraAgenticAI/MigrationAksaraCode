@@ -310,12 +310,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var speed by remember{mutableFloatStateOf(1f)}
     var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
     var renderSettingsProvider:()->VideoEditorMedia3Pipeline.RenderSettings = { VideoEditorMedia3Pipeline.RenderSettings() }
-    var activeComposition by remember{mutableStateOf<Composition?>(null)}
     fun refreshPreview(){
         val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
-        if(!hasVisual){activeComposition=null;player.stop();return}
+        if(!hasVisual){player.stop();return}
         val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider())
-        activeComposition=built.composition
         val resumeAtMs=player.currentPosition.coerceAtLeast(0L)
             .coerceAtMost((timelineProject.durationUs/speed/1000L).coerceAtLeast(0L))
         player.setComposition(built.composition,resumeAtMs)
