@@ -31,11 +31,23 @@ Keep the existing AndroidX Media3 playback and Transformer stack as the initial 
 9. Export controls: H.264/H.265 where supported, AAC, resolution, frame rate, bitrate, audio quality, progress, cancellation, recoverable failure and storage validation.
 10. Verification: unit tests for editing math and project round trips; golden-frame preview/export parity tests; device tests across supported Android API levels and hardware codec capabilities.
 
-## Current implementation gap
+## Current implementation status
 
-The V6 timeline model is now connected to the editor's import and project-persistence path. Imported video and audio assets are probed for duration, inserted into typed video/audio tracks, shown as independent timeline lanes, and serialized with the V6 project model alongside the existing V5-compatible editor settings. Users can add video, audio, text, image, overlay and effect tracks, and control mute, solo and lock state. The playhead also evaluates a TimelineRenderPlan to report active visual/audio layers.
+The V6 timeline is now the source used to build the Media3 render composition. Each visual or audio segment is represented as a sequence with a timeline-offset gap, so segments on separate tracks can overlap in project time. The export path builds its Composition from V6 tracks and segments rather than the legacy flat clips list and single audioUri path.
 
-This is a real multi-track project/timeline integration, but not yet a professional multi-track compositor. The legacy ExoPlayer preview still plays the selected source clip; export still consumes the legacy clip sequence plus one background-music source. Track lane operations are not yet the single source of truth for split/trim/reorder/export. Waveform editing, multi-source audio mixdown, per-layer keyframe/effect rendering in the actual preview/export pipeline, and verified overlapping cross-dissolve remain unfinished. Do not describe preview/export parity or full V6 rendering as complete until those paths consume the same render plan and pass device-level golden-frame/audio-sync tests.
+The same composition factory is used to prepare a Media3 CompositionPlayer preview and a Media3 Transformer export. The preview is configured with MultipleInputVideoGraph.Factory for multi-input visual compositions. The renderer consumes video, image, overlay and sticker assets; audio tracks and optional original video audio are mixed into the output audio track. It evaluates per-layer position, scale, rotation and opacity keyframes, per-segment visual effects, audio volume keyframes, track mute/solo/visibility, global canvas/rotation/filter/color/motion settings, title/subtitle overlays, speed, audio gain and music fade-in. Audio sources are normalized to 16-bit PCM and stereo before composition.
+
+Locked tracks remain visible in render output but reject content edits. Split, trim, duplicate, move and ripple-delete operations are now connected to the V6 store; undo/redo snapshots include the timeline project.
+
+## Remaining limitations and verification
+
+- Media3 Composition does not support overlapping audio/video crossfades. V6 transition metadata is rejected at export rather than silently ignored. The existing Fade through black option is a per-clip brightness fade, not a cross-dissolve.
+- CompositionPlayer is still an experimental/early-preview API. Multi-video-sequence preview is actively being developed upstream; the app configures MultipleInputVideoGraph.Factory, but real-device validation is required before claiming reliable multi-layer preview/export parity.
+- Text and effect tracks are currently structural lanes. Text rendering uses the existing title/subtitle overlay controls; effect lanes with arbitrary segments are not yet mapped to a dedicated effect engine.
+- Waveform visualization/editing, audio recording, ducking, audio keyframe UI, masks, chroma key and advanced blend modes are not implemented.
+- Imported assets remain content-URI references rather than project-managed copies. Projects can fail to reopen if the user revokes access or a provider removes the asset. Image imports currently use a five-second default duration.
+- Export progress reporting, cancellation and recovery from interrupted exports still need completion. Codec support depends on the device hardware/software encoders.
+- JVM tests cover timeline operations, render-plan evaluation, project JSON and source contracts. A device build, multi-input preview test, multi-track export test, audio synchronization test and golden-frame preview/export comparison are still required.
 
 ## License hygiene
 
