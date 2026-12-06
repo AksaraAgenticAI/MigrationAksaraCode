@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,11 +12,14 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -41,6 +45,8 @@ internal fun CameraVisionDialog(
     var cameraError by remember { mutableStateOf<String?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var capturedPhoto by remember { mutableStateOf<File?>(null) }
+    val capturedBitmap = remember(capturedPhoto) { capturedPhoto?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
     var active by remember { mutableStateOf(true) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -68,7 +74,7 @@ internal fun CameraVisionDialog(
             ) {
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AksaraDialogHeader("Camera Vision", onClose)
-                    if (permissionGranted) {
+                    if (permissionGranted && capturedPhoto == null) {
                         AndroidView(
                             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)),
                             factory = { viewContext ->
@@ -122,15 +128,8 @@ internal fun CameraVisionDialog(
                                         ContextCompat.getMainExecutor(context),
                                         object : ImageCapture.OnImageSavedCallback {
                                             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                                                runCatching {
-                                                    FileProvider.getUriForFile(
-                                                        context,
-                                                        "${context.packageName}.autonomous.files",
-                                                        photo
-                                                    )
-                                                }.onSuccess(onCaptured).onFailure {
-                                                    cameraError = it.message ?: "Gambar berjaya diambil tetapi tidak dapat dilampirkan."
-                                                }
+                                                capturedPhoto = photo
+                                                cameraError = null
                                             }
                                             override fun onError(exception: ImageCaptureException) {
                                                 cameraError = exception.message ?: "Gagal mengambil gambar. Cuba lagi."
@@ -141,6 +140,29 @@ internal fun CameraVisionDialog(
                                 Modifier.fillMaxWidth(),
                                 height = 44.dp
                             )
+                        }
+                    } else if (permissionGranted && capturedPhoto != null) {
+                        if (capturedBitmap != null) {
+                            Image(
+                                bitmap = capturedBitmap!!,
+                                contentDescription = "Pratonton gambar Camera Vision",
+                                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AksaraButton("Ambil semula", { capturedPhoto = null }, Modifier.weight(1f), height = 42.dp)
+                                AksaraButton("Gunakan gambar", {
+                                    val photo = capturedPhoto ?: return@AksaraButton
+                                    runCatching {
+                                        FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", photo)
+                                    }.onSuccess(onCaptured).onFailure {
+                                        cameraError = it.message ?: "Gambar tidak dapat dilampirkan."
+                                    }
+                                }, Modifier.weight(1f), height = 42.dp)
+                            }
+                        } else {
+                            AksaraText("Pratonton gambar tidak dapat dibuka. Ambil semula gambar.", size = 12f, color = AksaraColors.muted)
+                            AksaraButton("Ambil semula", { capturedPhoto = null }, Modifier.fillMaxWidth(), height = 42.dp)
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
