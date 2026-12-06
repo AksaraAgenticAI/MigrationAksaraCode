@@ -11,6 +11,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 internal enum class AksaraStreamProvider(val label: String) {
@@ -152,10 +153,40 @@ internal object AksaraStreamingCatalog {
         }
     }
 
+    suspend fun resolveRadioBrowserPlayback(track: AksaraStreamTrack): AksaraStreamTrack =
+        withContext(Dispatchers.IO) {
+            if (track.provider != AksaraStreamProvider.RADIO_BROWSER) return@withContext track
+            val url = HttpUrl.Builder()
+                .scheme("https")
+                .host(radioBrowserHost())
+                .addPathSegments("json/url")
+                .addPathSegment(track.id)
+                .build()
+            val resolved = runCatching {
+                executeJson(Request.Builder().url(url)
+                    .header("User-Agent", "AksaraAI/1.0 (native Android media player)")
+                    .get().build()).optString("url")
+            }.getOrNull()?.takeIf { it.startsWith("https://", true) }
+            if (resolved.isNullOrBlank()) track else track.copy(streamUrl = resolved)
+        }
+
+    private fun radioBrowserHost(): String {
+        val discovered = runCatching {
+            InetAddress.getAllByName("all.api.radio-browser.info")
+                .mapNotNull { address ->
+                    address.canonicalHostName.takeIf {
+                        it.endsWith(".api.radio-browser.info") && !it.startsWith("all.")
+                    }
+                }
+                .firstOrNull()
+        }.getOrNull()
+        return discovered ?: "de1.api.radio-browser.info"
+    }
+
     private fun searchRadioBrowser(query: String): List<AksaraStreamTrack> {
         val url = HttpUrl.Builder()
             .scheme("https")
-            .host("de1.api.radio-browser.info")
+            .host(radioBrowserHost())
             .addPathSegments("json/stations/search")
             .addQueryParameter("name", query)
             .addQueryParameter("limit", "25")
