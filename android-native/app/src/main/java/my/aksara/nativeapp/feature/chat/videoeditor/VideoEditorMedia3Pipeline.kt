@@ -5,6 +5,13 @@ package my.aksara.nativeapp.feature.chat.videoeditor
 import android.content.Context
 import android.net.Uri
 import android.util.Pair
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
+import android.graphics.Matrix
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.OverlaySettings
@@ -14,6 +21,13 @@ import androidx.media3.common.audio.DefaultGainProvider
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.effect.Brightness
+import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.RgbFilter
 import androidx.media3.transformer.Composition
@@ -31,6 +45,29 @@ import java.util.concurrent.TimeUnit
  * silently producing an export that differs from the edit decision.
  */
 object VideoEditorMedia3Pipeline {
+    data class RenderSettings(
+        val aspect: String = "Original",
+        val rotationDegrees: Float = 0f,
+        val filter: String = "Original",
+        val brightness: Float = 0f,
+        val contrast: Float = 0f,
+        val zoomStart: Float = 1f,
+        val zoomEnd: Float = 1f,
+        val panStartX: Float = 0f,
+        val panEndX: Float = 0f,
+        val panStartY: Float = 0f,
+        val panEndY: Float = 0f,
+        val transition: String = "Cut",
+        val fadeDurationUs: Long = 350_000L,
+        val title: String = "",
+        val subtitle: String = "",
+        val textStyle: String = "Bold",
+        val textPosition: String = "Bottom",
+        val originalAudioVolume: Float = 1f,
+        val musicVolume: Float = 0.8f,
+        val musicFadeInUs: Long = 500_000L
+    )
+
     data class BuildResult(
         val composition: Composition,
         val videoSequenceCount: Int,
@@ -42,7 +79,8 @@ object VideoEditorMedia3Pipeline {
         context: Context,
         project: VideoEditorProject,
         includeOriginalVideoAudio: Boolean = true,
-        playbackRate: Float = 1f
+        playbackRate: Float = 1f,
+        settings: RenderSettings = RenderSettings()
     ): BuildResult {
         require(playbackRate.isFinite() && playbackRate in 0.25f..4f) { "Playback speed di luar julat." }
         require(project.durationUs > 0L) { "Timeline masih kosong." }
@@ -68,7 +106,7 @@ object VideoEditorMedia3Pipeline {
                         videoSequences += visualSequence(segment, isImage, playbackRate)
                         videoLayers += segment
                         if (includeOriginalVideoAudio && !isImage) {
-                            audioSequences += audioSequence(segment, playbackRate)
+                            audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L)
                         }
                     }
                     TrackKind.IMAGE, TrackKind.OVERLAY, TrackKind.STICKER -> {
@@ -77,7 +115,7 @@ object VideoEditorMedia3Pipeline {
                         videoSequences += visualSequence(segment, isImage, playbackRate)
                         videoLayers += segment
                     }
-                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate)
+                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate, settings.musicVolume, if (segment.timelineStartUs == 0L) settings.musicFadeInUs else 0L)
                     TrackKind.TEXT -> warnings += "Track teks '${track.name}' belum mempunyai asset overlay yang boleh dirender."
                     TrackKind.EFFECT -> warnings += "Track kesan '${track.name}' belum dipetakan kepada Media3 Effect."
                 }
@@ -113,6 +151,7 @@ object VideoEditorMedia3Pipeline {
         }
         val composition = Composition.Builder(*sequences.toTypedArray())
             .setVideoCompositorSettings(compositor)
+            .setEffects(Effects(emptyList(), compositionEffects(project, settings)))
             .build()
         return BuildResult(composition, videoSequences.size, audioSequences.size, warnings.distinct())
     }
@@ -147,7 +186,12 @@ object VideoEditorMedia3Pipeline {
         return sequence.build()
     }
 
-    private fun audioSequence(segment: TimelineSegment, playbackRate: Float): EditedMediaItemSequence {
+    private fun audioSequence(
+        segment: TimelineSegment,
+        playbackRate: Float,
+        gainMultiplier: Float,
+        fadeInUs: Long
+    ): EditedMediaItemSequence {
         val mediaItem = MediaItem.Builder()
             .setUri(Uri.parse(segment.assetUri))
             .setClippingConfiguration(
@@ -157,7 +201,9 @@ object VideoEditorMedia3Pipeline {
                     .build()
             )
             .build()
-        val gain = DefaultGainProvider.Builder(segment.volume.coerceIn(0f, 4f)).build()
+        val gainBuilder = DefaultGainProvider.Builder((segment.volume * gainMultiplier).coerceIn(0f, 4f))
+        if (fadeInUs > 0L) gainBuilder.addFadeAt(0L, fadeInUs, DefaultGainProvider.FADE_IN_LINEAR)
+        val gain = gainBuilder.build()
         val item = EditedMediaItem.Builder(mediaItem)
             .setDurationUs(segment.sourceDurationUs.coerceAtLeast(1L))
             .setRemoveVideo(true)
@@ -173,6 +219,59 @@ object VideoEditorMedia3Pipeline {
     private fun staticSpeed(speed: Float) = object : SpeedProvider {
         override fun getSpeed(presentationTimeUs: Long): Float = speed
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+    }
+
+    private fun compositionEffects(project: VideoEditorProject, settings: RenderSettings): List<androidx.media3.common.Effect> {
+        val effects = mutableListOf<androidx.media3.common.Effect>()
+        when (settings.filter) {
+            "B&W" -> effects += RgbFilter.createGrayscaleFilter()
+            "Negative" -> effects += RgbFilter.createInvertedFilter()
+        }
+        if (settings.brightness != 0f) effects += Brightness(settings.brightness.coerceIn(-1f, 1f))
+        if (settings.contrast != 0f) effects += Contrast(settings.contrast.coerceIn(-1f, 1f))
+        if (settings.rotationDegrees != 0f) effects += ScaleAndRotateTransformation.Builder().setRotationDegrees(settings.rotationDegrees).build()
+        when (settings.aspect) {
+            "9:16" -> effects += Presentation.createForAspectRatio(9f / 16f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+            "16:9" -> effects += Presentation.createForAspectRatio(16f / 9f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+            "1:1" -> effects += Presentation.createForAspectRatio(1f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+        }
+        if (settings.zoomStart != 1f || settings.zoomEnd != 1f ||
+            settings.panStartX != 0f || settings.panEndX != 0f ||
+            settings.panStartY != 0f || settings.panEndY != 0f
+        ) {
+            val outputDurationUs = (project.durationUs / 1f).coerceAtLeast(1L)
+            effects += MatrixTransformation { timeUs ->
+                val progress = (timeUs.toFloat() / outputDurationUs.toFloat()).coerceIn(0f, 1f)
+                val zoom = settings.zoomStart + (settings.zoomEnd - settings.zoomStart) * progress
+                val panX = settings.panStartX + (settings.panEndX - settings.panStartX) * progress
+                val panY = settings.panStartY + (settings.panEndY - settings.panStartY) * progress
+                Matrix().apply { postScale(zoom, zoom); postTranslate(panX * 0.5f, panY * 0.5f) }
+            }
+        }
+        val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
+        val anchorY = when (settings.textPosition) { "Top" -> 0.78f; "Center" -> 0f; else -> -0.78f }
+        if (settings.title.isNotBlank()) {
+            val styled = SpannableString(settings.title).apply {
+                setSpan(ForegroundColorSpan(android.graphics.Color.WHITE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                when (settings.textStyle) {
+                    "Bold" -> setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    "Italic" -> setSpan(StyleSpan(Typeface.ITALIC), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            val placement = StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f, anchorY).setOverlayFrameAnchor(0f, 0f).build()
+            overlays += TextOverlay.createStaticTextOverlay(styled, placement)
+        }
+        if (settings.subtitle.isNotBlank()) {
+            val styled = SpannableString(settings.subtitle).apply {
+                setSpan(ForegroundColorSpan(android.graphics.Color.WHITE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(RelativeSizeSpan(0.68f), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val y = if (settings.textPosition == "Top") 0.55f else if (settings.textPosition == "Center") -0.25f else -0.92f
+            val placement = StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f, y).setOverlayFrameAnchor(0f, 0f).setAlphaScale(0.92f).build()
+            overlays += TextOverlay.createStaticTextOverlay(styled, placement)
+        }
+        if (overlays.isNotEmpty()) effects += OverlayEffect(overlays)
+        return effects
     }
 
     private fun visualEffects(segment: TimelineSegment): List<androidx.media3.common.Effect> {
