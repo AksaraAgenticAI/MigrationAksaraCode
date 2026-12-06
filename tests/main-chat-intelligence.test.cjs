@@ -153,10 +153,10 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("Behind The Rose Wall is the default and Deep Ocean is retired",()=>{
+test("Moonlight Farewell is the default and Twilight Butterfly Meadow is retired",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="behind_the_rose_wall"/);
+ assert.match(appearance,/wallpaper:String="moonlight_farewell"/);
  assert.match(appearance,/prefs\.getString\("wallpaper","moonlight_farewell"\)/);
  assert.match(appearance,/\?:"moonlight_farewell"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
