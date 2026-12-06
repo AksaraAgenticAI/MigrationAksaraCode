@@ -92,11 +92,11 @@ object VideoEditorMedia3Pipeline {
             "Export dihentikan: transition silang belum disokong oleh Media3 Composition. Buang transition dahulu supaya output tidak mengelirukan."
         }
 
-        val hasSoloVisual = project.tracks.any { it.kind != TrackKind.AUDIO && it.solo && !it.muted && it.visible }
+        val hasSoloVisual = project.tracks.any { it.kind != TrackKind.AUDIO && it.solo && it.visible }
         val hasSoloAudio = project.tracks.any { it.kind == TrackKind.AUDIO && it.solo && !it.muted && it.visible }
         val enabledTracks = project.tracks.filter { track ->
-            !track.muted && track.visible &&
-                if (track.kind == TrackKind.AUDIO) (!hasSoloAudio || track.solo)
+            track.visible &&
+                if (track.kind == TrackKind.AUDIO) (!track.muted && (!hasSoloAudio || track.solo))
                 else (!hasSoloVisual || track.solo)
         }
         val videoSequences = mutableListOf<EditedMediaItemSequence>()
@@ -112,7 +112,7 @@ object VideoEditorMedia3Pipeline {
                         val isImage = mime.startsWith("image/")
                         videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
-                        if (includeOriginalVideoAudio && !isImage) {
+                        if (includeOriginalVideoAudio && !track.muted && !hasSoloAudio && !isImage) {
                             audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L)
                         }
                     }
