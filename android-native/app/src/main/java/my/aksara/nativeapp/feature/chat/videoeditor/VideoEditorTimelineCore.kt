@@ -68,7 +68,7 @@ data class TimelineTrack(
     val solo: Boolean = false,
     val locked: Boolean = false,
     val visible: Boolean = true,
-    val allowOverlap: Boolean = kind == TrackKind.VIDEO || kind == TrackKind.OVERLAY,
+    val allowOverlap: Boolean = true,
     val segments: List<TimelineSegment> = emptyList()
 ) {
     init {
