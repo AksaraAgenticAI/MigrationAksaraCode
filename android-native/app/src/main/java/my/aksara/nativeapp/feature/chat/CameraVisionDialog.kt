@@ -71,6 +71,12 @@ internal fun CameraVisionDialog(
     LaunchedEffect(Unit) {
         if (!permissionGranted) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
+    LaunchedEffect(capturedUri) {
+        if (capturedUri != null) {
+            cameraProvider?.unbindAll()
+            imageCapture = null
+        }
+    }
     DisposableEffect(Unit) {
         onDispose {
             active = false
