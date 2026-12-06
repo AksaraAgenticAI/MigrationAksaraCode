@@ -88,9 +88,10 @@ class MainActivity : ComponentActivity() {
             .create().also{dialog->dialog.setOnDismissListener{permissionRecovery=null};dialog.show()}
     }
     private fun refreshEntryPermissions(){
-        val granted=AksaraEntryPermissions.missing(this).isEmpty()
-        if(granted){permissionAttempted.clear();permissionRecoveryShown=false;permissionRecovery?.dismiss()}
-        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=granted&&!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        val allGranted=AksaraEntryPermissions.missing(this).isEmpty()
+        val requiredGranted=AksaraEntryPermissions.missingRequired(this).isEmpty()
+        if(allGranted){permissionAttempted.clear();permissionRecoveryShown=false;permissionRecovery?.dismiss()}
+        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=requiredGranted&&!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     }
     private fun schedulePermissionStep(){
         if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||permissionRecovery!=null||storagePrompt.value)return
@@ -100,9 +101,12 @@ class MainActivity : ComponentActivity() {
     private fun advancePermissions(){
         if(!chatReady||vaultLocked.value||isFinishing||isDestroyed||permissionRequestInFlight||
             !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)||!hasWindowFocus())return
-        if(AksaraEntryPermissions.missing(this).isEmpty()){refreshEntryPermissions();offerCortexStorage();return}
         val next=AksaraEntryPermissions.nextGroup(this,permissionAttempted)
-        if(next.isEmpty()){if(!offerCortexStorage())showPermissionRecovery();return}
+        if(next.isEmpty()){
+            if(AksaraEntryPermissions.missingRequired(this).isEmpty()){refreshEntryPermissions();offerCortexStorage()}
+            else if(!offerCortexStorage())showPermissionRecovery()
+            return
+        }
         permissionAttempted.addAll(next)
         currentPermissionGroup=next
         permissionRequestInFlight=true
