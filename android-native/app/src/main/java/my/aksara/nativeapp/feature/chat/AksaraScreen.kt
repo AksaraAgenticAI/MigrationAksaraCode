@@ -1012,8 +1012,8 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
                                 if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
                                 if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
-                                if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)})
-                                if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit)
+                                if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)},showLabel=true)
+                                if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit,showLabel=true)
                                 if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
                                 if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
                             }
