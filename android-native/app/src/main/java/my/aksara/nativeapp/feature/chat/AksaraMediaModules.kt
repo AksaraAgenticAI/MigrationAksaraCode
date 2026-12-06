@@ -311,14 +311,14 @@ private fun AksaraVideoPlayer(onBack:()->Unit) {
         Spacer(Modifier.height(7.dp))
         MediaAction("Play streaming URL",{
             val value=streamUrl.trim()
-            if(value.startsWith("https://",true)||value.startsWith("http://",true)) {
+            if(value.startsWith("https://",true)) {
                 streamError=null
                 title="Streaming video"
                 player.setMediaItem(MediaItem.fromUri(Uri.parse(value)))
                 player.prepare()
                 player.play()
             } else {
-                streamError="Masukkan URL HTTP atau HTTPS yang boleh diakses terus."
+                streamError="Masukkan URL HTTPS yang boleh diakses terus."
             }
         },Modifier.fillMaxWidth(),enabled=streamUrl.isNotBlank())
         streamError?.let { AksaraText(it,size=10f,color=AksaraUnifiedGlass.secondary) }
