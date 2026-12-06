@@ -25,7 +25,8 @@ test("Music Player searches providers and sends real stream URLs to Media3",()=>
  assert.match(source,/AksaraStreamingCatalog\.search/);
  assert.match(source,/track\.toMediaItem\(\)/);
  assert.match(source,/Add to queue/);
- assert.match(source,/Streaming catalog/);
+ assert.match(source,/MediaModuleFrame\("Music Player",onBack\)/);
+ assert.doesNotMatch(source,/Streaming catalog · Local files · Background playback/);
  const service=fs.readFileSync(path.join(root,"AksaraMediaSessionService.kt"),"utf8");
  assert.match(service,/MediaSessionService/);
 });
