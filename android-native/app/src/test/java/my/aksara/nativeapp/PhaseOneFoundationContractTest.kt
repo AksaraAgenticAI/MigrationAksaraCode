@@ -18,6 +18,7 @@ class PhaseOneFoundationContractTest {
     }
 
     @Test fun normalTextUsesMonochromeThemeWithoutChangingSemanticColors() {
+        AksaraThemeState.set("dark")
         assertTrue(appearanceColor("79B9EF")!=null)
         assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"79B9EF"))
         assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"79B9EF"))
@@ -26,6 +27,7 @@ class PhaseOneFoundationContractTest {
         assertEquals(AksaraUnifiedGlass.ready,resolveAppearanceTextColor(AksaraUnifiedGlass.ready,"79B9EF"))
         val warning=Color(0xffffb1a8)
         assertEquals(warning,resolveAppearanceTextColor(warning,"000000"))
+        AksaraThemeState.set("default")
     }
     @Test fun defaultLightAndDarkThemesSwitchWithoutLosingTheOriginalGlassPalette() {
         AksaraThemeState.set("default")
