@@ -1063,6 +1063,9 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         setTextIsSelectable(true);setLinkTextColor(if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE)
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={ view ->
+        val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        view.setTextColor(textColor)
+        view.setLinkTextColor(textColor)
         if (view.tag != value) {
             renderer.setMarkdown(view,value)
             view.tag=value
