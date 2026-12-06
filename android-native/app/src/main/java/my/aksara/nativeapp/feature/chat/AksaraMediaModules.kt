@@ -590,7 +590,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         status="Menyediakan komposisi daripada V6 timeline…"
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
         val build=runCatching {
-            VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettings()).composition
+            VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider()).composition
         }.onFailure {
             status="Render tidak dapat dimulakan: ${it.message?: "timeline tidak sah"}"
             exporting=false
