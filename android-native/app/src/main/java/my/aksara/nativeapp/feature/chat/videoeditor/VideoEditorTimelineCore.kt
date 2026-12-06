@@ -229,8 +229,10 @@ class VideoEditorStore(
             timelineStartUs = newStartUs,
             timelineDurationUs = newEndUs - newStartUs
         )
-        replaceTrack(track.copy(segments = track.segments.map { if (it.id == segmentId) updated else it }))
-        return true
+        return runCatching {
+            replaceTrack(track.copy(segments = track.segments.map { if (it.id == segmentId) updated else it }))
+            true
+        }.getOrDefault(false)
     }
 
     @Synchronized
