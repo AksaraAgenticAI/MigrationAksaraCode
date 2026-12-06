@@ -556,6 +556,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             val index=timelineVideoSegments().indexOfFirst{it.second.id==pair.second.id}
             if(index in clips.indices){clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)}
         }
+        if(track.kind==TrackKind.AUDIO&&audioUri?.toString()==pair.second.assetUri){audioUri=null;audioName=null}
         syncTimeline()
         val next=timelineProject.tracks.firstOrNull{it.segments.isNotEmpty()}
         if(next!=null)selectTimelineSegment(next.id,next.segments.first().id)
