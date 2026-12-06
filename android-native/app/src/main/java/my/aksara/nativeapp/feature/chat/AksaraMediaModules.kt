@@ -328,6 +328,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val durationUs=if(kind==TrackKind.IMAGE||kind==TrackKind.OVERLAY||kind==TrackKind.STICKER)5_000_000L
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readMediaDurationUs(context,uri)}?:return false
         val explicit=targetTrackId?.let{id->timelineStore.project.tracks.firstOrNull{it.id==id&&it.kind==kind&&!it.locked}}
+        if(targetTrackId!=null&&explicit==null)return false
         val track=explicit?:timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
