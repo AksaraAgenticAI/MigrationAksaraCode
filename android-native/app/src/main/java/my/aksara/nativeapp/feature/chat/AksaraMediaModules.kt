@@ -315,7 +315,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(!hasVisual){player.stop();return}
         val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider())
         val resumeAtMs=player.currentPosition.coerceAtLeast(0L)
-            .coerceAtMost((timelineProject.durationUs/speed/1000L).coerceAtLeast(0L))
+            .coerceAtMost((timelineProject.durationUs/speed/1000f).toLong().coerceAtLeast(0L))
         player.setComposition(built.composition,resumeAtMs)
         player.prepare()
         if(built.warnings.isNotEmpty())status=built.warnings.joinToString(" ")
@@ -785,7 +785,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     }
                 }
             }).build()
-        runCatching{transformer.start(composition,output.absolutePath)}.onFailure{
+        runCatching{transformer.start(composition.composition,output.absolutePath)}.onFailure{
             status="Export gagal: ${it.message?: "ralat"}"
             exporting=false
             output.delete()
