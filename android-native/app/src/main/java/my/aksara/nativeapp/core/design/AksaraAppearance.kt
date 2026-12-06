@@ -20,7 +20,7 @@ internal object AksaraThemeState {
         private set
     val background:Color get()=if(isLight)Color.White else Color.Black
     val foreground:Color get()=if(isLight)Color.Black else Color.White
-    val secondary:Color get()=if(isLight)Color(0xFF555555) else Color(0xFFBDBDBD)
+    val secondary:Color get()=foreground
     val edge:Color get()=if(isLight)Color(0xFF000000).copy(alpha=.14f) else Color(0xFFFFFFFF).copy(alpha=.18f)
     fun set(theme:String){isLight=theme=="light"}
 }
