@@ -10,7 +10,8 @@ test("Aksara Hub exposes the three native media modules in the agreed order",()=
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
  const labels=["Main Website","Browser","Sastera","Play Station","Image Generation","Music Player","Video Player","Video Editor"];
  const routes=["external-home","browser","literary-notice","game-hub","studio","music-player","video-player","video-editor"];
- const positions=routes.map(route=>hub.indexOf('\"'+route+'\"'));
+ const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
+ const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
  for(const label of labels.slice(5)) assert.ok(hub.includes('HubDestination("'+label+'"'));
  assert.match(hub,/preferredHeight=445\.dp/);
