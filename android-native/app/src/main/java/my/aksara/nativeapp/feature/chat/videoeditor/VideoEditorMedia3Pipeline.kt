@@ -299,6 +299,26 @@ object VideoEditorMedia3Pipeline {
 
     private fun visualEffects(segment: TimelineSegment, settings: RenderSettings, playbackRate: Float): List<androidx.media3.common.Effect> {
         val effects = mutableListOf<androidx.media3.common.Effect>()
+        val brightnessFrames = segment.keyframes.filter { it.property == KeyframeProperty.BRIGHTNESS }
+        if (brightnessFrames.isNotEmpty()) {
+            effects += object : RgbMatrix {
+                override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
+                    val localUs = (presentationTimeUs * playbackRate).toLong()
+                    val value = TimelineRenderPlan.evaluate(brightnessFrames, localUs, 0f).coerceIn(-1f, 1f)
+                    return Brightness(value).getMatrix(presentationTimeUs, useHdr)
+                }
+            }
+        }
+        val contrastFrames = segment.keyframes.filter { it.property == KeyframeProperty.CONTRAST }
+        if (contrastFrames.isNotEmpty()) {
+            effects += object : RgbMatrix {
+                override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
+                    val localUs = (presentationTimeUs * playbackRate).toLong()
+                    val value = TimelineRenderPlan.evaluate(contrastFrames, localUs, 0f).coerceIn(-1f, 1f)
+                    return Contrast(value).getMatrix(presentationTimeUs, useHdr)
+                }
+            }
+        }
         segment.effects.filter { it.enabled }.forEach { effect ->
             when (effect.kind.lowercase()) {
                 "grayscale", "black-and-white", "b&w" -> effects += RgbFilter.createGrayscaleFilter()
