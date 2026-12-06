@@ -414,7 +414,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val segment=timelineVideoSegments().getOrNull(index)?.second
         if(segment!=null){
             startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
-            duration=segment.sourceEndUs/1000L
+            duration=segment.assetDurationUs/1000L
             player.seekTo((segment.timelineStartUs/speed/1000L).toLong())
         }else{
             val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L
