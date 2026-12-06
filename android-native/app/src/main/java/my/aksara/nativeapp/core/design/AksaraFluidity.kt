@@ -80,14 +80,12 @@ internal class FluidityLens {
                 // Limit glare under text on bright ocean pixels. Preserve alpha.
                 half glare = half(smoothstep(0.42,0.88,float(light)));
                 color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.48);
-                float rim = 1.0-smoothstep(0.0,2.2,max(distance,0.0));
+                // Keep the glass edge defined by refraction and sampled scene detail only.
+                // The previous directional specular term mixed pure white into the rim,
+                // producing a persistent hairline on bright wallpapers and modal edges.
                 float lighting = dot(direction,float2(-0.55,-0.83));
-                half spec = half(rim*(0.13+0.58*max(0.0,lighting)) + bevel*max(0.0,lighting)*0.16);
-                // Give lower-refraction headers a restrained optical rim without changing modal tint.
-                half depthStrength = half(1.0+(1.0-strength)*0.22);
-                color.rgb = mix(color.rgb,half3(color.a),clamp(spec*(0.6+0.4*light)*depthStrength,half(0.0),half(1.0)));
-                half shade = half(bevel*max(0.0,-lighting)*0.20);
-                color.rgb *= half(1.0)-shade*depthStrength;
+                half shade = half(bevel*max(0.0,-lighting)*0.12);
+                color.rgb *= half(1.0)-shade;
                 return color;
             }
         """
