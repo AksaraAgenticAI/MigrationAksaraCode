@@ -78,12 +78,11 @@ internal fun AksaraMediaModuleScreen(route:String,onBack:()->Unit) {
 }
 
 @Composable
-private fun MediaModuleFrame(title:String,subtitle:String,onBack:()->Unit,content:@Composable ColumnScope.()->Unit) {
+private fun MediaModuleFrame(title:String,onBack:()->Unit,content:@Composable ColumnScope.()->Unit) {
     Box(Modifier.fillMaxSize().background(Color.Transparent).safeDrawingPadding().padding(9.dp)) {
         AksaraGlassSurface(Modifier.fillMaxSize(),radius=22.dp,blur=7.dp,border=AksaraModalStyle.border) {
             Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=13.dp)) {
                 AksaraDialogHeader(title,onBack=onBack,size=18f)
-                AksaraText(subtitle,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),content=content)
             }
@@ -172,7 +171,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             delay(500)
         }
     }
-    MediaModuleFrame("Music Player","Streaming catalog · Local files · Background playback",onBack) {
+    MediaModuleFrame("Music Player",onBack) {
         AksaraGlassSurface(Modifier.fillMaxWidth().height(164.dp),radius=20.dp,blur=9.dp,border=Color.Transparent) {
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 AksaraText("♫",size=48f,color=AksaraUnifiedGlass.primary)
@@ -564,7 +563,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         }
     }
 
-    MediaModuleFrame("Video Editor","Timeline Pro · Effects · Speed · Keyframed Motion · Export",onBack){
+    MediaModuleFrame("Video Editor",onBack){
         AksaraGlassSurface(Modifier.fillMaxWidth().height(205.dp),radius=18.dp,blur=3.dp,border=Color.Transparent){
             AndroidView(factory={ctx->PlayerView(ctx).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
         }
