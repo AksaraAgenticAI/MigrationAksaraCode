@@ -15,6 +15,7 @@ internal object AksaraEntryPermissions {
         add(Requirement("Kalendar · acara Malaysia",listOf(Manifest.permission.READ_CALENDAR)))
         add(Requirement("Mikrofon · Voice Chat",listOf(Manifest.permission.RECORD_AUDIO)))
         if(sdk>=31&&targetSdk>=31)add(Requirement("Bluetooth · audio Voice Chat",listOf(Manifest.permission.BLUETOOTH_CONNECT)))
+        add(Requirement("Kamera · Camera Vision",listOf(Manifest.permission.CAMERA)))
     }
     fun missing(sdk:Int,targetSdk:Int=sdk,check:(String)->Boolean)=requirements(sdk,targetSdk).filterNot{it.granted(check)}.flatMap{it.permissions}
     fun missing(context:Context)=missing(Build.VERSION.SDK_INT,context.applicationInfo.targetSdkVersion){context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}
