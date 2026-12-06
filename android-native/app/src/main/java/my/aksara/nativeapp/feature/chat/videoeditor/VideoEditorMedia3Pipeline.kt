@@ -20,6 +20,7 @@ import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.audio.DefaultGainProvider
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.audio.SpeedProvider
+import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
@@ -88,9 +89,9 @@ object VideoEditorMedia3Pipeline {
             "Export dihentikan: transition silang belum disokong oleh Media3 Composition. Buang transition dahulu supaya output tidak mengelirukan."
         }
 
-        val hasSolo = project.tracks.any { it.solo && !it.muted }
+        val hasSolo = project.tracks.any { it.solo && !it.muted && it.visible }
         val enabledTracks = project.tracks.filter { track ->
-            !track.muted && (!hasSolo || track.solo)
+            !track.muted && track.visible && (!hasSolo || track.solo)
         }
         val videoSequences = mutableListOf<EditedMediaItemSequence>()
         val audioSequences = mutableListOf<EditedMediaItemSequence>()
@@ -103,7 +104,7 @@ object VideoEditorMedia3Pipeline {
                     TrackKind.VIDEO -> {
                         val mime = context.contentResolver.getType(Uri.parse(segment.assetUri)).orEmpty()
                         val isImage = mime.startsWith("image/")
-                        videoSequences += visualSequence(segment, isImage, playbackRate)
+                        videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
                         if (includeOriginalVideoAudio && !isImage) {
                             audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L)
@@ -112,7 +113,7 @@ object VideoEditorMedia3Pipeline {
                     TrackKind.IMAGE, TrackKind.OVERLAY, TrackKind.STICKER -> {
                         val mime = context.contentResolver.getType(Uri.parse(segment.assetUri)).orEmpty()
                         val isImage = mime.startsWith("image/") || track.kind != TrackKind.VIDEO
-                        videoSequences += visualSequence(segment, isImage, playbackRate)
+                        videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
                     }
                     TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate, settings.musicVolume, if (segment.timelineStartUs == 0L) settings.musicFadeInUs else 0L)
@@ -151,12 +152,12 @@ object VideoEditorMedia3Pipeline {
         }
         val composition = Composition.Builder(*sequences.toTypedArray())
             .setVideoCompositorSettings(compositor)
-            .setEffects(Effects(emptyList(), compositionEffects(project, settings)))
+            .setEffects(Effects(emptyList(), compositionEffects(project, settings, playbackRate)))
             .build()
         return BuildResult(composition, videoSequences.size, audioSequences.size, warnings.distinct())
     }
 
-    private fun visualSequence(segment: TimelineSegment, image: Boolean, playbackRate: Float): EditedMediaItemSequence {
+    private fun visualSequence(segment: TimelineSegment, image: Boolean, playbackRate: Float, settings: RenderSettings): EditedMediaItemSequence {
         val uri = Uri.parse(segment.assetUri)
         val sourceDurationUs = segment.sourceDurationUs.coerceAtLeast(1L)
         val mediaItem = if (image) {
@@ -179,7 +180,7 @@ object VideoEditorMedia3Pipeline {
             .setDurationUs(if (image) (segment.timelineDurationUs / playbackRate).toLong().coerceAtLeast(1L) else sourceDurationUs)
             .setRemoveAudio(true)
         if (!image) itemBuilder.setSpeed(staticSpeed(segment.speed * playbackRate))
-        val item = itemBuilder.setEffects(Effects(emptyList(), visualEffects(segment))).build()
+        val item = itemBuilder.setEffects(Effects(emptyList(), visualEffects(segment, settings, playbackRate))).build()
         val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
         if (segment.timelineStartUs > 0L) sequence.addGap((segment.timelineStartUs / playbackRate).toLong())
         sequence.addItem(item)
@@ -208,7 +209,7 @@ object VideoEditorMedia3Pipeline {
             .setDurationUs(segment.sourceDurationUs.coerceAtLeast(1L))
             .setRemoveVideo(true)
             .setSpeed(staticSpeed(segment.speed * playbackRate))
-            .setEffects(Effects(listOf(GainProcessor(gain)), emptyList()))
+            .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), GainProcessor(gain)), emptyList()))
             .build()
         val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         if (segment.timelineStartUs > 0L) sequence.addGap((segment.timelineStartUs / playbackRate).toLong())
@@ -221,7 +222,7 @@ object VideoEditorMedia3Pipeline {
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
     }
 
-    private fun compositionEffects(project: VideoEditorProject, settings: RenderSettings): List<androidx.media3.common.Effect> {
+    private fun compositionEffects(project: VideoEditorProject, settings: RenderSettings, playbackRate: Float): List<androidx.media3.common.Effect> {
         val effects = mutableListOf<androidx.media3.common.Effect>()
         when (settings.filter) {
             "B&W" -> effects += RgbFilter.createGrayscaleFilter()
@@ -239,7 +240,7 @@ object VideoEditorMedia3Pipeline {
             settings.panStartX != 0f || settings.panEndX != 0f ||
             settings.panStartY != 0f || settings.panEndY != 0f
         ) {
-            val outputDurationUs = (project.durationUs / 1f).coerceAtLeast(1L)
+            val outputDurationUs = (project.durationUs / playbackRate).toLong().coerceAtLeast(1L)
             effects += MatrixTransformation { timeUs ->
                 val progress = (timeUs.toFloat() / outputDurationUs.toFloat()).coerceIn(0f, 1f)
                 val zoom = settings.zoomStart + (settings.zoomEnd - settings.zoomStart) * progress
@@ -274,7 +275,7 @@ object VideoEditorMedia3Pipeline {
         return effects
     }
 
-    private fun visualEffects(segment: TimelineSegment): List<androidx.media3.common.Effect> {
+    private fun visualEffects(segment: TimelineSegment, settings: RenderSettings, playbackRate: Float): List<androidx.media3.common.Effect> {
         val effects = mutableListOf<androidx.media3.common.Effect>()
         segment.effects.filter { it.enabled }.forEach { effect ->
             when (effect.kind.lowercase()) {
@@ -282,6 +283,17 @@ object VideoEditorMedia3Pipeline {
                 "negative", "invert" -> effects += RgbFilter.createInvertedFilter()
                 "brightness" -> effects += Brightness(effect.parameters["value"] ?: 0f)
                 "contrast" -> effects += Contrast(effect.parameters["value"] ?: 0f)
+            }
+        }
+        if (settings.transition == "Fade through black") {
+            val clipDurationUs = (segment.timelineDurationUs / playbackRate).toLong().coerceAtLeast(1L)
+            val fadeUs = minOf(settings.fadeDurationUs.coerceAtLeast(1L), (clipDurationUs / 2L).coerceAtLeast(1L))
+            effects += object : RgbMatrix {
+                override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
+                    val fadeIn = (presentationTimeUs.toFloat() / fadeUs.toFloat()).coerceIn(0f, 1f)
+                    val fadeOut = ((clipDurationUs - presentationTimeUs).toFloat() / fadeUs.toFloat()).coerceIn(0f, 1f)
+                    return Brightness(minOf(fadeIn, fadeOut) - 1f).getMatrix(presentationTimeUs, useHdr)
+                }
             }
         }
         return effects
