@@ -1,7 +1,10 @@
 "use strict";
 const H = require("./lib/aksara-hub");
 
-let lastMusicBrainzRequestAt = 0;\nlet musicBrainzQueue = Promise.resolve();\n\nfunction cleanSearchTerm(value) {
+let lastMusicBrainzRequestAt = 0;
+let musicBrainzQueue = Promise.resolve();
+
+function cleanSearchTerm(value) {
   return value.replace(/[^\p{L}\p{N}\s_-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 90);
 }
 
@@ -57,7 +60,18 @@ async function searchJamendo(q, limit) {
   return (Array.isArray(data.results) ? data.results : []).map(mapJamendo);
 }
 
-async function searchMusicBrainz(q, limit) {\n  const run = musicBrainzQueue.then(async () => {\n    const wait = Math.max(0, 1100 - (Date.now() - lastMusicBrainzRequestAt));\n    if (wait) await new Promise(resolve => setTimeout(resolve, wait));\n    lastMusicBrainzRequestAt = Date.now();\n    return searchMusicBrainzNow(q, limit);\n  });\n  musicBrainzQueue = run.catch(() => {});\n  return run;\n}\n\nasync function searchMusicBrainzNow(q, limit) {
+async function searchMusicBrainz(q, limit) {
+  const run = musicBrainzQueue.then(async () => {
+    const wait = Math.max(0, 1100 - (Date.now() - lastMusicBrainzRequestAt));
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    lastMusicBrainzRequestAt = Date.now();
+    return searchMusicBrainzNow(q, limit);
+  });
+  musicBrainzQueue = run.catch(() => {});
+  return run;
+}
+
+async function searchMusicBrainzNow(q, limit) {
   const term = cleanSearchTerm(q);
   if (term.length < 2) return [];
   const url = new URL("https://musicbrainz.org/ws/2/recording/");
