@@ -677,7 +677,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             MediaAction("+ Overlay", {recordUndo();addTimelineTrack(TrackKind.OVERLAY)}, Modifier.weight(1f))
             MediaAction("+ Effect", {recordUndo();addTimelineTrack(TrackKind.EFFECT)}, Modifier.weight(1f))
         }
-        val activePlan=TimelineRenderPlan.build(timelineProject,(player.currentPosition.coerceAtLeast(0L)*1000L))
+        val activePlan=TimelineRenderPlan.build(timelineProject,(player.currentPosition.coerceAtLeast(0L)*1000L*speed).toLong())
         AksaraText("PLAYHEAD · ${activePlan.videoLayers.size} visual · ${activePlan.audioLayers.size} audio layers",size=9f,line=12f,color=AksaraUnifiedGlass.secondary)
         timelineProject.tracks.forEach{track->
             AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=3.dp,border=Color.Transparent){
@@ -690,6 +690,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         MediaAction(if(track.muted)"Unmute" else "Mute",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(67.dp))
                         MediaAction(if(track.solo)"Unsolo" else "Solo",{recordUndo();timelineStore.updateTrack(track.id,solo=!track.solo);syncTimeline()},Modifier.width(62.dp))
                         MediaAction(if(track.locked)"Unlock" else "Lock",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(62.dp))
+                        MediaAction(if(track.visible)"Hide" else "Show",{recordUndo();timelineStore.updateTrack(track.id,visible=!track.visible);syncTimeline()},Modifier.width(58.dp))
                     }
                     if(track.segments.isEmpty()) AksaraText("Empty track · import media to add a segment",size=9f,color=AksaraUnifiedGlass.secondary)
                     track.segments.forEach{segment->
