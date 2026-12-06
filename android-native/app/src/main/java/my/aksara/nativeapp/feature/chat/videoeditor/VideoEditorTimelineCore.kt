@@ -196,6 +196,7 @@ class VideoEditorStore(
     @Synchronized
     fun split(trackId: String, segmentId: String, atTimelineUs: Long): Boolean {
         val track = project.tracks.firstOrNull { it.id == trackId } ?: return false
+        if (track.locked) return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (atTimelineUs <= segment.timelineStartUs || atTimelineUs >= segment.timelineEndUs) return false
         val leftDuration = atTimelineUs - segment.timelineStartUs
@@ -215,6 +216,7 @@ class VideoEditorStore(
     @Synchronized
     fun trim(trackId: String, segmentId: String, newStartUs: Long, newEndUs: Long): Boolean {
         val track = project.tracks.firstOrNull { it.id == trackId } ?: return false
+        if (track.locked) return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (newStartUs < 0L || newEndUs <= newStartUs) return false
         val leftDelta = newStartUs - segment.timelineStartUs
