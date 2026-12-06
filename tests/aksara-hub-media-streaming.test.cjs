@@ -10,7 +10,7 @@ test("native streaming catalog has Audius, Jamendo and Radio Browser adapters",(
  for(const provider of ["AUDIUS","JAMENDO","RADIO_BROWSER"]) assert.ok(source.includes(provider));
  assert.match(source,/discoveryprovider\.audius\.co/);
  assert.match(source,/tracks\/search/);
- assert.match(source,/tracks.*stream/);
+ assert.match(source,/addPathSegment\("stream"\)/);
  assert.match(source,/api\.jamendo\.com/);
  assert.match(source,/JAMENDO_CLIENT_ID/);
  assert.match(source,/de1\.api\.radio-browser\.info/);
@@ -24,7 +24,7 @@ test("Music Player searches providers and sends real stream URLs to Media3",()=>
  assert.match(source,/track\.toMediaItem\(\)/);
  assert.match(source,/Add to queue/);
  assert.match(source,/Streaming catalog/);
- assert.match(source,/MediaSession/);
+ const service=fs.readFileSync(path.join(root,"AksaraMediaSessionService.kt"),"utf8");\n assert.match(service,/MediaSessionService/);
 });
 
 test("Video Player accepts direct streaming URLs while retaining local playback",()=>{
