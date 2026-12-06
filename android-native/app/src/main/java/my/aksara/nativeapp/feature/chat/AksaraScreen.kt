@@ -402,6 +402,7 @@ const val WelcomeText = "Good to see you, curious mind."
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = { category -> picker.launch(AttachmentSendPolicy.mimeTypes(category)) },
+        onCameraVision = { cameraVisionOpen = true },
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it },
         onOpenLinux={navigation.linux()},
@@ -454,7 +455,7 @@ const val WelcomeText = "Good to see you, curious mind."
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onJourney: (String)->Unit = { onSend(it); Unit }, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -848,7 +849,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
-                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")})
+                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision)
                             }
                         },
                         editor={
