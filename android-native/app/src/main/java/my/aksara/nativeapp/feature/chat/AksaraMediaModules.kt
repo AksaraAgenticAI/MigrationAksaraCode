@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Effect
+import androidx.media3.common.C
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -42,6 +44,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
@@ -272,246 +276,297 @@ private fun rememberAksaraMediaController(context:Context):Pair<MediaController?
 @Composable
 private fun AksaraVideoEditor(onBack:()->Unit) {
     val context=LocalContext.current
-    val scope= rememberCoroutineScope()
-    val player= remember(context) { ExoPlayer.Builder(context).build() }
-    val clips= remember { mutableStateListOf<Uri>() }
-    val clipNames= remember { mutableStateListOf<String>() }
-    val clipTrims= remember { mutableStateMapOf<Uri,Pair<Long,Long>>() }
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    var title by remember { mutableStateOf("Belum pilih klip") }
-    var duration by remember { mutableLongStateOf(0L) }
-    var startMs by remember { mutableLongStateOf(0L) }
-    var endMs by remember { mutableLongStateOf(0L) }
-    var audioUri by remember { mutableStateOf<Uri?>(null) }
-    var audioName by remember { mutableStateOf<String?>(null) }
-    var aspect by remember { mutableStateOf("Original") }
-    var rotation by remember { mutableIntStateOf(0) }
-    var overlayText by remember { mutableStateOf("") }
-    var keepOriginalAudio by remember { mutableStateOf(true) }
-    var exporting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Import beberapa klip untuk mula membina video.") }
+    val scope=rememberCoroutineScope()
+    val player=remember(context){ExoPlayer.Builder(context).build()}
+    val clips=remember{mutableStateListOf<Uri>()}
+    val clipNames=remember{mutableStateListOf<String>()}
+    val clipTrims=remember{mutableStateListOf<Pair<Long,Long>?>()}
+    val undoStack=remember{mutableStateListOf<VideoEditorSnapshot>()}
+    val redoStack=remember{mutableStateListOf<VideoEditorSnapshot>()}
+    var selectedIndex by remember{mutableIntStateOf(0)}
+    var title by remember{mutableStateOf("Belum pilih klip")}
+    var duration by remember{mutableLongStateOf(0L)}
+    var startMs by remember{mutableLongStateOf(0L)}
+    var endMs by remember{mutableLongStateOf(0L)}
+    var audioUri by remember{mutableStateOf<Uri?>(null)}
+    var audioName by remember{mutableStateOf<String?>(null)}
+    var aspect by remember{mutableStateOf("Original")}
+    var rotation by remember{mutableIntStateOf(0)}
+    var overlayText by remember{mutableStateOf("")}
+    var keepOriginalAudio by remember{mutableStateOf(true)}
+    var exporting by remember{mutableStateOf(false)}
+    var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
+    var speed by remember{mutableFloatStateOf(1f)}
+    var filter by remember{mutableStateOf("Original")}
+    var zoomStart by remember{mutableFloatStateOf(1f)}
+    var zoomEnd by remember{mutableFloatStateOf(1f)}
+    var panStartX by remember{mutableFloatStateOf(0f)}
+    var panEndX by remember{mutableFloatStateOf(0f)}
+    var panStartY by remember{mutableFloatStateOf(0f)}
+    var panEndY by remember{mutableFloatStateOf(0f)}
+    var trimHistoryRecorded by remember{mutableStateOf(false)}
 
-    val videoPicker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if(uris.isNotEmpty()) {
-            val wasEmpty=clips.isEmpty()
-            uris.forEach { uri ->
-                runCatching { context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                clips.add(uri)
-                clipNames.add(queryDisplayName(context,uri) ?: "Clip ${clips.size}")
+    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY)
+    fun recordUndo(){
+        undoStack.add(snapshot())
+        if(undoStack.size>30)undoStack.removeAt(0)
+        redoStack.clear()
+    }
+    fun restoreSnapshot(value:VideoEditorSnapshot){
+        clips.clear();clips.addAll(value.clips)
+        clipNames.clear();clipNames.addAll(value.names)
+        clipTrims.clear();clipTrims.addAll(value.trims)
+        selectedIndex=value.selected.coerceIn(0,(clips.size-1).coerceAtLeast(0))
+        aspect=value.aspect;rotation=value.rotation;overlayText=value.overlayText
+        keepOriginalAudio=value.keepOriginalAudio;audioUri=value.audioUri;audioName=value.audioName
+        speed=value.speed;filter=value.filter;zoomStart=value.zoomStart;zoomEnd=value.zoomEnd
+        panStartX=value.panStartX;panEndX=value.panEndX;panStartY=value.panStartY;panEndY=value.panEndY
+        if(clips.isNotEmpty()){
+            title=clipNames.getOrNull(selectedIndex)?: "Video clip"
+            val trim=clipTrims.getOrNull(selectedIndex)
+            startMs=trim?.first?:0L;endMs=trim?.second?:0L;duration=0L
+            player.setMediaItem(MediaItem.fromUri(clips[selectedIndex]));player.prepare();player.setPlaybackSpeed(speed)
+        }else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L;player.clearMediaItems()}
+    }
+    fun undo(){if(undoStack.isNotEmpty()){redoStack.add(snapshot());restoreSnapshot(undoStack.removeAt(undoStack.lastIndex));status="Undo · perubahan dipulihkan"}}
+    fun redo(){if(redoStack.isNotEmpty()){undoStack.add(snapshot());restoreSnapshot(redoStack.removeAt(redoStack.lastIndex));status="Redo · perubahan digunakan"}}
+    fun selectClip(index:Int){
+        if(index !in clips.indices)return
+        selectedIndex=index;title=clipNames.getOrNull(index)?:"Clip ${index+1}"
+        val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L;duration=0L
+        player.setMediaItem(MediaItem.fromUri(clips[index]));player.prepare();player.setPlaybackSpeed(speed)
+    }
+    fun moveClip(index:Int,delta:Int){
+        val target=index+delta
+        if(target !in clips.indices)return
+        recordUndo()
+        val uri=clips.removeAt(index);val name=clipNames.removeAt(index);val trim=clipTrims.removeAt(index)
+        clips.add(target,uri);clipNames.add(target,name);clipTrims.add(target,trim);selectClip(target)
+        status="Susunan klip dikemas kini"
+    }
+    fun duplicateSelected(){
+        if(selectedIndex !in clips.indices)return
+        recordUndo();val target=selectedIndex+1
+        clips.add(target,clips[selectedIndex]);clipNames.add(target,(clipNames.getOrNull(selectedIndex)?:"Clip")+" · Copy")
+        clipTrims.add(target,clipTrims.getOrNull(selectedIndex));selectClip(target);status="Klip diduplikasi"
+    }
+    fun splitSelected(){
+        if(selectedIndex !in clips.indices||duration<=0L)return
+        val cut=player.currentPosition.coerceIn(startMs,endMs)
+        if(cut<=startMs+250L||cut>=endMs-250L){status="Letakkan playhead di tengah klip sebelum Split.";return}
+        recordUndo()
+        val index=selectedIndex;val uri=clips[index];val name=clipNames[index]
+        clipTrims[index]=startMs to cut
+        clips.add(index+1,uri);clipNames.add(index+1,name+" · B");clipTrims.add(index+1,cut to endMs)
+        selectClip(index+1);status="Klip dipisahkan pada "+formatMediaTime(cut)
+    }
+
+    val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
+        if(uris.isNotEmpty()){
+            recordUndo();val wasEmpty=clips.isEmpty()
+            uris.forEach{uri->
+                runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                clips.add(uri);clipNames.add(queryDisplayName(context,uri)?:"Clip ${clips.size}");clipTrims.add(null)
             }
-            if(wasEmpty) {
-                selectedIndex=0
-                title=clipNames.firstOrNull() ?: "Video clip"
-                player.setMediaItem(MediaItem.fromUri(clips.first()))
-                player.prepare()
-            }
+            if(wasEmpty)selectClip(0)
             status="${clips.size} klip dalam timeline"
         }
     }
-    val audioPicker= rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            audioUri=uri
-            audioName=queryDisplayName(context,uri) ?: "Background music"
-            status="Background music ditambah ke timeline"
+    val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null){
+            recordUndo();runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+            audioUri=uri;audioName=queryDisplayName(context,uri)?:"Background music";status="Background music ditambah ke timeline"
         }
     }
-    DisposableEffect(player) {
-        val listener=object:Player.Listener {
-            override fun onPlaybackStateChanged(state:Int) {
-                if(state==Player.STATE_READY) {
+    DisposableEffect(player){
+        val listener=object:Player.Listener{
+            override fun onPlaybackStateChanged(state:Int){
+                if(state==Player.STATE_READY){
                     duration=player.duration.coerceAtLeast(0L)
-                    if(endMs==0L || endMs>duration)endMs=duration
-                    clips.getOrNull(selectedIndex)?.let { clipTrims[it]=startMs to endMs }
+                    val existing=clipTrims.getOrNull(selectedIndex)
+                    startMs=existing?.first?:0L;endMs=(existing?.second?:duration).coerceAtMost(duration)
+                    if(selectedIndex in clipTrims.indices&&clipTrims[selectedIndex]==null)clipTrims[selectedIndex]=0L to duration
                 }
             }
         }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener);player.release() }
+        player.addListener(listener);onDispose{player.removeListener(listener);player.release()}
     }
 
-    fun selectClip(index:Int) {
-        if(index !in clips.indices)return
-        selectedIndex=index
-        title=clipNames.getOrNull(index) ?: "Clip ${index+1}"
-        val trim=clipTrims[clips[index]]
-        startMs=trim?.first ?: 0L
-        endMs=trim?.second ?: 0L
-        duration=0L
-        player.setMediaItem(MediaItem.fromUri(clips[index]))
-        player.prepare()
-    }
-    fun moveClip(index:Int,delta:Int) {
-        val target=index+delta
-        if(target !in clips.indices)return
-        val uri=clips.removeAt(index)
-        val name=clipNames.removeAt(index)
-        clips.add(target,uri)
-        clipNames.add(target,name)
-        selectedIndex=target
-        selectClip(target)
-        status="Susunan klip dikemas kini"
-    }
-    fun exportComposition() {
-        if(clips.isEmpty() || exporting)return
-        if(selectedIndex in clips.indices && duration>0L && endMs>0L && endMs<=startMs) {
-            status="Semak semula titik mula dan akhir klip."
-            return
-        }
-        exporting=true
-        status="Menyediakan timeline untuk export…"
+    fun exportComposition(){
+        if(clips.isEmpty()||exporting)return
+        exporting=true;status="Menyediakan timeline untuk export…"
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
-        val videoItems=clips.mapIndexed { index,uri ->
+        val videoItems=clips.mapIndexed{index,uri->
+            val trim=clipTrims.getOrNull(index)
             val mediaBuilder=MediaItem.Builder().setUri(uri)
-            val trim=clipTrims[uri]
-            if(trim!=null && trim.second>trim.first) {
-                mediaBuilder.setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(trim.first)
-                        .setEndPositionMs(trim.second)
-                        .build()
-                )
-            }
+            if(trim!=null&&trim.second>trim.first)mediaBuilder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(trim.first).setEndPositionMs(trim.second).build())
             val effects=mutableListOf<Effect>()
-            if(rotation!=0) effects.add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
-            when(aspect) {
-                "9:16" -> effects.add(Presentation.createForAspectRatio(9f/16f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-                "16:9" -> effects.add(Presentation.createForAspectRatio(16f/9f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-                "1:1" -> effects.add(Presentation.createForAspectRatio(1f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+            if(rotation!=0)effects.add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
+            when(aspect){
+                "9:16"->effects.add(Presentation.createForAspectRatio(9f/16f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                "16:9"->effects.add(Presentation.createForAspectRatio(16f/9f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                "1:1"->effects.add(Presentation.createForAspectRatio(1f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
             }
-            if(overlayText.isNotBlank()) {
-                val styled=SpannableString(overlayText).apply {
-                    setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
+            when(filter){"B&W"->effects.add(RgbFilter.createGrayscaleFilter());"Negative"->effects.add(RgbFilter.createInvertedFilter())}
+            val clipDurationUs=((trim?.second?:duration)-(trim?.first?:0L)).coerceAtLeast(1L)*1000L
+            if(zoomStart!=1f||zoomEnd!=1f||panStartX!=0f||panEndX!=0f||panStartY!=0f||panEndY!=0f){
+                effects.add(MatrixTransformation{timeUs->
+                    val progress=(timeUs.toFloat()/clipDurationUs.toFloat()).coerceIn(0f,1f)
+                    val zoom=zoomStart+(zoomEnd-zoomStart)*progress
+                    val panX=panStartX+(panEndX-panStartX)*progress
+                    val panY=panStartY+(panEndY-panStartY)*progress
+                    android.graphics.Matrix().apply{postScale(zoom,zoom);postTranslate(panX*320f,panY*320f)}
+                })
+            }
+            if(overlayText.isNotBlank()){
+                val styled=SpannableString(overlayText).apply{setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
                 effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(styled))))
             }
-            EditedMediaItem.Builder(mediaBuilder.build())
-                .setEffects(Effects(emptyList(),effects))
-                .build()
+            val speedProvider=object:SpeedProvider{
+                override fun getSpeed(presentationTimeUs:Long)=speed
+                override fun getNextSpeedChangeTimeUs(timeUs:Long)=C.TIME_UNSET
+            }
+            EditedMediaItem.Builder(mediaBuilder.build()).setEffects(Effects(emptyList(),effects)).setSpeed(speedProvider).build()
         }
-        val videoSequence=if(keepOriginalAudio) {
-            EditedMediaItemSequence.withAudioAndVideoFrom(videoItems)
-        } else {
-            EditedMediaItemSequence.withVideoFrom(videoItems)
-        }
+        val videoSequence=if(keepOriginalAudio)EditedMediaItemSequence.withAudioAndVideoFrom(videoItems)else EditedMediaItemSequence.withVideoFrom(videoItems)
         val audio=audioUri
-        val composition=if(audio!=null) {
+        val composition=if(audio!=null){
             val music=EditedMediaItem.Builder(MediaItem.fromUri(audio)).build()
-            val musicSequence=EditedMediaItemSequence.withAudioFrom(listOf(music))
-                .buildUpon().setIsLooping(true).build()
+            val musicSequence=EditedMediaItemSequence.withAudioFrom(listOf(music)).buildUpon().setIsLooping(true).build()
             Composition.Builder(videoSequence,musicSequence).build()
-        } else {
-            Composition.Builder(videoSequence).build()
-        }
-        val transformer=Transformer.Builder(context).addListener(object:Transformer.Listener {
-            override fun onCompleted(composition:Composition,exportResult:ExportResult) {
-                scope.launch {
-                    try {
-                        val values=ContentValues().apply {
+        }else Composition.Builder(videoSequence).build()
+        val transformer=Transformer.Builder(context).addListener(object:Transformer.Listener{
+            override fun onCompleted(composition:Composition,exportResult:ExportResult){
+                scope.launch{
+                    try{
+                        val values=ContentValues().apply{
                             put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
                             put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
-                            if(Build.VERSION.SDK_INT>=29) {
-                                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara")
-                                put(MediaStore.MediaColumns.IS_PENDING,1)
-                            }
+                            if(Build.VERSION.SDK_INT>=29){put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara");put(MediaStore.MediaColumns.IS_PENDING,1)}
                         }
-                        val target=context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values)
-                            ?: error("Tak dapat cipta fail output.")
-                        context.contentResolver.openOutputStream(target)?.use { sink -> output.inputStream().use { it.copyTo(sink) } }
-                            ?: error("Tak dapat tulis fail output.")
-                        if(Build.VERSION.SDK_INT>=29) context.contentResolver.update(target,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+                        val target=context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values)?:error("Tak dapat cipta fail output.")
+                        context.contentResolver.openOutputStream(target)?.use{sink->output.inputStream().use{it.copyTo(sink)}}?:error("Tak dapat tulis fail output.")
+                        if(Build.VERSION.SDK_INT>=29)context.contentResolver.update(target,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
                         status="Export selesai · Movies/Aksara"
-                    } catch(e:Exception) { status="Export gagal: ${e.message ?: "ralat storan"}" }
-                    finally { output.delete();exporting=false }
+                    }catch(e:Exception){status="Export gagal: ${e.message?:"ralat storan"}"}
+                    finally{output.delete();exporting=false}
                 }
             }
-            override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException) {
-                scope.launch { status="Export gagal: ${exportException.message ?: "ralat pemprosesan"}";exporting=false;output.delete() }
+            override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){
+                scope.launch{status="Export gagal: ${exportException.message?:"ralat pemprosesan"}";exporting=false;output.delete()}
             }
         }).build()
-        runCatching { transformer.start(composition,output.absolutePath) }.onFailure {
-            status="Export gagal: ${it.message ?: "ralat"}"
-            exporting=false
-            output.delete()
+        runCatching{transformer.start(composition,output.absolutePath)}.onFailure{
+            status="Export gagal: ${it.message?:"ralat"}";exporting=false;output.delete()
         }
     }
 
-    MediaModuleFrame("Video Editor","Multi-clip timeline · Background audio · Crop & export",onBack) {
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(205.dp),radius=18.dp,blur=3.dp,border=Color.Transparent) {
-            AndroidView(factory={ctx->PlayerView(ctx).apply { this.player=player;useController=true }},update={it.player=player},modifier=Modifier.fillMaxSize())
+    MediaModuleFrame("Video Editor","Timeline Pro · Effects · Speed · Keyframed Motion · Export",onBack){
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(205.dp),radius=18.dp,blur=3.dp,border=Color.Transparent){
+            AndroidView(factory={ctx->PlayerView(ctx).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
         }
         Spacer(Modifier.height(10.dp))
         AksaraText(title,size=14f,weight=650,color=AksaraUnifiedGlass.primary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             MediaAction("Import clips",{videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
             MediaAction("Add music",{audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
         }
-        Spacer(Modifier.height(12.dp))
-        AksaraText("VIDEO TIMELINE · ${clips.size} CLIPS",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        clips.indices.forEach { index ->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            MediaAction("Undo",::undo,Modifier.weight(1f),enabled=undoStack.isNotEmpty())
+            MediaAction("Redo",::redo,Modifier.weight(1f),enabled=redoStack.isNotEmpty())
+        }
+        Spacer(Modifier.height(10.dp))
+        AksaraText("TIMELINE · ${clips.size} CLIPS",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        clips.indices.forEach{index->
             val selected=index==selectedIndex
-            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=12.dp,blur=4.dp,border=if(selected)AksaraModalStyle.border else Color.Transparent) {
-                Column(Modifier.fillMaxWidth().padding(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        AksaraText("${index+1}. ${clipNames.getOrNull(index) ?: "Video clip"}",size=11f,weight=if(selected)700 else 500,color=AksaraUnifiedGlass.primary,modifier=Modifier.weight(1f))
+            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=12.dp,blur=4.dp,border=if(selected)AksaraModalStyle.border else Color.Transparent){
+                Column(Modifier.fillMaxWidth().padding(8.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        AksaraText("${index+1}. ${clipNames.getOrNull(index)?:"Video clip"}",size=11f,weight=if(selected)700 else 500,color=AksaraUnifiedGlass.primary,modifier=Modifier.weight(1f))
                         MediaAction("Select",{selectClip(index)},Modifier.width(74.dp))
                     }
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                         MediaAction("↑",{moveClip(index,-1)},Modifier.weight(1f),enabled=index>0)
                         MediaAction("↓",{moveClip(index,1)},Modifier.weight(1f),enabled=index<clips.lastIndex)
+                        MediaAction("Duplicate",{if(index==selectedIndex)duplicateSelected()else{selectClip(index);duplicateSelected()}},Modifier.weight(1.4f))
                         MediaAction("Remove",{
-                            val removed=clips.removeAt(index);clipNames.removeAt(index);clipTrims.remove(removed)
-                            if(clips.isNotEmpty())selectClip((index.coerceAtMost(clips.lastIndex)))
-                            else {selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.clearMediaItems()}
+                            recordUndo();clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)
+                            if(clips.isNotEmpty())selectClip(index.coerceAtMost(clips.lastIndex))
+                            else{selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.clearMediaItems()}
                             status="${clips.size} klip dalam timeline"
                         },Modifier.weight(1f))
                     }
                 }
             }
         }
-        if(clips.isEmpty()) AksaraText("Import beberapa video. Susun semula klip dengan butang naik/turun.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
-        Spacer(Modifier.height(10.dp))
-        AksaraText("TRIM KLIP DIPILIH · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));clips.getOrNull(selectedIndex)?.let { uri->clipTrims[uri]=startMs to endMs }},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
-        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);clips.getOrNull(selectedIndex)?.let { uri->clipTrims[uri]=startMs to endMs }},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MediaAction("Preview",{player.seekTo(startMs);player.play()},Modifier.weight(1f),enabled=clips.isNotEmpty())
-            MediaAction("Set end",{endMs=player.currentPosition.coerceAtLeast(startMs+500).coerceAtMost(duration);clips.getOrNull(selectedIndex)?.let { uri->clipTrims[uri]=startMs to endMs }},Modifier.weight(1f),enabled=clips.isNotEmpty()&&duration>0L)
+        if(clips.isEmpty())AksaraText("Import video untuk bina timeline. Pilih klip untuk trim, split, duplicate dan susun.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+        Spacer(Modifier.height(9.dp))
+        AksaraText("TRIM & PLAYHEAD · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        Slider(value=player.currentPosition.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={player.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(!trimHistoryRecorded){recordUndo();trimHistoryRecorded=true};startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={trimHistoryRecorded=false},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(!trimHistoryRecorded){recordUndo();trimHistoryRecorded=true};endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={trimHistoryRecorded=false},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            MediaAction("Split at playhead",::splitSelected,Modifier.weight(1f),enabled=clips.isNotEmpty()&&duration>0L)
+            MediaAction("Preview trim",{player.seekTo(startMs);player.play()},Modifier.weight(1f),enabled=clips.isNotEmpty())
         }
         Spacer(Modifier.height(12.dp))
-        AksaraText("CANVAS RATIO",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Original","16:9","9:16","1:1").forEach { value ->
-                MediaAction(value,{aspect=value},Modifier.weight(1f),enabled=aspect!=value)
-            }
+        AksaraText("CANVAS & ROTATION",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf("Original","16:9","9:16","1:1").forEach{value->MediaAction(value,{recordUndo();aspect=value},Modifier.weight(1f),enabled=aspect!=value)}
         }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            MediaAction("Rotate 90°",{rotation=(rotation+90)%360},Modifier.weight(1f))
-            MediaAction("Reset rotation",{rotation=0},Modifier.weight(1f),enabled=rotation!=0)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            MediaAction("Rotate 90°",{recordUndo();rotation=(rotation+90)%360},Modifier.weight(1f))
+            MediaAction("Reset rotation",{recordUndo();rotation=0},Modifier.weight(1f),enabled=rotation!=0)
         }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("V2 · FILTERS & SPEED",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            listOf("Original","B&W","Negative").forEach{value->MediaAction(value,{recordUndo();filter=value},Modifier.weight(1f),enabled=filter!=value)}
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf(.5f,1f,1.5f,2f).forEach{value->MediaAction("${value}×",{recordUndo();speed=value;player.setPlaybackSpeed(value)},Modifier.weight(1f),enabled=speed!=value)}
+        }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("V2 · KEYFRAMED ZOOM & PAN",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraText("Motion bergerak secara linear dari nilai mula ke nilai akhir sepanjang setiap klip.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
+        AksaraText("Zoom · ${"%.2f".format(zoomStart)}× → ${"%.2f".format(zoomEnd)}×",size=10f,color=AksaraUnifiedGlass.secondary)
+        Slider(value=zoomStart,onValueChange={zoomStart=it},valueRange=1f..2.5f,onValueChangeFinished={recordUndo()})
+        Slider(value=zoomEnd,onValueChange={zoomEnd=it},valueRange=1f..2.5f,onValueChangeFinished={recordUndo()})
+        AksaraText("Pan X · ${"%.1f".format(panStartX)} → ${"%.1f".format(panEndX)}",size=10f,color=AksaraUnifiedGlass.secondary)
+        Slider(value=panStartX,onValueChange={panStartX=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
+        Slider(value=panEndX,onValueChange={panEndX=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
+        AksaraText("Pan Y · ${"%.1f".format(panStartY)} → ${"%.1f".format(panEndY)}",size=10f,color=AksaraUnifiedGlass.secondary)
+        Slider(value=panStartY,onValueChange={panStartY=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
+        Slider(value=panEndY,onValueChange={panEndY=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
         Spacer(Modifier.height(12.dp))
         AksaraText("TEXT OVERLAY",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
             BasicTextField(value=overlayText,onValueChange={overlayText=it},modifier=Modifier.fillMaxWidth().padding(12.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),decorationBox={inner->
-                Box { if(overlayText.isBlank()) AksaraText("Tambah tajuk atau caption pada video…",size=12f,color=AksaraUnifiedGlass.secondary);inner() }
+                Box{if(overlayText.isBlank())AksaraText("Tambah tajuk atau caption pada video…",size=12f,color=AksaraUnifiedGlass.secondary);inner()}
             })
         }
         Spacer(Modifier.height(12.dp))
         AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraSettingsRow(audioName ?: "No background music","audio",{
-            if(audioUri!=null){audioUri=null;audioName=null;status="Background music dibuang"}
-            else audioPicker.launch(arrayOf("audio/*"))
+        AksaraSettingsRow(audioName?:"No background music","audio",{
+            recordUndo()
+            if(audioUri!=null){audioUri=null;audioName=null;status="Background music dibuang"}else audioPicker.launch(arrayOf("audio/*"))
         },iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{
-            keepOriginalAudio=!keepOriginalAudio
-        },iconColor=AksaraUnifiedGlass.primary)
+        AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{recordUndo();keepOriginalAudio=!keepOriginalAudio},iconColor=AksaraUnifiedGlass.primary)
         Spacer(Modifier.height(10.dp))
         MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=clips.isNotEmpty()&&!exporting)
         AksaraText(status,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Export disimpan ke Movies/Aksara. Susunan klip, trim, ratio dan trek muzik diproses secara setempat dengan Media3 Transformer.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
+        AksaraText("Export ke Movies/Aksara · Media3 Transformer · Multi-clip, split, trim, filter, speed, motion, canvas dan audio diproses secara setempat.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
     }
 }
+
+private data class VideoEditorSnapshot(
+    val clips:List<Uri>,val names:List<String>,val trims:List<Pair<Long,Long>?>,val selected:Int,
+    val aspect:String,val rotation:Int,val overlayText:String,val keepOriginalAudio:Boolean,
+    val audioUri:Uri?,val audioName:String?,val speed:Float,val filter:String,
+    val zoomStart:Float,val zoomEnd:Float,val panStartX:Float,val panEndX:Float,
+    val panStartY:Float,val panEndY:Float
+)
 
 private fun queryDisplayName(context:Context,uri:Uri):String? {
     return runCatching {
