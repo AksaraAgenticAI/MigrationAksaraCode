@@ -91,9 +91,12 @@ object VideoEditorMedia3Pipeline {
             "Export dihentikan: transition silang belum disokong oleh Media3 Composition. Buang transition dahulu supaya output tidak mengelirukan."
         }
 
-        val hasSolo = project.tracks.any { it.solo && !it.muted && it.visible }
+        val hasSoloVisual = project.tracks.any { it.kind != TrackKind.AUDIO && it.solo && !it.muted && it.visible }
+        val hasSoloAudio = project.tracks.any { it.kind == TrackKind.AUDIO && it.solo && !it.muted && it.visible }
         val enabledTracks = project.tracks.filter { track ->
-            !track.muted && track.visible && (!hasSolo || track.solo)
+            !track.muted && track.visible &&
+                if (track.kind == TrackKind.AUDIO) (!hasSoloAudio || track.solo)
+                else (!hasSoloVisual || track.solo)
         }
         val videoSequences = mutableListOf<EditedMediaItemSequence>()
         val audioSequences = mutableListOf<EditedMediaItemSequence>()
