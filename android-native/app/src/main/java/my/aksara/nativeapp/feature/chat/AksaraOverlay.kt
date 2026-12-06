@@ -59,7 +59,7 @@ import my.aksara.nativeapp.feature.tools.*
         }
         return
     }
-    if(kind in setOf("music-player","video-player","video-editor")) {
+    if(kind in setOf("music-player","video-editor")) {
         AksaraMediaModuleScreen(kind,onBack=onClose)
         return
     }
