@@ -87,7 +87,7 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/VideoEditorProjectJson\.encode\(timelineProject\)/);
  assert.match(modules,/VideoEditorProjectJson\.decode\(savedTimeline\)/);
  assert.match(modules,/assetDurationUs/);
- assert.match(modules,/addTimelineAsset\(TrackKind\.VIDEO,it,targetTrackId\)/);
+ assert.match(modules,/addTimelineAsset\(TrackKind\.VIDEO,uri,targetTrackId\)/);
  assert.match(modules,/imagePicker\.launch\(arrayOf\("image\/\*"\)\)/);
  assert.match(modules,/timelineStore\.trim/);
  assert.match(modules,/timelineStore\.split/);
