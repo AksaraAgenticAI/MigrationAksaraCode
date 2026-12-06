@@ -89,6 +89,9 @@ object VideoEditorMedia3Pipeline {
     ): BuildResult {
         require(playbackRate.isFinite() && playbackRate in 0.25f..4f) { "Playback speed di luar julat." }
         require(project.durationUs > 0L) { "Timeline masih kosong." }
+        require(project.tracks.flatMap { it.segments }.all { it.speed * playbackRate in 0.25f..4f }) {
+            "Gabungan kelajuan segmen dan kelajuan projek mesti antara 0.25× hingga 4×."
+        }
         require(project.transitions.isEmpty()) {
             "Export dihentikan: transition silang belum disokong oleh Media3 Composition. Buang transition dahulu supaya output tidak mengelirukan."
         }
