@@ -30,7 +30,7 @@ internal val AksaraHubDestinations=listOf(
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
     HubDestination("Music Player","Local music · Offline playback","audio","music-player"),
     HubDestination("Video Player","Local video · Playback controls","video","video-player"),
-    HubDestination("Video Editor","Trim · Edit · Export","image","video-editor")
+    HubDestination("Video Editor","Trim · Edit · Export","edit","video-editor")
 )
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
