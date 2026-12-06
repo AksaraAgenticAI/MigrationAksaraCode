@@ -27,12 +27,15 @@ internal val AksaraHubDestinations=listOf(
     HubDestination("Browser","Shared web browser","globe","browser"),
     HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
     HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub"),
-    HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio")
+    HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
+    HubDestination("Music Player","Local music · Offline playback","audio","music-player"),
+    HubDestination("Video Player","Local video · Playback controls","video","video-player"),
+    HubDestination("Video Editor","Trim · Edit · Export","edit","video-editor")
 )
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
 @Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
-    AksaraGlassModal(onClose=onClose,preferredHeight=315.dp){
+    AksaraGlassModal(onClose=onClose,preferredHeight=445.dp){
         BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)){
             AksaraModalPages(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 AksaraDialogHeader("Aksara Hub",onClose)

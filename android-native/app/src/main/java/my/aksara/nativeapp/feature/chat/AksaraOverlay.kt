@@ -59,6 +59,10 @@ import my.aksara.nativeapp.feature.tools.*
         }
         return
     }
+    if(kind in setOf("music-player","video-player","video-editor")) {
+        AksaraMediaModuleScreen(kind,onBack=onClose)
+        return
+    }
     // Android Lite: preserve the engines on disk, but expose no inactive entry points.
     if(kind=="code" || kind=="terminal" || kind=="engines") return
     if(kind=="chess"){
