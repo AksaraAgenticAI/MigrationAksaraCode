@@ -1039,7 +1039,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             .clickable(onClick=onClick)
             .padding(horizontal=if(showLabel)8.dp else 0.dp),
         verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(if(showLabel)5.dp else 0.dp)
+        horizontalArrangement=if(showLabel)Arrangement.spacedBy(5.dp) else Arrangement.Center
     ) {
         AksaraIcon(icon,Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
         if(showLabel) AksaraText(label,size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
