@@ -166,7 +166,6 @@ object VideoEditorMedia3Pipeline {
 
     private fun visualSequence(segment: TimelineSegment, image: Boolean, playbackRate: Float, settings: RenderSettings): EditedMediaItemSequence {
         val uri = Uri.parse(segment.assetUri)
-        val sourceDurationUs = segment.sourceDurationUs.coerceAtLeast(1L)
         val mediaItem = if (image) {
             MediaItem.Builder()
                 .setUri(uri)
