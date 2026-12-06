@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.net.Uri
+import my.aksara.nativeapp.BuildConfig
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ internal data class AksaraStreamTrack(
             .setTitle(title)
             .setArtist(artist)
             .apply {
-                album?.let(::setAlbumTitle)
+                album?.let { setAlbumTitle(it) }
                 artworkUrl?.let { setArtworkUri(Uri.parse(it)) }
             }
             .build()
@@ -139,8 +140,7 @@ internal object AksaraStreamingCatalog {
             val streamUrl = item.optString("audio").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val title = item.optString("name").takeIf(String::isNotBlank) ?: "Untitled track"
             val artist = item.optString("artist_name").takeIf(String::isNotBlank) ?: "Jamendo artist"
-            val license = item.optJSONObject("license_ccurl")?.optString("license")
-                ?.takeIf(String::isNotBlank)
+            val license = item.optString("license_ccurl").takeIf(String::isNotBlank)
             AksaraStreamTrack(
                 id, title, artist, item.optString("album_name").takeIf(String::isNotBlank),
                 item.optString("image").takeIf(String::isNotBlank), streamUrl,
@@ -179,7 +179,6 @@ internal object AksaraStreamingCatalog {
                 ?: return@mapNotNull null
             val title = item.optString("name").takeIf(String::isNotBlank) ?: "Internet radio"
             val country = item.optString("country").takeIf(String::isNotBlank)
-            val codec = item.optString("codec").takeIf(String::isNotBlank)
             AksaraStreamTrack(
                 id, title, country ?: "Radio Browser", null,
                 item.optString("favicon").takeIf(String::isNotBlank), streamUrl,
