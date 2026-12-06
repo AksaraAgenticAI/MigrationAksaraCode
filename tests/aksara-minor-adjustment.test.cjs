@@ -53,6 +53,8 @@ test("Main chat message metadata and icon actions share one bubble", () => {
   const bubble = chat.slice(chat.indexOf("@Composable fun AksaraChatBubble("), chat.indexOf("/** Restored Aksara identity:"));
   assert.match(bubble, /AksaraGlassSurface[\s\S]*AksaraBrandAvatar[\s\S]*NativeMarkdown[\s\S]*Diterima[\s\S]*ChatBubbleIconAction/);
   assert.match(bubble, /ChatBubbleIconAction\("copy","Copy",onCopy,showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\("repeat","Reuse",onClick=\{onReuse\(message\.text\)\},showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\("pencil","Edit",onEdit,showLabel=true\)/);
   assert.match(bubble, /ChatBubbleIconAction\("git-branch","Branch",onBranch,showLabel=true\)/);
   assert.match(bubble, /ChatBubbleIconAction\(if\(listening\)"stop" else "speaker",if\(listening\)"Stop" else "Listen",onListen,showLabel=true\)/);
   assert.match(bubble, /ChatBubbleIconAction\("refresh","Regenerate",onRetry,showLabel=true\)/);
