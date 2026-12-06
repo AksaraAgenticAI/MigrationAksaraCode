@@ -30,6 +30,10 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -231,20 +235,43 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     val context=LocalContext.current
     val scope= rememberCoroutineScope()
     val player= remember(context) { ExoPlayer.Builder(context).build() }
-    var source by remember { mutableStateOf<Uri?>(null) }
+    val clips= remember { mutableStateListOf<Uri>() }
+    val clipNames= remember { mutableStateListOf<String>() }
+    var selectedIndex by remember { mutableIntStateOf(0) }
     var title by remember { mutableStateOf("Belum pilih klip") }
     var duration by remember { mutableLongStateOf(0L) }
     var startMs by remember { mutableLongStateOf(0L) }
     var endMs by remember { mutableLongStateOf(0L) }
+    var audioUri by remember { mutableStateOf<Uri?>(null) }
+    var audioName by remember { mutableStateOf<String?>(null) }
+    var aspect by remember { mutableStateOf("Original") }
+    var rotation by remember { mutableIntStateOf(0) }
+    var keepOriginalAudio by remember { mutableStateOf(true) }
     var exporting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Pilih video untuk mula mengedit.") }
-    val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    var status by remember { mutableStateOf("Import beberapa klip untuk mula membina video.") }
+
+    val videoPicker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if(uris.isNotEmpty()) {
+            uris.forEach { uri ->
+                runCatching { context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                clips.add(uri)
+                clipNames.add(queryDisplayName(context,uri) ?: "Clip ${clips.size}")
+            }
+            if(clips.size==uris.size) {
+                selectedIndex=0
+                title=clipNames.firstOrNull() ?: "Video clip"
+                player.setMediaItem(MediaItem.fromUri(clips.first()))
+                player.prepare()
+            }
+            status="${clips.size} klip dalam timeline"
+        }
+    }
+    val audioPicker= rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri!=null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            source=uri
-            title=queryDisplayName(context,uri) ?: "Video clip"
-            player.setMediaItem(MediaItem.fromUri(uri))
-            player.prepare()
+            audioUri=uri
+            audioName=queryDisplayName(context,uri) ?: "Background music"
+            status="Background music ditambah ke timeline"
         }
     }
     DisposableEffect(player) {
@@ -259,16 +286,72 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         player.addListener(listener)
         onDispose { player.removeListener(listener);player.release() }
     }
-    fun exportClip() {
-        val uri=source ?: return
-        if(exporting || endMs<=startMs)return
+
+    fun selectClip(index:Int) {
+        if(index !in clips.indices)return
+        selectedIndex=index
+        title=clipNames.getOrNull(index) ?: "Clip ${index+1}"
+        startMs=0L
+        endMs=0L
+        duration=0L
+        player.setMediaItem(MediaItem.fromUri(clips[index]))
+        player.prepare()
+    }
+    fun moveClip(index:Int,delta:Int) {
+        val target=index+delta
+        if(target !in clips.indices)return
+        val uri=clips.removeAt(index)
+        val name=clipNames.removeAt(index)
+        clips.add(target,uri)
+        clipNames.add(target,name)
+        selectedIndex=target
+        selectClip(target)
+        status="Susunan klip dikemas kini"
+    }
+    fun exportComposition() {
+        if(clips.isEmpty() || exporting)return
+        if(selectedIndex in clips.indices && duration>0L && endMs>0L && endMs<=startMs) {
+            status="Semak semula titik mula dan akhir klip."
+            return
+        }
         exporting=true
-        status="Rendering clip…"
+        status="Menyediakan timeline untuk export…"
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
-        val mediaItem=MediaItem.Builder().setUri(uri).setClippingConfiguration(
-            MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build()
-        ).build()
-        val edited=EditedMediaItem.Builder(mediaItem).build()
+        val videoItems=clips.mapIndexed { index,uri ->
+            val mediaBuilder=MediaItem.Builder().setUri(uri)
+            if(index==selectedIndex && duration>0L && endMs>startMs) {
+                mediaBuilder.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs)
+                        .setEndPositionMs(endMs)
+                        .build()
+                )
+            }
+            val effects=mutableListOf<androidx.media3.common.Effect>()
+            if(rotation!=0) effects.add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
+            when(aspect) {
+                "9:16" -> effects.add(Presentation.createForAspectRatio(9f/16f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                "16:9" -> effects.add(Presentation.createForAspectRatio(16f/9f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                "1:1" -> effects.add(Presentation.createForAspectRatio(1f,Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+            }
+            EditedMediaItem.Builder(mediaBuilder.build())
+                .setEffects(Effects(emptyList(),effects))
+                .build()
+        }
+        val videoSequence=if(keepOriginalAudio) {
+            EditedMediaItemSequence.withAudioAndVideoFrom(videoItems)
+        } else {
+            EditedMediaItemSequence.withVideoFrom(videoItems)
+        }
+        val audio=audioUri
+        val composition=if(audio!=null) {
+            val music=EditedMediaItem.Builder(MediaItem.fromUri(audio)).build()
+            val musicSequence=EditedMediaItemSequence.withAudioFrom(listOf(music))
+                .buildUpon().setIsLooping(true).build()
+            Composition.Builder(videoSequence,musicSequence).build()
+        } else {
+            Composition.Builder(videoSequence).build()
+        }
         val transformer=Transformer.Builder(context).addListener(object:Transformer.Listener {
             override fun onCompleted(composition:Composition,exportResult:ExportResult) {
                 scope.launch {
@@ -295,31 +378,80 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 scope.launch { status="Export gagal: ${exportException.message ?: "ralat pemprosesan"}";exporting=false;output.delete() }
             }
         }).build()
-        runCatching { transformer.start(edited,output.absolutePath) }.onFailure {
+        runCatching { transformer.start(composition,output.absolutePath) }.onFailure {
             status="Export gagal: ${it.message ?: "ralat"}"
             exporting=false
             output.delete()
         }
     }
-    MediaModuleFrame("Video Editor","Local editing · Trim & export · Offline workspace",onBack) {
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(220.dp),radius=18.dp,blur=3.dp,border=Color.Transparent) {
+
+    MediaModuleFrame("Video Editor","Multi-clip timeline · Background audio · Crop & export",onBack) {
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(205.dp),radius=18.dp,blur=3.dp,border=Color.Transparent) {
             AndroidView(factory={ctx->PlayerView(ctx).apply { this.player=player;useController=true }},update={it.player=player},modifier=Modifier.fillMaxSize())
         }
         Spacer(Modifier.height(10.dp))
         AksaraText(title,size=14f,weight=650,color=AksaraUnifiedGlass.primary)
-        MediaAction("Import video",{picker.launch(arrayOf("video/*"))},Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        AksaraText("TIMELINE · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=source!=null)
-        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration)},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=source!=null)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MediaAction("Preview",{player.seekTo(startMs);player.play()},Modifier.weight(1f),enabled=source!=null)
-            MediaAction("Set end",{endMs=player.currentPosition.coerceAtLeast(startMs+500).coerceAtMost(duration)},Modifier.weight(1f),enabled=source!=null)
+            MediaAction("Import clips",{videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
+            MediaAction("Add music",{audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("VIDEO TIMELINE · ${clips.size} CLIPS",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        clips.indices.forEach { index ->
+            val selected=index==selectedIndex
+            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=12.dp,blur=4.dp,border=if(selected)AksaraModalStyle.border else Color.Transparent) {
+                Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        AksaraText("${index+1}. ${clipNames.getOrNull(index) ?: "Video clip"}",size=11f,weight=if(selected)700 else 500,color=AksaraUnifiedGlass.primary,modifier=Modifier.weight(1f))
+                        MediaAction("Select",{selectClip(index)},Modifier.width(74.dp))
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        MediaAction("↑",{moveClip(index,-1)},Modifier.weight(1f),enabled=index>0)
+                        MediaAction("↓",{moveClip(index,1)},Modifier.weight(1f),enabled=index<clips.lastIndex)
+                        MediaAction("Remove",{
+                            clips.removeAt(index);clipNames.removeAt(index)
+                            if(clips.isNotEmpty())selectClip((index.coerceAtMost(clips.lastIndex)))
+                            else {selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.clearMediaItems()}
+                            status="${clips.size} klip dalam timeline"
+                        },Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        if(clips.isEmpty()) AksaraText("Import beberapa video. Susun semula klip dengan butang naik/turun.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+        Spacer(Modifier.height(10.dp))
+        AksaraText("TRIM KLIP DIPILIH · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration)},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            MediaAction("Preview",{player.seekTo(startMs);player.play()},Modifier.weight(1f),enabled=clips.isNotEmpty())
+            MediaAction("Set end",{endMs=player.currentPosition.coerceAtLeast(startMs+500).coerceAtMost(duration)},Modifier.weight(1f),enabled=clips.isNotEmpty()&&duration>0L)
+        }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("CANVAS RATIO",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("Original","16:9","9:16","1:1").forEach { value ->
+                MediaAction(value,{aspect=value},Modifier.weight(1f),enabled=aspect!=value)
+            }
         }
         Spacer(Modifier.height(8.dp))
-        MediaAction(if(exporting)"Exporting…" else "Export trimmed video",{exportClip()},Modifier.fillMaxWidth(),enabled=source!=null&&!exporting&&endMs>startMs)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            MediaAction("Rotate 90°",{rotation=(rotation+90)%360},Modifier.weight(1f))
+            MediaAction("Reset rotation",{rotation=0},Modifier.weight(1f),enabled=rotation!=0)
+        }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraSettingsRow(audioName ?: "No background music","audio",{
+            if(audioUri!=null){audioUri=null;audioName=null;status="Background music dibuang"}
+            else audioPicker.launch(arrayOf("audio/*"))
+        },iconColor=AksaraUnifiedGlass.primary)
+        AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{
+            keepOriginalAudio=!keepOriginalAudio
+        },iconColor=AksaraUnifiedGlass.primary)
+        Spacer(Modifier.height(10.dp))
+        MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=clips.isNotEmpty()&&!exporting)
         AksaraText(status,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Editor ini menyimpan hasil ke Movies/Aksara. Operasi trim menggunakan Media3 Transformer; sumber asal tidak diubah.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
+        AksaraText("Export disimpan ke Movies/Aksara. Susunan klip, trim, ratio dan trek muzik diproses secara setempat dengan Media3 Transformer.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
     }
 }
 
