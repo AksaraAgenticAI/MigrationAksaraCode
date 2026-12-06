@@ -52,7 +52,7 @@ class VideoEditorTimelineCoreTest {
         assertTrue(spedStore.split(track, "clip-1", 2_000_000))
         val parts = spedStore.project.tracks.single().segments.sortedBy { it.timelineStartUs }
         assertEquals(4_000_000L, parts[0].sourceEndUs)
-        assertEquals(6_000_000L, parts[1].sourceStartUs)
+        assertEquals(4_000_000L, parts[1].sourceStartUs)
     }
 
     @Test fun lockedTrackRejectsMoveAndDuplicate() {
