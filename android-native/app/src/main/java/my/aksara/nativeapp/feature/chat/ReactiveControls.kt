@@ -35,9 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import my.aksara.nativeapp.core.design.*
 
-private val controlBrush get() = cssGradient(145f, listOf(
-    Color(244,216,171,14), Color(64,87,112,9)
-))
+private val controlBrush get() = GlassGradient
 private val controlEdge get()=AksaraThemeState.edge.copy(alpha=.42f)
 private val brightEdge get()=AksaraThemeState.edge.copy(alpha=.78f)
 
