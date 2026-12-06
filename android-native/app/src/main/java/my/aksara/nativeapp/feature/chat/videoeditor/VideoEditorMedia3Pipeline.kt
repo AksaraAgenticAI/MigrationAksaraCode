@@ -26,6 +26,7 @@ import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.StaticOverlaySettings
@@ -300,6 +301,16 @@ object VideoEditorMedia3Pipeline {
         return effects
     }
 
+    private fun saturationMatrix(saturation: Float): FloatArray {
+        val s = saturation.coerceIn(0f, 2f)
+        return floatArrayOf(
+            0.213f + 0.787f * s, 0.213f - 0.213f * s, 0.213f - 0.213f * s, 0f,
+            0.715f - 0.715f * s, 0.715f + 0.285f * s, 0.715f - 0.715f * s, 0f,
+            0.072f - 0.072f * s, 0.072f - 0.072f * s, 0.072f + 0.928f * s, 0f,
+            0f, 0f, 0f, 1f
+        )
+    }
+
     private fun visualEffects(segment: TimelineSegment, settings: RenderSettings, playbackRate: Float): List<androidx.media3.common.Effect> {
         val effects = mutableListOf<androidx.media3.common.Effect>()
         val brightnessFrames = segment.keyframes.filter { it.property == KeyframeProperty.BRIGHTNESS }
@@ -322,12 +333,23 @@ object VideoEditorMedia3Pipeline {
                 }
             }
         }
+        val saturationFrames = segment.keyframes.filter { it.property == KeyframeProperty.SATURATION }
+        if (saturationFrames.isNotEmpty()) {
+            effects += object : RgbMatrix {
+                override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
+                    val localUs = (presentationTimeUs * playbackRate).toLong()
+                    val value = TimelineRenderPlan.evaluate(saturationFrames, localUs, 1f).coerceIn(0f, 2f)
+                    return saturationMatrix(value)
+                }
+            }
+        }
         segment.effects.filter { it.enabled }.forEach { effect ->
             when (effect.kind.lowercase()) {
                 "grayscale", "black-and-white", "b&w" -> effects += RgbFilter.createGrayscaleFilter()
                 "negative", "invert" -> effects += RgbFilter.createInvertedFilter()
                 "brightness" -> effects += Brightness(effect.parameters["value"] ?: 0f)
                 "contrast" -> effects += Contrast(effect.parameters["value"] ?: 0f)
+                "saturation" -> effects += HslAdjustment.Builder().adjustSaturation(((effect.parameters["value"] ?: 0f) * 100f).coerceIn(-100f, 100f)).build()
             }
         }
         if (settings.transition == "Fade through black") {
