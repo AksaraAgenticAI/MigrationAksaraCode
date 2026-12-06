@@ -101,4 +101,27 @@ class VideoEditorTimelineCoreTest {
         assertTrue(store.redo())
         assertEquals(2_000_000L, store.project.tracks.single().segments.single().timelineStartUs)
     }
+    @Test fun addSegmentMapsSourceDurationThroughSpeed() {
+        val (store, track) = fixture()
+        val id = store.addSegment(track, "content://video/2", 0, 8_000_000, 10_000_000, speed = 2f)
+        assertNotNull(id)
+        val added = store.project.tracks.single().segments.single { it.id == id }
+        assertEquals(4_000_000L, added.timelineDurationUs)
+        assertEquals(10_000_000L, added.timelineStartUs)
+    }
+
+    @Test fun trackFlagsAndOrderingAreUndoable() {
+        val (store, _) = fixture()
+        val audioId = store.addTrack("Music", TrackKind.AUDIO)
+        assertTrue(store.updateTrack(audioId, muted = true, solo = true, locked = true, visible = false))
+        assertTrue(store.project.tracks.last().muted)
+        assertTrue(store.project.tracks.last().solo)
+        assertTrue(store.project.tracks.last().locked)
+        assertFalse(store.project.tracks.last().visible)
+        assertTrue(store.moveTrack(audioId, 0))
+        assertEquals(audioId, store.project.tracks.first().id)
+        assertTrue(store.undo())
+        assertEquals("video-1", store.project.tracks.first().id)
+    }
+
 }
