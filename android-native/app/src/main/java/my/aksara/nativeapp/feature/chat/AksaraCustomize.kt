@@ -50,6 +50,7 @@ private val builtInWallpaperOptions=listOf(
 private fun wallpaperDisplayName(id:String):String =
     builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Veil of Clouds"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
+    "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
     "colors"->uiLabel("Colors","Warna")
     "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
@@ -73,6 +74,10 @@ private fun wallpaperDisplayName(id:String):String =
         }
     }
     when(page) {
+        "themes"->AksaraSettingsCluster {
+            AksaraSettingsRow("Light Mode","sun",{controller.theme("light")},if(appearance.theme=="light")uiLabel("Selected","Dipilih") else null)
+            AksaraSettingsRow("Dark Mode","moon",{controller.theme("dark")},if(appearance.theme=="dark")uiLabel("Selected","Dipilih") else null)
+        }
         "language"->AksaraSettingsCluster {
             AksaraSettingsRow("English","language",{controller.language("en")},if(appearance.language=="en")uiLabel("Selected","Dipilih") else null)
             AksaraSettingsRow("Bahasa Melayu","language",{controller.language("ms")},if(appearance.language=="ms")uiLabel("Selected","Dipilih") else null)
@@ -95,6 +100,7 @@ private fun wallpaperDisplayName(id:String):String =
         }
         else->{
             AksaraSettingsCluster {
+                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")},if(appearance.theme=="light")"Light" else "Dark")
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
