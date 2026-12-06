@@ -110,11 +110,15 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         }
     }
     fun playTrack(track:AksaraStreamTrack) {
-        val mediaItem=track.toMediaItem()
-        controller?.setMediaItem(mediaItem)
-        controller?.prepare()
-        controller?.play()
-        selectedNames=listOf(track.queueLabel())
+        scope.launch {
+            val playable=runCatching {
+                AksaraStreamingCatalog.resolveRadioBrowserPlayback(track)
+            }.getOrElse { track }
+            controller?.setMediaItem(playable.toMediaItem())
+            controller?.prepare()
+            controller?.play()
+            selectedNames=listOf(track.queueLabel())
+        }
     }
     fun addTrack(track:AksaraStreamTrack) {
         controller?.let { player ->
@@ -202,6 +206,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     AksaraText(track.title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
                     AksaraText("${track.artist} · ${track.provider.label}",size=10f,color=AksaraUnifiedGlass.secondary)
                     AksaraText(track.capability,size=9f,color=AksaraUnifiedGlass.secondary)
+                    track.attribution?.let { AksaraText("Attribution: $it",size=9f,color=AksaraUnifiedGlass.secondary) }
                     track.licenseUrl?.let { AksaraText("License: $it",size=9f,color=AksaraUnifiedGlass.secondary) }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         MediaAction("Play",{playTrack(track)},Modifier.weight(1f),enabled=controller!=null)
