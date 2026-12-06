@@ -200,9 +200,9 @@ test("Camera Vision failures can be copied from local diagnostics without ADB",(
  const camera=read("feature/chat/CameraVisionDialog.kt");
  const activity=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt"),"utf8");
  assert.match(diagnostics,/setDefaultUncaughtExceptionHandler/);
- assert.match(diagnostics,/last-crash\\.txt/);
+ assert.ok(diagnostics.includes("last-crash.txt"));
  assert.match(diagnostics,/recordHandled/);
  assert.match(camera,/Salin log diagnostik kamera/);
- assert.match(camera,/CameraVisionDiagnostics\\.beginSession/);
- assert.match(activity,/CameraVisionDiagnostics\\.install/);
+ assert.ok(camera.includes("CameraVisionDiagnostics.beginSession"));
+ assert.ok(activity.includes("CameraVisionDiagnostics.install"));
 });
