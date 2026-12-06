@@ -1018,12 +1018,16 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     }
                     if(message.text.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(AksaraUnifiedGlass.edge.copy(alpha=.55f)))
                         Row(
                             Modifier.fillMaxWidth(),
-                            verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.End
+                            verticalAlignment=Alignment.CenterVertically
                         ) {
+                            AksaraText(
+                                (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
+                                size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
+                                tracking=.1f,readable=true
+                            )
+                            Spacer(Modifier.weight(1f))
                             if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
                                 Row(
                                     verticalAlignment=Alignment.CenterVertically,
@@ -1037,12 +1041,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                                     if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
                                 }
                             }
-                            Spacer(Modifier.width(6.dp))
-                            AksaraText(
-                                (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                                size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
-                                tracking=.1f,readable=true
-                            )
                         }
                     }
                 }
