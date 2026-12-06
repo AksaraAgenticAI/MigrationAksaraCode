@@ -240,6 +240,8 @@ private val iconPaths = mapOf(
     "attachment-waveform" to listOf("M3 12h2l2-5 3 10 3-14 3 16 2-7h3"),
     "arrow-left" to listOf("M19 12H5m7-7-7 7 7 7"),
     "arrow-right" to listOf("M5 12h14m-7-7 7 7-7 7"),
+    "aksara-provider-arrow" to listOf("M3.5 12h16m-6-6 6 6-6 6"),
+    "stop" to listOf("M6 6h12v12H6Z"),
     "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
     "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
     "globe" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20Z","M2 12h20","M12 2c-3 3-3 17 0 20","M12 2c3 3 3 17 0 20"),
