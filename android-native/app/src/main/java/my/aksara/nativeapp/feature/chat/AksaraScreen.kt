@@ -1058,15 +1058,15 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
+    val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
     AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {
-        setTextColor(if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE);textSize=15f
+        setTextColor(textColor);textSize=15f
         typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings="'opsz' 14, 'wght' 400";includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
         setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=-.008f;setPadding(0,0,0,0)
-        setTextIsSelectable(true);setLinkTextColor(if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        setTextIsSelectable(true);setLinkTextColor(textColor)
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={ view ->
-        val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
         if (view.tag != value) {
