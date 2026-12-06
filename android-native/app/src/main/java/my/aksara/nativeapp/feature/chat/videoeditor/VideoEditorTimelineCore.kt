@@ -45,14 +45,15 @@ data class TimelineSegment(
     val volume: Float = 1f,
     val opacity: Float = 1f,
     val keyframes: List<TimelineKeyframe> = emptyList(),
-    val effects: List<TimelineEffect> = emptyList()
+    val effects: List<TimelineEffect> = emptyList(),
+    val assetDurationUs: Long = sourceEndUs
 ) {
     val timelineEndUs: Long get() = timelineStartUs + timelineDurationUs
     val sourceDurationUs: Long get() = sourceEndUs - sourceStartUs
 
     init {
         require(id.isNotBlank() && trackId.isNotBlank() && assetUri.isNotBlank())
-        require(sourceStartUs >= 0L && sourceEndUs > sourceStartUs)
+        require(sourceStartUs >= 0L && sourceEndUs > sourceStartUs && assetDurationUs >= sourceEndUs)
         require(timelineStartUs >= 0L && timelineDurationUs > 0L)
         require(speed.isFinite() && speed in 0.1f..8f)
         require(volume.isFinite() && volume in 0f..4f)
@@ -219,12 +220,9 @@ class VideoEditorStore(
         if (track.locked) return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (newStartUs < 0L || newEndUs <= newStartUs) return false
-        val leftDelta = newStartUs - segment.timelineStartUs
-        val rightDelta = segment.timelineEndUs - newEndUs
-        if (leftDelta < 0L || rightDelta < 0L || newEndUs > segment.timelineEndUs) return false
-        val sourceStart = segment.sourceStartUs + (leftDelta * segment.speed).toLong()
-        val sourceEnd = segment.sourceEndUs - (rightDelta * segment.speed).toLong()
-        if (sourceEnd <= sourceStart) return false
+        val sourceStart = segment.sourceStartUs + ((newStartUs - segment.timelineStartUs) * segment.speed).toLong()
+        val sourceEnd = segment.sourceStartUs + ((newEndUs - segment.timelineStartUs) * segment.speed).toLong()
+        if (sourceStart < 0L || sourceEnd <= sourceStart || sourceEnd > segment.assetDurationUs) return false
         val updated = segment.copy(
             sourceStartUs = sourceStart,
             sourceEndUs = sourceEnd,
