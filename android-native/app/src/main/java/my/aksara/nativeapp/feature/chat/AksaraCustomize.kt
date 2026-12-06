@@ -75,6 +75,7 @@ private fun wallpaperDisplayName(id:String):String =
     }
     when(page) {
         "themes"->AksaraSettingsCluster {
+            AksaraSettingsRow("Default Liquid Glass","image",{controller.theme("default")},if(appearance.theme=="default")uiLabel("Selected","Dipilih") else null)
             AksaraSettingsRow("Light Mode","sun",{controller.theme("light")},if(appearance.theme=="light")uiLabel("Selected","Dipilih") else null)
             AksaraSettingsRow("Dark Mode","moon",{controller.theme("dark")},if(appearance.theme=="dark")uiLabel("Selected","Dipilih") else null)
         }
@@ -100,7 +101,7 @@ private fun wallpaperDisplayName(id:String):String =
         }
         else->{
             AksaraSettingsCluster {
-                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")},if(appearance.theme=="light")"Light" else "Dark")
+                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")},when(appearance.theme){"light"->"Light";"dark"->"Dark";else->"Default Liquid Glass"})
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
