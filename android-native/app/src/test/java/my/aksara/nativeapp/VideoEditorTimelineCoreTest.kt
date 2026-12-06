@@ -44,6 +44,16 @@ class VideoEditorTimelineCoreTest {
         assertEquals(6_000_000L, clip.timelineDurationUs)
     }
 
+    @Test fun trimCanExpandBackToOriginalSourceBounds() {
+        val (store, track) = fixture()
+        assertTrue(store.trim(track, "clip-1", 2_000_000, 8_000_000))
+        assertTrue(store.trim(track, "clip-1", 1_000_000, 9_000_000))
+        val clip = store.project.tracks.single().segments.single()
+        assertEquals(1_000_000L, clip.sourceStartUs)
+        assertEquals(9_000_000L, clip.sourceEndUs)
+        assertEquals(10_000_000L, clip.assetDurationUs)
+    }
+
     @Test fun splitAndTrimRespectPlaybackSpeed() {
         val (store, track) = fixture()
         val fast = store.project.tracks.single().segments.single().copy(speed = 2f, timelineDurationUs = 5_000_000)
