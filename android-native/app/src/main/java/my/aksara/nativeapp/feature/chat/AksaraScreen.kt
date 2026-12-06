@@ -1010,7 +1010,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                             size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,tracking=.15f,readable=true)
                         if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
                             FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
-                                verticalArrangement=Arrangement.spacedBy(2.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+                                verticalArrangement=Arrangement.spacedBy(2.dp)) {
                                 if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy)
                                 if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse"){onReuse(message.text)}
                                 if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit)
