@@ -14,6 +14,7 @@ class VideoEditorProjectJsonTest {
                 id = "clip-a", trackId = videoId, assetUri = "content://media/video-a",
                 sourceStartUs = 250_000, sourceEndUs = 5_250_000,
                 timelineStartUs = 0, timelineDurationUs = 5_000_000, speed = 1f,
+                assetDurationUs = 8_000_000,
                 keyframes = listOf(
                     TimelineKeyframe(KeyframeProperty.OPACITY, 0, 0.25f, KeyframeInterpolation.EASE_IN),
                     TimelineKeyframe(KeyframeProperty.OPACITY, 5_000_000, 1f)
