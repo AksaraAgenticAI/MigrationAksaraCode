@@ -31,7 +31,7 @@ function selectArchiveAudioFile(files) {
   const supported = /\.(mp3|mp2|ogg|oga|flac|m4a|mp4|wav|opus)$/i;
   const formats = /^(vbr mp3|128kbps mp3|64kbps mp3|mp3|ogg vorbis|flac|wave|wav|m4a|aac)$/i;
   return (Array.isArray(files) ? files : [])
-    .filter(file => file && file.private !== true && !String(file.name || "").includes("..") &&
+    .filter(file => file && file.private !== true && file.private !== "true" && !String(file.name || "").includes("..") &&
       (supported.test(String(file.name || "")) || formats.test(String(file.format || ""))))
     .sort((a, b) => Number(b.size || 0) - Number(a.size || 0))[0] || null;
 }
