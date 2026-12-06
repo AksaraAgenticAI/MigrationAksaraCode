@@ -238,6 +238,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     val player= remember(context) { ExoPlayer.Builder(context).build() }
     val clips= remember { mutableStateListOf<Uri>() }
     val clipNames= remember { mutableStateListOf<String>() }
+    val clipTrims= remember { mutableStateMapOf<Uri,Pair<Long,Long>>() }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var title by remember { mutableStateOf("Belum pilih klip") }
     var duration by remember { mutableLongStateOf(0L) }
@@ -282,6 +283,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 if(state==Player.STATE_READY) {
                     duration=player.duration.coerceAtLeast(0L)
                     if(endMs==0L || endMs>duration)endMs=duration
+                    clips.getOrNull(selectedIndex)?.let { clipTrims[it]=startMs to endMs }
                 }
             }
         }
@@ -293,8 +295,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(index !in clips.indices)return
         selectedIndex=index
         title=clipNames.getOrNull(index) ?: "Clip ${index+1}"
-        startMs=0L
-        endMs=0L
+        val trim=clipTrims[clips[index]]
+        startMs=trim?.first ?: 0L
+        endMs=trim?.second ?: 0L
         duration=0L
         player.setMediaItem(MediaItem.fromUri(clips[index]))
         player.prepare()
@@ -321,11 +324,12 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val output=File(context.cacheDir,"aksara-edit-${System.currentTimeMillis()}.mp4")
         val videoItems=clips.mapIndexed { index,uri ->
             val mediaBuilder=MediaItem.Builder().setUri(uri)
-            if(index==selectedIndex && duration>0L && endMs>startMs) {
+            val trim=clipTrims[uri]
+            if(trim!=null && trim.second>trim.first) {
                 mediaBuilder.setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(startMs)
-                        .setEndPositionMs(endMs)
+                        .setStartPositionMs(trim.first)
+                        .setEndPositionMs(trim.second)
                         .build()
                 )
             }
@@ -411,7 +415,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         MediaAction("↑",{moveClip(index,-1)},Modifier.weight(1f),enabled=index>0)
                         MediaAction("↓",{moveClip(index,1)},Modifier.weight(1f),enabled=index<clips.lastIndex)
                         MediaAction("Remove",{
-                            clips.removeAt(index);clipNames.removeAt(index)
+                            val removed=clips.removeAt(index);clipNames.removeAt(index);clipTrims.remove(removed)
                             if(clips.isNotEmpty())selectClip((index.coerceAtMost(clips.lastIndex)))
                             else {selectedIndex=0;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.clearMediaItems()}
                             status="${clips.size} klip dalam timeline"
@@ -423,11 +427,11 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(clips.isEmpty()) AksaraText("Import beberapa video. Susun semula klip dengan butang naik/turun.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
         Spacer(Modifier.height(10.dp))
         AksaraText("TRIM KLIP DIPILIH · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
-        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration)},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));clips.getOrNull(selectedIndex)?.let { uri->clipTrims[uri]=startMs to endMs }},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);clips.getOrNull(selectedIndex)?.let { uri->clipTrims[uri]=startMs to endMs }},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             MediaAction("Preview",{player.seekTo(startMs);player.play()},Modifier.weight(1f),enabled=clips.isNotEmpty())
-            MediaAction("Set end",{endMs=player.currentPosition.coerceAtLeast(startMs+500).coerceAtMost(duration)},Modifier.weight(1f),enabled=clips.isNotEmpty()&&duration>0L)
+            MediaAction("Set end",{endMs=player.currentPosition.coerceAtLeast(startMs+500).coerceAtMost(duration);clips.getOrNull(selectedIndex)?.let { uri->clipTrims[uri]=startMs to endMs }},Modifier.weight(1f),enabled=clips.isNotEmpty()&&duration>0L)
         }
         Spacer(Modifier.height(12.dp))
         AksaraText("CANVAS RATIO",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
