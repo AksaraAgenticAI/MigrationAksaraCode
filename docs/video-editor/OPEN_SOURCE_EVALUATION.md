@@ -33,7 +33,9 @@ Keep the existing AndroidX Media3 playback and Transformer stack as the initial 
 
 ## Current implementation gap
 
-The existing V1-V5 screen still uses a selected-clip ExoPlayer preview, a flat clip list, one background-music URI, global effects applied during export, and static text overlays. It does not yet provide a true multi-track renderer, waveform editing, per-layer keyframe evaluation, or a verified overlapping cross-dissolve. The new VideoEditorTimelineCore is the domain foundation only; the screen and Media3 rendering pipeline still need migration.
+The V6 timeline model is now connected to the editor's import and project-persistence path. Imported video and audio assets are probed for duration, inserted into typed video/audio tracks, shown as independent timeline lanes, and serialized with the V6 project model alongside the existing V5-compatible editor settings. Users can add video, audio, text, image, overlay and effect tracks, and control mute, solo and lock state. The playhead also evaluates a TimelineRenderPlan to report active visual/audio layers.
+
+This is a real multi-track project/timeline integration, but not yet a professional multi-track compositor. The legacy ExoPlayer preview still plays the selected source clip; export still consumes the legacy clip sequence plus one background-music source. Track lane operations are not yet the single source of truth for split/trim/reorder/export. Waveform editing, multi-source audio mixdown, per-layer keyframe/effect rendering in the actual preview/export pipeline, and verified overlapping cross-dissolve remain unfinished. Do not describe preview/export parity or full V6 rendering as complete until those paths consume the same render plan and pass device-level golden-frame/audio-sync tests.
 
 ## License hygiene
 
