@@ -40,7 +40,7 @@ test("Customize owns a persistent global pure monochrome theme selector", () => 
   assert.match(customize, /controller\.theme\("light"\)/);
   assert.match(customize, /controller\.theme\("dark"\)/);
   assert.match(wallpaper, /selectedTheme=="light"\)Color\.White else Color\.Black/);
-  assert.match(design, /val foreground:Color get\(\)=if\(isLight\)Color\.Black else Color\.White/);
+  assert.match(appearance, /val foreground:Color get\(\)=if\(isLight\)Color\.Black else Color\.White/);
   assert.doesNotMatch(design, /Color\(0xffe6c58b\)/);
 });
 
