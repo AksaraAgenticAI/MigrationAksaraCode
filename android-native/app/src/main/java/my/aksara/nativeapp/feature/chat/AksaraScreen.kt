@@ -929,8 +929,6 @@ const val WelcomeText = "Good to see you, curious mind."
     }
 }
 private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
-private val ChatTimestampFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm",java.util.Locale.ENGLISH)
-    .withZone(ZoneId.of("Asia/Kuala_Lumpur"))
 private val ChatDateFormatter = DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
 private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
