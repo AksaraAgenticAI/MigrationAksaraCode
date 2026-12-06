@@ -10,10 +10,10 @@ import org.junit.Test
 
 class AttachmentsPluginsMasterTest {
     @Test fun exactMenuOrderAndDistinctKnownGlyphs() {
-        assertEquals(listOf("Photos","Videos","Audio","Documents","Plugins"),attachmentMenuItems.map{it.label})
+        assertEquals(listOf("Plugins","Photos","Videos","Audio","Documents"),attachmentMenuItems.map{it.label})
         assertEquals(5,attachmentMenuItems.map{it.icon}.distinct().size)
         assertTrue((attachmentMenuItems.map{it.icon}+"attachment-plus").all{isKnownAksaraIcon(it)})
-        assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[2].category))
+        assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[3].category))
     }
 
     @Test fun allCatalogueOrganizationsHaveBundledBrandArtwork() {
