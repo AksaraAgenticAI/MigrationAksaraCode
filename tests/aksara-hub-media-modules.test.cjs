@@ -15,7 +15,8 @@ test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",(
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
  for(const label of labels.slice(5)) assert.ok(hub.includes('HubDestination("'+label+'"'));
  assert.match(hub,/preferredHeight=445\.dp/);
- assert.ok(hub.includes('HubDestination("Video Editor","Timeline · Effects · Export","video","video-editor")'));
+ assert.ok(hub.includes('HubDestination("Video Editor","","video","video-editor")'));
+ assert.ok(hub.includes('HubDestination("Music Player","","audio","music-player")'));
  assert.doesNotMatch(hub,/Video Player/);
 });
 
@@ -30,6 +31,9 @@ test("Media modules route through the existing Aksara overlay and Liquid Glass s
  assert.match(overlay,/AksaraMediaModuleScreen\(kind,onBack=onClose\)/);
  assert.match(modules,/AksaraGlassSurface/);
  assert.match(modules,/AksaraDialogHeader/);
+ assert.match(modules,/MediaModuleFrame\("Music Player",onBack\)/);
+ assert.match(modules,/MediaModuleFrame\("Video Editor",onBack\)/);
+ assert.doesNotMatch(modules,/Streaming catalog · Local files · Background playback|Timeline Pro · Effects · Speed · Keyframed Motion · Export/);
  assert.match(modules,/ActivityResultContracts\.OpenMultipleDocuments/);
  assert.match(modules,/ActivityResultContracts\.OpenDocument/);
 });
