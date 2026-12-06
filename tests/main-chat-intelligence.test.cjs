@@ -193,3 +193,16 @@ test("PDF document intelligence stays local and bounded before semantic retrieva
  assert.match(context,/retrieveDocument\(/);
  assert.match(context,/MAX_CHUNKS = 80/);
 });
+
+
+test("Camera Vision failures can be copied from local diagnostics without ADB",()=>{
+ const diagnostics=read("feature/chat/CameraVisionDiagnostics.kt");
+ const camera=read("feature/chat/CameraVisionDialog.kt");
+ const activity=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt"),"utf8");
+ assert.match(diagnostics,/setDefaultUncaughtExceptionHandler/);
+ assert.match(diagnostics,/last-crash\\.txt/);
+ assert.match(diagnostics,/recordHandled/);
+ assert.match(camera,/Salin log diagnostik kamera/);
+ assert.match(camera,/CameraVisionDiagnostics\\.beginSession/);
+ assert.match(activity,/CameraVisionDiagnostics\\.install/);
+});
