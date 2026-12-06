@@ -28,6 +28,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -833,7 +834,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         val gap=(segment.timelineStartUs-cursorUs).coerceAtLeast(0L)
                         if(gap>0L) Spacer(Modifier.width((gap/1_000_000f*scale).coerceAtLeast(2f).dp))
                         val selected=selectedTrackId==track.id&&selectedSegmentId==segment.id
-                        val segmentWidth=(segment.durationUs/1_000_000f*scale).coerceIn(64f,220f)
+                        val segmentWidth=((segment.timelineEndUs-segment.timelineStartUs)/1_000_000f*scale).coerceIn(64f,220f)
                         MediaAction((queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name).take(16),{selectTimelineSegment(track.id,segment.id)},Modifier.width(segmentWidth.dp),enabled=!selected)
                         cursorUs=segment.timelineEndUs
                     }
@@ -842,10 +843,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            MediaAction("+ Video",{recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
-            MediaAction("+ Audio",{recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
-            MediaAction("+ Text",{recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
-            MediaAction("+ Image",{recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
+            MediaAction("Video track",{recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
+            MediaAction("Audio track",{recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
+            MediaAction("Text track",{recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
+            MediaAction("Image track",{recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
         }
         val timelineDurationMs=(timelineProject.durationUs/speed/1000L).toFloat().coerceAtLeast(1f)
         Slider(value=player.currentPosition.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={player.seekTo(it.toLong())},valueRange=0f..timelineDurationMs,enabled=timelineProject.durationUs>0L)
