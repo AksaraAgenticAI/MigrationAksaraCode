@@ -117,12 +117,14 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         selectedNames=listOf(track.queueLabel())
     }
     fun addTrack(track:AksaraStreamTrack) {
-        controller?.addMediaItem(track.toMediaItem())
-        selectedNames=selectedNames+track.queueLabel()
-        if(controller?.mediaItemCount==1) {
-            controller.prepare()
-            controller.play()
+        controller?.let { player ->
+            player.addMediaItem(track.toMediaItem())
+            if(player.mediaItemCount==1) {
+                player.prepare()
+                player.play()
+            }
         }
+        selectedNames=selectedNames+track.queueLabel()
     }
     LaunchedEffect(controller,pendingItems) {
         if(controller!=null && pendingItems.isNotEmpty()) {
