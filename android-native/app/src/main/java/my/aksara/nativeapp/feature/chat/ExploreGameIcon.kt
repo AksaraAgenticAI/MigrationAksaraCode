@@ -10,16 +10,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import my.aksara.nativeapp.core.design.AksaraThemeState
 
 /** Small static glass glyphs used exclusively by Explore navigation. */
 @Composable
 internal fun ExploreGameIcon(kind: String, modifier: Modifier = Modifier) {
+    val foreground=AksaraThemeState.foreground
+    val secondary=AksaraThemeState.secondary
     Canvas(modifier) {
         scale(size.width / 32f, size.height / 32f, pivot = Offset.Zero) {
-            val gold = Color(0xFFE6C58B)
-            val violet = Color(0xFFC1A0FF)
+            val gold = foreground
+            val violet = secondary
             val edge = Brush.linearGradient(listOf(gold, violet), Offset.Zero, Offset(32f,32f))
-            drawRoundRect(Brush.linearGradient(listOf(Color(0xFF343043),Color(0xFF101322))),
+            val tile=if(AksaraThemeState.isLight)Color(0xFFF5F5F5) else Color(0xFF111111)
+            drawRoundRect(Brush.linearGradient(listOf(tile,if(AksaraThemeState.isLight)Color.White else Color.Black)),
                 size = androidx.compose.ui.geometry.Size(32f,32f), cornerRadius = CornerRadius(8f))
             drawRoundRect(edge, size = androidx.compose.ui.geometry.Size(32f,32f),
                 cornerRadius = CornerRadius(8f), style = Stroke(.8f))
