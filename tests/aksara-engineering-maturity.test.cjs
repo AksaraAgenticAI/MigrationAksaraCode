@@ -286,8 +286,8 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
-  assert.match(design,/val primary = Color\(0xFFF4F7FB\)/);
-  assert.match(design,/val accent = Color\(0xFFFFFFFF\)/);
+  assert.match(design,/val primary get\(\)=AksaraThemeState\.foreground/);
+  assert.match(design,/val accent get\(\)=AksaraThemeState\.foreground/);
 });
 
 test("V38 composer keeps one editor across measured inline and expanded modes",()=>{
