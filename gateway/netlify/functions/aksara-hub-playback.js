@@ -71,6 +71,9 @@ async function resolveInternetArchive(id) {
   }
   const metadata = await H.fetchJson("https://archive.org/metadata/" + encodeURIComponent(id));
   const item = metadata.metadata || {};
+  if (item.private === true || item.private === "true" || item["access-restricted-item"] === true) {
+    return { capability: "UNAVAILABLE", provider: "internet-archive", id, reason: "ITEM_NOT_PUBLIC" };
+  }
   const licenseUrl = allowedArchiveLicense(item.licenseurl);
   if (!licenseUrl) return {
     capability: "UNAVAILABLE",
