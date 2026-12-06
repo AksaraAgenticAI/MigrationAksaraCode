@@ -122,8 +122,8 @@ internal fun AksaraSettings(
                             AksaraSettingsRow("Evaluation & Benchmark","benchmark-neural",{notice="";evaluationPage=true})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                             AksaraSettingsRow("Report a Problem","report-issue",{notice="";expanded="Report a Problem"})
+                            AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
                     } else {
