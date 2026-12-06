@@ -635,7 +635,12 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             zoomStart=project.optDouble("zoomStart",1.0).toFloat().coerceIn(1f,2.5f);zoomEnd=project.optDouble("zoomEnd",1.0).toFloat().coerceIn(1f,2.5f);panStartX=project.optDouble("panStartX",0.0).toFloat().coerceIn(-1f,1f);panEndX=project.optDouble("panEndX",0.0).toFloat().coerceIn(-1f,1f);panStartY=project.optDouble("panStartY",0.0).toFloat().coerceIn(-1f,1f);panEndY=project.optDouble("panEndY",0.0).toFloat().coerceIn(-1f,1f);outputCodec=project.optString("outputCodec","H.264")
             refreshPreview()
             undoStack.clear();redoStack.clear()
-            if(clips.isNotEmpty())selectClip(selectedIndex) else {player.stop();title="Belum pilih klip";duration=0L}
+            selectedTrackId=null;selectedSegmentId=null
+            if(clips.isNotEmpty())selectClip(selectedIndex) else {
+                val first=timelineProject.tracks.firstOrNull{it.segments.isNotEmpty()}
+                if(first!=null)selectTimelineSegment(first.id,first.segments.first().id)
+                else{player.stop();title="Belum pilih klip";duration=0L}
+            }
             status="Projek dimuatkan · ${clips.size} klip"
         }.onFailure { status="Buka projek gagal: ${it.message}" }
     }
