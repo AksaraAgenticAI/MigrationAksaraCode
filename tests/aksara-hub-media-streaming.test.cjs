@@ -8,7 +8,7 @@ const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/na
 test("native streaming catalog has Audius, Jamendo and Radio Browser adapters",()=>{
  const source=fs.readFileSync(path.join(root,"AksaraStreamingCatalog.kt"),"utf8");
  for(const provider of ["AUDIUS","JAMENDO","RADIO_BROWSER"]) assert.ok(source.includes(provider));
- assert.match(source,/discoveryprovider\.audius\.co/);
+ assert.match(source,/api\.audius\.co/);
  assert.match(source,/tracks\/search/);
  assert.match(source,/addPathSegment\("stream"\)/);
  assert.match(source,/api\.jamendo\.com/);
