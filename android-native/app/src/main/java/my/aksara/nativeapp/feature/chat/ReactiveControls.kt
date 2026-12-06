@@ -35,11 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import my.aksara.nativeapp.core.design.*
 
-private val controlBrush get() = cssGradient(145f, listOf(
-    Color(244,216,171,14), Color(64,87,112,9)
-))
-private val controlEdge = Color(244,213,166,77)
-private val brightEdge = Color(244,213,166,148)
+private val controlBrush get() = GlassGradient
+private val controlEdge get()=AksaraThemeState.edge.copy(alpha=.42f)
+private val brightEdge get()=AksaraThemeState.edge.copy(alpha=.78f)
 
 /** Keep the existing API for previews and other callers. */
 @Composable internal fun ReactiveThinkingButton(processing:Boolean,mode:String,onClick:()->Unit) =

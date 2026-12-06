@@ -155,7 +155,7 @@ private fun AksaraBrowserScreen(
     CompositionLocalProvider(LocalBackdrop provides haze) {
         Box(
             Modifier.fillMaxSize()
-                .background(Color(0xFF080E16))
+                .background(AksaraThemeState.background)
                 .hazeSource(haze)
         ) {
             key(rendererGeneration) {
@@ -306,7 +306,7 @@ private fun AksaraBrowserScreen(
             if (errorMessage != null) {
                 Box(
                     Modifier.fillMaxSize()
-                        .background(Color(0xD9080E16))
+                        .background(AksaraThemeState.background.copy(alpha=.85f))
                         .safeDrawingPadding(),
                     contentAlignment = Alignment.Center
                 ) {
@@ -386,7 +386,7 @@ private fun AksaraBrowserScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AksaraIcon("globe", Modifier.size(20.dp), Color.White)
+                        AksaraIcon("globe", Modifier.size(20.dp), AksaraUnifiedGlass.primary)
                         Column(
                             Modifier.widthIn(min = 72.dp, max = 92.dp),
                             verticalArrangement = Arrangement.Center

@@ -38,12 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
 
-private val agentGold=AksaraUnifiedGlass.accent
-private val agentText=AksaraUnifiedGlass.primary
-private val agentMuted=AksaraUnifiedGlass.secondary
-private val agentGreen=AksaraUnifiedGlass.ready
+private val agentGold get()=AksaraUnifiedGlass.accent
+private val agentText get()=AksaraUnifiedGlass.primary
+private val agentMuted get()=AksaraUnifiedGlass.secondary
+private val agentGreen get()=AksaraUnifiedGlass.ready
 private val agentRed=Color(0xFFE07A88)
-private val agentEdge=AksaraUnifiedGlass.edge
+private val agentEdge get()=AksaraUnifiedGlass.edge
 
 @Composable
 private fun AgentMarkdown(value:String) {
@@ -313,7 +313,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 SelectionContainer {
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                         s.toolEvidence.forEach { record ->
-                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0x55101820)).padding(6.dp))
+                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if(AksaraThemeState.isLight)Color(0xFFF1F1F1) else Color(0xFF101010)).padding(6.dp))
                         }
                     }
                 }

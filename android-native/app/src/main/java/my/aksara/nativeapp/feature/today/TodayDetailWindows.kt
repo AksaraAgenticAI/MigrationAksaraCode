@@ -39,8 +39,8 @@ import java.util.Locale
 import kotlin.random.Random
 import android.location.Location
 
-private val gold=AksaraUnifiedGlass.accent
-private val muted=AksaraUnifiedGlass.secondary
+private val gold get()=AksaraUnifiedGlass.accent
+private val muted get()=AksaraUnifiedGlass.secondary
 private val ms=Locale("ms","MY")
 private val kl=ZoneId.of("Asia/Kuala_Lumpur")
 

@@ -56,22 +56,22 @@ import my.aksara.engine.avatar.VoiceAvatarView
     } else 1f
     val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase=="listening"
     val micPulse by animateFloatAsState(if(audioMotion)state.micLevel.toFloat().coerceIn(0f,1f) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-mic-level")
-    val voiceGlassStyle=remember {
-        HazeStyle(tints=emptyList(),backgroundColor=Color(0xff070911),blurRadius=29.75.dp,noiseFactor=0f)
+    val voiceGlassStyle=remember(AksaraThemeState.isLight) {
+        HazeStyle(tints=emptyList(),backgroundColor=AksaraThemeState.background,blurRadius=29.75.dp,noiseFactor=0f)
     }
     LaunchedEffect(state.startedAt){
         if(state.startedAt==null){seconds=0;return@LaunchedEffect}
         while(state.startedAt!=null){seconds=((System.currentTimeMillis()-state.startedAt!!)/1000).toInt();kotlinx.coroutines.delay(1000)}
     }
     BoxWithConstraints(Modifier.fillMaxSize()){
-        Box(Modifier.fillMaxSize().hazeSource(voiceBackdrop).hazeEffect(haze,voiceGlassStyle).background(Color(9,16,28,145)))
+        Box(Modifier.fillMaxSize().hazeSource(voiceBackdrop).hazeEffect(haze,voiceGlassStyle).background(AksaraThemeState.background))
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
         val compact=maxWidth<=360.dp
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top,bottom=margins.bottom)){
-            AksaraGlassSurface(Modifier.padding(horizontal=margins.horizontal).fillMaxWidth().height(68.dp),radius=21.dp,blur=13.dp,brush=Brush.linearGradient(listOf(Color(240,204,159,23),Color(135,181,211,14),Color(13,22,37,10))),border=Color(244,217,176,30)){
+            AksaraGlassSurface(Modifier.padding(horizontal=margins.horizontal).fillMaxWidth().height(68.dp),radius=21.dp,blur=13.dp,brush=GlassGradient,border=AksaraColors.border){
                 Row(Modifier.fillMaxSize().padding(start=10.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically){
-                    AksaraGlassSurface(Modifier.width(73.dp).height(AksaraGlassTokens.capsuleHeight),radius=AksaraGlassTokens.controlRadius,blur=AksaraGlassTokens.capsuleBlur,brush=cssGradient(137f,listOf(Color(249,224,186,32),Color(128,173,218,18))),border=Color(245,217,173,69),saturation=1.16f){Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){AksaraText("AKSARA",size=13f,line=14.95f,weight=650,tracking=1.17f,family=AksaraTypography.heading);AksaraText("VOICE CHAT",size=7f,line=10.5f,tracking=1f,color=AksaraUnifiedGlass.secondary)}}
+                    AksaraGlassSurface(Modifier.width(73.dp).height(AksaraGlassTokens.capsuleHeight),radius=AksaraGlassTokens.controlRadius,blur=AksaraGlassTokens.capsuleBlur,brush=GlassGradient,border=AksaraColors.border,saturation=1.16f){Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){AksaraText("AKSARA",size=13f,line=14.95f,weight=650,tracking=1.17f,family=AksaraTypography.heading);AksaraText("VOICE CHAT",size=7f,line=10.5f,tracking=1f,color=AksaraUnifiedGlass.secondary)}}
                     // Do not give half the available header width to an empty spacer:
                     // the combined status/timer needs the full free width on 360dp.
                     Spacer(Modifier.width(if(compact)4.dp else 6.dp))
@@ -79,7 +79,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                         testTag = "voice-status-pill"
                         contentDescription = (if(live)"Gemini Live aktif" else state.phase) +
                             ", tempoh " + "%02d:%02d".format(seconds/60,seconds%60)
-                    },radius=AksaraGlassTokens.capsuleRadius,blur=AksaraGlassTokens.capsuleBlur,brush=cssGradient(142f,listOf(Color(14,29,45,143),Color(20,34,54,66))),border=Color(241,214,173,78)){
+                    },radius=AksaraGlassTokens.capsuleRadius,blur=AksaraGlassTokens.capsuleBlur,brush=GlassGradient,border=AksaraColors.border){
                         Row(Modifier.fillMaxSize().padding(horizontal=if(compact)6.dp else 9.dp),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 5.dp)){
@@ -119,8 +119,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 // Portrait viewport crops the original T-pose arms, while keeping the real GLB.
                 AndroidView(factory={VoiceAvatarView(it)},
                     modifier=Modifier.align(Alignment.Center).fillMaxWidth(.84f).fillMaxHeight())
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color(8,13,23,61),Color(7,13,24,179)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=26.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp).graphicsLayer { scaleY=1f+.18f*micPulse },Color(230,197,139,150))
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=26.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp).graphicsLayer { scaleY=1f+.18f*micPulse },AksaraThemeState.foreground.copy(alpha=.72f))
                     Spacer(Modifier.height(5.dp));AksaraText(if(preview)"Pratonton" else when(state.phase){"listening"->"Mendengar";"thinking"->"Memproses";"speaking"->"Menjawab";"connecting"->"Menyambung";"reconnecting"->"Menyambung semula";"paused"->"Audio dijeda";"error"->"Ralat Voice";else->"Sedia"},Modifier.aksaraMotionChange(state.phase),size=16f,line=20.8f,weight=600,tracking=.4f,family=AksaraTypography.heading)
                     Spacer(Modifier.height(3.dp));androidx.compose.foundation.text.BasicText(if(preview)"Pratonton reka bentuk sahaja. Mikrofon dan Gemini Live tidak diaktifkan." else state.message,style=AksaraTypography.style(12f,17.4f,color=uiTextColor(AksaraUnifiedGlass.secondary)).copy(textAlign=TextAlign.Center))
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
@@ -151,7 +151,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 }
             }
             Spacer(Modifier.height(5.dp))
-            AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,blur=22.dp,brush=Brush.linearGradient(listOf(Color(250,228,196,15),Color(111,163,211,9),Color(15,25,39,18))),border=Color(245,217,176,65),saturation=1.15f){
+            AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,blur=22.dp,brush=GlassGradient,border=AksaraColors.border,saturation=1.15f){
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Column(Modifier.weight(1f)){AksaraText("Gaya bahasa",size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(style,{voiceDialog="style"},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
@@ -174,9 +174,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
             Spacer(Modifier.height(10.dp))
             // Three primary controls only. PTT and captions remain in Voice & Audio settings.
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().height(76.dp),
-                radius=20.dp,blur=22.dp,brush=Brush.linearGradient(listOf(
-                    Color(250,228,196,15),Color(111,163,211,9),Color(15,25,39,18))),
-                border=Color(245,217,176,65),saturation=1.15f) {
+                radius=20.dp,blur=22.dp,brush=GlassGradient,
+                border=AksaraColors.border,saturation=1.15f) {
                 Row(Modifier.align(Alignment.Center),horizontalArrangement=Arrangement.spacedBy(27.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     if(state.pushToTalk && !preview) {
@@ -227,8 +226,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
             Spacer(Modifier.height(9.dp))
         }
         if(voiceDialog!=null)CompositionLocalProvider(LocalFluidityBackProgress provides pickerBack){
-        Box(Modifier.fillMaxSize().background(Color(0,0,0,80)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
-            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=24.dp,blur=29.dp,brush=DialogGradient,border=Color(245,217,176,108),saturation=1.14f){
+        Box(Modifier.fillMaxSize().background(if(AksaraThemeState.isLight)Color.Black.copy(alpha=.18f) else Color.White.copy(alpha=.12f)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
+            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=24.dp,blur=29.dp,brush=DialogGradient,border=AksaraColors.border,saturation=1.14f){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=routePicker || captionEditor){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
                         if(modePicker)"Thinking Mode" else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Language Style","Gaya bahasa"),

@@ -43,8 +43,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val todayMuted=AksaraUnifiedGlass.secondary
-private val todayGold=AksaraUnifiedGlass.accent
+private val todayMuted get()=AksaraUnifiedGlass.secondary
+private val todayGold get()=AksaraUnifiedGlass.accent
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
 private fun todayCondition(code:Int)=when(code) {

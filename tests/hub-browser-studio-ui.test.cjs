@@ -13,7 +13,7 @@ test("Aksara Hub opens the shared browser directly as item two",()=>{
  const literature=hub.indexOf('HubDestination("Sastera"');
  assert.ok(website>=0 && browser>website && literature>browser);
  assert.match(hub,/HubDestination\("Browser","Shared web browser","globe","browser"\)/);
- assert.match(hub,/destination\.route=="browser"[\s\S]{0,160}Color\.White/);
+ assert.match(hub,/AksaraSettingsRow\(label,destination\.icon,\{onNavigate\(destination\.route\)\},iconColor=AksaraUnifiedGlass\.primary\)/);
  const screen=read("main/java/my/aksara/nativeapp/feature/chat","AksaraScreen.kt");
  assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });
@@ -26,7 +26,7 @@ test("Cortex Hub routes Browser through the aksara-browser terminal command",()=
  const packages=hub.indexOf('AksaraSettingsRow("Packages"');
  assert.ok(github>=0 && browser>github && packages>browser);
  assert.match(hub,/vm\.submit\("aksara-browser"\)/);
- assert.match(hub,/iconColor=Color\.White/);
+ assert.match(hub,/iconColor=AksaraUnifiedGlass\.primary/);
 });
 
 test("Both Hub entry points use one shared browser activity and unified glass URL header",()=>{
@@ -34,7 +34,7 @@ test("Both Hub entry points use one shared browser activity and unified glass UR
  const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexBrowserActivity.kt");
  const manifest=fs.readFileSync(path.join(root,"main/AndroidManifest.xml"),"utf8");
  assert.match(shared,/open class AksaraBrowserActivity/);
- assert.match(shared,/AksaraIcon\("globe", Modifier\.size\(20\.dp\), Color\.White\)/);
+ assert.match(shared,/AksaraIcon\("globe", Modifier\.size\(20\.dp\), AksaraUnifiedGlass\.primary\)/);
  assert.match(shared,/AksaraIcon\("search", Modifier\.size\(17\.dp\)/);
  assert.match(shared,/Modifier\.align\(Alignment\.TopCenter\)[\s\S]{0,1200}AksaraGlassSurface/);
  assert.match(cortex,/CortexBrowserActivity : AksaraBrowserActivity\(\)/);
