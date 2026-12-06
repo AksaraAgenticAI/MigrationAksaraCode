@@ -104,7 +104,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     } else family
     val ink=when {
         !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) -> uiAccent()
-        fluid && color==AksaraColors.text -> if(locked) Color(0xFFF3F5F7) else AksaraUnifiedGlass.primary
+        fluid && color==AksaraColors.text -> AksaraUnifiedGlass.primary
         fluid && !locked && color==AksaraColors.muted -> AksaraUnifiedGlass.secondary
         else -> color
     }
