@@ -194,7 +194,6 @@ private fun AksaraVideoPlayer(onBack:()->Unit) {
         player.addListener(listener)
         onDispose { player.removeListener(listener);player.release() }
     }
-    LaunchedEffect(player) { picker.launch(arrayOf("video/*")) }
     MediaModuleFrame("Video Player","Local video · Subtitles & tracks · Playback controls",onBack) {
         AksaraGlassSurface(Modifier.fillMaxWidth().height(245.dp),radius=18.dp,blur=3.dp,border=Color.Transparent) {
             AndroidView(factory={ctx->PlayerView(ctx).apply { this.player=player;useController=true }},update={it.player=player},modifier=Modifier.fillMaxSize())
