@@ -74,6 +74,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val controller=controllerState.first
     val playing=controllerState.second
     var selectedNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(false) }
@@ -87,9 +88,15 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     MediaMetadata.Builder().setTitle(selectedNames[index]).build()
                 ).build()
             }
-            controller?.setMediaItems(items)
-            controller?.prepare()
-            controller?.play()
+            pendingItems=items
+        }
+    }
+    LaunchedEffect(controller,pendingItems) {
+        if(controller!=null && pendingItems.isNotEmpty()) {
+            controller.setMediaItems(pendingItems)
+            controller.prepare()
+            controller.play()
+            pendingItems=emptyList()
         }
     }
     DisposableEffect(controller) {
@@ -137,7 +144,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         Spacer(Modifier.height(14.dp))
         AksaraText("PLAY QUEUE · ${selectedNames.size}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         selectedNames.forEachIndexed { index,name ->
-            AksaraSettingsRow(name,"music-note",{controller?.seekTo(index,0L);controller?.play()},iconColor=AksaraUnifiedGlass.primary)
+            AksaraSettingsRow(name,"audio",{controller?.seekTo(index,0L);controller?.play()},iconColor=AksaraUnifiedGlass.primary)
         }
         if(selectedNames.isEmpty()) AksaraText("Fail audio yang dipilih akan muncul dalam queue. Main balik berjalan secara setempat tanpa sambungan internet.",size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
     }
@@ -267,8 +274,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 scope.launch {
                     try {
                         val values=ContentValues().apply {
-                            put(MediaStore.Video.Media.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
-                            put(MediaStore.Video.Media.MIME_TYPE,"video/mp4")
+                            put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
+                            put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
                             if(Build.VERSION.SDK_INT>=29) {
                                 put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara")
                                 put(MediaStore.MediaColumns.IS_PENDING,1)
