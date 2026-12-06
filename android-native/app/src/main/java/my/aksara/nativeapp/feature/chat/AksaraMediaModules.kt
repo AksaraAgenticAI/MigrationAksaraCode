@@ -171,6 +171,7 @@ private fun rememberAksaraMediaController(context:Context):Pair<MediaController?
     return controller to isPlaying
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun AksaraVideoPlayer(onBack:()->Unit) {
     val context=LocalContext.current
@@ -269,15 +270,15 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                             put(MediaStore.Video.Media.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
                             put(MediaStore.Video.Media.MIME_TYPE,"video/mp4")
                             if(Build.VERSION.SDK_INT>=29) {
-                                put(MediaStore.Video.Media.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara")
-                                put(MediaStore.Video.Media.IS_PENDING,1)
+                                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/Aksara")
+                                put(MediaStore.MediaColumns.IS_PENDING,1)
                             }
                         }
                         val target=context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values)
                             ?: error("Tak dapat cipta fail output.")
                         context.contentResolver.openOutputStream(target)?.use { sink -> output.inputStream().use { it.copyTo(sink) } }
                             ?: error("Tak dapat tulis fail output.")
-                        if(Build.VERSION.SDK_INT>=29) context.contentResolver.update(target,ContentValues().apply{put(MediaStore.Video.Media.IS_PENDING,0)},null,null)
+                        if(Build.VERSION.SDK_INT>=29) context.contentResolver.update(target,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
                         status="Export selesai · Movies/Aksara"
                     } catch(e:Exception) { status="Export gagal: ${e.message ?: "ralat storan"}" }
                     finally { output.delete();exporting=false }
