@@ -155,7 +155,7 @@ private fun AksaraBrowserScreen(
     CompositionLocalProvider(LocalBackdrop provides haze) {
         Box(
             Modifier.fillMaxSize()
-                .background(Color(0xFF080E16))
+                .background(AksaraThemeState.background)
                 .hazeSource(haze)
         ) {
             key(rendererGeneration) {
@@ -306,7 +306,7 @@ private fun AksaraBrowserScreen(
             if (errorMessage != null) {
                 Box(
                     Modifier.fillMaxSize()
-                        .background(Color(0xD9080E16))
+                        .background(AksaraThemeState.background.copy(alpha=.85f))
                         .safeDrawingPadding(),
                     contentAlignment = Alignment.Center
                 ) {
