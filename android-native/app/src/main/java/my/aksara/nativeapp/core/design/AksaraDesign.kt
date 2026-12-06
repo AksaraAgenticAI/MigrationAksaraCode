@@ -204,7 +204,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val engine=icon=="code"||icon=="terminal"
     val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
     val controlShape=RoundedCornerShape(controlRadius)
-    val material=remember(icon,AksaraThemeState.isLight) {
+    val material=remember(icon,AksaraThemeState.theme) {
         val base=if(AksaraThemeState.isLight)Color.White else Color.Black
         val raised=if(AksaraThemeState.isLight)Color(0xFFF3F3F3) else Color(0xFF111111)
         if(engine)cssGradient(180f,listOf(base.copy(alpha=.96f),raised.copy(alpha=.92f))) else GlassGradient
