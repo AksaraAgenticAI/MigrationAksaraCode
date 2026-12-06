@@ -78,12 +78,12 @@ class VideoEditorRenderPlanTest {
         assertEquals(1, plan.audioLayers.size)
     }
 
-    @Test fun mutedAndHiddenTracksAreNotRendered() {
+    @Test fun mutedVideoKeepsPictureAndHiddenAudioIsNotRendered() {
         val original = project()
         val muted = original.tracks.first().copy(muted = true)
         val hiddenAudio = original.tracks.last().copy(visible = false)
         val plan = TimelineRenderPlan.build(original.copy(tracks = listOf(muted, hiddenAudio)), 1_000_000)
-        assertTrue(plan.videoLayers.isEmpty())
+        assertEquals(1, plan.videoLayers.size)
         assertTrue(plan.audioLayers.isEmpty())
     }
     @Test fun lockedTrackRemainsVisibleInRenderPlan() {
