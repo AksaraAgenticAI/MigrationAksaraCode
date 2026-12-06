@@ -23,6 +23,7 @@ import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
@@ -231,11 +232,12 @@ object VideoEditorMedia3Pipeline {
                 putChannelMixingMatrix(ChannelMixingMatrix.createForConstantPower(inputChannels, 2))
             }
         }
+        val resampler = SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }
         val item = EditedMediaItem.Builder(mediaItem)
             .setDurationUs(segment.sourceDurationUs.coerceAtLeast(1L))
             .setRemoveVideo(true)
             .setSpeed(staticSpeed(segment.speed * playbackRate))
-            .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), channelMixer, GainProcessor(gain)), emptyList()))
+            .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), channelMixer, resampler, GainProcessor(gain)), emptyList()))
             .build()
         val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         if (segment.timelineStartUs > 0L) sequence.addGap((segment.timelineStartUs / playbackRate).toLong())
