@@ -983,7 +983,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
-            wide=studio||video,minimum=if(showActions)220.dp else 170.dp)
+            wide=studio||video,minimum=if(showActions)if(ai)220.dp else 340.dp else 170.dp)
         val timestamp=fixedTimestamp?:message.at
         val date=remember(timestamp){ChatDateFormatter.format(Instant.ofEpochMilli(timestamp))}
         val time=remember(timestamp){ChatTimeFormatter.format(Instant.ofEpochMilli(timestamp))}
@@ -1082,7 +1082,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         else->label
     }
     Row(
-        Modifier.defaultMinSize(minWidth=30.dp,minHeight=34.dp)
+        Modifier.defaultMinSize(minWidth=if(showLabel)when(label){"Reuse","Branch"->56.dp;"Copy"->48.dp;"Edit"->46.dp;else->48.dp}else 30.dp,minHeight=34.dp)
             .clip(CircleShape)
             .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
             .clickable(onClick=onClick)
