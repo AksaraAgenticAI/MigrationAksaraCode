@@ -82,14 +82,14 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.match(d,/nextPrayer\(data,now\)/);
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
 });
-test("Header lens is scoped and content backing is transparent without changing modal tint",()=>{
+test("Header lens is scoped and content backing is transparent with theme-aware modal tint",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=.35f/);
   for(const source of [s,c]){
     assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   }
-  assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
+  assert.match(d,/LiquidGlassRole.Modal -> AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
@@ -170,7 +170,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/"Veil of Clouds"/);
   assert.doesNotMatch(u,/"Deep Ocean"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
-  assert.match(d,/LiquidGlassRole.Modal -> Color\(0x650B1722\)/);
+  assert.match(d,/LiquidGlassRole.Modal -> AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
 });
 test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
