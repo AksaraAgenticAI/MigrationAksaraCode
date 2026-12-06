@@ -35,7 +35,7 @@ data class TimelineRenderPlan(
         fun build(project: VideoEditorProject, playheadUs: Long): TimelineRenderPlan {
             val time = playheadUs.coerceIn(0L, project.durationUs)
             val tracks = project.tracks
-            val hasSolo = tracks.any { it.solo && !it.muted }
+            val hasSolo = tracks.any { it.solo && !it.muted && it.visible }
             val ordered = tracks.sortedBy { renderOrder(it.kind) }
             val video = mutableListOf<EvaluatedSegment>()
             val audio = mutableListOf<EvaluatedSegment>()
