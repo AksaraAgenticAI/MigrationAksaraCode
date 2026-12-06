@@ -113,6 +113,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     var shuffle by remember { mutableStateOf(false) }
     var repeat by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var provider by remember { mutableStateOf(AksaraStreamProvider.AUDIUS) }
+    var musicWorkspace by remember { mutableStateOf("Now Playing") }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<AksaraStreamTrack>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -176,86 +177,91 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         }
     }
     MediaModuleFrame("Music Player",onBack) {
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(164.dp),radius=20.dp,blur=9.dp,border=Color.Transparent) {
-            Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                AksaraText("♫",size=48f,color=AksaraUnifiedGlass.primary)
-                AksaraText(controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Cari muzik untuk mula streaming",size=15f,weight=650,color=AksaraUnifiedGlass.primary)
-                AksaraText(if(playing)"Now playing" else "Aksara Music",size=10f,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("Now Playing","Discover","Queue").forEach { page ->
+                MediaAction(page,{musicWorkspace=page},Modifier.weight(1f),enabled=musicWorkspace!=page)
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-            AksaraStreamProvider.entries.forEach { item ->
-                MediaAction(if(provider==item) "${item.label} ✓" else item.label,{provider=item;results=emptyList();searchError=null},Modifier.weight(1f))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=14.dp,blur=5.dp,border=AksaraModalStyle.border) {
-            Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
-                if(query.isBlank()) AksaraText("Cari lagu, artis atau stesen radio",size=12f,color=AksaraUnifiedGlass.secondary)
-                BasicTextField(
-                    value=query,
-                    onValueChange={query=it},
-                    singleLine=true,
-                    textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),
-                    modifier=Modifier.fillMaxWidth()
-                )
-            }
-        }
-        Spacer(Modifier.height(7.dp))
-        MediaAction(if(searching)"Searching…" else "Search streaming catalog",{
-            if(query.isNotBlank()&&!searching) scope.launch {
-                searching=true
-                searchError=null
-                results=emptyList()
-                try {
-                    results=AksaraStreamingCatalog.search(provider,query)
-                    if(results.isEmpty()) searchError="Tiada hasil ditemui daripada ${provider.label}."
-                } catch(error:Exception) {
-                    searchError=error.message ?: "Provider tidak dapat dicapai."
-                } finally {
-                    searching=false
-                }
-            }
-        },Modifier.fillMaxWidth(),enabled=!searching&&query.isNotBlank())
-        searchError?.let { AksaraText(it,size=11f,line=16f,color=AksaraUnifiedGlass.secondary) }
-        results.forEach { track ->
-            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border) {
-                Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                    AksaraText(track.title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
-                    AksaraText("${track.artist} · ${track.provider.label}",size=10f,color=AksaraUnifiedGlass.secondary)
-                    AksaraText(track.capability,size=9f,color=AksaraUnifiedGlass.secondary)
-                    track.attribution?.let { AksaraText("Attribution: $it",size=9f,color=AksaraUnifiedGlass.secondary) }
-                    track.licenseUrl?.let { AksaraText("License: $it",size=9f,color=AksaraUnifiedGlass.secondary) }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        MediaAction("Play",{playTrack(track)},Modifier.weight(1f),enabled=controller!=null)
-                        MediaAction("Add to queue",{addTrack(track)},Modifier.weight(1f),enabled=controller!=null)
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        MediaAction("Add local music",{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..(duration.coerceAtLeast(1L).toFloat()))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            AksaraText(formatMediaTime(position),size=10f,color=AksaraUnifiedGlass.secondary)
-            AksaraText(formatMediaTime(duration),size=10f,color=AksaraUnifiedGlass.secondary)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-            MediaAction(if(shuffle)"Shuffle on" else "Shuffle",{controller?.shuffleModeEnabled=!shuffle},Modifier.weight(1f))
-            MediaAction("Previous",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f),enabled=controller!=null)
-            MediaAction(if(playing)"Pause" else "Play",{if(playing)controller?.pause() else controller?.play()},Modifier.weight(1f),enabled=controller!=null)
-            MediaAction("Next",{controller?.seekToNextMediaItem()},Modifier.weight(1f),enabled=controller!=null)
-            MediaAction(if(repeat==Player.REPEAT_MODE_ONE)"Repeat 1" else "Repeat",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
-        AksaraText("PLAY QUEUE · ${selectedNames.size}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        selectedNames.forEachIndexed { index,name ->
-            AksaraSettingsRow(name,"audio",{controller?.seekTo(index,0L);controller?.play()},iconColor=AksaraUnifiedGlass.primary)
+        when(musicWorkspace) {
+            "Now Playing" -> {
+                val metadata=controller?.currentMediaItem?.mediaMetadata
+                AksaraGlassSurface(Modifier.fillMaxWidth().height(232.dp),radius=20.dp,blur=8.dp,border=Color.Transparent) {
+                    Column(Modifier.fillMaxSize().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        AksaraText(metadata?.title?.toString()?.takeIf{it.isNotBlank()} ?: "No track selected",size=18f,weight=700,color=AksaraUnifiedGlass.primary)
+                        Spacer(Modifier.height(5.dp))
+                        AksaraText(metadata?.artist?.toString().orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
+                        metadata?.albumTitle?.toString()?.takeIf{it.isNotBlank()}?.let { AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat())
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    AksaraText(formatMediaTime(position),size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(formatMediaTime(duration),size=10f,color=AksaraUnifiedGlass.secondary)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+                    MediaAction(if(shuffle)"Shuffle on" else "Shuffle",{controller?.shuffleModeEnabled=!shuffle},Modifier.weight(1f),enabled=controller!=null)
+                    MediaAction("Previous",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f),enabled=controller!=null)
+                    MediaAction(if(playing)"Pause" else "Play",{if(playing)controller?.pause() else controller?.play()},Modifier.weight(1.2f),enabled=controller!=null)
+                    MediaAction("Next",{controller?.seekToNextMediaItem()},Modifier.weight(1f),enabled=controller!=null)
+                    MediaAction(if(repeat==Player.REPEAT_MODE_ONE)"Repeat 1" else "Repeat",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f),enabled=controller!=null)
+                }
+            }
+            "Discover" -> {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    AksaraStreamProvider.entries.forEach { item ->
+                        MediaAction(item.label,{provider=item;results=emptyList();searchError=null},Modifier.weight(1f),enabled=provider!=item)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=14.dp,blur=5.dp,border=AksaraModalStyle.border) {
+                    Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
+                        if(query.isBlank()) AksaraText("Search tracks, artists or stations",size=12f,color=AksaraUnifiedGlass.secondary)
+                        BasicTextField(value=query,onValueChange={query=it},singleLine=true,textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),modifier=Modifier.fillMaxWidth())
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
+                MediaAction(if(searching)"Searching…" else "Search",{if(query.isNotBlank()&&!searching)scope.launch{
+                    searching=true;searchError=null;results=emptyList()
+                    try { results=AksaraStreamingCatalog.search(provider,query);if(results.isEmpty())searchError="No results" }
+                    catch(error:Exception){searchError=error.message?: "Provider unavailable"}
+                    finally{searching=false}
+                }},Modifier.fillMaxWidth(),enabled=!searching&&query.isNotBlank())
+                searchError?.let{AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary)}
+                results.forEach { track ->
+                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            AksaraText(track.title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
+                            AksaraText("${track.artist} · ${track.provider.label}",size=10f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText(track.capability,size=9f,color=AksaraUnifiedGlass.secondary)
+                            track.licenseUrl?.let{AksaraText(it,size=9f,color=AksaraUnifiedGlass.secondary)}
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                MediaAction("Play",{playTrack(track)},Modifier.weight(1f),enabled=controller!=null)
+                                MediaAction("Add to queue",{addTrack(track)},Modifier.weight(1f),enabled=controller!=null)
+                            }
+                        }
+                    }
+                }
+                MediaAction("Import local audio",{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
+            }
+            else -> {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    AksaraText("Queue",size=14f,weight=700,color=AksaraUnifiedGlass.primary)
+                    MediaAction("Import audio",{picker.launch(arrayOf("audio/*"))},Modifier.width(132.dp))
+                }
+                selectedNames.forEachIndexed { index,name ->
+                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=12.dp,blur=4.dp,border=Color.Transparent) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                            AksaraText(name,size=12f,color=AksaraUnifiedGlass.primary,modifier=Modifier.weight(1f))
+                            MediaAction("Play",{controller?.seekTo(index,0L);controller?.play()},Modifier.width(68.dp))
+                        }
+                    }
+                }
+                if(selectedNames.isEmpty()) AksaraText("Queue empty",size=12f,color=AksaraUnifiedGlass.secondary)
+            }
         }
-        if(selectedNames.isEmpty()) AksaraText("Pilih provider untuk mencari katalog streaming, atau mainkan fail audio daripada peranti.",size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
     }
 }
 
@@ -346,6 +352,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var selectedIndex by remember{mutableIntStateOf(0)}
     var selectedTrackId by remember{mutableStateOf<String?>(null)}
     var selectedSegmentId by remember{mutableStateOf<String?>(null)}
+    var editorWorkspace by remember{mutableStateOf("Edit")}
     var title by remember{mutableStateOf("Belum pilih klip")}
     var duration by remember{mutableLongStateOf(0L)}
     var startMs by remember{mutableLongStateOf(0L)}
@@ -793,192 +800,123 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
 
     MediaModuleFrame("Video Editor",onBack){
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(205.dp),radius=18.dp,blur=3.dp,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(270.dp),radius=18.dp,blur=4.dp,border=Color.Transparent){
             AndroidView(factory={ctx->PlayerView(ctx).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
         }
-        Spacer(Modifier.height(10.dp))
-        AksaraText(title,size=14f,weight=650,color=AksaraUnifiedGlass.primary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            MediaAction("Import clips",{importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
-            MediaAction("Import images",{importTargetTrackId=null;importTargetKind=TrackKind.IMAGE;imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
-            MediaAction("Add music",{importTargetTrackId=null;importTargetKind=TrackKind.AUDIO;audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
+        Spacer(Modifier.height(9.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            MediaAction("Import video",{importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
+            MediaAction("Image",{importTargetTrackId=null;importTargetKind=TrackKind.IMAGE;imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
+            MediaAction("Audio",{importTargetTrackId=null;importTargetKind=TrackKind.AUDIO;audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             MediaAction("Undo",::undo,Modifier.weight(1f),enabled=undoStack.isNotEmpty())
             MediaAction("Redo",::redo,Modifier.weight(1f),enabled=redoStack.isNotEmpty())
+            MediaAction(if(player.isPlaying)"Pause" else "Play",{if(player.isPlaying)player.pause() else player.play()},Modifier.weight(1f),enabled=timelineProject.durationUs>0L)
         }
         Spacer(Modifier.height(10.dp))
-        AksaraText("V6 · MULTI-TRACK TIMELINE",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            MediaAction("+ Video", {recordUndo();addTimelineTrack(TrackKind.VIDEO)}, Modifier.weight(1f))
-            MediaAction("+ Audio", {recordUndo();addTimelineTrack(TrackKind.AUDIO)}, Modifier.weight(1f))
-            MediaAction("+ Text", {recordUndo();addTimelineTrack(TrackKind.TEXT)}, Modifier.weight(1f))
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            MediaAction("+ Image", {recordUndo();addTimelineTrack(TrackKind.IMAGE)}, Modifier.weight(1f))
-            MediaAction("+ Overlay", {recordUndo();addTimelineTrack(TrackKind.OVERLAY)}, Modifier.weight(1f))
-            MediaAction("+ Effect", {recordUndo();addTimelineTrack(TrackKind.EFFECT)}, Modifier.weight(1f))
-        }
-        val activePlan=TimelineRenderPlan.build(timelineProject,(player.currentPosition.coerceAtLeast(0L)*1000L*speed).toLong())
-        AksaraText("PLAYHEAD · ${activePlan.videoLayers.size} visual · ${activePlan.audioLayers.size} audio layers",size=9f,line=12f,color=AksaraUnifiedGlass.secondary)
-        timelineProject.tracks.forEach{track->
-            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=3.dp,border=Color.Transparent){
-                Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        Column(Modifier.weight(1f)){
-                            AksaraText("${track.kind.name} · ${track.name}",size=10f,weight=650,color=AksaraUnifiedGlass.primary)
-                            AksaraText("${track.segments.size} segments · ${if(track.locked)"Locked" else "Editable"}",size=9f,color=AksaraUnifiedGlass.secondary)
-                        }
-                        if(!track.locked&&track.kind in setOf(TrackKind.VIDEO,TrackKind.AUDIO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)){
-                            MediaAction("Add",{importTargetTrackId=track.id;importTargetKind=track.kind;when(track.kind){
-                                TrackKind.VIDEO->videoPicker.launch(arrayOf("video/*"))
-                                TrackKind.AUDIO->audioPicker.launch(arrayOf("audio/*"))
-                                else->imagePicker.launch(arrayOf("image/*"))
-                            }},Modifier.width(48.dp))
-                        }
-                        if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO){
-                            MediaAction(if(track.muted)"Unmute" else if(track.kind==TrackKind.VIDEO)"Mute audio" else "Mute",
-                                {recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(58.dp))
-                        }
-                        MediaAction(if(track.solo)"Unsolo" else "Solo",{recordUndo();timelineStore.updateTrack(track.id,solo=!track.solo);syncTimeline()},Modifier.width(62.dp))
-                        MediaAction(if(track.locked)"Unlock" else "Lock",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(62.dp))
-                        MediaAction(if(track.visible)"Hide" else "Show",{recordUndo();timelineStore.updateTrack(track.id,visible=!track.visible);syncTimeline()},Modifier.width(58.dp))
+        AksaraText("Timeline",size=14f,weight=700,color=AksaraUnifiedGlass.primary)
+        val scale=12f
+        timelineProject.tracks.forEach { track ->
+            Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Column(Modifier.width(76.dp)) {
+                    AksaraText(track.name,size=10f,weight=650,color=AksaraUnifiedGlass.primary)
+                    AksaraText(track.kind.name,size=8f,color=AksaraUnifiedGlass.secondary)
+                    Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                        if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO) MediaAction(if(track.muted)"Unmute" else "Mute",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(38.dp))
+                        MediaAction(if(track.locked)"Unlock" else "Lock",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(38.dp))
                     }
-                    if(track.segments.isEmpty()) AksaraText("Empty track · import media to add a segment",size=9f,color=AksaraUnifiedGlass.secondary)
-                    track.segments.forEach{segment->
-                        val segmentName=queryDisplayName(context,Uri.parse(segment.assetUri))?:"Timeline segment"
+                }
+                Row(Modifier.weight(1f).height(48.dp).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
+                    var cursorUs=0L
+                    track.segments.sortedBy{it.timelineStartUs}.forEach { segment ->
+                        val gap=(segment.timelineStartUs-cursorUs).coerceAtLeast(0L)
+                        if(gap>0L) Spacer(Modifier.width((gap/1_000_000f*scale).coerceAtLeast(2f).dp))
                         val selected=selectedTrackId==track.id&&selectedSegmentId==segment.id
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                            AksaraText("• ${segmentName.take(23)} · ${formatMediaTime(segment.timelineStartUs/1000L)} → ${formatMediaTime(segment.timelineEndUs/1000L)}",size=9f,line=12f,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary,modifier=Modifier.weight(1f))
-                            MediaAction("Select",{selectTimelineSegment(track.id,segment.id)},Modifier.width(54.dp),enabled=!selected)
-                            MediaAction("Copy",{selectTimelineSegment(track.id,segment.id);duplicateSelected()},Modifier.width(48.dp),enabled=!track.locked)
-                            MediaAction("Remove",{selectTimelineSegment(track.id,segment.id);removeSelectedSegment()},Modifier.width(54.dp),enabled=!track.locked)
-                        }
+                        val segmentWidth=(segment.durationUs/1_000_000f*scale).coerceIn(64f,220f)
+                        MediaAction((queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name).take(16),{selectTimelineSegment(track.id,segment.id)},Modifier.width(segmentWidth.dp),enabled=!selected)
+                        cursorUs=segment.timelineEndUs
                     }
+                    if(track.segments.isEmpty()) AksaraText("Empty",size=9f,color=AksaraUnifiedGlass.secondary)
                 }
             }
         }
-        AksaraText("TIMELINE · ${clips.size} CLIPS",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        clips.indices.forEach{index->
-            val selected=index==selectedIndex
-            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=12.dp,blur=4.dp,border=if(selected)AksaraModalStyle.border else Color.Transparent){
-                Column(Modifier.fillMaxWidth().padding(8.dp)){
-                    Row(verticalAlignment=Alignment.CenterVertically){
-                        AksaraText("${index+1}. ${clipNames.getOrNull(index)?:"Video clip"}",size=11f,weight=if(selected)700 else 500,color=AksaraUnifiedGlass.primary,modifier=Modifier.weight(1f))
-                        MediaAction("Select",{selectClip(index)},Modifier.width(74.dp))
-                    }
-                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        MediaAction("↑",{moveClip(index,-1)},Modifier.weight(1f),enabled=index>0)
-                        MediaAction("↓",{moveClip(index,1)},Modifier.weight(1f),enabled=index<clips.lastIndex)
-                        MediaAction("Duplicate",{if(index==selectedIndex)duplicateSelected()else{selectClip(index);duplicateSelected()}},Modifier.weight(1.4f))
-                        MediaAction("Remove",{selectClip(index);removeSelectedSegment()},Modifier.weight(1f))
-                    }
-                }
-            }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            MediaAction("+ Video",{recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
+            MediaAction("+ Audio",{recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
+            MediaAction("+ Text",{recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
+            MediaAction("+ Image",{recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
         }
-        if(timelineProject.tracks.none{it.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&it.segments.isNotEmpty()})AksaraText("Import video atau imej untuk bina visual timeline.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
-        Spacer(Modifier.height(9.dp))
-        AksaraText("TRIM & PLAYHEAD · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         val timelineDurationMs=(timelineProject.durationUs/speed/1000L).toFloat().coerceAtLeast(1f)
+        Slider(value=player.currentPosition.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={player.seekTo(it.toLong())},valueRange=0f..timelineDurationMs,enabled=timelineProject.durationUs>0L)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            listOf("Edit","Visual","Audio","Export").forEach{page->MediaAction(page,{editorWorkspace=page},Modifier.weight(1f),enabled=editorWorkspace!=page)}
+        }
+        Spacer(Modifier.height(8.dp))
         val selectedSegment=selectedTimelineSegment()
         val selectedTrackLocked=selectedSegment?.let{pair->timelineProject.tracks.firstOrNull{it.id==pair.first}?.locked}?:true
-        Slider(value=player.currentPosition.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={player.seekTo(it.toLong())},valueRange=0f..timelineDurationMs,enabled=selectedSegment!=null)
-        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));selectedSegment?.let{pair->if(timelineProject.tracks.firstOrNull{t->t.id==pair.first}?.kind==TrackKind.VIDEO){val vi=timelineVideoSegments().indexOfFirst{v->v.second.id==pair.second.id};if(vi in clipTrims.indices)clipTrims[vi]=startMs to endMs}}},onValueChangeFinished={commitSelectedTrim();finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
-        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);selectedSegment?.let{pair->if(timelineProject.tracks.firstOrNull{t->t.id==pair.first}?.kind==TrackKind.VIDEO){val vi=timelineVideoSegments().indexOfFirst{v->v.second.id==pair.second.id};if(vi in clipTrims.indices)clipTrims[vi]=startMs to endMs}}},onValueChangeFinished={commitSelectedTrim();finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            MediaAction("Split at playhead",::splitSelected,Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
-            MediaAction("Move −1s",{moveSelectedSegment(-1_000_000L)},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
-            MediaAction("Move +1s",{moveSelectedSegment(1_000_000L)},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
-            MediaAction("Preview trim",{selectedSegment?.second?.let{segment->player.seekTo(((segment.timelineStartUs+((startMs*1000L-segment.sourceStartUs)/segment.speed).toLong())/speed/1000L).toLong())};player.play()},Modifier.weight(1f),enabled=selectedSegment!=null)
-        }
-        Spacer(Modifier.height(12.dp))
-        AksaraText("CANVAS & ROTATION",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf("Original","16:9","9:16","1:1").forEach{value->MediaAction(value,{recordUndo();aspect=value;refreshPreview()},Modifier.weight(1f),enabled=aspect!=value)}
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            MediaAction("Rotate 90°",{recordUndo();rotation=(rotation+90)%360;refreshPreview()},Modifier.weight(1f))
-            MediaAction("Reset rotation",{recordUndo();rotation=0;refreshPreview()},Modifier.weight(1f),enabled=rotation!=0)
-        }
-        Spacer(Modifier.height(12.dp))
-        AksaraText("V2 · TRANSITIONS, FILTERS & COLOR GRADING",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            listOf("Cut","Fade through black").forEach{value->MediaAction(value,{recordUndo();transition=value;refreshPreview()},Modifier.weight(1f),enabled=transition!=value)}
-        }
-        if(transition=="Fade through black"){
-            AksaraText("Fade duration · ${fadeDurationMs.toInt()} ms",size=10f,color=AksaraUnifiedGlass.secondary)
-            Slider(value=fadeDurationMs,onValueChange={if(motionBefore==null)motionBefore=snapshot();fadeDurationMs=it},valueRange=150f..1000f,onValueChangeFinished={finishMotionEdit();refreshPreview()})
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            listOf("Original","B&W","Negative").forEach{value->MediaAction(value,{recordUndo();filter=value;refreshPreview()},Modifier.weight(1f),enabled=filter!=value)}
-        }
-        AksaraText("Brightness · ${"%.2f".format(brightness)}",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=brightness,onValueChange={if(motionBefore==null)motionBefore=snapshot();brightness=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
-        AksaraText("Contrast · ${"%.2f".format(contrast)}",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=contrast,onValueChange={if(motionBefore==null)motionBefore=snapshot();contrast=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf(.5f,1f,1.5f,2f).forEach{value->MediaAction("${value}×",{recordUndo();speed=value;refreshPreview()},Modifier.weight(1f),enabled=speed!=value)}
-        }
-        Spacer(Modifier.height(12.dp))
-        AksaraText("V2 · KEYFRAMED ZOOM & PAN",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Motion bergerak secara linear dari nilai mula ke nilai akhir sepanjang setiap klip.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Zoom · ${"%.2f".format(zoomStart)}× → ${"%.2f".format(zoomEnd)}×",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=zoomStart,onValueChange={beginMotionEdit();zoomStart=it},valueRange=1f..2.5f,onValueChangeFinished={finishMotionEdit()})
-        Slider(value=zoomEnd,onValueChange={beginMotionEdit();zoomEnd=it},valueRange=1f..2.5f,onValueChangeFinished={finishMotionEdit()})
-        AksaraText("Pan X · ${"%.1f".format(panStartX)} → ${"%.1f".format(panEndX)}",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=panStartX,onValueChange={beginMotionEdit();panStartX=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
-        Slider(value=panEndX,onValueChange={beginMotionEdit();panEndX=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
-        AksaraText("Pan Y · ${"%.1f".format(panStartY)} → ${"%.1f".format(panEndY)}",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=panStartY,onValueChange={beginMotionEdit();panStartY=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
-        Slider(value=panEndY,onValueChange={beginMotionEdit();panEndY=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
-        Spacer(Modifier.height(12.dp))
-        AksaraText("TEXT OVERLAY",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
-            BasicTextField(value=overlayText,onValueChange={overlayText=it},modifier=Modifier.fillMaxWidth().padding(12.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),decorationBox={inner->
-                Box{if(overlayText.isBlank())AksaraText("Tambah tajuk atau caption pada video…",size=12f,color=AksaraUnifiedGlass.secondary);inner()}
-            })
-        }
-        Spacer(Modifier.height(12.dp))
-        AksaraText("V4 · TITLE & CAPTION LAYERS",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Text style",size=10f,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Bold","Italic","Regular").forEach{v->MediaAction(v,{recordUndo();overlayStyle=v;refreshPreview()},Modifier.weight(1f),enabled=overlayStyle!=v)}}
-        AksaraText("Position",size=10f,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Top","Center","Bottom").forEach{v->MediaAction(v,{recordUndo();overlayPosition=v;refreshPreview()},Modifier.weight(1f),enabled=overlayPosition!=v)}}
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
-            BasicTextField(value=overlaySubtitle,onValueChange={overlaySubtitle=it},modifier=Modifier.fillMaxWidth().padding(12.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp),decorationBox={inner->Box{if(overlaySubtitle.isBlank())AksaraText("Subtitle / second text layer…",size=11f,color=AksaraUnifiedGlass.secondary);inner()}})
-        }
-        MediaAction("Apply text to preview",{refreshPreview()},Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        AksaraText("V5 · PROJECT & EXPORT",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){BasicTextField(value=projectName,onValueChange={projectName=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp),decorationBox={inner->Box{if(projectName.isBlank())AksaraText("Project name",size=11f,color=AksaraUnifiedGlass.secondary);inner()}})}
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){MediaAction("Save project",{saveProjectPicker.launch("${projectName.ifBlank{"Aksara Project"}}.aksara.json")},Modifier.weight(1f));MediaAction("Load project",{loadProjectPicker.launch(arrayOf("application/json","text/json","*/*"))},Modifier.weight(1f))}
-        AksaraText("Export codec",size=10f,color=AksaraUnifiedGlass.secondary)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("H.264","H.265").forEach{v->MediaAction(v,{recordUndo();outputCodec=v},Modifier.weight(1f),enabled=outputCodec!=v)}}
-        AksaraText("V3 · AUDIO MIXING",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Music volume · ${(musicVolume*100).toInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=musicVolume,onValueChange={if(motionBefore==null)motionBefore=snapshot();musicVolume=it},valueRange=0f..1f,onValueChangeFinished={finishMotionEdit()},enabled=audioUri!=null)
-        AksaraText("Music fade-in · ${musicFadeInMs.toInt()} ms",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=musicFadeInMs,onValueChange={if(motionBefore==null)motionBefore=snapshot();musicFadeInMs=it},valueRange=0f..5000f,onValueChangeFinished={finishMotionEdit()},enabled=audioUri!=null)
-        AksaraText("Original audio · ${(originalVolume*100).toInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=originalVolume,onValueChange={if(motionBefore==null)motionBefore=snapshot();originalVolume=it},valueRange=0f..1f,onValueChangeFinished={finishMotionEdit()},enabled=keepOriginalAudio)
-        AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-        AksaraSettingsRow(audioName?:"No background music","audio",{
-            if(audioUri!=null){
-                val track=timelineProject.tracks.firstOrNull{it.kind==TrackKind.AUDIO&&it.segments.any{segment->segment.assetUri==audioUri.toString()}}
-                val segment=track?.segments?.firstOrNull{it.assetUri==audioUri.toString()}
-                if(track?.locked==true){status="Audio track terkunci."}
-                else{
-                    recordUndo()
-                    if(track!=null&&segment!=null)timelineStore.remove(track.id,segment.id,ripple=true)
-                    audioUri=null;audioName=null;syncTimeline();status="Background music dibuang"
+        when(editorWorkspace){
+            "Edit" -> {
+                AksaraText(title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
+                AksaraText("${formatMediaTime(startMs)} / ${formatMediaTime(endMs)}",size=10f,color=AksaraUnifiedGlass.secondary)
+                Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+                Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration)},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    MediaAction("Split",{splitSelected()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
+                    MediaAction("Duplicate",{duplicateSelected()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
+                    MediaAction("Remove",{removeSelectedSegment()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
                 }
-            }else audioPicker.launch(arrayOf("audio/*"))
-        },iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow(if(keepOriginalAudio)"Keep clip audio" else "Mute clip audio","audio",{recordUndo();keepOriginalAudio=!keepOriginalAudio;refreshPreview()},iconColor=AksaraUnifiedGlass.primary)
-        Spacer(Modifier.height(10.dp))
-        MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=clips.isNotEmpty()&&!exporting)
-        AksaraText(status,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
-        AksaraText("Export ke Movies/Aksara · Media3 Transformer · Multi-clip, split, trim, filter, speed, motion, canvas dan audio diproses secara setempat.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    MediaAction("Move −1s",{moveSelectedSegment(-1_000_000L)},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
+                    MediaAction("Move +1s",{moveSelectedSegment(1_000_000L)},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
+                }
+            }
+            "Visual" -> {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Original","16:9","9:16","1:1").forEach{v->MediaAction(v,{recordUndo();aspect=v;refreshPreview()},Modifier.weight(1f),enabled=aspect!=v)}}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    MediaAction("Rotate 90°",{recordUndo();rotation=(rotation+90)%360;refreshPreview()},Modifier.weight(1f))
+                    MediaAction("Reset",{recordUndo();rotation=0;refreshPreview()},Modifier.weight(1f),enabled=rotation!=0)
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Cut","Fade through black").forEach{v->MediaAction(v,{recordUndo();transition=v;refreshPreview()},Modifier.weight(1f),enabled=transition!=v)}}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Original","B&W","Negative").forEach{v->MediaAction(v,{recordUndo();filter=v;refreshPreview()},Modifier.weight(1f),enabled=filter!=v)}}
+                AksaraText("Brightness · ${"%.2f".format(brightness)}",size=10f,color=AksaraUnifiedGlass.secondary)
+                Slider(value=brightness,onValueChange={brightness=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo();refreshPreview()})
+                AksaraText("Contrast · ${"%.2f".format(contrast)}",size=10f,color=AksaraUnifiedGlass.secondary)
+                Slider(value=contrast,onValueChange={contrast=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo();refreshPreview()})
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf(.5f,1f,1.5f,2f).forEach{v->MediaAction("${v}×",{recordUndo();speed=v;refreshPreview()},Modifier.weight(1f),enabled=speed!=v)}}
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
+                    BasicTextField(value=overlayText,onValueChange={overlayText=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp))
+                }
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
+                    BasicTextField(value=overlaySubtitle,onValueChange={overlaySubtitle=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp))
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Bold","Italic","Regular").forEach{v->MediaAction(v,{recordUndo();overlayStyle=v;refreshPreview()},Modifier.weight(1f),enabled=overlayStyle!=v)}}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Top","Center","Bottom").forEach{v->MediaAction(v,{recordUndo();overlayPosition=v;refreshPreview()},Modifier.weight(1f),enabled=overlayPosition!=v)}}
+                MediaAction("Apply text",{refreshPreview()},Modifier.fillMaxWidth())
+            }
+            "Audio" -> {
+                AksaraSettingsRow(audioName?: "No background music","audio",{if(audioUri==null)audioPicker.launch(arrayOf("audio/*")) else {audioUri=null;audioName=null;syncTimeline()}},iconColor=AksaraUnifiedGlass.primary)
+                AksaraText("Music · ${(musicVolume*100).toInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
+                Slider(value=musicVolume,onValueChange={musicVolume=it},valueRange=0f..1f,onValueChangeFinished={recordUndo();refreshPreview()},enabled=audioUri!=null)
+                AksaraText("Fade in · ${musicFadeInMs.toInt()} ms",size=10f,color=AksaraUnifiedGlass.secondary)
+                Slider(value=musicFadeInMs,onValueChange={musicFadeInMs=it},valueRange=0f..5000f,onValueChangeFinished={recordUndo();refreshPreview()},enabled=audioUri!=null)
+                AksaraText("Original audio · ${(originalVolume*100).toInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
+                Slider(value=originalVolume,onValueChange={originalVolume=it},valueRange=0f..1f,onValueChangeFinished={recordUndo();refreshPreview()},enabled=keepOriginalAudio)
+                MediaAction(if(keepOriginalAudio)"Mute original audio" else "Keep original audio",{recordUndo();keepOriginalAudio=!keepOriginalAudio;refreshPreview()},Modifier.fillMaxWidth())
+            }
+            else -> {
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
+                    BasicTextField(value=projectName,onValueChange={projectName=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp))
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    MediaAction("Save project",{saveProjectPicker.launch("${projectName.ifBlank{"Aksara Project"}}.aksara.json")},Modifier.weight(1f))
+                    MediaAction("Load project",{loadProjectPicker.launch(arrayOf("application/json","text/json","*/*"))},Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("H.264","H.265").forEach{v->MediaAction(v,{recordUndo();outputCodec=v},Modifier.weight(1f),enabled=outputCodec!=v)}}
+                MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=timelineProject.durationUs>0L&&!exporting)
+                AksaraText(status,size=11f,color=AksaraUnifiedGlass.secondary)
+            }
+        }
     }
 }
 
