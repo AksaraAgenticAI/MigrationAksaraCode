@@ -386,7 +386,7 @@ private fun AksaraBrowserScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AksaraIcon("globe", Modifier.size(20.dp), Color.White)
+                        AksaraIcon("globe", Modifier.size(20.dp), AksaraUnifiedGlass.primary)
                         Column(
                             Modifier.widthIn(min = 72.dp, max = 92.dp),
                             verticalArrangement = Arrangement.Center
