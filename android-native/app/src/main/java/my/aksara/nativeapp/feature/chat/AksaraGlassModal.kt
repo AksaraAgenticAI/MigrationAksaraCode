@@ -21,8 +21,8 @@ import my.aksara.nativeapp.core.design.*
 internal object AksaraModalStyle {
     val radius = 27.dp
     val blur = 4.dp
-    val border = Color(244, 217, 176, 94)
-    val scrim = Color(2, 6, 13, 54)
+    val border get()=AksaraThemeState.edge.copy(alpha=.9f)
+    val scrim get()=if(AksaraThemeState.isLight)Color.Black.copy(alpha=.18f) else Color.White.copy(alpha=.12f)
     val side = 21.dp
 }
 
