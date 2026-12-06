@@ -34,7 +34,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="behind_the_rose_wall",
+    val wallpaper:String="moonlight_farewell",
     val revision:Long=0L
 )
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
@@ -80,7 +80,7 @@ internal fun migratedAppearanceHex(raw:String?):String {
 internal val builtInWallpaperIds=setOf(
     "behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat","the_opened_heavens",
-    "twilight_butterfly_meadow","veil_of_clouds","where_shadow_meets_light"
+    "veil_of_clouds","where_shadow_meets_light"
 )
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
@@ -94,7 +94,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","behind_the_rose_wall")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"behind_the_rose_wall"
+        wallpaper=prefs.getString("wallpaper","moonlight_farewell")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"moonlight_farewell"
     ))
         private set
     init { AksaraThemeState.set(state.theme) }
