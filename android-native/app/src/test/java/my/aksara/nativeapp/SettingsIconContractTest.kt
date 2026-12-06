@@ -29,7 +29,7 @@ class SettingsIconContractTest {
     }
     @Test fun hubOnlyContainsUserFacingApplications(){
         val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
-        assertEquals(listOf("external-home","browser","literary-notice","studio","game-hub"),routes)
+        assertEquals(listOf("external-home","browser","literary-notice","game-hub","studio"),routes)
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
         assertEquals(5, SettingsCategoryIcons.size)
@@ -48,10 +48,10 @@ class SettingsIconContractTest {
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }
     }
-    @Test fun documentsEntryPrecedesPluginsInAttachmentMenu() {
-        val documents= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Documents" }
+    @Test fun pluginsEntryPrecedesDocumentsInAttachmentMenu() {
         val plugins= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Plugins" }
-        assertTrue(documents>=0 && plugins>documents)
-        assertEquals("document-intelligence",my.aksara.nativeapp.feature.chat.attachmentMenuItems[documents].icon)
+        val documents= my.aksara.nativeapp.feature.chat.attachmentMenuItems.indexOfFirst { it.label=="Documents" }
+        assertTrue(plugins>=0 && documents>plugins)
+        assertEquals("plugin",my.aksara.nativeapp.feature.chat.attachmentMenuItems[plugins].icon)
     }
 }
