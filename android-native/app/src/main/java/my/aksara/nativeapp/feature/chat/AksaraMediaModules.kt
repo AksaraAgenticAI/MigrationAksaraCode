@@ -378,7 +378,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var trimBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
     var motionBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
 
-    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY,musicVolume,originalVolume,musicFadeInMs,overlaySubtitle,overlayStyle,overlayPosition,outputCodec,projectName,timelineProject)
+    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY,musicVolume,originalVolume,musicFadeInMs,overlaySubtitle,overlayStyle,overlayPosition,outputCodec,projectName,timelineProject,selectedTrackId,selectedSegmentId)
     renderSettingsProvider = { VideoEditorMedia3Pipeline.RenderSettings(
         aspect=aspect,rotationDegrees=rotation.toFloat(),filter=filter,brightness=brightness,contrast=contrast,
         zoomStart=zoomStart,zoomEnd=zoomEnd,panStartX=panStartX,panEndX=panEndX,panStartY=panStartY,panEndY=panEndY,
@@ -407,9 +407,15 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         overlaySubtitle=value.overlaySubtitle;overlayStyle=value.overlayStyle;overlayPosition=value.overlayPosition;outputCodec=value.outputCodec;projectName=value.projectName
         timelineStore=VideoEditorStore(value.timelineProject)
         timelineProject=value.timelineProject
-        selectedTrackId=null;selectedSegmentId=null
+        selectedTrackId=value.selectedTrackId;selectedSegmentId=value.selectedSegmentId
         refreshPreview()
-        if(clips.isNotEmpty()){
+        val restoredTrack=selectedTrackId?.let{id->timelineProject.tracks.firstOrNull{it.id==id}}
+        val restoredSegment=restoredTrack?.segments?.firstOrNull{it.id==selectedSegmentId}
+        if(restoredTrack!=null&&restoredSegment!=null){
+            title=queryDisplayName(context,Uri.parse(restoredSegment.assetUri))?:restoredTrack.name
+            startMs=restoredSegment.sourceStartUs/1000L;endMs=restoredSegment.sourceEndUs/1000L;duration=restoredSegment.assetDurationUs/1000L
+            player.seekTo((restoredSegment.timelineStartUs/speed/1000L).toLong())
+        }else if(clips.isNotEmpty()){
             val pair=timelineProject.tracks.filter{it.kind==TrackKind.VIDEO}.flatMap{track->track.segments.map{track.id to it}}.sortedBy{it.second.timelineStartUs}.getOrNull(selectedIndex)
             if(pair!=null){
                 selectedTrackId=pair.first;selectedSegmentId=pair.second.id
@@ -981,7 +987,8 @@ private data class VideoEditorSnapshot(
     val audioUri:Uri?,val audioName:String?,val speed:Float,val filter:String,val transition:String,val fadeDurationMs:Float,
     val brightness:Float,val contrast:Float,val zoomStart:Float,val zoomEnd:Float,val panStartX:Float,val panEndX:Float,
     val panStartY:Float,val panEndY:Float,
-    val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String,val timelineProject:VideoEditorProject
+    val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String,val timelineProject:VideoEditorProject,
+    val selectedTrackId:String?,val selectedSegmentId:String?
 )
 
 private fun readMediaDurationUs(context:Context,uri:Uri):Long? {
