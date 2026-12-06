@@ -45,7 +45,7 @@ function validate(p){
  if(n.purpose!==purpose||purpose!=="chat"&&n.task!==purpose)throw fail(400,"Native purpose tidak sepadan.");
  const rawQ=typeof p.question==="string"?p.question.trim():"";
  const visionSearchRequested=p.cameraVisionSearch===true||rawQ.startsWith("CAMERA_VISION_SEARCH:");
- const q=rawQ.replace(/^CAMERA_VISION_SEARCH:\\s*/i,"").trim();
+ const q=rawQ.replace(/^CAMERA_VISION_SEARCH:\s*/i,"").trim();
  if(q.length>32000||!["health","summary","semantic","benchmark"].includes(purpose)&&!q)throw fail(400,"Soalan tidak sah.");
  if(p.history!=null&&!Array.isArray(p.history))throw fail(400,"Sejarah tidak sah.");
  const raw=Array.isArray(p.history)?p.history:[];
