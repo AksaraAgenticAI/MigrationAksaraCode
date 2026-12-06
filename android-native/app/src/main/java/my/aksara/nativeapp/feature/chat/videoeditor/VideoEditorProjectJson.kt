@@ -41,6 +41,7 @@ object VideoEditorProjectJson {
                                     put("assetUri", segment.assetUri)
                                     put("sourceStartUs", segment.sourceStartUs)
                                     put("sourceEndUs", segment.sourceEndUs)
+                                    put("assetDurationUs", segment.assetDurationUs)
                                     put("timelineStartUs", segment.timelineStartUs)
                                     put("timelineDurationUs", segment.timelineDurationUs)
                                     put("speed", segment.speed.toDouble())
@@ -131,6 +132,7 @@ object VideoEditorProjectJson {
                     assetUri = segmentJson.getString("assetUri"),
                     sourceStartUs = segmentJson.getLong("sourceStartUs"),
                     sourceEndUs = segmentJson.getLong("sourceEndUs"),
+                    assetDurationUs = segmentJson.optLong("assetDurationUs", segmentJson.getLong("sourceEndUs")),
                     timelineStartUs = segmentJson.getLong("timelineStartUs"),
                     timelineDurationUs = segmentJson.getLong("timelineDurationUs"),
                     speed = segmentJson.optDouble("speed", 1.0).toFloat(),
