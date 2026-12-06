@@ -2,6 +2,15 @@ package my.aksara.nativeapp.feature.chat
 
 /** The input picker is category-specific; the reader still validates actual MIME and bytes. */
 object AttachmentSendPolicy {
+    enum class PickerRoute { Photos, Videos, Audio, Documents }
+
+    fun pickerRoute(category: String): PickerRoute = when (category) {
+        "Foto" -> PickerRoute.Photos
+        "Video" -> PickerRoute.Videos
+        "Audio" -> PickerRoute.Audio
+        else -> PickerRoute.Documents
+    }
+
     fun mimeTypes(category: String): Array<String> = when (category) {
         "Foto" -> arrayOf("image/*")
         "Video" -> arrayOf("video/*")
