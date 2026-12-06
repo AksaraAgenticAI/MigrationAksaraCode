@@ -248,6 +248,10 @@ private val iconPaths = mapOf(
     "info" to listOf("M12 22a10 10 0 1 0 0-20a10 10 0 1 0 0 20Z","M12 11v6M12 7v.2"),
     "microchip" to listOf("M6 6h12v12H6Z","M9 9h6v6H9Z","M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"),
     "edit" to listOf("M4 20l4-1 12-12-3-3L5 16Z","M15 6l3 3"),
+    "copy" to listOf("M8 8h12v13H8Z","M16 8V4H4v13h4"),
+    "repeat" to listOf("M17 2l4 4-4 4","M3 11V9a3 3 0 0 1 3-3h15","M7 22l-4-4 4-4","M21 13v2a3 3 0 0 1-3 3H3"),
+    "pencil" to listOf("M4 20l4-1 12-12-3-3L5 16Z","M15 6l3 3"),
+    "git-branch" to listOf("M6 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 17a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM18 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 9v8M18 9c0 5-12 2-12 8"),
     "menu" to listOf("M4 6h16M4 12h16M4 18h16"),
     "search" to listOf("M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z", "m16 16 5 5"),
     // Unique semantic identities, shared 24dp stroke treatment with all native icons.
