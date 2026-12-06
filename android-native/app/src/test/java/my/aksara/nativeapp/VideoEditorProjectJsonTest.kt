@@ -31,9 +31,8 @@ class VideoEditorProjectJsonTest {
         )
         return VideoEditorProject(
             id = "project-1", name = "Test edit", width = 1080, height = 1920, frameRate = 60,
-            tracks = listOf(video, audio),
-            transitions = listOf(TimelineTransition("transition-1", "clip-a", "clip-a-copy", TransitionKind.CROSS_DISSOLVE, 400_000))
-        ).let { it.copy(transitions = emptyList()) }
+            tracks = listOf(video, audio)
+        )
     }
 
     @Test fun projectRoundTripsAllTrackSegmentAndEffectData() {
