@@ -944,7 +944,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
-            wide=studio||video,minimum=if(showActions)196.dp else 0.dp)
+            wide=studio||video,minimum=if(showActions)220.dp else 170.dp)
         val timestamp=fixedTimestamp?:message.at
         val date=remember(timestamp){ChatDateFormatter.format(Instant.ofEpochMilli(timestamp))}
         val time=remember(timestamp){ChatTimeFormatter.format(Instant.ofEpochMilli(timestamp))}
