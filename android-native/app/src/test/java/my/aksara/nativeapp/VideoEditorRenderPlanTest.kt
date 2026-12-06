@@ -68,4 +68,11 @@ class VideoEditorRenderPlanTest {
         assertTrue(plan.videoLayers.isEmpty())
         assertTrue(plan.audioLayers.isEmpty())
     }
+    @Test fun lockedTrackRemainsVisibleInRenderPlan() {
+        val original = project()
+        val lockedVideo = original.tracks.first().copy(locked = true)
+        val plan = TimelineRenderPlan.build(original.copy(tracks = listOf(lockedVideo, original.tracks.last())), 1_000_000)
+        assertEquals(1, plan.videoLayers.size)
+        assertEquals(1, plan.audioLayers.size)
+    }
 }
