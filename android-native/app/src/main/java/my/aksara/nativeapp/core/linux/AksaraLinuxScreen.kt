@@ -472,7 +472,7 @@ private fun trimKaliDragonPadding(bitmap: Bitmap): Bitmap {
     return Bitmap.createBitmap(bitmap, left, top, right - left + 1, bottom - top + 1)
 }
 
-private val LinuxDeckCrimson = Color(0xFFEF4444)
+private val LinuxDeckCrimson get()=AksaraThemeState.foreground
 private val LinuxDeckMint = Color(0xFF8CE2CC)
 private val LinuxDeckBlue = Color(0xFFFF8888)
 private val LinuxDeckRose = Color(0xFFFFA9A9)
