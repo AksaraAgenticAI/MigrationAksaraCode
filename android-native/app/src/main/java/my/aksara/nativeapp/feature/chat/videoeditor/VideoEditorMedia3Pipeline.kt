@@ -220,19 +220,19 @@ object VideoEditorMedia3Pipeline {
         val volumeFrames = segment.keyframes.filter { it.property == KeyframeProperty.VOLUME }.sortedBy { it.timeUs }
         val gain = object : GainProvider {
             override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float {
-                val timeUs = samplePosition * 1_000_000L / sampleRate
+                val timeUs = (samplePosition * 1_000_000L / sampleRate * playbackRate).toLong()
                 val base = TimelineRenderPlan.evaluate(volumeFrames, timeUs, segment.volume)
                 val fade = if (fadeInUs > 0L) (timeUs.toFloat() / fadeInUs.toFloat()).coerceIn(0f, 1f) else 1f
                 return (base * gainMultiplier * fade).coerceIn(0f, 1f)
             }
 
             override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long {
-                val timeUs = samplePosition * 1_000_000L / sampleRate
+                val timeUs = (samplePosition * 1_000_000L / sampleRate * playbackRate).toLong()
                 if (getGainFactorAtSamplePosition(samplePosition, sampleRate) != 1f) return C.TIME_UNSET
                 val nextKeyframe = volumeFrames.firstOrNull { it.timeUs > timeUs }?.timeUs
                 val nextFadeBoundary = fadeInUs.takeIf { it > timeUs }
                 val nextBoundary = listOfNotNull(nextKeyframe, nextFadeBoundary).minOrNull()
-                return nextBoundary?.let { it * sampleRate / 1_000_000L } ?: C.TIME_END_OF_SOURCE
+                return nextBoundary?.let { (it / playbackRate).toLong() * sampleRate / 1_000_000L } ?: C.TIME_END_OF_SOURCE
             }
         }
         val channelMixer = ChannelMixingAudioProcessor().apply {
