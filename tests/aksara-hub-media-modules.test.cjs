@@ -44,6 +44,11 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/ExoPlayer\.Builder/);
  assert.match(modules,/Transformer\.Builder/);
  assert.match(modules,/setClippingConfiguration/);
+ assert.match(modules,/splitSelected/);assert.match(modules,/duplicateSelected/);
+ assert.match(modules,/undoStack/);assert.match(modules,/redoStack/);
+ assert.match(modules,/RgbFilter\.createGrayscaleFilter/);assert.match(modules,/RgbFilter\.createInvertedFilter/);
+ assert.match(modules,/SpeedProvider/);assert.match(modules,/\.setSpeed\(speedProvider\)/);
+ assert.match(modules,/MatrixTransformation/);assert.match(modules,/zoomStart/);assert.match(modules,/panEndY/);
  assert.match(modules,/Environment\.DIRECTORY_MOVIES\+"\/Aksara"/);
  assert.match(service,/MediaSessionService/);
  assert.match(manifest,/FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
