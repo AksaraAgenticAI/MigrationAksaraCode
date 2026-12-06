@@ -86,22 +86,42 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val controllerState= rememberAksaraMediaController(context)
     val controller=controllerState.first
     val playing=controllerState.second
+    val scope= rememberCoroutineScope()
     var selectedNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(false) }
     var repeat by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
+    var provider by remember { mutableStateOf(AksaraStreamProvider.AUDIUS) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<AksaraStreamTrack>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var searchError by remember { mutableStateOf<String?>(null) }
     val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if(uris.isNotEmpty()) {
             uris.forEach { uri -> runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
             selectedNames=uris.mapIndexed { index,uri -> queryDisplayName(context,uri) ?: "Track ${index+1}" }
-            val items=uris.mapIndexed { index,uri ->
+            pendingItems=uris.mapIndexed { index,uri ->
                 MediaItem.Builder().setUri(uri).setMediaMetadata(
                     MediaMetadata.Builder().setTitle(selectedNames[index]).build()
                 ).build()
             }
-            pendingItems=items
+        }
+    }
+    fun playTrack(track:AksaraStreamTrack) {
+        val mediaItem=track.toMediaItem()
+        controller?.setMediaItem(mediaItem)
+        controller?.prepare()
+        controller?.play()
+        selectedNames=listOf(track.queueLabel())
+    }
+    fun addTrack(track:AksaraStreamTrack) {
+        controller?.addMediaItem(track.toMediaItem())
+        selectedNames=selectedNames+track.queueLabel()
+        if(controller?.mediaItemCount==1) {
+            controller.prepare()
+            controller.play()
         }
     }
     LaunchedEffect(controller,pendingItems) {
@@ -130,17 +150,67 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             delay(500)
         }
     }
-    MediaModuleFrame("Music Player","Local audio · Offline playback · Queue & playlists",onBack) {
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(190.dp),radius=20.dp,blur=9.dp,border=Color.Transparent) {
+    MediaModuleFrame("Music Player","Streaming catalog · Local files · Background playback",onBack) {
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(164.dp),radius=20.dp,blur=9.dp,border=Color.Transparent) {
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                AksaraText("♫",size=54f,color=AksaraUnifiedGlass.primary)
-                AksaraText(controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Pilih muzik daripada peranti",size=15f,weight=650,color=AksaraUnifiedGlass.primary)
+                AksaraText("♫",size=48f,color=AksaraUnifiedGlass.primary)
+                AksaraText(controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Cari muzik untuk mula streaming",size=15f,weight=650,color=AksaraUnifiedGlass.primary)
                 AksaraText(if(playing)"Now playing" else "Aksara Music",size=10f,color=AksaraUnifiedGlass.secondary)
             }
         }
-        Spacer(Modifier.height(12.dp))
-        MediaAction("Add music", { picker.launch(arrayOf("audio/*")) },Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            AksaraStreamProvider.entries.forEach { item ->
+                MediaAction(if(provider==item) "${item.label} ✓" else item.label,{provider=item;results=emptyList();searchError=null},Modifier.weight(1f))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=14.dp,blur=5.dp,border=AksaraModalStyle.border) {
+            Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
+                if(query.isBlank()) AksaraText("Cari lagu, artis atau stesen radio",size=12f,color=AksaraUnifiedGlass.secondary)
+                BasicTextField(
+                    value=query,
+                    onValueChange={query=it},
+                    singleLine=true,
+                    textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),
+                    modifier=Modifier.fillMaxWidth()
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        MediaAction(if(searching)"Searching…" else "Search streaming catalog",{
+            if(query.isNotBlank()&&!searching) scope.launch {
+                searching=true
+                searchError=null
+                results=emptyList()
+                try {
+                    results=AksaraStreamingCatalog.search(provider,query)
+                    if(results.isEmpty()) searchError="Tiada hasil ditemui daripada ${provider.label}."
+                } catch(error:Exception) {
+                    searchError=error.message ?: "Provider tidak dapat dicapai."
+                } finally {
+                    searching=false
+                }
+            }
+        },Modifier.fillMaxWidth(),enabled=!searching&&query.isNotBlank())
+        searchError?.let { AksaraText(it,size=11f,line=16f,color=AksaraUnifiedGlass.secondary) }
+        results.forEach { track ->
+            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    AksaraText(track.title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
+                    AksaraText("${track.artist} · ${track.provider.label}",size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(track.capability,size=9f,color=AksaraUnifiedGlass.secondary)
+                    track.licenseUrl?.let { AksaraText("License: $it",size=9f,color=AksaraUnifiedGlass.secondary) }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        MediaAction("Play",{playTrack(track)},Modifier.weight(1f),enabled=controller!=null)
+                        MediaAction("Add to queue",{addTrack(track)},Modifier.weight(1f),enabled=controller!=null)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        MediaAction("Add local music",{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
         Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..(duration.coerceAtLeast(1L).toFloat()))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             AksaraText(formatMediaTime(position),size=10f,color=AksaraUnifiedGlass.secondary)
@@ -154,12 +224,12 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             MediaAction("Next",{controller?.seekToNextMediaItem()},Modifier.weight(1f),enabled=controller!=null)
             MediaAction(if(repeat==Player.REPEAT_MODE_ONE)"Repeat 1" else "Repeat",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f))
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         AksaraText("PLAY QUEUE · ${selectedNames.size}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         selectedNames.forEachIndexed { index,name ->
             AksaraSettingsRow(name,"audio",{controller?.seekTo(index,0L);controller?.play()},iconColor=AksaraUnifiedGlass.primary)
         }
-        if(selectedNames.isEmpty()) AksaraText("Fail audio yang dipilih akan muncul dalam queue. Main balik berjalan secara setempat tanpa sambungan internet.",size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+        if(selectedNames.isEmpty()) AksaraText("Pilih provider untuk mencari katalog streaming, atau mainkan fail audio daripada peranti.",size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
     }
 }
 
