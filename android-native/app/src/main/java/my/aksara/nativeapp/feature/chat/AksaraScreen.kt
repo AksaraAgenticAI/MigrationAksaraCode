@@ -1011,13 +1011,13 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
                             FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
                                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",
+                                    Modifier.heightIn(min=40.dp).clip(CircleShape).clickable{onListen()}.padding(horizontal=8.dp,vertical=11.dp),
+                                    size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
                                 if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy)
                                 if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse"){onReuse(message.text)}
                                 if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit)
                                 if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch)
-                                if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",
-                                    Modifier.heightIn(min=40.dp).clip(CircleShape).clickable{onListen()}.padding(horizontal=8.dp,vertical=11.dp),
-                                    size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
                                 if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),
                                     Modifier.heightIn(min=40.dp).clip(CircleShape).clickable{onRetry()}.padding(horizontal=8.dp,vertical=11.dp),
                                     size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
