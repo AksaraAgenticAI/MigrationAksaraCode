@@ -304,7 +304,6 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
     var timelineStore by remember { mutableStateOf(VideoEditorStore(initialTimelineProject)) }
     var timelineProject by remember { mutableStateOf(timelineStore.project) }
-
     var activeComposition by remember{mutableStateOf<Composition?>(null)}
     fun refreshPreview(){
         val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
@@ -391,12 +390,11 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         panStartX=value.panStartX;panEndX=value.panEndX;panStartY=value.panStartY;panEndY=value.panEndY
         musicVolume=value.musicVolume;originalVolume=value.originalVolume;musicFadeInMs=value.musicFadeInMs
         overlaySubtitle=value.overlaySubtitle;overlayStyle=value.overlayStyle;overlayPosition=value.overlayPosition;outputCodec=value.outputCodec;projectName=value.projectName
-        if(clips.isNotEmpty()){
-            title=clipNames.getOrNull(selectedIndex)?: "Video clip"
-            val trim=clipTrims.getOrNull(selectedIndex)
-            startMs=trim?.first?:0L;endMs=trim?.second?:0L;duration=0L
-            player.setMediaItem(MediaItem.fromUri(clips[selectedIndex]));player.prepare();player.setPlaybackSpeed(speed)
-        }else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L;player.clearMediaItems()}
+        timelineStore=VideoEditorStore(value.timelineProject)
+        timelineProject=value.timelineProject
+        refreshPreview()
+        if(clips.isNotEmpty())selectClip(selectedIndex)
+        else{title="Belum pilih klip";startMs=0L;endMs=0L;duration=0L}
     }
     fun undo(){if(undoStack.isNotEmpty()){redoStack.add(snapshot());restoreSnapshot(undoStack.removeAt(undoStack.lastIndex));status="Undo · perubahan dipulihkan"}}
     fun redo(){if(redoStack.isNotEmpty()){undoStack.add(snapshot());restoreSnapshot(redoStack.removeAt(redoStack.lastIndex));status="Redo · perubahan digunakan"}}
@@ -407,7 +405,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val segment=timelineVideoSegments().getOrNull(index)?.second
         if(segment!=null){
             startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
-            duration=(readMediaDurationUs(context,clips[index])?:segment.sourceEndUs)/1000L
+            duration=segment.sourceEndUs/1000L
             player.seekTo(segment.timelineStartUs/1000L)
         }else{
             val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L
@@ -725,7 +723,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         AksaraText("Contrast · ${"%.2f".format(contrast)}",size=10f,color=AksaraUnifiedGlass.secondary)
         Slider(value=contrast,onValueChange={if(motionBefore==null)motionBefore=snapshot();contrast=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf(.5f,1f,1.5f,2f).forEach{value->MediaAction("${value}×",{recordUndo();speed=value;player.setPlaybackSpeed(value)},Modifier.weight(1f),enabled=speed!=value)}
+            listOf(.5f,1f,1.5f,2f).forEach{value->MediaAction("${value}×",{recordUndo();speed=value;player.setPlaybackParameters(androidx.media3.common.PlaybackParameters(value,1f))},Modifier.weight(1f),enabled=speed!=value)}
         }
         Spacer(Modifier.height(12.dp))
         AksaraText("V2 · KEYFRAMED ZOOM & PAN",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
@@ -787,7 +785,7 @@ private data class VideoEditorSnapshot(
     val audioUri:Uri?,val audioName:String?,val speed:Float,val filter:String,val transition:String,val fadeDurationMs:Float,
     val brightness:Float,val contrast:Float,val zoomStart:Float,val zoomEnd:Float,val panStartX:Float,val panEndX:Float,
     val panStartY:Float,val panEndY:Float,
-    val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String
+    val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String,val timelineProject:VideoEditorProject
 )
 
 private fun readMediaDurationUs(context:Context,uri:Uri):Long? {
