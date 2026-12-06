@@ -36,7 +36,7 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/ExoPlayer\.Builder/);
  assert.match(modules,/Transformer\.Builder/);
  assert.match(modules,/setClippingConfiguration/);
- assert.match(modules,/Movies\/Aksara/);
+ assert.match(modules,/Environment\.DIRECTORY_MOVIES\+"\/Aksara"/);
  assert.match(service,/MediaSessionService/);
  assert.match(manifest,/FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
  assert.match(manifest,/AksaraMediaSessionService/);
