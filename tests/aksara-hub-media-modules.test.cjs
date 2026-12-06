@@ -6,15 +6,17 @@ const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src");
 const read=(p)=>fs.readFileSync(path.join(root,p),"utf8");
 
-test("Aksara Hub exposes the three native media modules in the agreed order",()=>{
+test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
- const labels=["Main Website","Browser","Sastera","Play Station","Image Generation","Music Player","Video Player","Video Editor"];
- const routes=["external-home","browser","literary-notice","game-hub","studio","music-player","video-player","video-editor"];
+ const labels=["Main Website","Browser","Sastera","Play Station","Image Generation","Music Player","Video Editor"];
+ const routes=["external-home","browser","literary-notice","game-hub","studio","music-player","video-editor"];
  const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
  for(const label of labels.slice(5)) assert.ok(hub.includes('HubDestination("'+label+'"'));
  assert.match(hub,/preferredHeight=445\.dp/);
+ assert.match(hub,/HubDestination\\("Video Editor","Timeline · Effects · Export","video","video-editor"\\)/);
+ assert.doesNotMatch(hub,/HubDestination\\("Video Player"/);
 });
 
 test("Media modules route through the existing Aksara overlay and Liquid Glass system",()=>{
@@ -22,7 +24,8 @@ test("Media modules route through the existing Aksara overlay and Liquid Glass s
  const modules=read("main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
  const screen=read("main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
  assert.ok(screen.includes('"media","game-hub","music-player","video-player","video-editor","linux-observe","studio-observe","studio"->"portal"'));
- assert.match(overlay,/setOf\("music-player","video-player","video-editor"\)/);
+ assert.match(overlay,/setOf\("music-player","video-editor"\)/);
+ assert.doesNotMatch(overlay,/video-player/);
  assert.match(overlay,/AksaraMediaModuleScreen\(kind,onBack=onClose\)/);
  assert.match(modules,/AksaraGlassSurface/);
  assert.match(modules,/AksaraDialogHeader/);
@@ -36,6 +39,7 @@ test("Media3 playback, background session and offline Transformer export are wir
  const modules=read("main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
  const service=read("main/java/my/aksara/nativeapp/feature/chat/AksaraMediaSessionService.kt");
  for(const artifact of ["media3-exoplayer","media3-exoplayer-hls","media3-session","media3-ui","media3-transformer"]) assert.ok(gradle.includes("androidx.media3:"+artifact+":$media3Version"));
+ assert.doesNotMatch(modules,/AksaraVideoPlayer|video-player/);
  assert.match(modules,/ExoPlayer\.Builder/);
  assert.match(modules,/Transformer\.Builder/);
  assert.match(modules,/setClippingConfiguration/);
