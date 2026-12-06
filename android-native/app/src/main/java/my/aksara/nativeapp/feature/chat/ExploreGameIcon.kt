@@ -35,7 +35,7 @@ internal fun ExploreGameIcon(kind: String, modifier: Modifier = Modifier) {
                     lineTo(8f,14f); lineTo(10f,17f); lineTo(15f,15f)
                     cubicTo(15f,19f,10f,19f,10f,22f); close()
                 }
-                drawPath(knight, Brush.linearGradient(listOf(Color(0xFF69506C),Color(0xFF191B2D))))
+                drawPath(knight, Brush.linearGradient(listOf(if(AksaraThemeState.isLight)Color(0xFFE8E8E8) else Color(0xFF292929),tile)))
                 drawPath(knight, edge, style = Stroke(1.3f))
                 drawCircle(gold,1f,Offset(16f,10.5f))
                 drawLine(violet,Offset(8f,27f),Offset(24f,27f),1.4f)
@@ -47,7 +47,7 @@ internal fun ExploreGameIcon(kind: String, modifier: Modifier = Modifier) {
                         moveTo(points[0].x,points[0].y)
                         points.drop(1).forEach { lineTo(it.x,it.y) }; close()
                     }
-                    drawPath(blade,Brush.linearGradient(listOf(tone,Color(0xFF42405B))))
+                    drawPath(blade,Brush.linearGradient(listOf(tone,tile)))
                     drawPath(blade,tone,style=Stroke(.8f))
                     drawLine(tone,point(18f,24f),point(25f,18f),2f)
                     drawLine(tone,point(22f,23f),point(26f,27f),2.5f)
