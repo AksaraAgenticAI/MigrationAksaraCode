@@ -51,6 +51,13 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/RgbMatrix/);assert.match(modules,/Fade through black/);
  assert.match(modules,/SpeedProvider/);assert.match(modules,/\.setSpeed\(speedProvider\)/);
  assert.match(modules,/MatrixTransformation/);assert.match(modules,/zoomStart/);assert.match(modules,/panEndY/);
+ assert.match(modules,/DefaultGainProvider/);assert.match(modules,/GainProcessor/);
+ assert.match(modules,/musicVolume/);assert.match(modules,/originalVolume/);assert.match(modules,/musicFadeInMs/);
+ assert.match(modules,/overlaySubtitle/);assert.match(modules,/StaticOverlaySettings/);
+ assert.match(modules,/overlayStyle/);assert.match(modules,/overlayPosition/);
+ assert.match(modules,/aksara-video-project/);assert.match(modules,/CreateDocument/);assert.match(modules,/loadProjectPicker/);
+ assert.match(modules,/setVideoMimeType/);assert.match(modules,/MimeTypes\.VIDEO_H265/);
+
  assert.match(modules,/Environment\.DIRECTORY_MOVIES\+"\/Aksara"/);
  assert.match(service,/MediaSessionService/);
  assert.match(manifest,/FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
