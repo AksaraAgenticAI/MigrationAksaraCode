@@ -60,8 +60,10 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(pipeline,/RgbMatrix/);
  assert.match(pipeline,/SpeedProvider/);assert.match(pipeline,/\.setSpeed\(staticSpeed/);
  assert.match(pipeline,/MatrixTransformation/);assert.match(pipeline,/zoomStart/);assert.match(pipeline,/panEndY/);
- assert.match(pipeline,/DefaultGainProvider/);assert.match(pipeline,/GainProcessor/);
+ assert.match(pipeline,/GainProvider/);assert.match(pipeline,/GainProcessor/);
  assert.match(pipeline,/ToInt16PcmAudioProcessor/);
+ assert.match(pipeline,/ChannelMixingAudioProcessor/);
+ assert.match(pipeline,/KeyframeProperty\.VOLUME/);
  assert.match(pipeline,/VideoCompositorSettings/);
  assert.match(pipeline,/TimelineRenderPlan\.evaluate/);
  assert.match(modules,/musicVolume/);assert.match(modules,/originalVolume/);assert.match(modules,/musicFadeInMs/);
