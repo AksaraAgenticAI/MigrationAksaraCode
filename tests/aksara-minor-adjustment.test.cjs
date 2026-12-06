@@ -28,30 +28,51 @@ test("Aksara Linux Settings mirrors Report a Problem before About", () => {
   assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);
 });
 
-test("Customize owns three persistent appearance modes and preserves the original wallpaper", () => {
+test("Customize exposes three persistent appearance modes and preserves the original wallpaper", () => {
   const appearance = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");
   const customize = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   assert.match(appearance, /theme:String="default"/);
-  assert.match(appearance, /prefs\.getString\("theme","dark"\)/);
-  assert.match(appearance, /fun theme\(value:String\)/);
+  assert.match(appearance, /prefs\.getString\("theme","default"\)/);
+  assert.match(appearance, /setOf\("default","light","dark"\)/);
+  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
+  assert.match(customize, /AksaraSettingsRow\("Default Liquid Glass"/);
+  assert.match(customize, /controller\.theme\("default"\)/);
   assert.match(customize, /controller\.theme\("light"\)/);
   assert.match(customize, /controller\.theme\("dark"\)/);
-  assert.match(wallpaper, /selectedTheme=="light"\)Color\.White else Color\.Black/);
-  assert.match(appearance, /val foreground:Color get\(\)=if\(isLight\)Color\.Black else Color\.White/);
-  assert.doesNotMatch(design, /Color\(0xffe6c58b\)/);
+  assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
+  assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
+  assert.match(design, /Color\(0x6B1C2632\)/);
+  assert.match(design, /Color\(255,247,224,9\)/);
 });
 
 test("Main chat message metadata and icon actions share one bubble", () => {
   const chat = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
   const bubble = chat.slice(chat.indexOf("@Composable fun AksaraChatBubble("), chat.indexOf("/** Restored Aksara identity:"));
   assert.match(bubble, /AksaraGlassSurface[\s\S]*AksaraBrandAvatar[\s\S]*NativeMarkdown[\s\S]*Diterima[\s\S]*ChatBubbleIconAction/);
-  for (const icon of ['"copy"', '"repeat"', '"pencil"', '"git-branch"']) assert.ok(bubble.includes('ChatBubbleIconAction(' + icon));
+  assert.match(bubble, /ChatBubbleIconAction\("copy","Copy",onCopy,showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\("git-branch","Branch",onBranch,showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\(if\(listening\)"stop" else "speaker",if\(listening\)"Stop" else "Listen",onListen,showLabel=true\)/);
+  assert.match(bubble, /ChatBubbleIconAction\("refresh","Regenerate",onRetry,showLabel=true\)/);
+  assert.match(bubble, /"aksara-provider-arrow"/);
   assert.match(bubble, /color=AksaraUnifiedGlass\.secondary/);
-  assert.match(bubble, /Modifier\.size\(40\.dp\)/);
-  assert.doesNotMatch(bubble, /AksaraText\(uiLabel\("Copy"/);
   assert.doesNotMatch(bubble, /AksaraText\("Edit",Modifier\.clickable/);
 });
-\n\ntest("Theme switching restores the original Liquid Glass tokens and keeps foregrounds theme-aware",()=>{\n const appearance=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");\n const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");\n const search=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");\n const hub=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");\n assert.match(appearance,/val isDefault:Boolean get\\(\\)=theme=="default"/);\n assert.match(design,/Color\\(0x6B1C2632\\)/);\n assert.match(design,/Color\\(255,247,224,9\\)/);\n assert.match(design,/LiquidGlassRole\\.Modal -> if\\(AksaraThemeState\\.isDefault\\)Color\\(0x650B1722\\)/);\n assert.match(search,/AksaraUnifiedGlass\\.primary/);\n assert.match(hub,/contentColor=AksaraUnifiedGlass\\.primary/);\n});\n
+
+test("Search and New Chat foregrounds follow the selected theme", () => {
+  const search = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");
+  const hub = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
+  assert.match(search, /AksaraIcon\("search", Modifier\.size\(18\.dp\), AksaraUnifiedGlass\.primary\)/);
+  assert.match(search, /AksaraIcon\("close", Modifier\.size\(15\.dp\), AksaraUnifiedGlass\.primary\)/);
+  assert.match(hub, /contentColor=AksaraUnifiedGlass\.primary/);
+});
+
+test("Theme switching restores original Liquid Glass materials and refreshes theme-bound surfaces", () => {
+  const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+  const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
+  assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
+  assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\)/);
+  assert.match(voice, /remember\(AksaraThemeState\.theme\)/);
+});
