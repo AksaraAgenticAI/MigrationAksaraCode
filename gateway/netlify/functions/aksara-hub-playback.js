@@ -2,8 +2,13 @@
 const H = require("./lib/aksara-hub");
 
 function jamendoResolver(track) {
-  const streamUrl = H.safeUrl(track?.audio || "");
-  if (!track || !streamUrl) return { capability: "METADATA_ONLY", reason: "NO_STREAM_URL" };
+  if (!track) return { capability: "UNAVAILABLE", provider: "jamendo", reason: "TRACK_NOT_FOUND" };
+  const streamUrl = H.safeUrl(track.audio || "");
+  if (!streamUrl) return {
+    capability: "METADATA_ONLY", provider: "jamendo", id: String(track.id),
+    licenseUrl: H.safeUrl(String(track.license_ccurl || "").replace(/^http:/, "https:")),
+    downloadAllowed: track.audiodownload_allowed === true, reason: "NO_STREAM_URL"
+  };
   return {
     capability: "FULL_PLAYBACK",
     provider: "jamendo",
