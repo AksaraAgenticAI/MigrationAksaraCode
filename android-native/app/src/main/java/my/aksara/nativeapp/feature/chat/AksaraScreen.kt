@@ -1022,11 +1022,10 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.SpaceBetween
+                            horizontalArrangement=Arrangement.End
                         ) {
                             if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
                                 Row(
-                                    Modifier.weight(1f,fill=false),
                                     verticalAlignment=Alignment.CenterVertically,
                                     horizontalArrangement=Arrangement.spacedBy(1.dp)
                                 ) {
@@ -1037,7 +1036,8 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                                     if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
                                     if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
                                 }
-                            } else Spacer(Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.width(6.dp))
                             AksaraText(
                                 (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
                                 size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
