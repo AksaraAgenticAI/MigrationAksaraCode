@@ -316,7 +316,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(!hasVisual){activeComposition=null;player.stop();return}
         val built=VideoEditorMedia3Pipeline.build(context,timelineProject,includeOriginalVideoAudio=keepOriginalAudio,playbackRate=speed,settings=renderSettingsProvider())
         activeComposition=built.composition
-        player.setComposition(built.composition)
+        val resumeAtMs=player.currentPosition.coerceAtLeast(0L)
+            .coerceAtMost((timelineProject.durationUs/speed/1000L).coerceAtLeast(0L))
+        player.setComposition(built.composition,resumeAtMs)
         player.prepare()
         if(built.warnings.isNotEmpty())status=built.warnings.joinToString(" ")
     }
