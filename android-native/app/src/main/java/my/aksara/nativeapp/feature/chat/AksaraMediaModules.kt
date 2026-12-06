@@ -303,8 +303,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var timelineStore by remember { mutableStateOf(VideoEditorStore(initialTimelineProject)) }
     var timelineProject by remember { mutableStateOf(timelineStore.project) }
     fun syncTimeline(){ timelineProject=timelineStore.project }
-    fun addTimelineAsset(kind:TrackKind,uri:Uri):Boolean {
-        val durationUs=readMediaDurationUs(context,uri)?:return false
+    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri):Boolean {
+        val durationUs=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readMediaDurationUs(context,uri)}?:return false
         val track=timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
@@ -421,10 +421,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             uris.forEach{uri->
                 runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
                 clips.add(uri);clipNames.add(queryDisplayName(context,uri)?:"Clip ${clips.size}");clipTrims.add(null)
-                if(!addTimelineAsset(TrackKind.VIDEO,uri)) status="Klip ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6."
             }
             if(wasEmpty)selectClip(0)
-            status="${clips.size} klip dalam timeline"
+            val importedUris=uris.toList()
+            scope.launch{
+                var missingDuration=false
+                importedUris.forEach{if(!addTimelineAsset(TrackKind.VIDEO,it))missingDuration=true}
+                status=if(missingDuration)"Klip ditambah; sebahagian metadata durasi belum tersedia untuk V6." else "${clips.size} klip dalam multi-track timeline"
+            }
         }
     }
     val saveProjectPicker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
@@ -493,7 +497,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(uri!=null){
             recordUndo();runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
             audioUri=uri;audioName=queryDisplayName(context,uri)?:"Background music"
-            if(!addTimelineAsset(TrackKind.AUDIO,uri)) status="Audio ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6." else status="Background music ditambah ke multi-track timeline"
+            scope.launch{status=if(!addTimelineAsset(TrackKind.AUDIO,uri))"Audio ditambah, tetapi metadata durasi tidak tersedia untuk timeline V6." else "Background music ditambah ke multi-track timeline"}
         }
     }
     DisposableEffect(player){
