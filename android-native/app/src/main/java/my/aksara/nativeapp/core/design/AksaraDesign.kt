@@ -67,21 +67,22 @@ object AksaraGlassTokens {
     val panelRadius = 20.dp
 }
 object AksaraColors {
-    val text = Color(0xfffff4e4)
-    val gold = Color(0xffe6c58b)
-    val muted = Color(0xffb9c1cd)
-    val border = Color(244, 225, 192, 79)
+    val text get()=AksaraThemeState.foreground
+    /** Legacy token retained for call-site compatibility; it is monochrome, never gold. */
+    val gold get()=AksaraThemeState.foreground
+    val muted get()=AksaraThemeState.secondary
+    val border get()=AksaraThemeState.edge.copy(alpha=.42f)
 }
-/** Shared normal visual palette; semantic warning/status and terminal colors remain separate. */
+/** Shared monochrome visual palette; semantic provider/status colors remain distinct. */
 object AksaraUnifiedGlass {
-    val primary = Color(0xFFF4F7FB)
-    val secondary = Color(0xFFD6DEE8)
-    val muted = Color(0xFFAEB9C7)
-    val accent = Color(0xFFFFFFFF) // Distinct semantic token from primary text; user default remains #F4F7FB.
+    val primary get()=AksaraThemeState.foreground
+    val secondary get()=AksaraThemeState.secondary
+    val muted get()=if(AksaraThemeState.isLight)Color(0xFF777777) else Color(0xFF999999)
+    val accent get()=AksaraThemeState.foreground
     val ready = Color(0xFF9ED8B5)
-    val edge = Color.White.copy(alpha=.17f)
-    val assistantBubble = Color(0x6B1C2632)
-    val userBubble = Color(0x7A141C24)
+    val edge get()=AksaraThemeState.edge
+    val assistantBubble get()=if(AksaraThemeState.isLight)Color(0xFFF4F4F4) else Color(0xFF111111)
+    val userBubble get()=if(AksaraThemeState.isLight)Color(0xFFEAEAEA) else Color(0xFF1B1B1B)
 }
 @OptIn(ExperimentalTextApi::class)
 object AksaraTypography {
@@ -128,15 +129,13 @@ fun cssGradient(degrees:Float,colors:List<Color>):Brush=object:ShaderBrush(){
         return LinearGradientShader(center-Offset(dx*half,dy*half),center+Offset(dx*half,dy*half),colors)
     }
 }
-// ShaderBrush is immutable; reuse its instance across streaming and clock recompositions.
-private val SharedGlassGradient: Brush by lazy {
-    cssGradient(145f,listOf(Color(255,247,224,9), Color(125,167,205,5)))
-}
-private val SharedDialogGradient: Brush by lazy {
-    cssGradient(150f,listOf(Color(23,31,45,92), Color(9,14,24,110)))
-}
-val GlassGradient: Brush get() = SharedGlassGradient
-val DialogGradient: Brush get() = SharedDialogGradient
+// Theme-aware neutral glass gradients; no gold or blue accent tint.
+val GlassGradient: Brush get() = if(AksaraThemeState.isLight)
+    cssGradient(145f,listOf(Color(255,255,255,238),Color(245,245,245,230)))
+else cssGradient(145f,listOf(Color(0,0,0,238),Color(18,18,18,230)))
+val DialogGradient: Brush get() = if(AksaraThemeState.isLight)
+    cssGradient(150f,listOf(Color(255,255,255,248),Color(242,242,242,244)))
+else cssGradient(150f,listOf(Color(0,0,0,248),Color(16,16,16,244)))
 /** Optical material roles: content is not a second floating lens. */
 enum class LiquidGlassRole { Auto, Floating, Content, Modal, Row, Bubble }
 private val LocalGlassDepth = staticCompositionLocalOf { 0 }
@@ -170,11 +169,11 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val tone = surfaceTint ?: when(material) {
-        LiquidGlassRole.Content -> Color(0x63081521)
-        LiquidGlassRole.Modal -> Color(0x650B1722)
-        LiquidGlassRole.Floating -> if(useShader) Color(0x350A1722) else Color(0x550A1722)
-        LiquidGlassRole.Row -> Color(0x0DFFFFFF)
-        LiquidGlassRole.Bubble -> bubbleTint ?: Color(0x65091320)
+        LiquidGlassRole.Content -> AksaraThemeState.background
+        LiquidGlassRole.Modal -> AksaraThemeState.background.copy(alpha=.97f)
+        LiquidGlassRole.Floating -> AksaraThemeState.background.copy(alpha=.94f)
+        LiquidGlassRole.Row -> if(AksaraThemeState.isLight)Color(0xFFF5F5F5) else Color(0xFF101010)
+        LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.assistantBubble
         else -> Color.Transparent
     }
     val accent = LocalGlassOutlineAccent.current
@@ -202,8 +201,12 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val engine=icon=="code"||icon=="terminal"
     val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
     val controlShape=RoundedCornerShape(controlRadius)
-    val material=remember(icon) { when{engine->cssGradient(180f,listOf(Color(255,255,255,11),Color(5,8,16,41)));icon=="brain"||icon=="sun"||icon=="moon"->cssGradient(145f,listOf(Color(238,201,140,22),Color(19,31,49,31)));icon=="send"->cssGradient(145f,listOf(Color(244,216,171,14),Color(64,87,112,9)));else->GlassGradient} }
-    val edge=when{engine->Color(233,205,158,87);icon=="brain"||icon=="sun"||icon=="moon"->Color(245,208,157,110);icon=="send"->Color(244,213,166,77);else->AksaraColors.border}
+    val material=remember(icon,AksaraThemeState.isLight) {
+        val base=if(AksaraThemeState.isLight)Color.White else Color.Black
+        val raised=if(AksaraThemeState.isLight)Color(0xFFF3F3F3) else Color(0xFF111111)
+        if(engine)cssGradient(180f,listOf(base.copy(alpha=.96f),raised.copy(alpha=.92f))) else GlassGradient
+    }
+    val edge=AksaraColors.border
     val neutralEdge=if(LocalAksaraMotionLocked.current)edge else uiAccent().copy(alpha=edge.alpha)
     AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=neutralEdge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
         Row(Modifier.align(Alignment.Center).padding(horizontal = if(leadingText!=null)11.dp else if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(leadingText!=null)7.dp else if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -214,11 +217,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
 }
 @Composable fun AksaraBackground(modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier) {
-        Image(painterResource(if(maxWidth>760.dp) R.drawable.aksara_cinematic_desktop else R.drawable.aksara_cinematic_mobile), null,
-            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(3,6,12,33), .30f to Color(4,7,13,46), .55f to Color(3,6,13,82), 1f to Color(3,5,10,156))))
-    }
+    Box(modifier.background(AksaraThemeState.background))
 }
 private val iconPaths = mapOf(
     "clipboard" to listOf("M9 4H6v18h12V4h-3","M9 2h6v5H9Z","M9 12h6m-6 4h6"),
