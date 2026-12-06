@@ -773,7 +773,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         vm.selectSlot(CortexSlot.MAIN)
                         vm.submit("aksara-browser")
                         dialog=""
-                    },iconColor=Color.White)
+                    },iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
