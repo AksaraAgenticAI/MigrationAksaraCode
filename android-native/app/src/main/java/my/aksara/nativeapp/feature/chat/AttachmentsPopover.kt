@@ -18,11 +18,11 @@ import my.aksara.nativeapp.core.design.*
 
 internal data class AttachmentMenuItem(val label:String,val category:String,val icon:String)
 internal val attachmentMenuItems = listOf(
+    AttachmentMenuItem("Plugins","Plugins","plugin"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
     AttachmentMenuItem("Videos","Video","attachment-film"),
     AttachmentMenuItem("Audio","Audio","attachment-waveform"),
-    AttachmentMenuItem("Documents","Dokumen","document-intelligence"),
-    AttachmentMenuItem("Plugins","Plugins","plugin")
+    AttachmentMenuItem("Documents","Dokumen","document-intelligence")
 )
 
 /** Anchored directly above the composer button; stay inside the visible window. */
