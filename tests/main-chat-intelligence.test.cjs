@@ -140,6 +140,10 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
  const providers=read("feature/chat/ProviderHealthContent.kt");
  assert.match(providers,/filterNot\{it=="ai_horde"\}/);
+ assert.match(providers,/reasonText!=summary/);
+ const chatBubble=read("feature/chat/AksaraScreen.kt");
+ assert.match(chatBubble,/if\(showActions\)if\(ai\)220\.dp else 340\.dp/);
+ assert.match(chatBubble,/"Reuse","Branch"->56\.dp/);
  assert.match(providers,/id="ai_horde"/);
  assert.match(providers,/AksaraText\("Agentic AI"/);
 
