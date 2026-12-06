@@ -304,7 +304,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var panEndX by remember{mutableFloatStateOf(0f)}
     var panStartY by remember{mutableFloatStateOf(0f)}
     var panEndY by remember{mutableFloatStateOf(0f)}
-    var trimHistoryRecorded by remember{mutableStateOf(false)}
+    var trimBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
+    var motionBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
 
     fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY)
     fun recordUndo(){
@@ -312,6 +313,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         if(undoStack.size>30)undoStack.removeAt(0)
         redoStack.clear()
     }
+    fun beginMotionEdit(){if(motionBefore==null)motionBefore=snapshot()}
+    fun finishMotionEdit(){motionBefore?.let{undoStack.add(it);redoStack.clear()};motionBefore=null}
+    fun finishTrimEdit(){trimBefore?.let{undoStack.add(it);redoStack.clear()};trimBefore=null}
     fun restoreSnapshot(value:VideoEditorSnapshot){
         clips.clear();clips.addAll(value.clips)
         clipNames.clear();clipNames.addAll(value.names)
@@ -504,8 +508,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Spacer(Modifier.height(9.dp))
         AksaraText("TRIM & PLAYHEAD · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         Slider(value=player.currentPosition.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={player.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
-        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(!trimHistoryRecorded){recordUndo();trimHistoryRecorded=true};startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={trimHistoryRecorded=false},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
-        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(!trimHistoryRecorded){recordUndo();trimHistoryRecorded=true};endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={trimHistoryRecorded=false},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L));if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
+        Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={if(trimBefore==null)trimBefore=snapshot();endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration);if(selectedIndex in clipTrims.indices)clipTrims[selectedIndex]=startMs to endMs},onValueChangeFinished={finishTrimEdit()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=clips.isNotEmpty()&&duration>0L)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             MediaAction("Split at playhead",::splitSelected,Modifier.weight(1f),enabled=clips.isNotEmpty()&&duration>0L)
             MediaAction("Preview trim",{player.seekTo(startMs);player.play()},Modifier.weight(1f),enabled=clips.isNotEmpty())
@@ -531,14 +535,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         AksaraText("V2 · KEYFRAMED ZOOM & PAN",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         AksaraText("Motion bergerak secara linear dari nilai mula ke nilai akhir sepanjang setiap klip.",size=10f,line=15f,color=AksaraUnifiedGlass.secondary)
         AksaraText("Zoom · ${"%.2f".format(zoomStart)}× → ${"%.2f".format(zoomEnd)}×",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=zoomStart,onValueChange={zoomStart=it},valueRange=1f..2.5f,onValueChangeFinished={recordUndo()})
-        Slider(value=zoomEnd,onValueChange={zoomEnd=it},valueRange=1f..2.5f,onValueChangeFinished={recordUndo()})
+        Slider(value=zoomStart,onValueChange={beginMotionEdit();zoomStart=it},valueRange=1f..2.5f,onValueChangeFinished={finishMotionEdit()})
+        Slider(value=zoomEnd,onValueChange={beginMotionEdit();zoomEnd=it},valueRange=1f..2.5f,onValueChangeFinished={finishMotionEdit()})
         AksaraText("Pan X · ${"%.1f".format(panStartX)} → ${"%.1f".format(panEndX)}",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=panStartX,onValueChange={panStartX=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
-        Slider(value=panEndX,onValueChange={panEndX=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
+        Slider(value=panStartX,onValueChange={beginMotionEdit();panStartX=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
+        Slider(value=panEndX,onValueChange={beginMotionEdit();panEndX=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
         AksaraText("Pan Y · ${"%.1f".format(panStartY)} → ${"%.1f".format(panEndY)}",size=10f,color=AksaraUnifiedGlass.secondary)
-        Slider(value=panStartY,onValueChange={panStartY=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
-        Slider(value=panEndY,onValueChange={panEndY=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo()})
+        Slider(value=panStartY,onValueChange={beginMotionEdit();panStartY=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
+        Slider(value=panEndY,onValueChange={beginMotionEdit();panEndY=it},valueRange=-1f..1f,onValueChangeFinished={finishMotionEdit()})
         Spacer(Modifier.height(12.dp))
         AksaraText("TEXT OVERLAY",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
