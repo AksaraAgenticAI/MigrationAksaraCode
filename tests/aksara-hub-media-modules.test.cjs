@@ -92,6 +92,9 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/timelineStore\.trim/);
  assert.match(modules,/timelineStore\.split/);
  assert.match(modules,/timelineStore\.remove/);
+ assert.match(modules,/selectTimelineSegment/);
+ assert.match(modules,/moveSelectedSegment/);
+ assert.match(modules,/removeSelectedSegment/);
  assert.match(modules,/addTimelineAsset\(TrackKind\.AUDIO,uri,targetTrackId\)/);
  assert.match(modules,/timelineStore\.updateTrack\(track\.id,muted=/);
  assert.match(modules,/MediaMetadataRetriever\.METADATA_KEY_DURATION/);
