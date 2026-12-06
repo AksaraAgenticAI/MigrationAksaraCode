@@ -63,8 +63,9 @@ class VideoEditorRenderPlanTest {
     @Test fun audioSoloPreservesVideoAndMutesOtherAudioTracks() {
         val original = project()
         val soloAudio = original.tracks.last().copy(solo = true)
-        val extraAudio = soloAudio.copy(id = "audio-2", segments = soloAudio.segments.map { it.copy(id = "a2", trackId = "audio-2") })
-        val plan = TimelineRenderPlan.build(original.copy(tracks = original.tracks + extraAudio.copy(solo = false)), 1_000_000)
+        val extraAudio = original.tracks.last().copy(id = "audio-2", name = "Audio 2", solo = false,
+            segments = original.tracks.last().segments.map { it.copy(id = "a2", trackId = "audio-2") })
+        val plan = TimelineRenderPlan.build(original.copy(tracks = listOf(original.tracks.first(), soloAudio, extraAudio)), 1_000_000)
         assertEquals(1, plan.videoLayers.size)
         assertEquals(1, plan.audioLayers.size)
     }
