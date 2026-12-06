@@ -35,15 +35,15 @@ data class TimelineRenderPlan(
         fun build(project: VideoEditorProject, playheadUs: Long): TimelineRenderPlan {
             val time = playheadUs.coerceIn(0L, project.durationUs)
             val tracks = project.tracks
-            val hasSoloVisual = tracks.any { it.kind != TrackKind.AUDIO && it.solo && !it.muted && it.visible }
+            val hasSoloVisual = tracks.any { it.kind != TrackKind.AUDIO && it.solo && it.visible }
             val hasSoloAudio = tracks.any { it.kind == TrackKind.AUDIO && it.solo && !it.muted && it.visible }
             val ordered = tracks.sortedBy { renderOrder(it.kind) }
             val video = mutableListOf<EvaluatedSegment>()
             val audio = mutableListOf<EvaluatedSegment>()
 
             ordered.forEach { track ->
-                if (track.muted || !track.visible) return@forEach
-                if (track.kind == TrackKind.AUDIO && hasSoloAudio && !track.solo) return@forEach
+                if (!track.visible) return@forEach
+                if (track.kind == TrackKind.AUDIO && (track.muted || (hasSoloAudio && !track.solo))) return@forEach
                 if (track.kind != TrackKind.AUDIO && hasSoloVisual && !track.solo) return@forEach
                 track.segments.forEach { segment ->
                     if (time !in segment.timelineStartUs until segment.timelineEndUs) return@forEach
