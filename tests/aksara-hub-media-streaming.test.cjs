@@ -15,6 +15,8 @@ test("native streaming catalog has Audius, Jamendo and Radio Browser adapters",(
  assert.match(source,/JAMENDO_CLIENT_ID/);
  assert.match(source,/de1\.api\.radio-browser\.info/);
  assert.match(source,/url_resolved/);
+ assert.match(source,/resolveRadioBrowserPlayback/);
+ assert.match(source,/all\.api\.radio-browser\.info/);
  assert.match(source,/Dispatchers\.IO/);
 });
 
