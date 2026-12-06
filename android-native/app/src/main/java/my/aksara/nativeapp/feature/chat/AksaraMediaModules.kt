@@ -346,6 +346,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     val undoStack=remember{mutableStateListOf<VideoEditorSnapshot>()}
     val redoStack=remember{mutableStateListOf<VideoEditorSnapshot>()}
     var selectedIndex by remember{mutableIntStateOf(0)}
+    var selectedTrackId by remember{mutableStateOf<String?>(null)}
+    var selectedSegmentId by remember{mutableStateOf<String?>(null)}
     var title by remember{mutableStateOf("Belum pilih klip")}
     var duration by remember{mutableLongStateOf(0L)}
     var startMs by remember{mutableLongStateOf(0L)}
@@ -414,20 +416,34 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     fun undo(){if(undoStack.isNotEmpty()){redoStack.add(snapshot());restoreSnapshot(undoStack.removeAt(undoStack.lastIndex));status="Undo · perubahan dipulihkan"}}
     fun redo(){if(redoStack.isNotEmpty()){undoStack.add(snapshot());restoreSnapshot(redoStack.removeAt(redoStack.lastIndex));status="Redo · perubahan digunakan"}}
     fun timelineVideoSegments()=timelineProject.tracks.filter{it.kind==TrackKind.VIDEO}.flatMap{track->track.segments.map{track.id to it}}.sortedBy{it.second.timelineStartUs}
-    fun selectClip(index:Int){
-        if(index !in clips.indices)return
-        selectedIndex=index;title=clipNames.getOrNull(index)?:"Clip ${index+1}"
-        val segment=timelineVideoSegments().getOrNull(index)?.second
-        if(segment!=null){
-            startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
-            duration=segment.assetDurationUs/1000L
-            player.seekTo((segment.timelineStartUs/speed/1000L).toLong())
-        }else{
-            val trim=clipTrims.getOrNull(index);startMs=trim?.first?:0L;endMs=trim?.second?:0L
+    fun selectedTimelineSegment():Pair<String,TimelineSegment>?{
+        val trackId=selectedTrackId?:return null
+        val segmentId=selectedSegmentId?:return null
+        val segment=timelineProject.tracks.firstOrNull{it.id==trackId}?.segments?.firstOrNull{it.id==segmentId}?:return null
+        return trackId to segment
+    }
+    fun selectTimelineSegment(trackId:String,segmentId:String){
+        val track=timelineProject.tracks.firstOrNull{it.id==trackId}?:return
+        val segment=track.segments.firstOrNull{it.id==segmentId}?:return
+        selectedTrackId=trackId;selectedSegmentId=segmentId
+        title=queryDisplayName(context,Uri.parse(segment.assetUri))?:track.name
+        startMs=segment.sourceStartUs/1000L;endMs=segment.sourceEndUs/1000L
+        duration=segment.assetDurationUs/1000L
+        player.seekTo((segment.timelineStartUs/speed/1000L).toLong())
+        if(track.kind==TrackKind.VIDEO){
+            val index=timelineVideoSegments().indexOfFirst{it.second.id==segmentId}
+            if(index>=0)selectedIndex=index
         }
     }
+    fun selectClip(index:Int){
+        if(index !in clips.indices)return
+        val pair=timelineVideoSegments().getOrNull(index)?:return
+        selectedIndex=index
+        selectTimelineSegment(pair.first,pair.second.id)
+        title=clipNames.getOrNull(index)?:title
+    }
     fun commitSelectedTrim(){
-        val pair=timelineVideoSegments().getOrNull(selectedIndex)?:return
+        val pair=selectedTimelineSegment()?:return
         val segment=pair.second
         val sourceStartUs=startMs.coerceAtLeast(0L)*1000L
         val sourceEndUs=endMs.coerceAtLeast(0L)*1000L
@@ -439,7 +455,16 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             return
         }
         syncTimeline()
-        selectClip(selectedIndex)
+        selectTimelineSegment(pair.first,segment.id)
+    }
+    fun moveSelectedSegment(deltaUs:Long){
+        val pair=selectedTimelineSegment()?:return
+        val track=timelineProject.tracks.firstOrNull{it.id==pair.first}?:return
+        if(track.locked){status="Track terkunci; segmen tidak boleh dialihkan.";return}
+        val newStart=(pair.second.timelineStartUs+deltaUs).coerceAtLeast(0L)
+        recordUndo()
+        if(!timelineStore.move(pair.first,pair.second.id,newStart)){status="Segmen tidak dapat dialihkan.";return}
+        syncTimeline();selectTimelineSegment(pair.first,pair.second.id)
     }
     fun moveClip(index:Int,delta:Int){
         val target=index+delta
@@ -461,31 +486,64 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         syncTimeline();selectClip(target);status="Susunan klip dikemas kini"
     }
     fun duplicateSelected(){
-        if(selectedIndex !in clips.indices)return
-        val segment=timelineVideoSegments().getOrNull(selectedIndex)?:return
+        val pair=selectedTimelineSegment()?:return
+        val track=timelineProject.tracks.firstOrNull{it.id==pair.first}?:return
+        if(track.locked){status="Track terkunci; segmen tidak boleh diduplikasi.";return}
         recordUndo()
-        if(timelineStore.duplicate(segment.first,segment.second.id)==null){status="Track terkunci atau klip tidak boleh diduplikasi.";return}
-        val target=selectedIndex+1
-        clips.add(target,clips[selectedIndex]);clipNames.add(target,(clipNames.getOrNull(selectedIndex)?:"Clip")+" · Copy")
-        clipTrims.add(target,clipTrims.getOrNull(selectedIndex))
-        syncTimeline();selectClip(target);status="Klip diduplikasi dalam timeline"
+        val duplicateId=timelineStore.duplicate(pair.first,pair.second.id)
+        if(duplicateId==null){status="Segmen tidak dapat diduplikasi.";return}
+        if(track.kind==TrackKind.VIDEO){
+            val index=timelineVideoSegments().indexOfFirst{it.second.id==pair.second.id}
+            if(index>=0&&index<clips.size){
+                clips.add(index+1,clips[index]);clipNames.add(index+1,(clipNames.getOrNull(index)?:"Video")+" · Copy")
+                clipTrims.add(index+1,clipTrims.getOrNull(index))
+            }
+        }
+        syncTimeline();selectTimelineSegment(pair.first,duplicateId);status="Segmen diduplikasi dalam timeline"
     }
     fun splitSelected(){
-        if(selectedIndex !in clips.indices||duration<=0L)return
-        val pair=timelineVideoSegments().getOrNull(selectedIndex)?:return
+        val pair=selectedTimelineSegment()?:return
         val segment=pair.second
         val cutTimelineUs=(player.currentPosition.coerceAtLeast(0L)*1000L*speed).toLong()
         if(cutTimelineUs<=segment.timelineStartUs+250_000L||cutTimelineUs>=segment.timelineEndUs-250_000L){
-            status="Letakkan playhead di tengah klip sebelum Split.";return
+            status="Letakkan playhead di tengah segmen sebelum Split.";return
         }
         val cutSourceUs=segment.sourceStartUs+((cutTimelineUs-segment.timelineStartUs)*segment.speed).toLong()
+        val track=timelineProject.tracks.firstOrNull{it.id==pair.first}?:return
+        if(track.locked){status="Track terkunci; segmen tidak boleh dipisahkan.";return}
         recordUndo()
         if(!timelineStore.split(pair.first,segment.id,cutTimelineUs)){status="Split gagal pada kedudukan ini.";return}
-        val index=selectedIndex;val uri=clips[index];val name=clipNames[index]
-        clipTrims[index]=segment.sourceStartUs/1000L to cutSourceUs/1000L
-        clips.add(index+1,uri);clipNames.add(index+1,name+" · B")
-        clipTrims.add(index+1,cutSourceUs/1000L to segment.sourceEndUs/1000L)
-        syncTimeline();selectClip(index+1);status="Klip dipisahkan pada "+formatMediaTime(cutSourceUs/1000L)
+        val right=timelineStore.project.tracks.firstOrNull{it.id==pair.first}?.segments?.firstOrNull{
+            it.timelineStartUs==cutTimelineUs&&it.sourceStartUs==cutSourceUs
+        }
+        syncTimeline()
+        if(track.kind==TrackKind.VIDEO){
+            val index=timelineVideoSegments().indexOfFirst{it.second.id==segment.id}
+            if(index>=0&&index<clips.size){
+                val uri=clips[index];val name=clipNames[index]
+                clipTrims[index]=segment.sourceStartUs/1000L to cutSourceUs/1000L
+                clips.add(index+1,uri);clipNames.add(index+1,name+" · B")
+                clipTrims.add(index+1,cutSourceUs/1000L to segment.sourceEndUs/1000L)
+            }
+        }
+        if(right!=null)selectTimelineSegment(pair.first,right.id)
+        status="Segmen dipisahkan pada "+formatMediaTime(cutSourceUs/1000L)
+    }
+    fun removeSelectedSegment(){
+        val pair=selectedTimelineSegment()?:return
+        val track=timelineProject.tracks.firstOrNull{it.id==pair.first}?:return
+        if(track.locked){status="Track terkunci; segmen tidak boleh dibuang.";return}
+        recordUndo()
+        if(!timelineStore.remove(pair.first,pair.second.id,ripple=true)){status="Segmen tidak dapat dibuang.";return}
+        if(track.kind==TrackKind.VIDEO){
+            val index=timelineVideoSegments().indexOfFirst{it.second.id==pair.second.id}
+            if(index in clips.indices){clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)}
+        }
+        syncTimeline()
+        val next=timelineProject.tracks.firstOrNull{it.segments.isNotEmpty()}
+        if(next!=null)selectTimelineSegment(next.id,next.segments.first().id)
+        else{selectedTrackId=null;selectedSegmentId=null;title="Belum pilih klip";duration=0L;startMs=0L;endMs=0L;player.stop()}
+        status="Segmen dibuang dari timeline"
     }
 
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
