@@ -2,7 +2,7 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 245
+Resolved components: 246
 Distinct embedded license texts: 7
 Upstream terms references without embedded text: 11
 
@@ -155,6 +155,7 @@ USED BY:
 - media3-decoder 1.11.1 | pkg:maven/androidx.media3/media3-decoder@1.11.1?type=aar
 - media3-effect 1.11.1 | pkg:maven/androidx.media3/media3-effect@1.11.1?type=aar
 - media3-exoplayer 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer@1.11.1?type=aar
+- media3-exoplayer-dash 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer-dash@1.11.1?type=aar
 - media3-exoplayer-hls 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer-hls@1.11.1?type=aar
 - media3-extractor 1.11.1 | pkg:maven/androidx.media3/media3-extractor@1.11.1?type=aar
 - media3-muxer 1.11.1 | pkg:maven/androidx.media3/media3-muxer@1.11.1?type=aar
