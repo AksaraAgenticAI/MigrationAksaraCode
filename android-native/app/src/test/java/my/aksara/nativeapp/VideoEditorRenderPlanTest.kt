@@ -52,12 +52,21 @@ class VideoEditorRenderPlanTest {
         assertEquals(1, plan.audioLayers.size)
     }
 
-    @Test fun soloTrackSuppressesOtherTracks() {
+    @Test fun visualSoloDoesNotMuteIndependentAudioTracks() {
         val original = project()
         val solo = original.tracks.first().copy(solo = true)
         val plan = TimelineRenderPlan.build(original.copy(tracks = listOf(solo, original.tracks.last())), 1_000_000)
         assertEquals(1, plan.videoLayers.size)
-        assertTrue(plan.audioLayers.isEmpty())
+        assertEquals(1, plan.audioLayers.size)
+    }
+
+    @Test fun audioSoloPreservesVideoAndMutesOtherAudioTracks() {
+        val original = project()
+        val soloAudio = original.tracks.last().copy(solo = true)
+        val extraAudio = soloAudio.copy(id = "audio-2", segments = soloAudio.segments.map { it.copy(id = "a2", trackId = "audio-2") })
+        val plan = TimelineRenderPlan.build(original.copy(tracks = original.tracks + extraAudio.copy(solo = false)), 1_000_000)
+        assertEquals(1, plan.videoLayers.size)
+        assertEquals(1, plan.audioLayers.size)
     }
 
     @Test fun mutedAndHiddenTracksAreNotRendered() {
