@@ -124,4 +124,12 @@ class VideoEditorTimelineCoreTest {
         assertEquals("video-1", store.project.tracks.first().id)
     }
 
+    @Test fun lockedTrackRejectsSplitAndTrim() {
+        val (store, track) = fixture()
+        val lockedStore = VideoEditorStore(store.project.copy(
+            tracks = listOf(store.project.tracks.single().copy(locked = true))
+        ))
+        assertFalse(lockedStore.split(track, "clip-1", 5_000_000))
+        assertFalse(lockedStore.trim(track, "clip-1", 1_000_000, 9_000_000))
+    }
 }
