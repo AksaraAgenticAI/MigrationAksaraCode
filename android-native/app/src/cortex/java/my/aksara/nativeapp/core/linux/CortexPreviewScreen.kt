@@ -99,13 +99,15 @@ import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.*
 import java.io.File
 
-private val red = Color(0xFF9B233C)
-private val gold = AksaraUnifiedGlass.accent
-private val pale = AksaraUnifiedGlass.primary
-private val muted = AksaraUnifiedGlass.secondary
-private val green = AksaraUnifiedGlass.ready
-private val glassEdge = AksaraUnifiedGlass.edge
-private val glassTint = Brush.verticalGradient(listOf(Color(0x850B1420), Color(0x750A121C)))
+private val red get() = AksaraThemeState.foreground
+private val gold get() = AksaraUnifiedGlass.accent
+private val pale get() = AksaraUnifiedGlass.primary
+private val muted get() = AksaraUnifiedGlass.secondary
+private val green get() = AksaraUnifiedGlass.ready
+private val glassEdge get() = AksaraUnifiedGlass.edge
+private val glassTint get() = if(AksaraThemeState.isLight)
+    Brush.verticalGradient(listOf(Color(0xFFFDFDFD),Color(0xFFF2F2F2)))
+else Brush.verticalGradient(listOf(Color(0xFF000000),Color(0xFF101010)))
 private val terminalTint = Brush.verticalGradient(listOf(Color(0xBD0B1420), Color(0xB30A121C)))
 // Dialog surface uses shared AksaraGlassModal / DialogGradient from Main Chat.
 private val shape = RoundedCornerShape(16.dp)
