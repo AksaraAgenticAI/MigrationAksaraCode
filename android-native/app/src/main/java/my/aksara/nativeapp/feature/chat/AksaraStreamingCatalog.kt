@@ -177,6 +177,7 @@ internal object AksaraStreamingCatalog {
             val streamUrl = item.optString("url_resolved").takeIf(String::isNotBlank)
                 ?: item.optString("url").takeIf(String::isNotBlank)
                 ?: return@mapNotNull null
+            if (!streamUrl.startsWith("https://", true)) return@mapNotNull null
             val title = item.optString("name").takeIf(String::isNotBlank) ?: "Internet radio"
             val country = item.optString("country").takeIf(String::isNotBlank)
             AksaraStreamTrack(
