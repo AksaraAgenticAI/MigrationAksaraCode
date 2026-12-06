@@ -8,12 +8,18 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.OverlayEffect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.BasicTextField
 import android.text.style.ForegroundColorSpan
 import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
+import org.json.JSONArray
+import org.json.JSONObject
 import android.text.SpannableString
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +38,9 @@ import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Effect
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.DefaultGainProvider
+import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -293,6 +302,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var endMs by remember{mutableLongStateOf(0L)}
     var audioUri by remember{mutableStateOf<Uri?>(null)}
     var audioName by remember{mutableStateOf<String?>(null)}
+    var musicVolume by remember{mutableFloatStateOf(0.8f)}
+    var originalVolume by remember{mutableFloatStateOf(1f)}
+    var musicFadeInMs by remember{mutableFloatStateOf(500f)}
+    var overlaySubtitle by remember{mutableStateOf("")}
+    var overlayStyle by remember{mutableStateOf("Bold")}
+    var overlayPosition by remember{mutableStateOf("Bottom")}
+    var outputCodec by remember{mutableStateOf("H.264")}
+    var projectName by remember{mutableStateOf("Aksara Project")}
     var aspect by remember{mutableStateOf("Original")}
     var rotation by remember{mutableIntStateOf(0)}
     var overlayText by remember{mutableStateOf("")}
@@ -314,7 +331,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var trimBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
     var motionBefore by remember{mutableStateOf<VideoEditorSnapshot?>(null)}
 
-    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY)
+    fun snapshot()=VideoEditorSnapshot(clips.toList(),clipNames.toList(),clipTrims.toList(),selectedIndex,aspect,rotation,overlayText,keepOriginalAudio,audioUri,audioName,speed,filter,transition,fadeDurationMs,brightness,contrast,zoomStart,zoomEnd,panStartX,panEndX,panStartY,panEndY,musicVolume,originalVolume,musicFadeInMs,overlaySubtitle,overlayStyle,overlayPosition,outputCodec,projectName)
     fun recordUndo(){
         undoStack.add(snapshot())
         if(undoStack.size>30)undoStack.removeAt(0)
@@ -332,6 +349,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         keepOriginalAudio=value.keepOriginalAudio;audioUri=value.audioUri;audioName=value.audioName
         speed=value.speed;filter=value.filter;transition=value.transition;fadeDurationMs=value.fadeDurationMs;brightness=value.brightness;contrast=value.contrast;zoomStart=value.zoomStart;zoomEnd=value.zoomEnd
         panStartX=value.panStartX;panEndX=value.panEndX;panStartY=value.panStartY;panEndY=value.panEndY
+        musicVolume=value.musicVolume;originalVolume=value.originalVolume;musicFadeInMs=value.musicFadeInMs
+        overlaySubtitle=value.overlaySubtitle;overlayStyle=value.overlayStyle;overlayPosition=value.overlayPosition;outputCodec=value.outputCodec;projectName=value.projectName
         if(clips.isNotEmpty()){
             title=clipNames.getOrNull(selectedIndex)?: "Video clip"
             val trim=clipTrims.getOrNull(selectedIndex)
@@ -382,6 +401,48 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             if(wasEmpty)selectClip(0)
             status="${clips.size} klip dalam timeline"
         }
+    }
+    val saveProjectPicker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null) runCatching {
+            val project=JSONObject().apply {
+                put("format","aksara-video-project");put("version",5);put("name",projectName)
+                put("clips",JSONArray().apply { clips.forEachIndexed { i,u -> put(JSONObject().put("uri",u.toString()).put("name",clipNames.getOrNull(i)?:"Clip ${i+1}").put("trimStart",clipTrims.getOrNull(i)?.first?:0L).put("trimEnd",clipTrims.getOrNull(i)?.second?:0L)) } })
+                put("selected",selectedIndex);put("aspect",aspect);put("rotation",rotation);put("overlayText",overlayText);put("overlaySubtitle",overlaySubtitle);put("overlayStyle",overlayStyle);put("overlayPosition",overlayPosition)
+                put("keepOriginalAudio",keepOriginalAudio);put("audioUri",audioUri?.toString()?:JSONObject.NULL);put("audioName",audioName?:JSONObject.NULL)
+                put("musicVolume",musicVolume.toDouble());put("originalVolume",originalVolume.toDouble());put("musicFadeInMs",musicFadeInMs.toDouble())
+                put("speed",speed.toDouble());put("filter",filter);put("transition",transition);put("fadeDurationMs",fadeDurationMs.toDouble());put("brightness",brightness.toDouble());put("contrast",contrast.toDouble())
+                put("zoomStart",zoomStart.toDouble());put("zoomEnd",zoomEnd.toDouble());put("panStartX",panStartX.toDouble());put("panEndX",panEndX.toDouble());put("panStartY",panStartY.toDouble());put("panEndY",panEndY.toDouble());put("outputCodec",outputCodec)
+            }
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(project.toString(2)) } ?: error("Tak dapat menulis fail projek.")
+            status="Projek disimpan · $projectName"
+        }.onFailure { status="Simpan projek gagal: ${it.message}" }
+    }
+    val loadProjectPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val raw=context.contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("Fail projek kosong.")
+            val project=JSONObject(raw)
+            require(project.optString("format")=="aksara-video-project") { "Format projek tidak dikenali." }
+            require(project.optInt("version") in 1..5) { "Versi projek tidak disokong." }
+            val loaded=project.optJSONArray("clips")?:JSONArray()
+            val newUris=mutableListOf<Uri>();val newNames=mutableListOf<String>();val newTrims=mutableListOf<Pair<Long,Long>?>()
+            for(i in 0 until loaded.length()){
+                val item=loaded.getJSONObject(i);val clipUri=Uri.parse(item.getString("uri"))
+                runCatching{context.contentResolver.takePersistableUriPermission(clipUri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                newUris.add(clipUri);newNames.add(item.optString("name","Clip ${i+1}"))
+                val a=item.optLong("trimStart",0L);val b=item.optLong("trimEnd",0L);newTrims.add(if(b>a)a to b else null)
+            }
+            clips.clear();clips.addAll(newUris);clipNames.clear();clipNames.addAll(newNames);clipTrims.clear();clipTrims.addAll(newTrims)
+            projectName=project.optString("name","Aksara Project");selectedIndex=project.optInt("selected",0).coerceIn(0,(clips.size-1).coerceAtLeast(0))
+            aspect=project.optString("aspect","Original");rotation=project.optInt("rotation",0);overlayText=project.optString("overlayText","");overlaySubtitle=project.optString("overlaySubtitle","");overlayStyle=project.optString("overlayStyle","Bold");overlayPosition=project.optString("overlayPosition","Bottom")
+            keepOriginalAudio=project.optBoolean("keepOriginalAudio",true);audioUri=project.optString("audioUri").takeIf{it.isNotBlank()&&it!="null"}?.let(Uri::parse);audioName=project.optString("audioName").takeIf{it.isNotBlank()&&it!="null"}
+            musicVolume=project.optDouble("musicVolume",0.8).toFloat().coerceIn(0f,1f);originalVolume=project.optDouble("originalVolume",1.0).toFloat().coerceIn(0f,1f);musicFadeInMs=project.optDouble("musicFadeInMs",500.0).toFloat().coerceIn(0f,5000f)
+            speed=project.optDouble("speed",1.0).toFloat().coerceIn(0.25f,2f);filter=project.optString("filter","Original");transition=project.optString("transition","Cut");fadeDurationMs=project.optDouble("fadeDurationMs",350.0).toFloat().coerceIn(150f,1000f);brightness=project.optDouble("brightness",0.0).toFloat().coerceIn(-1f,1f);contrast=project.optDouble("contrast",0.0).toFloat().coerceIn(-1f,1f)
+            zoomStart=project.optDouble("zoomStart",1.0).toFloat().coerceIn(1f,2.5f);zoomEnd=project.optDouble("zoomEnd",1.0).toFloat().coerceIn(1f,2.5f);panStartX=project.optDouble("panStartX",0.0).toFloat().coerceIn(-1f,1f);panEndX=project.optDouble("panEndX",0.0).toFloat().coerceIn(-1f,1f);panStartY=project.optDouble("panStartY",0.0).toFloat().coerceIn(-1f,1f);panEndY=project.optDouble("panEndY",0.0).toFloat().coerceIn(-1f,1f);outputCodec=project.optString("outputCodec","H.264")
+            undoStack.clear();redoStack.clear()
+            if(clips.isNotEmpty())selectClip(selectedIndex) else {player.clearMediaItems();title="Belum pilih klip";duration=0L}
+            status="Projek dimuatkan · ${clips.size} klip"
+        }.onFailure { status="Buka projek gagal: ${it.message}" }
     }
     val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null){
@@ -443,24 +504,41 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     android.graphics.Matrix().apply{postScale(zoom,zoom);postTranslate(panX*0.5f,panY*0.5f)}
                 })
             }
+            val overlays=mutableListOf<TextOverlay>()
+            val anchorY=when(overlayPosition){"Top"->0.78f;"Center"->0f;else->-0.78f}
             if(overlayText.isNotBlank()){
-                val styled=SpannableString(overlayText).apply{setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
-                effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(styled))))
+                val styled=SpannableString(overlayText).apply{
+                    setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if(overlayStyle=="Bold")setSpan(StyleSpan(Typeface.BOLD),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if(overlayStyle=="Italic")setSpan(StyleSpan(Typeface.ITALIC),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                val settings=StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f,anchorY).setOverlayFrameAnchor(0f,0f).build()
+                overlays.add(TextOverlay.createStaticTextOverlay(styled,settings))
             }
+            if(overlaySubtitle.isNotBlank()){
+                val styled=SpannableString(overlaySubtitle).apply{setSpan(ForegroundColorSpan(android.graphics.Color.WHITE),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);setSpan(RelativeSizeSpan(0.68f),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
+                val subtitleY=if(overlayPosition=="Top")0.55f else if(overlayPosition=="Center")-0.25f else -0.92f
+                val settings=StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f,subtitleY).setOverlayFrameAnchor(0f,0f).setAlphaScale(0.92f).build()
+                overlays.add(TextOverlay.createStaticTextOverlay(styled,settings))
+            }
+            if(overlays.isNotEmpty())effects.add(OverlayEffect(overlays))
             val speedProvider=object:SpeedProvider{
                 override fun getSpeed(presentationTimeUs:Long)=speed
                 override fun getNextSpeedChangeTimeUs(timeUs:Long)=C.TIME_UNSET
             }
-            EditedMediaItem.Builder(mediaBuilder.build()).setEffects(Effects(emptyList(),effects)).setSpeed(speedProvider).build()
+            val clipAudioProcessors=if(keepOriginalAudio&&originalVolume<0.999f)listOf(GainProcessor(DefaultGainProvider.Builder(originalVolume).build())) else emptyList()
+            EditedMediaItem.Builder(mediaBuilder.build()).setEffects(Effects(clipAudioProcessors,effects)).setSpeed(speedProvider).build()
         }
         val videoSequence=if(keepOriginalAudio)EditedMediaItemSequence.withAudioAndVideoFrom(videoItems)else EditedMediaItemSequence.withVideoFrom(videoItems)
         val audio=audioUri
         val composition=if(audio!=null){
-            val music=EditedMediaItem.Builder(MediaItem.fromUri(audio)).build()
+            val fadeInUs=(musicFadeInMs*1000f).toLong().coerceAtLeast(1L)
+            val musicGain=DefaultGainProvider.Builder(musicVolume).addFadeAt(0L,fadeInUs,DefaultGainProvider.FADE_IN_LINEAR).build()
+            val music=EditedMediaItem.Builder(MediaItem.fromUri(audio)).setEffects(Effects(listOf(GainProcessor(musicGain)),emptyList())).build()
             val musicSequence=EditedMediaItemSequence.withAudioFrom(listOf(music)).buildUpon().setIsLooping(true).build()
             Composition.Builder(videoSequence,musicSequence).build()
         }else Composition.Builder(videoSequence).build()
-        val transformer=Transformer.Builder(context).addListener(object:Transformer.Listener{
+        val transformer=Transformer.Builder(context).setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(object:Transformer.Listener{
             override fun onCompleted(composition:Composition,exportResult:ExportResult){
                 scope.launch{
                     try{
@@ -582,6 +660,27 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             })
         }
         Spacer(Modifier.height(12.dp))
+        AksaraText("V4 · TITLE & CAPTION LAYERS",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraText("Text style",size=10f,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Bold","Italic","Regular").forEach{v->MediaAction(v,{recordUndo();overlayStyle=v},Modifier.weight(1f),enabled=overlayStyle!=v)}}
+        AksaraText("Position",size=10f,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Top","Center","Bottom").forEach{v->MediaAction(v,{recordUndo();overlayPosition=v},Modifier.weight(1f),enabled=overlayPosition!=v)}}
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
+            BasicTextField(value=overlaySubtitle,onValueChange={overlaySubtitle=it},modifier=Modifier.fillMaxWidth().padding(12.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp),decorationBox={inner->Box{if(overlaySubtitle.isBlank())AksaraText("Subtitle / second text layer…",size=11f,color=AksaraUnifiedGlass.secondary);inner()}})
+        }
+        Spacer(Modifier.height(12.dp))
+        AksaraText("V5 · PROJECT & EXPORT",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){BasicTextField(value=projectName,onValueChange={projectName=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp),decorationBox={inner->Box{if(projectName.isBlank())AksaraText("Project name",size=11f,color=AksaraUnifiedGlass.secondary);inner()}})}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){MediaAction("Save project",{saveProjectPicker.launch("${projectName.ifBlank{"Aksara Project"}}.aksara.json")},Modifier.weight(1f));MediaAction("Load project",{loadProjectPicker.launch(arrayOf("application/json","text/json","*/*"))},Modifier.weight(1f))}
+        AksaraText("Export codec",size=10f,color=AksaraUnifiedGlass.secondary)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("H.264","H.265").forEach{v->MediaAction(v,{recordUndo();outputCodec=v},Modifier.weight(1f),enabled=outputCodec!=v)}}
+        AksaraText("V3 · AUDIO MIXING",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+        AksaraText("Music volume · ${(musicVolume*100).toInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
+        Slider(value=musicVolume,onValueChange={if(motionBefore==null)motionBefore=snapshot();musicVolume=it},valueRange=0f..1f,onValueChangeFinished={finishMotionEdit()},enabled=audioUri!=null)
+        AksaraText("Music fade-in · ${musicFadeInMs.toInt()} ms",size=10f,color=AksaraUnifiedGlass.secondary)
+        Slider(value=musicFadeInMs,onValueChange={if(motionBefore==null)motionBefore=snapshot();musicFadeInMs=it},valueRange=0f..5000f,onValueChangeFinished={finishMotionEdit()},enabled=audioUri!=null)
+        AksaraText("Original audio · ${(originalVolume*100).toInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
+        Slider(value=originalVolume,onValueChange={if(motionBefore==null)motionBefore=snapshot();originalVolume=it},valueRange=0f..1f,onValueChangeFinished={finishMotionEdit()},enabled=keepOriginalAudio)
         AksaraText("AUDIO TRACK",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         AksaraSettingsRow(audioName?:"No background music","audio",{
             recordUndo()
@@ -600,7 +699,8 @@ private data class VideoEditorSnapshot(
     val aspect:String,val rotation:Int,val overlayText:String,val keepOriginalAudio:Boolean,
     val audioUri:Uri?,val audioName:String?,val speed:Float,val filter:String,val transition:String,val fadeDurationMs:Float,
     val brightness:Float,val contrast:Float,val zoomStart:Float,val zoomEnd:Float,val panStartX:Float,val panEndX:Float,
-    val panStartY:Float,val panEndY:Float
+    val panStartY:Float,val panEndY:Float,
+    val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String
 )
 
 private fun queryDisplayName(context:Context,uri:Uri):String? {
