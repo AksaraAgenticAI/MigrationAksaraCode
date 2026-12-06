@@ -304,6 +304,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
     var timelineStore by remember { mutableStateOf(VideoEditorStore(initialTimelineProject)) }
     var timelineProject by remember { mutableStateOf(timelineStore.project) }
+    var keepOriginalAudio by remember{mutableStateOf(true)}
+    var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
     var activeComposition by remember{mutableStateOf<Composition?>(null)}
     fun refreshPreview(){
         val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
@@ -353,9 +355,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var aspect by remember{mutableStateOf("Original")}
     var rotation by remember{mutableIntStateOf(0)}
     var overlayText by remember{mutableStateOf("")}
-    var keepOriginalAudio by remember{mutableStateOf(true)}
     var exporting by remember{mutableStateOf(false)}
-    var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
     var speed by remember{mutableFloatStateOf(1f)}
     var filter by remember{mutableStateOf("Original")}
     var transition by remember{mutableStateOf("Cut")}
