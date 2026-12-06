@@ -89,7 +89,7 @@ test("Header lens is scoped and content backing is transparent with theme-aware 
   for(const source of [s,c]){
     assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   }
-  assert.match(d,/LiquidGlassRole.Modal -> AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\) else AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
@@ -170,7 +170,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/"Veil of Clouds"/);
   assert.doesNotMatch(u,/"Deep Ocean"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
-  assert.match(d,/LiquidGlassRole.Modal -> AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\) else AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
 });
 test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
@@ -286,8 +286,8 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
-  assert.match(design,/val primary get\(\)=AksaraThemeState\.foreground/);
-  assert.match(design,/val accent get\(\)=AksaraThemeState\.foreground/);
+  assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
+  assert.match(design,/val accent get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
 test("V38 composer keeps one editor across measured inline and expanded modes",()=>{

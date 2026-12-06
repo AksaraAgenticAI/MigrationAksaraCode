@@ -56,7 +56,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     } else 1f
     val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase=="listening"
     val micPulse by animateFloatAsState(if(audioMotion)state.micLevel.toFloat().coerceIn(0f,1f) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-mic-level")
-    val voiceGlassStyle=remember(AksaraThemeState.isLight) {
+    val voiceGlassStyle=remember(AksaraThemeState.theme) {
         HazeStyle(tints=emptyList(),backgroundColor=AksaraThemeState.background,blurRadius=29.75.dp,noiseFactor=0f)
     }
     LaunchedEffect(state.startedAt){

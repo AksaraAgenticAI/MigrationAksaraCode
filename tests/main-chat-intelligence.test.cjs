@@ -113,7 +113,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
 test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within their UI contracts",()=>{
  const search=read("feature/chat/AksaraSearchHub.kt");
- assert.match(search,/icon="new-message"[^\n]*contentColor=androidx\.compose\.ui\.graphics\.Color\.White/);
+ assert.match(search,/icon="new-message"[^\n]*contentColor=AksaraUnifiedGlass\.primary/);
 
  const today=read("feature/today/TodayScreen.kt");
  assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);

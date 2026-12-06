@@ -12,12 +12,13 @@ import org.junit.Test
 
 class PhaseOneFoundationContractTest {
     @Test fun cortexSemanticIconsAreRegistered() {
-        val icons=listOf("keyboard","terminal","cortex-folder","activity","gauge","journal","repo-branch","key","toolchain","utilities","package","refresh","shield","settings","arrow-right","clipboard","save","archive","trash","network","grid")
+        val icons=listOf("keyboard","terminal","cortex-folder","activity","gauge","journal","repo-branch","key","toolchain","utilities","package","refresh","shield","settings","arrow-right","aksara-provider-arrow","stop","clipboard","save","archive","trash","network","grid")
         assertEquals(icons.size,icons.toSet().size)
         icons.forEach { assertTrue("Unknown icon: $it",isKnownAksaraIcon(it)) }
     }
 
     @Test fun normalTextUsesMonochromeThemeWithoutChangingSemanticColors() {
+        AksaraThemeState.set("dark")
         assertTrue(appearanceColor("79B9EF")!=null)
         assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"79B9EF"))
         assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"79B9EF"))
@@ -26,5 +27,27 @@ class PhaseOneFoundationContractTest {
         assertEquals(AksaraUnifiedGlass.ready,resolveAppearanceTextColor(AksaraUnifiedGlass.ready,"79B9EF"))
         val warning=Color(0xffffb1a8)
         assertEquals(warning,resolveAppearanceTextColor(warning,"000000"))
+        AksaraThemeState.set("default")
     }
+    @Test fun defaultLightAndDarkThemesSwitchWithoutLosingTheOriginalGlassPalette() {
+        AksaraThemeState.set("default")
+        assertTrue(AksaraThemeState.isDefault)
+        assertEquals(Color(0xFFF4F7FB),AksaraUnifiedGlass.primary)
+        assertEquals(Color(0x6B1C2632),AksaraUnifiedGlass.assistantBubble)
+
+        AksaraThemeState.set("light")
+        assertTrue(AksaraThemeState.isLight)
+        assertEquals(Color.Black,AksaraThemeState.foreground)
+        assertEquals(Color(0xFFF4F4F4),AksaraUnifiedGlass.assistantBubble)
+
+        AksaraThemeState.set("dark")
+        assertTrue(!AksaraThemeState.isLight && !AksaraThemeState.isDefault)
+        assertEquals(Color.White,AksaraThemeState.foreground)
+        assertEquals(Color(0xFF111111),AksaraUnifiedGlass.assistantBubble)
+
+        AksaraThemeState.set("default")
+        assertTrue(AksaraThemeState.isDefault)
+        assertEquals(Color(0xFFF4F7FB),AksaraUnifiedGlass.primary)
+    }
+
 }

@@ -961,30 +961,29 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                     if(ai) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraBrandAvatar()
-                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)) {
-                                AksaraText("Aksara A.I",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
-                                if(!initial && message.id!="welcome-expanded") {
-                                    val provider=ProviderIdentity.of(message.provider)
-                                    if(message.toolsUsed.contains("studio.generate") && message.studioImageId!=null) {
-                                        AksaraText("Studio Antara · Cloud",size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
-                                    } else if(provider!=null) {
-                                        val providerColor=when(provider.id) {
-                                            "gemini"->Color(0xff96baff)
-                                            "groq"->Color(0xfff5b97e)
-                                            "workers_ai"->Color(0xffffb57c)
-                                            "openrouter"->Color(0xffc3acf4)
-                                            "apisfreellm"->Color(0xffd9c28c)
-                                            "kilo"->Color(0xffaebce8)
-                                            else->Color(0xffd5d9e3)
-                                        }
-                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                                            AksaraIcon(provider.icon,Modifier.size(13.dp).semantics {
-                                                contentDescription="Melalui "+provider.name+" AI provider"
-                                            },providerColor)
-                                            AksaraText(provider.name,size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
-                                        }
-                                    } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText("Aksara A.I",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
+                            if(!initial && message.id!="welcome-expanded") {
+                                val provider=ProviderIdentity.of(message.provider)
+                                val providerColor=when(provider?.id) {
+                                    "gemini"->Color(0xff96baff)
+                                    "groq"->Color(0xfff5b97e)
+                                    "workers_ai"->Color(0xffffb57c)
+                                    "openrouter"->Color(0xffc3acf4)
+                                    "apisfreellm"->Color(0xffd9c28c)
+                                    "kilo"->Color(0xffaebce8)
+                                    else->Color(0xffd5d9e3)
                                 }
+                                AksaraIcon("aksara-provider-arrow",Modifier.size(14.dp).semantics {
+                                    contentDescription="Aksara A.I provider route"
+                                },AksaraUnifiedGlass.secondary)
+                                if(message.toolsUsed.contains("studio.generate") && message.studioImageId!=null) {
+                                    AksaraText("Studio Antara · Cloud",size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
+                                } else if(provider!=null) {
+                                    AksaraIcon(provider.icon,Modifier.size(13.dp).semantics {
+                                        contentDescription="Melalui "+provider.name+" AI provider"
+                                    },providerColor)
+                                    AksaraText(provider.name,size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
+                                } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraUnifiedGlass.secondary)
                             }
                         }
                     } else {
@@ -1011,16 +1010,12 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
                             FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
                                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                if(ai && onListen!=null) AksaraText(if(listening)"Stop" else "Listen",
-                                    Modifier.heightIn(min=40.dp).clip(CircleShape).clickable{onListen()}.padding(horizontal=8.dp,vertical=11.dp),
-                                    size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
-                                if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy)
-                                if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse"){onReuse(message.text)}
+                                if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
+                                if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
+                                if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)})
                                 if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit)
-                                if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch)
-                                if(ai && onRetry!=null) AksaraText(uiLabel("Regenerate","Jana semula"),
-                                    Modifier.heightIn(min=40.dp).clip(CircleShape).clickable{onRetry()}.padding(horizontal=8.dp,vertical=11.dp),
-                                    size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+                                if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
+                                if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
                             }
                         }
                     }
@@ -1029,17 +1024,25 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         }
     }
 }
-@Composable private fun ChatBubbleIconAction(icon:String,label:String,onClick:()->Unit) {
+@Composable private fun ChatBubbleIconAction(icon:String,label:String,onClick:()->Unit,showLabel:Boolean=false) {
     val description=when(label) {
         "Copy"->uiLabel("Copy","Salin")
         "Reuse"->uiLabel("Reuse","Guna semula")
         "Edit"->uiLabel("Edit","Edit")
-        else->uiLabel("Branch","Cabang")
+        "Branch"->uiLabel("Branch","Cabang")
+        else->label
     }
-    Box(Modifier.size(40.dp).clip(CircleShape)
-        .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
-        .clickable(onClick=onClick),contentAlignment=Alignment.Center) {
+    Row(
+        Modifier.defaultMinSize(minWidth=40.dp,minHeight=40.dp)
+            .clip(CircleShape)
+            .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
+            .clickable(onClick=onClick)
+            .padding(horizontal=if(showLabel)8.dp else 0.dp),
+        verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=if(showLabel)Arrangement.spacedBy(5.dp) else Arrangement.Center
+    ) {
         AksaraIcon(icon,Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
+        if(showLabel) AksaraText(label,size=10f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
     }
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
@@ -1055,15 +1058,15 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
+    val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
     AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {
-        setTextColor(if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE);textSize=15f
+        setTextColor(textColor);textSize=15f
         typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings="'opsz' 14, 'wght' 400";includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
         setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=-.008f;setPadding(0,0,0,0)
-        setTextIsSelectable(true);setLinkTextColor(if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        setTextIsSelectable(true);setLinkTextColor(textColor)
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={ view ->
-        val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
         if (view.tag != value) {

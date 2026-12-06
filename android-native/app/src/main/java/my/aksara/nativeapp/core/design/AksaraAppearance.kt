@@ -16,18 +16,21 @@ import java.io.File
 
 /** Global monochrome appearance tokens shared by every Aksara workspace. */
 internal object AksaraThemeState {
-    var isLight by mutableStateOf(false)
+    var theme by mutableStateOf("default")
         private set
-    val background:Color get()=if(isLight)Color.White else Color.Black
-    val foreground:Color get()=if(isLight)Color.Black else Color.White
-    val secondary:Color get()=foreground
-    val edge:Color get()=if(isLight)Color(0xFF000000).copy(alpha=.14f) else Color(0xFFFFFFFF).copy(alpha=.18f)
-    fun set(theme:String){isLight=theme=="light"}
+    val isLight:Boolean get()=theme=="light"
+    val isDefault:Boolean get()=theme=="default"
+    val background:Color get()=when(theme){"light"->Color.White;"dark"->Color.Black;else->Color(0xFF080C17)}
+    val foreground:Color get()=when(theme){"light"->Color.Black;"dark"->Color.White;else->Color(0xFFF4F7FB)}
+    val secondary:Color get()=when(theme){"default"->Color(0xFFD6DEE8);"light","dark"->foreground;else->foreground}
+    val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light","dark"->foreground;else->foreground}
+    val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
+    fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
 }
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
 internal data class AksaraAppearance(
-    val theme:String="dark",
+    val theme:String="default",
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
@@ -87,7 +90,7 @@ internal class AksaraAppearanceController(context:Context) {
         prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "F4F7FB"
     } else migratedAppearanceHex(prefs.getString(key,null))
     var state by mutableStateOf(AksaraAppearance(
-        theme=prefs.getString("theme","dark").takeIf{it=="light"||it=="dark"}?:"dark",
+        theme=prefs.getString("theme","default").takeIf{it in setOf("default","light","dark")}?:"default",
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
@@ -101,7 +104,7 @@ internal class AksaraAppearanceController(context:Context) {
         AksaraThemeState.set(value.theme)
         state=value
     }
-    fun theme(value:String){if(value in setOf("light","dark"))apply(state.copy(theme=value))}
+    fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
     fun colors(icon:String,accent:String):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
