@@ -10,14 +10,14 @@ import org.junit.Test
 
 class AttachmentsPluginsMasterTest {
     @Test fun exactMenuOrderAndDistinctKnownGlyphs() {
-        assertEquals(listOf("Camera Vision","Skill Plugins","Photos","Videos","Audio","Documents"),attachmentMenuItems.map{it.label})
+        assertEquals(listOf("Camera Vision","Photos","Videos","Audio","Documents","Skill Plugins"),attachmentMenuItems.map{it.label})
         assertEquals(6,attachmentMenuItems.map{it.icon}.distinct().size)
         assertTrue((attachmentMenuItems.map{it.icon}+"attachment-plus").all{isKnownAksaraIcon(it)})
         assertEquals("CameraVision",attachmentMenuItems[0].category)
-        assertEquals("Plugins",attachmentMenuItems[1].category)
-        assertArrayEquals(arrayOf("image/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[2].category))
-        assertArrayEquals(arrayOf("video/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[3].category))
-        assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[4].category))
+        assertEquals("Plugins",attachmentMenuItems.last().category)
+        assertArrayEquals(arrayOf("image/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[1].category))
+        assertArrayEquals(arrayOf("video/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[2].category))
+        assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[3].category))
     }
 
     @Test fun allCatalogueOrganizationsHaveBundledBrandArtwork() {
