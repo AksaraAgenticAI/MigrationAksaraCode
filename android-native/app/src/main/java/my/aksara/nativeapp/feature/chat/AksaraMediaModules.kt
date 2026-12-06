@@ -866,7 +866,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 }
             }
         }
-        if(clips.isEmpty())AksaraText("Import video untuk bina timeline. Pilih klip untuk trim, split, duplicate dan susun.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+        if(timelineProject.tracks.none{it.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&it.segments.isNotEmpty()})AksaraText("Import video atau imej untuk bina visual timeline.",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
         Spacer(Modifier.height(9.dp))
         AksaraText("TRIM & PLAYHEAD · ${formatMediaTime(startMs)} — ${formatMediaTime(endMs)}",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
         val timelineDurationMs=(timelineProject.durationUs/speed/1000L).toFloat().coerceAtLeast(1f)
