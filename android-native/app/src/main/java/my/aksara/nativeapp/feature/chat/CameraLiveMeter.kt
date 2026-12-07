@@ -1,6 +1,10 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.camera.core.ImageAnalysis
@@ -41,19 +45,55 @@ internal object CameraLiveMath {
     }
 }
 
-/** At most two local measurements per second; no frame retention, transmission or bitmap allocation. */
-internal class CameraLiveMeter(context: Context, private val onSample: (CameraLiveQuality) -> Unit) : ImageAnalysis.Analyzer {
+/** Meter at 2 Hz; optional object inference at most every 1.5 seconds. No retained frames or upload. */
+internal class CameraLiveMeter(context: Context, private val onSample: (CameraLiveQuality) -> Unit,
+    private val onObjects: ((List<String>) -> Unit)? = null, private val onVisionError: ((Throwable) -> Unit)? = null
+) : ImageAnalysis.Analyzer, AutoCloseable {
+    private val app = context.applicationContext
+    private var detector: ObjectDetector? = null
+    private var objectFailed = false
+    private var lastObjectSample = 0L
+    @Volatile private var stopped = false
+    fun stop() { stopped = true }
+    override fun close() { stopped = true; detector?.close(); detector = null }
     private val power = context.applicationContext.getSystemService(PowerManager::class.java)
     private var lastSample = 0L
     override fun analyze(image: ImageProxy) {
         try {
             val now = SystemClock.elapsedRealtime()
-            if (now - lastSample < 500 || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) return
+            if (stopped || now - lastSample < 500 || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) return
             lastSample = now
             val plane = image.planes.firstOrNull() ?: return
             val rect = image.cropRect
             CameraLiveMath.sample(plane.buffer, plane.rowStride, plane.pixelStride,
                 rect.left, rect.top, rect.width(), rect.height())?.let(onSample)
+            if (onObjects != null && !objectFailed && !stopped && now-lastObjectSample >= 1500) {
+                lastObjectSample = now
+                try {
+                    val active = detector ?: CameraObjectVision.open(app).also { detector = it }
+                    val source = image.toBitmap()
+                    try {
+                        val rotation = image.imageInfo.rotationDegrees
+                        val upright = if (rotation == 0) source else Bitmap.createBitmap(source,0,0,source.width,source.height,
+                            Matrix().apply { postRotate(rotation.toFloat()) },true)
+                        try {
+                            val input = BitmapImageBuilder(upright).build()
+                            try {
+                                val labels = active.detect(input).detections().mapNotNull { d ->
+                                    d.categories().maxByOrNull { it.score() }?.let { it.categoryName() }
+                                }.distinct().take(5)
+                                if (!stopped) onObjects.invoke(labels)
+                            } finally { input.close() }
+                        } finally { if (upright !== source) upright.recycle() }
+                    } finally { source.recycle() }
+                } catch (failure: Exception) {
+                    objectFailed = true
+                    if (!stopped) onVisionError?.invoke(failure)
+                } catch (failure: LinkageError) {
+                    objectFailed = true
+                    if (!stopped) onVisionError?.invoke(failure)
+                }
+            }
         } finally { image.close() }
     }
 }

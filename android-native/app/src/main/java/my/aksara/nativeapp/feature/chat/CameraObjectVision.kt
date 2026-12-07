@@ -20,25 +20,27 @@ internal data class CameraObjectRegion(val label: String, val confidence: Float,
 internal object CameraObjectVision {
     private const val ASSET = "camera-neural/efficientdet-lite0-int8.tflite"
     private const val HASH = "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb"
-    suspend fun detect(context: Context, uri: Uri): List<CameraObjectRegion> = withContext(Dispatchers.Default) {
-        require(context.getSystemService(PowerManager::class.java).currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+    internal fun open(context: Context): ObjectDetector {
         val sha = MessageDigest.getInstance("SHA-256")
         context.assets.open(ASSET).use { input ->
             val buf = ByteArray(64*1024)
             while (true) {
-                currentCoroutineContext().ensureActive()
                 val size = input.read(buf)
                 if (size < 0) break
                 sha.update(buf,0,size)
             }
         }
         check(sha.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == HASH) { "Object model checksum mismatch." }
+        val options = ObjectDetector.ObjectDetectorOptions.builder()
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath(ASSET).build())
+            .setRunningMode(RunningMode.IMAGE).setScoreThreshold(0.5f).setMaxResults(8).build()
+        return ObjectDetector.createFromOptions(context,options)
+    }
+    suspend fun detect(context: Context, uri: Uri): List<CameraObjectRegion> = withContext(Dispatchers.Default) {
+        require(context.getSystemService(PowerManager::class.java).currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
         val bitmap = CameraImagePipeline.decode(context,uri,960,921_600)
         try {
-            val options = ObjectDetector.ObjectDetectorOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath(ASSET).build())
-                .setRunningMode(RunningMode.IMAGE).setScoreThreshold(0.5f).setMaxResults(8).build()
-            ObjectDetector.createFromOptions(context,options).use { detector ->
+            open(context).use { detector ->
                 val image = BitmapImageBuilder(bitmap).build()
                 try {
                     currentCoroutineContext().ensureActive()

@@ -116,7 +116,7 @@ private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
 /** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
 @androidx.annotation.OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 @Composable
-internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Unit) {
+internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Unit, availableAttachmentSlots: Int = 4) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -146,6 +146,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var timer by remember { mutableIntStateOf(0) }
     var countdown by remember { mutableIntStateOf(0) }
     var liveQuality by remember { mutableStateOf<CameraLiveQuality?>(null) }
+    var liveObjectEnabled by remember { mutableStateOf(false) }
+    var liveObjectLabels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var liveObjectUnavailable by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf(Quality.FHD) }
     var availableQualities by remember { mutableStateOf<List<Quality>>(emptyList()) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -277,6 +280,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         }
     }
     fun deliver(uri: Uri, prompt: String) {
+        if (availableAttachmentSlots < 1) { error = "Maksimum 4 lampiran bagi satu mesej."; return }
         // Keep the selected cache file alive for the existing asynchronous attachment reader.
         if (originalUri != uri) originalOwnedFile?.delete()
         if (selected != uri) processedFile?.delete()
@@ -288,6 +292,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
 
     fun deliverComparison(first: Uri, second: Uri) {
         if (first == second) return
+        if (availableAttachmentSlots < 2) { error = "Dua slot lampiran diperlukan."; return }
         if (originalUri != first && originalUri != second) originalOwnedFile?.delete()
         if (selected != first && selected != second) processedFile?.delete()
         selectedOwnedFile = null
@@ -301,7 +306,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
-    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization, requestedFps) {
+    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization, requestedFps, liveObjectEnabled) {
         val previewView = view
         if (!permitted || selected != null || previewView == null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -313,6 +318,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             paused = false
             countdown = 0
             liveQuality = null
+            liveObjectLabels = emptyList()
+            liveObjectUnavailable = false
             torch = false
             exposure = 0
             manualExposure = false
@@ -333,6 +340,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             var ownedHighSpeed: HighSpeedVideoSessionConfig? = null
             var analysis: ImageAnalysis? = null
             var analysisExecutor: java.util.concurrent.ExecutorService? = null
+            var liveMeter: CameraLiveMeter? = null
             var state: androidx.lifecycle.LiveData<CameraState>? = null
             val streamObserver = Observer<PreviewView.StreamState> {
                 if (session === token) streaming = it == PreviewView.StreamState.STREAMING
@@ -430,9 +438,17 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (mode in setOf(CameraUltimateMode.VISION, CameraUltimateMode.TEXT, CameraUltimateMode.SCAN)) {
                     val worker = Executors.newSingleThreadExecutor()
                     analysisExecutor = worker
-                    val meter = CameraLiveMeter(context) { sample ->
-                        executor.execute { if (session === token) liveQuality = sample }
-                    }
+                    val enabledObjects = mode == CameraUltimateMode.VISION && liveObjectEnabled
+                    val meter = CameraLiveMeter(context,
+                        onSample = { sample -> executor.execute { if (session === token) liveQuality = sample } },
+                        onObjects = if (enabledObjects) { labels: List<String> ->
+                            executor.execute { if (session === token) liveObjectLabels = labels }
+                        } else null,
+                        onVisionError = if (enabledObjects) { failure: Throwable ->
+                            CameraVisionDiagnostics.recordHandled(context,"Live objects",failure)
+                            executor.execute { if (session === token) { liveObjectUnavailable = true; liveObjectLabels = emptyList() } }
+                        } else null)
+                    liveMeter = meter
                     val analyzer = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .setTargetResolution(android.util.Size(640, 480)).build()
@@ -450,8 +466,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     analyzer.clearAnalyzer()
                     p.unbind(*owned.toTypedArray())
                     owned.remove(analyzer)
+                    liveMeter?.stop()
+                    analysisExecutor?.execute { meterClose(liveMeter) }
                     analysisExecutor?.shutdown()
                     analysisExecutor = null
+                    liveObjectUnavailable = liveObjectEnabled
                     analysis = null
                     p.bindToLifecycle(owner, selector, *owned.toTypedArray())
                 }
@@ -496,6 +515,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     busy = false
                 }
                 analysis?.clearAnalyzer()
+                liveMeter?.stop()
+                analysisExecutor?.execute { meterClose(liveMeter) }
                 analysisExecutor?.shutdown()
                 val special = ownedHighSpeed
                 if (special != null) provider?.unbind(special)
@@ -949,6 +970,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 drawLine(line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y))
                             }
                         }
+                        if (streaming && mode == CameraUltimateMode.VISION && liveObjectEnabled) {
+                            val labels = liveObjectLabels.joinToString("   ")
+                            Text(if (liveObjectUnavailable) "Objects unavailable" else labels.ifBlank { "Objects" }, color = Color.White,
+                                modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.65f),CircleShape).padding(8.dp))
+                        }
                         if (streaming) liveQuality?.let { sample ->
                             Text("Light ${sample.light}%   Detail ${sample.detail}%",
                                 color = Color.White, fontSize = 12.sp,
@@ -1024,6 +1050,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             }
                         }
                     }
+                }
+                if (mode == CameraUltimateMode.VISION) {
+                    AksaraButton(if (liveObjectEnabled) "Live objects On" else "Live objects Off", {
+                        liveObjectEnabled = !liveObjectEnabled
+                    },enabled = streaming && !busy)
                 }
                 if (streaming) {
                     val zs = camera?.cameraInfo?.zoomState?.value
@@ -1165,3 +1196,5 @@ private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean, 
         check(resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) > 0)
     } catch (failure: Throwable) { resolver.delete(target, null, null); throw failure }
 }
+
+private fun meterClose(meter: CameraLiveMeter?) { runCatching { meter?.close() } }
