@@ -82,19 +82,19 @@ internal object AksaraStreamingCatalog {
     }
 
     private fun searchAudius(query: String): List<AksaraStreamTrack> {
+        // Audius public client API key is optional for public read endpoints.
+        // Never package an API secret or an authenticated bearer token here.
         val apiKey = BuildConfig.AUDIUS_API_KEY
-        if (apiKey.isBlank()) {
-            throw IOException("Audius belum dikonfigurasi. Tambah AUDIUS_API_KEY pada environment/Gradle properties.")
-        }
         val url = HttpUrl.Builder()
             .scheme("https")
             .host("api.audius.co")
             .addPathSegments("v1/tracks/search")
             .addQueryParameter("query", query)
             .addQueryParameter("limit", "25")
+            .apply { if(apiKey.isBlank()) addQueryParameter("app_name", "Aksara AI") }
             .build()
         val request = Request.Builder().url(url).apply {
-            header("x-api-key", apiKey)
+            if(apiKey.isNotBlank()) header("x-api-key", apiKey)
         }.get().build()
         val root = executeJson(request)
         val data = root.optJSONArray("data") ?: return emptyList()
@@ -113,7 +113,10 @@ internal object AksaraStreamingCatalog {
                 .addPathSegments("v1/tracks")
                 .addPathSegment(id)
                 .addPathSegment("stream")
-                .addQueryParameter("api_key", apiKey)
+                .apply {
+                    if(apiKey.isNotBlank()) addQueryParameter("api_key", apiKey)
+                    else addQueryParameter("app_name", "Aksara AI")
+                }
                 .build()
                 .toString()
             val duration = item.optLong("duration", 0L).takeIf { it > 0L }?.times(1000L)

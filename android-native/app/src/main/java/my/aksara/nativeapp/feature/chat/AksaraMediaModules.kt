@@ -843,6 +843,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 }
                 override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){
                     if(!exportOwner.complete(output))return
+                    output.delete()
                     scope.launch{
                         status="Export gagal: ${exportException.message?: "ralat pemprosesan"}"
                         exporting=false
@@ -1026,6 +1027,6 @@ private class VideoEditorExportOwner {
     fun cancel(){
         val active=transformer;val file=output
         transformer=null;output=null
-        try{active?.cancel()}finally{file?.delete()}
+        try{runCatching{active?.cancel()}}finally{file?.delete()}
     }
 }

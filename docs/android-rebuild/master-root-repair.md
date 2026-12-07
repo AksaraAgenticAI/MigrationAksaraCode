@@ -1,0 +1,30 @@
+# Master Root Repair — audit implementation ledger
+
+Baseline: merged dual distribution commit 5748c630306e02974c00b1ad9b6cd3d079b60e7c. Single draft PR #119. No new feature UI, model or engine; physical-device verification is owner-operated. The original 48 audit observations are not 48 confirmed bugs. Status below describes implemented source changes, not passing runtime evidence.
+
+| Scope | Current evidence and remaining work |
+|---|---|
+| R01 | Derived vector/graph deletion on memory-off, session deletion and local erase; serialized cleanup. Verify failure and lifecycle cases. |
+| R02 | Audius public client key is not its API secret (https://docs.audius.co/sdk/); public read can use app name. Actual deployment credentials are not inspected. Review other credential boundaries separately. |
+| R03 | Manual skill data cannot enable tools/fallback; agent approval boundaries still need full reachability review. |
+| R04 | Local legacy PTY error handling, JNI argument cleanup and waitpid handling changed. Cortex upstream remains pinned. |
+| R05 | Isolated runtime cancellation scoped; Cortex/headless process-tree lifecycle still needs testing. |
+| R06 | Manual Skill Plugins take precedence over overlapping automatic task guidance; generic cognitive and real attachment handling remain. |
+| R07 | Separate native skillContext field, independent 64 KB budget and server validation. Legacy route retains compatibility; deploy updated gateway before testing updated client. |
+| R08 | Serialize selected history without reranking, enforce 24-turn transport bound, rank original notes once with ledger and semantic topics. |
+| R09 | Ranking prefilter corrected; canonical learned-skill storage migration not yet implemented. |
+| R10 | One observed native provider runtime per warm process, avoid duplicate outer/router observation; circuit breaker remains transport guard. Not distributed state. |
+| R11 | Existing MCP approval and Adaptive AI UI retained. Further consistency review pending. |
+| R12 | Autonomous recovery/queue state machine pending. |
+| R13 | Single-flight isolated runtime, request-owner cancellation and stale reply filtering. |
+| R14 | One Android and one dependency block; benchmark and unique dependencies preserved. libtermux binary provenance still requires inspection. |
+| R15 | Voice already filters retired lessons through NativeMemoryIntegrity.voiceNotes; verify remaining shared context boundary, not a duplicate new voice brain. |
+| R16 | Derived index fingerprint only advanced after successful incremental indexing; graph and vector retrieval order retained. Distinct graph responsibilities still require audit. |
+| R17 | Music player participates in Android audio focus and noisy-route handling; trusted controller boundary. Physical Bluetooth/Voice/media interruptions need tests. |
+| R18 | Editor export owner, cancel/cleanup on disposal, IO MediaStore commit. Cross-transition support remains explicit unsupported behavior. |
+| R19 | Research rank/evidence review pending. Citation coverage is not fact verification. |
+| R20 | Cache timestamp uses actual fix time; permission rechecked after async fix. Offline map retention and saved-route policy pending. |
+| R21 | No speculative deletion of legacy code. Reachability and packaging evidence pending. |
+| R22 | Dual distribution/cache retained and draft branch admitted to Cortex CI without release publication. Reproducible apt rootfs inputs and licensing still pending. |
+
+Do not mark all scopes done based on source checks alone. No APK publication from this branch.
