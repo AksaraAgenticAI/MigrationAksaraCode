@@ -57,6 +57,26 @@ internal object ChatResponseLifecycle {
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val api = ChatApi(BuildConfig.API_ORIGIN)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
+    private val mcpApprovalState = MutableStateFlow<McpChatTools.Approval?>(null)
+    internal val mcpApproval = mcpApprovalState.asStateFlow()
+    private var mcpApprovalDecision: CompletableDeferred<Boolean>? = null
+    internal fun resolveMcpApproval(id: String, approved: Boolean) {
+        if (mcpApprovalState.value?.id != id) return
+        mcpApprovalDecision?.complete(approved)
+        mcpApprovalState.value = null
+    }
+    private suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean {
+        val decision = CompletableDeferred<Boolean>()
+        mcpApprovalDecision = decision
+        mcpApprovalState.value = approval
+        return try { withTimeoutOrNull(120_000L) { decision.await() } ?: false }
+        finally {
+            if (mcpApprovalDecision === decision) {
+                mcpApprovalDecision = null
+                mcpApprovalState.value = null
+            }
+        }
+    }
     private val deviceLink=DeviceLinkSession()
     private var remoteJob:Job?=null
     private var linkJob:Job?=null
@@ -747,6 +767,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         learning=AksaraContinuousLearning.snapshot(savedContext),
                         completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
+                }
+                // MCP extends the existing native path after local tool precedence.
+                if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/")) {
+                    val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
+                        approve = { proposal -> awaitMcpApproval(proposal) },
+                        progress = { tool, status ->
+                            if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
+                        })
+                    if (mcpResult != null) {
+                        ensureActive()
+                        if (activeRequestId != requestId) return@launch
+                        val success = mcpResult.toolsUsed.isNotEmpty()
+                        mutable.update { v -> v.copy(messages = v.messages.map {
+                            if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
+                                provider = mcpResult.provider, model = mcpResult.model,
+                                researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
+                                evidenceLevel = mcpResult.evidenceLevel) else it
+                        }, lastProvider = mcpResult.provider, lastModel = mcpResult.model,
+                            lastResearchStatus = mcpResult.researchStatus, lastToolsUsed = mcpResult.toolsUsed,
+                            lastEvidenceLevel = mcpResult.evidenceLevel,
+                            completedRequests = v.completedRequests + if (success) 1 else 0,
+                            failedRequests = v.failedRequests + if (success) 0 else 1, responsePhase = "finalizing") }
+                        return@launch
+                    }
                 }
                 val episode=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)NativeEpisodicMemory.request(question)else null
                 if(!publicOnly&&episode!=null&&savedContext.memoryEnabled&&contextReadable)mutable.update{it.copy(responsePhase="recall")}
