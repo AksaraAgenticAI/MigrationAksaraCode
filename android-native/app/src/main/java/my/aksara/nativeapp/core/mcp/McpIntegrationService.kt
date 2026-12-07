@@ -147,6 +147,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     fun clearRegistrations() = synchronized(lifecycleLock) {
         check(!closed)
+        McpOAuth.cancelPending()
         registry.list().forEach { row -> disconnect(row.id); registry.remove(row.id) }
     }
 
