@@ -23,5 +23,28 @@ internal object McpSseParser {
         throw IllegalArgumentException("MCP event stream ended without the matching JSON-RPC response.")
     }
 
+    /** Read only through the matching event, not until a long-lived SSE stream closes. */
+    fun readResponse(input: java.io.Reader, expectedId: Long): JSONObject {
+        val reader = input.buffered()
+        val event = StringBuilder()
+        var total = 0
+        var previous = '\u0000'
+        while (true) {
+            val code = reader.read()
+            if (code < 0) break
+            require(++total <= MAX_EVENT_STREAM_CHARS) { "MCP event stream exceeds size limit." }
+            val char = code.toChar()
+            if (char == '\r') continue
+            event.append(char)
+            if (char == '\n' && previous == '\n') {
+                val match = runCatching { response(event.toString(), expectedId) }.getOrNull()
+                if (match != null) return match
+                event.setLength(0)
+            }
+            previous = char
+        }
+        return response(event.toString(), expectedId)
+    }
+
     private const val MAX_EVENT_STREAM_CHARS = 1_000_000
 }
