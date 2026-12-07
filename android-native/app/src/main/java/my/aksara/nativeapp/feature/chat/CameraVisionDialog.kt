@@ -89,7 +89,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
     PHOTO("Photo"), VIDEO("Video"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
     NIGHT("Night", ExtensionMode.NIGHT), HDR("HDR", ExtensionMode.HDR),
-    PRO("Pro"), FUSION("Fusion"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
+    PRO("Pro"), RAW("RAW"), ULTRA_HDR("Ultra HDR"), FUSION("Fusion"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
 
     fun prompt(): String = when (this) {
         VISION -> "Terangkan kandungan imej ini. Bezakan pemerhatian daripada andaian."
@@ -161,6 +161,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var saving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var extensionAvailable by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var outputFormats by remember { mutableStateOf(setOf(ImageCapture.OUTPUT_FORMAT_JPEG)) }
+    var sensorProfile by remember { mutableStateOf<CameraSensorProfile?>(null) }
+    var manualExposure by remember { mutableStateOf(false) }
+    var iso by remember { mutableIntStateOf(100) }
+    var shutterNs by remember { mutableLongStateOf(10_000_000L) }
+    var manualUpdating by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(true) }
 
     fun fail(stage: String, failure: Throwable) {
@@ -223,10 +229,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     LaunchedEffect(selected) { barcode = null; barcodeChecked = false }
     var ocrResult by remember(selected) { mutableStateOf<String?>(null) }
     var ocrLoading by remember(selected) { mutableStateOf(false) }
+    val selectedRaw = selectedOwnedFile?.extension == "dng"
     val displayUri = if (comparing) originalUri ?: selected else selected
-    val bitmap by produceState<ImageBitmap?>(null, displayUri, selectedVideo) {
+    val bitmap by produceState<ImageBitmap?>(null, displayUri, selectedVideo, selectedRaw) {
         value = null
-        if (!selectedVideo) value = displayUri?.let { uri ->
+        if (!selectedVideo && !selectedRaw) value = displayUri?.let { uri ->
             try { CameraImagePipeline.preview(context, uri).asImageBitmap() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { null }
@@ -257,6 +264,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             liveQuality = null
             torch = false
             exposure = 0
+            manualExposure = false
+            manualUpdating = false
+            sensorProfile = null
             error = null
             var provider: ProcessCameraProvider? = null
             val owned = mutableListOf<UseCase>()
@@ -290,6 +300,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     catch (_: Exception) { null }
                 extensionAvailable = listOf(ExtensionMode.BOKEH, ExtensionMode.NIGHT, ExtensionMode.HDR)
                     .filter { extensions != null && runCatching { extensions.isExtensionAvailable(base, it) }.getOrDefault(false) }.toSet()
+                val baseInfo = base.filter(p.availableCameraInfos).firstOrNull()
+                outputFormats = baseInfo?.let { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }
+                    ?: setOf(ImageCapture.OUTPUT_FORMAT_JPEG)
+                if ((mode == CameraUltimateMode.RAW && ImageCapture.OUTPUT_FORMAT_RAW !in outputFormats) ||
+                    (mode == CameraUltimateMode.ULTRA_HDR && ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR !in outputFormats)) {
+                    mode = CameraUltimateMode.PHOTO
+                    return@repeatOnLifecycle
+                }
                 val requested = mode.extension
                 if (requested != null && requested !in extensionAvailable) {
                     mode = CameraUltimateMode.PHOTO
@@ -311,9 +329,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     owned.add(vc)
                     video = vc
                 } else {
-                    val photo = ImageCapture.Builder()
+                    val photoBuilder = ImageCapture.Builder()
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                        .setTargetRotation(rotation).build()
+                        .setTargetRotation(rotation)
+                    if (mode == CameraUltimateMode.RAW) photoBuilder.setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW)
+                    if (mode == CameraUltimateMode.ULTRA_HDR) photoBuilder.setOutputFormat(ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR)
+                    val photo = photoBuilder.build()
                     owned.add(photo)
                     capture = photo
                 }
@@ -344,6 +365,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     p.bindToLifecycle(owner, selector, *owned.toTypedArray())
                 }
                 camera = bound
+                if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
+                    sensorProfile = runCatching { CameraSensorControl.profile(bound.cameraInfo) }.getOrNull()
+                    sensorProfile?.let { p ->
+                        iso = 100.coerceIn(p.isoMin, p.isoMax)
+                        shutterNs = 10_000_000L.coerceIn(p.shutterMin, p.shutterMax)
+                    }
+                }
                 zoom = bound.cameraInfo.zoomState.value?.zoomRatio ?: 1f
                 state = bound.cameraInfo.cameraState
                 state.observe(owner, stateObserver)
@@ -393,7 +421,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             return
         }
         val token = session ?: return
-        if (!streaming || busy || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+        if (!streaming || busy || manualUpdating || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
             view?.previewStreamState?.value != PreviewView.StreamState.STREAMING) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
@@ -440,7 +468,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             return
         }
         val isVideo = mode == CameraUltimateMode.VIDEO
-        val file = File(folder, "aksara-${UUID.randomUUID()}." + if (isVideo) "mp4" else "jpg")
+        val file = File(folder, "aksara-${UUID.randomUUID()}." + when { isVideo -> "mp4"; mode == CameraUltimateMode.RAW -> "dng"; else -> "jpg" })
         busy = true
         if (isVideo) {
             val vc = video
@@ -549,10 +577,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             setOnPreparedListener { player -> player.isLooping = true; start() }
                             setOnErrorListener { _, _, _ -> error = "Video tidak dapat dimainkan."; true }
                         } }, modifier = Modifier.fillMaxSize(), onRelease = { it.stopPlayback() })
+                    } else if (selectedRaw) {
+                        Text("RAW DNG", color = Color.White, fontSize = 28.sp)
                     } else if (bitmap != null) Image(bitmap!!, "Pratonton", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     else Text("Pratonton imej", color = Color.White)
                 }
-                if (!selectedVideo) {
+                if (!selectedVideo && !selectedRaw) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CameraImageEffect.entries.forEach { effect ->
                             Text(effect.label, color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting) {
@@ -623,7 +653,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             color = Color.LightGray, fontSize = 11.sp)
                     }
                 }
-                if (!selectedVideo && (mode == CameraUltimateMode.TEXT || mode == CameraUltimateMode.SCAN)) {
+                if (!selectedVideo && !selectedRaw && (mode == CameraUltimateMode.TEXT || mode == CameraUltimateMode.SCAN)) {
                     ocrResult?.let { result ->
                         Text(result, color = Color.White, fontSize = 13.sp,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(8.dp))
@@ -644,19 +674,19 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                         }
                     }, Modifier.fillMaxWidth(), enabled = !ocrLoading && !saving && !processing && !inspecting)
                 }
-                if (!selectedVideo) {
+                if (!selectedVideo && !selectedRaw) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AksaraButton("Fahami imej", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
                         if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
+                    if (!selectedRaw) AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
                     AksaraButton(if (saved) "Disimpan" else "Simpan", {
                         saving = true
                         val isVideo = selectedVideo
                         scope.launch {
-                            try { saveCameraMedia(context, uri, isVideo); saved = true }
+                            try { saveCameraMedia(context, uri, isVideo, selectedRaw); saved = true }
                             catch (cancelled: CancellationException) { throw cancelled }
                             catch (failure: Exception) { fail("MediaStore save", failure) }
                             finally { saving = false }
@@ -708,14 +738,59 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xFFB00020), CircleShape).padding(8.dp))
                     } else AksaraButton("Benarkan kamera", { permission.launch(Manifest.permission.CAMERA) })
                 }
-                if (mode == CameraUltimateMode.PRO) {
+                if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     val range = camera?.cameraInfo?.exposureState?.exposureCompensationRange
-                    if (range != null && range.upper > range.lower) {
+                    if (!manualExposure && range != null && range.upper > range.lower) {
                         Text("EV ${exposure}", color = Color.White)
                         Slider(value = exposure.toFloat(), onValueChange = {
                             exposure = it.toInt().coerceIn(range.lower, range.upper)
                             camera?.cameraControl?.setExposureCompensationIndex(exposure)
                         }, valueRange = range.lower.toFloat()..range.upper.toFloat(), enabled = streaming && !busy)
+                    }
+                }
+                if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
+                    sensorProfile?.let { profile ->
+                        Text(profile.summary, color = Color.LightGray, fontSize = 11.sp)
+                        if (profile.manual && profile.isoMin < profile.isoMax && profile.shutterMin < profile.shutterMax) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AksaraButton(if (manualExposure) "Auto AE" else "Manual AE", {
+                                    val active = camera ?: return@AksaraButton
+                                    val token = session
+                                    manualUpdating = true
+                                    scope.launch {
+                                        try {
+                                            val target = !manualExposure
+                                            if (target) CameraSensorControl.apply(active, iso, shutterNs).awaitCamera(context)
+                                            else CameraSensorControl.auto(active).awaitCamera(context)
+                                            if (session === token) manualExposure = target
+                                        } catch (cancelled: CancellationException) { throw cancelled }
+                                        catch (failure: Exception) { if (session === token) fail("Manual sensor", failure) }
+                                        finally { if (session === token) manualUpdating = false }
+                                    }
+                                }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
+                                if (manualExposure) AksaraButton("Apply", {
+                                    val active = camera ?: return@AksaraButton
+                                    val token = session
+                                    manualUpdating = true
+                                    scope.launch {
+                                        try { CameraSensorControl.apply(active, iso, shutterNs).awaitCamera(context) }
+                                        catch (cancelled: CancellationException) { throw cancelled }
+                                        catch (failure: Exception) { if (session === token) fail("Manual sensor", failure) }
+                                        finally { if (session === token) manualUpdating = false }
+                                    }
+                                }, Modifier.weight(1f), enabled = !busy && !manualUpdating)
+                            }
+                            if (manualExposure) {
+                                Text("ISO $iso", color = Color.White, fontSize = 11.sp)
+                                Slider(value = iso.toFloat(), onValueChange = { iso = it.toInt() },
+                                    valueRange = profile.isoMin.toFloat()..profile.isoMax.toFloat(), enabled = !busy && !manualUpdating)
+                                Text("Shutter ${"%.2f".format(shutterNs / 1_000_000.0)} ms", color = Color.White, fontSize = 11.sp)
+                                Slider(value = kotlin.math.ln(shutterNs.toDouble()).toFloat(),
+                                    onValueChange = { shutterNs = kotlin.math.exp(it.toDouble()).toLong().coerceIn(profile.shutterMin, profile.shutterMax) },
+                                    valueRange = kotlin.math.ln(profile.shutterMin.toDouble()).toFloat()..kotlin.math.ln(profile.shutterMax.toDouble()).toFloat(),
+                                    enabled = !busy && !manualUpdating)
+                            }
+                        }
                     }
                 }
                 if (streaming) {
@@ -730,6 +805,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CameraUltimateMode.entries.filter { item ->
                         (item.extension == null || item.extension in extensionAvailable) &&
+                            (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
+                            (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
                             (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
                     }.forEach { item ->
                         Text(item.label, color = if (item == mode) Color.White else Color.Gray,
@@ -824,10 +901,10 @@ private suspend fun readCameraOcr(context: Context, uri: Uri): String = withCont
     } finally { temp.delete() }
 }
 
-private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean) = withContext(Dispatchers.IO) {
+private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean, raw: Boolean = false) = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
-    val mime = resolver.getType(uri) ?: if (video) "video/mp4" else "image/jpeg"
-    val suffix = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (video) "mp4" else "jpg"
+    val mime = if (raw) "image/x-adobe-dng" else resolver.getType(uri) ?: if (video) "video/mp4" else "image/jpeg"
+    val suffix = if (raw) "dng" else android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (video) "mp4" else "jpg"
     val target = resolver.insert(
         if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
         ContentValues().apply {
