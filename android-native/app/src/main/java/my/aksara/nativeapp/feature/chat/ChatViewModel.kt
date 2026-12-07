@@ -1469,6 +1469,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         contextStore.save(savedContext)
                         pendingStore.save(emptyList())
                         mutable.update{it.copy(pendingDrafts=emptyList())}
+                        PersonalProviderVault(getApplication<Application>()).clear()
                         NativeQualityFeedback(getApplication<Application>()).clear()
                         NativeThinkingBenchmark(getApplication<Application>()).clear()
                         NativeEcosystemBridge.reset()
