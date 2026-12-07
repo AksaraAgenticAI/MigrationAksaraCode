@@ -37,7 +37,8 @@ internal object AksaraAdaptiveLearning {
             return Result("Kemahiran tidak melepasi penapis keselamatan. Jangan simpan rahsia atau arahan untuk memintas polisi.")
         val previous=lines.filterNot{isSkill(it)&&topic(it).equals(key,ignoreCase=true)}
         val next=(previous.filter{it.isNotBlank()}+("$marker$key => $lesson")).joinToString("\n")
-        if(next.length>8000)return Result("Memori penuh. Padam kemahiran lama sebelum menyimpan yang baharu.")
+        if(next.length>8000||!AksaraContinuousLearning.canRepresentNotes(next))
+            return Result("Memori penuh. Padam kemahiran lama sebelum menyimpan yang baharu.")
         return Result("Kemahiran untuk $key disimpan. Aksara boleh menggunakannya sebagai konteks dalam sesi akan datang; pelajaran pengguna bukan fakta yang disahkan secara automatik.",next)
     }
 }

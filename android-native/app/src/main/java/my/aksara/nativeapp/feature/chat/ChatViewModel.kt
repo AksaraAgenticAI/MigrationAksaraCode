@@ -127,7 +127,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
-                try { savedContext = AksaraContinuousLearning.sync(withContext(Dispatchers.IO) { contextStore.load() }) }
+                try { savedContext = AksaraContinuousLearning.restore(withContext(Dispatchers.IO) { contextStore.load() }) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
                     contextReadable = false
@@ -270,6 +270,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error = "Tetapan memori belum boleh disimpan. Fail asal dikekalkan.") }
             return
         }
+        if(enabled&&!AksaraContinuousLearning.canRepresentNotes(notes)){
+            mutable.update{it.copy(error="Had 40 kemahiran tersimpan. Kurangkan entri sebelum menyimpan.")}
+            return
+        }
         if(!enabled){
             deviceLink.stopShared()
             NativeThinkingBenchmark(getApplication<Application>()).clear()
@@ -286,7 +290,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(8000),
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
-            learning=if(!enabled&&notes.isBlank())LearningLedger() else savedContext.learning)
+            learning=if(!enabled&&notes.isBlank())LearningLedger() else savedContext.learning,
+            skillLedgerRevision=if(!enabled&&notes!=savedContext.memoryNotes)0 else savedContext.skillLedgerRevision)
         savedContext=AksaraContinuousLearning.sync(savedContext)
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext)) }
         viewModelScope.launch {
