@@ -7,6 +7,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -19,8 +20,12 @@ class RuntimeClient(context:Context) {
         private val sequence=AtomicInteger(0)
     }
 
-    suspend fun execute(language:String,code:String):String = executionGate.withLock {
-        withContext(Dispatchers.Main.immediate) { executeBound(language,code) }
+    // Bound admission, service binding and execution, including a missing
+    // ServiceConnection callback. The service retains its own six-second watchdog.
+    suspend fun execute(language:String,code:String):String = withTimeout(15_000L) {
+        executionGate.withLock {
+            withContext(Dispatchers.Main.immediate) { executeBound(language,code) }
+        }
     }
 
     private suspend fun executeBound(language:String,code:String):String = suspendCancellableCoroutine { continuation ->
