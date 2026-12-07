@@ -18,6 +18,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpIntegrationService
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 import my.aksara.nativeapp.core.mcp.McpArgumentSchema
+import my.aksara.nativeapp.core.mcp.McpOAuth
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
@@ -44,6 +45,8 @@ internal fun McpAdaptiveContent() {
     var endpoint by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var allowlist by remember { mutableStateOf("") }
+    var oauthOpen by remember { mutableStateOf(false) }
+    var oauthClientId by remember { mutableStateOf("") }
     var serverId by remember { mutableStateOf("") }
     var serverName by remember { mutableStateOf("") }
     var tools by remember { mutableStateOf<List<my.aksara.nativeapp.core.mcp.StreamableMcpClient.Tool>>(emptyList()) }
@@ -99,6 +102,26 @@ internal fun McpAdaptiveContent() {
         McpInput("HTTPS endpoint", endpoint, { endpoint = it })
         McpInput("Bearer token · optional", token, { token = it }, secret = true)
         McpInput("Allowed tool names · comma separated", allowlist, { allowlist = it })
+        AksaraButton("OAuth", { oauthOpen = !oauthOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+        if (oauthOpen) {
+            McpInput("Public client ID (optional)", oauthClientId, { oauthClientId = it })
+            AksaraButton("Authorize", {
+                busy = true
+                scope.launch {
+                    try {
+                        val allowed = allowlist.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
+                        McpOAuth.begin(context, name, endpoint.trim(), allowed, oauthClientId)
+                        token = ""
+                        status = "Complete authorization in browser"
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { status = "OAuth discovery or authorization failed" }
+                    finally { busy = false }
+                }
+            }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy && name.isNotBlank() && endpoint.isNotBlank() && allowlist.isNotBlank())
+            AksaraButton("Refresh", {
+                savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
+            }, Modifier.fillMaxWidth(), height = 32.dp, enabled = !busy)
+        }
         if (savedServers.any { !McpPublicCatalog.isReserved(it.id) }) {
             AksaraText("Registered servers", size = 10.5f, weight = 600)
             savedServers.filterNot { McpPublicCatalog.isReserved(it.id) }.forEach { server ->
