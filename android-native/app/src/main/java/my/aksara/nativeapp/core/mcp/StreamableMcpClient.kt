@@ -37,6 +37,7 @@ internal class StreamableMcpClient(
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val protocolMutex = Mutex()
     private var sessionId: String? = null
+    private var negotiatedProtocol = PREFERRED_PROTOCOL_VERSION
     private var requestId = 0L
     private var initialized = false
     @Volatile private var closed = false
@@ -53,14 +54,18 @@ internal class StreamableMcpClient(
     suspend fun connectAndListTools(): List<Tool> = protocolMutex.withLock {
         withContext(Dispatchers.IO) {
             checkOpen()
+            check(!initialized) { "Reconnect using a new MCP client." }
+            negotiatedProtocol = PREFERRED_PROTOCOL_VERSION
             val init = rpc("initialize", JSONObject()
-                .put("protocolVersion", PROTOCOL_VERSION)
+                .put("protocolVersion", negotiatedProtocol)
                 .put("capabilities", JSONObject())
                 .put("clientInfo", JSONObject().put("name", "Aksara Android").put("version", "1")))
             val result = init.optJSONObject("result") ?: error("MCP initialize response is invalid.")
-            require(result.optString("protocolVersion") == PROTOCOL_VERSION) {
+            val agreed = result.optString("protocolVersion")
+            require(agreed in SUPPORTED_PROTOCOL_VERSIONS) {
                 "MCP server negotiated an unsupported protocol version."
             }
+            negotiatedProtocol = agreed
             initialized = true
             notification("notifications/initialized")
 
@@ -135,7 +140,7 @@ internal class StreamableMcpClient(
     private suspend fun post(payload: JSONObject, expectedId: Long?): JSONObject {
         val request = Request.Builder().url(endpoint)
             .header("Accept", "application/json, text/event-stream")
-            .header("MCP-Protocol-Version", PROTOCOL_VERSION)
+            .header("MCP-Protocol-Version", negotiatedProtocol)
             .header("Content-Type", "application/json")
             .apply {
                 bearerToken?.let { header("Authorization", "Bearer $it") }
@@ -230,7 +235,8 @@ internal class StreamableMcpClient(
     }
 
     companion object {
-        private const val PROTOCOL_VERSION = "2025-03-26"
+        private const val PREFERRED_PROTOCOL_VERSION = "2025-06-18"
+        private val SUPPORTED_PROTOCOL_VERSIONS = setOf("2025-03-26", "2025-06-18")
         private const val MAX_TOOLS = 128
         private const val MAX_TOOL_PAGES = 16
         private const val MAX_RESPONSE_BYTES = 1_000_000
