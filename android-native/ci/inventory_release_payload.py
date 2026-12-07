@@ -79,12 +79,18 @@ def apk_inventory(path):
                 rows.append(record(info.filename,size,digest,'APK entry; map to Gradle/SBOM or project asset provenance'))
     return rows
 
-def tar_inventory(path):
+def tar_inventory(path, copyright_output=None):
     rows=[]; packages=[]; package_docs={}; owners={}; links={}
+    seen=set()
+    if copyright_output is not None:
+        copyright_output.mkdir(parents=True,exist_ok=True)
     with open_tar(path) as t:
         for m in t:
             name=m.name.removeprefix('./').lstrip('/')
             if '..' in pathlib.PurePosixPath(name).parts: raise SystemExit(f'Unsafe archive path: {name}')
+            if name and name!='.':
+                if name in seen: raise SystemExit(f'Duplicate rootfs entry: {name}')
+                seen.add(name)
             if m.issym() or m.islnk():
                 target=m.linkname
                 if m.issym() and not target.startswith('/'):
@@ -95,9 +101,10 @@ def tar_inventory(path):
             f=t.extractfile(m)
             if f is None: continue
             metadata=name=='var/lib/dpkg/status' or (name.startswith('var/lib/dpkg/info/') and name.endswith('.list'))
+            copyright_doc=name.startswith('usr/share/doc/') and name.endswith('/copyright')
             with f:
-                if metadata:
-                    if m.size>32*1024*1024: raise SystemExit(f'Oversized dpkg metadata: {name}')
+                if metadata or (copyright_doc and copyright_output is not None):
+                    if m.size>32*1024*1024: raise SystemExit(f'Oversized dpkg metadata or copyright: {name}')
                     data=f.read()
                     size,digest=len(data),sha(data)
                 else:
@@ -117,8 +124,11 @@ def tar_inventory(path):
                             k,v=line.split(': ',1); fields[k]=v
                     if fields.get('Package'):
                         packages.append({k:fields.get(k,'') for k in ('Package','Version','Architecture','Source','Status')})
-            if name.startswith('usr/share/doc/') and name.endswith('/copyright'):
+            if copyright_doc:
                 package_docs[name]=digest
+                if copyright_output is not None:
+                    # Content-addressed flat files: archive names never become local paths.
+                    (copyright_output/(digest+'.txt')).write_bytes(data)
     # Resolve copyright aliases only inside the archive, with a bounded chain.
     def copyright_target(name):
         seen=set()
@@ -154,6 +164,36 @@ def tar_inventory(path):
         if target:
             package['copyright_evidence']={'path':doc,'resolved_path':target,'sha256':package_docs[target]}
     return rows,packages,package_docs
+
+def corresponding_source_inventory(packages):
+    """Map installed binary packages to exact declared source versions.
+
+    This is a review queue, not proof that source artifacts are available,
+    correspond to patched binaries, or meet redistribution obligations.
+    """
+    groups={}
+    for p in packages:
+        if not p.get('Status','').endswith(' ok installed'): continue
+        binary=p['Package']; version=p['Version']; raw=p.get('Source','').strip()
+        match=re.fullmatch(r'([a-z0-9][a-z0-9+.-]*)(?:\s+\(([^()\s]+)\))?',raw) if raw else None
+        if raw and not match:
+            raise SystemExit('Malformed dpkg source field: '+binary)
+        source=match.group(1) if match else binary
+        source_version=(match.group(2) if match else None) or version
+        key=(source,source_version)
+        group=groups.setdefault(key,{'source_package':source,'source_version':source_version,
+            'binaries':[],'copyright_sha256':[],'source_availability':'NOT_VERIFIED',
+            'license_obligations':'REVIEW_REQUIRED'})
+        group['binaries'].append({'package':binary,'version':version,'architecture':p['Architecture']})
+        evidence=p.get('copyright_evidence',{}).get('sha256')
+        if evidence and evidence not in group['copyright_sha256']:
+            group['copyright_sha256'].append(evidence)
+        if binary in {'libc6','libc-bin','libc6-dev','libc-dev-bin','gh'}:
+            group['requires_separate_modified_binary_review']=True
+    for group in groups.values():
+        group['binaries'].sort(key=lambda p:(p['package'],p['architecture']))
+        group['copyright_sha256'].sort()
+    return [groups[k] for k in sorted(groups)]
 
 def verify_package_manifest(packages, manifest):
     """Compare installed versions against the checksummed workstation receipt."""
@@ -275,22 +315,31 @@ def main():
     ap.add_argument('--package-manifest',type=pathlib.Path)
     ap.add_argument('--compare-with',type=pathlib.Path,help='Compare rootfs bytes and installed versions against a prior same-commit inventory')
     ap.add_argument('--source-commit',required=True)
+    ap.add_argument('--require-workstation-manifest',action='store_true',help='Require Full Cortex APK and matching rootfs archive')
+    ap.add_argument('--collect-rootfs-copyright',action='store_true',help='Export exact copyright documents by SHA-256 for source review')
     ap.add_argument('--output',type=pathlib.Path,required=True)
     a=ap.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}',a.source_commit): raise SystemExit('source commit must be a full lowercase SHA')
     if not a.apk.is_file() or a.apk.stat().st_size==0: raise SystemExit('APK missing or empty')
+    if (a.require_workstation_manifest or a.collect_rootfs_copyright) and not a.archive:
+        raise SystemExit('Workstation manifest/copyright collection requires rootfs archive')
     rows=apk_inventory(a.apk); packages=[]; docs={}; overrides=[]
     inputs=[{'kind':'apk','file':a.apk.name,'bytes':a.apk.stat().st_size,'sha256':file_hash(a.apk)}]
     if a.archive:
         if not a.archive.is_file(): raise SystemExit('rootfs archive missing')
-        more,packages,docs=tar_inventory(a.archive)
+        more,packages,docs=tar_inventory(a.archive,a.output/'rootfs-copyright' if a.collect_rootfs_copyright else None)
         inputs.append({'kind':'rootfs_archive','file':a.archive.name,'bytes':a.archive.stat().st_size,'sha256':file_hash(a.archive)})
         with zipfile.ZipFile(a.apk) as z:
             if 'assets/workstation-manifest.json' in z.namelist():
                 info=z.getinfo('assets/workstation-manifest.json')
                 if info.file_size>64*1024: raise SystemExit('Oversized workstation manifest')
                 manifest=json.loads(z.read(info))
+                embedded=next((r for r in rows if r['path']=='assets/bootstrap-arm64.tar.zst'),None)
+                if not embedded or embedded['sha256']!=inputs[-1]['sha256'] or embedded['bytes']!=inputs[-1]['bytes']:
+                    raise SystemExit('Embedded APK rootfs differs from supplied archive')
                 overrides=verify_workstation_overrides(rows,more,manifest,inputs[-1])
+            elif a.require_workstation_manifest:
+                raise SystemExit('Full Cortex APK workstation manifest missing')
         rows.extend(more)
     categories={}
     for row in rows: categories[row['category']]=categories.get(row['category'],0)+1
@@ -303,6 +352,9 @@ def main():
       'rootfs_copyright_documents':[{'path':k,'sha256':v} for k,v in sorted(docs.items())],
       'files':rows}
     a.output.mkdir(parents=True,exist_ok=True)
+    if a.collect_rootfs_copyright:
+        sources=corresponding_source_inventory(packages)
+        (a.output/'ubuntu-corresponding-source-review.json').write_text(json.dumps({'source_commit':a.source_commit,'source_packages':sources,'license_clearance':'NOT_ASSERTED'},indent=2,sort_keys=True)+'\n')
     if a.package_manifest:
         if not a.archive: raise SystemExit('Package manifest requires rootfs archive')
         result['package_verification']=verify_package_manifest(packages,a.package_manifest)
