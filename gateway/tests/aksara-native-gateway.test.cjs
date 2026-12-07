@@ -643,3 +643,15 @@ test("research ranking is deterministic with partial semantic scores",()=>{
  assert.deepEqual(E.rank("komputer teknologi data",rows).map(x=>x.url),expected);
  assert.deepEqual(E.rank("komputer teknologi data",rows.slice().reverse()).map(x=>x.url),expected);
 });
+
+test("R23 answer depth is independent of reasoning and cannot authorize paid routing",()=>{
+ const mesh=require("../netlify/functions/aksara-adaptive-mesh");
+ assert.equal(mesh.budget("medium","default",4400,"deep"),4400);
+ assert.equal(mesh.budget("medium","default",99999,"normal"),2500);
+ assert.equal(mesh.budget("high","concise",99999,"deep"),1000);
+ const plan={purpose:"chat",task:"general",effort:"low",depth:"deep",format:"default",outputBudget:4400,providers:["gemini","openai"]};
+ const r=G.validate(req({question:"Huraikan konsep ini dengan terperinci",nativePlan:plan}));
+ assert.equal(r.effort,"medium");assert.equal(r.outputBudget,4400);assert.deepEqual(r.providers,["gemini"]);
+ const brief=G.validate(req({question:"Jawab dalam tiga ayat",nativePlan:{...plan,format:"three_sentences"}}));
+ assert.equal(brief.outputBudget,1000);
+});
