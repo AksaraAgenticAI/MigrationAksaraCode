@@ -231,7 +231,7 @@ internal object AutonomousCore {
     }
     suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit):File =
         AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else 2_100_000L,
-            resumeProjectId=when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
+            resumeProjectId=if(api.usesPersonalInference())null else when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
             dispatch(context,api,id,task,emit)
         }
 
