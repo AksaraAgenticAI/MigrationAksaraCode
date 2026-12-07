@@ -12,6 +12,28 @@ internal object McpArgumentSchema {
         }
     }
 
+    fun fromFields(schema: JSONObject, fields: Map<String, String>): JSONObject {
+        val properties = schema.optJSONObject("properties") ?: JSONObject()
+        val result = JSONObject()
+        fields.forEach { (key, value) ->
+            if (value.isNotBlank()) {
+                val property = properties.getJSONObject(key)
+                val parsed: Any = when (property.optString("type")) {
+                    "string" -> value
+                    "integer" -> value.toLong()
+                    "number" -> value.toDouble()
+                    "boolean" -> value.toBooleanStrict()
+                    "object" -> JSONObject(value)
+                    "array" -> JSONArray(value)
+                    "null" -> { require(value == "null"); JSONObject.NULL }
+                    else -> error("Unsupported MCP argument type.")
+                }
+                result.put(key, parsed)
+            }
+        }
+        return result
+    }
+
     fun validate(arguments: JSONObject, schema: JSONObject) {
         require(arguments.toString().length <= MAX_ARGUMENT_CHARS)
         validateValue(arguments, schema, 0)
