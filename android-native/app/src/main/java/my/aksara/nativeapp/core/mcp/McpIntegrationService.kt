@@ -135,13 +135,20 @@ internal class McpIntegrationService(context: Context) : Closeable {
         serverId: String,
         toolName: String,
         arguments: JSONObject,
-        userApproved: Boolean
+        userApproved: Boolean,
+        expectedServer: ServerSummary
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
+        require(expectedServer.id == serverId && registrations().firstOrNull { it.id == serverId } == expectedServer) {
+            "MCP registration changed; approve a new request."
+        }
         ensureConnected(serverId)
         val client = synchronized(lifecycleLock) {
             check(!closed)
+            require(registrations().firstOrNull { it.id == serverId } == expectedServer) {
+                "MCP registration changed; approve a new request."
+            }
             clients[serverId] ?: error("MCP connection was revoked.")
         }
         // Never retry a submitted tool call: it may already have executed remotely.
