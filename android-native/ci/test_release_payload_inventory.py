@@ -89,6 +89,27 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit,'override mismatch: pnpm'):
             mod.verify_workstation_overrides(apk,root[:1],manifest,archive)
 
+    def test_reproducibility_distinguishes_bytes_and_package_versions(self):
+        def report(digest,version,commit='a'*40):
+            return {'source_commit':commit,
+                    'inputs':[{'kind':'rootfs_archive','bytes':100,'sha256':digest}],
+                    'rootfs_packages':[{'Package':'bash','Architecture':'arm64',
+                      'Version':version,'Status':'install ok installed'}]}
+        old=report('b'*64,'1')
+        exact=mod.compare_workstation_inventories(old,report('b'*64,'1'))
+        self.assertTrue(exact['rootfs_bytes_match'])
+        self.assertFalse(exact['independent_cold_builds_verified'])
+        drift=mod.compare_workstation_inventories(old,report('c'*64,'1'))
+        self.assertFalse(drift['rootfs_bytes_match'])
+        self.assertTrue(drift['installed_package_versions_match'])
+        changed=mod.compare_workstation_inventories(old,report('c'*64,'2'))
+        self.assertFalse(changed['installed_package_versions_match'])
+        self.assertEqual(changed['package_differences'][0]['candidate'],'2')
+        with self.assertRaisesRegex(SystemExit,'same source commit'):
+            mod.compare_workstation_inventories(old,report('c'*64,'2','d'*40))
+        with self.assertRaisesRegex(SystemExit,'one valid rootfs'):
+            mod.compare_workstation_inventories(old,dict(old,inputs=[]))
+
     def test_streaming_apk_does_not_use_read_all(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/'app.apk'
