@@ -240,7 +240,9 @@ class AutonomousMediaService:Service(){
             val state=prefs(context).getString(id,null)?:return null
             return if(state in setOf("queued","running")&&activeId()!=id){
                 val project=prefs(context).getString("resume:"+id,null)
-                if(project!=null&&(AutonomousWorkspace.canRecover(context,project)||AutonomousTaskQueue.canRecover(context,project)))"recoverable" else "interrupted"
+                val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
+                    AutonomousTaskQueue.canRecover(context,project) else AutonomousWorkspace.canRecover(context,project))
+                if(recoverable)"recoverable" else "interrupted"
             }else state
         }
         internal fun resumeHint(context:Context,id:String):String?{
@@ -440,7 +442,7 @@ class AutonomousMediaService:Service(){
         stopSelf()
     }
     override fun onTimeout(startId:Int,fgsType:Int){job?.cancel();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
-    override fun onDestroy(){scope.cancel();current?.let{work->
+    override fun onDestroy(){scope.cancel();AutonomousProcessSupervisor.stopAll();current?.let{work->
         if(pending.compareAndSet(work,null)){record(this,work.id,"interrupted");mutable.value=Snapshot(work.id,"interrupted");work.result.cancel()}
     };if(wake?.isHeld==true)wake?.release();wake=null;super.onDestroy()}
 }

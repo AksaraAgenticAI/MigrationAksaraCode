@@ -103,7 +103,7 @@ internal object TodayOfflineMaps {
                     if(!valid()){fail("Muat turun peta dihentikan.");return}
                     val owned=offlineRegions.orEmpty().mapNotNull{region->
                         val info=runCatching{JSONObject(String(region.metadata,Charsets.UTF_8))}.getOrNull()
-                        if(info?.optString("name")=="AKSARA Route Offline")region to info else null
+                        if(info!=null&&info.optString("name")=="AKSARA Route Offline")region to info else null
                     }
                     val match=owned.firstOrNull{it.second.optString("fingerprint")==fingerprint}
                     if(match!=null){activate(match.first);return}

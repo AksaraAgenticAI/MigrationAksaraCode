@@ -421,7 +421,7 @@ internal object AutonomousHeadlessAgent {
             }
             progress(step,"running")
             val cortexPrompt="Gunakan Bahasa Melayu Malaysia yang natural dan teknikal kecuali pengguna meminta bahasa lain. Kekalkan kod dan identifier.\n\n"+prompt.substringBefore("Task: "+task.objective).replace("/workspace",folder.absolutePath)+"Task: "+task.objective+prompt.substringAfter("Task: "+task.objective,"")
-            val cortexCommand=if(python)listOf("/usr/bin/python3","-I","-u","-c",task.objective) else listOf("bash","/usr/local/bin/aksara-agents","headless",if(hermes)"hermes" else "opencode")+(if(hermes)listOf("-z",cortexPrompt) else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan")+formatArgs+listOf(cortexPrompt))
+            val cortexCommand=if(python)listOf("/usr/bin/python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--","/usr/bin/python3","-I","-u","-c",task.objective) else listOf("bash","/usr/local/bin/aksara-agents","headless",if(hermes)"hermes" else "opencode")+(if(hermes)listOf("-z",cortexPrompt) else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan")+formatArgs+listOf(cortexPrompt))
             val pb=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,folder,cortexCommand) else ProcessBuilder(args).directory(folder)).redirectOutput(stdout).redirectError(stderr)
             if(!BuildConfig.CORTEX_PREVIEW) pb.environment().apply{
                 clear();put("HOME","/root");put("HERMES_HOME","/root/.hermes");put("PATH","/usr/local/bin:/root/.local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin");put("LANG","C.UTF-8")
