@@ -29,7 +29,7 @@ internal object McpOAuth {
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
     private data class Pending(val name: String, val resource: String, val issuer: String,
         val tokenEndpoint: String, val clientId: String, val verifier: String,
-        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?, val connectionEndpoint: String)
+        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?, val connectionEndpoint: String, val authorizationEpoch: Long)
     private var pending: Pending? = null
     fun cancelPending() = synchronized(this) { pending = null }
 
@@ -63,6 +63,7 @@ internal object McpOAuth {
 
     suspend fun begin(context: Context, name: String, endpoint: String, allowedTools: Set<String>,
                       suppliedClientId: String = "", catalogId: String? = null) {
+        val epoch = McpIntegrationService.get(context).authorizationEpoch()
         val launchUri = withContext(Dispatchers.IO) {
             val requestedEndpoint = validate(endpoint).toASCIIString()
             val connectionEndpoint = if (catalogId == "public-exa") "https://mcp.exa.ai/mcp?login" else requestedEndpoint
@@ -106,7 +107,7 @@ internal object McpOAuth {
                 .appendQueryParameter("state", state).build()
             synchronized(this@McpOAuth) {
                 pending = Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
-                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId, connectionEndpoint)
+                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId, connectionEndpoint, epoch)
             }
             uri
         }
@@ -146,7 +147,7 @@ internal object McpOAuth {
         val service = McpIntegrationService.get(context)
         val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
         val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.connectionEndpoint,
-            bearerToken = access, allowedTools = flow.allowedTools, oauth = grant)
+            bearerToken = access, allowedTools = flow.allowedTools, oauth = grant, expectedAuthorizationEpoch = flow.authorizationEpoch)
         try {
             service.connectServer(registration.id)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
