@@ -477,7 +477,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                             AksaraText(proposal.arguments, size = 11f, line = 16f)
                         }
-                        AksaraText("Parameter dihantar ke server ini. Hasil awam dikongsi dengan provider AI aktif.", size = 11f, color = AksaraUnifiedGlass.secondary)
+                        AksaraText("Parameter dihantar ke server ini. Hasil tool, termasuk data yang dipulangkan oleh Custom MCP, dikongsi dengan provider AI aktif.", size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AksaraButton("Deny", { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
                             AksaraButton("Approve", { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
