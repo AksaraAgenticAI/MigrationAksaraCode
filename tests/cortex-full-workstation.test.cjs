@@ -262,3 +262,10 @@ test('separate tools have source or archive identity pins and explicit evidence'
     assert.ok(build.includes(field),field);
   }
 });
+
+test('Hermes bytecode uses canonical installed path and retains isolated compilation',()=>{
+  assert.ok(build.includes('"-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'));
+  assert.match(build,/Hermes compileall path contract changed/);
+  assert.match(build,/--invalidation-mode", "unchecked-hash"/);
+  assert.match(build,/offline-repair-smoke\.txt/);
+});
