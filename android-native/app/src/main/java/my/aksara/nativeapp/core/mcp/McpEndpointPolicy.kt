@@ -33,8 +33,8 @@ internal object McpEndpointPolicy {
             }
         }
         require(uri.scheme == "https" || uri.scheme == "http")
-        require(uri.rawQuery == null || uri.toASCIIString() == "https://huggingface.co/mcp?bouquet=openai") {
-            "MCP endpoint query parameters are not allowed except the pinned public Hugging Face tool profile."
+        require(uri.rawQuery == null || uri.toASCIIString() in setOf("https://huggingface.co/mcp?bouquet=openai", "https://mcp.exa.ai/mcp?login")) {
+            "MCP endpoint query parameters are not allowed except pinned public provider profiles."
         }
         return uri
     }
