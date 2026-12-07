@@ -153,6 +153,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var processing by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
     var inspector by remember { mutableStateOf<CameraImageMetrics?>(null) }
+    var barcode by remember { mutableStateOf<CameraBarcode?>(null) }
+    var barcodeChecked by remember { mutableStateOf(false) }
     var inspecting by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
@@ -216,6 +218,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         }
     }
     LaunchedEffect(Unit) { if (!permitted) permission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(selected) { barcode = null; barcodeChecked = false }
     var ocrResult by remember(selected) { mutableStateOf<String?>(null) }
     var ocrLoading by remember(selected) { mutableStateOf(false) }
     val displayUri = if (comparing) originalUri ?: selected else selected
@@ -540,6 +543,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                                 saved = false
                             }.padding(8.dp))
                         }
+                        Text("QR / Barcode", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !inspecting && !ocrLoading) {
+                            inspecting = true
+                            scope.launch {
+                                try { barcode = CameraAdvancedVision.barcode(context, uri); barcodeChecked = true }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (failure: Exception) { fail("Barcode", failure) }
+                                finally { inspecting = false }
+                            }
+                        }.padding(8.dp))
                         Text("Inspector", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !inspecting) {
                             inspecting = true
                             scope.launch {
@@ -549,6 +561,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                                 finally { inspecting = false }
                             }
                         }.padding(8.dp))
+                    }
+                    if (barcodeChecked) {
+                        val result = barcode
+                        Text(if (result == null) "Tiada kod dikesan" else result.format + ": " + result.text,
+                            color = Color.White, fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 80.dp).verticalScroll(rememberScrollState()))
+                        if (result != null) AksaraButton("Salin kod", {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                .setPrimaryClip(ClipData.newPlainText("Camera Vision Barcode", result.text))
+                        }, Modifier.fillMaxWidth(), enabled = !processing && !saving)
                     }
                     inspector?.let {
                         Text("Light ${it.brightness}%   Contrast ${it.contrast}%   Clip ${it.clippedPercent}%   Detail ${it.detail}%",

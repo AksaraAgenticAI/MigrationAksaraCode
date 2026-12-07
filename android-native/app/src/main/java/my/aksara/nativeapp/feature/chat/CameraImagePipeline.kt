@@ -14,7 +14,8 @@ import java.io.File
 import kotlin.math.*
 
 internal enum class CameraImageEffect(val label: String) {
-    ENHANCE("Enhance"), DOCUMENT("Document"), MONO("Mono")
+    ENHANCE("Enhance"), DOCUMENT("Document"), MONO("Mono"),
+    RESTORE("Restore"), PERSPECTIVE("Perspective")
 }
 
 internal data class CameraImageMetrics(
@@ -89,7 +90,7 @@ internal object CameraImageMath {
 internal object CameraImagePipeline {
     private const val MAX_PIXELS = 8_000_000L
     private const val MAX_EDGE = 4096
-    private fun decode(context: Context, uri: Uri, maxEdge: Int, maxPixels: Long): Bitmap =
+    internal fun decode(context: Context, uri: Uri, maxEdge: Int, maxPixels: Long): Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             val w = info.size.width
             val h = info.size.height
@@ -114,6 +115,10 @@ internal object CameraImagePipeline {
         val activity = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { activity.getMemoryInfo(it) }
         require(!memory.lowMemory && memory.availMem >= 192L * 1024 * 1024) { "Memori tersedia tidak mencukupi." }
+        if (effect == CameraImageEffect.RESTORE || effect == CameraImageEffect.PERSPECTIVE) {
+            CameraAdvancedVision.process(context, uri, effect, destination)
+            return@withContext
+        }
         val bitmap = decode(context, uri, MAX_EDGE, MAX_PIXELS)
         try {
             val w = bitmap.width
