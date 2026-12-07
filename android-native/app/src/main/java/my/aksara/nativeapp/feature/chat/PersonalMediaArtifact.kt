@@ -1,0 +1,65 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.PersonalMediaRequest
+import my.aksara.nativeapp.feature.studio.StudioHistoryStore
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.util.UUID
+
+/** Only the existing Autonomous executor can publish a completed media artifact. */
+internal object PersonalMediaArtifact {
+    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit):File=withContext(Dispatchers.IO){
+        require(UUID.fromString(id).toString()==id)
+        require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not permit media generation."}
+        val tool=if(task.video)"autonomous.premium.video" else "autonomous.premium.image"
+        emit(tool,"running")
+        val started=android.os.SystemClock.elapsedRealtime()
+        val bytes=api.generatePersonalMedia(task)
+        try{
+            currentCoroutineContext().ensureActive()
+            val file=if(task.video)saveVideo(context,id,bytes) else {
+                val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+                require(bounds.outWidth in 1..4096&&bounds.outHeight in 1..4096&&bounds.outWidth.toLong()*bounds.outHeight<=8_000_000L){"Invalid or oversized image dimensions."}
+                val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:error("Generated image cannot be decoded.")
+                val record=try{StudioHistoryStore(context).save(bitmap,"BYOK",task.model,task.prompt,
+                    android.os.SystemClock.elapsedRealtime()-started,null,task.size,task.quality,"none")}
+                    finally{bitmap.recycle()}
+                AutonomousStudioArtifact.importRecord(context,id,record.id)
+            }
+            emit(tool,"returned")
+            file
+        }finally{bytes.fill(0)}
+    }
+    private suspend fun saveVideo(context:Context,id:String,bytes:ByteArray):File{
+        val base=File(context.filesDir,"autonomous-artifacts")
+        require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
+        val folder=File(base,id);require(folder.mkdir())
+        val out=File(folder,"output.mp4")
+        var ok=false
+        try{
+            FileOutputStream(out).use{stream->stream.write(bytes);stream.fd.sync()}
+            val metadata=MediaMetadataRetriever()
+            try{
+                metadata.setDataSource(out.absolutePath)
+                val duration=metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0
+                val width=metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?:0
+                val height=metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?:0
+                require(duration>0&&width>0&&height>0){"Generated video has no readable video track."}
+            }finally{metadata.release()}
+            currentCoroutineContext().ensureActive()
+            AutonomousArtifacts.mark(context,id,AutonomousCore.Kind.VIDEO,out)
+            ok=true
+            return out
+        }finally{if(!ok){out.delete();File(folder,"ready.json").delete();folder.delete()}}
+    }
+}
