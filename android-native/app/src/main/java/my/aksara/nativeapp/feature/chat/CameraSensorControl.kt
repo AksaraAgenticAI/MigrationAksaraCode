@@ -21,11 +21,11 @@ internal data class CameraSensorProfile(
 internal object CameraSensorControl {
     fun profile(info: CameraInfo): CameraSensorProfile {
         val c = Camera2CameraInfo.from(info)
-        val caps = c.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES).orEmpty()
+        val caps = c.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: intArrayOf()
         val iso = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val duration = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
         val size = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
-        val lenses = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS).orEmpty()
+        val lenses = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS) ?: floatArrayOf()
         val manual = CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR in caps &&
             iso != null && duration != null && duration.lower > 0
         val upper = maxOf(duration?.lower ?: 1L, minOf(duration?.upper ?: 1L, 1_000_000_000L))

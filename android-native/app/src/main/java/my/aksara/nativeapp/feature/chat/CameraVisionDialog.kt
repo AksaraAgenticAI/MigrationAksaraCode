@@ -114,7 +114,7 @@ private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
     }
 
 /** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
-@androidx.annotation.OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
+@OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 @Composable
 internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Unit, availableAttachmentSlots: Int = 4) {
     val context = LocalContext.current
