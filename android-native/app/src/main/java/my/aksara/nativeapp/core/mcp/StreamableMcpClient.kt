@@ -223,6 +223,15 @@ internal class StreamableMcpClient(
             .followRedirects(false)
             .followSslRedirects(false)
             .dns(McpEndpointPolicy.dns(allowLocalDevelopment))
+        // Exa documents direct IPv4 as the supported keyless network path.
+        if (endpoint == "https://mcp.exa.ai/mcp" && bearerToken == null) {
+            builder.dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String): List<java.net.InetAddress> {
+                    val addresses = McpEndpointPolicy.dns(false).lookup(hostname)
+                    return addresses.filterIsInstance<java.net.Inet4Address>().ifEmpty { throw java.net.UnknownHostException("Exa keyless IPv4 unavailable; authorize instead.") }
+                }
+            })
+        }
         if (injected == null) {
             builder.callTimeout(20, TimeUnit.SECONDS)
                 .connectTimeout(8, TimeUnit.SECONDS)
