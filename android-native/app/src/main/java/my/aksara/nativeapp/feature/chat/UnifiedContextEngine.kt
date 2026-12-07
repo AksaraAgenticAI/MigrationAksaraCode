@@ -108,7 +108,7 @@ internal class UnifiedContextEngine(
     ): RetrievedContext = withContext(Dispatchers.IO) {
         val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
-        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns)
+        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
         // Memory OFF and privacy-filtered requests must never receive saved notes,
         // even when this engine is called directly rather than through ChatViewModel.
         val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question)) {
@@ -118,7 +118,7 @@ internal class UnifiedContextEngine(
         }
         if (!memoryEnabled || question.length !in 4..400 ||
             NativeSemanticRetrieval.isPrivate(question)) {
-            return@withContext RetrievedContext(history, emptyList(), selectedMemory, emptyList())
+            return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
@@ -174,8 +174,16 @@ internal class UnifiedContextEngine(
                 remaining -= required
             }
         }
-        val combined = (history + attributedSemantic + attributedGraph).distinctBy { it.id }
-            .sortedBy { row -> eligibleMessages.indexOfFirst { it.id == row.id } }
+        // Semantic/graph additions have priority over spare chronological history.
+        val combinedRows=(history+attributedSemantic+attributedGraph).distinctBy{it.id}.toMutableList()
+        val included=combinedRows.mapTo(HashSet()){it.id}
+        val spare=ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns)
+        for(row in spare.asReversed()){
+            if(row.id !in included && row.text.length<=remaining && combinedRows.size<turnLimit){
+                combinedRows.add(row);included.add(row.id);remaining-=row.text.length
+            }
+        }
+        val combined=combinedRows.sortedBy{row->eligibleMessages.indexOfFirst{it.id==row.id}}
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,

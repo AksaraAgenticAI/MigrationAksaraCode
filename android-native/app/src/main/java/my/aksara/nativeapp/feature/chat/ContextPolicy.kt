@@ -48,7 +48,7 @@ object ContextPolicy {
         return if(match==null)"Tiada mesej pengguna terdahulu dalam sesi ini." else
             (if(isFirst)"Mesej pertama kau dalam sesi ini:" else "Mesej pengguna sebelum ini:")+"\n\n"+match.text
     }
-    fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24):List<Message> {
+    fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24,fillSpare:Boolean=true):List<Message> {
         val eligible=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }
         // Retain the actual beginning even when the working candidate window is bounded.
         val rows=if(eligible.size<=300)eligible else (eligible.take(2)+eligible.takeLast(298)).distinctBy{it.id}
@@ -61,7 +61,7 @@ object ContextPolicy {
         fun include(i:Int, cap:Int=remaining):Boolean {
             if(chosen.contains(i) || chosen.size>=turnLimit || remaining<256)return false
             val original=rows[i]
-            val available=minOf(remaining,cap,if(turnLimit>24)100_000 else 30_000)
+            val available=minOf(remaining,cap).coerceAtMost(if(turnLimit>24)100_000 else 30_000)
             if(original.text.length>available){
                 if(available<256)return false
                 val limit=minOf(available,if(turnLimit>24)100_000 else 16000)
@@ -124,7 +124,7 @@ object ContextPolicy {
         // Use otherwise unused capacity for ordinary chronological conversation,
         // even if its vocabulary does not overlap the current short follow-up.
         // Old unrelated links still require a specific relevance/URL match.
-        for(i in recentStart-1 downTo 0){
+        if(fillSpare)for(i in recentStart-1 downTo 0){
             val row=rows[i]
             if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.isPrivate(row.text))include(i)
         }
