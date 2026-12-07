@@ -10,10 +10,10 @@ import java.util.Locale
  * The same JSON is loaded by the server. Explicit simple module questions can
  * be answered locally, even when production Netlify is on an older release. */
 internal object AksaraIntelligenceV8 {
-    private val moduleIds=setOf("linux","explorer","monitor","research","media","today","voice","studio","chat","providers","privacy","design","chess")
+    private val moduleIds=setOf("linux","explorer","monitor","research","media","today","voice","studio","chat","providers","privacy","design","chess","brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents")
     private val simple=Regex("^(?:apa (?:itu|fungsi|beza|perbezaan|maksud)|apakah (?:fungsi|perbezaan)|bezakan|bandingkan|terangkan|jelaskan|kenalkan|what is|difference between)\\b",RegexOption.IGNORE_CASE)
     private val exclusion=Regex("\\b(?:terkini|sekarang|status|versi|harga|ujian|benchmark|prestasi|kenapa|mengapa|bagaimana|cara|tutorial|kod|skrip|bina|buat|reka|lakonan|puisi|cerita|terjemah|sumber|web|internet|berapa|adakah|bolehkah|kelemahan|risiko|cadang|optimum|install|pasang)\\b",RegexOption.IGNORE_CASE)
-    data class Entry(val id:String,val title:String,val facts:List<String>)
+    data class Entry(val id:String,val title:String,val facts:List<String>,val aliases:List<String> = emptyList())
     fun entries(raw:String):List<Entry>{
         val root=JSONObject(raw)
         if(root.optInt("schema_version")!=1)return emptyList()
@@ -24,16 +24,20 @@ internal object AksaraIntelligenceV8 {
             val title=row.optString("title")
             val facts=row.optJSONArray("facts")?:return@mapNotNull null
             if(id !in moduleIds||title.isBlank())return@mapNotNull null
-            Entry(id,title,(0 until minOf(facts.length(),5)).map{facts.optString(it).take(500)}.filter{it.isNotBlank()})
+            Entry(id,title,(0 until minOf(facts.length(),5)).map{facts.optString(it).take(500)}.filter{it.isNotBlank()},row.optJSONArray("aliases")?.let{a->(0 until minOf(a.length(),24)).map{a.optString(it)}.filter{it.isNotBlank()}}.orEmpty())
         }.filter{it.facts.isNotEmpty()}
+    }
+    private val explicitAliases=setOf("brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents")
+    private fun names(entry:Entry):List<String>{
+        val short=when(entry.id){"monitor"->"system monitor";"research"->"deep research";"media"->"media engine";"explorer"->"aksara explorer";"linux"->"aksara linux";else->entry.title}
+        return (listOf(entry.title,short)+(if(entry.id in explicitAliases)entry.aliases else emptyList()))
+            .map(LocalJourneyMatcher::normalize).filter{it.isNotBlank()}.distinct().sortedByDescending{it.length}
     }
     fun matching(question:String,raw:String):List<Entry>{
         val q=LocalJourneyMatcher.normalize(question).replace("aksara kali linux","aksara linux")
         return entries(raw).filter{entry->
-            val name=LocalJourneyMatcher.normalize(entry.title)
-            val short=when(entry.id){"monitor"->"system monitor";"research"->"deep research";"media"->"media engine";"explorer"->"aksara explorer";"linux"->"aksara linux";else->name}
-            (" "+q+" ").contains(" "+name+" ")||(" "+q+" ").contains(" "+short+" ")
-        }.sortedBy{entry->val full=q.indexOf(LocalJourneyMatcher.normalize(entry.title));if(full>=0)full else q.indexOf(LocalJourneyMatcher.normalize(entry.title.removePrefix("Aksara ")))}
+            names(entry).any{(" "+q+" ").contains(" "+it+" ")}
+        }.sortedBy{entry->names(entry).map{q.indexOf(it)}.filter{it>=0}.minOrNull()?:Int.MAX_VALUE}
     }
     fun answer(question:String,raw:String):String?{
         val q=question.trim()
@@ -41,7 +45,7 @@ internal object AksaraIntelligenceV8 {
         val topic=LocalJourneyMatcher.normalize(q)
         if(topic in setOf("kali linux","aksara kali linux","aksara linux","apa itu kali linux","apa itu aksara kali linux","terangkan kali linux","jelaskan kali linux")){
             val e=entries(raw).firstOrNull{it.id=="linux"}?:return null
-            return "**Aksara Kali Linux**\n"+e.facts.joinToString("\n\n")+"\n\nStatus pemasangan sebenar boleh disemak dengan status Linux."
+            return "**"+e.title+"**\n"+e.facts.joinToString("\n\n")+"\n\nStatus pemasangan sebenar boleh disemak dengan status Linux."
         }
         if(q.length>220||!simple.containsMatchIn(q)||exclusion.containsMatchIn(q)||q.contains("http",true))return null
         val hits=matching(q,raw)
@@ -51,10 +55,7 @@ internal object AksaraIntelligenceV8 {
         // Only answer straightforward requests mentioning complete known names.
         var rest=LocalJourneyMatcher.normalize(q).replace("aksara kali linux","aksara linux")
         hits.forEach{entry->
-            rest=rest.replace(LocalJourneyMatcher.normalize(entry.title)," ")
-            if(entry.id=="monitor")rest=rest.replace("system monitor"," ")
-            if(entry.id=="research")rest=rest.replace("deep research"," ")
-            if(entry.id=="media")rest=rest.replace("media engine"," ")
+            names(entry).forEach{name->rest=(" "+rest+" ").replace(" "+name+" "," ").trim()}
         }
         val allowed=setOf("apa","apakah","itu","fungsi","beza","perbezaan","maksud","bezakan","bandingkan","terangkan","jelaskan","kenalkan","what","is","difference","between","and","dengan","dan","antara","vs","versus","secara","ringkas","detail","lebih","sikit","sebenarnya","tu","ni","ini","tentang","the","dalam","app","aplikasi","aksara")
         if(rest.split(Regex("\\s+")).any{it.isNotBlank()&&it !in allowed})return null
