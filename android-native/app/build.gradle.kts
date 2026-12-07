@@ -208,6 +208,10 @@ val prepareCameraEsrgan = tasks.register("prepareCameraEsrgan") {
     }
 }
 
+// Independent camera RAW native library; does not modify the existing Termux ndk-build target.
+val cameraRawJni = layout.buildDirectory.dir("generated/cameraRaw/jniLibs")
+val cameraRawAssets = layout.buildDirectory.dir("generated/cameraRaw/assets")
+val cameraRawCache = layout.buildDirectory.dir("intermediates/cameraRaw")
 android {
     externalNativeBuild {
         ndkBuild {
@@ -271,6 +275,8 @@ android {
     sourceSets.getByName("main").res.srcDir(providerFaviconsOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
     sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
+    sourceSets.getByName("main").assets.srcDir(cameraRawAssets)
+    sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni)
     sourceSets.getByName("main").apply {
         assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
@@ -303,7 +309,24 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan) }
+val prepareCameraRaw = tasks.register<Exec>("prepareCameraRaw") {
+    val script = rootProject.file("tools/build_camera_raw.py")
+    val bridge = project.file("src/main/jni/camera/CameraRawBridge.cpp")
+    val ndk = androidComponents.sdkComponents.ndkDirectory
+    val abis = if (enableCortexPreview || enableLinuxPreview) "arm64-v8a" else "arm64-v8a,x86_64"
+    inputs.files(script, bridge)
+    inputs.property("abiList", abis)
+    inputs.property("libRawVersion", "0.21.5")
+    inputs.property("ndkVersion", "29.0.13113456")
+    outputs.dir(cameraRawJni)
+    outputs.dir(cameraRawAssets)
+    doFirst {
+        commandLine("python3", script.absolutePath, "--ndk", ndk.get().asFile.absolutePath,
+            "--cache", cameraRawCache.get().asFile.absolutePath, "--jni", cameraRawJni.get().asFile.absolutePath,
+            "--assets", cameraRawAssets.get().asFile.absolutePath, "--bridge", bridge.absolutePath, "--abis", abis)
+    }
+}
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw) }
 
 cargo {
     module = "src/main/rust"

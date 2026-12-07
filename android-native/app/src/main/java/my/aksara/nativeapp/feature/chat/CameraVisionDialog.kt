@@ -164,6 +164,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var fusionFrames by remember { mutableIntStateOf(0) }
     var rawBurstFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var rawSavedFiles by remember { mutableStateOf<Set<File>>(emptySet()) }
+    var rawEv by remember { mutableFloatStateOf(0f) }
+    var rawCameraWb by remember { mutableStateOf(true) }
     var bracketAvailable by remember { mutableStateOf(false) }
     var astroAvailable by remember { mutableStateOf(false) }
     var focusStackAvailable by remember { mutableStateOf(false) }
@@ -971,8 +973,32 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     }
                 }
+                val developSource = if (selectedRaw) selectedOwnedFile else rawBurstFiles.lastOrNull { it.extension == "dng" }
+                if (developSource != null) {
+                    Text("RAW EV ${"%.1f".format(rawEv)}", color = Color.White, fontSize = 12.sp)
+                    Slider(value=rawEv,onValueChange={rawEv=it},valueRange=-2f..2f,enabled=!saving && !processing)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraButton(if(rawCameraWb) "Camera WB" else "Auto WB",{rawCameraWb=!rawCameraWb},Modifier.weight(1f),enabled=!saving && !processing)
+                        AksaraButton("Develop RAW",{
+                            processing=true
+                            scope.launch {
+                                val output=File(developSource.parentFile,"develop-${UUID.randomUUID()}.jpg")
+                                try {
+                                    CameraRawDeveloper.develop(context,developSource,output,rawEv,rawCameraWb)
+                                    if (developSource !in rawBurstFiles) rawBurstFiles=rawBurstFiles+developSource
+                                    listOfNotNull(selectedOwnedFile,originalOwnedFile,processedFile).distinct()
+                                        .filter { it !in rawBurstFiles }.forEach { it.delete() }
+                                    publish(output,false)
+                                } catch(cancelled:CancellationException){output.delete();throw cancelled}
+                                catch(failure:Exception){output.delete();fail("RAW develop",failure)}
+                                finally { processing=false }
+                            }
+                        },Modifier.weight(1f),enabled=!saving && !processing && !referenceBusy && !inspecting && !ocrLoading)
+                    }
+                }
                 if (rawBurstFiles.isNotEmpty()) {
-                    AksaraButton(if (rawSavedFiles.size == rawBurstFiles.size) "RAW Burst Saved" else "Save RAW Burst",{
+                    val rawLabel=if(rawBurstFiles.size==1) "RAW" else "RAW Burst"
+                    AksaraButton(if (rawSavedFiles.size == rawBurstFiles.size) "$rawLabel Saved" else "Save $rawLabel",{
                         saving = true
                         scope.launch {
                             try {
