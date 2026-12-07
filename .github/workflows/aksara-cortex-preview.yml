@@ -104,7 +104,11 @@ jobs:
           cd "$RUNNER_TEMP/workstation"
           printf '%s\n' "$GITHUB_SHA" > WORKSTATION-RUN-SOURCE.txt
           printf 'Workstation payload reused: %s\n' "$CACHE_VALID" >> "$GITHUB_STEP_SUMMARY"
-          printf 'Workstation cache reused: %s\n' "$CACHE_VALID" >> "$GITHUB_STEP_SUMMARY"
+          cache_reused=false
+          if [[ "$WORKSTATION_REUSE_SOURCE" == cache || "$WORKSTATION_REUSE_SOURCE" == legacy-cache ]]; then
+            cache_reused=true
+          fi
+          printf 'Workstation cache reused: %s\n' "$cache_reused" >> "$GITHUB_STEP_SUMMARY"
           printf 'Workstation reuse source: %s\n' "$WORKSTATION_REUSE_SOURCE" >> "$GITHUB_STEP_SUMMARY"
           printf 'Source: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

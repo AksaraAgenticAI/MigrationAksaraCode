@@ -1,5 +1,6 @@
 import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,31 @@ class WorkstationCacheRecoveryTest(unittest.TestCase):
                              {"conclusion": "failure"}, {"path": ".github/workflows/other.yml"},
                              {"head_repository": {"full_name": "fork/repo"}}, {"head_sha": "--help"}):
             self.assertFalse(recovery.trusted_run({**run, **patch_fields}, repo, "99"))
+
+    def test_matching_artifact_is_verified_and_reused(self):
+        repo = "owner/repo"
+        sha = "a" * 40
+        run = {"head_branch": "main", "status": "completed", "conclusion": "success",
+               "event": "push", "path": recovery.WORKFLOW, "head_repository": {"full_name": repo},
+               "id": 42, "head_sha": sha}
+        (self.folder / "WORKSTATION-RUN-SOURCE.txt").write_text(sha + "\n")
+        target = self.folder / "recovered"
+        metadata = [{"workflow_runs": [run]}, {"artifacts": [
+            {"name": recovery.ARTIFACT, "expired": False, "size_in_bytes": 200}
+        ]}]
+
+        def fake_download(args, **kwargs):
+            destination = Path(args[args.index("--dir") + 1])
+            for item in self.folder.iterdir():
+                if item.is_file():
+                    shutil.copyfile(item, destination / item.name)
+
+        with patch.object(recovery, "recipe", return_value="same"), \
+             patch.object(recovery, "matching_source", return_value=True), \
+             patch.object(recovery, "command", side_effect=[json.dumps(m) for m in metadata]), \
+             patch.object(recovery.subprocess, "run", side_effect=fake_download):
+            self.assertEqual(recovery.recover_artifact(target, repo, "99"), 42)
+        self.assertTrue(recovery.verify_payload(target, sha))
 
     def test_source_mismatch_cannot_download(self):
         repo = "owner/repo"

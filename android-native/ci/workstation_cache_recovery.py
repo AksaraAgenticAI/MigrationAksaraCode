@@ -21,7 +21,6 @@ FILES = {
 }
 INPUT_PATHS = [*INPUTS, "android-native/ci/workstation_cache_recipe.py"]
 SHA = re.compile(r"[0-9a-f]{40}")
-DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def digest(path):
@@ -62,6 +61,8 @@ def verify_payload(folder, expected_source=None):
         if (folder / "dpkg-audit.txt").stat().st_size:
             return False
         manifest = json.loads((folder / "workstation-manifest.json").read_text())
+        if not isinstance(manifest, dict):
+            return False
         if (manifest.get("schema") != 1 or manifest.get("architecture") != "arm64"
                 or manifest.get("profile") != "full-workstation"
                 or manifest.get("payloadSha256") != expected["bootstrap-arm64.tar.zst"]
@@ -125,7 +126,7 @@ def recover_artifact(folder, repo, current_id):
     # Limit work on cache misses. Only download when metadata AND source match.
     attempts = 0
     for run in runs[:20]:
-        if not trusted_run(run, repo, current_id):
+        if not isinstance(run, dict) or not trusted_run(run, repo, current_id):
             continue
         sha = run["head_sha"]
         if not matching_source(sha, current_recipe):
