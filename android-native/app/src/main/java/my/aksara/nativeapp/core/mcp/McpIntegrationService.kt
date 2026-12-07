@@ -145,6 +145,11 @@ internal class McpIntegrationService(context: Context) : Closeable {
         Unit
     }
 
+    fun clearRegistrations() = synchronized(lifecycleLock) {
+        check(!closed)
+        registry.list().forEach { row -> disconnect(row.id); registry.remove(row.id) }
+    }
+
     fun removeServer(serverId: String): Boolean = synchronized(lifecycleLock) {
         check(!closed)
         disconnect(serverId)
