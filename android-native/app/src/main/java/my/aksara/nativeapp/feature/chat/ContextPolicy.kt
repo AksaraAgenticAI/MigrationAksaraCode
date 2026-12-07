@@ -36,20 +36,21 @@ object ContextPolicy {
     }
     private fun tokens(text:String):Set<String> = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.take(12000).lowercase(Locale.forLanguageTag("ms-MY")))
         .map { it.value }.filter { it !in stop }.take(72).toSet()
-    fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000):List<Message> {
+    fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24):List<Message> {
         val rows=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }.takeLast(300)
         if(rows.isEmpty())return emptyList()
         val chosen=mutableSetOf<Int>()
         val compressed=mutableMapOf<Int,Message>()
-        val budget=maxChars.coerceIn(1000,60_000)
+        val turnLimit=maxTurns.coerceIn(1,300)
+        val budget=maxChars.coerceIn(1000,if(turnLimit>24)500_000 else 60_000)
         var remaining=budget
         fun include(i:Int, cap:Int=remaining):Boolean {
-            if(chosen.contains(i) || chosen.size>=24 || remaining<256)return false
+            if(chosen.contains(i) || chosen.size>=turnLimit || remaining<256)return false
             val original=rows[i]
             val available=minOf(remaining,cap)
             if(original.text.length>available){
                 if(i<rows.size-2 || available<256)return false
-                val limit=minOf(available,16000)
+                val limit=minOf(available,if(turnLimit>24)100_000 else 16000)
                 val marker="\n[... konteks dipendekkan ...]\n"
                 val head=(limit-marker.length)*2/3
                 compressed[i]=original.copy(text=original.text.take(head)+marker+original.text.takeLast(limit-marker.length-head))
@@ -57,7 +58,7 @@ object ContextPolicy {
             chosen.add(i);remaining -= (compressed[i]?:original).text.length
             return true
         }
-        val recentStart=(rows.size-7).coerceAtLeast(0)
+        val recentStart=(rows.size-if(turnLimit>24)(turnLimit*2/3).coerceAtLeast(7) else 7).coerceAtLeast(0)
         // Deep retrieval remains inside the active conversation; transport caps are unchanged.
         // Reserve half the total for the preceding turn and older relevant decisions.
         for(i in rows.lastIndex downTo recentStart)include(i,if(i>=rows.size-2) budget/2 else remaining)
@@ -85,7 +86,7 @@ object ContextPolicy {
                 i to (overlap*6+(if(ordinalHit && row.role=="assistant")28 else if(ordinalHit)12 else 0)+
                     (if(correctionHit)if(followUp)12 else 5 else 0)+i.toDouble()/rows.size)
         }.sortedWith(compareByDescending<Pair<Int,Double>> { it.second }.thenByDescending { it.first })
-        for((i,_) in candidates.take(9)) {
+        for((i,_) in candidates.take(if(turnLimit>24)(turnLimit/3).coerceAtLeast(9) else 9)) {
             // Preserve the adjacent turn that introduced an older retrieved answer.
             // A disconnected assistant response can otherwise imply the wrong subject.
             if(rows[i].role=="assistant" && i>0 && rows[i-1].role=="user" && i-1<recentStart)
