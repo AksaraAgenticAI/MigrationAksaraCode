@@ -257,6 +257,10 @@ PY
  # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,
  # HERMES_RUNTIME_DIR, XDG state and UV cache before PM resolves dependent tools.
  # Invoking native.main directly leaves npm looking in the ambient tool store.
+ # Give source-aware compilers/build backends the same upstream revision epoch.
+ # Do not rewrite the uv repair cache or installed package timestamps after staging.
+ export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0
+ [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
  export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
  python3 -B - "$work/hermes" "$pin" <<'PY'
 import sys

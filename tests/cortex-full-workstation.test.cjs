@@ -266,6 +266,8 @@ test('separate tools have source or archive identity pins and explicit evidence'
 test('Hermes bytecode uses canonical installed path and retains isolated compilation',()=>{
   assert.ok(build.includes('"-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'));
   assert.match(build,/Hermes compileall path contract changed/);
+  assert.ok(build.includes('export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0'));
+  assert.ok(build.indexOf('export SOURCE_DATE_EPOCH=') < build.indexOf('raise SystemExit(stage_native('));
   assert.match(build,/compileall -q -f --invalidation-mode checked-hash "\$python_site\/pptx"/);
   assert.ok(build.indexOf('compileall -q -f --invalidation-mode checked-hash "$python_site/pptx"') < build.indexOf('sudo tar --sort=name'));
   assert.match(build,/importlib\.util\.MAGIC_NUMBER/);

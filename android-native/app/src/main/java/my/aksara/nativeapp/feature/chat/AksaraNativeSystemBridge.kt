@@ -47,7 +47,7 @@ internal object NativeToolRouter {
             val name=q.removePrefix("uji binari ")
             if(NativeLinuxProbe.supported(name))return Request(Tool.LINUX_PROBE,name)
         }
-        val research=Regex("^(?:buat |jalankan |mulakan )?(?:kajian mendalam|deep research)(?: (?:tentang|mengenai|pasal|on))?\\s+(.+)$").matchEntire(q)
+        val research=Regex("^(?:buat |jalankan |mulakan )?(?:kajian mendalam|deep research)(?: (?:tentang|mengenai|pasal|on))?\\s+(.+)$",RegexOption.IGNORE_CASE).matchEntire(text.trim())
         if(research!=null)return Request(Tool.RESEARCH,research.groupValues[1])
         if(other.containsMatchIn(q))return null
         val refresh=Regex("\\b(semak|semakkan|cek|check|refresh|terkini|live|sekarang)\\b").containsMatchIn(q)
@@ -334,6 +334,8 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         }finally{result.bitmap.recycle()}
     }
     private suspend fun research(r:NativeToolRouter.Request,progress:(String,String)->Unit):ChatEvent.Done=coroutineScope{
+        if(api.usesPersonalInference()&&!api.canSharePublicResearchTopic(r.argument))
+            return@coroutineScope unavailable(r,"Topik kajian peribadi, terlalu panjang atau izin Public Research belum aktif. Tiada permintaan awam dihantar.")
         val findings=mutableListOf<DeepResearchEngine.Finding>()
         val failures=mutableListOf<String>()
         val angles=DeepResearchEngine.angles.withIndex().toList()

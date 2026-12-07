@@ -18,6 +18,11 @@ class SemanticNativeActionsTest {
         assertNull(SemanticNativeActions.plan(image.copy(prompt=""),"jana image"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt="x".repeat(851)),"jana image"))
     }
+    @Test fun researchPreservesOriginalTopicBeforePrivacyChecks() {
+        val topic="GitHub API / Kotlin: CaseSensitivePath?"
+        assertEquals(topic,NativeToolRouter.explicit("Deep Research tentang "+topic)?.argument)
+        assertEquals(topic,NativeToolRouter.explicit("Buat kajian mendalam mengenai "+topic)?.argument)
+    }
     @Test fun typedReadOnlyAndResearchPlans() {
         for((action,tool) in mapOf("system.monitor" to NativeToolRouter.Tool.MONITOR,"linux.inventory" to NativeToolRouter.Tool.LINUX,"explorer.list" to NativeToolRouter.Tool.EXPLORER,"studio.history" to NativeToolRouter.Tool.STUDIO,"provider.health" to NativeToolRouter.Tool.PROVIDER_HEALTH)){
             val plan=SemanticNativeActions.plan(NativeActionDirective(action,"","groq","model"),"semak keadaan")

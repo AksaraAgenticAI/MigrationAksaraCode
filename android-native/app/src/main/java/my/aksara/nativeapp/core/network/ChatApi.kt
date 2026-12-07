@@ -113,6 +113,10 @@ internal fun publicEvidenceEligible(question:String):Boolean{
     return !plan.optBoolean("private")&&(plan.optBoolean("search")||plan.optBoolean("url"))
 }
 
+// Validate the complete original topic before any angle prompt can truncate it.
+internal fun publicResearchTopicEligible(topic:String):Boolean =
+    topic.isNotBlank()&&topic.length<=1800&&publicEvidenceEligible("Cari web tentang "+topic)
+
 internal fun publicEvidencePayload(question:String):JSONObject {
     require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
     return JSONObject().put("question",question).put("thoughtMode","gelap")
@@ -138,6 +142,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         // gateway transport that another caller could reuse with private context.
         return ChatApi(origin,client,nativeCore,nativeOrigin).chat(publicEvidencePayload(question))
     }
+    internal fun canSharePublicResearchTopic(topic:String):Boolean =
+        personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
     internal suspend fun generatePersonalMedia(task:PersonalMediaRequest):ByteArray{
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
