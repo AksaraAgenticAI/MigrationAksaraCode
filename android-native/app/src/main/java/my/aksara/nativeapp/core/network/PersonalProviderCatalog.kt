@@ -6,7 +6,7 @@ import org.json.JSONArray
 /** Fixed provider origins. A discovered model is metadata, never permission to spend. */
 internal object PersonalProviderCatalog {
     data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
-    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet())
+    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false)
     val providers=listOf(
         Provider("openai","OpenAI","https://api.openai.com/v1/models","bearer"),
         Provider("anthropic","Anthropic Claude","https://api.anthropic.com/v1/models","anthropic"),
@@ -33,9 +33,12 @@ internal object PersonalProviderCatalog {
             val methods=row.optJSONArray("supportedGenerationMethods")?:JSONArray()
             val supported=(0 until minOf(methods.length(),32)).map{methods.optString(it)}.filter{it.isNotBlank()}.toSet()
             val reasoning=mutableSetOf<String>()
+            var toolCalling=false
             if(providerId=="openrouter"){
                 val parameters=row.optJSONArray("supported_parameters")?:JSONArray()
-                if((0 until minOf(parameters.length(),128)).any{parameters.optString(it)=="reasoning"})reasoning.add("openrouter_reasoning")
+                val advertised=(0 until minOf(parameters.length(),128)).map{parameters.optString(it)}.toSet()
+                if("reasoning" in advertised)reasoning.add("openrouter_reasoning")
+                toolCalling="tools" in advertised&&"tool_choice" in advertised
             }
             if(providerId=="anthropic"){
                 val caps=row.optJSONObject("capabilities")
@@ -47,7 +50,7 @@ internal object PersonalProviderCatalog {
             }
             Model(id,positive(row,"inputTokenLimit","context_length","context_window","max_context_length","max_input_tokens"),
                 positive(row,"outputTokenLimit","max_output_tokens","max_completion_tokens","max_completion_length")
-                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning)
+                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning,toolCalling)
         }.distinctBy{it.id}.sortedBy{it.id}
     }
 }
