@@ -2,6 +2,7 @@
 import concurrent.futures
 import json
 import re
+import socket
 import urllib.request
 import urllib.error
 from pathlib import Path
@@ -10,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "android-native/app/src/main/java/my/aksara/nativeapp/core/mcp/McpPublicCatalog.kt"
 CATALOG = re.findall(r'Entry\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(?:null|"[^"]+"),\s*setOf\(([^)]*)\)\)', SOURCE.read_text())
 PROTOCOL = "2025-11-25"
+# Exa documents a direct IPv4 connection for keyless access. Keep normal DNS for other hosts.
+_original_getaddrinfo = socket.getaddrinfo
+def public_dns(host, port, family=0, type=0, proto=0, flags=0):
+    if host == 'mcp.exa.ai':
+        family = socket.AF_INET
+    return _original_getaddrinfo(host, port, family, type, proto, flags)
+socket.getaddrinfo = public_dns
 SUPPORTED = {"2025-03-26", "2025-06-18", PROTOCOL}
 PROBES = {
     "public-exa": ("web_search_exa", {"query":"Jetpack Compose Android documentation"}),
@@ -90,15 +98,19 @@ def smoke(row):
             if not cursor:
                 break
         found = {t["name"]:t for t in tools if t.get("name") in allowed}
+        report["advertised_tools"] = sorted(t.get("name","") for t in tools)
         report["allowed_discovered"] = sorted(found)
         if not found:
             raise ValueError("no allowed tools discovered")
         report["stage"] = "execution"
         tool, args = PROBES[server_id]
+        if server_id == "public-cloudflare-docs" and tool not in found and "docs" in found:
+            tool = "docs"
         if tool not in found:
             raise ValueError("smoke tool unavailable")
         schema = found[tool].get("inputSchema",{})
         report["smoke_tool"] = tool
+        report["schema"] = schema if server_id == "public-huggingface" else {"required": schema.get("required", [])}
         required = set(schema.get("required",[]))
         if not required <= args.keys():
             report["missing_required"] = sorted(required-args.keys())
