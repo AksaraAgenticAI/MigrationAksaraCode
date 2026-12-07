@@ -8,6 +8,9 @@ on:
       - 'tests/**'
       - '.github/workflows/aksara-cortex-preview.yml'
   workflow_dispatch:
+# Full offline APK temporarily disabled. Explicit repository opt-in restores dual builds.
+env:
+  AKSARA_BUILD_FULL: ${{ vars.AKSARA_BUILD_FULL == 'true' && 'true' || 'false' }}
 permissions:
   contents: read
   attestations: read
@@ -262,18 +265,27 @@ jobs:
         with:
           name: Cortex-Full-Workstation-ARM64
           path: workstation-payload
-      - name: Embed verified Full Workstation in single APK
+      - name: Prepare verified workstation delivery for selected edition
         run: |
           set -euo pipefail
           test "$(cat workstation-payload/WORKSTATION-RUN-SOURCE.txt)" = "$GITHUB_SHA"
           python3 - <<'PY'
-          import pathlib,json,hashlib,shutil
+          import pathlib,json,hashlib,shutil,os
           src=pathlib.Path('workstation-payload'); out=pathlib.Path('android-native/app/build/generated/cortex/assets')
           manifest=json.loads((src/'workstation-manifest.json').read_text())
           p=src/'bootstrap-arm64.tar.zst'
           with p.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
           assert p.stat().st_size==manifest['payloadBytes'] and digest==manifest['payloadSha256']
-          shutil.copyfile(p,out/p.name)
+          full=os.environ['AKSARA_BUILD_FULL']=='true'
+          descriptor=out/'workstation-download.json'
+          if full:
+              descriptor.unlink(missing_ok=True)
+              shutil.copyfile(p,out/p.name)
+          else:
+              assert 0 < manifest['payloadBytes'] < 2147483648, 'Workstation exceeds GitHub asset limit'
+              (out/p.name).unlink(missing_ok=True)
+              tag="cortex-qa-"+os.environ['GITHUB_SHA']+"-"+os.environ['GITHUB_RUN_ID']+"-"+os.environ['GITHUB_RUN_ATTEMPT']
+              descriptor.write_text(json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/'+tag+'/bootstrap-arm64.tar.zst'}))
           shutil.copyfile(src/'workstation-manifest.json',out/'workstation-manifest.json')
           wheel='python_pptx-1.0.2-py3-none-any.whl'
           assert hashlib.sha256((src/wheel).read_bytes()).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
@@ -312,7 +324,13 @@ jobs:
           else
             echo 'Owner-scoped feature QA: JVM tests and live gateway checks excluded.' >> "$GITHUB_STEP_SUMMARY"
           fi
-          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${mode[@]}" "${tasks[@]}"
+          edition=()
+          if [[ "$AKSARA_BUILD_FULL" != true ]]; then
+            edition+=(-PaksaraCortexBasic=true)
+            # Never inherit stale APK bytes from an older Full build.
+            rm -rf app/build/outputs/apk/debug app/build/intermediates/incremental
+          fi
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${edition[@]}" "${mode[@]}" "${tasks[@]}"
           if [[ "$stable" == true ]]; then
             umask 077
             ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
@@ -336,13 +354,16 @@ jobs:
           apk=android-native/app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           python3 - "$apk" <<'PY'
-          import zipfile,sys
+          import zipfile,sys,os
+          full=os.environ["AKSARA_BUILD_FULL"]=="true"
           with zipfile.ZipFile(sys.argv[1]) as z:
               names=set(z.namelist())
               assert not any('aksara_sdturbo' in n.lower() or 'stable_diffusion_cpp_license' in n.lower() or n.lower().endswith('sd_turbo_q4_0.gguf') for n in names), 'Retired Studio local diffusion payload must not be shipped'
               pty=z.read('lib/arm64-v8a/libtermux.so')
               assert b'AKSARA_LOCAL_TERMUX_PTY_MASTER_REPAIR_V1' in pty, 'APK selected legacy Termux PTY instead of the repaired local library'
-              for p in ['assets/bootstrap-arm64.tar.zst','lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE','assets/libcortex-hook-arm64.so','assets/cortex-foundation/aksara-acceptance.py','assets/cortex-foundation/aksara-hermes-diagnose.py','assets/cortex-foundation/aksara-agent-verify.py','assets/cortex-foundation/aksara_process_capture.py','assets/cortex-foundation/aksara_agent_protocol.py','assets/cortex-foundation/aksara_agent_workloads.py','assets/cortex-foundation/aksara_binary_transaction.py','assets/cortex-foundation/aksara_hermes_bridge.py','assets/cortex-foundation/aksara_opencode_bridge.py']:
+              assert ('assets/bootstrap-arm64.tar.zst' in names)==full
+              assert ('assets/workstation-download.json' in names)==(not full)
+              for p in ['lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE','assets/libcortex-hook-arm64.so','assets/cortex-foundation/aksara-acceptance.py','assets/cortex-foundation/aksara-hermes-diagnose.py','assets/cortex-foundation/aksara-agent-verify.py','assets/cortex-foundation/aksara_process_capture.py','assets/cortex-foundation/aksara_agent_protocol.py','assets/cortex-foundation/aksara_agent_workloads.py','assets/cortex-foundation/aksara_binary_transaction.py','assets/cortex-foundation/aksara_hermes_bridge.py','assets/cortex-foundation/aksara_opencode_bridge.py']:
                   assert p in names,p
               assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
               assert not any('libaksara_proot' in n for n in names)
@@ -357,27 +378,35 @@ jobs:
               print('Verified built-in skills:',len(registry))
               m=json.loads(z.read('assets/workstation-manifest.json'))
               assert m['profile']=='full-workstation' and m['architecture']=='arm64'
-              with z.open('assets/bootstrap-arm64.tar.zst') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
-              assert digest==m['payloadSha256']
+              if full:
+                  with z.open('assets/bootstrap-arm64.tar.zst') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+                  assert digest==m['payloadSha256']
               assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
               assert m['pnpmVersion']=='10.34.7' and hashlib.sha256(z.read('assets/pnpm-10.34.7.tgz')).hexdigest()==m['pnpmSha256']
               assert m['ghVersion']=='2.46.0' and hashlib.sha256(z.read('assets/gh-linux-arm64')).hexdigest()==m['ghSha256']
-              assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
-          assert __import__('os').path.getsize(sys.argv[1]) < 4000000000, 'APK exceeds 4 GB single-file delivery budget'
+              if full: assert z.getinfo('assets/bootstrap-arm64.tar.zst').file_size==m['payloadBytes']
+          assert os.path.getsize(sys.argv[1]) < (4000000000 if full else 2147483648), 'APK exceeds distribution budget'
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
-          cp "$apk" delivery/Aksara-Full-arm64.apk
+          inventory_mode=()
+          if [[ "$AKSARA_BUILD_FULL" == true ]]; then
+            cp "$apk" delivery/Aksara-Full-arm64.apk
+          else
+            cp "$apk" delivery/Aksara-Basic-arm64.apk
+            inventory_mode+=(--allow-external-workstation)
+            python3 android-native/ci/verify_dual_distribution.py --release-tag "$apk" workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID"
+          fi
           python3 android-native/ci/inventory_release_payload.py \
             --apk "$apk" \
             --archive workstation-payload/bootstrap-arm64.tar.zst \
             --package-manifest workstation-payload/ubuntu-packages.tsv \
-            --require-workstation-manifest --collect-rootfs-copyright \
+            --require-workstation-manifest --collect-rootfs-copyright "${inventory_mode[@]}" \
             --source-commit "$GITHUB_SHA" \
             --output delivery
           python3 android-native/ci/review_ubuntu_source_evidence.py --evidence delivery --output delivery/ubuntu-source-evidence-triage.json
           cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
-          echo "Single APK: $(stat -c %s "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "Primary APK: $(stat -c %s "$apk") bytes; Full enabled: $AKSARA_BUILD_FULL" >> "$GITHUB_STEP_SUMMARY"
           echo "Workstation + Cortex APK integrity: PASS · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           test -s android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz
           cp android-native/chess-native/build/stockfish-19-corresponding-source.tar.gz delivery/
@@ -395,6 +424,7 @@ jobs:
           fi
           (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
       - name: Build Basic APK from the same verified workstation and signing identity
+        if: env.AKSARA_BUILD_FULL == 'true'
         working-directory: android-native
         env:
           CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
@@ -483,7 +513,7 @@ jobs:
             if node scripts/verify-native-gateway.cjs --contract-only; then exit 0; fi
             if [[ "$attempt" -lt 5 ]]; then sleep 20; fi
           done
-          echo "::error::Deploy the matching Native Gateway before releasing Basic and Full."
+          echo "::error::Deploy the matching Native Gateway before releasing the APK and workstation."
           exit 1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -504,17 +534,19 @@ jobs:
           # Release-only retries must use the attempt baked into Basic, not
           # the new workflow run attempt. Also bind the public payload bytes.
           tag="$(python3 android-native/ci/verify_dual_distribution.py --release-tag delivery/Aksara-Basic-arm64.apk workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID")"
-          mode="$(python3 android-native/ci/verify_dual_distribution.py --publication-mode delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk workstation-payload/bootstrap-arm64.tar.zst)"
-          full_bytes="$(stat -c %s delivery/Aksara-Full-arm64.apk)"
+          mode="$(python3 android-native/ci/verify_dual_distribution.py --publication-mode delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk workstation-payload/bootstrap-arm64.tar.zst "$AKSARA_BUILD_FULL")"
+          full_bytes=disabled
+          if [[ "$AKSARA_BUILD_FULL" == true ]]; then full_bytes="$(stat -c %s delivery/Aksara-Full-arm64.apk)"; fi
           apks=(Aksara-Basic-arm64.apk)
           title="Aksara AI Beta Basic ARM64 + Workstation (QA)"
-          distribution="Basic installs as one APK and downloads its verified workstation after SETUJU. Full was built and verified but exceeds GitHub's 2 GiB per-asset limit ($full_bytes bytes); the original offline APK remains in the Aksara-Cortex-Foundation-QA artifact for this run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No functionality or workstation packages were removed. Full is not a published release asset."
+          distribution="Basic installs as one APK and downloads its verified workstation after SETUJU. Full offline APK build is temporarily disabled; no functionality or workstation packages were removed."
           if [[ "$mode" == dual ]]; then
             apks+=(Aksara-Full-arm64.apk)
             title="Aksara AI Beta Basic & Full ARM64 (QA)"
             distribution="Same application and version. Basic downloads its verified workstation after SETUJU; Full includes the same workstation."
-          else
-            echo "::warning::Verified Full APK ($full_bytes bytes) exceeds GitHub release asset limit; retained in CI artifact. Publishing Basic with exact workstation."
+          elif [[ "$mode" == basic-with-workstation ]]; then
+            distribution="Basic installs as one APK and downloads its verified workstation after SETUJU. Full exceeds GitHub asset limit ($full_bytes bytes) and remains in the CI artifact."
+            echo "::warning::Verified Full APK exceeds GitHub release asset limit; retained in CI artifact."
           fi
           cp workstation-payload/bootstrap-arm64.tar.zst delivery/
           (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz ubuntu-packages.tsv ubuntu-package-verification.json > SHA256SUMS.txt)
@@ -553,5 +585,6 @@ jobs:
             echo "Distribution: $mode"
             echo "Verified Full APK size: $full_bytes bytes"
             echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
-            if [[ "$mode" != dual ]]; then echo "Full offline APK: CI artifact Aksara-Cortex-Foundation-QA (not a release asset)"; fi
+            if [[ "$mode" == basic-with-workstation ]]; then echo "Full offline APK: CI artifact Aksara-Cortex-Foundation-QA (not a release asset)"; fi
+            if [[ "$mode" == basic-only ]]; then echo "Full offline APK: disabled"; fi
           } >> "$GITHUB_STEP_SUMMARY"

@@ -50,7 +50,9 @@ def release_tag(basic_path, archive_path, manifest_path, source_sha, run_id):
     assert re.fullmatch(r"[a-f0-9]{40}", source_sha)
     assert re.fullmatch(r"[0-9]+", run_id)
     with zipfile.ZipFile(basic_path) as basic:
+        assert PAYLOAD not in basic.namelist(), "Basic APK must not embed the workstation"
         assert len([n for n in basic.namelist() if n == DOWNLOAD]) == 1
+        assert len([n for n in basic.namelist() if n == MANIFEST]) == 1
         url = json.loads(basic.read(DOWNLOAD))["url"]
         manifest_bytes = basic.read(MANIFEST)
     prefix = "https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/"
@@ -66,12 +68,16 @@ def release_tag(basic_path, archive_path, manifest_path, source_sha, run_id):
 
 GITHUB_ASSET_LIMIT = 2 * 1024**3
 
-def publication_mode(basic_path, full_path, payload_path, limit=GITHUB_ASSET_LIMIT):
-    """Both editions must exist; only the independently verified oversized Full may stay in CI."""
-    for path in (basic_path, full_path, payload_path):
-        assert Path(path).is_file() and Path(path).stat().st_size > 0, f"Missing or empty asset: {path}"
+def publication_mode(basic_path, full_path, payload_path, full_enabled="true", limit=GITHUB_ASSET_LIMIT):
+    """Basic-only is intentional; if Full is enabled it must exist and pass prior checks."""
+    assert full_enabled in ("true","false")
     for path in (basic_path, payload_path):
+        assert Path(path).is_file() and 0 < Path(path).stat().st_size, f"Missing or empty asset: {path}"
         assert Path(path).stat().st_size < limit, f"Required GitHub release asset exceeds limit: {path}"
+    if full_enabled == "false":
+        assert not Path(full_path).exists(), "Unexpected Full APK while disabled"
+        return "basic-only"
+    assert Path(full_path).is_file() and Path(full_path).stat().st_size > 0, f"Missing or empty asset: {full_path}"
     return "dual" if Path(full_path).stat().st_size < limit else "basic-with-workstation"
 
 if __name__ == "__main__":

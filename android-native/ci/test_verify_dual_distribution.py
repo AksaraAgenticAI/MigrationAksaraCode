@@ -77,6 +77,16 @@ class DistributionTest(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError,"Missing or empty asset"):
                 dual.publication_mode(basic,full,payload,limit=100)
 
+    def test_basic_only_mode_does_not_require_full(self):
+        with tempfile.TemporaryDirectory() as directory:
+            basic,full,payload=[Path(directory)/name for name in ("basic.apk","full.apk","bootstrap.tar.zst")]
+            basic.write_bytes(b"a"*10)
+            payload.write_bytes(b"p"*80)
+            self.assertEqual(dual.publication_mode(basic,full,payload,"false",limit=100),"basic-only")
+            full.write_bytes(b"unexpected")
+            with self.assertRaisesRegex(AssertionError,"Unexpected Full"):
+                dual.publication_mode(basic,full,payload,"false",limit=100)
+
     def test_corrupt_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(AssertionError):

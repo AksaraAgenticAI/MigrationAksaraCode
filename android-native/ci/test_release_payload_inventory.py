@@ -223,6 +223,28 @@ class InventoryTests(unittest.TestCase):
             with patch.object(sys,'argv',args), self.assertRaisesRegex(SystemExit,'Embedded APK rootfs differs'):
                 mod.main()
 
+    def test_external_workstation_requires_correct_descriptor_and_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d); archive=root/'root.tar'; apk=root/'app.apk'
+            with tarfile.open(archive,'w') as tar:
+                data=b'x'; info=tarfile.TarInfo('sample'); info.size=1; tar.addfile(info,io.BytesIO(data))
+            manifest={'payloadBytes':archive.stat().st_size,'payloadSha256':mod.file_hash(archive)}
+            args=['inventory_release_payload.py','--apk',str(apk),'--archive',str(archive),
+                  '--require-workstation-manifest','--allow-external-workstation',
+                  '--source-commit','a'*40,'--output',str(root/'out')]
+            with zipfile.ZipFile(apk,'w') as z:
+                z.writestr('assets/workstation-manifest.json',json.dumps(manifest))
+                z.writestr('assets/workstation-download.json',json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+'b'*40+'-1-1/bootstrap-arm64.tar.zst'}))
+            with patch.object(sys,'argv',args), self.assertRaisesRegex(SystemExit,'descriptor source mismatch'):
+                mod.main()
+            with zipfile.ZipFile(apk,'w') as z:
+                z.writestr('assets/workstation-manifest.json',json.dumps(manifest))
+                z.writestr('assets/workstation-download.json',json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+'a'*40+'-1-1/bootstrap-arm64.tar.zst'}))
+            # Correct descriptor must proceed to the full archive/override provenance check.
+            with patch.object(sys,'argv',args), patch.object(mod,'verify_workstation_overrides',side_effect=SystemExit('provenance reached')) as verify, self.assertRaisesRegex(SystemExit,'provenance reached'):
+                mod.main()
+            verify.assert_called_once()
+
     def test_duplicate_rootfs_entries_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/'root.tar'
