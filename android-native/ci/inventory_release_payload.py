@@ -208,6 +208,28 @@ def verify_workstation_overrides(apk_rows, rootfs_rows, manifest, archive_input)
             row['license_evidence']='exact upstream and transitive license review required; dpkg copyright alone is insufficient'
         overrides.append({'component':name,'apk_path':apk_path,'rootfs_path':root_path,
                           'sha256':expected,'source':source,'license_clearance':'NOT_ASSERTED'})
+    # The new manifest pins these additional actual artifacts. Historic fixtures
+    # are still readable, but a newly built Full APK must carry the new fields.
+    if 'aptSnapshot' in manifest:
+        for field in ('aptIndexReceiptSha256','cortexBaseSha256','cortexOverlaySha256',
+                      'cortexUpstreamApkSha256','opencodeBinarySha256','pythonPptxSha256'):
+            if not re.fullmatch(r'[0-9a-f]{64}',manifest.get(field,'')):
+                raise SystemExit('Missing workstation provenance: '+field)
+        checks=(
+            ('python-pptx','pythonPptxSha256',apk_by_path.get('assets/python_pptx-1.0.2-py3-none-any.whl'),
+             root_by_path.get('opt/aksara/python_pptx-1.0.2-py3-none-any.whl')),
+            ('opencode','opencodeBinarySha256',root_by_path.get('usr/local/bin/opencode')),
+            ('cortex-development-overlay','cortexOverlaySha256',
+             apk_by_path.get('assets/devpkgs-arm64.tar') or apk_by_path.get('assets/devpkgs-arm64.tar.gz')),
+        )
+        for name,field,*copies in checks:
+            expected=manifest[field]
+            if any(not row or row['sha256']!=expected for row in copies):
+                raise SystemExit('Workstation provenance mismatch: '+name)
+            for row in copies:
+                row['license_evidence']='exact artifact hash matched; upstream and transitive license review required'
+            overrides.append({'component':name,'sha256':expected,'paths':[row['path'] for row in copies],
+                              'license_clearance':'NOT_ASSERTED'})
     return overrides
 
 
