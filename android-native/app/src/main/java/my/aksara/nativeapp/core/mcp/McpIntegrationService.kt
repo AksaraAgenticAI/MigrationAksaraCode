@@ -69,6 +69,12 @@ internal class McpIntegrationService(context: Context) : Closeable {
     ): ServerSummary = synchronized(lifecycleLock) {
         check(!closed)
         id?.let(::disconnect)
+        if (id != null && McpPublicCatalog.isReserved(id)) {
+            val entry = requireNotNull(McpPublicCatalog.find(id))
+            require(name == entry.name && endpoint == entry.endpoint && bearerToken == null && allowedTools == entry.allowedTools) {
+                "Public MCP registration must use the pinned catalog."
+            }
+        }
         val row = registry.register(id, name, endpoint, bearerToken, allowedTools)
         ServerSummary(row.id, row.name, row.endpoint, row.allowedTools, row.createdAt)
     }
@@ -116,7 +122,14 @@ internal class McpIntegrationService(context: Context) : Closeable {
             clients[serverId] ?: error("MCP connection was revoked.")
         }
         // Never retry a submitted tool call: it may already have executed remotely.
-        return client.callTool(toolName, approvedArguments, userApproved)
+        return try {
+            client.callTool(toolName, approvedArguments, userApproved)
+        } catch (failure: java.io.IOException) {
+            synchronized(lifecycleLock) {
+                if (clients[serverId] === client) disconnect(serverId)
+            }
+            throw failure
+        }
     }
 
     fun disconnect(serverId: String) = synchronized(lifecycleLock) {
