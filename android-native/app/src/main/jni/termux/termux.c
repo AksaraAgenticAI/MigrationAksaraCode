@@ -12,6 +12,13 @@
 #include <unistd.h>
 
 #define TERMUX_UNUSED(x) x __attribute__((__unused__))
+
+/* Exported provenance marker retained by native linking/stripping.
+ * CI rejects the old dependency-provided PTY library if selected by packaging. */
+JNIEXPORT const char* aksara_termux_provenance(void)
+{
+    return "AKSARA_LOCAL_TERMUX_PTY_MASTER_REPAIR_V1";
+}
 #ifdef __APPLE__
 # define LACKS_PTSNAME_R
 #endif
