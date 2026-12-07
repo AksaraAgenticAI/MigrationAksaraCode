@@ -20,11 +20,12 @@ import my.aksara.nativeapp.core.network.ChatEvent
 internal object DeepResearchEngine {
     data class Finding(val angle:String,val answer:ChatEvent.Done)
     val angles=listOf("Fakta utama dan konteks", "Bukti primer dan semakan silang", "Percanggahan, batasan dan ketidakpastian")
-    suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false):ChatEvent.Done {
+    suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false,publicEvidence:Boolean=false):ChatEvent.Done {
         val payload=WebBrainBridge.chatPayload(question,emptyList(),"gelap","",false,"",emptyList())
         if(synthesis)payload.put("nativeSynthesis",true)
         var done:ChatEvent.Done?=null
-        api.chat(payload).collect { if(it is ChatEvent.Done) done=it }
+        val transport=if(publicEvidence)api.forPublicEvidence(question)else api
+        transport.chat(payload).collect { if(it is ChatEvent.Done) done=it }
         val result=checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
         check(result.nativeAction==null){"Gateway memulangkan arahan modul, bukan dapatan kajian."}
         return if(BuildConfig.NATIVE_CORE_ENABLED)result else result.copy(reply=AksaraIntelligenceV8.repairLegacyGuard(result.reply,result.sources))
