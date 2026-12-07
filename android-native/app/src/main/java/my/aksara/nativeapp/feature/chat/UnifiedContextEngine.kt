@@ -102,11 +102,12 @@ internal class UnifiedContextEngine(
         question: String,
         memoryNotes: String,
         memoryEnabled: Boolean,
-        maxHistoryChars: Int = 28_000
+        maxHistoryChars: Int = 28_000,
+        maxHistoryTurns: Int = 24
     ): RetrievedContext = withContext(Dispatchers.IO) {
         val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
-        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars)
+        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns)
         // Memory OFF and privacy-filtered requests must never receive saved notes,
         // even when this engine is called directly rather than through ChatViewModel.
         val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question)) {
@@ -137,7 +138,8 @@ internal class UnifiedContextEngine(
         val graphPairs = retrieveGraphPairs(question, eligibleMessages)
         val graph = graphPairs.flatten().distinctBy { it.id }
         val historyIds = history.mapTo(HashSet()) { it.id }
-        val budget = maxHistoryChars.coerceIn(1000, 60_000)
+        val turnLimit = maxHistoryTurns.coerceIn(1,300)
+        val budget = maxHistoryChars.coerceIn(1000, if(turnLimit>24)500_000 else 60_000)
         var remaining = (budget - history.sumOf { it.text.length }).coerceAtLeast(0)
         val attributedSemantic = mutableListOf<Message>()
         for (pair in semanticPairs) {
@@ -148,7 +150,7 @@ internal class UnifiedContextEngine(
             }
             val required = tagged.sumOf { it.text.length }
             // Keep each recalled turn paired and never exceed the caller's context budget.
-            if (required <= remaining && history.size + attributedSemantic.size + tagged.size <= 24) {
+            if (required <= remaining && history.size + attributedSemantic.size + tagged.size <= turnLimit) {
                 attributedSemantic += tagged
                 remaining -= required
             }
@@ -163,7 +165,7 @@ internal class UnifiedContextEngine(
                 row.copy(text = GRAPH_SOURCE_MARKER + "\n" + row.text)
             }
             val required = tagged.sumOf { it.text.length }
-            if (required <= remaining && history.size + attributedSemantic.size + attributedGraph.size + tagged.size <= 24) {
+            if (required <= remaining && history.size + attributedSemantic.size + attributedGraph.size + tagged.size <= turnLimit) {
                 attributedGraph += tagged
                 remaining -= required
             }
