@@ -171,12 +171,15 @@ test("Moonlight Farewell is the default and Twilight Butterfly Meadow is retired
 });
 
 
-test("MCP is managed inside Adaptive AI with explicit per-call approval",()=>{
+test("MCP is accessible from Attachment with explicit per-call approval",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
  const client=read("core/mcp/StreamableMcpClient.kt");
- assert.match(overlay,/"connection" -> Column[\s\S]*?McpAdaptiveContent\(\)/);
+ const screen=read("feature/chat/AksaraScreen.kt");
+ assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)/);
+ assert.match(screen,/onMcpPlugins=\{open\("mcp-plugins"\)\}/);
+ assert.match(screen,/McpPluginsDialog\(onClose=/);
  assert.match(mcp,/McpIntegrationService\(context\.applicationContext\)/);
  assert.match(mcp,/service\.connectServer\(row\.id\)/);
  assert.match(mcp,/val approvedServer = serverId/);
