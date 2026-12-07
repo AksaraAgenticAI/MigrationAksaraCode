@@ -112,7 +112,7 @@ class McpSecurityProtocolTest {
                 allowLocalDevelopment = true
             )
             try {
-                assertThrows(IllegalArgumentException::class.java) {
+                assertThrows(my.aksara.nativeapp.core.mcp.McpHttpFailure::class.java) {
                     runBlocking { redirectClient.connectAndListTools() }
                 }
             } finally {
