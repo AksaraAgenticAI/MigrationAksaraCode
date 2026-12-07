@@ -173,6 +173,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var fusionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var comparing by remember { mutableStateOf(false) }
     var comparisonUri by remember { mutableStateOf<Uri?>(null) }
+    var benchmarkReport by remember { mutableStateOf<String?>(null) }
     var referencePanel by remember { mutableStateOf(false) }
     var visualReferences by remember { mutableStateOf<List<File>>(emptyList()) }
     var referenceBusy by remember { mutableStateOf(false) }
@@ -212,6 +213,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
+            rawBurstFiles.forEach { it.delete() }; rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
             selectedOwnedFile?.delete()
             originalOwnedFile?.delete()
             processedFile?.delete()
@@ -270,11 +272,18 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         onDispose {
             opened = false
             videoEditJob?.cancel()
+            fusionJob?.cancel()
             recording?.stop()
+            if (!saving && !processing && !referenceBusy) {
+                (rawBurstFiles + listOfNotNull(selectedOwnedFile,originalOwnedFile,processedFile)).distinct().forEach { it.delete() }
+            }
             CameraVisionDiagnostics.endSession()
         }
     }
-    LaunchedEffect(Unit) { if (!permitted) permission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { CameraQualityBenchmark.pruneOldCache(context) }
+        if (!permitted) permission.launch(Manifest.permission.CAMERA)
+    }
     LaunchedEffect(selected) { barcode = null; barcodeChecked = false }
     var ocrResult by remember(selected) { mutableStateOf<String?>(null) }
     var ocrLoading by remember(selected) { mutableStateOf(false) }
@@ -313,7 +322,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         processedFile = null
         onCaptured(listOf(first,second), "Bandingkan dua imej ini. Jelaskan persamaan, perbezaan dan bukti visual. Jangan reka identiti atau maklumat yang tidak dapat dilihat.")
     }
-    LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null; objects = null }
+    LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null; objects = null; benchmarkReport = null }
+    LaunchedEffect(comparisonUri) { benchmarkReport = null }
     LaunchedEffect(referencePanel) {
         if (referencePanel) visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
     }
@@ -794,6 +804,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     if (selectedVideo) {
                         AndroidView(factory = { ctx -> VideoView(ctx).apply {
+                            tag = uri
                             setVideoURI(uri)
                             setOnPreparedListener { player -> player.isLooping = true; start() }
                             setOnErrorListener { _, _, _ -> error = "Video tidak dapat dimainkan."; true }
@@ -835,10 +846,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 if (!selectedVideo && !selectedRaw) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Compare", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy) {
+                        Text("Compare", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
                             comparePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }.padding(8.dp))
-                        Text("Remember", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy) {
+                        Text("Remember", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
                             referenceBusy = true
                             scope.launch {
                                 try {
@@ -856,6 +867,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 try { objects = CameraObjectVision.detect(context,uri) }
                                 catch (cancelled: CancellationException) { throw cancelled }
                                 catch (failure: Exception) { fail("Object detection",failure) }
+                                catch (failure: LinkageError) { fail("Object runtime",failure) }
                                 finally { inspecting = false }
                             }
                         }.padding(8.dp))
@@ -869,10 +881,27 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             bitmap?.let { Image(it,"Imej pertama",Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
                             comparisonBitmap?.let { Image(it,"Imej kedua",Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
                         }
+                        AksaraButton("Benchmark",{
+                            inspecting = true
+                            scope.launch {
+                                try { benchmarkReport = CameraQualityBenchmark.compare(context,uri,second) }
+                                catch(cancelled:CancellationException){throw cancelled}
+                                catch(failure:Exception){fail("Image benchmark",failure)}
+                                finally { inspecting=false }
+                            }
+                        },Modifier.fillMaxWidth(),enabled=!processing && !saving && !referenceBusy && !inspecting && !ocrLoading && comparisonBitmap!=null)
+                        benchmarkReport?.let { report ->
+                            Text(report,color=Color.White,fontSize=11.sp,
+                                modifier=Modifier.fillMaxWidth().heightIn(max=110.dp).verticalScroll(rememberScrollState()))
+                            AksaraButton("Salin benchmark",{
+                                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                    .setPrimaryClip(ClipData.newPlainText("Camera benchmark",report))
+                            },Modifier.fillMaxWidth())
+                        }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             AksaraButton("Compare AI",{ deliverComparison(uri,second) },Modifier.weight(1f),
                                 enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading && comparisonBitmap != null)
-                            AksaraButton("Clear",{ comparisonUri = null },Modifier.weight(1f),enabled = !referenceBusy)
+                            AksaraButton("Clear",{ comparisonUri = null },Modifier.weight(1f),enabled = !referenceBusy && !inspecting)
                         }
                     }
                     if (referencePanel) {
@@ -927,6 +956,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                         saved = false
                                     } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
                                     catch (failure: Exception) { file.delete(); fail("Local image processing", failure) }
+                                    catch (failure: LinkageError) { file.delete(); fail("Local image runtime", failure) }
                                     finally { processing = false }
                                 }
                             }.padding(8.dp))
