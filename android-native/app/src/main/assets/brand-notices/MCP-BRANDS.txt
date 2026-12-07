@@ -17,3 +17,5 @@ Converted to local Android vector drawable; no runtime download.
 deepwiki: https://github.com/regenrek/deepwiki-mcp/blob/main/logo.svg
 Upstream Git blob: fa4d418d46f5354258538f20ff7f5de5c8b6b9ad
 Converted to local Android vector drawable; no runtime download.
+
+Microsoft Learn, OpenAI Docs, Hugging Face, Cloudflare Docs: converted without changing geometry or original colors from the existing OfficialOrganizationMark.kt brand paths; provenance follows the existing assets/brand-notices/README.txt. All eight MCP catalog marks are Android vector resources.
