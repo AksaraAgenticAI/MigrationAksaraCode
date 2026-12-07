@@ -89,6 +89,30 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit,'override mismatch: pnpm'):
             mod.verify_workstation_overrides(apk,root[:1],manifest,archive)
 
+    def test_new_workstation_manifest_verifies_separate_payloads(self):
+        gh='a'*64; pnpm='b'*64; wheel='c'*64; opencode='d'*64; overlay='e'*64
+        archive={'bytes':123,'sha256':'f'*64}
+        manifest={'payloadBytes':123,'payloadSha256':'f'*64,'ghSha256':gh,'pnpmSha256':pnpm,
+                  'aptSnapshot':'20261207T000000Z','aptIndexReceiptSha256':'1'*64,
+                  'cortexBaseSha256':'2'*64,'cortexUpstreamApkSha256':'3'*64,
+                  'cortexOverlaySha256':overlay,'opencodeBinarySha256':opencode,
+                  'pythonPptxSha256':wheel}
+        apk=[{'path':'assets/gh-linux-arm64','sha256':gh},
+             {'path':'assets/pnpm-10.34.7.tgz','sha256':pnpm},
+             {'path':'assets/python_pptx-1.0.2-py3-none-any.whl','sha256':wheel},
+             {'path':'assets/devpkgs-arm64.tar','sha256':overlay}]
+        root=[{'path':'usr/bin/gh','sha256':gh},
+              {'path':'opt/aksara/pnpm-10.34.7.tgz','sha256':pnpm},
+              {'path':'opt/aksara/python_pptx-1.0.2-py3-none-any.whl','sha256':wheel},
+              {'path':'usr/local/bin/opencode','sha256':opencode}]
+        result=mod.verify_workstation_overrides(apk,root,manifest,archive)
+        self.assertEqual(len(result),5)
+        root[-1]['sha256']='0'*64
+        with self.assertRaisesRegex(SystemExit,'provenance mismatch: opencode'):
+            mod.verify_workstation_overrides(apk,root,manifest,archive)
+        with self.assertRaisesRegex(SystemExit,'Missing workstation provenance: cortexBaseSha256'):
+            mod.verify_workstation_overrides(apk,root,dict(manifest,cortexBaseSha256=''),archive)
+
     def test_reproducibility_distinguishes_bytes_and_package_versions(self):
         def report(digest,version,commit='a'*40):
             return {'source_commit':commit,
