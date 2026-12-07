@@ -29,6 +29,14 @@
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
+        <activity android:name=".core.mcp.McpOAuthCallbackActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="my.aksara.nativeapp.mcp" />
+            </intent-filter>
+        </activity>
         <activity android:name=".feature.browser.AksaraBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
         <activity android:name=".ChessActivity" android:launchMode="singleTop" android:exported="false" android:hardwareAccelerated="true" />
         <activity android:name=".GameActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" android:hardwareAccelerated="true" />
