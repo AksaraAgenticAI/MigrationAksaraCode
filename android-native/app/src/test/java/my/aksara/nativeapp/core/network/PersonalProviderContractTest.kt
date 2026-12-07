@@ -129,4 +129,35 @@ class PersonalProviderContractTest {
         assertEquals("high",cb.getJSONObject("output_config").getString("effort"))
         assertFalse(PersonalInferenceWire.applyReasoning(cp,JSONObject(),"medium"))
     }
+
+    @Test fun publicResearchConsentAndPrivacyGate(){
+        assertFalse(PersonalProviderVault.Access("BYOK","openai").publicResearch)
+        assertTrue(publicEvidenceEligible("Cari web dan buat penyelidikan tentang sejarah fizik."))
+        assertFalse(publicEvidenceEligible("Cari web tentang kata laluan private"))
+        assertFalse(publicEvidenceEligible("Cari web tentang alice@example.com"))
+        assertFalse(publicEvidenceEligible("Tulis puisi tentang hujan"))
+    }
+    @Test fun premiumMediaExplicitParametersAndFixedOrigins(){
+        val image=PersonalMediaRequest.parse("premiumimage","gpt-image-1.5 1024x1024 low: a garden")
+        val video=PersonalMediaRequest.parse("premiumvideo","gemini-omni-1.2-flash 3 360p 16:9: a garden: rain")
+        assertEquals("a garden: rain",video.prompt)
+        val key="synthetic-test-key"
+        val ir=PersonalMediaWire.request(image,key)
+        val vr=PersonalMediaWire.request(video,key)
+        assertEquals("https://api.openai.com/v1/images/generations",ir.url.toString())
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/interactions",vr.url.toString())
+        assertEquals("Bearer "+key,ir.header("Authorization"))
+        assertEquals(key,vr.header("x-goog-api-key"))
+        val ib=okio.Buffer();ir.body!!.writeTo(ib)
+        val vb=okio.Buffer();vr.body!!.writeTo(vb)
+        val im=JSONObject(ib.readUtf8());val vi=JSONObject(vb.readUtf8())
+        assertEquals(1,im.getInt("n"));assertEquals("png",im.getString("output_format"))
+        assertEquals("3s",vi.getJSONObject("response_format").getString("duration"))
+        assertEquals("16:9",vi.getJSONObject("response_format").getString("aspect_ratio"))
+        assertFalse(im.toString().contains(key));assertFalse(vi.toString().contains(key))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumvideo","gemini-omni-1.2-flash 99 360p 16:9: test")}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","https://evil.invalid 1024x1024 low: test")}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(video,JSONObject("""{"status":"in_progress"}"""))}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(image,JSONObject("""{"data":[{"url":"https://evil.invalid"}]}"""))}
+    }
 }
