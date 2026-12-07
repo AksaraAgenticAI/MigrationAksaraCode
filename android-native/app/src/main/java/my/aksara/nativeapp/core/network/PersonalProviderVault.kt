@@ -12,14 +12,25 @@ import my.aksara.nativeapp.core.mcp.McpRegistryCipher
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Personal credentials never enter chat payloads, agent environments or backup. */
+/** One device-local vault for personal Main Chat profiles and explicit access consent. */
 internal class PersonalProviderVault(context:Context) {
-    data class Profile(val provider:String,val model:String)
+    data class Profile(val provider:String,val model:String,val contextTokens:Int?=null,val outputTokens:Int?=null)
+    data class Access(val mode:String="Adaptive",val provider:String="",val outputBudget:Int=8192,val maxCalls:Int=1){
+        init{
+            require(mode in setOf("Adaptive","BYOK","Hybrid"))
+            require(outputBudget in 1..131072&&maxCalls in 1..20)
+            require((mode=="Adaptive")==provider.isBlank())
+        }
+    }
     internal class Credential(val profile:Profile,private val secret:String){
+        init{require(PersonalProviderCatalog.validKey(secret))}
         suspend fun <T> useKey(block:suspend (String)->T):T=block(secret)
-        internal fun encoded()=JSONObject().put("provider",profile.provider).put("model",profile.model).put("secret",secret)
+        internal fun encoded()=JSONObject().put("provider",profile.provider).put("model",profile.model)
+            .put("contextTokens",profile.contextTokens?:JSONObject.NULL).put("outputTokens",profile.outputTokens?:JSONObject.NULL)
+            .put("secret",secret)
         override fun toString()="[Personal credential redacted]"
     }
+    private data class Stored(val profiles:List<Credential> = emptyList(),val access:Access=Access())
     private val file=AtomicFile(File(context.applicationContext.noBackupFilesDir,"personal-providers-v1.enc"))
     private fun exists()=file.baseFile.exists()||File(file.baseFile.path+".bak").exists()
     private fun key(create:Boolean):SecretKey{
@@ -33,42 +44,69 @@ internal class PersonalProviderVault(context:Context) {
             generateKey()
         }
     }
-    private fun load():List<Credential>{
-        if(!exists())return emptyList()
+    private fun load():Stored{
+        if(!exists())return Stored()
         val plain=McpRegistryCipher{key(false)}.decrypt(file.readFully())
         try{
-            val rows=JSONArray(String(plain,Charsets.UTF_8))
+            val source=String(plain,Charsets.UTF_8)
+            val legacy=source.trimStart().startsWith("[")
+            val container=if(legacy)JSONObject().put("profiles",JSONArray(source)) else JSONObject(source)
+            val rows=container.getJSONArray("profiles")
             require(rows.length()<=PersonalProviderCatalog.providers.size)
-            return (0 until rows.length()).map{i->
+            val profiles=(0 until rows.length()).map{i->
                 val item=rows.getJSONObject(i)
                 val provider=item.getString("provider")
                 PersonalProviderCatalog.provider(provider)
                 val model=item.getString("model")
-                val secret=item.getString("secret")
-                require(PersonalProviderCatalog.validModel(model)&&PersonalProviderCatalog.validKey(secret))
-                Credential(Profile(provider,model),secret)
+                require(PersonalProviderCatalog.validModel(model))
+                Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0}),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
+            val a=container.optJSONObject("access")
+            val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"))
+            require(access.mode=="Adaptive"||profiles.any{it.profile.provider==access.provider})
+            return Stored(profiles,access)
         }finally{plain.fill(0)}
     }
-    private fun persist(rows:List<Credential>){
-        val plain=JSONArray().apply{rows.forEach{put(it.encoded())}}.toString().toByteArray(Charsets.UTF_8)
+    private fun persist(stored:Stored){
+        val a=stored.access
+        val plain=JSONObject().put("profiles",JSONArray().apply{stored.profiles.forEach{put(it.encoded())}})
+            .put("access",JSONObject().put("mode",a.mode).put("provider",a.provider).put("outputBudget",a.outputBudget).put("maxCalls",a.maxCalls))
+            .toString().toByteArray(Charsets.UTF_8)
         val encrypted=try{McpRegistryCipher{key(!exists())}.encrypt(plain)}finally{plain.fill(0)}
         val out=file.startWrite()
         try{out.write(encrypted);file.finishWrite(out)}catch(e:Exception){file.failWrite(out);throw e}
     }
-    fun profiles():List<Profile> = synchronized(lock){load().map{it.profile}}
-    fun credential(provider:String):Credential? = synchronized(lock){load().firstOrNull{it.profile.provider==provider}}
-    fun save(provider:String,model:String,secret:String)=synchronized(lock){
+    fun profiles():List<Profile> = synchronized(lock){load().profiles.map{it.profile}}
+    fun access():Access = synchronized(lock){load().access}
+    fun credential(provider:String):Credential? = synchronized(lock){load().profiles.firstOrNull{it.profile.provider==provider}}
+    fun save(provider:String,model:PersonalProviderCatalog.Model,secret:String)=synchronized(lock){
         PersonalProviderCatalog.provider(provider)
-        require(PersonalProviderCatalog.validModel(model)&&PersonalProviderCatalog.validKey(secret))
-        persist(load().filterNot{it.profile.provider==provider}+Credential(Profile(provider,model),secret))
+        require(PersonalProviderCatalog.validModel(model.id)&&PersonalProviderCatalog.validKey(secret))
+        val stored=load()
+        // Changing the key or selected model revokes previously granted use.
+        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens),secret),
+            if(stored.access.provider==provider)Access()else stored.access))
+    }
+    fun activate(access:Access)=synchronized(lock){
+        val stored=load()
+        require(access.mode=="Adaptive"||stored.profiles.any{it.profile.provider==access.provider})
+        persist(stored.copy(access=access))
+    }
+    fun route(question:String):Pair<Access,Credential>?=synchronized(lock){
+        val stored=load();val a=stored.access
+        if(a.mode=="Adaptive")return@synchronized null
+        val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+        // Hybrid spends only for explicitly opted-in deep or high-effort turns.
+        // No paid-on-error fallback, or fallback after an upstream paid attempt.
+        if(a.mode=="Hybrid"&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
+        a to requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
     }
     fun remove(provider:String)=synchronized(lock){
         PersonalProviderCatalog.provider(provider)
-        val rows=load();persist(rows.filterNot{it.profile.provider==provider})
+        val stored=load()
+        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider},if(stored.access.provider==provider)Access()else stored.access))
     }
     fun clear()=synchronized(lock){
-        // Erasure works even if a previous key is missing or invalidated.
         val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
         if(store.containsAlias(ALIAS))store.deleteEntry(ALIAS)
         file.delete()
