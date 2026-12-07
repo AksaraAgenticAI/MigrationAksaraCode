@@ -192,7 +192,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                 val allowedBudget=budget.toIntOrNull()?.takeIf{it in 1..131072}
                 val allowedCalls=calls.toIntOrNull()?.takeIf{it in 1..20}
                 if(confirm){
-                    AksaraText("Selected context is sent directly to "+provider.name+". Provider charges may apply. Set a spending limit with the provider. Text adapter only; media and live tools depend on Aksara modules.",size=10f,color=AksaraColors.muted)
+                    AksaraText("Selected context is sent directly to "+provider.name+". Provider charges may apply. Set a spending limit with the provider. Selected image attachments may be sent to a supported provider adapter. Other media and live tools depend on Aksara modules.",size=10f,color=AksaraColors.muted)
                     if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.",size=10f,color=AksaraColors.muted)
                 }
                 AksaraButton(if(confirm)"Confirm "+tab else "Use "+tab,{
