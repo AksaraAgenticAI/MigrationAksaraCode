@@ -265,3 +265,18 @@ test("R24 camera owns bound use cases and requires a real stream before capture"
  assert.match(camera,/activeSession !== session/);
  assert.match(camera,/catch \(cancelled: CancellationException\) \{\s*throw cancelled/);
 });
+
+test("MCP approval is bound to the selected registration and cancellable transport",()=>{
+ const service=read("core/mcp/McpIntegrationService.kt");
+ const client=read("core/mcp/StreamableMcpClient.kt");
+ const chat=read("feature/chat/McpChatTools.kt");
+ const dialog=read("feature/chat/McpAdaptiveContent.kt");
+ const oauth=read("core/mcp/McpOAuth.kt");
+ assert.match(service,/expectedServer: ServerSummary/);
+ assert.match(service,/registrations\(\)\.firstOrNull\s*\{\s*it\.id == serverId\s*\} == expectedServer/);
+ assert.match(chat,/expectedServer = candidate\.server/);
+ assert.match(dialog,/expectedServer = approvedRegistration/);
+ assert.match(client,/invokeOnCancellation\s*\{\s*call\.cancel\(\)/);
+ assert.match(client,/McpSseParser\.readResponse/);
+ assert.match(oauth,/expectedAuthorizationEpoch = flow\.authorizationEpoch/);
+});
