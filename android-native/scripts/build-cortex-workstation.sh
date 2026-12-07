@@ -373,6 +373,15 @@ if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; t
   sudo mv -- "$work/original-policy-rc.d" "$policy"
 fi
 sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+
+# Cold-build report 47746971369 identified build-smoke artifacts below.
+# Preserve Hermes's sealed uv cache, bytecode, package metadata and tool payloads:
+# those participate in offline recovery and must be normalized at their source.
+sudo rm -rf -- "$root/home/.npm/_logs" "$root/home/.local/share/opencode/log" \
+  "$root/root/.local/share/opencode/log" "$root/tmp/node-compile-cache"
+# Logs from APT/dpkg are build-only; retain their parent directories for runtime.
+sudo rm -f -- "$root/var/log/apt/history.log" "$root/var/log/apt/term.log" \
+  "$root/var/log/alternatives.log" "$root/var/log/dpkg.log"
 # Detach all temporary mounts BEFORE walking the rootfs; /proc contains host kernel
 # magic links that cannot (and must never) be rewritten. Pop each successful mount
 # so the EXIT trap retries only the mounts that still exist on a failure.
