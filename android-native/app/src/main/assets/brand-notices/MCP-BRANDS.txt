@@ -1,0 +1,19 @@
+MCP provider identification artwork
+
+Context7 is from its project repository. Exa and AWS artwork are from Lobe Icons. DeepWiki artwork is a third-party mirror; official-origin confirmation is pending. Marks remain the property of their respective owners and do not imply endorsement. Preserve upstream trademark restrictions.
+
+context7: https://github.com/upstash/context7/blob/master/public/context7-icon.svg
+Upstream Git blob: 123d62ead56a2580f0bdfadeb56d59c6d463953b
+Converted to local Android vector drawable; no runtime download.
+
+exa: https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/exa.svg
+Upstream Git blob: 85ddb9be1cd59ba799515abfc988e519b7c989a9
+Converted to local Android vector drawable; no runtime download.
+
+aws: https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/aws-color.svg
+Upstream Git blob: 495b475a11ec9023f8ffc3077ea995126dbb38a4
+Converted to local Android vector drawable; no runtime download.
+
+deepwiki: https://github.com/regenrek/deepwiki-mcp/blob/main/logo.svg
+Upstream Git blob: fa4d418d46f5354258538f20ff7f5de5c8b6b9ad
+Converted to local Android vector drawable; no runtime download.
