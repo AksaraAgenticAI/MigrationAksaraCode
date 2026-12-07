@@ -26,6 +26,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
     private val lifecycleLock = Any()
     private val connecting = mutableMapOf<String, StreamableMcpClient>()
     private var closed = false
+    private var authorizationEpoch = 0L
+    fun authorizationEpoch(): Long = synchronized(lifecycleLock) { authorizationEpoch }
     private val discovered = mutableMapOf<String, List<StreamableMcpClient.Tool>>()
 
     companion object {
@@ -66,9 +68,11 @@ internal class McpIntegrationService(context: Context) : Closeable {
         endpoint: String,
         bearerToken: String? = null,
         allowedTools: Set<String>,
-        oauth: McpServerRegistry.OAuthGrant? = null
+        oauth: McpServerRegistry.OAuthGrant? = null,
+        expectedAuthorizationEpoch: Long? = null
     ): ServerSummary = synchronized(lifecycleLock) {
         check(!closed)
+        require(expectedAuthorizationEpoch == null || expectedAuthorizationEpoch == authorizationEpoch) { "MCP authorization was revoked." }
         id?.let(::disconnect)
         if (id != null && McpPublicCatalog.isReserved(id)) {
             val entry = requireNotNull(McpPublicCatalog.find(id))
@@ -178,6 +182,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     fun clearRegistrations() = synchronized(lifecycleLock) {
         check(!closed)
+        authorizationEpoch++
         McpOAuth.cancelPending()
         registry.list().forEach { row -> disconnect(row.id); registry.remove(row.id) }
     }
