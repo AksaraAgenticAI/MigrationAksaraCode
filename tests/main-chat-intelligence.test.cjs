@@ -241,6 +241,12 @@ test("R24 camera owns bound use cases and requires a real stream before capture"
  assert.match(camera,/previewStreamState\.observe\(lifecycleOwner, streamObserver\)/);
  assert.match(camera,/cameraProvider\?\.isBound\(capture\) != true/);
  assert.match(camera,/enabled = canCapture/);
+ assert.ok(camera.includes('File(folder, "aksara-${System.currentTimeMillis()}.jpg")'));
+ assert.ok(camera.includes('FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", photo)'));
+ assert.ok(!camera.includes('\\${'));
+ assert.match(camera,/CameraX stream timeout/);
+ const paths=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/xml/autonomous_file_paths.xml"),"utf8");
+ assert.ok(paths.includes('path="camera-vision/"'));
  assert.match(camera,/activeSession !== session/);
  assert.match(camera,/catch \(cancelled: CancellationException\) \{\s*throw cancelled/);
 });
