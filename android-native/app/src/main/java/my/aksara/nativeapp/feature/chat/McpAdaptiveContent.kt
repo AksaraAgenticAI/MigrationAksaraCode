@@ -108,9 +108,9 @@ internal fun McpAdaptiveContent() {
                                 status = "Connected"
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (failure: Exception) {
-                                if (failure is McpHttpFailure && (failure.status == 401 || (failure.status == 403 && entry.id == "public-exa"))) {
+                                if (failure is McpHttpFailure && (failure.status == 401 || (failure.status == 403 && entry.id in setOf("public-exa", "public-cloudflare-docs")))) {
                                     authRequired = authRequired + entry.id
-                                    status = "Access denied. Authorization available if supported."
+                                    status = "Keyless access denied. Authorize or retry."
                                 } else if (failure is McpHttpFailure && failure.status == 403) {
                                     status = "Provider access denied (403). Retry on an allowed connection."
                                 } else status = failure.message?.take(180) ?: "Connection failed"
@@ -119,6 +119,7 @@ internal fun McpAdaptiveContent() {
                             finally { busy = false }
                         }
                     }, height = 34.dp, size = 10f, enabled = !busy)
+                    if (entry.id in authRequired) AksaraButton("Retry", { authRequired = authRequired - entry.id; status = "" }, height = 34.dp, size = 10f, enabled = !busy)
                 }
             }
         }
