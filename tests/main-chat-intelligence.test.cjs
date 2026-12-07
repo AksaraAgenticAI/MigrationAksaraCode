@@ -232,3 +232,15 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
 });
+
+test("R24 camera owns bound use cases and requires a real stream before capture",()=>{
+ const camera=read("feature/chat/CameraVisionDialog.kt");
+ assert.match(camera,/repeatOnLifecycle\(Lifecycle\.State\.STARTED\)/);
+ assert.doesNotMatch(camera,/\.unbindAll\(|DisposableEffect\(cameraProvider\)/);
+ assert.match(camera,/boundProvider\?\.unbind\(preview, capture\)/);
+ assert.match(camera,/previewStreamState\.observe\(lifecycleOwner, streamObserver\)/);
+ assert.match(camera,/cameraProvider\?\.isBound\(capture\) != true/);
+ assert.match(camera,/enabled = canCapture/);
+ assert.match(camera,/activeSession !== session/);
+ assert.match(camera,/catch \(cancelled: CancellationException\) \{\s*throw cancelled/);
+});
