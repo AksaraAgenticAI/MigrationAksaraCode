@@ -111,8 +111,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
     private var personalSession:PersonalInferenceSession?=null
-    internal fun withPersonal(session:PersonalInferenceSession):ChatApi =
-        ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
+    internal fun withPersonal(session:PersonalInferenceSession):ChatApi {
+        check(nativeCore){"Personal inference requires Native Core."}
+        return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
+    }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM)) nativeOrigin else origin
     private fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
