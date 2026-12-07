@@ -1,10 +1,60 @@
-# Aksara AI Beta
+# Aksara AI
 
-Native Android application for the Aksara AI ecosystem. The Android project lives in `android-native/`; the standalone gateway runtime and its tests live in `gateway/`.
+**A native Android ecosystem for artificial intelligence, Linux workstations, research, creativity and everyday tools.**
+
+Aksara AI brings conversational AI, local intelligence, developer tooling and multimedia into a single Android application, with a dedicated gateway for cloud services. Developed by Shaiful Ridhwan.
+
+[QA releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) · [Build and device testing](docs/android-rebuild/TESTING.md) · [Workstation delivery](docs/android-rebuild/cortex-full-workstation.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Ecosystem
+
+| Area | Source-level capabilities |
+| --- | --- |
+| Aksara Intelligence | Multi-provider chat, streaming, context management, deep research, local knowledge, history and privacy controls. |
+| Local intelligence | Bundled multilingual E5-Small ONNX embeddings, semantic retrieval and separate local inference, speech and knowledge-graph modules. Local generative and speech runtime availability depends on supported integration, models and verification. |
+| Tools and extensions | Skill Plugins, MCP integration and native Android capabilities, subject to permissions and runtime availability. |
+| Voice and vision | Voice interaction, multimodal attachments and Camera Vision. Camera capture still requires physical-device acceptance. |
+| Cortex Workstation | ARM64 Ubuntu workstation delivery with OpenCode and Hermes; separate in-app Kali Linux runtime. |
+| Aksara Hub | Shared browser, cloud image generation, literary content, games, music player, video player and video editor. Online media depends on provider capabilities, availability and playback rights. |
+| Aksara Today | Dashboard and system utilities. |
+| Android experience | Native Kotlin and Jetpack Compose interface with the Aksara design system. |
+
+This is an inventory of the merged source and documented integration boundaries, not a guarantee that every feature is operational on every device. The master integration and runtime integrity audit is tracked separately in [PR #119](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/119).
+
+## Distribution: Basic and Full
+
+Both Cortex distributions share the same application, codebase, version and UI. The difference is how the workstation payload is delivered.
+
+| | Basic | Full |
+| --- | --- | --- |
+| Workstation payload | Downloaded after explicit installation consent | Bundled in the APK |
+| First-time workstation installation | Requires network access and a published matching payload | Designed for offline payload installation |
+| Payload integrity | APK-pinned SHA-256 and bounded download with verification | Bundled payload verified by the QA pipeline |
+| Application capabilities | Same application and workstation design | Same application and workstation design |
+
+Full does not make cloud AI or other network services available offline. Both distributions remain QA builds until their corresponding artifacts and device acceptance have been verified. See [dual distribution implementation](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/118).
+
+## Repository architecture
+
+| Path | Responsibility |
+| --- | --- |
+| `android-native/app/` | Android application, feature UI, native integrations, chat and workstation orchestration |
+| `android-native/engine/runtime/` | Shared runtime module |
+| `android-native/engine/voice/` | Voice engine |
+| `android-native/engine/local-inference/` | Local inference integration boundary |
+| `android-native/engine/speech-local/` | Local speech integration boundary |
+| `android-native/engine/knowledge-graph/` | Knowledge graph storage and retrieval module |
+| `android-native/engine/avatar/` | Avatar engine |
+| `android-native/engine/chess/` | Chess engine |
+| `gateway/` | Standalone gateway runtime and regression tests |
+| `.github/workflows/` | Source validation, workstation builds, APK QA and gateway workflows |
+| `docs/` | Architecture, audit, delivery and testing documentation |
+
+The dedicated gateway is the default Android gateway in the current Gradle configuration; the legacy origin remains an explicit build-time rollback option. E5-Small is an embedding model, not a bundled generative chatbot. See the [P2 integration contract](docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md) for the distinction between runtime modules and production-ready capabilities.
 
 ## Android build
 
-Requirements: JDK 17, Android SDK 35, and Android 12 (API 31) or newer for installation.
+Requirements: JDK 17, Android SDK 36 (compile SDK), and Android 12 (API 31) or newer for installation. The ordinary application targets API 35; workstation/legacy Linux build configurations have additional requirements.
 
 ```bash
 cd android-native
@@ -15,17 +65,34 @@ cd android-native
   :engine:chess:test
 ```
 
-See [Android build and device testing](docs/android-rebuild/TESTING.md) for installation and acceptance steps.
+The command above is the standard Android debug build, not the complete Cortex Workstation packaging pipeline. See [Android build and device testing](docs/android-rebuild/TESTING.md) and [Cortex Workstation delivery notes](docs/android-rebuild/cortex-full-workstation.md) for installation and acceptance steps.
 
 ## CI and build ownership
 
 - **Android Source Checks** validates source contracts, gateway regression, workflow syntax, and pull-request Android compilation/JVM tests.
-- **Cortex APK QA** follows **Workstation → Cortex**: build the ARM64 Workstation payload, integrate it into the Android app, verify APK contents/signature, and publish a run-bound QA artifact.
+- **Cortex APK QA** follows **Workstation → Cortex**: build the ARM64 Workstation payload, integrate it into the Android application, verify APK contents and signatures, and publish run-bound QA artifacts. The dual-distribution workflow is designed to publish matching Basic and Full APKs and the exact workstation payload after verification.
 - **Kali Linux** remains an in-app runtime. Its payload workflow is manual maintenance only and does not own the main APK pipeline.
 - **Dedicated Gateway** workflows are migration/preflight utilities. Production-facing acceptance probes are serialized to avoid overlapping provider requests.
 
-The current architecture, licensing, provenance and CI foundation review is documented in [P0 Foundation Audit](docs/P0-FOUNDATION-AUDIT.md). Distribution notices and upstream terms are tracked in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The earlier [CI Pipeline Audit](docs/CI-PIPELINE-AUDIT.md) records its historical baseline.
+## Verification and release status
 
-## Release status
+Aksara AI is under active beta development. A merged source change, successful CI run, verified APK and physical-device acceptance are distinct milestones.
 
-Cortex artifacts are QA builds, not a claim of production or Google Play readiness. Physical-device acceptance, persistent signing configuration, and distribution/license review remain separate release requirements. See [Cortex Workstation delivery notes](docs/android-rebuild/cortex-full-workstation.md).
+- Root integration and runtime integrity: [Master Repair PR #119](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/119).
+- Physical-device acceptance remains necessary, including browser rendering, camera capture, workstation installation and runtime behaviour.
+- Persistent signing configuration and distribution/license review remain separate release requirements.
+- QA artifacts are not a claim of production readiness or Google Play readiness.
+
+## License and provenance
+
+See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [P0 Foundation Audit](docs/P0-FOUNDATION-AUDIT.md). Third-party runtimes, models, media and dependencies retain their respective licenses and usage terms; the repository license does not automatically clear their redistribution.
+
+## Developer
+
+**Shaiful Ridhwan · Aksara AI**
+
+Aksara AI is an independent project combining artificial intelligence, native Android engineering, Linux tooling and creative expression.
+
+---
+
+Documentation baseline: merged main-branch source reviewed on 7 December 2026. Pending audit work is identified separately rather than presented as verified functionality.
