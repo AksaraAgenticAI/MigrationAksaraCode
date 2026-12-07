@@ -161,6 +161,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var originalOwnedFile by remember { mutableStateOf<File?>(null) }
     var processedFile by remember { mutableStateOf<File?>(null) }
     var processing by remember { mutableStateOf(false) }
+    var videoEditJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var fusionFrames by remember { mutableIntStateOf(0) }
     var rawBurstFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var rawSavedFiles by remember { mutableStateOf<Set<File>>(emptySet()) }
@@ -268,6 +269,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         CameraVisionDiagnostics.beginSession()
         onDispose {
             opened = false
+            videoEditJob?.cancel()
             recording?.stop()
             CameraVisionDiagnostics.endSession()
         }
@@ -795,11 +797,41 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             setVideoURI(uri)
                             setOnPreparedListener { player -> player.isLooping = true; start() }
                             setOnErrorListener { _, _, _ -> error = "Video tidak dapat dimainkan."; true }
-                        } }, modifier = Modifier.fillMaxSize(), onRelease = { it.stopPlayback() })
+                        } }, modifier = Modifier.fillMaxSize(), update = { player ->
+                            if (player.tag != uri) { player.tag = uri; player.setVideoURI(uri); player.start() }
+                        }, onRelease = { it.stopPlayback() })
                     } else if (selectedRaw) {
                         Text("RAW DNG", color = Color.White, fontSize = 28.sp)
                     } else if (bitmap != null) Image(bitmap!!, "Pratonton", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     else Text("Pratonton imej", color = Color.White)
+                }
+                if (selectedVideo) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraButton("Cinematic Focus",{
+                            processing=true
+                            val source=originalUri ?: uri
+                            videoEditJob=scope.launch {
+                                val file=File(File(context.cacheDir,"camera-vision").apply { mkdirs() },"cinematic-${UUID.randomUUID()}.mp4")
+                                try {
+                                    CameraCinematicVideo.export(context,source,file)
+                                    val output=FileProvider.getUriForFile(context,"${context.packageName}.autonomous.files",file)
+                                    processedFile?.delete()
+                                    processedFile=file
+                                    selectedOwnedFile=file
+                                    selected=output
+                                    saved=false
+                                } catch(cancelled:CancellationException){file.delete();throw cancelled}
+                                catch(failure:Exception){file.delete();fail("Cinematic video",failure)}
+                                catch(failure:LinkageError){file.delete();fail("Cinematic runtime",failure)}
+                                finally { processing=false }
+                            }
+                        },Modifier.weight(1f),enabled=!processing && !saving)
+                        if (processing) AksaraButton("Cancel",{videoEditJob?.cancel()},Modifier.weight(1f))
+                        else if(processedFile!=null) AksaraButton("Reset",{
+                            selected=originalUri; selectedOwnedFile=originalOwnedFile
+                            processedFile?.delete(); processedFile=null; saved=false
+                        },Modifier.weight(1f),enabled=!saving)
+                    }
                 }
                 if (!selectedVideo && !selectedRaw) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
