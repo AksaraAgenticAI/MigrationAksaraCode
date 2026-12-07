@@ -214,6 +214,56 @@ val cameraAcceleratorAssets = layout.buildDirectory.dir("generated/cameraAcceler
 val cameraRawJni = layout.buildDirectory.dir("generated/cameraRaw/jniLibs")
 val cameraRawAssets = layout.buildDirectory.dir("generated/cameraRaw/assets")
 val cameraRawCache = layout.buildDirectory.dir("intermediates/cameraRaw")
+val prepareCameraDepthModel = tasks.register("prepareCameraDepthModel") {
+    val revision = "bedc26a908ca81b9dea0eec00897b710d7fb4b3c"
+    val expected = "fcd4fe05c792a3c2dd455618e69a9b2ec123b51c20125398b7dd2c03f916cbda"
+    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/Depth-Anything-V2.onnx")
+    inputs.property("revision", revision)
+    inputs.property("sha256", expected)
+    outputs.file(output)
+    doLast {
+        fun sha(file: IoFile): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(1024*1024)
+                while (true) {
+                    val size = input.read(buf)
+                    if (size < 0) break
+                    digest.update(buf,0,size)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+        }
+        output.parentFile.mkdirs()
+        if (!output.isFile || output.length() !in 1L..110_000_000L || sha(output) != expected) {
+            val tmp = IoFile(output.parentFile,output.name+".partial")
+            try {
+                val conn = URL("https://huggingface.co/qualcomm/Depth-Anything-V2/resolve/$revision/Depth-Anything-V2.onnx").openConnection() as HttpURLConnection
+                conn.connectTimeout = 30_000
+                conn.readTimeout = 120_000
+                conn.instanceFollowRedirects = true
+                try {
+                    conn.inputStream.use { input ->
+                        tmp.outputStream().use { out ->
+                            val buf = ByteArray(1024*1024)
+                            var total = 0L
+                            while (true) {
+                                val size = input.read(buf)
+                                if (size < 0) break
+                                total += size
+                                check(total <= 110_000_000L) { "Depth model too large" }
+                                out.write(buf,0,size)
+                            }
+                        }
+                    }
+                } finally { conn.disconnect() }
+                check(sha(tmp)==expected) { "Depth model checksum mismatch" }
+                Files.move(tmp.toPath(),output.toPath(),StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+    }
+}
+
 android {
     externalNativeBuild {
         ndkBuild {
@@ -348,7 +398,7 @@ val prepareCameraAccelerators = tasks.register<Exec>("prepareCameraAccelerators"
             "--sources",sources.absolutePath,"--abis",abis)
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw, prepareCameraAccelerators) }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw, prepareCameraAccelerators, prepareCameraDepthModel) }
 
 cargo {
     module = "src/main/rust"

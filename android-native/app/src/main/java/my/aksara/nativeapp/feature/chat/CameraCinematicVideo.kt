@@ -51,15 +51,18 @@ internal object CameraCinematicMath {
 
 /** Offline post-capture subject-centered focus effect, not a metric depth map or real-time recording. */
 internal object CameraCinematicVideo {
-    suspend fun export(context: Context,uri: Uri,output: File) {
+    suspend fun export(context: Context,uri: Uri,output: File,mode: CameraVideoFocusMode = CameraVideoFocusMode.TRACKED) {
         try {
             require((output.parentFile?.usableSpace ?: 0L) >= 512L*1024*1024) { "Storan tidak mencukupi." }
-            val keys=withContext(Dispatchers.Default) { scan(context,uri) }
-            require(keys.size>=2) { "Subjek video tidak dapat dijejaki." }
+            val effect: GlEffect = if (mode == CameraVideoFocusMode.TRACKED) {
+                val keys=withContext(Dispatchers.Default) { scan(context,uri) }
+                require(keys.size>=2) { "Subjek video tidak dapat dijejaki." }
+                FocusEffect(keys)
+            } else CameraDenseDepthVideo.effect(context,uri,mode == CameraVideoFocusMode.DEPTH_MAP)
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine<Unit> { cont ->
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
-                        Effects(emptyList(),listOf(Presentation.createForHeight(720),FocusEffect(keys)))).build()
+                        Effects(emptyList(),listOf(Presentation.createForHeight(720),effect))).build()
                     val seq=EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO,C.TRACK_TYPE_AUDIO)).addItem(item).build()
                     val composition=Composition.Builder(listOf(seq))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()

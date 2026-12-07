@@ -817,14 +817,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     else Text("Pratonton imej", color = Color.White)
                 }
                 if (selectedVideo) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraButton("Cinematic Focus",{
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        CameraVideoFocusMode.entries.forEach { focusMode ->
+                        AksaraButton(focusMode.label,{
                             processing=true
                             val source=originalUri ?: uri
                             videoEditJob=scope.launch {
                                 val file=File(File(context.cacheDir,"camera-vision").apply { mkdirs() },"cinematic-${UUID.randomUUID()}.mp4")
                                 try {
-                                    CameraCinematicVideo.export(context,source,file)
+                                    CameraCinematicVideo.export(context,source,file,focusMode)
                                     val output=FileProvider.getUriForFile(context,"${context.packageName}.autonomous.files",file)
                                     processedFile?.delete()
                                     processedFile=file
@@ -836,12 +837,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 catch(failure:LinkageError){file.delete();fail("Cinematic runtime",failure)}
                                 finally { processing=false }
                             }
-                        },Modifier.weight(1f),enabled=!processing && !saving)
-                        if (processing) AksaraButton("Cancel",{videoEditJob?.cancel()},Modifier.weight(1f))
+                        },enabled=!processing && !saving)
+                        }
+                        if (processing) AksaraButton("Cancel",{videoEditJob?.cancel()})
                         else if(processedFile!=null) AksaraButton("Reset",{
                             selected=originalUri; selectedOwnedFile=originalOwnedFile
                             processedFile?.delete(); processedFile=null; saved=false
-                        },Modifier.weight(1f),enabled=!saving)
+                        },enabled=!saving)
                     }
                 }
                 if (!selectedVideo && !selectedRaw) {
