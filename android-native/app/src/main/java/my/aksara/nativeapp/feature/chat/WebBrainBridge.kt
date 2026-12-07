@@ -36,9 +36,16 @@ internal object WebBrainBridge {
         media: JSONArray? = null,
         fileUploads: JSONArray? = null,
         learningLedger: my.aksara.nativeapp.core.storage.LearningLedger? = null,
-        semanticTopics:List<String> = emptyList()
+        semanticTopics:List<String> = emptyList(),
+        historyAlreadySelected:Boolean = false
     ): JSONObject {
-        val recent = ContextPolicy.selectHistory(completed, question,NativeMemoryIntegrity.memoryBudget(question,completed.size))
+        // UnifiedContextEngine has already applied relevance, ordering and the
+        // transport budget; never rerank its semantic/graph selections.
+        val recent = if (historyAlreadySelected) {
+            require(completed.size <= 24 && completed.sumOf { it.text.length } <= 60_000)
+            require(completed.all { !it.incomplete && it.role in setOf("user", "assistant") && it.text.isNotBlank() })
+            completed
+        } else ContextPolicy.selectHistory(completed, question,NativeMemoryIntegrity.memoryBudget(question,completed.size))
         val notes = if (memoryEnabled) ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.

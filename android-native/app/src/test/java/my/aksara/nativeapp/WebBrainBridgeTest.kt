@@ -65,6 +65,14 @@ class WebBrainBridgeTest {
         assertEquals(2, summary.getJSONArray("history").length())
     }
 
+    @Test fun resolvedSemanticHistoryIsSerializedWithoutSecondSelection() {
+        val rows = (1..24).map { n -> row(n.toString(), if (n % 2 == 0) "assistant" else "user", "Distinct recall $n") }
+        val payload = WebBrainBridge.chatPayload("Unrelated query", rows,
+            "cahaya", "", true, "", emptyList(), historyAlreadySelected = true)
+        assertEquals(24, payload.getJSONArray("history").length())
+        for (n in 1..24) assertEquals("Distinct recall $n", payload.getJSONArray("history").getJSONObject(n - 1).getString("content"))
+    }
+
     @Test fun transportWindowRespectsBackend24MessageCapWithoutLosingRecentTurns() {
         val rows = (1..55).map { n -> row(n.toString(),
             if (n % 2 == 0) "assistant" else "user", "Giliran teks $n") }

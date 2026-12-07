@@ -68,6 +68,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val embeddingInstallMutex = Mutex()
     private var unifiedContextEngine: UnifiedContextEngine? = null
     private var indexedContextFingerprint: String? = null
+    private var indexClearJob: Job? = null
+    private val derivedIndexMutex = Mutex()
+
+    /** Canonical sessions are authoritative; derived recall can always be rebuilt. */
+    private suspend fun clearDerivedContext() {
+        indexedContextFingerprint = null
+        derivedIndexMutex.withLock {
+            withContext(Dispatchers.IO + NonCancellable) {
+                val vector = runCatching { semanticVectorIndex.clear() }
+                val graph = runCatching { knowledgeGraphStore.clear() }
+                vector.getOrThrow()
+                graph.getOrThrow()
+            }
+        }
+    }
     private val pendingStore = PendingDraftStore(app)
     private val pendingMutex = Mutex()
     private var pendingReadable = true
@@ -253,7 +268,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             NativeThinkingBenchmark(getApplication<Application>()).clear()
             NativeRuntimeBus.clearSkillMetrics()
             indexedContextFingerprint = null
-            viewModelScope.launch(Dispatchers.IO) { runCatching { semanticVectorIndex.clear(); knowledgeGraphStore.clear() } }
+            val previousClear = indexClearJob
+            indexClearJob = viewModelScope.launch {
+                previousClear?.join()
+                try { clearDerivedContext() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { mutable.update { it.copy(error = "Indeks memori belum dapat dipadam. Cuba matikan memori semula.") } }
+            }
         }
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(8000),
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
@@ -856,8 +877,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch (_: Exception) { mutable.update { it.copy(summaryStatus = "unavailable") } }
                     }
                 }
+                indexClearJob?.join()
                 var inferenceHistory = completed
-                var inferenceMemoryNotes = savedContext.memoryNotes
+                val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
                 if (!isolatedContext && !publicOnly && question.length >= 24 && completed.size >= 4 &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
@@ -868,21 +890,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         val engine = ensureUnifiedContextEngine()
                         if (engine != null) {
                             val fingerprint = contextFingerprint(completed)
-                            if (indexedContextFingerprint != fingerprint) {
-                                engine.rebuildIndex(completed, memoryEnabled = true)
-                                indexedContextFingerprint = fingerprint
-                            }
                             val retrievalStarted = android.os.SystemClock.elapsedRealtime()
-                            val retrieval = engine.retrieve(
-                                completed, question, savedContext.memoryNotes, memoryEnabled = true
-                            )
+                            val retrieval = derivedIndexMutex.withLock {
+                                if (indexedContextFingerprint != fingerprint) {
+                                    engine.rebuildIndex(completed, memoryEnabled = true)
+                                    indexedContextFingerprint = fingerprint
+                                }
+                                engine.retrieve(completed, question, "", memoryEnabled = true,
+                                    maxHistoryChars = NativeMemoryIntegrity.memoryBudget(question, completed.size))
+                            }
                             mutable.update { it.copy(
                                 lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
                                 lastSemanticMatches = retrieval.semanticMatches.size,
                                 lastGraphMatches = retrieval.graphMatches.size
                             ) }
                             inferenceHistory = retrieval.history
-                            inferenceMemoryNotes = retrieval.selectedMemory
                             semanticContextEngine = engine
                         }
                     } catch (e: CancellationException) {
@@ -894,7 +916,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         unifiedContextEngine = null
                         indexedContextFingerprint = null
                         inferenceHistory = completed
-                        inferenceMemoryNotes = savedContext.memoryNotes
                     } catch (_: LinkageError) {
                         // Unsupported/missing native ABI must fall back instead of breaking chat.
                         semanticContextEngine = null
@@ -902,7 +923,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         unifiedContextEngine = null
                         indexedContextFingerprint = null
                         inferenceHistory = completed
-                        inferenceMemoryNotes = savedContext.memoryNotes
                     }
                 }
                 val semanticTopics=if(!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
@@ -947,7 +967,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     documentName = (effective?.documentName ?: documentName).ifBlank{if(hasPlugin)"Selected official skills" else ""},
                     media = effective?.let { JSONArray(it.mediaJson) },
                     fileUploads = effective?.let { JSONArray(it.receiptsJson) },
-                    learningLedger=savedContext.learning,semanticTopics=semanticTopics
+                    learningLedger=savedContext.learning,semanticTopics=semanticTopics,
+                    historyAlreadySelected=semanticContextEngine != null
                 )
                 if(BuildConfig.NATIVE_CORE_ENABLED){
                     if(nativeEligible&&episode==null){
@@ -1104,12 +1125,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             text = finished.reply, incomplete = false,
                             provider = finished.provider, model = finished.model
                         )
-                        semanticContextEngine?.indexCompletedTurn(user, completedAssistant, memoryEnabled = true)
-                        indexedContextFingerprint = contextFingerprint(completed + user + completedAssistant)
+                        derivedIndexMutex.withLock {
+                            val indexed = semanticContextEngine?.indexCompletedTurn(user, completedAssistant, memoryEnabled = true) == true
+                            indexedContextFingerprint = if (indexed) contextFingerprint(completed + user + completedAssistant) else null
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         // Index failure never invalidates the completed canonical chat turn.
+                        indexedContextFingerprint = null
                     }
                 }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
@@ -1315,6 +1339,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val merged = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
                 val plan = planSessionRemoval(merged, current.sessionStarts, startId)
                     ?: return@withLock false
+                // Clear derived records before committing deletion. On a failure the
+                // canonical archive is still intact and can rebuild the index.
+                indexClearJob?.join()
+                clearDerivedContext()
                 store.save(plan.archive, plan.starts)
                 val activeRemoved = current.messages.any { it.id in plan.removedIds }
                 if (activeRemoved) {
@@ -1413,6 +1441,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             remoteEpoch++;remoteJob?.cancelAndJoin();linkJob?.cancelAndJoin();deviceLink.clearLocal()
             workspaceCheckpointJob?.cancelAndJoin()
             workspaceCheckpointMutex.withLock { store.clearWorkspaceCheckpoint() }
+            indexClearJob?.join()
+            clearDerivedContext()
             archiveMutex.withLock {
                 contextMutex.withLock {
                     pendingMutex.withLock {
