@@ -69,7 +69,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
         }
         if(expandedId.isBlank()&&tab!="Adaptive"){
             if(tab=="Hybrid")AksaraText("Personal Providers",size=12f,weight=650)
-            PersonalProviderContent(state.busy,tab,access,{access=it},if(tab=="Hybrid")onRefresh else null)
+            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},if(tab=="Hybrid")onRefresh else null)}
         }
     }
 }
@@ -193,7 +193,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                 val allowedCalls=calls.toIntOrNull()?.takeIf{it in 1..20}
                 if(confirm){
                     AksaraText("Selected context is sent directly to "+provider.name+". Provider charges may apply. Set a spending limit with the provider. Text adapter only; media and live tools depend on Aksara modules.",size=10f,color=AksaraColors.muted)
-                    if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive.",size=10f,color=AksaraColors.muted)
+                    if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.",size=10f,color=AksaraColors.muted)
                 }
                 AksaraButton(if(confirm)"Confirm "+tab else "Use "+tab,{
                     if(!confirm){confirm=true;return@AksaraButton}
