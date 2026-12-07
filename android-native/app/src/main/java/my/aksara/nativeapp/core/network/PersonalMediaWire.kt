@@ -19,8 +19,14 @@ internal data class PersonalMediaRequest(
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun parse(mode:String,objective:String):PersonalMediaRequest {
-            val spec=objective.substringBefore(':').trim().split(Regex("\\s+"))
-            val prompt=objective.substringAfter(':',"").trim()
+            val separator=if(mode=="premiumvideo"){
+                val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16)\s*:""").find(objective)
+                    ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
+                match.range.last
+            }else objective.indexOf(':')
+            require(separator>=0){"Specify media parameters and prompt."}
+            val spec=objective.substring(0,separator).trim().split(Regex("\\s+"))
+            val prompt=objective.substring(separator+1).trim()
             require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
             return when(mode){
                 "premiumimage"->{
