@@ -36,9 +36,9 @@ class KeyboardScrollPolicyTest {
         assertEquals(0,imeViewportFollowDelta(640,720,0,0,true))
         assertEquals(0,imeViewportFollowDelta(640,640,80,80,true))
     }
-    @Test fun passiveModalsDoNotFollowDismissedKeyboard() {
-        assertEquals(false,overlayNeedsImeSpace("thinking"))
-        assertEquals(false,overlayNeedsImeSpace("connection"))
+    @Test fun editableProviderModalsRespectImeWhilePassivePortalDoesNot() {
+        assertEquals(true,overlayNeedsImeSpace("thinking"))
+        assertEquals(true,overlayNeedsImeSpace("connection"))
         assertEquals(false,overlayNeedsImeSpace("portal"))
         assertEquals(true,overlayNeedsImeSpace("search-hub"))
         assertEquals(true,overlayNeedsImeSpace("settings"))
