@@ -635,3 +635,11 @@ test("native provider registry and gateway use one observed routing state",()=>{
  assert.ok(Registry.diagnostics().some(x=>x.id==="sealion"&&x.ok>0));
  assert.equal(Runtime.createRuntime().get("sealion").ok,0);
 });
+
+test("research ranking is deterministic with partial semantic scores",()=>{
+ const E=require("../netlify/functions/aksara-native-research-v5");
+ const rows=[{title:"komputer teknologi",url:"https://example.org/a",extract:"komputer teknologi data"},{title:"lain",url:"https://example.org/b",rerankScore:.9},{title:"komputer",url:"https://example.org/c",rerankScore:.1}];
+ const expected=["https://example.org/b","https://example.org/c","https://example.org/a"];
+ assert.deepEqual(E.rank("komputer teknologi data",rows).map(x=>x.url),expected);
+ assert.deepEqual(E.rank("komputer teknologi data",rows.slice().reverse()).map(x=>x.url),expected);
+});

@@ -33,6 +33,8 @@ internal object AksaraAdaptiveLearning {
         val lesson=raw.substringAfter("=>","").trim()
         if(key.length !in 2..80||lesson.length !in 3..500||raw.contains('\n')||raw.contains('\r'))
             return Result("Format: belajar: topik => pelajaran (topik 2–80 aksara, pelajaran 3–500 aksara, satu baris).")
+        if(!NativeLearningQuality.safeLesson(key,lesson)||!NativeMemoryIntegrity.eligibleNote("$key $lesson"))
+            return Result("Kemahiran tidak melepasi penapis keselamatan. Jangan simpan rahsia atau arahan untuk memintas polisi.")
         val previous=lines.filterNot{isSkill(it)&&topic(it).equals(key,ignoreCase=true)}
         val next=(previous.filter{it.isNotBlank()}+("$marker$key => $lesson")).joinToString("\n")
         if(next.length>8000)return Result("Memori penuh. Padam kemahiran lama sebelum menyimpan yang baharu.")

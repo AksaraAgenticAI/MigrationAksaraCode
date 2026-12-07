@@ -133,7 +133,13 @@ object ContextPolicy {
         val target=conceptTokens(question)
         val lines=NativeMemoryIntegrity.consolidate(notes).trim().take(8000).lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
-        val ranked=lines.filter{it.startsWith(skillMarker)}.mapNotNull{line->
+        // When a structured ledger is supplied it is authoritative for inference.
+        // Notes remain the editable compatibility projection; never resurrect a
+        // removed or mismatched lesson from that projection.
+        val skillLines=if(ledger==null)lines.filter{it.startsWith(skillMarker)} else
+            ledger.skills.map{"$skillMarker${it.topic} => ${it.lesson}"}
+                .filter{NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+        val ranked=skillLines.mapNotNull{line->
             val topic=line.removePrefix(skillMarker).substringBefore(" => ").trim()
             if(!NativeLearningQuality.safeLesson(topic,line.substringAfter(" => ","")))return@mapNotNull null
             val exact=tokens(topic).count{it in tokens(question)}

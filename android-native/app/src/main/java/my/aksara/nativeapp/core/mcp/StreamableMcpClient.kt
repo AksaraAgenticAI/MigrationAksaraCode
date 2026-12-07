@@ -39,7 +39,7 @@ internal class StreamableMcpClient(
     private var sessionId: String? = null
     private var requestId = 0L
     private var initialized = false
-    private var closed = false
+    @Volatile private var closed = false
     private var discoveredTools: Map<String, Tool> = emptyMap()
     private val activeCalls = ConcurrentHashMap.newKeySet<okhttp3.Call>()
 
@@ -78,7 +78,7 @@ internal class StreamableMcpClient(
                 }
                 for (i in 0 until listed.length()) {
                     val row = listed.optJSONObject(i) ?: continue
-                    val name = row.optString("name").take(96)
+                    val name = row.optString("name")
                     if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
                     val schema = row.optJSONObject("inputSchema")
                         ?: error("MCP tool '$name' has no valid input schema.")
@@ -141,6 +141,12 @@ internal class StreamableMcpClient(
             .post(payload.toString().toRequestBody(jsonType)).build()
         val call = client.newCall(request)
         activeCalls.add(call)
+        // A disconnect between checkOpen and call registration must not send a request.
+        if (closed) {
+            activeCalls.remove(call)
+            call.cancel()
+            checkOpen()
+        }
         val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
             if (cause is CancellationException) call.cancel()
         }

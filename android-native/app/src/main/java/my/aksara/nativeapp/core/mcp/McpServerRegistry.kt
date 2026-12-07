@@ -27,7 +27,7 @@ internal class McpServerRegistry(context: Context) {
                 "allowedTools=$allowedTools, createdAt=$createdAt)"
     }
 
-    private val lock = Any()
+    private val lock = registryLock
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
     private val registryCipher = McpRegistryCipher(::key)
 
@@ -103,6 +103,7 @@ internal class McpServerRegistry(context: Context) {
     private fun decrypt(payload: ByteArray): ByteArray = registryCipher.decrypt(payload)
 
     companion object {
+        private val registryLock = Any()
         private const val KEY_ALIAS = "aksara.mcp-registry.v1"
         private const val MAX_SERVERS = 16
     }

@@ -345,8 +345,10 @@ class AutonomousMediaService:Service(){
         val projectId=p.getString("resume:"+id,null)?:return null
         val app=applicationContext
         val existing=AutonomousArtifacts.lookup(app,id)?.file
-        val queue=AutonomousTaskQueue.canRecover(app,projectId)
-        if(existing==null&&!queue&&!AutonomousWorkspace.canRecover(app,projectId))return null
+        val queueExists=AutonomousTaskQueue.exists(app,projectId)
+        val queue=queueExists&&AutonomousTaskQueue.canRecover(app,projectId)
+        // A paused/cancelled queue cannot fall through to a different recovery kind.
+        if(existing==null&&(if(queueExists)!queue else !AutonomousWorkspace.canRecover(app,projectId)))return null
         val task=if(queue)AutonomousCore.Task(AutonomousCore.Kind.TEXT,AutonomousCore.Agent.QUEUE_RESUME,projectId) else AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,projectId)
         val work=Work(id,true,7_200_000L,CompletableDeferred(),{emit->
             existing?:if(queue)AutonomousTaskQueue.run(app,my.aksara.nativeapp.core.network.ChatApi(my.aksara.nativeapp.BuildConfig.API_ORIGIN),id,task,emit)else {withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(app,id,"output.zip")};AutonomousWorkspace.run(app,my.aksara.nativeapp.core.network.ChatApi(my.aksara.nativeapp.BuildConfig.API_ORIGIN),id,task,emit)}

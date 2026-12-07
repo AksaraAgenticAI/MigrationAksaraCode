@@ -37,7 +37,9 @@ internal object AutonomousTaskQueue {
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
     fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
-        entry.state=="partial"||artifactPartial->"partial"
+        entry.state in setOf("complete","partial","failed")->entry.state
+        entry.state=="queued"->"queued"
+        artifactPartial->"partial"
         artifactExists->"complete"
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
         checkpointExists->"recoverable"
@@ -60,14 +62,18 @@ internal object AutonomousTaskQueue {
         val j=JSONObject(String(bytes,Charsets.UTF_8));require(j.getString("id")==id)
         val a=j.getJSONArray("entries");require(a.length() in 1..64)
         val entries=List(a.length()){i->val e=a.getJSONObject(i);Entry(e.getString("id"),e.getString("command"),e.getInt("priority"),e.getString("state"),e.optLong("elapsed"),e.optString("error"))}
-        require(entries.map{it.id}.distinct().size==entries.size&&entries.all{valid(it.id)&&it.priority in 0..2})
-        return Queue(id,entries,j.getString("state"))
+        require(entries.map{it.id}.distinct().size==entries.size&&entries.all{
+            valid(it.id)&&it.priority in 0..2&&it.state in setOf("queued","running","recoverable","interrupted","complete","partial","failed")&&it.elapsed>=0
+        })
+        val state=j.getString("state")
+        require(state in setOf("queued","running","paused","complete","partial","failed"))
+        return Queue(id,entries,state)
     }
     fun canRecover(c:Context,id:String)=runCatching{load(c,id).state in setOf("queued","running")&&!paused(c,id)}.getOrDefault(false)
     fun exists(c:Context,id:String)=runCatching{load(c,id);true}.getOrDefault(false)
     fun isPartial(c:Context,id:String)=runCatching{load(c,id).state=="partial"}.getOrDefault(false)
     private fun pausePrefs(c:Context)=c.getSharedPreferences("autonomous_queue_pause",Context.MODE_PRIVATE)
-    fun pause(c:Context,id:String,paused:Boolean){require(valid(id));pausePrefs(c).edit().putBoolean(id,paused).commit()}
+    fun pause(c:Context,id:String,paused:Boolean){require(valid(id));check(pausePrefs(c).edit().putBoolean(id,paused).commit()){"Queue pause state could not be saved."}}
     fun paused(c:Context,id:String)=pausePrefs(c).getBoolean(id,false)
     fun isControl(text:String):Boolean=text.trim().let{it.startsWith("/agent queue add:",true)||it.equals("/agent pause",true)||it.equals("/agent continue",true)||it.equals("/agent stop",true)||it.equals("/agent queue status",true)}
     @Synchronized fun append(c:Context,id:String,raw:String):Int{
@@ -125,6 +131,8 @@ internal object AutonomousTaskQueue {
                 q=withContext(Dispatchers.IO){load(c,id)}
                 q.entries.filter{it.state in setOf("queued","recoverable")}.forEach{emit("autonomous.project.step."+it.id.take(8),"queued")}
                 while(paused(c,id)){emit("autonomous.queue.pause","running");delay(500)}
+                // Appends during pause are part of the same durable queue.
+                q=withContext(Dispatchers.IO){load(c,id)}
                 emit("autonomous.queue.pause","returned")
                 val e=q.entries.filter{it.state in setOf("queued","recoverable")}.maxByOrNull{it.priority}
                 if(e==null){q=withContext(Dispatchers.IO){finishIfIdle(c,id)};if(q.state in setOf("complete","partial"))break else continue}
@@ -146,13 +154,20 @@ internal object AutonomousTaskQueue {
                     change(e.copy(state=if(partial)"partial" else "complete",elapsed=android.os.SystemClock.elapsedRealtime()-started))
                     emit(key,if(partial)"partial" else "returned")
                 }catch(e2:TimeoutCancellationException){
-                    change(e.copy(state="failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="timeout"));emit(key,"unavailable")
+                    // A timed-out parent must stop the entire queue, not consume another entry.
+                    currentCoroutineContext().ensureActive()
+                    val startedEntry=q.entries.firstOrNull{it.id==e.id}?.state=="running"
+                    change(e.copy(state=if(startedEntry)"interrupted" else "failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="timeout"));emit(key,"unavailable")
                 }catch(e2:CancellationException){throw e2}
                 catch(e2:Exception){change(e.copy(state="failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error=e2.javaClass.simpleName));emit(key,"unavailable")}
             }
             val report="Queue "+q.id+" · "+q.state+"\n\n"+q.entries.joinToString("\n"){e->e.id+" · "+e.state+" · "+e.elapsed+" ms"+if(e.error.isBlank())"" else " · "+e.error}+"\n\nGunakan /agent queue status dan /agent artifact: ID untuk hasil individu."
             return withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(c,outputId,"output.txt");AutonomousArtifacts.create(c,outputId,AutonomousCore.Kind.TEXT,report)}
-        }catch(e:CancellationException){update("paused",q.entries.map{if(it.state=="running")it.copy(state="interrupted")else it});throw e}
+        }catch(e:CancellationException){
+            update("paused",q.entries.map{if(it.state=="running")it.copy(state="interrupted")else it})
+            withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
+            throw e
+        }
         catch(e:Exception){update("failed");throw e}
         finally{if(q.state in setOf("complete","partial"))pause(c,id,false)}
     }
