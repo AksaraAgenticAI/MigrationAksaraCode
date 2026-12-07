@@ -2,6 +2,7 @@
 """Verify both APKs contain identical executable content and the same pinned workstation."""
 import hashlib
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -44,5 +45,27 @@ def verify(full_path, basic_path, tag):
     )
     print("Basic/Full application parity and pinned workstation verified")
 
+def release_tag(basic_path, archive_path, manifest_path, source_sha, run_id):
+    """Use the actual APK build attempt even if only release-apk is rerun."""
+    assert re.fullmatch(r"[a-f0-9]{40}", source_sha)
+    assert re.fullmatch(r"[0-9]+", run_id)
+    with zipfile.ZipFile(basic_path) as basic:
+        assert len([n for n in basic.namelist() if n == DOWNLOAD]) == 1
+        url = json.loads(basic.read(DOWNLOAD))["url"]
+        manifest_bytes = basic.read(MANIFEST)
+    prefix = "https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/"
+    match = re.fullmatch(re.escape(prefix) +
+        r"(cortex-qa-" + source_sha + "-" + run_id + r"-[0-9]+)/bootstrap-arm64[.]tar[.]zst", url)
+    assert match, "Basic APK release URL does not belong to this source and run"
+    assert Path(manifest_path).read_bytes() == manifest_bytes, "Release manifest differs from Basic APK"
+    manifest = json.loads(manifest_bytes)
+    assert Path(archive_path).stat().st_size == manifest["payloadBytes"], "Release payload size mismatch"
+    with open(archive_path, "rb") as stream:
+        assert hashlib.file_digest(stream, "sha256").hexdigest() == manifest["payloadSha256"], "Release payload hash mismatch"
+    return match.group(1)
+
 if __name__ == "__main__":
-    verify(*sys.argv[1:])
+    if len(sys.argv)>1 and sys.argv[1]=="--release-tag":
+        print(release_tag(*sys.argv[2:]))
+    else:
+        verify(*sys.argv[1:])

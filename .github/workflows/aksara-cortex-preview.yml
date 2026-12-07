@@ -492,21 +492,32 @@ jobs:
         run: |
           set -euo pipefail
           (cd delivery && sha256sum -c SHA256SUMS)
-          tag="cortex-qa-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           test "$(cat workstation-payload/WORKSTATION-RUN-SOURCE.txt)" = "$GITHUB_SHA"
           (cd workstation-payload && sha256sum --strict -c WORKSTATION-SHA256SUMS)
+          # Release-only retries must use the attempt baked into Basic, not
+          # the new workflow run attempt. Also bind the public payload bytes.
+          tag="$(python3 android-native/ci/verify_dual_distribution.py --release-tag delivery/Aksara-Basic-arm64.apk workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID")"
           for file in delivery/*.apk workstation-payload/bootstrap-arm64.tar.zst; do
             test "$(stat -c %s "$file")" -lt 2147483648 || { echo "::error::GitHub asset exceeds 2 GiB: $file"; exit 1; }
           done
           cp workstation-payload/bootstrap-arm64.tar.zst delivery/
           (cd delivery && sha256sum -- *.apk bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz > SHA256SUMS.txt)
           # Draft first: never expose Basic before its exact payload is downloadable.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
+            # Only resume a draft for this exact commit. Never mutate a
+            # published release or silently replace a different source.
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha' "$RUNNER_TEMP/existing-release.json" >/dev/null || {
+              echo "::error::Release already published or targets another commit; refusing to overwrite."
+              exit 1
+            }
+          else
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --draft --prerelease --latest=false \
             --title "Aksara AI Beta Basic & Full ARM64 (QA)" \
             --notes "Same application and version. Basic downloads its verified workstation after SETUJU; Full includes the same workstation. Experimental SDK 35 Cortex Native Agent build from $GITHUB_SHA. Physical-device execution and full distribution-license audit remain pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
-          gh release upload "$tag" \
+          fi
+          gh release upload "$tag" --clobber \
             delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk \
             delivery/bootstrap-arm64.tar.zst delivery/workstation-manifest.json \
             delivery/SHA256SUMS.txt delivery/stockfish-19-corresponding-source.tar.gz \

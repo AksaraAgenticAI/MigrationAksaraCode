@@ -10,7 +10,7 @@ dual = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dual)
 
 class DistributionTest(unittest.TestCase):
-    def make(self, directory, change=False, corrupt=False):
+    def make(self, directory, change=False, corrupt=False, tag="test"):
         full, basic = Path(directory)/"full.apk", Path(directory)/"basic.apk"
         payload = b"x" * 8192
         manifest = json.dumps({"payloadBytes":len(payload),"payloadSha256":hashlib.sha256(payload).hexdigest()})
@@ -21,7 +21,7 @@ class DistributionTest(unittest.TestCase):
                 if bundled:
                     z.writestr(dual.PAYLOAD, b"z"*len(payload) if corrupt else payload)
                 else:
-                    z.writestr(dual.DOWNLOAD,json.dumps({"url":"https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/test/bootstrap-arm64.tar.zst"}))
+                    z.writestr(dual.DOWNLOAD,json.dumps({"url":"https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/"+tag+"/bootstrap-arm64.tar.zst"}))
         return full,basic
     def test_parity(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -38,6 +38,22 @@ class DistributionTest(unittest.TestCase):
             basic.write_bytes(b"x" * full.stat().st_size + basic.read_bytes())
             with self.assertRaisesRegex(AssertionError, "not compact"):
                 dual.verify(full,basic,"test")
+    def test_release_retry_uses_embedded_build_attempt_and_exact_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sha="a"*40
+            tag="cortex-qa-"+sha+"-123-1"
+            full,basic=self.make(directory,tag=tag)
+            archive=Path(directory)/"bootstrap-arm64.tar.zst"
+            manifest=Path(directory)/"workstation-manifest.json"
+            with zipfile.ZipFile(full) as z:
+                archive.write_bytes(z.read(dual.PAYLOAD))
+                manifest.write_bytes(z.read(dual.MANIFEST))
+            self.assertEqual(dual.release_tag(basic,archive,manifest,sha,"123"),tag)
+            with self.assertRaisesRegex(AssertionError,"source and run"):
+                dual.release_tag(basic,archive,manifest,sha,"124")
+            archive.write_bytes(b"z"*8192)
+            with self.assertRaisesRegex(AssertionError,"hash mismatch"):
+                dual.release_tag(basic,archive,manifest,sha,"123")
     def test_corrupt_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(AssertionError):
