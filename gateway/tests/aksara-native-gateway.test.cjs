@@ -626,3 +626,12 @@ test("manual Skill Plugins are separate from documents and cannot grant fallback
  const document=G.validate(req({documentText:"document data",skillContext:"guide",nativePlan:plan}));assert.equal(document.doc,"document data");assert.deepEqual(document.coreSkills,["s001","s073"]);
  assert.throws(()=>G.validate(req({skillContext:"x".repeat(64001)})));
 });
+
+test("native provider registry and gateway use one observed routing state",()=>{
+ const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
+ const Registry=require("../netlify/functions/aksara-native-model-registry-v5");
+ Registry.observe("sealion",{ok:true,latencyMs:12});
+ assert.ok(Runtime.sharedRuntime.get("sealion").ok>0);
+ assert.ok(Registry.diagnostics().some(x=>x.id==="sealion"&&x.ok>0));
+ assert.equal(Runtime.createRuntime().get("sealion").ok,0);
+});

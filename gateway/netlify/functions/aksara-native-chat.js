@@ -29,7 +29,7 @@ const EFFORT=new Set(["low","medium","high"]);
 const MIME=new Set(["application/pdf","image/jpeg","image/png","image/webp","image/gif","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm"]);
 const PRIVATE=/\b(password|kata laluan|secret|api key|token|medical|kesihatan|diagnosis|alamat|nombor telefon|peribadi|bank|credential|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|telefon|akaun|ubat|gaji|salary|social security|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6,}\b|\b\d{6}-\d{2}-\d{4}\b/i;
 const recent=new Map(),rate=new Map();
-const Runtime=require("./aksara-native-runtime-v5").createRuntime();
+const Runtime=require("./aksara-native-runtime-v5").sharedRuntime;
 const ResearchV5=require("./aksara-native-research-v5");
 const Parity=require("./aksara-native-parity-v5");
 const Analysis=require("./aksara-native-analysis-v5");
@@ -614,7 +614,7 @@ async function handler(event){
      const reduced=r.imageFallback?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",doc:"",documentName:"",skillContext:"",files:[],url:null,search:false,publicQuery:null,verify:false}:r.safeContextFallback?safeFallbackContext(r):r;
      const fallbackQuestion=r.imageFallback?r.q.replace(/^izin fallback imej:\s*/i,""):r.safeContextFallback?contextFor(reduced,research).question:question;
      const fallbackSystem=r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.safeContextFallback?systemFor(reduced)+"\nSebahagian konteks tidak tersedia pada laluan ini. Jangan reka ingatan; jawab soalan semasa setakat maklumat tersedia.":system;
-     answer=await Router.complete({cloudflareAI:ai,system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:r.imageFallback?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,deadline:inferenceDeadline,timeoutMs:Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:r.imageFallback?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(answer?.reply){attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat")Runtime.observe(provider,true,Date.now()-started);break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);

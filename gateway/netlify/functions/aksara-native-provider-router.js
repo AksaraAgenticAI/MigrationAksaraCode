@@ -131,7 +131,7 @@ function blockedClassifierPrefix(text){
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,format="default",functionTask=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null}){
  const images=Array.isArray(mediaImages)?mediaImages.slice(0,3).filter(x=>
    x&&["image/jpeg","image/png","image/webp"].includes(x.mimeType)&&
    typeof x.data==="string"&&x.data.length<=4800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(x.data)):[];
@@ -293,7 +293,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    cooldown.delete(provider.id);CircuitV7.success(provider.id);
    freeQuotaFailures.delete(provider.id);
    preferredProvider=provider.id;
-   Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
+   if(observeRuntime)Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
    if(provider.id==="openrouter")recentOpenRouter={model:data.model||body.model,at:Date.now()};
    if(provider.id==="workers_ai")recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
@@ -312,13 +312,13 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     err.interruption=err.name==="AbortError"?"timeout":"upstream";
     throw err; // Never splice a second provider into a partial answer.
    }
-   if(!synthetic)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted});
    const status=Number(err.status||0);
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
    const circuit=synthetic?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=Math.max(standardWait,circuit.retryMs);
    if(!synthetic){
+    if(observeRuntime)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
     if(preferredProvider===provider.id)preferredProvider="";
