@@ -50,10 +50,10 @@ internal object AutonomousRuntimeCatalog {
         val rows=NativeRuntimeBus.state.value.metrics.filterKeys{it.startsWith("autonomous.operation.")||it.startsWith("autonomous.provider.")}
         return if(rows.isEmpty())"Belum ada metrik runtime dalam proses ini." else rows.entries.sortedBy{it.key}.joinToString("\n"){(id,m)->"$id · ${m.success}/${m.calls} berjaya · ${m.lastMs} ms terakhir"}
     }
-    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
+    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
         try{
-            val result=DeepResearchEngine.query(api,question,synthesis)
+            val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
             require(result.reply.isNotBlank()){"Gateway tidak mengembalikan kandungan."}
             NativeRuntimeBus.publish("autonomous.provider.gateway","ok",android.os.SystemClock.elapsedRealtime()-started,true)
             if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
