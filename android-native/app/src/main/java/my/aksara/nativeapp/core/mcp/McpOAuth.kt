@@ -29,7 +29,7 @@ internal object McpOAuth {
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
     private data class Pending(val name: String, val resource: String, val issuer: String,
         val tokenEndpoint: String, val clientId: String, val verifier: String,
-        val state: String, val allowedTools: Set<String>, val deadline: Long)
+        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?)
     private var pending: Pending? = null
     fun cancelPending() = synchronized(this) { pending = null }
 
@@ -62,9 +62,13 @@ internal object McpOAuth {
     } ?: error("OAuth discovery unavailable.")
 
     suspend fun begin(context: Context, name: String, endpoint: String, allowedTools: Set<String>,
-                      suppliedClientId: String = "") {
+                      suppliedClientId: String = "", catalogId: String? = null) {
         val launchUri = withContext(Dispatchers.IO) {
             val resource = validate(endpoint).toASCIIString()
+            if (catalogId != null) {
+                val entry = requireNotNull(McpPublicCatalog.find(catalogId))
+                require(entry.name == name && entry.endpoint == resource && entry.allowedTools == allowedTools)
+            }
             require(name.trim().length in 1..64 && allowedTools.isNotEmpty())
             require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
             val resourceMetadata = metadata(wellKnown(validate(resource), "oauth-protected-resource"))
@@ -100,7 +104,7 @@ internal object McpOAuth {
                 .appendQueryParameter("state", state).build()
             synchronized(this@McpOAuth) {
                 pending = Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
-                    allowedTools.toSet(), System.currentTimeMillis() + 300000L)
+                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId)
             }
             uri
         }
@@ -139,7 +143,7 @@ internal object McpOAuth {
         val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null)
         val service = McpIntegrationService.get(context)
         val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
-        val registration = service.registerServer(id = existing?.id, name = flow.name, endpoint = flow.resource,
+        val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.resource,
             bearerToken = access, allowedTools = flow.allowedTools, oauth = grant)
         try {
             service.connectServer(registration.id)
