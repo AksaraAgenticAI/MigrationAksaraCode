@@ -26,7 +26,7 @@ PROBES = {
     "public-mslearn": ("microsoft_docs_search", {"query":"Azure Functions HTTP trigger"}),
     "public-openai-docs": ("search_openai_docs", {"query":"Responses API streaming"}),
     "public-aws-knowledge": ("aws___list_regions", {}),
-    "public-huggingface": ("hub_repo_search", {"query":"multilingual-e5-small"}),
+    "public-huggingface": ("hub_repo_details", {"repo_ids":["intfloat/multilingual-e5-small"],"repo_type":"model"}),
     "public-cloudflare-docs": ("search_cloudflare_documentation", {"query":"Workers fetch API"}),
 }
 
@@ -111,6 +111,8 @@ def smoke(row):
         schema = found[tool].get("inputSchema",{})
         report["smoke_tool"] = tool
         report["schema"] = schema if server_id == "public-huggingface" else {"required": schema.get("required", [])}
+        if server_id == "public-huggingface":
+            args = {key:value for key,value in args.items() if key in schema.get("properties",{})}
         required = set(schema.get("required",[]))
         if not required <= args.keys():
             report["missing_required"] = sorted(required-args.keys())
@@ -121,6 +123,8 @@ def smoke(row):
         report["status"] = "passed"
     except urllib.error.HTTPError as e:
         report["error"] = "HTTP " + str(e.code)
+        report["authentication_challenge"] = bool(e.headers.get("WWW-Authenticate"))
+        report["upstream_access_denied"] = e.code in (401,403)
     except Exception as e:
         report["error"] = str(e)[:180]
     return report
