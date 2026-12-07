@@ -31,6 +31,7 @@ internal object AutonomousTaskQueue {
             require(!command.substringAfter(' ',"").trimStart().startsWith("queue",true)){"Queue bersarang tidak disokong."}
             require(!AutonomousCore.isStatus(command))
             val task=AutonomousCore.parse(command)
+            require(task.personalMedia==null){"Premium media must be explicitly run as an individual task; automatic queue recovery is not allowed."}
             require(task.agent !in setOf(AutonomousCore.Agent.QUEUE,AutonomousCore.Agent.QUEUE_RESUME)){"Queue bersarang tidak disokong."}
             priority to command
         }
@@ -139,6 +140,7 @@ internal object AutonomousTaskQueue {
                 val key="autonomous.project.step."+e.id.take(8)
                 val started=android.os.SystemClock.elapsedRealtime()
                 var attempt=AutonomousCore.parse(e.command)
+                require(attempt.personalMedia==null){"Premium media cannot be restored from a queue."}
                 try{
                     if(attempt.agent !in setOf(AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.LOCAL))online(c,emit)
                     if(e.state=="recoverable"){
