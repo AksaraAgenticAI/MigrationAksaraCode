@@ -174,6 +174,11 @@ data: "id":2,"result":{"tools":[{"name":"search","description":"Search","inputSc
                 val result = client.callTool("search", JSONObject().put("query", "hello"), userApproved = true)
                 assertFalse(result.isError)
                 assertEquals("ok", result.content.getJSONObject(0).getString("text"))
+                val initialization = server.takeRequest(1, TimeUnit.SECONDS)!!
+                assertEquals("2025-06-18", JSONObject(initialization.body.readUtf8()).getJSONObject("params").getString("protocolVersion"))
+                repeat(3) {
+                    assertEquals("2025-03-26", server.takeRequest(1, TimeUnit.SECONDS)!!.getHeader("MCP-Protocol-Version"))
+                }
             } finally {
                 client.close()
             }
