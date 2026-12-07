@@ -92,7 +92,7 @@ internal class PersonalInferenceSession(
         val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+turns.toString().toByteArray(Charsets.UTF_8).size
         profile.contextTokens?.let{if(bytes+limit+256L>it.toLong())
             throw ApiFailure(413,"Selected context and output allowance exceed the model window. Reduce the request or choose a larger model.")}
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images)}
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"))}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
         return request to researchRequested
@@ -103,7 +103,7 @@ internal class PersonalInferenceSession(
             nativeAudit=mapOf("Access mode" to access.mode,"Transport" to "Direct personal provider",
                 "Requested model" to modelId,
                 "Output limit reached" to truncated.toString(),
-                "Reasoning parameter" to "Not sent; provider-specific capability not verified"))
+                "Reasoning capability" to credential.profile.reasoning.sorted().joinToString().ifBlank{"Unreported; prompt guidance only"}))
     suspend fun complete(payload:JSONObject):ChatEvent.Done{
         val (request,research)=prepare(payload,false)
         val answer=PersonalInferenceWire.parse(credential.profile,PersonalInferenceWire.send(request))
@@ -150,7 +150,7 @@ internal object PersonalInferenceWire{
             ImageInput(mime,data)
         }
     }
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList()):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low"):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
         require(images.isEmpty()||(profile.provider in setOf("openai","anthropic","gemini","openrouter")&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
@@ -204,6 +204,7 @@ internal object PersonalInferenceWire{
                 provider.modelsUrl.removeSuffix("/models")+"/chat/completions"
             }
         }
+        applyReasoning(profile,body,effort)
         require(body.toString().toByteArray(Charsets.UTF_8).size<=5_350_000)
         return Request.Builder().url(url).header("Accept",if(stream)"text/event-stream"else"application/json")
             .apply{when(provider.auth){
@@ -211,6 +212,22 @@ internal object PersonalInferenceWire{
                 "anthropic"->{header("x-api-key",key);header("anthropic-version","2023-06-01")}
                 else->header("Authorization","Bearer "+key)
             }}.post(body.toString().toRequestBody(jsonType)).build()
+    }
+    internal fun applyReasoning(profile:PersonalProviderVault.Profile,body:JSONObject,effort:String):Boolean{
+        if(effort !in setOf("low","medium","high"))return false
+        return when {
+            profile.provider=="openrouter"&&"openrouter_reasoning" in profile.reasoning->{
+                body.put("reasoning",JSONObject().put("effort",effort).put("exclude",true))
+                body.put("provider",JSONObject().put("require_parameters",true))
+                true
+            }
+            profile.provider=="anthropic"&&"anthropic_adaptive" in profile.reasoning&&"anthropic_effort_"+effort in profile.reasoning->{
+                body.put("thinking",JSONObject().put("type","adaptive"))
+                body.put("output_config",JSONObject().put("effort",effort))
+                true
+            }
+            else->false
+        }
     }
     suspend fun send(request:Request):JSONObject=suspendCancellableCoroutine{continuation->
         val call=client.newCall(request)
