@@ -345,6 +345,7 @@ dependencies {
     // Built-in offline computer vision; lazily initialize native OpenCV only on explicit processing.
     implementation("org.opencv:opencv:4.12.0")
     implementation("com.google.mediapipe:tasks-vision:0.10.32")
+    implementation("com.google.ar:core:1.51.0")
     implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

@@ -1115,6 +1115,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (mode == CameraUltimateMode.VISION) {
+                    AksaraButton("Spatial", {
+                        close()
+                        context.startActivity(android.content.Intent(context,CameraSpatialActivity::class.java))
+                    }, enabled = streaming && !busy && countdown == 0)
                     AksaraButton(if (liveObjectEnabled) "Live objects On" else "Live objects Off", {
                         liveObjectEnabled = !liveObjectEnabled
                     },enabled = streaming && !busy)
