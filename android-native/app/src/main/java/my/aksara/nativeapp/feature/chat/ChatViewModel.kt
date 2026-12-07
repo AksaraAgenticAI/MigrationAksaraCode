@@ -769,7 +769,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 // MCP extends the existing native path after local tool precedence.
-                if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/")) {
+                if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/") &&
+                    (personalSession == null || personalSession.publicResearchAllowed)) {
                     val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
                         approve = { proposal -> awaitMcpApproval(proposal) },
                         progress = { tool, status ->
