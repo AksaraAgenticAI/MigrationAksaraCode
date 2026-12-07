@@ -108,4 +108,25 @@ class PersonalProviderContractTest {
         assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("deepseek",media)}
         assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("openai",org.json.JSONArray().put(JSONObject().put("mimeType","image/jpeg").put("data",png)))}
     }
+
+    @Test fun reasoningParametersRequireAdvertisedModelSupport(){
+        val openrouter=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"vendor/model","context_length":100000,"top_provider":{"max_completion_tokens":16000},"supported_parameters":["reasoning","tools"]}]}""")).single()
+        assertEquals(16000,openrouter.outputTokens)
+        val known=PersonalProviderVault.Profile("openrouter",openrouter.id,openrouter.contextTokens,openrouter.outputTokens,openrouter.reasoning)
+        val body=JSONObject()
+        assertTrue(PersonalInferenceWire.applyReasoning(known,body,"high"))
+        assertEquals("high",body.getJSONObject("reasoning").getString("effort"))
+        assertTrue(body.getJSONObject("provider").getBoolean("require_parameters"))
+        assertTrue(body.getJSONObject("reasoning").getBoolean("exclude"))
+        val unknown=JSONObject()
+        assertFalse(PersonalInferenceWire.applyReasoning(known.copy(reasoning=emptySet()),unknown,"high"))
+        assertEquals(0,unknown.length())
+        val claude=PersonalProviderCatalog.parse("anthropic",JSONObject("""{"data":[{"id":"claude-model","capabilities":{"thinking":{"types":{"adaptive":{"supported":true}}},"effort":{"high":{"supported":true}}}}]}""")).single()
+        val cp=PersonalProviderVault.Profile("anthropic",claude.id,reasoning=claude.reasoning)
+        val cb=JSONObject()
+        assertTrue(PersonalInferenceWire.applyReasoning(cp,cb,"high"))
+        assertEquals("adaptive",cb.getJSONObject("thinking").getString("type"))
+        assertEquals("high",cb.getJSONObject("output_config").getString("effort"))
+        assertFalse(PersonalInferenceWire.applyReasoning(cp,JSONObject(),"medium"))
+    }
 }
