@@ -298,8 +298,11 @@ private fun McpProviderMark(entry: McpPublicCatalog.Entry, modifier: Modifier) {
         "public-context7" -> R.drawable.mcp_context7_mark
         "public-deepwiki" -> R.drawable.mcp_deepwiki_mark
         "public-aws-knowledge" -> R.drawable.mcp_aws_mark
-        else -> null
+        "public-mslearn" -> R.drawable.mcp_mslearn_mark
+        "public-openai-docs" -> R.drawable.mcp_openai_docs_mark
+        "public-huggingface" -> R.drawable.mcp_huggingface_mark
+        "public-cloudflare-docs" -> R.drawable.mcp_cloudflare_docs_mark
+        else -> error("Unknown MCP catalog brand")
     }
-    if (drawable != null) Image(painterResource(drawable), contentDescription = null, modifier = modifier)
-    else OfficialOrganizationMark(requireNotNull(entry.brand), modifier)
+    Image(painterResource(drawable), contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
 }
