@@ -5,6 +5,7 @@ import re
 import socket
 import urllib.request
 import urllib.error
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,6 +126,21 @@ def smoke(row):
         report["error"] = "HTTP " + str(e.code)
         report["authentication_challenge"] = bool(e.headers.get("WWW-Authenticate"))
         report["upstream_access_denied"] = e.code in (401,403)
+        if e.code in (401,403) and server_id in ("public-exa","public-cloudflare-docs"):
+            origin = urllib.parse.urlsplit(url)
+            metadata_url = urllib.parse.urlunsplit((origin.scheme,origin.netloc,"/.well-known/oauth-protected-resource" + origin.path,"",""))
+            try:
+                with opener.open(urllib.request.Request(metadata_url, headers={"Accept":"application/json"}),timeout=10) as meta:
+                    raw = meta.read(262145)
+                    if len(raw) > 262144:
+                        raise ValueError("metadata exceeds limit")
+                    document = json.loads(raw)
+                    report["oauth_metadata_available"] = bool(document.get("authorization_servers"))
+                    report["oauth_resource"] = document.get("resource")
+            except urllib.error.HTTPError as metadata_error:
+                report["oauth_metadata_status"] = metadata_error.code
+            except Exception:
+                report["oauth_metadata_available"] = False
     except Exception as e:
         report["error"] = str(e)[:180]
     return report
