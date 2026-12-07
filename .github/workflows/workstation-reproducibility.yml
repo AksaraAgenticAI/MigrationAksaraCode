@@ -3,7 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [audit/master-root-integration]
-    paths: ['.github/workflows/workstation-reproducibility.yml']
+    paths:
+      - '.github/workflows/workstation-reproducibility.yml'
+      - 'android-native/scripts/build-cortex-workstation.sh'
 permissions:
   contents: read
   attestations: read
