@@ -85,23 +85,88 @@ internal object CortexPreviewRuntime {
 
     fun home(context: Context): File = Environment.getHomeDir(context)
     fun runner(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcortex-exec.so")
+    private fun downloadDescriptor(context: Context) = context.assets.open("workstation-download.json").bufferedReader().use {
+        org.json.JSONObject(it.readText())
+    }
+
+    fun isBasic(context: Context): Boolean = context.assets.list("")?.contains("workstation-download.json") == true
+
+    private fun workstationManifest(context: Context) = context.assets.open("workstation-manifest.json").bufferedReader().use {
+        org.json.JSONObject(it.readText())
+    }
+
+    private fun downloadSpec(context: Context): LinuxPayloadDownload.Manifest {
+        val url = downloadDescriptor(context).getString("url")
+        require(Regex("https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-[a-f0-9]{40}-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst").matches(url)) { "Sumber workstation tidak sah." }
+        val manifest = workstationManifest(context)
+        require(manifest.getString("profile") == "full-workstation" && manifest.getString("architecture") == "arm64")
+        return LinuxPayloadDownload.Manifest(url, manifest.getString("payloadSha256"), manifest.getLong("payloadBytes"))
+    }
+
+    fun installationNotice(context: Context): String {
+        val payload = runCatching { workstationManifest(context).getLong("payloadBytes") }.getOrDefault(0L)
+        val size = if (payload > 0) String.format(java.util.Locale.US, "%.2f GiB", payload / 1073741824.0) else ""
+        val space = if (payload > 0) String.format(java.util.Locale.US, "%.2f GiB", requiredStorage(payload, isBasic(context)) / 1073741824.0) else ""
+        val suffix = if (space.isNotEmpty()) " Ruang kosong disyorkan: " + space + "." else ""
+        return if (isBasic(context)) "Ubuntu Workstation, OpenCode dan Hermes akan dimuat turun" +
+            (if (size.isNotEmpty()) " (" + size + ")" else "") + ". Internet diperlukan." + suffix
+        else "Ubuntu Workstation, OpenCode dan Hermes telah disertakan. Pemasangan tidak memerlukan internet." + suffix
+    }
+
+    private fun requiredStorage(payload: Long, basic: Boolean): Long =
+        payload * (if (basic) 5L else 4L) + 512L * 1024 * 1024
+
+    private fun installationMarker(context: Context) = File(context.noBackupFilesDir, "cortex-install-pending")
+
     fun available(context: Context) = android.os.Process.is64Bit() &&
         android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a") &&
-        runner(context).isFile && BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst"
-    fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context)
+        runner(context).isFile && (if (isBasic(context)) runCatching { downloadSpec(context); true }.getOrDefault(false)
+        else BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst")
+
+    fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context) &&
+        (!installationMarker(context).exists() || hasWorkstation(context))
 
     fun install(context: Context, stage: (Int) -> Unit = {}, progress: (Int) -> Unit) = synchronized(installLock) {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
         stage(1)
         if (!installed(context)) {
-            val manifest=runCatching { context.assets.open("workstation-manifest.json").bufferedReader().use { org.json.JSONObject(it.readText()) } }.getOrNull()
-            if(manifest!=null) {
-                val payload=manifest.getLong("payloadBytes")
-                check(payload>0 && File(context.filesDir.absolutePath).usableSpace>payload*4+512L*1024*1024) { "Ruang storan tidak mencukupi untuk Full Workstation." }
+            val basic = isBasic(context)
+            val manifest = runCatching { workstationManifest(context) }.getOrNull()
+            val marker = installationMarker(context)
+            val root = Environment.getCortexRoot(context)
+            // Never extract over an existing user environment that was not created by this
+            // install transaction. A failed fresh install may be retried explicitly.
+            check(!Files.isSymbolicLink(root.toPath()) && !Files.isSymbolicLink(marker.toPath()))
+            if (!marker.exists()) {
+                val entries = root.listFiles().orEmpty()
+                check(entries.all { it.name in setOf("home", "tmp") && it.isDirectory &&
+                    !Files.isSymbolicLink(it.toPath()) && it.listFiles()?.isEmpty() == true }) {
+                    "Ubuntu sedia ada tidak lengkap. Backup diperlukan sebelum pemasangan semula."
+                }
+                check(marker.createNewFile()) { "Tidak dapat merekod pemasangan." }
             }
-            check(BootstrapManager.installBootstrapFromAssets(context, progress)) { "Bootstrap Ubuntu gagal." }
-            if(manifest!=null)check(hasWorkstation(context)){"Full Workstation payload tidak lengkap."}
+            if (manifest != null) {
+                val payload = manifest.getLong("payloadBytes")
+                check(payload in 1..(8L * 1024 * 1024 * 1024)) { "Saiz workstation tidak sah." }
+                check(context.filesDir.usableSpace > requiredStorage(payload, basic)) { "Ruang storan tidak mencukupi untuk Workstation." }
+            }
+            val ok = if (basic) {
+                val spec = downloadSpec(context)
+                val archive = LinuxPayloadDownload.fetch(spec, File(context.noBackupFilesDir, "cortex-download")) { done, total ->
+                    progress((done * 60 / total).toInt())
+                }
+                check(LinuxPayloadDownload.verify(archive, spec)) { "Checksum workstation tidak sepadan." }
+                progress(60)
+                val extracted = BootstrapManager.installBootstrap(context, { archive.inputStream() },
+                    onProgress = { progress(60 + it.coerceIn(0, 100) * 40 / 100) })
+                if (extracted && hasWorkstation(context)) archive.delete()
+                extracted
+            } else BootstrapManager.installBootstrapFromAssets(context, progress)
+            check(ok) { "Bootstrap Ubuntu gagal. Cuba semula." }
+            if (manifest != null) check(hasWorkstation(context)) { "Full Workstation payload tidak lengkap." }
+            check(marker.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." }
         }
+        if (BootstrapManager.isBootstrapInstalled(context) && hasWorkstation(context)) installationMarker(context).delete()
         stage(2)
         BootstrapManager.initializeFileSystem(context)
         stage(3)

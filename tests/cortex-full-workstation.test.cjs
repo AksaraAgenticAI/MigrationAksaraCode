@@ -225,3 +225,16 @@ test('Hermes optional toolsets are configured non-interactively in the profile Y
   assert.match(builder,/Hermes STT config-only capability is not enabled/);
   assert.match(builder,/Video\/X search\/context engine\/A2A may legitimately remain unavailable/);
 });
+
+test('dual distribution preserves one runtime and explicit consent',()=>{
+  const gradle=read('android-native/app/build.gradle.kts');
+  const screen=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt');
+  assert.match(gradle,/aksaraCortexBasic/);
+  assert.match(runtime,/LinuxPayloadDownload\.fetch\(spec/);
+  assert.match(runtime,/LinuxPayloadDownload\.verify\(archive, spec\)/);
+  assert.match(runtime,/BootstrapManager\.installBootstrap\(context, \{ archive\.inputStream\(\) \}/);
+  assert.match(runtime,/BootstrapManager\.installBootstrapFromAssets\(context, progress\)/);
+  assert.match(runtime,/installationMarker/);
+  assert.match(screen,/text\.trim\(\)\.equals\("setuju", true\)/);
+  assert.match(screen,/installationNotice\(context\)/);
+});
