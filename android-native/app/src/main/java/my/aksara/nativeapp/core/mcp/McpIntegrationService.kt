@@ -72,7 +72,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         id?.let(::disconnect)
         if (id != null && McpPublicCatalog.isReserved(id)) {
             val entry = requireNotNull(McpPublicCatalog.find(id))
-            require(name == entry.name && endpoint == entry.endpoint && bearerToken == null && oauth == null && allowedTools == entry.allowedTools) {
+            require(name == entry.name && endpoint == entry.endpoint && ((bearerToken == null && oauth == null) || (bearerToken != null && oauth != null)) && allowedTools == entry.allowedTools) {
                 "Public MCP registration must use the pinned catalog."
             }
         }
