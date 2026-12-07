@@ -7,7 +7,7 @@ const build=read('android-native/scripts/build-cortex-workstation.sh');
 const wf=read('.github/workflows/aksara-cortex-preview.yml');
 const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
 const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
-test('full workstation uses arm64 sealed payload, network-isolated checks, single APK',()=>{
+test('workstation uses arm64 sealed payload, network-isolated checks, edition-aware APK budget',()=>{
   assert.match(build,/scripts\.bundles\.native/);
   assert.match(build,/sha256sum -c/);
   assert.match(build,/unshare --net/);
@@ -16,7 +16,19 @@ test('full workstation uses arm64 sealed payload, network-isolated checks, singl
   assert.match(wf,/ubuntu-24\.04-arm/);
   assert.match(wf,/integration\/cortex-full-workstation/);
   assert.match(wf,/payloadSha256/);
-  assert.match(wf,/APK exceeds (?:4 GB )?single-file delivery budget/);
+  assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < \(4000000000 if full else 2147483648\)/);
+  assert.match(wf,/APK exceeds distribution budget/);
+});
+test('Basic-only is the default and Full remains explicitly opt-in',()=>{
+  assert.ok(wf.includes("AKSARA_BUILD_FULL: ${{ vars.AKSARA_BUILD_FULL == 'true' && 'true' || 'false' }}"));
+  assert.ok(wf.includes('edition+=(-PaksaraCortexBasic=true)'));
+  assert.ok(wf.includes("if: env.AKSARA_BUILD_FULL == 'true'"));
+  assert.ok(wf.includes("(out/p.name).unlink(missing_ok=True)"));
+  assert.ok(wf.includes("assert ('assets/bootstrap-arm64.tar.zst' in names)==full"));
+  assert.ok(wf.includes("assert ('assets/workstation-download.json' in names)==(not full)"));
+  assert.ok(wf.includes('--allow-external-workstation'));
+  assert.ok(wf.includes('--publication-mode delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk workstation-payload/bootstrap-arm64.tar.zst "$AKSARA_BUILD_FULL"'));
+  assert.ok(wf.includes('if [[ "$mode" == dual ]]; then'));
 });
 test('fresh initialization checks actual local execution before a durable receipt',()=>{
   assert.match(runtime,/if \(!installed\(context\)\)/);
