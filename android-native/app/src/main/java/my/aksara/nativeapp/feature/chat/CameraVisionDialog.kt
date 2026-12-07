@@ -220,7 +220,7 @@ internal fun CameraVisionDialog(
                             }, Modifier.weight(if (BuildConfig.NATIVE_CORE_ENABLED) 1f else 2f), height = 42.dp, size = 11f)
                             if (BuildConfig.NATIVE_CORE_ENABLED) {
                                 AksaraButton("Cari maklumat", {
-                                    useImage(selected, "CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa maklumat peribadi, kemudian bentangkan sumber yang relevan.")
+                                    useImage(selected, "CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa butiran identiti individu, kemudian bentangkan sumber yang relevan.")
                                 }, Modifier.weight(1f), height = 42.dp, size = 11f)
                             }
                         }

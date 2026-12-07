@@ -36,6 +36,18 @@ object ContextPolicy {
     }
     private fun tokens(text:String):Set<String> = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.take(12000).lowercase(Locale.forLanguageTag("ms-MY")))
         .map { it.value }.filter { it !in stop }.take(72).toSet()
+    /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
+    internal fun sessionRecall(messages:List<Message>,question:String):String? {
+        val q=question.trim().trimEnd('?','.','!').trim()
+        val first=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:ini|ni))?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
+        val last=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
+        val isFirst=first.matches(q)
+        if(!isFirst&&!last.matches(q))return null
+        val rows=messages.filter{it.role=="user"&&!it.incomplete&&it.text.isNotBlank()}
+        val match=if(isFirst)rows.firstOrNull() else rows.lastOrNull()
+        return if(match==null)"Tiada mesej pengguna terdahulu dalam sesi ini." else
+            (if(isFirst)"Mesej pertama kau dalam sesi ini:" else "Mesej pengguna sebelum ini:")+"\n\n"+match.text
+    }
     fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24):List<Message> {
         val rows=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }.takeLast(300)
         if(rows.isEmpty())return emptyList()

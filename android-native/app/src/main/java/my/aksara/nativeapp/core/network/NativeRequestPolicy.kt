@@ -16,7 +16,9 @@ internal object NativeRequestPolicy {
     private val critical=Regex("""\b(kritik|bantah|hujah|hipotesis|andaian|bandingkan|analisis|audit|why|kenapa|bagaimana)\b""",RegexOption.IGNORE_CASE)
     fun prepare(payload:JSONObject):JSONObject{
         val out=JSONObject(payload.toString())
-        val original=out.optString("question")
+        // Normalize only the exact legacy app-generated prompt, including retries.
+        val original=out.optString("question").let{if(it.trim()=="CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa maklumat peribadi, kemudian bentangkan sumber yang relevan.")"CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa butiran identiti individu, kemudian bentangkan sumber yang relevan." else it}
+        if(original!=out.optString("question"))out.put("question",original)
         val hasSelectedSkills=out.optString("skillContext").isNotBlank()
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0

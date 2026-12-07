@@ -34,6 +34,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
     var tab by remember{mutableStateOf("Adaptive")}
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
+    var showBuiltIn by remember(tab){mutableStateOf(false)}
     LaunchedEffect(vault){
         try{access=withContext(Dispatchers.IO){vault.access()};tab=access.mode;accessReadable=true}
         catch(e:CancellationException){throw e}
@@ -63,7 +64,8 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
             },Modifier.fillMaxWidth(),height=34.dp,enabled=!state.busy&&!changing&&accessReadable)
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
-        if(tab!="BYOK"||expandedId.isNotBlank()){
+        if(tab=="Hybrid"&&expandedId.isBlank())AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
+        if(tab=="Adaptive"||expandedId.isNotBlank()||tab=="Hybrid"&&showBuiltIn){
             ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedId,
                 onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
@@ -88,7 +90,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
     var working by remember{mutableStateOf(false)}
     var readable by remember{mutableStateOf(false)}
     var checkedKey by remember{mutableStateOf(false)}
-    var visibleCount by remember{mutableStateOf(30)}
+    var visibleCount by remember{mutableStateOf(8)}
     var budget by remember{mutableStateOf(access.outputBudget.toString())}
     var calls by remember{mutableStateOf(access.maxCalls.toString())}
     var publicResearch by remember{mutableStateOf(access.publicResearch)}
@@ -100,22 +102,23 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
         catch(_:Exception){status="Encrypted vault unavailable"}
     }
     // Draft keys are not rememberSaveable and are cleared on provider changes and successful save.
-    fun reset(){selected="";secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=30;status="";confirm=false}
+    fun reset(){selected="";secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        AksaraText("Main Chat: "+access.mode,size=10f,color=AksaraColors.muted)
         if(selected.isBlank()){
-            PersonalProviderCatalog.providers.forEach{p->
-                val saved=profiles.firstOrNull{it.provider==p.id}
-                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).clickable(enabled=!busy&&readable){
-                    reset();selected=p.id;model=saved?.model.orEmpty()
-                },radius=12.dp,role=LiquidGlassRole.Row){
-                    Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){
-                            AksaraText(p.name,size=12f,weight=650)
-                            AksaraText(saved?.model?:"Not configured",size=10f,color=AksaraColors.muted)
+            PersonalProviderCatalog.providers.chunked(2).forEach{pair->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    pair.forEach{p->
+                        val saved=profiles.firstOrNull{it.provider==p.id}
+                        AksaraGlassSurface(Modifier.weight(1f).heightIn(min=44.dp).clickable(enabled=!busy&&readable){
+                            reset();selected=p.id;model=saved?.model.orEmpty()
+                        },radius=12.dp,role=LiquidGlassRole.Row){
+                            Column(Modifier.fillMaxWidth().padding(7.dp)){
+                                AksaraText(p.name,size=11f,weight=650)
+                                if(saved!=null)AksaraText("Saved",size=9f,color=AksaraColors.muted)
+                            }
                         }
-                        if(saved!=null)AksaraText("Saved",size=10f)
                     }
+                    if(pair.size==1)Spacer(Modifier.weight(1f))
                 }
             }
             AksaraButton("Refresh",{
@@ -156,19 +159,21 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                 }
             },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable&&(PersonalProviderCatalog.validKey(secret)||(secret.isBlank()&&saved!=null)))
             if(checkedKey){
-                PersonalProviderField("Search Models",filter,{filter=it;visibleCount=30},enabled=!busy)
-                val matches=models.filter{it.id.contains(filter,true)}
+                PersonalProviderField("Search Models",filter,{filter=it;visibleCount=8},enabled=!busy)
+                val matches=models.filter{it.id.contains(filter,true)||PersonalProviderCatalog.displayName(provider.id,it.id).contains(filter,true)}
                 matches.take(visibleCount).forEach{m->
                     AksaraGlassSurface(Modifier.fillMaxWidth().clickable(enabled=!busy){model=m.id},radius=10.dp,role=LiquidGlassRole.Row,
                         border=if(model==m.id)AksaraUnifiedGlass.primary else androidx.compose.ui.graphics.Color.Transparent){
                         Column(Modifier.fillMaxWidth().padding(9.dp)){
-                            AksaraText(m.id,size=11f,weight=if(model==m.id)700 else 500)
+                            val display=PersonalProviderCatalog.displayName(provider.id,m.id)
+                            AksaraText(display,size=11f,weight=if(model==m.id)700 else 500)
+                            if(display!=m.id)AksaraText(m.id,size=9f,color=AksaraColors.muted)
                             val limits=listOfNotNull(m.contextTokens?.let{"Context: "+it},m.outputTokens?.let{"Output: "+it}).joinToString("   ")
                             if(limits.isNotBlank())AksaraText(limits,size=9f,color=AksaraColors.muted)
                         }
                     }
                 }
-                if(matches.size>visibleCount)AksaraButton("More Models",{visibleCount+=30},Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
+                if(matches.size>visibleCount)AksaraButton("More Models",{visibleCount+=8},Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
             }
             AksaraButton("Save Configuration",{
                 val id=selected;val chosen=models.firstOrNull{it.id==model}?:return@AksaraButton;val draft=secret

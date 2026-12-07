@@ -16,6 +16,12 @@ internal object PersonalProviderCatalog {
         Provider("groq","Groq","https://api.groq.com/openai/v1/models","bearer"),
         Provider("mistral","Mistral AI","https://api.mistral.ai/v1/models","bearer")
     )
+    fun displayName(providerId:String,modelId:String):String=when {
+        providerId=="deepseek"&&modelId=="deepseek-flash"->"DeepSeek V4.1 Flash"
+        providerId=="deepseek"&&modelId=="deepseek-v4-pro"->"DeepSeek V4 Pro"
+        providerId=="deepseek"&&modelId in setOf("deepseek-v4-flash","deepseek-v4-flash-vision-exp")->"DeepSeek V4.1 Flash (legacy ID)"
+        else->modelId
+    }
     fun provider(id:String)=providers.firstOrNull{it.id==id}?:error("Provider not supported")
     fun validKey(value:String)=value.length in 8..4096&&value.all{it.code in 33..126}
     fun validModel(value:String)=value.matches(Regex("[A-Za-z0-9._:/@+\\-]{1,200}"))

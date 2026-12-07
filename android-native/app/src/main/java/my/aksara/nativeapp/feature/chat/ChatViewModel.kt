@@ -536,9 +536,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
+                val sessionRecall=if(!publicOnly&&effective==null&&!hasPlugin)
+                    ContextPolicy.sessionRecall(previous,question) else null
+                if(sessionRecall!=null){
+                    val model="native-session-recall-v1"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=sessionRecall,incomplete=false,provider="aksara_local",model=model)else it},
+                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
                 // Snapshot the access policy for the entire turn. Every nested
                 // Main Chat model call uses this same request-scoped transport.
-                val personalRoute=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
+                val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
                 val personalSession=personalRoute?.let{(access,credential)->
                     check(BuildConfig.NATIVE_CORE_ENABLED){"Personal inference requires Native Core."}
                     PersonalInferenceSession(getApplication<Application>(),access,credential)
