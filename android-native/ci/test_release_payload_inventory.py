@@ -163,4 +163,50 @@ class InventoryTests(unittest.TestCase):
                 data=b'x'; info=tarfile.TarInfo('../escape'); info.size=1; t.addfile(info,io.BytesIO(data))
             with self.assertRaises(SystemExit): mod.tar_inventory(p)
 
+
+    def test_corresponding_source_and_exact_copyright_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d); p=root/'root.tar.gz'; out=root/'copyright'
+            notice=b'License: LGPL-2.1+\n'
+            status=(b'Package: libc6\nVersion: 2.43-1\nArchitecture: arm64\nSource: glibc (2.43-1)\nStatus: hold ok installed\n\n'
+                    b'Package: libc-bin\nVersion: 2.43-1\nArchitecture: arm64\nSource: glibc\nStatus: install ok installed\n\n'
+                    b'Package: obsolete\nVersion: 1\nArchitecture: arm64\nStatus: deinstall ok config-files\n\n')
+            with tarfile.open(p,'w:gz') as t:
+                for name,data in {'var/lib/dpkg/status':status,'usr/share/doc/libc6/copyright':notice}.items():
+                    info=tarfile.TarInfo(name); info.size=len(data); t.addfile(info,io.BytesIO(data))
+            _,packages,_=mod.tar_inventory(p,out)
+            groups=mod.corresponding_source_inventory(packages)
+            self.assertEqual(len(groups),1)
+            self.assertEqual(groups[0]['source_package'],'glibc')
+            self.assertEqual(groups[0]['source_version'],'2.43-1')
+            self.assertEqual(len(groups[0]['binaries']),2)
+            self.assertTrue(groups[0]['requires_separate_modified_binary_review'])
+            self.assertEqual(groups[0]['source_availability'],'NOT_VERIFIED')
+            self.assertEqual((out/(mod.sha(notice)+'.txt')).read_bytes(),notice)
+
+    def test_full_inventory_rejects_missing_manifest_or_mismatched_embedded_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d); archive=root/'root.tar'; apk=root/'app.apk'
+            with tarfile.open(archive,'w') as t:
+                data=b'x'; info=tarfile.TarInfo('sample'); info.size=1; t.addfile(info,io.BytesIO(data))
+            args=['inventory_release_payload.py','--apk',str(apk),'--archive',str(archive),
+                  '--require-workstation-manifest','--source-commit','a'*40,'--output',str(root/'out')]
+            with zipfile.ZipFile(apk,'w') as z:
+                z.writestr('assets/bootstrap-arm64.tar.zst',b'wrong')
+            with patch.object(sys,'argv',args), self.assertRaisesRegex(SystemExit,'manifest missing'):
+                mod.main()
+            with zipfile.ZipFile(apk,'a') as z:
+                z.writestr('assets/workstation-manifest.json','{}')
+            with patch.object(sys,'argv',args), self.assertRaisesRegex(SystemExit,'Embedded APK rootfs differs'):
+                mod.main()
+
+    def test_duplicate_rootfs_entries_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d)/'root.tar'
+            with tarfile.open(p,'w') as t:
+                for _ in range(2):
+                    info=tarfile.TarInfo('same'); info.size=1; t.addfile(info,io.BytesIO(b'x'))
+            with self.assertRaisesRegex(SystemExit,'Duplicate rootfs entry'):
+                mod.tar_inventory(p)
+
 if __name__=='__main__': unittest.main()
