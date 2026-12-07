@@ -80,7 +80,7 @@ internal fun imeViewportFollowDelta(
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","connection","thinking"
+    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connection","thinking"
 )
 
 const val WelcomeText = "Good to see you, curious mind."
@@ -728,7 +728,7 @@ const val WelcomeText = "Good to see you, curious mind."
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
-            "plugins"->"attachments"
+            "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null
         }
@@ -894,7 +894,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
-                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision)
+                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
                             }
                         },
                         editor={
@@ -934,6 +934,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 if(overlay=="plugins") OfficialPluginsDialog(onClose={dismissOverlay()},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
+                else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.gold)
