@@ -22,8 +22,36 @@ internal object PersonalProviderDiscovery {
                 else->header("Authorization","Bearer "+key)
             }}.get().build()
     }
-    suspend fun models(provider:String,key:String):List<PersonalProviderCatalog.Model> = suspendCancellableCoroutine{continuation->
-        val call=client.newCall(request(provider,key))
+    suspend fun models(provider:String,key:String):List<PersonalProviderCatalog.Model>{
+        val catalogue=request(provider,key)
+        // OpenRouter's public model catalogue alone does not prove the key is valid.
+        if(provider=="openrouter"){
+            val info=json(catalogue.newBuilder().url("https://openrouter.ai/api/v1/key").build())
+                .optJSONObject("data")?:throw IOException("Key verification unavailable")
+            if(info.optBoolean("is_management_key")||info.optBoolean("is_provisioning_key"))
+                throw IOException("Use an inference API key")
+        }
+        val rows=mutableListOf<PersonalProviderCatalog.Model>()
+        var next=catalogue
+        val seen=mutableSetOf<String>()
+        repeat(10){
+            val response=json(next)
+            rows+=PersonalProviderCatalog.parse(provider,response)
+            require(rows.size<=10000)
+            val token=when(provider){
+                "gemini"->response.optString("nextPageToken")
+                "anthropic"->if(response.optBoolean("has_more"))response.optString("last_id") else ""
+                else->""
+            }
+            if(token.isBlank())return rows.distinctBy{it.id}.sortedBy{it.id}
+            require(token.length<=2048&&seen.add(token))
+            next=catalogue.newBuilder().url(catalogue.url.newBuilder()
+                .setQueryParameter(if(provider=="gemini")"pageToken" else "after_id",token).build()).build()
+        }
+        throw IOException("Catalogue pagination exceeds safe limit")
+    }
+    private suspend fun json(request:Request):JSONObject = suspendCancellableCoroutine{continuation->
+        val call=client.newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
@@ -43,7 +71,7 @@ internal object PersonalProviderDiscovery {
                         val source=body.source()
                         val limit=4L*1024*1024
                         if(source.request(limit+1))throw IOException("Catalogue exceeds response limit")
-                        PersonalProviderCatalog.parse(provider,JSONObject(source.readUtf8()))
+                        JSONObject(source.readUtf8())
                     }
                 }
                 // Never expose a raw upstream body, URL, key, JSON parse error or exception cause.
