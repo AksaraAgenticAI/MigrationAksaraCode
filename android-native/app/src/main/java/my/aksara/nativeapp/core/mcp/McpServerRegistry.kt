@@ -14,13 +14,18 @@ import javax.crypto.SecretKey
 
 /** Encrypted owner-managed MCP endpoint registry. Tokens never enter plaintext preferences or logs. */
 internal class McpServerRegistry(context: Context) {
+    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?) {
+        override fun toString() = "OAuthGrant(<redacted>)"
+    }
+
     data class Registration(
         val id: String,
         val name: String,
         val endpoint: String,
         val bearerToken: String?,
         val allowedTools: Set<String>,
-        val createdAt: Long
+        val createdAt: Long,
+        val oauth: OAuthGrant? = null
     ) {
         override fun toString(): String =
             "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
@@ -40,7 +45,8 @@ internal class McpServerRegistry(context: Context) {
         name: String,
         endpoint: String,
         bearerToken: String? = null,
-        allowedTools: Set<String>
+        allowedTools: Set<String>,
+        oauth: OAuthGrant? = null
     ): Registration = synchronized(lock) {
         val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment = false)
         require(uri.scheme == "https") { "Registered MCP servers must use HTTPS." }
@@ -53,12 +59,22 @@ internal class McpServerRegistry(context: Context) {
         require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
         val previous = current.firstOrNull { it.id == stableId }
         val row = Registration(stableId, normalizedName, uri.toASCIIString(), bearerToken,
-            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis())
+            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis(), oauth)
         if (previous == null) require(current.size < MAX_SERVERS) { "MCP server limit reached." }
         current.removeAll { it.id == stableId }
         current += row
         persist(current)
         row
+    }
+
+    fun replaceIfCurrent(expected: Registration, replacement: Registration): Boolean = synchronized(lock) {
+        require(expected.id == replacement.id && expected.endpoint == replacement.endpoint)
+        val rows = list().toMutableList()
+        val index = rows.indexOf(expected)
+        if (index < 0) return@synchronized false
+        rows[index] = replacement
+        persist(rows)
+        true
     }
 
     fun remove(id: String): Boolean = synchronized(lock) {
@@ -120,7 +136,10 @@ internal object McpServerRegistryCodec {
                 .put("id", row.id).put("name", row.name).put("endpoint", row.endpoint)
                 .put("token", row.bearerToken ?: JSONObject.NULL)
                 .put("tools", JSONArray(row.allowedTools.sorted()))
-                .put("createdAt", row.createdAt))
+                .put("createdAt", row.createdAt)
+                .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
+                    .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
+                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL) } ?: JSONObject.NULL))
         }
         val bytes = array.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= 256 * 1024)
@@ -141,7 +160,11 @@ internal object McpServerRegistryCodec {
                 endpoint = row.getString("endpoint"),
                 bearerToken = row.optString("token").takeIf { !row.isNull("token") && it != "null" },
                 allowedTools = (0 until tools.length()).map { tools.getString(it) }.toSet(),
-                createdAt = row.getLong("createdAt")
+                createdAt = row.getLong("createdAt"),
+                oauth = row.optJSONObject("oauth")?.let { grant -> McpServerRegistry.OAuthGrant(
+                    grant.getString("tokenEndpoint"), grant.getString("clientId"),
+                    grant.optString("refreshToken").takeIf { !grant.isNull("refreshToken") },
+                    grant.optLong("expiresAt").takeIf { !grant.isNull("expiresAt") }) }
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
@@ -157,6 +180,13 @@ internal object McpServerRegistryCodec {
         require(row.bearerToken == null || row.bearerToken.length in 1..4096)
         require(row.allowedTools.size <= 64 &&
             row.allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        row.oauth?.let { grant ->
+            require(row.bearerToken != null)
+            McpEndpointPolicy.validate(grant.tokenEndpoint, false)
+            require(grant.clientId.length in 1..1024)
+            require(grant.refreshToken == null || grant.refreshToken.length in 1..4096)
+            require(grant.expiresAt == null || grant.expiresAt >= 0L)
+        }
         require(row.createdAt > 0)
     }
 }
