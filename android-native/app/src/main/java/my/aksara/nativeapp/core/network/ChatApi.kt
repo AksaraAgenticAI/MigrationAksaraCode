@@ -107,6 +107,12 @@ private val sharedChatClient = OkHttpClient.Builder()
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
+internal fun publicEvidenceEligible(question:String):Boolean{
+    if(question.isBlank()||question.length>4000)return false
+    val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+    return !plan.optBoolean("private")&&(plan.optBoolean("search")||plan.optBoolean("url"))
+}
+
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
@@ -115,6 +121,16 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         check(nativeCore){"Personal inference requires Native Core."}
         return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
     }
+    // Only a new, standalone public query can cross into the existing gateway.
+    // The personal session, credentials, history and attachments never accompany it.
+    internal fun forPublicEvidence(question:String):ChatApi {
+        val personal=personalSession?:return this
+        check(personal.publicResearchAllowed&&publicEvidenceEligible(question)){
+            "Public research requires an enabled public-evidence permission and a non-private standalone query."
+        }
+        return ChatApi(origin,client,nativeCore,nativeOrigin)
+    }
+    internal fun usesPersonalInference()=personalSession!=null
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM)) nativeOrigin else origin
     private fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
