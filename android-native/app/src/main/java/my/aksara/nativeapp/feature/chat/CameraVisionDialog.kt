@@ -89,7 +89,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
     PHOTO("Photo"), VIDEO("Video"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
     NIGHT("Night", ExtensionMode.NIGHT), HDR("HDR", ExtensionMode.HDR),
-    PRO("Pro"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
+    PRO("Pro"), FUSION("Fusion"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
 
     fun prompt(): String = when (this) {
         VISION -> "Terangkan kandungan imej ini. Bezakan pemerhatian daripada andaian."
@@ -151,6 +151,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var originalOwnedFile by remember { mutableStateOf<File?>(null) }
     var processedFile by remember { mutableStateOf<File?>(null) }
     var processing by remember { mutableStateOf(false) }
+    var fusionFrames by remember { mutableIntStateOf(0) }
+    var fusionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var comparing by remember { mutableStateOf(false) }
     var inspector by remember { mutableStateOf<CameraImageMetrics?>(null) }
     var barcode by remember { mutableStateOf<CameraBarcode?>(null) }
@@ -357,6 +359,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 state?.removeObserver(stateObserver)
                 if (session === token) {
                     session = null
+                    fusionJob?.cancel()
+                    fusionFrames = 0
                     countdown = 0
                     liveQuality = null
                     recording?.stop()
@@ -393,6 +397,48 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             view?.previewStreamState?.value != PreviewView.StreamState.STREAMING) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
+        if (mode == CameraUltimateMode.FUSION) {
+            val photo = capture ?: return
+            busy = true
+            fusionFrames = 0
+            fusionJob = scope.launch {
+                val frames = mutableListOf<File>()
+                val fused = File(folder, "fusion-${UUID.randomUUID()}.jpg")
+                var retained: File? = null
+                var retainFusion = false
+                try {
+                    val power = context.getSystemService(android.os.PowerManager::class.java)
+                    photo.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
+                    repeat(3) {
+                        check(opened && session === token && streaming) { "Sesi kamera tamat." }
+                        check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                        val frame = File(folder, "burst-${UUID.randomUUID()}.jpg")
+                        frames.add(frame)
+                        photo.captureFusionFrame(frame, executor)
+                        fusionFrames = frames.size
+                    }
+                    val result = CameraBurstFusion.merge(context, frames, fused)
+                    check(opened && session === token) { "Sesi kamera tamat." }
+                    // Publish the full-resolution reference first; retain it for comparison.
+                    publish(result.reference, false)
+                    retained = result.reference
+                    if (result.accepted > 1) {
+                        val output = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", fused)
+                        processedFile = fused
+                        selectedOwnedFile = fused
+                        selected = output
+                        retainFusion = true
+                    }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (failure: Exception) { if (session === token && opened) fail("Computational fusion", failure) }
+                finally {
+                    frames.filter { it != retained }.forEach { it.delete() }
+                    if (!retainFusion) fused.delete()
+                    if (session === token) { fusionFrames = 0; busy = false }
+                }
+            }
+            return
+        }
         val isVideo = mode == CameraUltimateMode.VIDEO
         val file = File(folder, "aksara-${UUID.randomUUID()}." + if (isVideo) "mp4" else "jpg")
         busy = true
@@ -655,6 +701,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                                 modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
                         }
                         if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
+                        if (mode == CameraUltimateMode.FUSION && busy) Text("Fusion $fusionFrames/3", color = Color.White,
+                            modifier = Modifier.align(Alignment.TopCenter).background(Color.Black, CircleShape).padding(8.dp))
                         if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
                             color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xFFB00020), CircleShape).padding(8.dp))
