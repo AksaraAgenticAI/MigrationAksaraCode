@@ -21,6 +21,27 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun oauthRefreshRotationAndEncryptedRegistryCodecRoundTrip() {
+        val oauth = my.aksara.nativeapp.core.mcp.McpOAuth
+        val grant = oauth.grantFrom(JSONObject("""{"refresh_token":"rotated","expires_in":3600}"""),
+            "https://example.com/token","client","previous",1000L)
+        assertEquals("rotated",grant.refreshToken)
+        assertEquals(3601000L,grant.expiresAt)
+        val retained = oauth.grantFrom(JSONObject(),"https://example.com/token","client","rotated",1000L)
+        assertEquals("rotated",retained.refreshToken)
+        val row = McpServerRegistry.Registration("oauth-test","Example","https://example.com/mcp",
+            "access",setOf("lookup"),1L,grant)
+        assertEquals(row,McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(row))).single())
+        assertFalse(grant.toString().contains("rotated"))
+    }
+
+    @Test fun onlyPinnedHuggingFaceProfileMayUseQuery() {
+        assertEquals("bouquet=openai", McpEndpointPolicy.validate("https://huggingface.co/mcp?bouquet=openai",false).rawQuery)
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate("https://huggingface.co/mcp?bouquet=openai&token=secret",false)
+        }
+    }
+
     @Test fun oauthPkceMatchesRfc7636AndDiscoveryUsesResourcePath() {
         val oauth = my.aksara.nativeapp.core.mcp.McpOAuth
         assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
