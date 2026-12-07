@@ -26,6 +26,35 @@ internal class McpIntegrationService(context: Context) : Closeable {
     private val lifecycleLock = Any()
     private val connecting = mutableMapOf<String, StreamableMcpClient>()
     private var closed = false
+    private val discovered = mutableMapOf<String, List<StreamableMcpClient.Tool>>()
+
+    companion object {
+        @Volatile private var shared: McpIntegrationService? = null
+        fun get(context: Context): McpIntegrationService = shared ?: synchronized(this) {
+            shared ?: McpIntegrationService(context.applicationContext).also { shared = it }
+        }
+    }
+
+    fun connectedTools(id: String): List<StreamableMcpClient.Tool> = synchronized(lifecycleLock) {
+        discovered[id].orEmpty()
+    }
+
+    fun isConnected(id: String): Boolean = synchronized(lifecycleLock) { clients.containsKey(id) }
+
+    suspend fun enablePublic(id: String): List<StreamableMcpClient.Tool> {
+        val entry = McpPublicCatalog.find(id) ?: error("Unknown public MCP server.")
+        val existing = registrations().firstOrNull { it.id == id }
+        if (existing == null) registerServer(id, entry.name, entry.endpoint, null, entry.allowedTools)
+        else require(existing.endpoint == entry.endpoint && existing.allowedTools == entry.allowedTools) {
+            "Public MCP registration does not match the pinned catalog. Disconnect and reconnect."
+        }
+        try {
+            return connectServer(id)
+        } catch (failure: Throwable) {
+            if (existing == null) removeServer(id)
+            throw failure
+        }
+    }
 
     fun registrations(): List<ServerSummary> = registry.list().map {
         ServerSummary(it.id, it.name, it.endpoint, it.allowedTools, it.createdAt)
@@ -57,12 +86,16 @@ internal class McpIntegrationService(context: Context) : Closeable {
                 check(!closed && connecting[id] === client) { "MCP connection was revoked." }
                 connecting.remove(id)
                 clients.put(id, client)?.close()
+                discovered[id] = tools
             }
             tools
         } catch (failure: Throwable) {
             synchronized(lifecycleLock) {
                 if (connecting[id] === client) connecting.remove(id)
-                if (clients[id] === client) clients.remove(id)
+                if (clients[id] === client) {
+                    clients.remove(id)
+                    discovered.remove(id)
+                }
                 client.close()
             }
             throw failure
@@ -77,16 +110,19 @@ internal class McpIntegrationService(context: Context) : Closeable {
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
+        if (!isConnected(serverId)) connectServer(serverId)
         val client = synchronized(lifecycleLock) {
             check(!closed)
-            clients[serverId] ?: error("Connect to the MCP server before calling a tool.")
+            clients[serverId] ?: error("MCP connection was revoked.")
         }
+        // Never retry a submitted tool call: it may already have executed remotely.
         return client.callTool(toolName, approvedArguments, userApproved)
     }
 
     fun disconnect(serverId: String) = synchronized(lifecycleLock) {
         connecting.remove(serverId)?.close()
         clients.remove(serverId)?.close()
+        discovered.remove(serverId)
         Unit
     }
 
@@ -102,5 +138,6 @@ internal class McpIntegrationService(context: Context) : Closeable {
         connecting.clear()
         clients.values.forEach { it.close() }
         clients.clear()
+        discovered.clear()
     }
 }
