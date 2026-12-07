@@ -52,12 +52,14 @@ class SettingsIconContractTest {
     @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Videos","Audio","Documents","Skill Plugins"),
+            listOf("Camera Vision","Photos","Videos","Audio","Document","Skill Plugins","MCP Plugins"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("plugin", items.last().icon)
+        assertEquals("plugin", items[5].icon)
+        assertEquals("attachment-mcp-nodes", items.last().icon)
         assertEquals("CameraVision", items[0].category)
-        assertEquals("Plugins", items.last().category)
+        assertEquals("Plugins", items[5].category)
+        assertEquals("McpPlugins", items.last().category)
     }
 }
