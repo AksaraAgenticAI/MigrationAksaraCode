@@ -21,6 +21,25 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun exaLoginIsPinnedAndResourceBound() {
+        val catalog = my.aksara.nativeapp.core.mcp.McpPublicCatalog
+        val exa = requireNotNull(catalog.find("public-exa"))
+        val login = "https://mcp.exa.ai/mcp?login"
+        assertEquals("login", McpEndpointPolicy.validate(login,false).rawQuery)
+        assertTrue(catalog.matchesEndpoint(exa,login,true))
+        assertFalse(catalog.matchesEndpoint(exa,login,false))
+        assertFalse(catalog.matchesEndpoint(exa,"https://example.com/mcp?login",true))
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate(login + "&api_key=secret",false)
+        }
+        val grant = McpServerRegistry.OAuthGrant("https://example.com/token","client","refresh",null,exa.endpoint)
+        val row = McpServerRegistry.Registration("public-exa","Exa",login,"access",exa.allowedTools,1L,grant)
+        assertEquals(row,McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(row))).single())
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(listOf(row.copy(oauth=grant.copy(resource="https://other.example/mcp"))))
+        }
+    }
+
     @Test fun oauthRefreshRotationAndEncryptedRegistryCodecRoundTrip() {
         val oauth = my.aksara.nativeapp.core.mcp.McpOAuth
         val grant = oauth.grantFrom(JSONObject("""{"refresh_token":"rotated","expires_in":3600}"""),
