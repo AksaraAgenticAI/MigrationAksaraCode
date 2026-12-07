@@ -464,7 +464,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val publicPrefix=Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).find(question.trim())
         val publicOnly=publicPrefix!=null
         val publicQuestion=if(publicPrefix!=null)question.trim().substring(publicPrefix.range.last+1).trim()else question
-        if(publicOnly && (publicQuestion.isBlank() || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0)) {
+        if(publicOnly && (publicQuestion.isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0)) {
             mutable.update { it.copy(error="/umum hanya menerima satu soalan teks tanpa lampiran.") }
             return false
         }
@@ -538,7 +538,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update { it.copy(responsePhase = "context") }
                 // Snapshot the access policy for the entire turn. Every nested
                 // Main Chat model call uses this same request-scoped transport.
-                val personalRoute=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
+                val personalRoute=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
                 val personalSession=personalRoute?.let{(access,credential)->
                     check(BuildConfig.NATIVE_CORE_ENABLED){"Personal inference requires Native Core."}
                     PersonalInferenceSession(getApplication<Application>(),access,credential)
@@ -1062,7 +1062,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var finishedEvent:ChatEvent.Done?=null
                 val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
                 val news=if(newsFallbackEligible)AksaraPublicNews.fetch()else null
-                val events=if(news!=null)kotlinx.coroutines.flow.flowOf<ChatEvent>(news)else api.chat(payload)
+                // Explicit standalone public query plus the saved public-research grant.
+                // Use only the original query, never the assembled context payload.
+                val collaborate=publicOnly&&personalSession!=null&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
+                val events=when{
+                    news!=null->kotlinx.coroutines.flow.flowOf<ChatEvent>(news)
+                    collaborate->kotlinx.coroutines.flow.flow<ChatEvent>{
+                        emit(DeepResearchEngine.collaboratePublic(api,publicQuestion){tool,status->
+                            if(activeRequestId==requestId)mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}
+                        })
+                    }
+                    else->api.chat(payload)
+                }
                 suspend fun consumeEvent(incoming:ChatEvent){
                     if (activeRequestId != requestId) return
                     // The gateway returns a typed handoff before streaming text; execute once in this turn.
