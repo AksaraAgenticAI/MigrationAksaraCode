@@ -380,6 +380,12 @@ PY
 for name in web browser terminal file code_execution vision image_gen tts skills todo memory session_search connections clarify delegation cronjob computer_use; do
   grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes core toolset not enabled: $name"; exit 1; }
 done
+# Cold audit 47759687362 identified 101 drifting python-pptx caches.
+# Compile the exact pinned wheel's installed sources inside the guest, with
+# checked-hash invalidation and canonical in-guest filenames (no staging path).
+# This keeps useful bytecode and does not alter any package source or repair cache.
+inside /usr/bin/python3 -m compileall -q -f --invalidation-mode checked-hash "$python_site/pptx"
+inside /usr/bin/python3 -B -c 'import pathlib, importlib.util, struct, pptx; root=pathlib.Path(pptx.__file__).parent; caches=list(root.rglob("*.pyc")); assert caches; assert all(p.read_bytes()[:4]==importlib.util.MAGIC_NUMBER and struct.unpack("<I",p.read_bytes()[4:8])[0]==3 for p in caches)'
 # Retain package copyright notices; no user profiles, package caches or CI credentials.
 inside apt-get clean
 apt_env=()
