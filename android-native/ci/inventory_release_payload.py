@@ -210,11 +210,48 @@ def verify_workstation_overrides(apk_rows, rootfs_rows, manifest, archive_input)
                           'sha256':expected,'source':source,'license_clearance':'NOT_ASSERTED'})
     return overrides
 
+
+def compare_workstation_inventories(baseline, candidate):
+    """Compare exact archive bytes separately from installed package versions.
+
+    Identical hashes are evidence of equal bytes, not proof that the two
+    input artifacts came from independent cold builds.
+    """
+    source=baseline.get('source_commit','')
+    if not re.fullmatch(r'[0-9a-f]{40}',source) or candidate.get('source_commit')!=source:
+        raise SystemExit('Reproducibility comparison requires the same source commit')
+    def rootfs_hash(report):
+        rows=[i for i in report.get('inputs',[]) if i.get('kind')=='rootfs_archive']
+        if len(rows)!=1 or not re.fullmatch(r'[0-9a-f]{64}',rows[0].get('sha256','')) or not isinstance(rows[0].get('bytes'),int) or rows[0]['bytes']<=0:
+            raise SystemExit('Reproducibility comparison requires one valid rootfs input')
+        return rows[0]['bytes'],rows[0]['sha256']
+    def package_versions(report):
+        versions={}
+        for p in report.get('rootfs_packages',[]):
+            if not p.get('Status','').endswith(' ok installed'): continue
+            key=(p['Package'],p['Architecture'])
+            if key in versions or not all(key) or not p['Version']:
+                raise SystemExit('Invalid installed package comparison record')
+            versions[key]=p['Version']
+        if not versions: raise SystemExit('Reproducibility comparison requires installed packages')
+        return versions
+    old=rootfs_hash(baseline); new=rootfs_hash(candidate)
+    a=package_versions(baseline); b=package_versions(candidate)
+    delta=[{'package':name,'architecture':arch,'baseline':a.get((name,arch)),
+            'candidate':b.get((name,arch))} for name,arch in sorted(set(a)|set(b))
+            if a.get((name,arch))!=b.get((name,arch))]
+    return {'source_commit':source,'rootfs_bytes_match':old==new,
+            'baseline_rootfs_sha256':old[1],'candidate_rootfs_sha256':new[1],
+            'installed_package_versions_match':not delta,'package_differences':delta,
+            'independent_cold_builds_verified':False,
+            'license_clearance':'NOT_ASSERTED'}
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--apk',type=pathlib.Path,required=True)
     ap.add_argument('--archive',type=pathlib.Path)
     ap.add_argument('--package-manifest',type=pathlib.Path)
+    ap.add_argument('--compare-with',type=pathlib.Path,help='Compare rootfs bytes and installed versions against a prior same-commit inventory')
     ap.add_argument('--source-commit',required=True)
     ap.add_argument('--output',type=pathlib.Path,required=True)
     a=ap.parse_args()
@@ -249,6 +286,11 @@ def main():
         result['package_verification']=verify_package_manifest(packages,a.package_manifest)
         (a.output/'ubuntu-package-verification.json').write_text(json.dumps(result['package_verification'],indent=2,sort_keys=True)+'\n')
         print(json.dumps(result['package_verification'],sort_keys=True))
+    if a.compare_with:
+        baseline=json.loads(a.compare_with.read_text(encoding='utf-8'))
+        comparison=compare_workstation_inventories(baseline,result)
+        (a.output/'workstation-reproducibility.json').write_text(json.dumps(comparison,indent=2,sort_keys=True)+'\n')
+        print(json.dumps(comparison,sort_keys=True))
     (a.output/'release-payload-inventory.json').write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
     with (a.output/'release-payload-inventory.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=['path','category','bytes','sha256','origin','license_evidence']);w.writeheader()
