@@ -198,4 +198,39 @@ class PersonalProviderContractTest {
         calls.put(call)
         assertNull(PersonalToolSelection.parse(result))
     }
+
+    @Test fun nativeClaudeAndGeminiSelectionUsesSameRestrictedActionContract(){
+        val claude=PersonalProviderCatalog.parse("anthropic",JSONObject("""{"data":[{"id":"claude-sonnet-5-5"},{"id":"claude-unknown"}]}"""))
+        assertTrue(claude.first{it.id=="claude-sonnet-5-5"}.toolCalling)
+        assertFalse(claude.first{it.id=="claude-unknown"}.toolCalling)
+        val gemini=PersonalProviderCatalog.parse("gemini",JSONObject("""{"models":[{"name":"models/gemini-3.6-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["countTokens"]}]}"""))
+        assertTrue(gemini.first{it.id=="gemini-3.6-flash"}.toolCalling)
+        assertFalse(gemini.first{it.id=="gemini-3.5-flash-lite"}.toolCalling)
+        val turns=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Jana imej taman"))
+        for((provider,model) in listOf("anthropic" to "claude-sonnet-5-5","gemini" to "gemini-3.6-flash")){
+            val profile=PersonalProviderVault.Profile(provider,model,toolCalling=true)
+            assertTrue(PersonalToolSelection.eligible(profile,PersonalProviderVault.Access("BYOK",provider,maxCalls=2),"Jana imej taman"))
+            val request=PersonalInferenceWire.request(profile,"synthetic-test-key","selector",turns,512,toolSelection=true)
+            val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+            val body=JSONObject(buffer.readUtf8())
+            assertFalse(body.has("thinking"))
+            assertFalse(body.has("reasoning"))
+            if(provider=="anthropic"){
+                assertEquals("auto",body.getJSONObject("tool_choice").getString("type"))
+                assertTrue(body.getJSONArray("tools").getJSONObject(0).has("input_schema"))
+            }else{
+                assertEquals("AUTO",body.getJSONObject("toolConfig").getJSONObject("functionCallingConfig").getString("mode"))
+                assertTrue(body.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").getJSONObject(0).has("parametersJsonSchema"))
+            }
+        }
+        val claudeResult=JSONObject("""{"model":"claude-sonnet-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","name":"aksara_select_action","input":{"action":"studio.generate","prompt":"taman"}}]}""")
+        assertEquals("byok_anthropic",PersonalToolSelection.parse(claudeResult,"anthropic")?.provider)
+        claudeResult.put("stop_reason","max_tokens")
+        assertNull(PersonalToolSelection.parse(claudeResult,"anthropic"))
+        val geminiResult=JSONObject("""{"modelVersion":"gemini-3.6-flash","candidates":[{"finishReason":"STOP","content":{"parts":[{"functionCall":{"name":"aksara_select_action","args":{"action":"studio.generate","prompt":"taman"}}}]}}]}""")
+        assertEquals("byok_gemini",PersonalToolSelection.parse(geminiResult,"gemini")?.provider)
+        val parts=geminiResult.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+        parts.put(parts.getJSONObject(0))
+        assertNull(PersonalToolSelection.parse(geminiResult,"gemini"))
+    }
 }
