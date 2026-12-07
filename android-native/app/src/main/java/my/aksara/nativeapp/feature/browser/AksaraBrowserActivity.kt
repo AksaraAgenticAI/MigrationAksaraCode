@@ -413,7 +413,7 @@ private fun AksaraBrowserScreen(
                             brush = Brush.verticalGradient(
                                 listOf(AksaraThemeState.background.copy(alpha = .85f), AksaraThemeState.background)
                             ),
-                            border = AksaraModalStyle.border,
+                            border = AksaraUnifiedGlass.primary.copy(alpha = .18f),
                             role = LiquidGlassRole.Modal
                         ) {
                             Column(
