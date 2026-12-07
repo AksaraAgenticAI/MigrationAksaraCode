@@ -1,0 +1,184 @@
+package my.aksara.nativeapp.feature.chat
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.network.PersonalProviderCatalog
+import my.aksara.nativeapp.core.network.PersonalProviderDiscovery
+import my.aksara.nativeapp.core.network.PersonalProviderVault
+
+/** Configuration surfaces only until the common inference/permission integration is verified. */
+@Composable internal fun AdaptiveAccessContent(
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit
+){
+    var tab by remember{mutableStateOf("Adaptive")}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        if(expandedId.isBlank()){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                listOf("Adaptive","BYOK","Hybrid").forEach{label->
+                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).clickable(enabled=!state.busy){tab=label},
+                        radius=12.dp,role=LiquidGlassRole.Row,
+                        border=if(tab==label)AksaraUnifiedGlass.primary else androidx.compose.ui.graphics.Color.Transparent){
+                        AksaraText(label,Modifier.align(Alignment.Center),size=11f,weight=if(tab==label)700 else 500)
+                    }
+                }
+            }
+        }
+        if(tab!="BYOK"||expandedId.isNotBlank()){
+            ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedId,
+                onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
+        }
+        if(expandedId.isBlank()&&tab!="Adaptive"){
+            if(tab=="Hybrid")AksaraText("Personal Providers",size=12f,weight=650)
+            PersonalProviderContent(state.busy)
+        }
+    }
+}
+
+@Composable private fun PersonalProviderContent(chatBusy:Boolean){
+    val context=LocalContext.current.applicationContext
+    val vault=remember(context){PersonalProviderVault(context)}
+    val scope=rememberCoroutineScope()
+    var profiles by remember{mutableStateOf<List<PersonalProviderVault.Profile>>(emptyList())}
+    var selected by remember{mutableStateOf("")}
+    var secret by remember{mutableStateOf("")}
+    var models by remember{mutableStateOf<List<PersonalProviderCatalog.Model>>(emptyList())}
+    var model by remember{mutableStateOf("")}
+    var filter by remember{mutableStateOf("")}
+    var status by remember{mutableStateOf("")}
+    var working by remember{mutableStateOf(false)}
+    var readable by remember{mutableStateOf(false)}
+    var checkedKey by remember{mutableStateOf(false)}
+    var visibleCount by remember{mutableStateOf(30)}
+    val busy=chatBusy||working
+    LaunchedEffect(vault){
+        try{profiles=withContext(Dispatchers.IO){vault.profiles()};readable=true}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){status="Encrypted vault unavailable"}
+    }
+    // Draft keys are not rememberSaveable and are cleared on provider changes and successful save.
+    fun reset(){selected="";secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=30;status=""}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        AksaraText("Main Chat: Adaptive",size=10f,color=AksaraColors.muted)
+        AksaraText("Personal inference not enabled yet.",size=10f,color=AksaraColors.muted)
+        if(selected.isBlank()){
+            PersonalProviderCatalog.providers.forEach{p->
+                val saved=profiles.firstOrNull{it.provider==p.id}
+                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).clickable(enabled=!busy&&readable){
+                    reset();selected=p.id;model=saved?.model.orEmpty()
+                },radius=12.dp,role=LiquidGlassRole.Row){
+                    Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){
+                            AksaraText(p.name,size=12f,weight=650)
+                            AksaraText(saved?.model?:"Not configured",size=10f,color=AksaraColors.muted)
+                        }
+                        if(saved!=null)AksaraText("Saved",size=10f)
+                    }
+                }
+            }
+            AksaraButton("Refresh",{
+                working=true
+                scope.launch{
+                    try{profiles=withContext(Dispatchers.IO){vault.profiles()};readable=true;status=""}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){readable=false;status="Encrypted vault unavailable"}
+                    finally{working=false}
+                }
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+        }else{
+            val provider=PersonalProviderCatalog.provider(selected)
+            val saved=profiles.firstOrNull{it.provider==selected}
+            Row(verticalAlignment=Alignment.CenterVertically){
+                AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
+                AksaraButton("Back",{reset()},height=30.dp,enabled=!busy)
+            }
+            PersonalProviderField("API Key",secret,{
+                secret=it;models=emptyList();checkedKey=false;model="";status=""
+            },password=true,enabled=!busy)
+            if(saved!=null&&secret.isBlank())AksaraText("Saved key",size=10f,color=AksaraColors.muted)
+            AksaraButton("Verify Connection",{
+                val id=selected;val draft=secret
+                working=true;status="";models=emptyList();checkedKey=false
+                scope.launch{
+                    try{
+                        models=if(draft.isNotBlank())PersonalProviderDiscovery.models(id,draft)
+                        else withContext(Dispatchers.IO){vault.credential(id)}?.useKey{PersonalProviderDiscovery.models(id,it)}
+                            ?:error("No saved key")
+                        checkedKey=true
+                        status="Catalogue observed: "+models.size+" models. Inference not tested."
+                        if(models.none{it.id==model})model=""
+                    }catch(e:CancellationException){throw e}
+                    catch(_:Exception){status="Connection or catalogue verification failed"}
+                    finally{working=false}
+                }
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable&&(PersonalProviderCatalog.validKey(secret)||(secret.isBlank()&&saved!=null)))
+            if(checkedKey){
+                PersonalProviderField("Search Models",filter,{filter=it;visibleCount=30},enabled=!busy)
+                val matches=models.filter{it.id.contains(filter,true)}
+                matches.take(visibleCount).forEach{m->
+                    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(enabled=!busy){model=m.id},radius=10.dp,role=LiquidGlassRole.Row,
+                        border=if(model==m.id)AksaraUnifiedGlass.primary else androidx.compose.ui.graphics.Color.Transparent){
+                        Column(Modifier.fillMaxWidth().padding(9.dp)){
+                            AksaraText(m.id,size=11f,weight=if(model==m.id)700 else 500)
+                            val limits=listOfNotNull(m.contextTokens?.let{"Context: "+it},m.outputTokens?.let{"Output: "+it}).joinToString("   ")
+                            if(limits.isNotBlank())AksaraText(limits,size=9f,color=AksaraColors.muted)
+                        }
+                    }
+                }
+                if(matches.size>visibleCount)AksaraButton("More Models",{visibleCount+=30},Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
+            }
+            AksaraButton("Save Configuration",{
+                val id=selected;val chosen=model;val draft=secret
+                working=true
+                scope.launch{
+                    try{
+                        withContext(Dispatchers.IO){
+                            if(draft.isNotBlank())vault.save(id,chosen,draft)
+                            else (vault.credential(id)?:error("No saved key")).useKey{vault.save(id,chosen,it)}
+                            profiles=vault.profiles()
+                        }
+                        secret="";status="Configuration saved";checkedKey=false;models=emptyList()
+                    }catch(e:CancellationException){throw e}
+                    catch(_:Exception){status="Configuration not saved"}
+                    finally{working=false}
+                }
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&checkedKey&&models.any{it.id==model})
+            if(saved!=null)AksaraButton("Remove Key",{
+                val id=selected;working=true
+                scope.launch{
+                    try{profiles=withContext(Dispatchers.IO){vault.remove(id);vault.profiles()};reset()}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){status="Key removal failed"}
+                    finally{working=false}
+                }
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+        }
+        if(status.isNotBlank())AksaraText(status,size=10f,color=AksaraColors.muted)
+    }
+}
+@Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){
+    AksaraText(label,size=10f,color=AksaraColors.muted)
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=10.dp){
+        BasicTextField(value=value,onValueChange={onValue(it.take(if(password)4096 else 200))},
+            modifier=Modifier.fillMaxWidth().padding(9.dp),singleLine=true,enabled=enabled,
+            keyboardOptions=KeyboardOptions(keyboardType=if(password)KeyboardType.Password else KeyboardType.Text),
+            visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
+            textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp))
+    }
+}
