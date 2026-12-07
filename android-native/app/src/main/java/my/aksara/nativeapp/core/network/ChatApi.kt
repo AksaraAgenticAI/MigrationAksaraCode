@@ -113,6 +113,12 @@ internal fun publicEvidenceEligible(question:String):Boolean{
     return !plan.optBoolean("private")&&(plan.optBoolean("search")||plan.optBoolean("url"))
 }
 
+internal fun publicEvidencePayload(question:String):JSONObject {
+    require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
+    return JSONObject().put("question",question).put("thoughtMode","gelap")
+        .put("contextFallback",false).put("mediaFallback",false)
+}
+
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
@@ -123,12 +129,14 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
     // Only a new, standalone public query can cross into the existing gateway.
     // The personal session, credentials, history and attachments never accompany it.
-    internal fun forPublicEvidence(question:String):ChatApi {
-        val personal=personalSession?:return this
-        check(personal.publicResearchAllowed&&publicEvidenceEligible(question)){
-            "Public research requires an enabled public-evidence permission and a non-private standalone query."
+    internal fun publicEvidenceChat(question:String):Flow<ChatEvent> {
+        val personal=requireNotNull(personalSession){"No personal inference session."}
+        check(personal.publicResearchAllowed){
+            "Public research requires an enabled public-evidence permission."
         }
-        return ChatApi(origin,client,nativeCore,nativeOrigin)
+        // Return only the isolated query's response, never an unrestricted
+        // gateway transport that another caller could reuse with private context.
+        return ChatApi(origin,client,nativeCore,nativeOrigin).chat(publicEvidencePayload(question))
     }
     internal fun usesPersonalInference()=personalSession!=null
     internal suspend fun generatePersonalMedia(task:PersonalMediaRequest):ByteArray{
