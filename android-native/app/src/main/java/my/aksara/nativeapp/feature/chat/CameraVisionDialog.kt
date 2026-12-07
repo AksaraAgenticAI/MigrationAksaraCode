@@ -256,7 +256,7 @@ internal fun CameraVisionDialog(
                                 takingPhoto = true
                                 capture.targetRotation = previewView?.display?.rotation ?: android.view.Surface.ROTATION_0
                                 val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
-                                val photo = File(folder, "aksara-\${System.currentTimeMillis()}.jpg")
+                                val photo = File(folder, "aksara-${System.currentTimeMillis()}.jpg")
                                 val output = ImageCapture.OutputFileOptions.Builder(photo).build()
                                 runCatching {
                                     capture.takePicture(output, ContextCompat.getMainExecutor(context),
@@ -265,7 +265,7 @@ internal fun CameraVisionDialog(
                                                 if (activeSession !== session) { photo.delete(); return }
                                                 takingPhoto = false
                                                 runCatching {
-                                                    FileProvider.getUriForFile(context, "\${context.packageName}.autonomous.files", photo)
+                                                    FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", photo)
                                                 }.onSuccess {
                                                     capturedUri = it
                                                     cameraError = null
