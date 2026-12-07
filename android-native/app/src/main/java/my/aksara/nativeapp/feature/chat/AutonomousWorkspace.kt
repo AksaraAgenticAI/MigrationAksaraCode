@@ -221,6 +221,12 @@ internal object AutonomousWorkspace {
             try{
                 val output=if(step.operation==Operation.RESEARCH){
                     emit("autonomous.research","running")
+                    // Never disclose a model-generated topic or document-derived
+                    // material to a second provider without a fresh user request.
+                    require(!api.usesPersonalInference()||
+                        (step.objective==input&&prior.isEmpty()&&!input.contains("[PROJECT_CONTEXT]")&&!input.contains("User-provided document data"))){
+                        "Personal project research requires an explicit standalone public topic; use Deep Research separately."
+                    }
                     research(context,api,id,step.objective,emit)
                 }else{
                     val kind=AutonomousCore.Kind.valueOf(step.operation.name)
