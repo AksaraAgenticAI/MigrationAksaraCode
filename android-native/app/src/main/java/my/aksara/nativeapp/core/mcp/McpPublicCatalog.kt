@@ -27,6 +27,9 @@ internal object McpPublicCatalog {
             setOf("search_cloudflare_documentation", "docs", "search"))
     )
 
+    fun matchesEndpoint(entry: Entry, endpoint: String, authenticated: Boolean): Boolean =
+        endpoint == entry.endpoint || (authenticated && entry.id == "public-exa" && endpoint == "https://mcp.exa.ai/mcp?login")
+
     fun find(id: String): Entry? = entries.firstOrNull { it.id == id }
     fun isReserved(id: String): Boolean = id.startsWith("public-")
 }
