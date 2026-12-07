@@ -56,3 +56,9 @@ Canonical learned-skill persistence: encrypted context has an additive skillLedg
 
 ## Skill registry cross-check
 Compared the complete pinned Kotlin catalogue (100 native + 50 external adaptations) with the Gateway catalogue: 150 IDs in identical order, no domain/title/guidance mismatches, external alias arrays also match. Added this comparison to the existing Node contract tests. Manual Skill Plugins suppress overlapping automatic playbooks before the four-item selection cap, retaining eligible cognitive and real document/media guidance. Android and Gateway enforce the same eligibility rule. No new skill, model or engine.
+
+## Legacy and package evidence review
+- CodeEngineWebRuntime is inactive in AksaraOverlay: early return for code/terminal/engines precedes the old CodeEngineContent case. The browser-runtime class has an instrumentation test. Retain as a compatibility/test surface, not a second active engine.
+- Current Cloud Studio is active. LegacyStudioContent has no caller in default-branch search; LocalSDTurboEngine and LocalModelManager have no active callers observed, and Gradle excludes SD-Turbo JNI packaging. Retain inactive sources and user model data; code-search is not whole-program proof.
+- Cortex #465 passed signing/parity, unit tests and both APKs with verified cache. Full inventory: 183270 regular APK/rootfs entries, 978 dpkg package records and 937 regular copyright documents. These counts do not establish legal clearance.
+- Resolve copyright aliases inside the archive and cross-check actual installed versions against the checksummed build receipt. Publish package receipt and verification JSON. Exact version evidence is not reproducibility; apt snapshot pinning, build dates, npm integrity provenance and cold-cache byte reproduction remain unresolved. Workstation recipe/cache inputs unchanged.

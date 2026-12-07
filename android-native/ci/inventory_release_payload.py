@@ -4,7 +4,7 @@
 Evidence collection only. Unknown source/license mappings remain explicit.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, pathlib, re, subprocess, tarfile, zipfile
+import argparse, csv, hashlib, json, pathlib, posixpath, re, subprocess, tarfile, zipfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -80,11 +80,17 @@ def apk_inventory(path):
     return rows
 
 def tar_inventory(path):
-    rows=[]; packages=[]; package_docs={}; owners={}
+    rows=[]; packages=[]; package_docs={}; owners={}; links={}
     with open_tar(path) as t:
         for m in t:
             name=m.name.removeprefix('./').lstrip('/')
             if '..' in pathlib.PurePosixPath(name).parts: raise SystemExit(f'Unsafe archive path: {name}')
+            if m.issym() or m.islnk():
+                target=m.linkname
+                if m.issym() and not target.startswith('/'):
+                    target=posixpath.join(posixpath.dirname(name),target)
+                links[name]=posixpath.normpath('/'+target.lstrip('/')).lstrip('/')
+                continue
             if not m.isfile(): continue
             f=t.extractfile(m)
             if f is None: continue
@@ -113,6 +119,21 @@ def tar_inventory(path):
                         packages.append({k:fields.get(k,'') for k in ('Package','Version','Architecture','Source','Status')})
             if name.startswith('usr/share/doc/') and name.endswith('/copyright'):
                 package_docs[name]=digest
+    # Resolve copyright aliases only inside the archive, with a bounded chain.
+    def copyright_target(name):
+        seen=set()
+        for _ in range(32):
+            if name in seen: return None
+            seen.add(name)
+            if name in package_docs: return name
+            parts=name.split('/')
+            for i in range(len(parts),0,-1):
+                prefix='/'.join(parts[:i])
+                if prefix in links:
+                    name=posixpath.join(links[prefix],*parts[i:])
+                    break
+            else: return None
+        return None
     pkg_by_name={}
     for package in packages:
         pkg_by_name[package['Package']+':'+package['Architecture']]=package
@@ -124,14 +145,49 @@ def tar_inventory(path):
             row['package_sources']=[pkg_by_name.get(n,{}) for n in names]
             for n in names:
                 doc='usr/share/doc/'+n.split(':',1)[0]+'/copyright'
-                if doc in package_docs:
-                    row.setdefault('copyright_evidence',[]).append({'path':doc,'sha256':package_docs[doc]})
+                target=copyright_target(doc)
+                if target:
+                    row.setdefault('copyright_evidence',[]).append({'path':doc,'resolved_path':target,'sha256':package_docs[target]})
+    for package in packages:
+        doc='usr/share/doc/'+package['Package']+'/copyright'
+        target=copyright_target(doc)
+        if target:
+            package['copyright_evidence']={'path':doc,'resolved_path':target,'sha256':package_docs[target]}
     return rows,packages,package_docs
+
+def verify_package_manifest(packages, manifest):
+    """Compare installed versions against the checksummed workstation receipt."""
+    expected={}
+    for line in manifest.read_text(encoding='utf-8').splitlines():
+        parts=line.split('\t')
+        if len(parts)==4 and parts[2] in {'npm-registry','pure-python-wheel'}: continue
+        if len(parts)!=3 or not all(parts):
+            raise SystemExit('Malformed Ubuntu package manifest row')
+        name,version,arch=parts
+        key=(name,arch)
+        if key in expected: raise SystemExit('Duplicate Ubuntu package manifest row: '+name)
+        expected[key]=version
+    installed=[p for p in packages if p.get('Status','').endswith(' ok installed')]
+    if not installed: raise SystemExit('No installed Ubuntu package records')
+    actual={}
+    for p in installed:
+        key=(p['Package'],p['Architecture'])
+        if key in actual: raise SystemExit('Duplicate installed Ubuntu package: '+p['Package'])
+        actual[key]=p['Version']
+    mismatches=[f'{name}:{arch}' for (name,arch),version in actual.items() if expected.get((name,arch))!=version]
+    if mismatches: raise SystemExit('Ubuntu build receipt mismatch: '+', '.join(mismatches[:20]))
+    return {'installed_packages':len(installed),'matched_installed_versions':len(actual),
+            'receipt_records_not_installed':len(set(expected)-set(actual)),
+            'packages_with_copyright_evidence':sum('copyright_evidence' in p for p in installed),
+            'packages_missing_copyright_evidence':sorted(f"{p['Package']}:{p['Architecture']}" for p in installed if 'copyright_evidence' not in p),
+            'reproducibility':'PACKAGE_VERSION_MATCH_ONLY; byte reproducibility not asserted',
+            'license_clearance':'NOT_ASSERTED'}
 
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--apk',type=pathlib.Path,required=True)
     ap.add_argument('--archive',type=pathlib.Path)
+    ap.add_argument('--package-manifest',type=pathlib.Path)
     ap.add_argument('--source-commit',required=True)
     ap.add_argument('--output',type=pathlib.Path,required=True)
     a=ap.parse_args()
@@ -153,6 +209,11 @@ def main():
       'rootfs_copyright_documents':[{'path':k,'sha256':v} for k,v in sorted(docs.items())],
       'files':rows}
     a.output.mkdir(parents=True,exist_ok=True)
+    if a.package_manifest:
+        if not a.archive: raise SystemExit('Package manifest requires rootfs archive')
+        result['package_verification']=verify_package_manifest(packages,a.package_manifest)
+        (a.output/'ubuntu-package-verification.json').write_text(json.dumps(result['package_verification'],indent=2,sort_keys=True)+'\n')
+        print(json.dumps(result['package_verification'],sort_keys=True))
     (a.output/'release-payload-inventory.json').write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
     with (a.output/'release-payload-inventory.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=['path','category','bytes','sha256','origin','license_evidence']);w.writeheader()

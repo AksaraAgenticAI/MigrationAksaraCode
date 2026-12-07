@@ -367,6 +367,7 @@ jobs:
           python3 android-native/ci/inventory_release_payload.py \
             --apk "$apk" \
             --archive workstation-payload/bootstrap-arm64.tar.zst \
+            --package-manifest workstation-payload/ubuntu-packages.tsv \
             --source-commit "$GITHUB_SHA" \
             --output delivery
           cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
@@ -386,7 +387,7 @@ jobs:
             done
             cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
           fi
-          (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv > SHA256SUMS)
+          (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv > SHA256SUMS)
       - name: Build Basic APK from the same verified workstation and signing identity
         working-directory: android-native
         env:
@@ -444,7 +445,7 @@ jobs:
           stat -c "%n: %s bytes" "$full" "$apk"
           python3 ci/verify_dual_distribution.py "$full" "$apk" "$tag"
           python3 ci/inventory_release_payload.py --apk "$apk" --source-commit "$GITHUB_SHA" --output ../delivery/basic-inventory
-          (cd ../delivery && sha256sum -- *.apk *.tar.gz *APK-SIGNATURE.txt *APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv basic-inventory/release-payload-inventory.json basic-inventory/release-payload-inventory.csv > SHA256SUMS)
+          (cd ../delivery && sha256sum -- *.apk *.tar.gz *APK-SIGNATURE.txt *APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv basic-inventory/release-payload-inventory.json basic-inventory/release-payload-inventory.csv > SHA256SUMS)
           echo "Basic APK: $(stat -c %s "$apk") bytes; Full APK: $(stat -c %s "$full") bytes" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -501,7 +502,7 @@ jobs:
             test "$(stat -c %s "$file")" -lt 2147483648 || { echo "::error::GitHub asset exceeds 2 GiB: $file"; exit 1; }
           done
           cp workstation-payload/bootstrap-arm64.tar.zst delivery/
-          (cd delivery && sha256sum -- *.apk bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz > SHA256SUMS.txt)
+          (cd delivery && sha256sum -- *.apk bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz ubuntu-packages.tsv ubuntu-package-verification.json > SHA256SUMS.txt)
           # Draft first: never expose Basic before its exact payload is downloadable.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
             # Only resume a draft for this exact commit. Never mutate a
@@ -521,6 +522,7 @@ jobs:
             delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk \
             delivery/bootstrap-arm64.tar.zst delivery/workstation-manifest.json \
             delivery/SHA256SUMS.txt delivery/stockfish-19-corresponding-source.tar.gz \
+            delivery/ubuntu-packages.tsv delivery/ubuntu-package-verification.json \
             --repo "$GITHUB_REPOSITORY"
           gh release edit "$tag" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
           echo "Basic and Full: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

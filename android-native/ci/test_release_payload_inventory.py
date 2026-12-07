@@ -46,6 +46,26 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(binary['copyright_evidence'][0]['path'],'usr/share/doc/bash/copyright')
             self.assertEqual(len(docs),1)
 
+    def test_shared_copyright_and_manifest_verification(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d)/'root.tar.gz'
+            manifest=pathlib.Path(d)/'ubuntu-packages.tsv'
+            manifest.write_text('sample\t1.0\tarm64\npnpm\t10\tnpm-registry\tsha512-fixture\n')
+            with tarfile.open(p,'w:gz') as t:
+                items={
+                    'var/lib/dpkg/status':b'Package: sample\nVersion: 1.0\nArchitecture: arm64\nStatus: install ok installed\n\n',
+                    'usr/share/doc/shared/copyright':b'license notice',
+                }
+                for n,data in items.items():
+                    m=tarfile.TarInfo(n);m.size=len(data);t.addfile(m,io.BytesIO(data))
+                link=tarfile.TarInfo('usr/share/doc/sample');link.type=tarfile.SYMTYPE;link.linkname='shared';t.addfile(link)
+            _,packages,_=mod.tar_inventory(p)
+            self.assertEqual(packages[0]['copyright_evidence']['resolved_path'],'usr/share/doc/shared/copyright')
+            self.assertEqual(mod.verify_package_manifest(packages,manifest)['matched_installed_versions'],1)
+            manifest.write_text('sample\t2.0\tarm64\n')
+            with self.assertRaisesRegex(SystemExit,'receipt mismatch'):
+                mod.verify_package_manifest(packages,manifest)
+
     def test_streaming_apk_does_not_use_read_all(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/'app.apk'
