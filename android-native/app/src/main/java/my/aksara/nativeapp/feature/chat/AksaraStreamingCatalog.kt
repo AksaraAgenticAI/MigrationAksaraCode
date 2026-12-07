@@ -56,6 +56,10 @@ internal data class AksaraStreamTrack(
  * Native provider adapters. Catalog search runs off the main thread; playback is handed
  * to Media3 as the provider's actual stream URL. No page scraping or embedded web player.
  */
+internal const val DEFAULT_RADIO_COUNTRY = "Malaysia"
+internal const val AKSARA_MUSIC_PREFERENCES = "aksara_music_preferences"
+internal const val RADIO_COUNTRY_PREFERENCE_KEY = "radio_country"
+
 internal object AksaraStreamingCatalog {
     private val client = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -64,16 +68,18 @@ internal object AksaraStreamingCatalog {
         .followRedirects(true)
         .build()
 
-    suspend fun search(provider: AksaraStreamProvider, query: String): List<AksaraStreamTrack> =
-        withContext(Dispatchers.IO) {
-            val cleanQuery = query.trim()
-            if (cleanQuery.isEmpty()) return@withContext emptyList()
-            when (provider) {
-                AksaraStreamProvider.AUDIUS -> searchAudius(cleanQuery)
-                AksaraStreamProvider.JAMENDO -> searchJamendo(cleanQuery)
-                AksaraStreamProvider.RADIO_BROWSER -> searchRadioBrowser(cleanQuery)
-            }
+    suspend fun search(
+        provider: AksaraStreamProvider,
+        query: String,
+        radioCountry: String = DEFAULT_RADIO_COUNTRY
+    ): List<AksaraStreamTrack> = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        when (provider) {
+            AksaraStreamProvider.AUDIUS -> if (cleanQuery.isBlank()) emptyList() else searchAudius(cleanQuery)
+            AksaraStreamProvider.JAMENDO -> if (cleanQuery.isBlank()) emptyList() else searchJamendo(cleanQuery)
+            AksaraStreamProvider.RADIO_BROWSER -> searchRadioBrowser(cleanQuery, radioCountry)
         }
+    }
 
     private fun searchAudius(query: String): List<AksaraStreamTrack> {
         val apiKey = BuildConfig.AUDIUS_API_KEY
@@ -186,17 +192,18 @@ internal object AksaraStreamingCatalog {
         return discovered ?: "de1.api.radio-browser.info"
     }
 
-    private fun searchRadioBrowser(query: String): List<AksaraStreamTrack> {
-        val url = HttpUrl.Builder()
+    private fun searchRadioBrowser(query: String, country: String): List<AksaraStreamTrack> {
+        val urlBuilder = HttpUrl.Builder()
             .scheme("https")
             .host(radioBrowserHost())
             .addPathSegments("json/stations/search")
-            .addQueryParameter("name", query)
+            .addQueryParameter("country", country.trim().ifBlank { DEFAULT_RADIO_COUNTRY })
             .addQueryParameter("limit", "25")
             .addQueryParameter("hidebroken", "true")
             .addQueryParameter("order", "clickcount")
             .addQueryParameter("reverse", "true")
-            .build()
+        if (query.isNotBlank()) urlBuilder.addQueryParameter("name", query)
+        val url = urlBuilder.build()
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "AksaraAI/1.0 (native Android media player)")
