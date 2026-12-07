@@ -54,6 +54,29 @@ class DistributionTest(unittest.TestCase):
             archive.write_bytes(b"z"*8192)
             with self.assertRaisesRegex(AssertionError,"hash mismatch"):
                 dual.release_tag(basic,archive,manifest,sha,"123")
+    def test_publication_mode_keeps_oversized_full_in_verified_ci_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            basic,full,payload=[Path(directory)/name for name in ("basic.apk","full.apk","bootstrap.tar.zst")]
+            basic.write_bytes(b"a"*10)
+            full.write_bytes(b"b"*99)
+            payload.write_bytes(b"p"*80)
+            self.assertEqual(dual.publication_mode(basic,full,payload,limit=100),"dual")
+            full.write_bytes(b"b"*100)
+            self.assertEqual(dual.publication_mode(basic,full,payload,limit=100),"basic-with-workstation")
+            full.write_bytes(b"b"*101)
+            self.assertEqual(dual.publication_mode(basic,full,payload,limit=100),"basic-with-workstation")
+            payload.write_bytes(b"p"*100)
+            with self.assertRaisesRegex(AssertionError,"Required GitHub release asset"):
+                dual.publication_mode(basic,full,payload,limit=100)
+            payload.write_bytes(b"p"*80)
+            basic.write_bytes(b"a"*100)
+            with self.assertRaisesRegex(AssertionError,"Required GitHub release asset"):
+                dual.publication_mode(basic,full,payload,limit=100)
+            basic.write_bytes(b"a"*10)
+            full.unlink()
+            with self.assertRaisesRegex(AssertionError,"Missing or empty asset"):
+                dual.publication_mode(basic,full,payload,limit=100)
+
     def test_corrupt_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(AssertionError):

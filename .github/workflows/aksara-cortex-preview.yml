@@ -493,7 +493,7 @@ jobs:
         with:
           name: Cortex-Full-Workstation-ARM64
           path: workstation-payload
-      - name: Publish verified Basic and Full APKs as a QA pre-release
+      - name: Publish verified APKs and workstation as a QA pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -504,11 +504,26 @@ jobs:
           # Release-only retries must use the attempt baked into Basic, not
           # the new workflow run attempt. Also bind the public payload bytes.
           tag="$(python3 android-native/ci/verify_dual_distribution.py --release-tag delivery/Aksara-Basic-arm64.apk workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID")"
-          for file in delivery/*.apk workstation-payload/bootstrap-arm64.tar.zst; do
-            test "$(stat -c %s "$file")" -lt 2147483648 || { echo "::error::GitHub asset exceeds 2 GiB: $file"; exit 1; }
-          done
+          mode="$(python3 android-native/ci/verify_dual_distribution.py --publication-mode delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk workstation-payload/bootstrap-arm64.tar.zst)"
+          full_bytes="$(stat -c %s delivery/Aksara-Full-arm64.apk)"
+          apks=(Aksara-Basic-arm64.apk)
+          title="Aksara AI Beta Basic ARM64 + Workstation (QA)"
+          distribution="Basic installs as one APK and downloads its verified workstation after SETUJU. Full was built and verified but exceeds GitHub's 2 GiB per-asset limit ($full_bytes bytes); the original offline APK remains in the Aksara-Cortex-Foundation-QA artifact for this run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No functionality or workstation packages were removed. Full is not a published release asset."
+          if [[ "$mode" == dual ]]; then
+            apks+=(Aksara-Full-arm64.apk)
+            title="Aksara AI Beta Basic & Full ARM64 (QA)"
+            distribution="Same application and version. Basic downloads its verified workstation after SETUJU; Full includes the same workstation."
+          else
+            echo "::warning::Verified Full APK ($full_bytes bytes) exceeds GitHub release asset limit; retained in CI artifact. Publishing Basic with exact workstation."
+          fi
           cp workstation-payload/bootstrap-arm64.tar.zst delivery/
-          (cd delivery && sha256sum -- *.apk bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz ubuntu-packages.tsv ubuntu-package-verification.json > SHA256SUMS.txt)
+          (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz ubuntu-packages.tsv ubuntu-package-verification.json > SHA256SUMS.txt)
+          publish=()
+          for file in "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt stockfish-19-corresponding-source.tar.gz ubuntu-packages.tsv ubuntu-package-verification.json; do
+            test -s "delivery/$file" && test "$(stat -c %s "delivery/$file")" -lt 2147483648 || { echo "::error::Invalid GitHub release asset: $file"; exit 1; }
+            publish+=("delivery/$file")
+          done
+          notes="$distribution Experimental SDK 35 Cortex Native Agent build from $GITHUB_SHA. Physical-device execution and full distribution-license audit remain pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
           # Draft first: never expose Basic before its exact payload is downloadable.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
             # Only resume a draft for this exact commit. Never mutate a
@@ -521,14 +536,22 @@ jobs:
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --draft --prerelease --latest=false \
-            --title "Aksara AI Beta Basic & Full ARM64 (QA)" \
-            --notes "Same application and version. Basic downloads its verified workstation after SETUJU; Full includes the same workstation. Experimental SDK 35 Cortex Native Agent build from $GITHUB_SHA. Physical-device execution and full distribution-license audit remain pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+            --title "$title" --notes "$notes"
           fi
-          gh release upload "$tag" --clobber \
-            delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk \
-            delivery/bootstrap-arm64.tar.zst delivery/workstation-manifest.json \
-            delivery/SHA256SUMS.txt delivery/stockfish-19-corresponding-source.tar.gz \
-            delivery/ubuntu-packages.tsv delivery/ubuntu-package-verification.json \
-            --repo "$GITHUB_REPOSITORY"
-          gh release edit "$tag" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
-          echo "Basic and Full: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
+          gh release upload "$tag" --clobber "${publish[@]}" --repo "$GITHUB_REPOSITORY"
+          # Check the actual server-side asset set and sizes before exposing Basic.
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release-assets.json"
+          python3 - "$RUNNER_TEMP/release-assets.json" "${publish[@]}" <<'PY'
+          import json, pathlib, sys
+          expected={pathlib.Path(p).name:pathlib.Path(p).stat().st_size for p in sys.argv[2:]}
+          assets=json.load(open(sys.argv[1]))["assets"]
+          observed={a["name"]:a["size"] for a in assets}
+          assert observed==expected, (observed,expected)
+          PY
+          gh release edit "$tag" --title "$title" --notes "$notes" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          {
+            echo "Distribution: $mode"
+            echo "Verified Full APK size: $full_bytes bytes"
+            echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
+            if [[ "$mode" != dual ]]; then echo "Full offline APK: CI artifact Aksara-Cortex-Foundation-QA (not a release asset)"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
