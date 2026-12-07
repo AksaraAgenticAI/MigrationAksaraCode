@@ -151,7 +151,31 @@ def main():
         reports = list(pool.map(smoke, CATALOG))
     print(json.dumps(reports, indent=2))
     Path("mcp-live-probe.json").write_text(json.dumps(reports,indent=2))
-    return 0 if all(r["status"]=="passed" for r in reports) else 1
+    # Known external access denials are diagnostic warnings, not Android regressions.
+    # Keep the raw failed status in the JSON report. All other failures remain fatal.
+    blocked_endpoints = {"https://mcp.exa.ai/mcp", "https://docs.mcp.cloudflare.com/mcp"}
+    def known_access_denial(report):
+        return (report["endpoint"] in blocked_endpoints
+                and report["stage"] == "initialize"
+                and report.get("error") == "HTTP 403"
+                and report.get("oauth_metadata_status") == 403
+                and report.get("authentication_challenge") is False)
+    for report in reports:
+        if known_access_denial(report):
+            print(f'::warning title=MCP provider access denied::{report["server"]}: initialize and OAuth metadata returned HTTP 403; runtime execution remains unverified.')
+    passed = sum(r["status"] == "passed" for r in reports)
+    blocked = sum(known_access_denial(r) for r in reports)
+    failed = len(reports) - passed - blocked
+    summary = f"MCP live: {passed}/{len(reports)} passed, {blocked} known external access denials, {failed} unexpected failures."
+    print(summary)
+    import os
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+            out.write(summary + "\n\n")
+            for report in reports:
+                status = "BLOCKED (HTTP 403; not verified)" if known_access_denial(report) else report["status"].upper()
+                out.write(f'- {report["server"]}: {status}\n')
+    return 1 if failed else 0
 
 if __name__ == "__main__":
     raise SystemExit(main())
