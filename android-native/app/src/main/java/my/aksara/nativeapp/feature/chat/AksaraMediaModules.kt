@@ -421,6 +421,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var rotation by remember{mutableIntStateOf(0)}
     var overlayText by remember{mutableStateOf("")}
     var exporting by remember{mutableStateOf(false)}
+    // Rendering belongs to the editor lifecycle. A completed render is committed
+    // synchronously to the media store on IO, and abandoned renders are cleaned.
+    val exportOwner=remember{VideoEditorExportOwner()}
+    DisposableEffect(exportOwner){onDispose{exportOwner.cancel()}}
     var filter by remember{mutableStateOf("Original")}
     var transition by remember{mutableStateOf("Cut")}
     var fadeDurationMs by remember{mutableFloatStateOf(350f)}
@@ -801,8 +805,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object:Transformer.Listener{
                 override fun onCompleted(composition:Composition,exportResult:ExportResult){
-                    scope.launch{
+                    if(!exportOwner.complete(output))return
+                    scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){
                         try{
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                             val values=ContentValues().apply{
                                 put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
                                 put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
@@ -824,6 +830,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 context.contentResolver.delete(target,null,null)
                                 throw error
                             }
+                            }
                             status=if(build.warnings.isEmpty())"Export V6 selesai · Movies/Aksara"
                                 else "Export selesai · Movies/Aksara · Nota: ${build.warnings.joinToString(" ")}"
                         }catch(error:Exception){
@@ -835,6 +842,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     }
                 }
                 override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){
+                    if(!exportOwner.complete(output))return
                     scope.launch{
                         status="Export gagal: ${exportException.message?: "ralat pemprosesan"}"
                         exporting=false
@@ -842,7 +850,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     }
                 }
             }).build()
+        exportOwner.attach(transformer,output)
         runCatching{transformer.start(composition.composition,output.absolutePath)}.onFailure{
+            exportOwner.cancel()
             status="Export gagal: ${it.message?: "ralat"}"
             exporting=false
             output.delete()
@@ -1001,4 +1011,21 @@ private fun queryDisplayName(context:Context,uri:Uri):String? {
 private fun formatMediaTime(ms:Long):String {
     val seconds=(ms.coerceAtLeast(0L)/1000L)
     return "%d:%02d".format(seconds/60,seconds%60)
+}
+
+/** Main-thread owned: ignore stale callbacks and never retain an abandoned cache output. */
+private class VideoEditorExportOwner {
+    private var transformer:Transformer?=null
+    private var output:File?=null
+    fun attach(value:Transformer,file:File){cancel();transformer=value;output=file}
+    fun complete(file:File):Boolean {
+        if(output!==file)return false
+        transformer=null;output=null
+        return true
+    }
+    fun cancel(){
+        val active=transformer;val file=output
+        transformer=null;output=null
+        try{active?.cancel()}finally{file?.delete()}
+    }
 }

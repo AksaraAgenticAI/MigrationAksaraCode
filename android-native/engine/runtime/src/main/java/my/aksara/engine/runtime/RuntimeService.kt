@@ -10,12 +10,34 @@ import java.util.concurrent.Executors
 class RuntimeService:Service() {
     private val worker=Executors.newSingleThreadExecutor()
     private val main=Handler(Looper.getMainLooper())
-    private var process:java.lang.Process?=null
+    @Volatile private var process:java.lang.Process?=null
+    // Only the owning request may cancel its isolated process. State is main-thread confined.
+    private var activeId:Int?=null
+    private var activeOwner:IBinder?=null
     private val messenger=Messenger(Handler(Looper.getMainLooper()){message ->
-        if(message.what==2){process?.destroyForcibly();Process.killProcess(Process.myPid());return@Handler true}
-        if(message.what!=1)return@Handler false
-        val reply=message.replyTo;val id=message.arg1;val code=message.data.getString("code").orEmpty();val language=message.data.getString("language").orEmpty()
-        val timeout=Runnable {try{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","Masa runtime tamat. Proses diasingkan telah ditamatkan.")}})}finally{process?.destroyForcibly();Process.killProcess(Process.myPid())}}
+        val id=message.arg1
+        val reply=message.replyTo
+        if(message.what==2){
+            if(activeId==id && reply?.binder==activeOwner){
+                process?.destroyForcibly()
+                Process.killProcess(Process.myPid())
+            }
+            return@Handler true
+        }
+        if(message.what!=1 || reply==null || id<=0)return@Handler false
+        if(activeId!=null){
+            runCatching{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","Runtime sedang digunakan. Cuba lagi selepas tugasan selesai.")}})}
+            return@Handler true
+        }
+        activeId=id
+        activeOwner=reply.binder
+        val code=message.data.getString("code").orEmpty();val language=message.data.getString("language").orEmpty()
+        val timeout=Runnable {
+            if(activeId==id && activeOwner==reply.binder){
+                try{runCatching{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","Masa runtime tamat. Proses diasingkan telah ditamatkan.")}})}}
+                finally{process?.destroyForcibly();Process.killProcess(Process.myPid())}
+            }
+        }
         main.postDelayed(timeout,6000)
         worker.submit {
             val data=Bundle()
@@ -43,9 +65,16 @@ class RuntimeService:Service() {
                 }
                 data.putString("output",output)
             }catch(e:Throwable){data.putString("error","$language: ${e.message?:e.javaClass.simpleName}")}
-            finally{process?.destroyForcibly();process=null;main.removeCallbacks(timeout)}
-            runCatching{reply.send(Message.obtain(null,1,id,0).apply{this.data=data})}
-            stopSelf()
+            finally{process?.destroyForcibly();process=null}
+            main.post {
+                main.removeCallbacks(timeout)
+                if(activeId==id && activeOwner==reply.binder){
+                    activeId=null
+                    activeOwner=null
+                    runCatching{reply.send(Message.obtain(null,1,id,0).apply{this.data=data})}
+                    stopSelf()
+                }
+            }
         };true
     })
     override fun onBind(intent:Intent):IBinder=messenger.binder
