@@ -34,6 +34,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -77,6 +78,7 @@ import kotlin.coroutines.resumeWithException
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.platform.NativeLocalOcr
 import java.io.File
 import java.util.UUID
 import android.graphics.BitmapFactory
@@ -138,7 +140,6 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var selectedOwnedFile by remember { mutableStateOf<File?>(null) }
     var saving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
-    var recordingFile by remember { mutableStateOf<File?>(null) }
     var extensionAvailable by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var opened by remember { mutableStateOf(true) }
 
@@ -167,9 +168,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         onClose()
     }
     fun publish(file: File, isVideo: Boolean) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)
         selectedOwnedFile = file
         selectedVideo = isVideo
-        selected = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)
+        selected = uri
         saved = false
         error = null
     }
@@ -182,6 +184,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         }
     }
     LaunchedEffect(Unit) { if (!permitted) permission.launch(Manifest.permission.CAMERA) }
+    var ocrResult by remember(selected) { mutableStateOf<String?>(null) }
+    var ocrLoading by remember(selected) { mutableStateOf(false) }
     val bitmap by produceState<ImageBitmap?>(null, selected, selectedVideo) {
         value = null
         if (!selectedVideo) value = selected?.let { decodeCameraVisionPreview(context, it) }
@@ -222,7 +226,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     front && hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
                     back -> CameraSelector.DEFAULT_BACK_CAMERA
                     hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
-                    else -> error("Tiada kamera pada peranti.")
+                    else -> kotlin.error("Tiada kamera pada peranti.")
                 }
                 // OEM computational modes are advertised only when verified for this lens.
                 val extensions = try { ExtensionsManager.getInstanceAsync(context, p).awaitCamera(context) }
@@ -273,7 +277,6 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     session = null
                     recording?.stop()
                     recording = null
-                    recordingFile = null
                     stopping = false
                     camera = null
                     capture = null
@@ -310,7 +313,6 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         if (isVideo) {
             val vc = video
             if (vc == null) { busy = false; return }
-            recordingFile = file
             seconds = 0L
             try {
                 vc.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
@@ -322,10 +324,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     if (event is VideoRecordEvent.Finalize) {
                         if (session !== token || !opened) { file.delete(); return@start }
                         recording = null
-                        recordingFile = null
-                        busy = false
+                            busy = false
                         stopping = false
-                        if (!event.hasError() && file.length() > 0) {
+                        if ((!event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED) && file.length() > 0) {
                             runCatching { publish(file, true) }.onFailure { file.delete(); fail("Video URI", it) }
                         } else {
                             file.delete()
@@ -336,7 +337,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     }
                 }
             } catch (failure: Exception) {
-                file.delete(); recordingFile = null; busy = false; fail("CameraX video start", failure)
+                file.delete(); busy = false; fail("CameraX video start", failure)
             }
         } else {
             val photo = capture
@@ -386,6 +387,27 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                         } }, modifier = Modifier.fillMaxSize(), onRelease = { it.stopPlayback() })
                     } else if (bitmap != null) Image(bitmap!!, "Pratonton", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     else Text("Pratonton imej", color = Color.White)
+                }
+                if (!selectedVideo && (mode == CameraUltimateMode.TEXT || mode == CameraUltimateMode.SCAN)) {
+                    ocrResult?.let { result ->
+                        Text(result, color = Color.White, fontSize = 13.sp,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(8.dp))
+                        AksaraButton("Salin teks", {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                .setPrimaryClip(ClipData.newPlainText("Camera Vision OCR", result))
+                        }, Modifier.fillMaxWidth())
+                    }
+                    AksaraButton(if (ocrLoading) "OCR" else "Ekstrak teks", {
+                        ocrLoading = true
+                        scope.launch {
+                            try {
+                                val result = readCameraOcr(context, uri)
+                                if (selected == uri) ocrResult = result
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (failure: Exception) { if (selected == uri) fail("Local OCR", failure) }
+                            finally { if (selected == uri) ocrLoading = false }
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = !ocrLoading && !saving)
                 }
                 if (!selectedVideo) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -498,6 +520,36 @@ private fun CameraControl(icon: Int, label: String, enabled: Boolean, action: ()
         Icon(painterResource(icon), contentDescription = label, tint = if (enabled) Color.White else Color.Gray,
             modifier = Modifier.size(24.dp))
     }
+}
+
+/** Bridge selected media to the existing bounded OCR engine. No upload or duplicate ML runtime. */
+private suspend fun readCameraOcr(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    val mime = context.contentResolver.getType(uri)
+    val suffix = when (mime) {
+        "image/jpeg", "image/jpg" -> ".jpg"
+        "image/png" -> ".png"
+        "image/webp" -> ".webp"
+        "image/bmp", "image/x-ms-bmp" -> ".bmp"
+        else -> kotlin.error("Format OCR tidak disokong.")
+    }
+    val temp = File.createTempFile("camera-ocr-", suffix, context.cacheDir)
+    try {
+        val limit = 22L * 1024L * 1024L
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= limit) { "Had OCR 22 MiB." }
+                    output.write(buffer, 0, count)
+                }
+            }
+        } ?: kotlin.error("Imej tidak dapat dibaca.")
+        NativeLocalOcr.read(context, temp)
+    } finally { temp.delete() }
 }
 
 private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean) = withContext(Dispatchers.IO) {
