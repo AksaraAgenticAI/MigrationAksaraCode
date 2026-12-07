@@ -116,7 +116,7 @@ private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
 /** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
 @androidx.annotation.OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 @Composable
-internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -> Unit) {
+internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -164,6 +164,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var focusStackAvailable by remember { mutableStateOf(false) }
     var fusionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var comparing by remember { mutableStateOf(false) }
+    var comparisonUri by remember { mutableStateOf<Uri?>(null) }
+    var referencePanel by remember { mutableStateOf(false) }
+    var visualReferences by remember { mutableStateOf<List<File>>(emptyList()) }
+    var referenceBusy by remember { mutableStateOf(false) }
+    var referenceMessage by remember { mutableStateOf<String?>(null) }
     var inspector by remember { mutableStateOf<CameraImageMetrics?>(null) }
     var barcode by remember { mutableStateOf<CameraBarcode?>(null) }
     var barcodeChecked by remember { mutableStateOf(false) }
@@ -211,6 +216,17 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             selected = uri
             saved = false
             error = null
+        }
+    }
+    val comparePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && uri != selected) comparisonUri = uri
+    }
+    val comparisonBitmap by produceState<ImageBitmap?>(null, comparisonUri) {
+        value = null
+        comparisonUri?.let { uri ->
+            try { value = CameraImagePipeline.preview(context,uri).asImageBitmap() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { value = null }
         }
     }
     fun pick() = picker.launch(PickVisualMediaRequest(if (mode.isVideo) ActivityResultContracts.PickVisualMedia.VideoOnly else ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -266,7 +282,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         selectedOwnedFile = null
         originalOwnedFile = null
         processedFile = null
-        onCaptured(uri, prompt)
+        onCaptured(listOf(uri), prompt)
+    }
+
+    fun deliverComparison(first: Uri, second: Uri) {
+        if (first == second) return
+        if (originalUri != first && originalUri != second) originalOwnedFile?.delete()
+        if (selected != first && selected != second) processedFile?.delete()
+        selectedOwnedFile = null
+        originalOwnedFile = null
+        processedFile = null
+        onCaptured(listOf(first,second), "Bandingkan dua imej ini. Jelaskan persamaan, perbezaan dan bukti visual. Jangan reka identiti atau maklumat yang tidak dapat dilihat.")
+    }
+    LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null }
+    LaunchedEffect(referencePanel) {
+        if (referencePanel) visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
@@ -660,11 +690,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         }
     }
 
-    Dialog(onDismissRequest = { if (!saving && !processing) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving && !processing, ::close)
+                CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving && !processing && !referenceBusy, ::close)
                 Text("Camera Vision", color = Color.White, fontSize = 16.sp)
                 if (selected == null)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -702,9 +732,70 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     else Text("Pratonton imej", color = Color.White)
                 }
                 if (!selectedVideo && !selectedRaw) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Compare", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy) {
+                            comparePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }.padding(8.dp))
+                        Text("Remember", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy) {
+                            referenceBusy = true
+                            scope.launch {
+                                try {
+                                    CameraVisualReferences.remember(context,uri)
+                                    referenceMessage = "Rujukan disimpan setempat"
+                                    visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (failure: Exception) { fail("Visual reference",failure) }
+                                finally { referenceBusy = false }
+                            }
+                        }.padding(8.dp))
+                        Text("References", color = Color.White, modifier = Modifier.clickable(enabled = !referenceBusy) {
+                            referencePanel = !referencePanel
+                        }.padding(8.dp))
+                    }
+                    val second = comparisonUri
+                    if (second != null) {
+                        Row(Modifier.fillMaxWidth().height(100.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            bitmap?.let { Image(it,"Imej pertama",Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
+                            comparisonBitmap?.let { Image(it,"Imej kedua",Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AksaraButton("Compare AI",{ deliverComparison(uri,second) },Modifier.weight(1f),
+                                enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading && comparisonBitmap != null)
+                            AksaraButton("Clear",{ comparisonUri = null },Modifier.weight(1f),enabled = !referenceBusy)
+                        }
+                    }
+                    if (referencePanel) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
+                            if (visualReferences.isEmpty()) Text("Tiada rujukan",color = Color.LightGray)
+                            visualReferences.forEach { ref ->
+                                Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(ref.lastModified())),
+                                        color = Color.White,fontSize = 11.sp,modifier = Modifier.weight(1f))
+                                    AksaraButton("Use",{
+                                        comparisonUri = CameraVisualReferences.uri(context,ref)
+                                        referencePanel = false
+                                    },enabled = !referenceBusy)
+                                    AksaraButton("Delete",{
+                                        referenceBusy = true
+                                        scope.launch {
+                                            try {
+                                                val target = CameraVisualReferences.uri(context,ref)
+                                                if (comparisonUri == target) comparisonUri = null
+                                                CameraVisualReferences.delete(context,ref)
+                                                visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
+                                            } catch (cancelled: CancellationException) { throw cancelled }
+                                            catch (failure: Exception) { fail("Visual reference delete",failure) }
+                                            finally { referenceBusy = false }
+                                        }
+                                    },enabled = !referenceBusy)
+                                }
+                            }
+                        }
+                    }
+                    referenceMessage?.let { Text(it,color = Color.LightGray,fontSize = 11.sp) }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CameraImageEffect.entries.forEach { effect ->
-                            Text(effect.label, color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting) {
+                            Text(effect.label, color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy) {
                                 processing = true
                                 val source = originalUri ?: uri
                                 scope.launch {
@@ -795,12 +886,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 }
                 if (!selectedVideo && !selectedRaw) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraButton("Fahami imej", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
-                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
+                        AksaraButton("Fahami imej", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!selectedRaw) AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
+                    if (!selectedRaw) AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     AksaraButton(if (saved) "Disimpan" else "Simpan", {
                         saving = true
                         val isVideo = selectedVideo
@@ -815,7 +906,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                         selectedOwnedFile?.delete(); originalOwnedFile?.delete(); processedFile?.delete()
                         selectedOwnedFile = null; originalOwnedFile = null; originalUri = null; processedFile = null
                         comparing = false; inspector = null; selected = null; error = null
-                    }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
+                    }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                 }
             } else {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {

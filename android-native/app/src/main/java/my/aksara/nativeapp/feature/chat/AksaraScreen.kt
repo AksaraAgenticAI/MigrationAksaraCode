@@ -448,7 +448,13 @@ const val WelcomeText = "Good to see you, curious mind."
             CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
                 CameraVisionDialog(
                     onClose={ cameraVisionOpen=false },
-                    onCaptured={ uri, prompt -> cameraVisionOpen=false; cameraVisionPrompt=prompt.takeIf { it.isNotBlank() }; beginAttachmentRead(listOf(uri)) }
+                    onCaptured={ uris, prompt ->
+                        if (attachmentLoading || attachments.size + uris.size > 4) {
+                            attachmentError="Maksimum 4 lampiran bagi satu mesej."
+                        } else {
+                            cameraVisionOpen=false; cameraVisionPrompt=prompt.takeIf { it.isNotBlank() }; beginAttachmentRead(uris)
+                        }
+                    }
                 )
             }
         }
