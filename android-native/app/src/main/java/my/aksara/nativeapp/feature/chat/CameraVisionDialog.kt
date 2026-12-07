@@ -19,6 +19,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
@@ -28,6 +29,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +83,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.platform.NativeLocalOcr
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 import androidx.compose.ui.graphics.asImageBitmap
 
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
@@ -132,6 +135,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var stopping by remember { mutableStateOf(false) }
     var seconds by remember { mutableLongStateOf(0L) }
     var paused by remember { mutableStateOf(false) }
+    var grid by remember { mutableStateOf(false) }
+    var timer by remember { mutableIntStateOf(0) }
+    var countdown by remember { mutableIntStateOf(0) }
+    var liveQuality by remember { mutableStateOf<CameraLiveQuality?>(null) }
     var quality by remember { mutableStateOf(Quality.FHD) }
     var availableQualities by remember { mutableStateOf<List<Quality>>(emptyList()) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -241,11 +248,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             busy = false
             stopping = false
             paused = false
+            countdown = 0
+            liveQuality = null
             torch = false
             exposure = 0
             error = null
             var provider: ProcessCameraProvider? = null
             val owned = mutableListOf<UseCase>()
+            var analysis: ImageAnalysis? = null
+            var analysisExecutor: java.util.concurrent.ExecutorService? = null
             var state: androidx.lifecycle.LiveData<CameraState>? = null
             val streamObserver = Observer<PreviewView.StreamState> {
                 if (session === token) streaming = it == PreviewView.StreamState.STREAMING
@@ -301,7 +312,32 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     owned.add(photo)
                     capture = photo
                 }
-                val bound = p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                if (mode in setOf(CameraUltimateMode.VISION, CameraUltimateMode.TEXT, CameraUltimateMode.SCAN)) {
+                    val worker = Executors.newSingleThreadExecutor()
+                    analysisExecutor = worker
+                    val meter = CameraLiveMeter(context) { sample ->
+                        executor.execute { if (session === token) liveQuality = sample }
+                    }
+                    val analyzer = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setTargetResolution(android.util.Size(640, 480)).build()
+                    analysis = analyzer
+                    analyzer.setAnalyzer(worker, meter)
+                    owned.add(analyzer)
+                }
+                val bound = try {
+                    p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                } catch (failure: Exception) {
+                    // Some devices cannot bind preview, JPEG and analysis simultaneously.
+                    val analyzer = analysis ?: throw failure
+                    analyzer.clearAnalyzer()
+                    p.unbind(*owned.toTypedArray())
+                    owned.remove(analyzer)
+                    analysisExecutor?.shutdown()
+                    analysisExecutor = null
+                    analysis = null
+                    p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                }
                 camera = bound
                 zoom = bound.cameraInfo.zoomState.value?.zoomRatio ?: 1f
                 state = bound.cameraInfo.cameraState
@@ -318,6 +354,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 state?.removeObserver(stateObserver)
                 if (session === token) {
                     session = null
+                    countdown = 0
+                    liveQuality = null
                     recording?.stop()
                     recording = null
                     stopping = false
@@ -327,6 +365,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     streaming = false
                     busy = false
                 }
+                analysis?.clearAnalyzer()
+                analysisExecutor?.shutdown()
                 if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
                 owned.filterIsInstance<Preview>().forEach { it.setSurfaceProvider(null) }
             }
@@ -407,6 +447,23 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         }
     }
 
+    var timerJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun triggerShutter() {
+        if (countdown > 0) { timerJob?.cancel(); countdown = 0; return }
+        if (timer == 0 || mode == CameraUltimateMode.VIDEO) { shutter(); return }
+        val token = session ?: return
+        countdown = timer
+        timerJob?.cancel()
+        timerJob = scope.launch {
+            while (countdown > 0 && session === token) {
+                delay(1000)
+                if (countdown <= 0 || session !== token) return@launch
+                countdown--
+                if (countdown == 0) { shutter(); return@launch }
+            }
+        }
+    }
+
     Dialog(onDismissRequest = { if (!saving && !processing) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -414,11 +471,23 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving && !processing, ::close)
                 Text("Camera Vision", color = Color.White, fontSize = 16.sp)
                 if (selected == null)
-                    CameraControl(R.drawable.ic_camera_ultimate_flash, "Lampu", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CameraControl(R.drawable.ic_camera_ultimate_grid, "Grid", !busy) { grid = !grid }
+                        if (mode != CameraUltimateMode.VIDEO) {
+                            Box(contentAlignment = Alignment.Center) {
+                                CameraControl(R.drawable.ic_camera_ultimate_timer, "Timer", !busy && countdown == 0) {
+                                    timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
+                                }
+                                if (timer > 0) Text(timer.toString(), color = Color.White, fontSize = 9.sp,
+                                    modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black, CircleShape).padding(2.dp))
+                            }
+                        }
+                        CameraControl(R.drawable.ic_camera_ultimate_flash, "Lampu", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
                         val target = !torch
                         camera?.cameraControl?.enableTorch(target)?.addListener({
                             torch = camera?.cameraInfo?.torchState?.value == androidx.camera.core.TorchState.ON
                         }, executor)
+                    }
                     }
                 else Spacer(Modifier.size(44.dp))
             }
@@ -459,8 +528,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             }.padding(8.dp))
                         }
                         if (processedFile != null) {
-                            Text(if (comparing) "Original" else "Compare", color = Color.White,
-                                modifier = Modifier.clickable(enabled = !processing && !saving) { comparing = !comparing }.padding(8.dp))
+                            Text(if (comparing) "Edited" else "Original", color = Color.White,
+                                modifier = Modifier.clickable(enabled = !processing && !saving) { comparing = !comparing; inspector = null }.padding(8.dp))
                             Text("Reset", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !ocrLoading && !inspecting) {
                                 selected = originalUri
                                 selectedOwnedFile = originalOwnedFile
@@ -549,6 +618,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             }.pointerInput(camera) {
                                 detectTransformGestures { _, _, factor, _ -> setZoom(zoom * factor) }
                             })
+                        if (grid) Canvas(Modifier.fillMaxSize()) {
+                            val line = Color.White.copy(alpha = 0.35f)
+                            for (i in 1..2) {
+                                val x = size.width * i / 3
+                                val y = size.height * i / 3
+                                drawLine(line, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height))
+                                drawLine(line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y))
+                            }
+                        }
+                        if (streaming) liveQuality?.let { sample ->
+                            Text("Light ${sample.light}%   Detail ${sample.detail}%",
+                                color = Color.White, fontSize = 12.sp,
+                                modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
+                        }
+                        if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
                         if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
                             color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xFFB00020), CircleShape).padding(8.dp))
@@ -579,21 +663,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
                     }.forEach { item ->
                         Text(item.label, color = if (item == mode) Color.White else Color.Gray,
-                            modifier = Modifier.clickable(enabled = !busy) { mode = item }.padding(vertical = 10.dp))
+                            modifier = Modifier.clickable(enabled = !busy && countdown == 0) { mode = item }.padding(vertical = 10.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    CameraControl(R.drawable.ic_camera_ultimate_gallery, "Galeri", !busy, ::pick)
+                    CameraControl(R.drawable.ic_camera_ultimate_gallery, "Galeri", !busy && countdown == 0, ::pick)
                     Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
                         .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
-                            onClickLabel = if (mode == CameraUltimateMode.VIDEO) "Rakaman" else "Ambil gambar", onClick = ::shutter),
+                            onClickLabel = if (mode == CameraUltimateMode.VIDEO) "Rakaman" else "Ambil gambar", onClick = ::triggerShutter),
                         contentAlignment = Alignment.Center) {
                         val red = mode == CameraUltimateMode.VIDEO
                         Box(Modifier.size(if (recording != null) 34.dp else 60.dp)
                             .background(if (red) Color(0xFFE43D45) else Color.White,
                                 if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
                     }
-                    CameraControl(R.drawable.ic_camera_ultimate_switch, "Tukar kamera", canSwitch && !busy) { front = !front }
+                    CameraControl(R.drawable.ic_camera_ultimate_switch, "Tukar kamera", canSwitch && !busy && countdown == 0) { front = !front }
                 }
                 if (mode == CameraUltimateMode.VIDEO) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
