@@ -108,6 +108,12 @@ internal class McpIntegrationService(context: Context) : Closeable {
         }
     }
 
+    suspend fun ensureConnected(id: String): List<StreamableMcpClient.Tool> {
+        val current = connectedTools(id)
+        if (isConnected(id) && current.isNotEmpty()) return current
+        return connectServer(id)
+    }
+
     suspend fun callTool(
         serverId: String,
         toolName: String,
@@ -116,7 +122,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
-        if (!isConnected(serverId)) connectServer(serverId)
+        if (!isConnected(serverId)) ensureConnected(serverId)
         val client = synchronized(lifecycleLock) {
             check(!closed)
             clients[serverId] ?: error("MCP connection was revoked.")
