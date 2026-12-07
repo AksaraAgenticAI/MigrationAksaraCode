@@ -16,7 +16,7 @@ import org.json.JSONObject
 internal class PersonalProviderVault(context:Context) {
     data class Profile(val provider:String,val model:String)
     internal class Credential(val profile:Profile,private val secret:String){
-        fun useKey(block:(String)->Unit)=block(secret)
+        suspend fun <T> useKey(block:suspend (String)->T):T=block(secret)
         internal fun encoded()=JSONObject().put("provider",profile.provider).put("model",profile.model).put("secret",secret)
         override fun toString()="[Personal credential redacted]"
     }
