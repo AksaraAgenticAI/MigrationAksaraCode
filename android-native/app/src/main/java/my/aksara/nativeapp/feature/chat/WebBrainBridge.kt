@@ -37,8 +37,10 @@ internal object WebBrainBridge {
         fileUploads: JSONArray? = null,
         learningLedger: my.aksara.nativeapp.core.storage.LearningLedger? = null,
         semanticTopics:List<String> = emptyList(),
-        historyAlreadySelected:Boolean = false
+        historyAlreadySelected:Boolean = false,
+        skillContext:String = ""
     ): JSONObject {
+        require(skillContext.toByteArray(Charsets.UTF_8).size <= OfficialSkillLibrary.MAX_CONTEXT_BYTES)
         // UnifiedContextEngine has already applied relevance, ordering and the
         // transport budget; never rerank its semantic/graph selections.
         val recent = if (historyAlreadySelected) {
@@ -67,6 +69,7 @@ internal object WebBrainBridge {
             .put("documentName", documentName.take(200))
             .put("media", media?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
             .put("fileUploads", fileUploads?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
+        if (skillContext.isNotBlank()) result.put("skillContext", skillContext)
         require(result.toString().toByteArray(Charsets.UTF_8).size <= 5_350_000) {
             "Jumlah mesej, sejarah dan lampiran melebihi had API 5.35 MB."
         }

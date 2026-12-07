@@ -931,7 +931,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }else emptyList()
                 val rawDocumentText = effective?.documentText ?: documentText
                 var documentTextForInference = rawDocumentText
-                if (rawDocumentText.isNotBlank() && !nativeAgent && !hasPlugin &&
+                if (rawDocumentText.isNotBlank() && !nativeAgent &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
                     try {
                         val documentEngine = ensureUnifiedContextEngine()
@@ -963,12 +963,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }, thoughtMode = state.value.mode,
                     summary = if(isolatedContext) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
                     memoryNotes = if(isolatedContext) "" else inferenceMemoryNotes, thoughtLedger = if(isolatedContext) emptyList() else savedContext.thoughtLedger,
-                    documentText = listOf(documentTextForInference,pluginContext).filter{it.isNotBlank()}.joinToString("\n\n"),
-                    documentName = (effective?.documentName ?: documentName).ifBlank{if(hasPlugin)"Selected official skills" else ""},
+                    documentText = if(BuildConfig.NATIVE_CORE_ENABLED) documentTextForInference else listOf(documentTextForInference,pluginContext).filter{it.isNotBlank()}.joinToString("\n\n"),
+                    documentName = (effective?.documentName ?: documentName).ifBlank{if(hasPlugin&&!BuildConfig.NATIVE_CORE_ENABLED)"Selected official skills" else ""},
                     media = effective?.let { JSONArray(it.mediaJson) },
                     fileUploads = effective?.let { JSONArray(it.receiptsJson) },
                     learningLedger=savedContext.learning,semanticTopics=semanticTopics,
-                    historyAlreadySelected=semanticContextEngine != null
+                    historyAlreadySelected=semanticContextEngine != null,
+                    skillContext=if(BuildConfig.NATIVE_CORE_ENABLED)pluginContext else ""
                 )
                 if(BuildConfig.NATIVE_CORE_ENABLED){
                     if(nativeEligible&&episode==null){
