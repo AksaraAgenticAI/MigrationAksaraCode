@@ -65,21 +65,35 @@ internal class McpIntegrationService(context: Context) : Closeable {
         name: String,
         endpoint: String,
         bearerToken: String? = null,
-        allowedTools: Set<String>
+        allowedTools: Set<String>,
+        oauth: McpServerRegistry.OAuthGrant? = null
     ): ServerSummary = synchronized(lifecycleLock) {
         check(!closed)
         id?.let(::disconnect)
         if (id != null && McpPublicCatalog.isReserved(id)) {
             val entry = requireNotNull(McpPublicCatalog.find(id))
-            require(name == entry.name && endpoint == entry.endpoint && bearerToken == null && allowedTools == entry.allowedTools) {
+            require(name == entry.name && endpoint == entry.endpoint && bearerToken == null && oauth == null && allowedTools == entry.allowedTools) {
                 "Public MCP registration must use the pinned catalog."
             }
         }
-        val row = registry.register(id, name, endpoint, bearerToken, allowedTools)
+        val row = registry.register(id, name, endpoint, bearerToken, allowedTools, oauth)
         ServerSummary(row.id, row.name, row.endpoint, row.allowedTools, row.createdAt)
     }
 
+    private fun expired(row: McpServerRegistry.Registration): Boolean =
+        row.oauth?.expiresAt?.let { it <= System.currentTimeMillis() + 30000L } == true
+
+    private suspend fun refreshIfNeeded(id: String) {
+        val current = registry.list().firstOrNull { it.id == id } ?: error("MCP registration missing.")
+        if (!expired(current)) return
+        val fresh = McpOAuth.refresh(current)
+        synchronized(lifecycleLock) {
+            check(!closed && registry.replaceIfCurrent(current, fresh)) { "MCP registration changed during refresh." }
+        }
+    }
+
     suspend fun connectServer(id: String): List<StreamableMcpClient.Tool> = connectionMutex.withLock {
+        refreshIfNeeded(id)
         val client = synchronized(lifecycleLock) {
             check(!closed)
             disconnect(id)
@@ -110,7 +124,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     suspend fun ensureConnected(id: String): List<StreamableMcpClient.Tool> {
         val current = connectedTools(id)
-        if (isConnected(id) && current.isNotEmpty()) return current
+        val row = registry.list().firstOrNull { it.id == id }
+        if (row != null && !expired(row) && isConnected(id) && current.isNotEmpty()) return current
         return connectServer(id)
     }
 
@@ -122,7 +137,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
-        if (!isConnected(serverId)) ensureConnected(serverId)
+        ensureConnected(serverId)
         val client = synchronized(lifecycleLock) {
             check(!closed)
             clients[serverId] ?: error("MCP connection was revoked.")
@@ -132,7 +147,14 @@ internal class McpIntegrationService(context: Context) : Closeable {
             client.callTool(toolName, approvedArguments, userApproved)
         } catch (failure: java.io.IOException) {
             synchronized(lifecycleLock) {
-                if (clients[serverId] === client) disconnect(serverId)
+                if (clients[serverId] === client) {
+                    disconnect(serverId)
+                    if (failure is McpHttpFailure && failure.status == 401) {
+                        registry.list().firstOrNull { it.id == serverId }?.let { row ->
+                            row.oauth?.let { grant -> registry.replaceIfCurrent(row, row.copy(oauth = grant.copy(expiresAt = 0L))) }
+                        }
+                    }
+                }
             }
             throw failure
         }
