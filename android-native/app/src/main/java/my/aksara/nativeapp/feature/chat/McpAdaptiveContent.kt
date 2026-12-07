@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,7 +15,19 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpIntegrationService
 import org.json.JSONObject
 
-/** MCP is managed inside Adaptive AI. Every tool call is a separate, visible approval. */
+/** Attachment entry point; MCP execution retains explicit per-call approval. */
+@Composable
+internal fun McpPluginsDialog(onClose: () -> Unit) {
+    AksaraGlassModal(onClose = onClose, preferredHeight = 520.dp) {
+        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AksaraDialogHeader("MCP Plugins", onBack = onClose)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                McpAdaptiveContent()
+            }
+        }
+    }
+}
+
 @Composable
 internal fun McpAdaptiveContent() {
     val context = LocalContext.current
@@ -37,8 +51,6 @@ internal fun McpAdaptiveContent() {
 
     // Parent Adaptive modal owns the vertical scroll.
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AksaraText("MCP · Adaptive AI", size = 13f, weight = 650, color = AksaraColors.gold)
-        AksaraText("Sambung MCP server melalui HTTPS. Token disimpan dalam storan tersulit. Tool tidak berjalan tanpa kelulusan setiap panggilan.", size = 10.5f, line = 15f, color = AksaraColors.muted)
         McpInput("Server name", name, { name = it })
         McpInput("HTTPS endpoint", endpoint, { endpoint = it })
         McpInput("Bearer token · optional", token, { token = it }, secret = true)
@@ -165,7 +177,7 @@ internal fun McpAdaptiveContent() {
                 status = "Server removed"
             }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
         }
-        if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraColors.gold)
+        if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraUnifiedGlass.primary)
         if (output.isNotBlank()) {
             AksaraText("Tool result", size = 10.5f, weight = 650)
             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
