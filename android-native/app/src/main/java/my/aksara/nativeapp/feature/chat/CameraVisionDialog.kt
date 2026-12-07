@@ -1,34 +1,60 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.Manifest
-import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.widget.Toast
+import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.MediaStore
+import android.view.Surface
+import android.widget.Toast
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.*
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -36,291 +62,462 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import java.io.File
+import java.util.UUID
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
 
-/** Camera + photo selection entry for Aksara visual understanding and search. */
+internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
+    PHOTO("Photo"), VIDEO("Video"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
+    NIGHT("Night", ExtensionMode.NIGHT), HDR("HDR", ExtensionMode.HDR),
+    PRO("Pro"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
+
+    fun prompt(): String = when (this) {
+        VISION -> "Terangkan kandungan imej ini. Bezakan pemerhatian daripada andaian."
+        TEXT -> "Ekstrak teks yang kelihatan daripada imej ini. Kekalkan susunan dan nyatakan bahagian yang tidak jelas."
+        SCAN -> "Analisis dokumen ini. Susun teks dan maklumat mengikut struktur asal."
+        SEARCH -> "CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama imej ini tanpa butiran identiti individu."
+        else -> ""
+    }
+}
+
+private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
+    suspendCancellableCoroutine { continuation ->
+        addListener({
+            try { if (continuation.isActive) continuation.resume(get()) }
+            catch (error: Exception) { if (continuation.isActive) continuation.resumeWithException(error) }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+/** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
 @Composable
-internal fun CameraVisionDialog(
-    onClose: () -> Unit,
-    onCaptured: (Uri, String) -> Unit
-) {
+internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -> Unit) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var permissionGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    var cameraError by remember { mutableStateOf<String?>(null) }
-    var previousCrash by remember { mutableStateOf(CameraVisionDiagnostics.read(context)) }
-    DisposableEffect(Unit) {
-        CameraVisionDiagnostics.beginSession()
-        onDispose { CameraVisionDiagnostics.endSession() }
-    }
-    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
-    var activeSession by remember { mutableStateOf<Any?>(null) }
-    var streaming by remember { mutableStateOf(false) }
-    var takingPhoto by remember { mutableStateOf(false) }
+    val owner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val executor = remember(context) { ContextCompat.getMainExecutor(context) }
+    var permitted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var mic by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var mode by remember { mutableStateOf(CameraUltimateMode.PHOTO) }
+    var front by remember { mutableStateOf(false) }
+    var canSwitch by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    var previewView by remember { mutableStateOf<PreviewView?>(null) }
-    var capturedUri by remember { mutableStateOf<Uri?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var diagnostic by remember { mutableStateOf(CameraVisionDiagnostics.read(context)) }
+    var view by remember { mutableStateOf<PreviewView?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var capture by remember { mutableStateOf<ImageCapture?>(null) }
+    var video by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var session by remember { mutableStateOf<Any?>(null) }
+    var streaming by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf<Recording?>(null) }
+    var stopping by remember { mutableStateOf(false) }
+    var seconds by remember { mutableLongStateOf(0L) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var torch by remember { mutableStateOf(false) }
+    var exposure by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<Uri?>(null) }
+    var selectedVideo by remember { mutableStateOf(false) }
+    var selectedOwnedFile by remember { mutableStateOf<File?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var recordingFile by remember { mutableStateOf<File?>(null) }
+    var extensionAvailable by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var opened by remember { mutableStateOf(true) }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionGranted = granted
-        cameraError = if (granted) null else "Akses kamera diperlukan untuk mengambil gambar."
+    fun fail(stage: String, failure: Throwable) {
+        CameraVisionDiagnostics.recordHandled(context, stage, failure)
+        diagnostic = CameraVisionDiagnostics.read(context)
+        error = failure.message ?: "Kamera tidak tersedia."
     }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permitted = it }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            capturedUri = uri
-            cameraError = null
+            selectedOwnedFile?.delete()
+            selectedOwnedFile = null
+            selectedVideo = context.contentResolver.getType(uri)?.startsWith("video/") == true
+            selected = uri
+            saved = false
+            error = null
         }
     }
-    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, capturedUri) {
-        value = capturedUri?.let { decodeCameraVisionPreview(context, it) }
+    fun pick() = picker.launch(PickVisualMediaRequest(if (mode == CameraUltimateMode.VIDEO) ActivityResultContracts.PickVisualMedia.VideoOnly else ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun close() {
+        opened = false
+        recording?.stop()
+        if (!saving) selectedOwnedFile?.delete()
+        onClose()
+    }
+    fun publish(file: File, isVideo: Boolean) {
+        selectedOwnedFile = file
+        selectedVideo = isVideo
+        selected = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)
+        saved = false
+        error = null
+    }
+    DisposableEffect(Unit) {
+        CameraVisionDiagnostics.beginSession()
+        onDispose {
+            opened = false
+            recording?.stop()
+            CameraVisionDiagnostics.endSession()
+        }
+    }
+    LaunchedEffect(Unit) { if (!permitted) permission.launch(Manifest.permission.CAMERA) }
+    val bitmap by produceState<ImageBitmap?>(null, selected, selectedVideo) {
+        value = null
+        if (!selectedVideo) value = selected?.let { decodeCameraVisionPreview(context, it) }
     }
 
-    LaunchedEffect(Unit) {
-        if (!permissionGranted) permissionLauncher.launch(Manifest.permission.CAMERA)
-    }
-
-    // The effect owns exactly the use cases it binds. Never unbind through a
-    // mutable provider captured by a previous DisposableEffect's onDispose.
-    LaunchedEffect(permissionGranted, capturedUri, previewView, lifecycleOwner, retry) {
-        val view = previewView
-        if (!permissionGranted || capturedUri != null || view == null) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val session = Any()
-            activeSession = session
+    // Only bind use cases owned by this screen; never unbind other camera clients.
+    LaunchedEffect(permitted, selected, view, owner, retry, front, mode) {
+        val previewView = view
+        if (!permitted || selected != null || previewView == null) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val token = Any()
+            session = token
             streaming = false
-            takingPhoto = false
-            cameraError = null
-            var boundProvider: ProcessCameraProvider? = null
-            var boundPreview: Preview? = null
-            var boundCapture: ImageCapture? = null
-            var cameraState: androidx.lifecycle.LiveData<CameraState>? = null
-            val streamObserver = Observer<PreviewView.StreamState> { state ->
-                if (activeSession === session) {
-                    streaming = state == PreviewView.StreamState.STREAMING
-                    if (streaming) cameraError = null
-                }
+            busy = false
+            stopping = false
+            torch = false
+            exposure = 0
+            error = null
+            var provider: ProcessCameraProvider? = null
+            val owned = mutableListOf<UseCase>()
+            var state: androidx.lifecycle.LiveData<CameraState>? = null
+            val streamObserver = Observer<PreviewView.StreamState> {
+                if (session === token) streaming = it == PreviewView.StreamState.STREAMING
             }
-            val stateObserver = Observer<CameraState> { state ->
-                if (activeSession === session && state.error != null) {
+            val stateObserver = Observer<CameraState> {
+                if (session === token && it.error != null) {
                     streaming = false
-                    cameraError = "Kamera tidak tersedia (CameraX " + state.error?.code + "). Cuba lagi."
-                    CameraVisionDiagnostics.recordHandled(context, "CameraX camera state", IllegalStateException(cameraError))
-                    previousCrash = CameraVisionDiagnostics.read(context)
+                    fail("CameraX state", IllegalStateException("CameraX ${it.error?.code}"))
                 }
             }
             try {
-                val future = ProcessCameraProvider.getInstance(context)
-                val provider = suspendCancellableCoroutine<ProcessCameraProvider> { continuation ->
-                    future.addListener({
-                        try {
-                            if (continuation.isActive) continuation.resume(future.get())
-                        } catch (error: Exception) {
-                            if (continuation.isActive) continuation.resumeWithException(error)
-                        }
-                    }, ContextCompat.getMainExecutor(context))
+                val p = ProcessCameraProvider.getInstance(context).awaitCamera(context)
+                provider = p
+                val back = p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                val hasFront = p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                canSwitch = back && hasFront
+                val base = when {
+                    front && hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
+                    back -> CameraSelector.DEFAULT_BACK_CAMERA
+                    hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
+                    else -> error("Tiada kamera pada peranti.")
                 }
-                val selector = when {
-                    provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
-                    provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
-                    else -> throw IllegalStateException("Tiada kamera tersedia pada peranti ini.")
+                // OEM computational modes are advertised only when verified for this lens.
+                val extensions = try { ExtensionsManager.getInstanceAsync(context, p).awaitCamera(context) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { null }
+                extensionAvailable = listOf(ExtensionMode.BOKEH, ExtensionMode.NIGHT, ExtensionMode.HDR)
+                    .filter { extensions != null && runCatching { extensions.isExtensionAvailable(base, it) }.getOrDefault(false) }.toSet()
+                val requested = mode.extension
+                if (requested != null && requested !in extensionAvailable) {
+                    mode = CameraUltimateMode.PHOTO
+                    return@repeatOnLifecycle
                 }
-                val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
-                val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setTargetRotation(view.display?.rotation ?: android.view.Surface.ROTATION_0)
-                    .build()
-                boundProvider = provider
-                boundPreview = preview
-                boundCapture = capture
-                val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
-                cameraProvider = provider
-                imageCapture = capture
-                cameraState = camera.cameraInfo.cameraState
-                cameraState.observe(lifecycleOwner, stateObserver)
-                view.previewStreamState.observe(lifecycleOwner, streamObserver)
+                val selector = if (requested != null && extensions != null)
+                    extensions.getExtensionEnabledCameraSelector(base, requested) else base
+                val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                owned.add(preview)
+                if (mode == CameraUltimateMode.VIDEO) {
+                    val recorder = Recorder.Builder().setQualitySelector(QualitySelector.fromOrderedList(
+                        listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD),
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()
+                    val vc = VideoCapture.withOutput(recorder).apply { targetRotation = rotation }
+                    owned.add(vc)
+                    video = vc
+                } else {
+                    val photo = ImageCapture.Builder()
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .setTargetRotation(rotation).build()
+                    owned.add(photo)
+                    capture = photo
+                }
+                val bound = p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                camera = bound
+                zoom = bound.cameraInfo.zoomState.value?.zoomRatio ?: 1f
+                state = bound.cameraInfo.cameraState
+                state.observe(owner, stateObserver)
+                previewView.previewStreamState.observe(owner, streamObserver)
                 delay(8000)
-                if (activeSession === session && !streaming && cameraError == null) {
-                    cameraError = "Pratonton kamera belum aktif. Cuba lagi."
-                    CameraVisionDiagnostics.recordHandled(context, "CameraX stream timeout", IllegalStateException(cameraError))
-                    previousCrash = CameraVisionDiagnostics.read(context)
-                }
+                if (session === token && !streaming && error == null)
+                    fail("CameraX stream timeout", IllegalStateException("Pratonton belum aktif."))
                 awaitCancellation()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                CameraVisionDiagnostics.recordHandled(context, "CameraX preview bind", error)
-                previousCrash = CameraVisionDiagnostics.read(context)
-                cameraError = error.message ?: "Kamera tidak dapat dimulakan."
-            } finally {
-                view.previewStreamState.removeObserver(streamObserver)
-                cameraState?.removeObserver(stateObserver)
-                if (activeSession === session) {
-                    activeSession = null
-                    imageCapture = null
-                    cameraProvider = null
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { fail("CameraX session", failure) }
+            finally {
+                previewView.previewStreamState.removeObserver(streamObserver)
+                state?.removeObserver(stateObserver)
+                if (session === token) {
+                    session = null
+                    recording?.stop()
+                    recording = null
+                    recordingFile = null
+                    stopping = false
+                    camera = null
+                    capture = null
+                    video = null
                     streaming = false
-                    takingPhoto = false
+                    busy = false
                 }
-                val preview = boundPreview
-                val capture = boundCapture
-                if (preview != null && capture != null) {
-                    boundProvider?.unbind(preview, capture)
-                    preview.setSurfaceProvider(null)
-                }
+                if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
+                owned.filterIsInstance<Preview>().forEach { it.setSurfaceProvider(null) }
             }
         }
     }
 
-    val canCapture = streaming && !takingPhoto && imageCapture != null && activeSession != null
-    fun choosePhoto() {
-        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun setZoom(value: Float) {
+        val c = camera ?: return
+        val z = c.cameraInfo.zoomState.value ?: return
+        val target = value.coerceIn(z.minZoomRatio, z.maxZoomRatio)
+        zoom = target
+        c.cameraControl.setZoomRatio(target)
     }
-    fun useImage(uri: Uri, prompt: String) = onCaptured(uri, prompt)
-
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            AksaraGlassSurface(
-                Modifier.fillMaxWidth().height(560.dp), radius = 27.dp, blur = 4.dp,
-                role = LiquidGlassRole.Modal, border = AksaraModalStyle.border
-            ) {
-                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AksaraDialogHeader("Camera Vision", onClose)
-                    val selected = capturedUri
-                    if (selected != null) {
-                        if (previewBitmap != null) {
-                            Image(
-                                bitmap = previewBitmap!!,
-                                contentDescription = "Pratonton imej Camera Vision",
-                                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)),
-                                contentScale = ContentScale.Fit
-                            )
+    fun shutter() {
+        if (recording != null) {
+            if (!stopping) { stopping = true; recording?.stop() }
+            return
+        }
+        val token = session ?: return
+        if (!streaming || busy || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+            view?.previewStreamState?.value != PreviewView.StreamState.STREAMING) return
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
+        val isVideo = mode == CameraUltimateMode.VIDEO
+        val file = File(folder, "aksara-${UUID.randomUUID()}." + if (isVideo) "mp4" else "jpg")
+        busy = true
+        if (isVideo) {
+            val vc = video
+            if (vc == null) { busy = false; return }
+            recordingFile = file
+            seconds = 0L
+            try {
+                vc.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
+                var pending = vc.output.prepareRecording(context, FileOutputOptions.Builder(file)
+                    .setFileSizeLimit(512L * 1024 * 1024).build())
+                if (mic && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                    pending = pending.withAudioEnabled()
+                recording = pending.start(executor) { event ->
+                    if (event is VideoRecordEvent.Finalize) {
+                        if (session !== token || !opened) { file.delete(); return@start }
+                        recording = null
+                        recordingFile = null
+                        busy = false
+                        stopping = false
+                        if (!event.hasError() && file.length() > 0) {
+                            runCatching { publish(file, true) }.onFailure { file.delete(); fail("Video URI", it) }
                         } else {
-                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                AksaraText("Memuatkan pratonton imej…", size = 12f, color = AksaraColors.muted)
-                            }
+                            file.delete()
+                            fail("CameraX video", IllegalStateException("Rakaman gagal (${event.error})."))
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AksaraButton("Fahami imej", {
-                                useImage(selected, "Terangkan kandungan imej ini. Kenal pasti objek, teks, tempat, konteks dan hubungan yang jelas. Bezakan pemerhatian daripada andaian dan nyatakan perkara yang tidak dapat dipastikan.")
-                            }, Modifier.weight(if (BuildConfig.NATIVE_CORE_ENABLED) 1f else 2f), height = 42.dp, size = 11f)
-                            if (BuildConfig.NATIVE_CORE_ENABLED) {
-                                AksaraButton("Cari maklumat", {
-                                    useImage(selected, "CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa butiran identiti individu, kemudian bentangkan sumber yang relevan.")
-                                }, Modifier.weight(1f), height = 42.dp, size = 11f)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AksaraButton("Pilih foto lain", ::choosePhoto, Modifier.weight(1f), height = 40.dp, size = 11f)
-                            AksaraButton("Ambil semula", { capturedUri = null }, Modifier.weight(1f), height = 40.dp, size = 11f)
-                        }
-                        AksaraButton("Lampirkan sahaja", { useImage(selected, "") }, Modifier.fillMaxWidth(), height = 40.dp, size = 11f)
-                    } else if (permissionGranted) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)),
-                            factory = { viewContext ->
-                                PreviewView(viewContext).apply {
-                                    scaleType = PreviewView.ScaleType.FILL_CENTER
-                                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                                    previewView = this
-                                }
-                            },
-                            update = { view -> if (previewView !== view) previewView = view },
-                            onRelease = { view -> if (previewView === view) previewView = null }
-                        )
-                        if (!streaming && cameraError == null)
-                            AksaraText("Menyediakan kamera…", size = 11f, color = AksaraColors.muted)
-                        cameraError?.let {
-                            AksaraText(it, size = 11f, line = 16f, color = AksaraColors.muted)
-                            AksaraButton("Cuba lagi", { retry++ }, Modifier.fillMaxWidth(), height = 34.dp, enabled = !takingPhoto)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AksaraButton("Ambil gambar", onClick = {
-                                val capture = imageCapture ?: return@AksaraButton
-                                val session = activeSession ?: return@AksaraButton
-                                if (!canCapture || cameraProvider?.isBound(capture) != true ||
-                                    previewView?.previewStreamState?.value != PreviewView.StreamState.STREAMING ||
-                                    !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                                    cameraError = "Kamera belum aktif. Cuba lagi."
-                                    return@AksaraButton
-                                }
-                                takingPhoto = true
-                                capture.targetRotation = previewView?.display?.rotation ?: android.view.Surface.ROTATION_0
-                                val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
-                                val photo = File(folder, "aksara-${System.currentTimeMillis()}.jpg")
-                                val output = ImageCapture.OutputFileOptions.Builder(photo).build()
-                                runCatching {
-                                    capture.takePicture(output, ContextCompat.getMainExecutor(context),
-                                        object : ImageCapture.OnImageSavedCallback {
-                                            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                                                if (activeSession !== session) { photo.delete(); return }
-                                                takingPhoto = false
-                                                runCatching {
-                                                    FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", photo)
-                                                }.onSuccess {
-                                                    capturedUri = it
-                                                    cameraError = null
-                                                }.onFailure {
-                                                    photo.delete()
-                                                    CameraVisionDiagnostics.recordHandled(context, "CameraX captured file URI", it)
-                                                    previousCrash = CameraVisionDiagnostics.read(context)
-                                                    cameraError = it.message ?: "Gambar tidak dapat dibuka."
-                                                }
-                                            }
-                                            override fun onError(exception: ImageCaptureException) {
-                                                photo.delete()
-                                                if (activeSession !== session) return
-                                                takingPhoto = false
-                                                CameraVisionDiagnostics.recordHandled(context,"CameraX image capture",exception)
-                                                previousCrash=CameraVisionDiagnostics.read(context)
-                                                cameraError = exception.message ?: "Gagal mengambil gambar. Cuba lagi."
-                                            }
-                                        })
-                                }.onFailure {
-                                    photo.delete()
-                                    takingPhoto = false
-                                    CameraVisionDiagnostics.recordHandled(context, "CameraX image capture", it)
-                                    previousCrash = CameraVisionDiagnostics.read(context)
-                                    cameraError = it.message ?: "Kamera gagal mengambil gambar."
-                                }
-                            }, Modifier.weight(1f), height = 44.dp, enabled = canCapture)
-                            AksaraButton("Pilih foto", ::choosePhoto, Modifier.weight(1f), height = 44.dp, enabled = !takingPhoto)
-                        }
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                        AksaraText(cameraError ?: "Benarkan akses kamera untuk mengambil gambar, atau pilih imej sedia ada.",
-                            size = 13f, line = 20f, color = AksaraColors.muted)
-                        AksaraButton("Benarkan kamera", { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                            Modifier.fillMaxWidth(), height = 42.dp)
-                        AksaraButton("Pilih foto", ::choosePhoto, Modifier.fillMaxWidth(), height = 42.dp)
-                        Spacer(Modifier.weight(1f))
+                    } else if (session === token) {
+                        seconds = event.recordingStats.recordedDurationNanos / 1_000_000_000L
                     }
-                    previousCrash?.let { diagnostic ->
-                        AksaraButton("Salin log diagnostik kamera", {
-                            val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara Camera Vision diagnostic",diagnostic))
-                            Toast.makeText(context,"Log diagnostik disalin",Toast.LENGTH_SHORT).show()
-                        },Modifier.fillMaxWidth(),height=34.dp,size=10f)
-                    }
-                    AksaraButton("Tutup", onClose, Modifier.fillMaxWidth(), height = 40.dp)
                 }
+            } catch (failure: Exception) {
+                file.delete(); recordingFile = null; busy = false; fail("CameraX video start", failure)
+            }
+        } else {
+            val photo = capture
+            if (photo == null) { busy = false; return }
+            photo.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
+            try {
+                photo.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), executor,
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                            if (session !== token || !opened) { file.delete(); return }
+                            busy = false
+                            runCatching { publish(file, false) }.onFailure { file.delete(); fail("CameraX photo URI", it) }
+                        }
+                        override fun onError(exception: ImageCaptureException) {
+                            file.delete()
+                            if (session !== token || !opened) return
+                            busy = false; fail("CameraX image capture", exception)
+                        }
+                    })
+            } catch (failure: Exception) { file.delete(); busy = false; fail("CameraX image capture", failure) }
+        }
+    }
+
+    Dialog(onDismissRequest = { if (!saving) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving, ::close)
+                Text("Camera Vision", color = Color.White, fontSize = 16.sp)
+                if (selected == null)
+                    CameraControl(R.drawable.ic_camera_ultimate_flash, "Lampu", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
+                        val target = !torch
+                        camera?.cameraControl?.enableTorch(target)?.addListener({
+                            torch = camera?.cameraInfo?.torchState?.value == androidx.camera.core.TorchState.ON
+                        }, executor)
+                    }
+                else Spacer(Modifier.size(44.dp))
+            }
+            val uri = selected
+            if (uri != null) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    if (selectedVideo) {
+                        AndroidView(factory = { ctx -> VideoView(ctx).apply {
+                            setVideoURI(uri)
+                            setOnPreparedListener { player -> player.isLooping = true; start() }
+                            setOnErrorListener { _, _, _ -> error = "Video tidak dapat dimainkan."; true }
+                        } }, modifier = Modifier.fillMaxSize(), onRelease = { it.stopPlayback() })
+                    } else if (bitmap != null) Image(bitmap!!, "Pratonton", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    else Text("Pratonton imej", color = Color.White)
+                }
+                if (!selectedVideo) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AksaraButton("Fahami imej", { onCaptured(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving)
+                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { onCaptured(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AksaraButton("Lampirkan", { onCaptured(uri, "") }, Modifier.weight(1f), enabled = !saving)
+                    AksaraButton(if (saved) "Disimpan" else "Simpan", {
+                        saving = true
+                        val isVideo = selectedVideo
+                        scope.launch {
+                            try { saveCameraMedia(context, uri, isVideo); saved = true }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (failure: Exception) { fail("MediaStore save", failure) }
+                            finally { saving = false }
+                        }
+                    }, Modifier.weight(1f), enabled = !saving && !saved)
+                    AksaraButton("Semula", {
+                        selectedOwnedFile?.delete(); selectedOwnedFile = null; selected = null; error = null
+                    }, Modifier.weight(1f), enabled = !saving)
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    if (permitted) {
+                        AndroidView(factory = { ctx -> PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            view = this
+                        } }, modifier = Modifier.fillMaxSize(), update = { if (view !== it) view = it },
+                            onRelease = { if (view === it) view = null })
+                        Box(Modifier.fillMaxSize()
+                            .pointerInput(camera, view) {
+                                detectTapGestures { pos ->
+                                    val point = view?.meteringPointFactory?.createPoint(pos.x, pos.y)
+                                    if (point != null) camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                                }
+                            }.pointerInput(camera) {
+                                detectTransformGestures { _, _, factor, _ -> setZoom(zoom * factor) }
+                            })
+                        if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
+                        if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
+                            color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xFFB00020), CircleShape).padding(8.dp))
+                    } else AksaraButton("Benarkan kamera", { permission.launch(Manifest.permission.CAMERA) })
+                }
+                if (mode == CameraUltimateMode.PRO) {
+                    val range = camera?.cameraInfo?.exposureState?.exposureCompensationRange
+                    if (range != null && range.upper > range.lower) {
+                        Text("EV ${exposure}", color = Color.White)
+                        Slider(value = exposure.toFloat(), onValueChange = {
+                            exposure = it.toInt().coerceIn(range.lower, range.upper)
+                            camera?.cameraControl?.setExposureCompensationIndex(exposure)
+                        }, valueRange = range.lower.toFloat()..range.upper.toFloat(), enabled = streaming && !busy)
+                    }
+                }
+                if (streaming) {
+                    val zs = camera?.cameraInfo?.zoomState?.value
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        listOf(0.5f, 1f, 2f, 3f).filter { zs != null && it >= zs.minZoomRatio && it <= zs.maxZoomRatio }.forEach { ratio ->
+                            Text("${ratio}x", color = if (kotlin.math.abs(zoom - ratio) < 0.05f) Color.White else Color.LightGray,
+                                modifier = Modifier.clip(CircleShape).clickable { setZoom(ratio) }.padding(8.dp))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    CameraUltimateMode.entries.filter { item ->
+                        (item.extension == null || item.extension in extensionAvailable) &&
+                            (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
+                    }.forEach { item ->
+                        Text(item.label, color = if (item == mode) Color.White else Color.Gray,
+                            modifier = Modifier.clickable(enabled = !busy) { mode = item }.padding(vertical = 10.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    CameraControl(R.drawable.ic_camera_ultimate_gallery, "Galeri", !busy, ::pick)
+                    Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
+                        .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
+                            onClickLabel = if (mode == CameraUltimateMode.VIDEO) "Rakaman" else "Ambil gambar", onClick = ::shutter),
+                        contentAlignment = Alignment.Center) {
+                        val red = mode == CameraUltimateMode.VIDEO
+                        Box(Modifier.size(if (recording != null) 34.dp else 60.dp)
+                            .background(if (red) Color(0xFFE43D45) else Color.White,
+                                if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
+                    }
+                    CameraControl(R.drawable.ic_camera_ultimate_switch, "Tukar kamera", canSwitch && !busy) { front = !front }
+                }
+                if (mode == CameraUltimateMode.VIDEO) {
+                    Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
+                        modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
+                }
+            }
+            error?.let {
+                Text(it, color = Color.White, fontSize = 12.sp)
+                if (selected == null && permitted && !busy) AksaraButton("Cuba lagi", { retry++ })
+                if (diagnostic != null) AksaraButton("Salin log", {
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText("Aksara Camera Vision diagnostic", diagnostic))
+                    Toast.makeText(context, "Log disalin", Toast.LENGTH_SHORT).show()
+                })
             }
         }
     }
+}
+
+@Composable
+private fun CameraControl(icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF252525))
+        .clickable(enabled = enabled, role = Role.Button, onClick = action), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = label, tint = if (enabled) Color.White else Color.Gray,
+            modifier = Modifier.size(24.dp))
+    }
+}
+
+private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean) = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val mime = resolver.getType(uri) ?: if (video) "video/mp4" else "image/jpeg"
+    val suffix = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (video) "mp4" else "jpg"
+    val target = resolver.insert(
+        if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+        ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "Aksara-${UUID.randomUUID()}.$suffix")
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) "Movies/Aksara" else "Pictures/Aksara")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }) ?: error("MediaStore tidak tersedia.")
+    try {
+        resolver.openInputStream(uri)?.use { input ->
+            resolver.openOutputStream(target)?.use { output -> input.copyTo(output) } ?: error("Gagal menulis media.")
+        } ?: error("Gagal membaca media.")
+        check(resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) > 0)
+    } catch (failure: Throwable) { resolver.delete(target, null, null); throw failure }
 }
 
 private suspend fun decodeCameraVisionPreview(context: Context, uri: Uri): ImageBitmap? =
