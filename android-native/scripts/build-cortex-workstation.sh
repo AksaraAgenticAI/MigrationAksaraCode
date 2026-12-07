@@ -87,6 +87,15 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
+# Evidence must name the requested immutable archive, not a silently retained
+# live mirror or stale list. The release files are authenticated by APT above.
+inside apt-get indextargets --format '$(URI)' > "$delivery/apt-index-uris.txt"
+awk -v prefix="https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/" 'NF {n++; if(index($0,prefix)!=1) bad=1} END {exit(n==0||bad)}' "$delivery/apt-index-uris.txt"
+(
+  cd "$root/var/lib/apt/lists"
+  sudo find . -maxdepth 1 -type f -name '*InRelease' -print0 | LC_ALL=C sort -z | sudo xargs -0 -r sha256sum
+) > "$delivery/apt-index-sha256.txt"
+test "$(wc -l < "$delivery/apt-index-sha256.txt")" -ge 4
 
 # GitHub CLI 2.46.0's upstream safeexec delegates to Go os/exec.LookPath.
 # In the Android-hosted Linux guest, Go calls faccessat2(AT_EACCESS), which
@@ -429,6 +438,6 @@ import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
 with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'aptSnapshot':sys.argv[4],'ghCommit':sys.argv[5],'pnpmIntegrity':sys.argv[6],'cortexBaseSha256':hashlib.file_digest(open(sys.argv[7],'rb'),'sha256').hexdigest(),'cortexOverlaySha256':hashlib.file_digest(open(sys.argv[8],'rb'),'sha256').hexdigest(),'cortexUpstreamApkSha256':pathlib.Path(sys.argv[9]).read_text().strip(),'opencodeBinarySha256':hashlib.file_digest(open(sys.argv[10],'rb'),'sha256').hexdigest(),'pythonPptxSha256':hashlib.file_digest(open(d/'python_pptx-1.0.2-py3-none-any.whl','rb'),'sha256').hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'aptSnapshot':sys.argv[4],'aptIndexReceiptSha256':hashlib.sha256((d/'apt-index-sha256.txt').read_bytes()).hexdigest(),'ghCommit':sys.argv[5],'pnpmIntegrity':sys.argv[6],'cortexBaseSha256':hashlib.file_digest(open(sys.argv[7],'rb'),'sha256').hexdigest(),'cortexOverlaySha256':hashlib.file_digest(open(sys.argv[8],'rb'),'sha256').hexdigest(),'cortexUpstreamApkSha256':pathlib.Path(sys.argv[9]).read_text().strip(),'opencodeBinarySha256':hashlib.file_digest(open(sys.argv[10],'rb'),'sha256').hexdigest(),'pythonPptxSha256':hashlib.file_digest(open(d/'python_pptx-1.0.2-py3-none-any.whl','rb'),'sha256').hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
 PY
 echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
