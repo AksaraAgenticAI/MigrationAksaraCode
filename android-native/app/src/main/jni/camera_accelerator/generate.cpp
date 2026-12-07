@@ -13,7 +13,7 @@ int main(int argc,char** argv) {
         return cast<uint32_t>(clamp(center+(center-mean)/2,0,255));
     };
     Func detail("aksara_halide_detail");
-    detail(x,y)=cast<uint32_t>(0xff000000u)|(channel(16)<<16)|(channel(8)<<8)|channel(0);
+    detail(x,y)=(cast<uint32_t>(255) << 24)|(channel(16)<<16)|(channel(8)<<8)|channel(0);
     detail.vectorize(x,8,TailStrategy::GuardWithIf).parallel(y);
     detail.compile_to_static_library(argv[1],{input},"aksara_halide_detail",Target(argv[2]));
     return 0;

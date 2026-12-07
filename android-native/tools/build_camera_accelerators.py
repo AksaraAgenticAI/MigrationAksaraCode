@@ -70,8 +70,14 @@ def main():
     param=modeldir/"realesrgan-x4plus.param"
     lines=param.read_text().splitlines()
     if lines[0].strip()!="7767517" or "data" not in lines[2].split(): raise RuntimeError("Unexpected NCNN graph")
-    # Use upstream's named output, fail if graph differs.
-    if not any(" output " in (" "+line+" ") for line in lines[-6:]): raise RuntimeError("NCNN output name missing")
+    # Parse named top blobs rather than guessing the graph's terminal lines.
+    produced=set()
+    for line in lines[2:]:
+        if not line.strip(): continue
+        fields=line.split(); bottoms=int(fields[2]); tops=int(fields[3])
+        if len(fields)<4+bottoms+tops: raise RuntimeError("Malformed NCNN layer")
+        produced.update(fields[4+bottoms:4+bottoms+tops])
+    if not {"data","output"}.issubset(produced): raise RuntimeError("NCNN graph blob contract mismatch")
     for abi in a.abis.split(","):
         target={"arm64-v8a":"arm-64-android","x86_64":"x86-64-android"}[abi]
         out=a.cache/abi; out.mkdir(exist_ok=True)

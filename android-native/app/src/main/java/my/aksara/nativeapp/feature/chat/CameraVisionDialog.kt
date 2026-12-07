@@ -325,7 +325,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null; objects = null; benchmarkReport = null }
     LaunchedEffect(comparisonUri) { benchmarkReport = null }
     LaunchedEffect(referencePanel) {
-        if (referencePanel) visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
+        if (referencePanel) try { visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) { fail("Visual reference list",failure) }
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
@@ -518,7 +520,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     fail("CameraX stream timeout", IllegalStateException("Pratonton belum aktif."))
                 awaitCancellation()
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { fail("CameraX session", failure) }
+            catch (failure: Exception) {
+                fail("CameraX session", failure)
+                if (mode.isHighSpeed) mode=CameraUltimateMode.VIDEO
+            }
             finally {
                 previewView.previewStreamState.removeObserver(streamObserver)
                 state?.removeObserver(stateObserver)

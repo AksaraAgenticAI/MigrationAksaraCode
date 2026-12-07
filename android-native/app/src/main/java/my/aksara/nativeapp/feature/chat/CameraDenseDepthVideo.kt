@@ -40,13 +40,23 @@ internal object CameraDepthMath {
         if(b<=0)return if(b==0) CameraDepthBracket(0,0,0f) else CameraDepthBracket(times.lastIndex,times.lastIndex,0f)
         return CameraDepthBracket(b-1,b,((time-times[b-1]).toDouble()/(times[b]-times[b-1]).coerceAtLeast(1)).toFloat().coerceIn(0f,1f))
     }
+    fun outputDimensions(shape:LongArray):Pair<Int,Int> {
+        val pair=when {
+            shape.size==2 -> shape[0] to shape[1]
+            shape.size==3 && shape[0]==1L -> shape[1] to shape[2]
+            shape.size==4 && shape[0]==1L && shape[1]==1L -> shape[2] to shape[3]
+            shape.size==4 && shape[0]==1L && shape[3]==1L -> shape[1] to shape[2]
+            else -> error("Depth output must contain a single map")
+        }
+        require(pair.first in 1L..1024L && pair.second in 1L..1024L)
+        return pair.first.toInt() to pair.second.toInt()
+    }
     fun range(data:FloatArray):Pair<Float,Float> {
         require(data.isNotEmpty() && data.all{it.isFinite()})
-        val sorted=data.filterIndexed { i,_ -> i%4==0 }.sorted()
+        val sorted=FloatArray((data.size+3)/4){data[it*4]}.apply{sort()}
         val low=sorted[(sorted.lastIndex*0.02f).toInt()]
         val high=sorted[(sorted.lastIndex*0.98f).toInt()]
-        require(high-low>1e-6f) { "Depth map tidak mempunyai julat yang sah." }
-        return low to high
+        return if(high-low>1e-6f) low to high else low to (low+1e-5f)
     }
     fun normalized(value:Float,low:Float,high:Float):Int =
         (((value-low)/(high-low).coerceAtLeast(1e-6f)).coerceIn(0f,1f)*255).roundToInt()
@@ -106,9 +116,10 @@ internal object CameraDenseDepthVideo {
                         session.run(mapOf(name to input)).use{output->
                             val result=output[0] as? OnnxTensor ?: error("Depth output missing")
                             val dims=(result.info as TensorInfo).shape
-                            val oh=dims[dims.size-2].toInt();val ow=dims.last().toInt()
-                            require(oh in 1..1024 && ow in 1..1024 && result.floatBuffer.remaining()==ow*oh){"Depth output contract mismatch"}
-                            val data=FloatArray(ow*oh);result.floatBuffer.get(data)
+                            val (oh,ow)=CameraDepthMath.outputDimensions(dims)
+                            val buffer=result.floatBuffer
+                            require(buffer.remaining()==ow*oh){"Depth output contract mismatch"}
+                            val data=FloatArray(ow*oh);buffer.get(data)
                             val bounds=CameraDepthMath.range(data)
                             val l=low?.let{it*0.7f+bounds.first*0.3f} ?: bounds.first
                             val u=high?.let{it*0.7f+bounds.second*0.3f} ?: bounds.second
@@ -161,10 +172,13 @@ internal object CameraDenseDepthVideo {
         }
         private fun upload(slot:Int,index:Int){
             if(loaded[slot]==index)return
-            val buffer=ByteBuffer.allocateDirect(MAP*MAP).apply{put(keys[index].pixels);position(0)}
+            val buffer=ByteBuffer.allocateDirect(MAP*MAP*4).apply{
+                keys[index].pixels.forEach { p -> put(p);put(p);put(p);put(255.toByte()) }
+                position(0)
+            }
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textures[slot])
             GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_LUMINANCE,MAP,MAP,0,GLES20.GL_LUMINANCE,GLES20.GL_UNSIGNED_BYTE,buffer)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,MAP,MAP,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,buffer)
             GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,4)
             loaded[slot]=index
         }

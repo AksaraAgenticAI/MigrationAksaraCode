@@ -59,11 +59,16 @@ internal object CameraCinematicVideo {
                 require(keys.size>=2) { "Subjek video tidak dapat dijejaki." }
                 FocusEffect(keys)
             } else CameraDenseDepthVideo.effect(context,uri,mode == CameraVideoFocusMode.DEPTH_MAP)
+            val hasAudio=withContext(Dispatchers.IO) {
+                val metadata=MediaMetadataRetriever()
+                try { metadata.setDataSource(context,uri); metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes" }
+                finally { metadata.release() }
+            }
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine<Unit> { cont ->
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
                         Effects(emptyList(),listOf(Presentation.createForHeight(720),effect))).build()
-                    val seq=EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO,C.TRACK_TYPE_AUDIO)).addItem(item).build()
+                    val seq=EditedMediaItemSequence.Builder(if(hasAudio) setOf(C.TRACK_TYPE_VIDEO,C.TRACK_TYPE_AUDIO) else setOf(C.TRACK_TYPE_VIDEO)).addItem(item).build()
                     val composition=Composition.Builder(listOf(seq))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
                     val transformer=Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)

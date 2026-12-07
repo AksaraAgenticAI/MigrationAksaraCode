@@ -25,3 +25,11 @@ Use the same physical phone, scene, lens/framing, exposure target and comparable
 NCNN 20260526 Android Vulkan and Real-ESRGAN x4plus model have a pinned build/JNI path. Require actual SDK build, APK packaging, model inference and GPU-device execution proof.
 Halide 21.0.0 now has a pinned host SDK and vectorized Android AOT detail pipeline. Require actual generated archive, JNI link, numerical test and measured speedup.
 Cinematic Focus uses tracked elliptical focus region. Depth Focus and Depth Map now use sampled dense relative depth from Depth Anything V2 Small and temporal interpolation; not metric depth, real-time capture or a dedicated temporal depth model. Validate orientation, frame alignment, flicker and memory.
+
+## Root audit findings and enforced checks (2026-12-08 MYT)
+- Observed red head b0ea44f: Halide host generator unsigned literal ambiguous; construct UInt32 alpha via typed 255 and shift. Native SDK downloads/extraction reached host compiler, not Android JNI link. Source checks passed.
+- NCNN graph blob parsing checks named outputs structurally; build fails if NCNN_VULKAN absent. Float32 output contract enforced; half-packed inference disabled to prevent reinterpretation. Device instrumentation probes actual Vulkan device and runs model, skipped explicitly if unsupported. No claim every operator runs on GPU.
+- Depth accepts single-plane tensor layouts only, uses one float buffer, handles constant frames, replaces legacy GL_LUMINANCE with RGBA, retains thermal guard and clip cap. Host CI executes actual packaged model and checks finite nonconstant output. This does not validate Android video export.
+- APK audit verifies pinned model digests, NCNN blob names, ARM64 and shipped x86_64 JNI symbols and ELF PT_LOAD alignment; physical Halide constant-color/odd-width and Vulkan tests provided.
+- Media3 chooses track types based on actual audio metadata; high-speed bind failure returns to Video; local reference directory exceptions handled.
+- Remaining gates: camera transitions, attachment handoff, native runtime performance, Vulkan driver/thermal, orientation and temporal flicker, real Android exports, RAW corpus, ARCore and GCam. Host tests cannot close device gates.

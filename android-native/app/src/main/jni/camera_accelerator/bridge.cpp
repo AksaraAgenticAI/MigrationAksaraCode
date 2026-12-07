@@ -2,6 +2,9 @@
 #include <android/asset_manager_jni.h>
 #include <net.h>
 #include <gpu.h>
+#if !NCNN_VULKAN
+#error Camera accelerator must be built with NCNN Vulkan support
+#endif
 #include <HalideBuffer.h>
 #include "aksara_halide_detail.h"
 #include <algorithm>
@@ -24,6 +27,9 @@ Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_openVulkan(JNIEnv* e,jo
         auto model=std::make_unique<Model>();
         model->net.opt.use_vulkan_compute=true;
         model->net.opt.num_threads=2;
+        model->net.opt.use_fp16_packed=false;
+        model->net.opt.use_fp16_storage=false;
+        model->net.opt.use_fp16_arithmetic=false;
         model->net.set_vulkan_device(0);
         AAssetManager* manager=AAssetManager_fromJava(e,assets);
         if(!manager || model->net.load_param(manager,"camera-accelerator/realesrgan-x4plus.param") ||
@@ -36,6 +42,11 @@ Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_openVulkan(JNIEnv* e,jo
     fail(e,"NCNN was not built with Vulkan");
 #endif
     return 0;
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_vulkanDeviceCount(JNIEnv* e,jobject) {
+    try { std::call_once(gpuOnce,[]{ncnn::create_gpu_instance();}); return ncnn::get_gpu_count(); }
+    catch(...) { fail(e,"NCNN device enumeration failed"); return 0; }
 }
 extern "C" JNIEXPORT void JNICALL
 Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_closeVulkan(JNIEnv*,jobject,jlong handle) {

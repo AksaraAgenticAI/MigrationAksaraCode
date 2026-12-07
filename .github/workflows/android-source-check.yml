@@ -95,6 +95,9 @@ jobs:
                       target.write(chunk)
           PY
           "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_e5_onnx_runtime.py "$model" "$tokenizer"
+      - name: Verify packaged camera accelerators and real dense depth inference
+        run: |
+          "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_camera_accelerators.py android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Run Knowledge Graph JVM tests
         if: github.event_name == 'pull_request'
         working-directory: android-native

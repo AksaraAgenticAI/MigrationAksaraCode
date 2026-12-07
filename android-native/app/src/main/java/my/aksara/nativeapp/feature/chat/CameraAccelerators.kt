@@ -19,6 +19,7 @@ import java.security.MessageDigest
 @Keep internal object CameraAccelerators {
     private val lock=Mutex()
     private val loaded by lazy { runCatching { System.loadLibrary("aksara_camera_accelerator") }.isSuccess }
+    @Keep private external fun vulkanDeviceCount():Int
     @Keep private external fun openVulkan(assets:AssetManager):Long
     @Keep private external fun closeVulkan(handle:Long)
     @Keep private external fun tileVulkan(handle:Long,pixels:IntArray,w:Int,h:Int):IntArray
@@ -30,6 +31,23 @@ import java.security.MessageDigest
             while(true){val n=input.read(buf);if(n<0)break;hash.update(buf,0,n)}
         }
         check(hash.digest().joinToString(""){"%02x".format(it.toInt() and 255)}=="713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf")
+    }
+    internal fun smokeHalide(): IntArray {
+        check(loaded)
+        return halideDetail(IntArray(9*7){0xff4080c0.toInt()},9,7)
+    }
+    internal fun smokeVulkanDevices():Int {
+        check(loaded)
+        return vulkanDeviceCount()
+    }
+    internal fun smokeVulkan(context:Context):IntArray {
+        check(loaded)
+        verify(context)
+        val handle=openVulkan(context.assets)
+        check(handle!=0L)
+        return try {
+            tileVulkan(handle,IntArray(16*16){i -> if((i/16+i%16)%2==0)0xff203060.toInt() else 0xffd0b090.toInt()},16,16)
+        } finally { closeVulkan(handle) }
     }
     suspend fun process(context:Context,uri:Uri,effect:CameraImageEffect,output:File)=withContext(Dispatchers.Default){
         lock.withLock {
