@@ -1,0 +1,139 @@
+package my.aksara.nativeapp.core.network
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+
+/** Explicit, single-generation media requests; never constructed by a model plan. */
+internal data class PersonalMediaRequest(
+    val provider:String,val model:String,val prompt:String,val size:String,
+    val quality:String="",val seconds:Int=0
+){
+    val video get()=provider=="gemini"
+    override fun toString()="[Personal media request redacted]"
+    companion object {
+        fun parse(mode:String,objective:String):PersonalMediaRequest {
+            val spec=objective.substringBefore(':').trim().split(Regex("\\s+"))
+            val prompt=objective.substringAfter(':',"").trim()
+            require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
+            return when(mode){
+                "premiumimage"->{
+                    require(spec.size==3&&spec[0].matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))&&
+                        spec[1] in setOf("1024x1024","1536x1024","1024x1536")&&spec[2] in setOf("low","medium","high")){
+                        "Use /agent run premiumimage: MODEL SIZE QUALITY: prompt"
+                    }
+                    PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2])
+                }
+                "premiumvideo"->{
+                    val duration=spec.getOrNull(1)?.toIntOrNull()
+                    require(spec.size==4&&spec[0]=="gemini-omni-1.2-flash"&&duration!=null&&duration in 3..15&&
+                        spec[2] in setOf("360p","720p","1080p")&&spec[3] in setOf("16:9","9:16")){
+                        "Use /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt"
+                    }
+                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2],spec[3],requireNotNull(duration))
+                }
+                else->error("Unknown premium media operation")
+            }
+        }
+    }
+}
+internal object PersonalMediaWire {
+    private val jsonType="application/json".toMediaType()
+    private const val MAX_JSON=32L*1024*1024
+    private const val MAX_MEDIA=24*1024*1024
+    private const val GEMINI="https://generativelanguage.googleapis.com/v1beta/interactions"
+    private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
+        .readTimeout(240,TimeUnit.SECONDS).callTimeout(300,TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
+    fun request(task:PersonalMediaRequest,key:String):Request {
+        require(PersonalProviderCatalog.validKey(key))
+        val body=if(task.video)JSONObject().put("model",task.model).put("input",task.prompt)
+            .put("response_format",JSONObject().put("type","video").put("duration",task.seconds.toString()+"s")
+                .put("resolution",task.size).put("aspect_ratio",task.quality))
+        else JSONObject().put("model",task.model).put("prompt",task.prompt).put("size",task.size)
+            .put("quality",task.quality).put("n",1).put("output_format","png").put("stream",false)
+        return Request.Builder().url(if(task.video)GEMINI else "https://api.openai.com/v1/images/generations")
+            .header("Accept","application/json")
+            .apply{if(task.video)header("x-goog-api-key",key)else header("Authorization","Bearer "+key)}
+            .post(body.toString().toRequestBody(jsonType)).build()
+    }
+    private fun poll(id:String,key:String):Request{
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,200}"))){"Invalid media operation identifier."}
+        return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
+            .header("Accept","application/json").get().build()
+    }
+    suspend fun generate(task:PersonalMediaRequest,key:String):ByteArray {
+        // POST once. Polling is read-only; never automatically recreate a charged job.
+        var data=send(request(task,key))
+        if(task.video&&data.optString("status") in setOf("pending","in_progress","queued")){
+            val id=data.optString("id")
+            val statusRequest=poll(id,key)
+            repeat(60){
+                delay(5000)
+                data=send(statusRequest)
+                require(data.optString("id")==id){"Media operation identity changed."}
+                if(data.optString("status")=="completed")return decode(task,data)
+                if(data.optString("status") !in setOf("pending","in_progress","queued"))
+                    throw IOException("Video operation did not complete. No generation replayed.")
+            }
+            throw IOException("Video still pending; provider may continue processing. No generation replayed.")
+        }
+        return decode(task,data)
+    }
+    internal fun decode(task:PersonalMediaRequest,data:JSONObject):ByteArray {
+        val raw=if(task.video){
+            require(data.optString("status")=="completed"){"Video completion not confirmed."}
+            val steps=data.optJSONArray("steps")?:error("No media output")
+            val matches=mutableListOf<String>()
+            for(i in 0 until steps.length()){
+                val step=steps.optJSONObject(i)?:continue
+                if(step.optString("type")!="model_output")continue
+                val items=step.optJSONArray("content")?:continue
+                for(j in 0 until items.length()){
+                    val part=items.optJSONObject(j)?:continue
+                    if(part.optString("type")=="video"&&part.optString("mime_type")=="video/mp4")
+                        matches.add(part.optString("data"))
+                }
+            }
+            require(matches.size==1){"Expected one inline video output."}
+            matches.single()
+        }else{
+            val rows=data.optJSONArray("data")?:error("No image output")
+            require(rows.length()==1){"Expected one image output."}
+            rows.getJSONObject(0).optString("b64_json")
+        }
+        require(raw.length in 4..(MAX_MEDIA/3*4+4)){"Missing or oversized inline media."}
+        val bytes=try{Base64.getDecoder().decode(raw)}catch(_:IllegalArgumentException){throw IOException("Invalid media encoding.")}
+        require(bytes.size in 12..MAX_MEDIA){"Media exceeds device response budget."}
+        val valid=if(task.video)String(bytes,4,4,Charsets.US_ASCII)=="ftyp"
+            else bytes.copyOfRange(0,8).contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+        require(valid){"Media container does not match requested format."}
+        return bytes
+    }
+    private suspend fun send(request:Request):JSONObject=suspendCancellableCoroutine{continuation->
+        val call=client.newCall(request)
+        continuation.invokeOnCancellation{call.cancel()}
+        call.enqueue(object:Callback{
+            override fun onFailure(call:Call,e:IOException){
+                if(continuation.isActive)continuation.resumeWith(Result.failure(IOException("Premium media connection failed. Provider may charge or continue work; no request replayed.")))
+            }
+            override fun onResponse(call:Call,response:Response){
+                val result=runCatching{
+                    response.use{r->
+                        if(!r.isSuccessful)throw ApiFailure(r.code,"Premium media rejected (HTTP "+r.code+"). No fallback or replay.")
+                        val source=r.body?.source()?:throw IOException("Empty response")
+                        if(source.request(MAX_JSON+1))throw IOException("Media response exceeds device budget")
+                        JSONObject(source.readUtf8())
+                    }
+                }.fold({Result.success(it)},{Result.failure(if(it is ApiFailure)it else IOException("Invalid or oversized premium media response; no replay."))})
+                if(continuation.isActive)continuation.resumeWith(result)
+            }
+        })
+    }
+}
