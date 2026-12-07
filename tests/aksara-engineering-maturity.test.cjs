@@ -312,7 +312,7 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-permission"\)\}/);
   assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
   assert.match(s,/"connection"->connectionParent.also/);
-  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?ProviderHealthContent\(state,onRefresh/);
+  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
   const account=u.split("val account=LocalAksaraAccount.current")[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
@@ -378,10 +378,13 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
 
 test("Phase IV shares provider overview, inline Listen and simplified display-only Cortex facts",()=>{
  const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const access=read(main+"feature/chat/PersonalProviderContent.kt");
+ assert.match(access,/ProviderHealthContent\(state,onRefresh/);
+ assert.match(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
  const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
  assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
- assert.match(thinking,/ProviderHealthContent\(state,onRefresh/);
+ assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
  assert.match(p,/providerDisplayOrder\.chunked\(2\)/);
