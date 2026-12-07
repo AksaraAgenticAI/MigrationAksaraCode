@@ -5,7 +5,7 @@
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
@@ -52,6 +52,13 @@ const classifierModel=model=>/(?:guard|moderation|classifier|safety)/i.test(Stri
 function classifierReply(text){
  const value=String(text||"").replace(/\*\*/g,"").trim();
  return /^(?:(?:user|response)\s+safety\s*:\s*(?:safe|unsafe|unknown|not safe|n\/a)[.\s]*)+$/i.test(value);
+}
+function singleChoice(data){
+ const choices=data?.choices;
+ if(!Array.isArray(choices)||choices.length!==1||!choices[0]||
+    choices[0].index!==undefined&&choices[0].index!==0)
+  throw Object.assign(new Error("Ambiguous provider reply"),{status:502,reason:"ambiguous_choices"});
+ return choices[0];
 }
 function validateChatReply(text,model){
  if(classifierModel(model)||classifierReply(text))throw Object.assign(new Error("Provider returned classification metadata instead of a chat answer"),{status:502});
@@ -225,7 +232,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const res=await send();
    if(!res.ok){
     const e=new Error("Provider HTTP "+res.status);e.status=res.status;
-    const details=await res.json().catch(()=>({}));
+    const details=await readBoundedJson(res,65536).catch(()=>({}));
     const message=String(details?.error?.message||details?.message||"");
     e.fieldIssue=(message.match(/reasoning|stream|models|max_tokens|model|content|messages|system|billing|credits|quota/i)||[])[0]?.toLowerCase();
     e.errorType=String(details?.error?.code||details?.type||"").replace(/[^a-z0-9_-]/gi,"").slice(0,45);
@@ -249,7 +256,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(chunk.model)model=chunk.model;
      if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
      if(chunk.usage)usage=chunk.usage;
-     const choice=chunk.choices?.[0];if(choice?.finish_reason)finish=choice.finish_reason;
+     if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
+        chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
+       throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
+     const choice=chunk.choices[0];if(choice?.finish_reason)finish=choice.finish_reason;
      const delta=choice?.delta?.content;
      if(typeof delta==="string"&&delta){
       if(full.length+delta.length>40000)throw new Error("Jawapan melebihi had.");
@@ -262,14 +272,15 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      }
      return !finish;
     });
-    if(!finish){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
+    if(!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
     data={model,usage,choices:[{message:{content:full},finish_reason:finish}]};
    }else{
     control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
-    data=await res.json();
+    data=await readBoundedJson(res);
    }
+   if(!data?.error)singleChoice(data);
    if(localFunction&&!data?.error){
     const message=data?.choices?.[0]?.message;
     const calls=message?.tool_calls;
@@ -279,16 +290,19 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(provider.id==="openrouter"){const chosen=String(data.model||"");if(!/^[a-z0-9._/-]+:free$/i.test(chosen))throw Object.assign(new Error("Free tool model could not be pinned"),{status:502,reason:"free_model_unverified"});body.model=chosen;}
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
     if(["sealion","crowllm"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
-    const second=await send();if(!second.ok)throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});
-    data=await second.json();functionExecuted=true;
+    const second=await send();if(!second.ok){try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
+    data=await readBoundedJson(second);functionExecuted=true;
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
-   const reply=data?.choices?.[0]?.message?.content;
+   const finalChoice=singleChoice(data);
+   if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});
+   const reply=finalChoice.message?.content;
    const text=typeof reply==="string"?reply:Array.isArray(reply)?reply.filter(p=>p.type==="text").map(p=>p.text).join(""):"";
    if(!text.trim())throw Object.assign(new Error("Empty response"),{reason:"empty_output",finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens});
    validateChatReply(text,data.model||body.model);
    if(format==="json"){try{JSON.parse(text);}catch(_){throw Object.assign(new Error("Invalid JSON output"),{status:502,reason:"invalid_json"});}}
-   if(onDelta&&!emitted){emitted=true;onDelta(text);}
+   if(text.length>40000&&format==="json")throw Object.assign(new Error("JSON reply exceeds output budget"),{status:502,reason:"response_too_large"});
+   if(onDelta&&!emitted){emitted=true;onDelta(text.trim().slice(0,40000));}
    if(!synthetic){
    cooldown.delete(provider.id);CircuitV7.success(provider.id);
    freeQuotaFailures.delete(provider.id);

@@ -655,3 +655,15 @@ test("R23 answer depth is independent of reasoning and cannot authorize paid rou
  const brief=G.validate(req({question:"Jawab dalam tiga ayat",nativePlan:{...plan,format:"three_sentences"}}));
  assert.equal(brief.outputBudget,1000);
 });
+
+
+test("bounded provider JSON rejects oversized declared and chunked bodies",async()=>{
+ const {readBoundedJson}=require("../netlify/functions/lib/aksara-transport");
+ assert.deepEqual(await readBoundedJson(new Response('{"ok":true}'),20),{ok:true});
+ await assert.rejects(readBoundedJson(new Response("{}",{headers:{"content-length":"100"}}),20),/byte budget/);
+ let cancelled=false;
+ const stream=new ReadableStream({start(c){c.enqueue(new Uint8Array(30));},cancel(){cancelled=true;}});
+ await assert.rejects(readBoundedJson(new Response(stream),20),/byte budget/);
+ assert.equal(cancelled,true);
+ await assert.rejects(readBoundedJson(new Response("{"),20));
+});
