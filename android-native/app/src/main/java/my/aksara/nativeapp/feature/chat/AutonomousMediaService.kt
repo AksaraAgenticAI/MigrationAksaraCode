@@ -236,6 +236,8 @@ class AutonomousMediaService:Service(){
         }
         @Volatile private var workContext:Context?=null
         private fun prefs(context:Context)=context.getSharedPreferences("autonomous_runtime_receipts",Context.MODE_PRIVATE)
+        internal fun terminalReceipt(state:String,artifactExists:Boolean):String =
+            if(state in setOf("complete","partial")&&!artifactExists)"interrupted" else state
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
             return if(state in setOf("queued","running")&&activeId()!=id){
@@ -243,7 +245,7 @@ class AutonomousMediaService:Service(){
                 val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
                     AutonomousTaskQueue.canRecover(context,project) else AutonomousWorkspace.canRecover(context,project))
                 if(recoverable)"recoverable" else "interrupted"
-            }else state
+            }else if(state in setOf("complete","partial"))terminalReceipt(state,AutonomousArtifacts.lookup(context,id)!=null)else state
         }
         internal fun resumeHint(context:Context,id:String):String?{
             val project=prefs(context).getString("resume:"+id,null)?:return null
@@ -277,7 +279,7 @@ class AutonomousMediaService:Service(){
                 mutable.value=Snapshot(id,"queued")
                 app.startForegroundService(Intent(app,AutonomousMediaService::class.java).putExtra(EXTRA_ID,id))
             }catch(e:Exception){
-                pending.compareAndSet(work,null);record(app,id,"failed");mutable.value=Snapshot(id,"failed");throw e
+                pending.compareAndSet(work,null);runCatching{AutonomousRecoveryWorker.cancel(app,id)};record(app,id,"failed");mutable.value=Snapshot(id,"failed");throw e
             }
             val observer=launch{
                 mutable.collect{snapshot->if(snapshot?.id==id)snapshot.steps.forEach{(step,state)->progress(step,state)}}
@@ -369,8 +371,19 @@ class AutonomousMediaService:Service(){
             return START_NOT_STICKY
         }
         if(intent?.action==CANCEL){
-            if(current?.id==intent.getStringExtra(EXTRA_ID))job?.cancel()
-            else if(current==null)stopSelf()
+            val id=intent.getStringExtra(EXTRA_ID)
+            if(current?.id==id&&current!=null)job?.cancel()
+            else if(current==null){
+                val queued=pending.get()
+                if(queued!=null&&queued.id==id&&pending.compareAndSet(queued,null)){
+                    record(this,queued.id,"cancelled")
+                    runCatching{AutonomousRecoveryWorker.cancel(this,queued.id)}
+                    mutable.value=Snapshot(queued.id,"cancelled")
+                    queued.result.cancel()
+                }
+                // A stale notification must not stop a different queued task.
+                if(pending.get()==null)stopSelfResult(startId)
+            }
             return START_NOT_STICKY
         }
         if(job?.isActive==true)return if(current?.resumeProjectId!=null)START_REDELIVER_INTENT else START_NOT_STICKY

@@ -19,6 +19,13 @@ class AutonomousQueueRecoveryTest {
             assertEquals("interrupted",AutonomousTaskQueue.recoveryState(entry(state),false,true))
         }
     }
+    @Test fun serviceReceiptCannotClaimMissingArtifact(){
+        for(state in listOf("complete","partial")){
+            assertEquals("interrupted",AutonomousMediaService.terminalReceipt(state,false))
+            assertEquals(state,AutonomousMediaService.terminalReceipt(state,true))
+        }
+        assertEquals("cancelled",AutonomousMediaService.terminalReceipt("cancelled",false))
+    }
     @Test fun terminalAndUnstartedStatesAreNotRewrittenByOrphanArtifact(){
         assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("complete"),true,true,true))
         for(state in listOf("complete","partial","failed","queued")){
