@@ -2,6 +2,15 @@ package my.aksara.nativeapp.core.network
 
 import android.content.Context
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flowOn
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -33,7 +42,7 @@ internal class PersonalInferenceSession(
         if(payload.optBoolean("summarize"))data.put("summary",result.reply)
         return data
     }
-    suspend fun complete(payload:JSONObject):ChatEvent.Done {
+    private suspend fun prepare(payload:JSONObject,stream:Boolean):Pair<Request,Boolean> {
         val prepared=NativeRequestPolicy.prepare(payload)
         if(prepared.optJSONArray("media")?.length()?.let{it>0}==true||prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
             throw ApiFailure(400,"Personal text adapter does not support these attachments yet. No data was sent.")
@@ -80,15 +89,26 @@ internal class PersonalInferenceSession(
         val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+turns.toString().toByteArray(Charsets.UTF_8).size
         profile.contextTokens?.let{if(bytes+limit+256L>it.toLong())
             throw ApiFailure(413,"Selected context and output allowance exceed the model window. Reduce the request or choose a larger model.")}
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit)}
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
-        val data=PersonalInferenceWire.send(request)
-        val answer=PersonalInferenceWire.parse(profile,data)
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
-        return ChatEvent.Done(answer.first,providerId,emptyList(),model=answer.second,
+        return request to researchRequested
+    }
+    private fun done(reply:String,model:String,researchRequested:Boolean,truncated:Boolean=false)=
+        ChatEvent.Done(reply,providerId,emptyList(),model=model,
             researchStatus=if(researchRequested)"research_unavailable"else "not_requested",
             nativeAudit=mapOf("Access mode" to access.mode,"Transport" to "Direct personal provider",
+                "Requested model" to modelId,
+                "Output limit reached" to truncated.toString(),
                 "Reasoning parameter" to "Not sent; provider-specific capability not verified"))
+    suspend fun complete(payload:JSONObject):ChatEvent.Done{
+        val (request,research)=prepare(payload,false)
+        val answer=PersonalInferenceWire.parse(credential.profile,PersonalInferenceWire.send(request))
+        return done(answer.first,answer.second,research)
+    }
+    fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
+        val (request,research)=prepare(payload,true)
+        emitAll(PersonalInferenceWire.stream(request,credential.profile){text,model,truncated->done(text,model,research,truncated)})
     }
 }
 internal object PersonalInferenceWire{
@@ -96,7 +116,7 @@ internal object PersonalInferenceWire{
     private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(165,TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
         val body=JSONObject()
@@ -107,7 +127,7 @@ internal object PersonalInferenceWire{
                 if(turns.optJSONObject(0)?.optString("role")=="assistant")
                     messages.put(JSONObject().put("role","user").put("content","Previous conversation context follows."))
                 for(i in 0 until turns.length())messages.put(turns.getJSONObject(i))
-                body.put("model",profile.model).put("system",system).put("messages",messages).put("max_tokens",limit)
+                body.put("model",profile.model).put("system",system).put("messages",messages).put("max_tokens",limit).put("stream",stream)
                 "https://api.anthropic.com/v1/messages"
             }
             "gemini"->{
@@ -122,18 +142,18 @@ internal object PersonalInferenceWire{
                 }
                 body.put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",system))))
                     .put("contents",contents).put("generationConfig",JSONObject().put("maxOutputTokens",limit))
-                "https://generativelanguage.googleapis.com/v1beta/models/"+profile.model+":generateContent"
+                "https://generativelanguage.googleapis.com/v1beta/models/"+profile.model+(if(stream)":streamGenerateContent?alt=sse"else":generateContent")
             }
             else->{
                 val messages=JSONArray().put(JSONObject().put("role","system").put("content",system))
                 for(i in 0 until turns.length())messages.put(turns.getJSONObject(i))
                 body.put("model",profile.model).put("messages",messages)
-                    .put(if(profile.provider in setOf("openai","groq"))"max_completion_tokens"else"max_tokens",limit)
+                    .put(if(profile.provider in setOf("openai","groq"))"max_completion_tokens"else"max_tokens",limit).put("stream",stream)
                 provider.modelsUrl.removeSuffix("/models")+"/chat/completions"
             }
         }
         require(body.toString().toByteArray(Charsets.UTF_8).size<=5_350_000)
-        return Request.Builder().url(url).header("Accept","application/json")
+        return Request.Builder().url(url).header("Accept",if(stream)"text/event-stream"else"application/json")
             .apply{when(provider.auth){
                 "gemini"->header("x-goog-api-key",key)
                 "anthropic"->{header("x-api-key",key);header("anthropic-version","2023-06-01")}
@@ -161,6 +181,42 @@ internal object PersonalInferenceWire{
             }
         })
     }
+    fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
+        val call=client.newCall(request)
+        val worker=launch(Dispatchers.IO){
+            try{
+                call.execute().use{response->
+                    if(!response.isSuccessful)throw ApiFailure(response.code,"Personal provider rejected the request (HTTP "+response.code+"). No fallback attempted.")
+                    if(!response.header("Content-Type").orEmpty().contains("text/event-stream",true))
+                        throw IOException("Provider did not return the requested event stream.")
+                    val source=response.body?.source()?:throw IOException("Empty provider response")
+                    val decoder=PersonalSseDecoder(profile.provider)
+                    val frame=StringBuilder()
+                    suspend fun consume(){
+                        if(frame.isEmpty())return
+                        val delta=decoder.accept(frame.toString())
+                        frame.clear()
+                        if(delta.isNotEmpty())send(ChatEvent.Delta(delta))
+                    }
+                    while(!source.exhausted()&&!decoder.terminal){
+                        val line=source.readUtf8LineStrict(512000)
+                        if(line.isEmpty())consume()
+                        else if(line.startsWith("data:")){
+                            if(frame.isNotEmpty())frame.append('\n')
+                            frame.append(line.substring(5).trimStart())
+                            if(frame.length>512000)throw IOException("Provider event exceeds local safety limit")
+                        }
+                    }
+                    consume()
+                    if(!decoder.terminal||decoder.text.isBlank())throw IOException("Personal stream interrupted before completion.")
+                    send(done(decoder.text,decoder.model,decoder.truncated))
+                }
+                close()
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){close(if(e is ApiFailure)e else IOException("Personal stream interrupted; no automatic replay."))}
+        }
+        awaitClose{call.cancel();worker.cancel()}
+    }.flowOn(Dispatchers.IO)
     fun parse(profile:PersonalProviderVault.Profile,data:JSONObject):Pair<String,String>{
         val reply:String
         val actualModel:String
@@ -176,11 +232,69 @@ internal object PersonalInferenceWire{
                 actualModel=data.optString("modelVersion")
             }
             else->{
-                reply=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content") as? String?:""
+                reply=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content") as? String ?: ""
                 actualModel=data.optString("model")
             }
         }
         if(reply.isBlank()||reply.length>100_000)throw ApiFailure(502,"Personal provider returned no usable text or exceeded the local archive limit.")
         return reply.trim() to actualModel.takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
+    }
+}
+
+/** Provider event decoder keeps visible text and verified terminal markers only. */
+internal class PersonalSseDecoder(private val provider:String){
+    private val output=StringBuilder()
+    val text:String get()=output.toString()
+    var model:String=""
+        private set
+    var terminal:Boolean=false
+        private set
+    var truncated:Boolean=false
+        private set
+    private var finishSeen=false
+    fun accept(raw:String):String{
+        if(terminal)return ""
+        if(raw.trim()=="[DONE]"){
+            if(!finishSeen)throw IOException("Missing provider finish reason")
+            terminal=true;return ""
+        }
+        val event=JSONObject(raw)
+        if(event.has("error")||event.optString("type")=="error")throw IOException("Provider stream error")
+        fun observed(value:String){if(PersonalProviderCatalog.validModel(value))model=value}
+        fun finish(reason:String){
+            if(reason.isBlank()||reason=="null")return
+            when(reason.lowercase(java.util.Locale.ROOT)){
+                "stop","end_turn","stop_sequence","complete","completed"->finishSeen=true
+                "length","max_tokens"->{truncated=true;finishSeen=true}
+                else->throw IOException("Unsupported provider completion reason")
+            }
+        }
+        val delta=when(provider){
+            "anthropic"->when(event.optString("type")){
+                "message_start"->{observed(event.optJSONObject("message")?.optString("model").orEmpty());""}
+                "content_block_delta"->event.optJSONObject("delta")?.takeIf{it.optString("type")=="text_delta"}?.optString("text").orEmpty()
+                "message_delta"->{finish(event.optJSONObject("delta")?.optString("stop_reason").orEmpty());""}
+                "message_stop"->{if(!finishSeen)throw IOException("Missing provider finish reason");terminal=true;""}
+                else->""
+            }
+            "gemini"->{
+                observed(event.optString("modelVersion"))
+                val row=event.optJSONArray("candidates")?.optJSONObject(0)
+                val parts=row?.optJSONObject("content")?.optJSONArray("parts")?:JSONArray()
+                val visible=(0 until parts.length()).mapNotNull{parts.optJSONObject(it)?.takeIf{p->!p.optBoolean("thought")}?.optString("text")}.joinToString("")
+                finish(row?.optString("finishReason").orEmpty())
+                if(finishSeen)terminal=true
+                visible
+            }
+            else->{
+                observed(event.optString("model"))
+                val row=event.optJSONArray("choices")?.optJSONObject(0)
+                finish(row?.optString("finish_reason").orEmpty())
+                row?.optJSONObject("delta")?.opt("content") as? String ?: ""
+            }
+        }
+        if(output.length+delta.length>100000)throw IOException("Local archive output limit reached")
+        output.append(delta)
+        return delta
     }
 }
