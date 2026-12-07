@@ -87,12 +87,10 @@ Aksara AI is under active beta development. A merged source change, successful C
 
 See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [P0 Foundation Audit](docs/P0-FOUNDATION-AUDIT.md). Third-party runtimes, models, media and dependencies retain their respective licenses and usage terms; the repository license does not automatically clear their redistribution.
 
+Documentation baseline: merged main-branch source reviewed on 7 December 2026. Pending audit work is identified separately rather than presented as verified functionality.
+
 ## Developer
 
 **Shaiful Ridhwan · Aksara AI**
 
 Aksara AI is an independent project combining artificial intelligence, native Android engineering, Linux tooling and creative expression.
-
----
-
-Documentation baseline: merged main-branch source reviewed on 7 December 2026. Pending audit work is identified separately rather than presented as verified functionality.
