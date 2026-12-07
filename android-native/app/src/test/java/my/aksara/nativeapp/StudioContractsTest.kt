@@ -5,12 +5,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioContractsTest {
-    @Test fun localIsStrictly512SingleStepAndNativeCfgOne() {
-        StudioRules.local("1:1",1,1.0f)
-        assertThrows(IllegalArgumentException::class.java) { StudioRules.local("9:16",1,1.0f) }
-        assertThrows(IllegalArgumentException::class.java) { StudioRules.local("1:1",4,1.0f) }
-        assertThrows(IllegalArgumentException::class.java) { StudioRules.local("1:1",1,0f) }
-    }
     @Test fun cloudDoesNotSendUnsupportedSettings() {
         StudioRules.cloud("klein","9:16","detail",42L)
         StudioRules.cloud("schnell","1:1","fast",null)

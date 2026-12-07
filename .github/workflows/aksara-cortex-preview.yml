@@ -336,6 +336,7 @@ jobs:
           import zipfile,sys
           with zipfile.ZipFile(sys.argv[1]) as z:
               names=set(z.namelist())
+              assert not any('aksara_sdturbo' in n.lower() or 'stable_diffusion_cpp_license' in n.lower() or n.lower().endswith('sd_turbo_q4_0.gguf') for n in names), 'Retired Studio local diffusion payload must not be shipped'
               pty=z.read('lib/arm64-v8a/libtermux.so')
               assert b'AKSARA_LOCAL_TERMUX_PTY_MASTER_REPAIR_V1' in pty, 'APK selected legacy Termux PTY instead of the repaired local library'
               for p in ['assets/bootstrap-arm64.tar.zst','lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE','assets/libcortex-hook-arm64.so','assets/cortex-foundation/aksara-acceptance.py','assets/cortex-foundation/aksara-hermes-diagnose.py','assets/cortex-foundation/aksara-agent-verify.py','assets/cortex-foundation/aksara_process_capture.py','assets/cortex-foundation/aksara_agent_protocol.py','assets/cortex-foundation/aksara_agent_workloads.py','assets/cortex-foundation/aksara_binary_transaction.py','assets/cortex-foundation/aksara_hermes_bridge.py','assets/cortex-foundation/aksara_opencode_bridge.py']:

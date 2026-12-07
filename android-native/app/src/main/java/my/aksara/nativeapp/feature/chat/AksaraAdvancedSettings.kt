@@ -82,7 +82,7 @@ internal object AksaraTechRegistry {
             "Studio menggunakan endpoint backend untuk jana imej dan penambahbaikan prompt.",
             listOf("Prompt", "Studio backend", "Image provider", "Preview"),
             listOf("feature/studio/", "core/network/BackendRoutes.kt"),
-            "Tidak membuktikan SD-Turbo on-device. Kuota dan provider mungkin berubah."),
+            "Kuota dan provider mungkin berubah."),
         AksaraTechModule("research", CAPABILITIES, "Tools & Research", "Tools, URL dan evidence",
             "Maklumat tool dan tahap bukti dipaparkan apabila backend melaporkannya.",
             listOf("Question", "Backend tool policy", "Sources", "Answer metadata"),

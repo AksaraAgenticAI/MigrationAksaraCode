@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.mozilla.rust-android-gradle.rust-android") version "0.9.6"
 }
-// Studio V3 is Cloud-only; obsolete SD-Turbo flags no longer package JNI.
+// Studio V3 is Cloud-only.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
 // Dedicated gateway accepted by live protocol and auxiliary probes. Legacy is explicit build-time rollback only.
 val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull?.let { it.toBooleanStrict() } ?: true

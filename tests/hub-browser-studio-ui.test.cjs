@@ -59,3 +59,17 @@ test("Global Search UI is shared by Studio, Main Chat, and Cortex",()=>{
  assert.match(mainChat,/AksaraGlobalSearchField/);
  assert.match(cortex,/AksaraGlobalSearchField/);
 });
+
+test("retired Studio local diffusion cannot return as an orphan runtime",()=>{
+ const fs=require("node:fs");
+ const base="android-native/app/src/main/";
+ for(const path of ["cpp/aksara_sdturbo.cpp","cpp/CMakeLists.txt","assets/licenses/stable_diffusion_cpp_license.txt","java/my/aksara/nativeapp/feature/studio/LocalSDTurboEngine.kt"]){
+  assert.equal(fs.existsSync(base+path),false,path);
+ }
+ const contracts=fs.readFileSync(base+"java/my/aksara/nativeapp/feature/studio/StudioContracts.kt","utf8");
+ assert.doesNotMatch(contracts,/fun local\(/);
+ const workspace=fs.readFileSync(base+"java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt","utf8");
+ assert.match(workspace,/StudioEngine\.CLOUD/);
+ assert.match(workspace,/record\.engine=="LOCAL"/);
+ assert.doesNotMatch(workspace,/LocalSDTurboEngine|LocalModelManager|SDTurboSpec/);
+});

@@ -217,7 +217,7 @@ private object HeaderAudit {
     Spacer(Modifier.height(10.dp))
     AksaraButton("Buka Code Workspace / Terminal",{onNavigate("terminal")},Modifier.fillMaxWidth())
     Spacer(Modifier.height(13.dp))
-    AksaraText("Belum tersedia: Python/Pyodide, TypeScript, C++20, HTML/CSS preview native, Linux userland dan SD-Turbo. Paparan ini tidak menyamar sebagai compiler yang belum dipasang.",size=11f,line=17f,color=AksaraColors.muted)
+    AksaraText("Belum tersedia: Python/Pyodide, TypeScript, C++20, HTML/CSS preview native, Linux userland. Paparan ini tidak menyamar sebagai compiler yang belum dipasang.",size=11f,line=17f,color=AksaraColors.muted)
 }
 
 @Composable fun AdvancedEnginesContent(){
@@ -226,7 +226,6 @@ private object HeaderAudit {
     listOf(
         "Linux userland / Termux-style" to "Belum dipasang. Shell Android sandbox sedia ada boleh digunakan dalam Terminal.",
         "Game Aksara 3D" to "Filament 3D sudah digunakan untuk avatar Voice. Game dengan rig dan input belum disatukan.",
-        "SD-Turbo offline" to "Model diffusion belum dibundel atau diuji dengan GPU telefon.",
         "Studio FLUX Cloud" to "Boleh dicapai melalui Studio native."
     ).forEach{(name,description)->
         Spacer(Modifier.height(9.dp))
