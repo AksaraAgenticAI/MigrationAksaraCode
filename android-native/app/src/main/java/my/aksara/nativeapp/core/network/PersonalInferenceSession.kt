@@ -32,6 +32,11 @@ internal class PersonalInferenceSession(
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
     val publicResearchAllowed get()=access.publicResearch
+    suspend fun generateMedia(task:PersonalMediaRequest):ByteArray {
+        require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
+        if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
+        return credential.useKey{key->PersonalMediaWire.generate(task,key)}
+    }
     suspend fun post(payload:JSONObject):JSONObject {
         // Use the same local/native router for explicit image intent; no hidden paid classifier.
         if(payload.optBoolean("nativeIntentOnly"))return JSONObject().put("nativeProtocol",1).put("intentStatus","unavailable")
