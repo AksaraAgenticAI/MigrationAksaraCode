@@ -45,7 +45,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         val entry = McpPublicCatalog.find(id) ?: error("Unknown public MCP server.")
         val existing = registrations().firstOrNull { it.id == id }
         if (existing == null) registerServer(id, entry.name, entry.endpoint, null, entry.allowedTools)
-        else require(existing.endpoint == entry.endpoint && existing.allowedTools == entry.allowedTools) {
+        else require(McpPublicCatalog.matchesEndpoint(entry, existing.endpoint, true) && existing.allowedTools == entry.allowedTools) {
             "Public MCP registration does not match the pinned catalog. Disconnect and reconnect."
         }
         try {
@@ -72,7 +72,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         id?.let(::disconnect)
         if (id != null && McpPublicCatalog.isReserved(id)) {
             val entry = requireNotNull(McpPublicCatalog.find(id))
-            require(name == entry.name && endpoint == entry.endpoint && ((bearerToken == null && oauth == null) || (bearerToken != null && oauth != null)) && allowedTools == entry.allowedTools) {
+            require(name == entry.name && McpPublicCatalog.matchesEndpoint(entry, endpoint, oauth != null) && ((bearerToken == null && oauth == null) || (bearerToken != null && oauth != null)) && allowedTools == entry.allowedTools) {
                 "Public MCP registration must use the pinned catalog."
             }
         }
