@@ -83,7 +83,7 @@ test("Media3 playback, background session and offline Transformer export are wir
 
  assert.match(modules,/Environment\.DIRECTORY_MOVIES\+"\/Aksara"/);
  assert.match(modules,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(modules,/MediaAction\("Export video"/);
+ assert.match(modules,/MediaAction\(if\(exporting\)"Exporting…" else "Export video",::exportComposition/);
  assert.match(modules,/TimelineRenderPlan\.build\(timelineProject/);
  assert.match(modules,/VideoEditorProjectJson\.encode\(timelineProject\)/);
  assert.match(modules,/VideoEditorProjectJson\.decode\(savedTimeline\)/);
