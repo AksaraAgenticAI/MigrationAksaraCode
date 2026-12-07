@@ -188,7 +188,7 @@ internal object AutonomousWorkspace {
         val requestedUrls=Regex("""https?://[^\s<>]+""",RegexOption.IGNORE_CASE).findAll(topic).map{it.value.trimEnd('.',',',';',')')}.toSet()
         for(angle in DeepResearchEngine.angles){
             try{
-                val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle))}
+                val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle),publicEvidence=true)}
                 findings+=DeepResearchEngine.Finding(angle,answer)
                 if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only"))failures+=angle+": bukti belum mencukupi"
             }catch(e:TimeoutCancellationException){failures+=angle+": timeout"}
