@@ -32,6 +32,8 @@ internal class PersonalInferenceSession(
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
     val publicResearchAllowed get()=access.publicResearch
+    internal fun billingFallbackPayload(payload:JSONObject):JSONObject? =
+        if(access.billingFallback&&attempts.get()==1)BillingFallbackPolicy.payload(payload) else null
     suspend fun generateMedia(task:PersonalMediaRequest):ByteArray {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
@@ -121,8 +123,9 @@ internal class PersonalInferenceSession(
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
         return request to researchRequested
     }
-    private fun done(reply:String,model:String,researchRequested:Boolean,truncated:Boolean=false)=
+    private fun done(reply:String,model:String,researchRequested:Boolean,truncated:Boolean=false,usage:ProviderUsage?=null)=
         ChatEvent.Done(if(truncated)reply+"\n\n[Provider output limit reached.]" else reply,providerId,emptyList(),model=model,
+            usage=usage,
             researchStatus=if(researchRequested)"research_unavailable"else "not_requested",
             nativeAudit=mapOf("Access mode" to access.mode,"Transport" to "Direct personal provider",
                 "Requested model" to modelId,
@@ -130,12 +133,13 @@ internal class PersonalInferenceSession(
                 "Reasoning capability" to credential.profile.reasoning.sorted().joinToString().ifBlank{"Unreported; prompt guidance only"}))
     suspend fun complete(payload:JSONObject):ChatEvent.Done{
         val (request,research)=prepare(payload,false)
-        val answer=PersonalInferenceWire.parse(credential.profile,PersonalInferenceWire.send(request))
-        return done(answer.first,answer.second,research)
+        val data=PersonalInferenceWire.send(request,credential.profile.provider)
+        val answer=PersonalInferenceWire.parse(credential.profile,data)
+        return done(answer.first,answer.second,research,usage=ProviderUsage.fromProvider(credential.profile.provider,data))
     }
     fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
         val (request,research)=prepare(payload,true)
-        emitAll(PersonalInferenceWire.stream(request,credential.profile){text,model,truncated->done(text,model,research,truncated)})
+        emitAll(PersonalInferenceWire.stream(request,credential.profile){text,model,truncated,usage->done(text,model,research,truncated,usage)})
     }
 }
 internal object PersonalInferenceWire{
@@ -228,6 +232,7 @@ internal object PersonalInferenceWire{
                 provider.modelsUrl.removeSuffix("/models")+"/chat/completions"
             }
         }
+        if(stream&&profile.provider in setOf("openai","deepseek","openrouter"))body.put("stream_options",JSONObject().put("include_usage",true))
         if(toolSelection){
             require(profile.toolCalling&&!stream&&images.isEmpty())
             PersonalToolSelection.apply(body,profile.provider)
@@ -256,7 +261,7 @@ internal object PersonalInferenceWire{
             else->false
         }
     }
-    suspend fun send(request:Request):JSONObject=suspendCancellableCoroutine{continuation->
+    suspend fun send(request:Request,provider:String?=null):JSONObject=suspendCancellableCoroutine{continuation->
         val call=client.newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
@@ -266,6 +271,7 @@ internal object PersonalInferenceWire{
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching{
                     response.use{r->
+                        provider?.let{ProviderTelemetry.http("byok_"+it,r)}
                         if(!r.isSuccessful)throw ApiFailure(r.code,"Personal provider rejected the request (HTTP "+r.code+"). No fallback attempted.")
                         val source=r.body?.source()?:throw IOException("Empty provider response")
                         if(source.request(4L*1024*1024+1))throw IOException("Provider response exceeds local safety limit")
@@ -277,11 +283,12 @@ internal object PersonalInferenceWire{
             }
         })
     }
-    fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
+    fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
         val call=client.newCall(request)
         val worker=launch(Dispatchers.IO){
             try{
                 call.execute().use{response->
+                    ProviderTelemetry.http("byok_"+profile.provider,response)
                     if(!response.isSuccessful)throw ApiFailure(response.code,"Personal provider rejected the request (HTTP "+response.code+"). No fallback attempted.")
                     if(!response.header("Content-Type").orEmpty().contains("text/event-stream",true))
                         throw IOException("Provider did not return the requested event stream.")
@@ -305,7 +312,7 @@ internal object PersonalInferenceWire{
                     }
                     consume()
                     if(!decoder.terminal||decoder.text.isBlank())throw IOException("Personal stream interrupted before completion.")
-                    send(done(decoder.text,decoder.model,decoder.truncated))
+                    send(done(decoder.text,decoder.model,decoder.truncated,decoder.usage))
                 }
                 close()
             }catch(e:CancellationException){throw e}
@@ -363,6 +370,8 @@ internal class PersonalSseDecoder(private val provider:String){
     var truncated:Boolean=false
         private set
     private var finishSeen=false
+    var usage:ProviderUsage?=null
+        private set
     fun accept(raw:String):String{
         if(terminal)return ""
         if(raw.trim()=="[DONE]"){
@@ -371,6 +380,7 @@ internal class PersonalSseDecoder(private val provider:String){
             terminal=true;return ""
         }
         val event=JSONObject(raw)
+        ProviderUsage.fromProvider(provider,event)?.let{next->usage=usage?.merge(next)?:next}
         if(event.has("error")||event.optString("type")=="error")throw IOException("Provider stream error")
         fun observed(value:String){if(PersonalProviderCatalog.validModel(value))model=value}
         fun finish(reason:String){

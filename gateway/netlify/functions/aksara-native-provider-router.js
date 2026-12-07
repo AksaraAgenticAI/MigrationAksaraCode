@@ -256,6 +256,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(chunk.model)model=chunk.model;
      if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
      if(chunk.usage)usage=chunk.usage;
+     else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
      if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
         chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
@@ -270,7 +271,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        emitted=true;onDelta(full.slice(sent));sent=full.length;
       }
      }
-     return !finish;
+     // Usage-only frames may follow the finish marker. Do not replay or duplicate visible text.
+     return true;
     });
     if(!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);

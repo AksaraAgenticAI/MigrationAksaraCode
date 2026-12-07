@@ -22,6 +22,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.PersonalProviderCatalog
 import my.aksara.nativeapp.core.network.PersonalProviderDiscovery
 import my.aksara.nativeapp.core.network.PersonalProviderVault
+import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** Configuration surfaces only until the common inference/permission integration is verified. */
 @Composable internal fun AdaptiveAccessContent(
@@ -94,6 +95,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
     var budget by remember{mutableStateOf(access.outputBudget.toString())}
     var calls by remember{mutableStateOf(access.maxCalls.toString())}
     var publicResearch by remember{mutableStateOf(access.publicResearch)}
+    var billingFallback by remember{mutableStateOf(access.billingFallback)}
     var confirm by remember{mutableStateOf(false)}
     val busy=chatBusy||working
     LaunchedEffect(vault){
@@ -113,7 +115,10 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                             reset();selected=p.id;model=saved?.model.orEmpty()
                         },radius=12.dp,role=LiquidGlassRole.Row){
                             Column(Modifier.fillMaxWidth().padding(7.dp)){
-                                AksaraText(p.name,size=11f,weight=650)
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                    ProviderBrandIcon(p.id,Modifier.size(18.dp),AksaraColors.muted)
+                                    AksaraText(p.name,Modifier.weight(1f),size=11f,weight=650)
+                                }
                                 if(saved!=null)AksaraText("Saved",size=9f,color=AksaraColors.muted)
                             }
                         }
@@ -135,6 +140,8 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
             val provider=PersonalProviderCatalog.provider(selected)
             val saved=profiles.firstOrNull{it.provider==selected}
             Row(verticalAlignment=Alignment.CenterVertically){
+                ProviderBrandIcon(provider.id,Modifier.size(20.dp),AksaraColors.muted)
+                Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
                 AksaraButton("Back",{reset()},height=30.dp,enabled=!busy)
             }
@@ -193,10 +200,22 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                 }
             },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&checkedKey&&models.any{it.id==model})
             if(saved!=null&&secret.isBlank()&&!checkedKey){
+                ProviderTelemetryContent("byok_"+selected)
+                if(selected in setOf("deepseek","openrouter"))AksaraButton("Refresh Balance",{
+                    val id=selected;working=true
+                    scope.launch{
+                        try{val c=withContext(Dispatchers.IO){vault.credential(id)}?:error("No saved key");c.useKey{ProviderTelemetry.refreshBalance(id,it)}}
+                        catch(e:CancellationException){throw e}catch(_:Exception){ProviderTelemetry.balanceUnavailable("byok_"+id)}
+                        finally{working=false}
+                    }
+                },Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
                 PersonalProviderField("Output token allowance",budget,{budget=it.filter(Char::isDigit).take(6);confirm=false},enabled=!busy)
                 PersonalProviderField("Maximum model calls per task",calls,{calls=it.filter(Char::isDigit).take(2);confirm=false},enabled=!busy)
                 AksaraButton("Public Research: "+if(publicResearch)"On" else "Off",{
                     publicResearch=!publicResearch;confirm=false
+                },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+                AksaraButton("Billing Fallback: "+if(billingFallback)"On" else "Off",{
+                    billingFallback=!billingFallback;confirm=false
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
                 val allowedBudget=budget.toIntOrNull()?.takeIf{it in 1..131072}
                 val allowedCalls=calls.toIntOrNull()?.takeIf{it in 1..20}
@@ -205,11 +224,12 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                     if(provider.id=="openai"||provider.id=="gemini")AksaraText("Premium media is an explicit /agent run premiumimage or /agent run premiumvideo task. Generation charges are separate from text tokens; cancelling locally may not cancel billing.",size=10f,color=AksaraColors.muted)
                     if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText("Explicit supported native tool requests may use one additional model call for selection, within the per-task allowance.",size=10f,color=AksaraColors.muted)
                     if(publicResearch)AksaraText("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. Do not include confidential information.",size=10f,color=AksaraColors.muted)
+                    if(billingFallback)AksaraText("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.",size=10f,color=AksaraColors.muted)
                     if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.",size=10f,color=AksaraColors.muted)
                 }
                 AksaraButton(if(confirm)"Confirm "+tab else "Use "+tab,{
                     if(!confirm){confirm=true;return@AksaraButton}
-                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch)
+                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback)
                     working=true
                     scope.launch{
                         try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode}

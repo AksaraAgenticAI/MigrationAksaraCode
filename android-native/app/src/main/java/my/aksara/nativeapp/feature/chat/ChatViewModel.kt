@@ -1125,7 +1125,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     pending.flush()
 
-                    if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")NativeEcosystemBridge.chatCompleted()}
+                    if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
                     if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
                         savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
                     }

@@ -1,0 +1,32 @@
+package my.aksara.nativeapp.core.network
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class ProviderTelemetryRegressionTest{
+    @Test fun reportedUsageIsNotInvented(){
+        assertNull(ProviderUsage.parse(JSONObject().put("input",-1).put("output","42")))
+        val u=ProviderUsage.fromProvider("gemini",JSONObject("""{"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":20,"totalTokenCount":45}}"""))!!
+        assertEquals(45L,u.total)
+        assertNull(u.costUsd)
+    }
+    @Test fun billingFallbackDropsProtectedContextAndNeverReplaysMedia(){
+        val input=JSONObject().put("question","Terangkan Kotlin").put("memoryNotes","secret note")
+            .put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hello")))
+        val out=BillingFallbackPolicy.payload(input)!!
+        assertFalse(out.has("memoryNotes"))
+        assertEquals(1,out.getJSONArray("history").length())
+        assertNull(BillingFallbackPolicy.payload(input.put("media",JSONArray().put(JSONObject()))))
+        assertFalse(PersonalProviderVault.Access("BYOK","deepseek").billingFallback)
+    }
+    @Test fun streamedUsageCanArriveInSeparateFrame(){
+        val d=PersonalSseDecoder("openai")
+        d.accept("""{"choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":"stop"}]}""")
+        d.accept("""{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":1,"total_tokens":6}}""")
+        d.accept("[DONE]")
+        assertEquals(6L,d.usage?.total)
+        assertTrue(d.terminal)
+    }
+}

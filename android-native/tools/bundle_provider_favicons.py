@@ -8,6 +8,10 @@ import urllib.parse
 import urllib.request
 
 PROVIDERS = {
+    "openai": "https://openai.com",
+    "anthropic": "https://www.anthropic.com",
+    "deepseek": "https://www.deepseek.com",
+    "mistral": "https://mistral.ai",
     "gemini": "https://gemini.google.com",
     "groq": "https://groq.com",
     "workers_ai": "https://www.cloudflare.com",

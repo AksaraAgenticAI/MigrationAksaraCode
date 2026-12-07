@@ -16,7 +16,12 @@ import my.aksara.nativeapp.core.design.AksaraIcon
  */
 @Composable
 internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallbackColor: Color) {
-    val drawable = when (id) {
+    val brandId=id.removePrefix("byok_")
+    val drawable = when (brandId) {
+        "openai" -> R.drawable.provider_openai
+        "anthropic" -> R.drawable.provider_anthropic
+        "deepseek" -> R.drawable.provider_deepseek
+        "mistral" -> R.drawable.provider_mistral
         "gemini" -> R.drawable.provider_gemini
         "groq" -> R.drawable.provider_groq
         "workers_ai" -> R.drawable.provider_workers_ai
@@ -28,7 +33,11 @@ internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallba
         "ai_horde" -> R.drawable.provider_ai_horde
         else -> 0
     }
-    val available = when (id) {
+    val available = when (brandId) {
+        "openai" -> R.bool.provider_favicon_openai
+        "anthropic" -> R.bool.provider_favicon_anthropic
+        "deepseek" -> R.bool.provider_favicon_deepseek
+        "mistral" -> R.bool.provider_favicon_mistral
         "gemini" -> R.bool.provider_favicon_gemini
         "groq" -> R.bool.provider_favicon_groq
         "workers_ai" -> R.bool.provider_favicon_workers_ai

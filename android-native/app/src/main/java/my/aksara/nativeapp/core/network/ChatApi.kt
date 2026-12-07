@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.onEach
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -39,7 +40,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
 object Ndjson {
@@ -75,6 +76,7 @@ object Ndjson {
                         toolNames,uniqueUrls.size),
                     outputFormat = item.optString("outputFormat").take(30),
                     nativeAudit = NativeResponseAudit.parse(item),
+                    usage = ProviderUsage.parse(item.optJSONObject("providerUsage")),
                     nativeAction = NativeActionDirective.parse(item.optJSONObject("nativeAction")),
                     acceptedCoreSkills = item.optJSONArray("acceptedCoreSkills")?.let{a->(0 until minOf(a.length(),4)).mapNotNull{i->a.optString(i).takeIf{id->NativeSkillRegistryV9.catalogue.any{it.id==id}}}.distinct()},
                     evidenceLinks = NativeEvidenceLinks.parse(item),
@@ -185,11 +187,26 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         })
     }
-    fun chat(payload: JSONObject): Flow<ChatEvent> = personalSession?.takeIf{nativeCore}?.let{personal->
-        flow<ChatEvent>{NativeInferenceScheduler.run{emitAll(personal.stream(payload))}}
+    fun chat(payload: JSONObject): Flow<ChatEvent> = (personalSession?.takeIf{nativeCore}?.let{personal->
+        flow<ChatEvent>{NativeInferenceScheduler.run{
+            var visible=false
+            try{
+                personal.stream(payload).collect{event->visible=true;emit(event)}
+            }catch(e:ApiFailure){
+                val fallback=if(e.status==402&&!visible)personal.billingFallbackPayload(payload) else null
+                if(fallback==null)throw e
+                chatUnscheduled(fallback).collect{event->
+                    emit(if(event is ChatEvent.Done)event.copy(nativeAudit=event.nativeAudit+mapOf(
+                        "Fallback used" to "true","Access mode" to "Adaptive (billing fallback)",
+                        "Requested provider" to personal.providerId,"Fallback reason" to "HTTP 402")) else event)
+                }
+            }
+        }}
     } ?: if(nativeCore)flow {
         NativeInferenceScheduler.run { emitAll(chatUnscheduled(payload)) }
-    } else chatUnscheduled(payload)
+    } else chatUnscheduled(payload)).onEach{event->
+        if(event is ChatEvent.Done)ProviderTelemetry.observe(event.provider,event.usage)
+    }
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.
