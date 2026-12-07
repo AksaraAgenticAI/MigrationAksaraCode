@@ -1,0 +1,151 @@
+package my.aksara.nativeapp.core.mcp
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import org.json.JSONArray
+import java.net.URI
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
+import java.util.Base64
+
+/** Public-client OAuth authorization code flow. No client secret, embedded WebView or
+ * silent credential forwarding. Pending authorization is process-local and single-use.
+ * Providers requiring pre-registration can use an explicit public client ID. */
+internal object McpOAuth {
+    const val REDIRECT = "my.aksara.nativeapp.mcp:/oauth/callback"
+    private val random = SecureRandom()
+    private val http = OkHttpClient.Builder()
+        .dns(McpEndpointPolicy.dns(false)).followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
+    private data class Pending(val name: String, val resource: String, val issuer: String,
+        val tokenEndpoint: String, val clientId: String, val verifier: String,
+        val state: String, val allowedTools: Set<String>, val deadline: Long)
+    private var pending: Pending? = null
+
+    internal fun verifier(): String = randomText(32)
+    internal fun challenge(value: String): String =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.US_ASCII)))
+    private fun randomText(bytes: Int): String = ByteArray(bytes).also(random::nextBytes)
+        .let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+
+    internal fun wellKnown(uri: URI, name: String): List<String> {
+        val origin = "${uri.scheme}://${uri.rawAuthority}"
+        val path = uri.rawPath.orEmpty().trimEnd('/')
+        return listOf(origin + "/.well-known/" + name + path, origin + "/.well-known/" + name).distinct()
+    }
+
+    private fun validate(url: String): URI = McpEndpointPolicy.validate(url, false)
+    private fun document(request: Request): JSONObject? {
+        validate(request.url.toString())
+        return http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val source = response.body?.source() ?: return@use null
+            if (source.request(262145L)) error("OAuth metadata too large.")
+            JSONObject(source.readUtf8())
+        }
+    }
+    private fun get(url: String): JSONObject? = document(Request.Builder().url(validate(url).toASCIIString())
+        .header("Accept", "application/json").build())
+    private fun metadata(urls: List<String>): JSONObject = urls.firstNotNullOfOrNull { url ->
+        get(url)
+    } ?: error("OAuth discovery unavailable.")
+
+    suspend fun begin(context: Context, name: String, endpoint: String, allowedTools: Set<String>,
+                      suppliedClientId: String = "") {
+        val launchUri = withContext(Dispatchers.IO) {
+            val resource = validate(endpoint).toASCIIString()
+            require(name.trim().length in 1..64 && allowedTools.isNotEmpty())
+            require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+            val resourceMetadata = metadata(wellKnown(validate(resource), "oauth-protected-resource"))
+            require(resourceMetadata.getString("resource") == resource) { "OAuth resource mismatch." }
+            val issuer = validate(resourceMetadata.getJSONArray("authorization_servers").getString(0)).toASCIIString()
+            val server = metadata(wellKnown(validate(issuer), "oauth-authorization-server"))
+            require(server.getString("issuer") == issuer) { "OAuth issuer mismatch." }
+            val methods = server.optJSONArray("code_challenge_methods_supported") ?: JSONArray()
+            require((0 until methods.length()).any { methods.optString(it) == "S256" }) { "OAuth PKCE S256 is required." }
+            val authUrl = validate(server.getString("authorization_endpoint")).toASCIIString()
+            val tokenUrl = validate(server.getString("token_endpoint")).toASCIIString()
+            val clientId = suppliedClientId.trim().ifBlank {
+                val registrationUrl = validate(server.getString("registration_endpoint")).toASCIIString()
+                val body = JSONObject().put("client_name", "Aksara Android")
+                    .put("redirect_uris", JSONArray().put(REDIRECT))
+                    .put("grant_types", JSONArray().put("authorization_code"))
+                    .put("response_types", JSONArray().put("code"))
+                    .put("token_endpoint_auth_method", "none")
+                val registered = document(Request.Builder().url(registrationUrl)
+                    .post(body.toString().toRequestBody("application/json".toMediaType())).build())
+                    ?: error("OAuth public client registration failed.")
+                require(registered.optString("client_secret").isBlank()) { "Confidential OAuth clients are not supported." }
+                registered.getString("client_id")
+            }
+            require(clientId.length in 1..1024)
+            val verifier = verifier()
+            val state = randomText(32)
+            val scope = resourceMetadata.optJSONArray("scopes_supported")
+            val scopeText = if (scope == null) "" else (0 until minOf(scope.length(), 32)).joinToString(" ") { scope.getString(it) }
+            require(scopeText.length <= 2048)
+            // Scope selection is left to the server's authorization/consent screen; do not request all advertised scopes.
+            val uri = Uri.parse(authUrl).buildUpon()
+                .appendQueryParameter("response_type", "code").appendQueryParameter("client_id", clientId)
+                .appendQueryParameter("redirect_uri", REDIRECT).appendQueryParameter("resource", resource)
+                .appendQueryParameter("code_challenge", challenge(verifier)).appendQueryParameter("code_challenge_method", "S256")
+                .appendQueryParameter("state", state).build()
+            synchronized(this@McpOAuth) {
+                pending = Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
+                    allowedTools.toSet(), System.currentTimeMillis() + 300000L)
+            }
+            uri
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, launchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            synchronized(this) { pending = null }
+            throw e
+        }
+    }
+
+    suspend fun finish(context: Context, callback: Uri): String = withContext(Dispatchers.IO) {
+        require(callback.scheme == "my.aksara.nativeapp.mcp" && callback.authority == null &&
+            callback.path == "/oauth/callback" && callback.fragment == null) { "Invalid OAuth callback." }
+        val state = callback.getQueryParameters("state").singleOrNull() ?: error("OAuth state missing.")
+        val flow = synchronized(this@McpOAuth) {
+            val current = pending ?: error("No active OAuth request.")
+            require(MessageDigest.isEqual(current.state.toByteArray(), state.toByteArray()) &&
+                System.currentTimeMillis() <= current.deadline) { "OAuth state invalid or expired." }
+            pending = null
+            current
+        }
+        require(callback.getQueryParameter("error") == null) { "OAuth authorization denied." }
+        val returnedIssuer = callback.getQueryParameters("iss")
+        require(returnedIssuer.isEmpty() || returnedIssuer.singleOrNull() == flow.issuer) { "OAuth issuer mismatch." }
+        val code = callback.getQueryParameters("code").singleOrNull() ?: error("OAuth code missing.")
+        require(code.length in 1..4096)
+        val form = FormBody.Builder().add("grant_type", "authorization_code")
+            .add("client_id", flow.clientId).add("code", code).add("code_verifier", flow.verifier)
+            .add("redirect_uri", REDIRECT).add("resource", flow.resource).build()
+        val token = document(Request.Builder().url(flow.tokenEndpoint).post(form).build())
+            ?: error("OAuth token exchange failed.")
+        require(token.optString("token_type").equals("Bearer", true)) { "Unsupported OAuth token type." }
+        val access = token.getString("access_token")
+        require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
+        val service = McpIntegrationService.get(context)
+        val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
+        val registration = service.registerServer(id = existing?.id, name = flow.name, endpoint = flow.resource,
+            bearerToken = access, allowedTools = flow.allowedTools)
+        try {
+            service.connectServer(registration.id)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { return@withContext "OAuth authorized. MCP connection requires verification." }
+        "OAuth connected"
+    }
+}
