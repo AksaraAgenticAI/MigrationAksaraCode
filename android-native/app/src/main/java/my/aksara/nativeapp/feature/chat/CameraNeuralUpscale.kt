@@ -68,9 +68,7 @@ internal object CameraNeuralUpscale {
             }
             try {
                 val environment = OrtEnvironment.getEnvironment()
-                OrtSession.SessionOptions().use { options ->
-                    options.setIntraOpNumThreads(2)
-                    environment.createSession(data, options).use { session ->
+                CameraNeuralExecution.run(environment, data) { session ->
                         val input = session.inputNames.single()
                         val row = IntArray(CORE*SCALE)
                         val patch = FloatArray(TILE*TILE)
@@ -106,7 +104,6 @@ internal object CameraNeuralUpscale {
                             }
                         }
                     }
-                }
                 currentCoroutineContext().ensureActive()
                 destination.outputStream().use { check(output.compress(Bitmap.CompressFormat.JPEG,96,it)) }
             } finally { if (output !== source) output.recycle() }

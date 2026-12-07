@@ -28,7 +28,7 @@ internal object CameraEsrganMath {
         if (nhwc) (y*side+x)*3+c else c*side*side+y*side+x
 }
 
-/** Pinned Real-ESRGAN general-x4v3, CPU inference. No invented GPU acceleration. */
+/** Pinned Real-ESRGAN general-x4v3, adaptive ONNX execution with CPU fallback. */
 internal object CameraEsrgan {
     private const val TILE = 128
     private const val PAD = 16
@@ -64,9 +64,7 @@ internal object CameraEsrgan {
             val output = Bitmap.createBitmap(w*scale,h*scale,Bitmap.Config.ARGB_8888)
             try {
                 val env = OrtEnvironment.getEnvironment()
-                OrtSession.SessionOptions().use { options ->
-                    options.setIntraOpNumThreads(2)
-                    env.createSession(model,options).use { session ->
+                CameraNeuralExecution.run(env, model) { session ->
                         val inputName = session.inputNames.single()
                         val shape = (session.inputInfo[inputName]?.info as? TensorInfo)?.shape ?: error("ESRGAN input missing")
                         val nhwc = layout(shape,TILE)
@@ -113,7 +111,6 @@ internal object CameraEsrgan {
                             }
                         }
                     }
-                }
                 currentCoroutineContext().ensureActive()
                 destination.outputStream().use { check(output.compress(Bitmap.CompressFormat.JPEG,96,it)) }
             } finally { output.recycle() }
