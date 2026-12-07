@@ -81,7 +81,6 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.platform.NativeLocalOcr
 import java.io.File
 import java.util.UUID
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
@@ -132,12 +131,22 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var recording by remember { mutableStateOf<Recording?>(null) }
     var stopping by remember { mutableStateOf(false) }
     var seconds by remember { mutableLongStateOf(0L) }
+    var paused by remember { mutableStateOf(false) }
+    var quality by remember { mutableStateOf(Quality.FHD) }
+    var availableQualities by remember { mutableStateOf<List<Quality>>(emptyList()) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var torch by remember { mutableStateOf(false) }
     var exposure by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Uri?>(null) }
     var selectedVideo by remember { mutableStateOf(false) }
     var selectedOwnedFile by remember { mutableStateOf<File?>(null) }
+    var originalUri by remember { mutableStateOf<Uri?>(null) }
+    var originalOwnedFile by remember { mutableStateOf<File?>(null) }
+    var processedFile by remember { mutableStateOf<File?>(null) }
+    var processing by remember { mutableStateOf(false) }
+    var comparing by remember { mutableStateOf(false) }
+    var inspector by remember { mutableStateOf<CameraImageMetrics?>(null) }
+    var inspecting by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var extensionAvailable by remember { mutableStateOf<Set<Int>>(emptySet()) }
@@ -153,7 +162,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             selectedOwnedFile?.delete()
+            originalOwnedFile?.delete()
+            processedFile?.delete()
             selectedOwnedFile = null
+            originalOwnedFile = null
+            processedFile = null
+            originalUri = uri
+            comparing = false
+            inspector = null
             selectedVideo = context.contentResolver.getType(uri)?.startsWith("video/") == true
             selected = uri
             saved = false
@@ -164,12 +180,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     fun close() {
         opened = false
         recording?.stop()
-        if (!saving) selectedOwnedFile?.delete()
+        if (!saving && !processing) {
+            selectedOwnedFile?.delete()
+            originalOwnedFile?.delete()
+            processedFile?.delete()
+        }
         onClose()
     }
     fun publish(file: File, isVideo: Boolean) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)
         selectedOwnedFile = file
+        originalOwnedFile = file
+        originalUri = uri
+        processedFile = null
+        comparing = false
+        inspector = null
         selectedVideo = isVideo
         selected = uri
         saved = false
@@ -186,13 +211,27 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     LaunchedEffect(Unit) { if (!permitted) permission.launch(Manifest.permission.CAMERA) }
     var ocrResult by remember(selected) { mutableStateOf<String?>(null) }
     var ocrLoading by remember(selected) { mutableStateOf(false) }
-    val bitmap by produceState<ImageBitmap?>(null, selected, selectedVideo) {
+    val displayUri = if (comparing) originalUri ?: selected else selected
+    val bitmap by produceState<ImageBitmap?>(null, displayUri, selectedVideo) {
         value = null
-        if (!selectedVideo) value = selected?.let { decodeCameraVisionPreview(context, it) }
+        if (!selectedVideo) value = displayUri?.let { uri ->
+            try { CameraImagePipeline.preview(context, uri).asImageBitmap() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { null }
+        }
+    }
+    fun deliver(uri: Uri, prompt: String) {
+        // Keep the selected cache file alive for the existing asynchronous attachment reader.
+        if (originalUri != uri) originalOwnedFile?.delete()
+        if (selected != uri) processedFile?.delete()
+        selectedOwnedFile = null
+        originalOwnedFile = null
+        processedFile = null
+        onCaptured(uri, prompt)
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
-    LaunchedEffect(permitted, selected, view, owner, retry, front, mode) {
+    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality) {
         val previewView = view
         if (!permitted || selected != null || previewView == null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -201,6 +240,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             streaming = false
             busy = false
             stopping = false
+            paused = false
             torch = false
             exposure = 0
             error = null
@@ -245,9 +285,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 owned.add(preview)
                 if (mode == CameraUltimateMode.VIDEO) {
+                    val info = base.filter(p.availableCameraInfos).firstOrNull()
+                    val supported = info?.let { QualitySelector.getSupportedQualities(it) }.orEmpty()
+                    availableQualities = listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD).filter { it in supported }
+                    val chosen = if (quality in availableQualities) quality else availableQualities.firstOrNull() ?: Quality.FHD
                     val recorder = Recorder.Builder().setQualitySelector(QualitySelector.fromOrderedList(
-                        listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD),
-                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()
+                        listOf(chosen), FallbackStrategy.lowerQualityOrHigherThan(chosen))).build()
                     val vc = VideoCapture.withOutput(recorder).apply { targetRotation = rotation }
                     owned.add(vc)
                     video = vc
@@ -324,8 +367,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     if (event is VideoRecordEvent.Finalize) {
                         if (session !== token || !opened) { file.delete(); return@start }
                         recording = null
-                            busy = false
+                        busy = false
                         stopping = false
+                        paused = false
                         if ((!event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED) && file.length() > 0) {
                             runCatching { publish(file, true) }.onFailure { file.delete(); fail("Video URI", it) }
                         } else {
@@ -333,6 +377,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             fail("CameraX video", IllegalStateException("Rakaman gagal (${event.error})."))
                         }
                     } else if (session === token) {
+                        if (event is VideoRecordEvent.Pause) paused = true
+                        if (event is VideoRecordEvent.Resume) paused = false
                         seconds = event.recordingStats.recordedDurationNanos / 1_000_000_000L
                     }
                 }
@@ -361,11 +407,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         }
     }
 
-    Dialog(onDismissRequest = { if (!saving) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { if (!saving && !processing) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving, ::close)
+                CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving && !processing, ::close)
                 Text("Camera Vision", color = Color.White, fontSize = 16.sp)
                 if (selected == null)
                     CameraControl(R.drawable.ic_camera_ultimate_flash, "Lampu", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
@@ -388,6 +434,58 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     } else if (bitmap != null) Image(bitmap!!, "Pratonton", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     else Text("Pratonton imej", color = Color.White)
                 }
+                if (!selectedVideo) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CameraImageEffect.entries.forEach { effect ->
+                            Text(effect.label, color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting) {
+                                processing = true
+                                val source = originalUri ?: uri
+                                scope.launch {
+                                    val file = File(File(context.cacheDir, "camera-vision").apply { mkdirs() }, "edit-${UUID.randomUUID()}.jpg")
+                                    try {
+                                        CameraImagePipeline.process(context, source, effect, file)
+                                        val outputUri = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)
+                                        processedFile?.delete()
+                                        processedFile = file
+                                        selectedOwnedFile = file
+                                        selected = outputUri
+                                        comparing = false
+                                        inspector = null
+                                        saved = false
+                                    } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
+                                    catch (failure: Exception) { file.delete(); fail("Local image processing", failure) }
+                                    finally { processing = false }
+                                }
+                            }.padding(8.dp))
+                        }
+                        if (processedFile != null) {
+                            Text(if (comparing) "Original" else "Compare", color = Color.White,
+                                modifier = Modifier.clickable(enabled = !processing && !saving) { comparing = !comparing }.padding(8.dp))
+                            Text("Reset", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !ocrLoading && !inspecting) {
+                                selected = originalUri
+                                selectedOwnedFile = originalOwnedFile
+                                processedFile?.delete()
+                                processedFile = null
+                                comparing = false
+                                inspector = null
+                                saved = false
+                            }.padding(8.dp))
+                        }
+                        Text("Inspector", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !inspecting) {
+                            inspecting = true
+                            scope.launch {
+                                try { inspector = CameraImagePipeline.inspect(context, displayUri ?: uri) }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (failure: Exception) { fail("Image inspector", failure) }
+                                finally { inspecting = false }
+                            }
+                        }.padding(8.dp))
+                    }
+                    inspector?.let {
+                        Text("Light ${it.brightness}%   Contrast ${it.contrast}%   Clip ${it.clippedPercent}%   Detail ${it.detail}%",
+                            color = Color.LightGray, fontSize = 11.sp)
+                    }
+                }
                 if (!selectedVideo && (mode == CameraUltimateMode.TEXT || mode == CameraUltimateMode.SCAN)) {
                     ocrResult?.let { result ->
                         Text(result, color = Color.White, fontSize = 13.sp,
@@ -407,16 +505,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             catch (failure: Exception) { if (selected == uri) fail("Local OCR", failure) }
                             finally { if (selected == uri) ocrLoading = false }
                         }
-                    }, Modifier.fillMaxWidth(), enabled = !ocrLoading && !saving)
+                    }, Modifier.fillMaxWidth(), enabled = !ocrLoading && !saving && !processing && !inspecting)
                 }
                 if (!selectedVideo) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraButton("Fahami imej", { onCaptured(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving)
-                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { onCaptured(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving)
+                        AksaraButton("Fahami imej", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
+                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AksaraButton("Lampirkan", { onCaptured(uri, "") }, Modifier.weight(1f), enabled = !saving)
+                    AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
                     AksaraButton(if (saved) "Disimpan" else "Simpan", {
                         saving = true
                         val isVideo = selectedVideo
@@ -426,10 +524,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             catch (failure: Exception) { fail("MediaStore save", failure) }
                             finally { saving = false }
                         }
-                    }, Modifier.weight(1f), enabled = !saving && !saved)
+                    }, Modifier.weight(1f), enabled = !saving && !saved && !processing && !ocrLoading && !inspecting)
                     AksaraButton("Semula", {
-                        selectedOwnedFile?.delete(); selectedOwnedFile = null; selected = null; error = null
-                    }, Modifier.weight(1f), enabled = !saving)
+                        selectedOwnedFile?.delete(); originalOwnedFile?.delete(); processedFile?.delete()
+                        selectedOwnedFile = null; originalOwnedFile = null; originalUri = null; processedFile = null
+                        comparing = false; inspector = null; selected = null; error = null
+                    }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting)
                 }
             } else {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -496,8 +596,26 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     CameraControl(R.drawable.ic_camera_ultimate_switch, "Tukar kamera", canSwitch && !busy) { front = !front }
                 }
                 if (mode == CameraUltimateMode.VIDEO) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        availableQualities.forEach { option ->
+                            val label = when (option) {
+                                Quality.UHD -> "4K"
+                                Quality.FHD -> "1080p"
+                                Quality.HD -> "720p"
+                                else -> "480p"
+                            }
+                            val activeQuality = if (quality in availableQualities) quality else availableQualities.firstOrNull()
+                            Text(label, color = if (option == activeQuality) Color.White else Color.Gray,
+                                modifier = Modifier.clickable(enabled = !busy) { quality = option }.padding(6.dp))
+                        }
+                        if (recording != null && !stopping) {
+                            Text(if (paused) "Resume" else "Pause", color = Color.White, modifier = Modifier.clickable {
+                                if (paused) recording?.resume() else recording?.pause()
+                            }.padding(6.dp))
+                        }
+                    }
                     Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
-                        modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
+                        modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
                 }
             }
             error?.let {
@@ -571,18 +689,3 @@ private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean) 
         check(resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) > 0)
     } catch (failure: Throwable) { resolver.delete(target, null, null); throw failure }
 }
-
-private suspend fun decodeCameraVisionPreview(context: Context, uri: Uri): ImageBitmap? =
-    withContext(Dispatchers.IO) {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
-            }
-        }.getOrNull()
-    }
