@@ -1,1 +1,1 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android"><files-path name="autonomous" path="autonomous-artifacts/" /><cache-path name="cortex_open" path="cortex-open/" /><cache-path name="camera_vision" path="camera-vision/" /></paths>
+<paths xmlns:android="http://schemas.android.com/apk/res/android"><files-path name="autonomous" path="autonomous-artifacts/" /><cache-path name="cortex_open" path="cortex-open/" /><cache-path name="camera_vision" path="camera-vision/" /><files-path name="camera_visual_references" path="camera-visual-references/" /></paths>

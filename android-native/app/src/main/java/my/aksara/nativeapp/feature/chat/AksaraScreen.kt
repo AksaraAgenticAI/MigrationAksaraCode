@@ -174,10 +174,24 @@ const val WelcomeText = "Good to see you, curious mind."
         }
     }
     var pendingRemoteSelection by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    fun beginAttachmentRead(uris:List<Uri>) {
+    var pendingCameraPrompt by remember { mutableStateOf<String?>(null) }
+    var pendingCameraHandoff by remember { mutableStateOf(false) }
+    fun releaseCameraCache(uris:List<Uri>) {
+        uris.filter { uri ->
+            uri.scheme=="content" && uri.authority=="${context.packageName}.autonomous.files" &&
+                uri.pathSegments.size==2 && uri.pathSegments.first()=="camera_vision"
+        }.distinct().forEach { uri -> runCatching { context.contentResolver.delete(uri,null,null) } }
+    }
+    fun cancelPendingAttachments() {
+        if(pendingCameraHandoff) releaseCameraCache(pendingRemoteSelection)
+        pendingRemoteSelection=emptyList()
+        pendingCameraPrompt=null
+        pendingCameraHandoff=false
+    }
+    fun beginAttachmentRead(uris:List<Uri>,cameraHandoff:Boolean=false,prompt:String?=null,remoteApproved:Boolean=false) {
         if(uris.isNotEmpty()&&!attachmentLoading) {
+            attachmentLoading=true
             uploadJob=scope.launch {
-                attachmentLoading=true
                 attachmentError=null
                 val fresh=mutableListOf<Attachment>()
                 var committed=false
@@ -188,6 +202,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     for(uri in uris){
                         val details=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){AttachmentReader.inspect(context,uri)}
                         val large=AttachmentReader.needsLargeUpload(details)
+                        require(!large || remoteApproved) { "Fail memerlukan kelulusan upload." }
                         val file=if(large){
                             uploadStatus="Menyediakan upload: ${details.name}"
                             uploader.upload(context,uri,details){ percent ->
@@ -214,6 +229,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     }
                     attachments=selected
                     committed=true
+                    if(cameraHandoff) cameraVisionPrompt=prompt?.takeIf { it.isNotBlank() }
                     attachmentError=null
                 }catch(_:CancellationException){
                     attachmentError="Muat naik dibatalkan."
@@ -226,6 +242,9 @@ const val WelcomeText = "Good to see you, curious mind."
                             kotlinx.coroutines.withTimeoutOrNull(5000){fresh.mapNotNull{it.receipt}.forEach{receipt->runCatching{uploader.delete(receipt)}}}
                         }
                     }
+                    if(cameraHandoff) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+kotlinx.coroutines.Dispatchers.IO) {
+                        releaseCameraCache(uris)
+                    }
                     attachmentLoading=false
                     uploadStatus=null
                     uploadJob=null
@@ -234,7 +253,7 @@ const val WelcomeText = "Good to see you, curious mind."
         }
     }
     fun handlePickedAttachments(uris:List<Uri>) {
-        if(uris.isNotEmpty() && !attachmentLoading) {
+        if(uris.isNotEmpty() && !attachmentLoading && pendingRemoteSelection.isEmpty()) {
             val requiresApproval=uris.any { uri ->
                 runCatching {
                     AttachmentReader.needsLargeUpload(AttachmentReader.inspect(context,uri))
@@ -448,7 +467,24 @@ const val WelcomeText = "Good to see you, curious mind."
             CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
                 CameraVisionDialog(
                     onClose={ cameraVisionOpen=false },
-                    onCaptured={ uri, prompt -> cameraVisionOpen=false; cameraVisionPrompt=prompt.takeIf { it.isNotBlank() }; beginAttachmentRead(listOf(uri)) }
+                    availableAttachmentSlots=if (attachmentLoading || pendingRemoteSelection.isNotEmpty()) 0 else (4-attachments.size).coerceAtLeast(0),
+                    onCaptured={ uris, prompt ->
+                        if (attachmentLoading || pendingRemoteSelection.isNotEmpty() || attachments.size + uris.size > 4) {
+                            attachmentError="Selesaikan lampiran semasa dahulu."
+                            false
+                        } else {
+                            val requiresApproval=uris.any { uri ->
+                                runCatching { AttachmentReader.needsLargeUpload(AttachmentReader.inspect(context,uri)) }.getOrDefault(true)
+                            }
+                            cameraVisionOpen=false
+                            if(requiresApproval) {
+                                pendingCameraHandoff=true
+                                pendingCameraPrompt=prompt
+                                pendingRemoteSelection=uris
+                            } else beginAttachmentRead(uris,cameraHandoff=true,prompt=prompt)
+                            true
+                        }
+                    }
                 )
             }
         }
@@ -491,7 +527,7 @@ const val WelcomeText = "Good to see you, curious mind."
     // A document-picker selection is not consent for uploading multi-megabyte
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
-        Dialog(onDismissRequest={pendingRemoteSelection=emptyList()}) {
+        Dialog(onDismissRequest={cancelPendingAttachments()}) {
             val localBackdrop=remember{HazeState()}
             CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=18.dp) {
@@ -502,12 +538,16 @@ const val WelcomeText = "Good to see you, curious mind."
                             size=12f,line=19f,color=AksaraColors.muted)
                         Spacer(Modifier.height(13.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            AksaraButton(uiLabel("Cancel","Batal"),{pendingRemoteSelection=emptyList()},
+                            AksaraButton(uiLabel("Cancel","Batal"),{cancelPendingAttachments()},
                                 Modifier.weight(1f),height=38.dp,size=11f)
                             AksaraButton(uiLabel("Allow upload","Benarkan upload"),{
                                 val selected=pendingRemoteSelection
+                                val cameraHandoff=pendingCameraHandoff
+                                val prompt=pendingCameraPrompt
                                 pendingRemoteSelection=emptyList()
-                                beginAttachmentRead(selected)
+                                pendingCameraHandoff=false
+                                pendingCameraPrompt=null
+                                beginAttachmentRead(selected,cameraHandoff,prompt,remoteApproved=true)
                             },Modifier.weight(1f),height=38.dp,size=10.5f)
                         }
                     }

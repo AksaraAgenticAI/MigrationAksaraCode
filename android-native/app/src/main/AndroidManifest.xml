@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Required for MODE_IN_COMMUNICATION and device routing (including Bluetooth duplex). -->
@@ -24,6 +25,8 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <application android:extractNativeLibs="true" android:label="Aksara A.I" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/aksara_icon_transparent" android:roundIcon="@drawable/aksara_icon_transparent" android:supportsRtl="true">
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <activity android:name=".feature.chat.CameraSpatialActivity" android:exported="false" android:screenOrientation="portrait" android:hardwareAccelerated="true" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.autonomous.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/autonomous_file_paths" /></provider>
         <service android:name=".feature.chat.AksaraMediaSessionService" android:exported="true" android:foregroundServiceType="mediaPlayback"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />

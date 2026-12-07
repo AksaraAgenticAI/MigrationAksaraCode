@@ -2,9 +2,9 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 246
-Distinct embedded license texts: 7
-Upstream terms references without embedded text: 11
+Resolved components: 258
+Distinct embedded license texts: 8
+Upstream terms references without embedded text: 13
 
 ==============================================================================
 LICENSE: Apache-2.0
@@ -36,11 +36,12 @@ USED BY:
 - atomicfu-jvm 0.23.2 | pkg:maven/org.jetbrains.kotlinx/atomicfu-jvm@0.23.2?type=jar
 - auto-value-annotations 1.6.3 | pkg:maven/com.google.auto.value/auto-value-annotations@1.6.3?type=jar
 - autofill 1.0.0 | pkg:maven/androidx.autofill/autofill@1.0.0?type=aar
-- camera-camera2 1.4.2 | pkg:maven/androidx.camera/camera-camera2@1.4.2?type=aar
-- camera-core 1.4.2 | pkg:maven/androidx.camera/camera-core@1.4.2?type=aar
-- camera-lifecycle 1.4.2 | pkg:maven/androidx.camera/camera-lifecycle@1.4.2?type=aar
-- camera-video 1.4.2 | pkg:maven/androidx.camera/camera-video@1.4.2?type=aar
-- camera-view 1.4.2 | pkg:maven/androidx.camera/camera-view@1.4.2?type=aar
+- camera-camera2 1.5.3 | pkg:maven/androidx.camera/camera-camera2@1.5.3?type=aar
+- camera-core 1.5.3 | pkg:maven/androidx.camera/camera-core@1.5.3?type=aar
+- camera-extensions 1.5.3 | pkg:maven/androidx.camera/camera-extensions@1.5.3?type=aar
+- camera-lifecycle 1.5.3 | pkg:maven/androidx.camera/camera-lifecycle@1.5.3?type=aar
+- camera-video 1.5.3 | pkg:maven/androidx.camera/camera-video@1.5.3?type=aar
+- camera-view 1.5.3 | pkg:maven/androidx.camera/camera-view@1.5.3?type=aar
 - collection 1.5.0 | pkg:maven/androidx.collection/collection@1.5.0?type=pom
 - collection 1.7.3 | pkg:maven/org.jetbrains.compose.collection-internal/collection@1.7.3?type=pom
 - collection-jvm 1.5.0 | pkg:maven/androidx.collection/collection-jvm@1.5.0?type=jar
@@ -53,6 +54,7 @@ USED BY:
 - concurrent-futures 1.2.0 | pkg:maven/androidx.concurrent/concurrent-futures@1.2.0?type=jar
 - concurrent-futures-ktx 1.2.0 | pkg:maven/androidx.concurrent/concurrent-futures-ktx@1.2.0?type=jar
 - core 1.13.1 | pkg:maven/androidx.core/core@1.13.1?type=aar
+- core 3.5.4 | pkg:maven/com.google.zxing/core@3.5.4?type=jar
 - core 4.6.2 | pkg:maven/io.noties.markwon/core@4.6.2?type=aar
 - core-common 2.2.0 | pkg:maven/androidx.arch.core/core-common@2.2.0?type=jar
 - core-ktx 1.13.1 | pkg:maven/androidx.core/core-ktx@1.13.1?type=aar
@@ -65,15 +67,19 @@ USED BY:
 - emoji2 1.4.0 | pkg:maven/androidx.emoji2/emoji2@1.4.0?type=aar
 - emoji2-views-helper 1.4.0 | pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0?type=aar
 - error_prone_annotations 2.28.0 | pkg:maven/com.google.errorprone/error_prone_annotations@2.28.0?type=jar
-- exifinterface 1.3.6 | pkg:maven/androidx.exifinterface/exifinterface@1.3.6?type=aar
+- exifinterface 1.4.2 | pkg:maven/androidx.exifinterface/exifinterface@1.4.2?type=aar
 - ext-tables 4.6.2 | pkg:maven/io.noties.markwon/ext-tables@4.6.2?type=aar
 - failureaccess 1.0.2 | pkg:maven/com.google.guava/failureaccess@1.0.2?type=jar
+- featurecombinationquery 1.5.3 | pkg:maven/androidx.camera.featurecombinationquery/featurecombinationquery@1.5.3?type=aar
 - filament-android 1.56.0 | pkg:maven/com.google.android.filament/filament-android@1.56.0?type=aar
 - filament-utils-android 1.56.0 | pkg:maven/com.google.android.filament/filament-utils-android@1.56.0?type=aar
 - firebase-annotations 16.0.0 | pkg:maven/com.google.firebase/firebase-annotations@16.0.0?type=jar
 - firebase-components 16.1.0 | pkg:maven/com.google.firebase/firebase-components@16.1.0?type=aar
-- firebase-encoders 16.1.0 | pkg:maven/com.google.firebase/firebase-encoders@16.1.0?type=jar
-- firebase-encoders-json 17.1.0 | pkg:maven/com.google.firebase/firebase-encoders-json@17.1.0?type=aar
+- firebase-encoders 17.0.0 | pkg:maven/com.google.firebase/firebase-encoders@17.0.0?type=jar
+- firebase-encoders-json 18.0.0 | pkg:maven/com.google.firebase/firebase-encoders-json@18.0.0?type=aar
+- firebase-encoders-proto 16.0.0 | pkg:maven/com.google.firebase/firebase-encoders-proto@16.0.0?type=jar
+- flogger 0.6 | pkg:maven/com.google.flogger/flogger@0.6?type=jar
+- flogger-system-backend 0.6 | pkg:maven/com.google.flogger/flogger-system-backend@0.6?type=jar
 - foundation 1.7.3 | pkg:maven/org.jetbrains.compose.foundation/foundation@1.7.3?type=pom
 - foundation 1.8.3 | pkg:maven/androidx.compose.foundation/foundation@1.8.3?type=pom
 - foundation-android 1.8.3 | pkg:maven/androidx.compose.foundation/foundation-android@1.8.3?type=aar
@@ -166,6 +172,7 @@ USED BY:
 - okhttp 4.12.0 | pkg:maven/com.squareup.okhttp3/okhttp@4.12.0?type=jar
 - okio 3.6.0 | pkg:maven/com.squareup.okio/okio@3.6.0?type=pom
 - okio-jvm 3.6.0 | pkg:maven/com.squareup.okio/okio-jvm@3.6.0?type=jar
+- opencv 4.12.0 | pkg:maven/org.opencv/opencv@4.12.0?type=aar
 - profileinstaller 1.4.1 | pkg:maven/androidx.profileinstaller/profileinstaller@1.4.1?type=aar
 - recyclerview 1.3.0 | pkg:maven/androidx.recyclerview/recyclerview@1.3.0?type=aar
 - resourceinspection-annotation 1.0.1 | pkg:maven/androidx.resourceinspection/resourceinspection-annotation@1.0.1?type=jar
@@ -188,12 +195,14 @@ USED BY:
 - sqlite-framework 2.5.1 | pkg:maven/androidx.sqlite/sqlite-framework@2.5.1?type=pom
 - sqlite-framework-android 2.5.1 | pkg:maven/androidx.sqlite/sqlite-framework-android@2.5.1?type=aar
 - startup-runtime 1.1.1 | pkg:maven/androidx.startup/startup-runtime@1.1.1?type=aar
+- tasks-core 0.10.32 | pkg:maven/com.google.mediapipe/tasks-core@0.10.32?type=aar
+- tasks-vision 0.10.32 | pkg:maven/com.google.mediapipe/tasks-vision@0.10.32?type=aar
 - timber 5.0.1 | pkg:maven/com.jakewharton.timber/timber@5.0.1?type=aar
 - tracing 1.2.0 | pkg:maven/androidx.tracing/tracing@1.2.0?type=aar
 - tracing-ktx 1.2.0 | pkg:maven/androidx.tracing/tracing-ktx@1.2.0?type=aar
-- transport-api 2.2.1 | pkg:maven/com.google.android.datatransport/transport-api@2.2.1?type=aar
-- transport-backend-cct 2.3.3 | pkg:maven/com.google.android.datatransport/transport-backend-cct@2.3.3?type=aar
-- transport-runtime 2.2.6 | pkg:maven/com.google.android.datatransport/transport-runtime@2.2.6?type=aar
+- transport-api 3.0.0 | pkg:maven/com.google.android.datatransport/transport-api@3.0.0?type=aar
+- transport-backend-cct 3.1.0 | pkg:maven/com.google.android.datatransport/transport-backend-cct@3.1.0?type=aar
+- transport-runtime 3.1.0 | pkg:maven/com.google.android.datatransport/transport-runtime@3.1.0?type=aar
 - ui 1.7.3 | pkg:maven/org.jetbrains.compose.ui/ui@1.7.3?type=pom
 - ui 1.8.3 | pkg:maven/androidx.compose.ui/ui@1.8.3?type=pom
 - ui-android 1.8.3 | pkg:maven/androidx.compose.ui/ui-android@1.8.3?type=aar
@@ -388,10 +397,28 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
+LICENSE: BSD-3-Clause
+USED BY:
+- protobuf-javalite 4.26.1 | pkg:maven/com.google.protobuf/protobuf-javalite@4.26.1?type=jar
+
+FULL LICENSE TEXT:
+Copyright (c) <year> <owner>. 
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
 LICENSE: BSD-4-Clause
 USED BY:
 - android-sdk-opengl 13.7.1 | pkg:maven/org.maplibre.gl/android-sdk-opengl@13.7.1?type=aar
-- camera-core 1.4.2 | pkg:maven/androidx.camera/camera-core@1.4.2?type=aar
+- camera-core 1.5.3 | pkg:maven/androidx.camera/camera-core@1.5.3?type=aar
 - maplibre-android-gestures 0.0.4 | pkg:maven/org.maplibre.gl/maplibre-android-gestures@0.0.4?type=aar
 
 FULL LICENSE TEXT:
@@ -413,6 +440,7 @@ THIS SOFTWARE IS PROVIDED BY COPYRIGHT HOLDER "AS IS" AND ANY EXPRESS OR IMPLIED
 ==============================================================================
 LICENSE: MIT
 USED BY:
+- checker-compat-qual 2.5.3 | pkg:maven/org.checkerframework/checker-compat-qual@2.5.3?type=jar
 - checker-qual 3.43.0 | pkg:maven/org.checkerframework/checker-qual@3.43.0?type=jar
 - onnxruntime-android 1.31.1 | pkg:maven/com.microsoft.onnxruntime/onnxruntime-android@1.31.1?type=aar
 
@@ -853,10 +881,24 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ==============================================================================
+UPSTREAM TERMS REFERENCE: GNU General Public License, version 2 (GPL2), with the classpath exception
+PACKAGE: checker-compat-qual 2.5.3
+PACKAGE URL: pkg:maven/org.checkerframework/checker-compat-qual@2.5.3?type=jar
+OFFICIAL SOURCE: http://www.gnu.org/software/classpath/license.html
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
 UPSTREAM TERMS REFERENCE: ML Kit Terms of Service
 PACKAGE: common 18.11.0
 PACKAGE URL: pkg:maven/com.google.mlkit/common@18.11.0?type=aar
 OFFICIAL SOURCE: https://developers.google.com/ml-kit/terms
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
+UPSTREAM TERMS REFERENCE: ARCore Additional Terms of Service
+PACKAGE: core 1.51.0
+PACKAGE URL: pkg:maven/com.google.ar/core@1.51.0?type=aar
+OFFICIAL SOURCE: https://developers.google.com/ar/develop/terms
 The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
 
 ==============================================================================
