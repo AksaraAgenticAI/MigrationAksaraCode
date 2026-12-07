@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, main, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-hermes-toolset-contract, fix/cortex-gh-git-browser-integration, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec, feat/ubuntu-termux-parity, feat/aksara-global-ui-tutorial-clipboard-refinement, fix/pr93-locked-ui-refinements, fix/cortex-rust-android-target]
+    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, main, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-hermes-toolset-contract, fix/cortex-gh-git-browser-integration, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec, feat/ubuntu-termux-parity, feat/aksara-global-ui-tutorial-clipboard-refinement, fix/pr93-locked-ui-refinements, fix/cortex-rust-android-target, fix/cortex-dual-distribution]
     paths:
       - 'android-native/**'
       - 'tests/**'
@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || github.ref == 'refs/heads/fix/cortex-dual-distribution' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -355,7 +355,7 @@ jobs:
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
-          cp "$apk" delivery/Aksara-AI-Beta-Cortex-Engine.apk
+          cp "$apk" delivery/Aksara-Full-arm64.apk
           python3 android-native/ci/inventory_release_payload.py \
             --apk "$apk" \
             --source-commit "$GITHUB_SHA" \
@@ -378,6 +378,60 @@ jobs:
             cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
           fi
           (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv > SHA256SUMS)
+      - name: Build Basic APK from the same verified workstation and signing identity
+        working-directory: android-native
+        env:
+          CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
+          CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
+          CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
+          CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
+          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          assets=app/build/generated/cortex/assets
+          tag="cortex-qa-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          python3 - "$assets" "$tag" <<'PY'
+          import json, pathlib, sys
+          assets=pathlib.Path(sys.argv[1])
+          manifest=json.loads((assets/'workstation-manifest.json').read_text())
+          assert 0 < manifest['payloadBytes'] < 2147483648, 'GitHub release asset exceeds 2 GiB; review payload delivery'
+          (assets/'workstation-download.json').write_text(json.dumps({
+              'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/'+sys.argv[2]+'/bootstrap-arm64.tar.zst'
+          }))
+          (assets/'bootstrap-arm64.tar.zst').unlink()
+          PY
+          tag8="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"
+          mode=(-PaksaraPreviewSuffix=.preview.p700.c"$tag8")
+          stable=false
+          if [[ -n "$CORTEX_KEYSTORE_B64" || -n "$CORTEX_KEYSTORE_PASSWORD" || -n "$CORTEX_KEY_ALIAS" || -n "$CORTEX_KEY_PASSWORD" || -n "$CORTEX_CERT_SHA256" ]]; then
+            : "${CORTEX_KEYSTORE_B64:?Missing signing secret}" "${CORTEX_KEYSTORE_PASSWORD:?Missing signing password}" "${CORTEX_KEY_ALIAS:?Missing key alias}" "${CORTEX_KEY_PASSWORD:?Missing key password}" "${CORTEX_CERT_SHA256:?Missing certificate fingerprint}"
+            stable=true
+            mode=(-PaksaraStableCortex=true)
+            export AKSARA_CORTEX_VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
+          fi
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraCortexBasic=true "${mode[@]}" assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          if [[ "$stable" == true ]]; then
+            umask 077
+            ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
+            signed="$(mktemp "$RUNNER_TEMP/cortex-apk.XXXXXX")"
+            trap 'rm -f "$ks" "$signed"' EXIT
+            printf '%s' "$CORTEX_KEYSTORE_B64" | base64 --decode > "$ks"
+            "$signer" sign --ks "$ks" --ks-key-alias "$CORTEX_KEY_ALIAS" --ks-pass env:CORTEX_KEYSTORE_PASSWORD --key-pass env:CORTEX_KEY_PASSWORD --out "$signed" "$apk"
+            mv "$signed" "$apk"
+          fi
+          cp "$apk" ../delivery/Aksara-Basic-arm64.apk
+          full=../delivery/Aksara-Full-arm64.apk
+          "$signer" verify --print-certs "$apk" > ../delivery/BASIC-APK-SIGNATURE.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > ../delivery/BASIC-APK-METADATA.txt
+          diff <(grep '^Signer #1 certificate SHA-256 digest:' ../delivery/APK-SIGNATURE.txt) <(grep '^Signer #1 certificate SHA-256 digest:' ../delivery/BASIC-APK-SIGNATURE.txt)
+          diff <(grep '^package:' ../delivery/APK-METADATA.txt) <(grep '^package:' ../delivery/BASIC-APK-METADATA.txt)
+          python3 -m unittest discover -s ci -p test_verify_dual_distribution.py
+          python3 ci/verify_dual_distribution.py "$full" "$apk" "$tag"
+          python3 ci/inventory_release_payload.py --apk "$apk" --source-commit "$GITHUB_SHA" --output ../delivery/basic-inventory
+          (cd ../delivery && sha256sum -- *.apk *.tar.gz *APK-SIGNATURE.txt *APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv basic-inventory/release-payload-inventory.json basic-inventory/release-payload-inventory.csv > SHA256SUMS)
+          echo "Basic APK: $(stat -c %s "$apk") bytes; Full APK: $(stat -c %s "$full") bytes" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Aksara-Cortex-Foundation-QA
@@ -387,7 +441,7 @@ jobs:
 
   release-apk:
     needs: cortex
-    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -396,19 +450,34 @@ jobs:
         with:
           name: Aksara-Cortex-Foundation-QA
           path: delivery
-      - name: Publish verified Cortex APK as a separate QA pre-release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Cortex-Full-Workstation-ARM64
+          path: workstation-payload
+      - name: Publish verified Basic and Full APKs as a QA pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           (cd delivery && sha256sum -c SHA256SUMS)
           tag="cortex-qa-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          test "$(cat workstation-payload/WORKSTATION-RUN-SOURCE.txt)" = "$GITHUB_SHA"
+          (cd workstation-payload && sha256sum --strict -c WORKSTATION-SHA256SUMS)
+          for file in delivery/*.apk workstation-payload/bootstrap-arm64.tar.zst; do
+            test "$(stat -c %s "$file")" -lt 2147483648 || { echo "::error::GitHub asset exceeds 2 GiB: $file"; exit 1; }
+          done
+          cp workstation-payload/bootstrap-arm64.tar.zst delivery/
+          (cd delivery && sha256sum -- *.apk bootstrap-arm64.tar.zst workstation-manifest.json stockfish-19-corresponding-source.tar.gz > SHA256SUMS.txt)
+          # Draft first: never expose Basic before its exact payload is downloadable.
           gh release create "$tag" \
-            delivery/Aksara-AI-Beta-Cortex-Engine.apk \
-            delivery/SHA256SUMS \
-            delivery/stockfish-19-corresponding-source.tar.gz \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false \
-            --title "Aksara AI Beta Cortex Engine ARM64 (QA)" \
-            --notes "Experimental SDK 35 Cortex Native Agent Terminal and Main Chat build from $GITHUB_SHA. CI passed; physical-device execution and full distribution-license audit remain pending. Ubuntu 26.04 bootstrap and Cortex runtime upstream source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu package source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
-          echo "Cortex QA APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Aksara-AI-Beta-Cortex-Engine.apk" >> "$GITHUB_STEP_SUMMARY"
+            --draft --prerelease --latest=false \
+            --title "Aksara AI Beta Basic & Full ARM64 (QA)" \
+            --notes "Same application and version. Basic downloads its verified workstation after SETUJU; Full includes the same workstation. Experimental SDK 35 Cortex Native Agent build from $GITHUB_SHA. Physical-device execution and full distribution-license audit remain pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source . Stockfish corresponding source is attached. This is not the stable Kali release."
+          gh release upload "$tag" \
+            delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk \
+            delivery/bootstrap-arm64.tar.zst delivery/workstation-manifest.json \
+            delivery/SHA256SUMS.txt delivery/stockfish-19-corresponding-source.tar.gz \
+            --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          echo "Basic and Full: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
