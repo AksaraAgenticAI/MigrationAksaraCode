@@ -66,6 +66,29 @@ class InventoryTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit,'receipt mismatch'):
                 mod.verify_package_manifest(packages,manifest)
 
+    def test_workstation_overrides_use_binary_provenance_not_dpkg_label(self):
+        gh='a'*64; pnpm='b'*64; archive={'bytes':123,'sha256':'c'*64}
+        manifest={'payloadBytes':123,'payloadSha256':'c'*64,
+                  'ghSha256':gh,'pnpmSha256':pnpm}
+        apk=[{'path':'assets/gh-linux-arm64','sha256':gh},
+             {'path':'assets/pnpm-10.34.7.tgz','sha256':pnpm}]
+        root=[{'path':'usr/bin/gh','sha256':gh,'dpkg_owners':['gh'],
+               'copyright_evidence':[{'path':'usr/share/doc/gh/copyright'}]},
+              {'path':'opt/aksara/pnpm-10.34.7.tgz','sha256':pnpm}]
+        result=mod.verify_workstation_overrides(apk,root,manifest,archive)
+        self.assertEqual([r['component'] for r in result],['gh','pnpm'])
+        self.assertIn('safeexec',root[0]['origin'])
+        self.assertIn('dpkg copyright alone is insufficient',root[0]['license_evidence'])
+        self.assertEqual(result[0]['license_clearance'],'NOT_ASSERTED')
+        with self.assertRaisesRegex(SystemExit,'manifest/archive mismatch'):
+            mod.verify_workstation_overrides(apk,root,manifest,dict(archive,bytes=124))
+        root[0]['sha256']='d'*64
+        with self.assertRaisesRegex(SystemExit,'override mismatch: gh'):
+            mod.verify_workstation_overrides(apk,root,manifest,archive)
+        root[0]['sha256']=gh
+        with self.assertRaisesRegex(SystemExit,'override mismatch: pnpm'):
+            mod.verify_workstation_overrides(apk,root[:1],manifest,archive)
+
     def test_streaming_apk_does_not_use_read_all(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/'app.apk'
