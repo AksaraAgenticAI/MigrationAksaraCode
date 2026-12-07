@@ -119,6 +119,8 @@ internal fun CameraVisionDialog(
                 if (activeSession === session && state.error != null) {
                     streaming = false
                     cameraError = "Kamera tidak tersedia (CameraX " + state.error?.code + "). Cuba lagi."
+                    CameraVisionDiagnostics.recordHandled(context, "CameraX camera state", IllegalStateException(cameraError))
+                    previousCrash = CameraVisionDiagnostics.read(context)
                 }
             }
             try {
@@ -152,8 +154,11 @@ internal fun CameraVisionDialog(
                 cameraState.observe(lifecycleOwner, stateObserver)
                 view.previewStreamState.observe(lifecycleOwner, streamObserver)
                 delay(8000)
-                if (activeSession === session && !streaming && cameraError == null)
+                if (activeSession === session && !streaming && cameraError == null) {
                     cameraError = "Pratonton kamera belum aktif. Cuba lagi."
+                    CameraVisionDiagnostics.recordHandled(context, "CameraX stream timeout", IllegalStateException(cameraError))
+                    previousCrash = CameraVisionDiagnostics.read(context)
+                }
                 awaitCancellation()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -270,6 +275,9 @@ internal fun CameraVisionDialog(
                                                     capturedUri = it
                                                     cameraError = null
                                                 }.onFailure {
+                                                    photo.delete()
+                                                    CameraVisionDiagnostics.recordHandled(context, "CameraX captured file URI", it)
+                                                    previousCrash = CameraVisionDiagnostics.read(context)
                                                     cameraError = it.message ?: "Gambar tidak dapat dibuka."
                                                 }
                                             }
