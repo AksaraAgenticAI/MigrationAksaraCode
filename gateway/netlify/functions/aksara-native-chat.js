@@ -97,7 +97,7 @@ function validate(p){
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";
  const synthesis=p.nativeSynthesis===true;
  const parity=Parity.plan(skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
- const coreSkills=CoreSkills.select(n.coreSkills,purpose).filter(id=>!skillContext||/^s00[1-9]$|^s010$/.test(id)||id==="s073"&&(doc||files.length)||id==="s071"&&media.length);
+ const coreSkills=CoreSkills.select(n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
  const outputBudget=Mesh.budget(effort,format,n.outputBudget);
  return {q,purpose,task:n.task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,contextFallback,safeContextFallback,imageFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify:n.verify===true&&!privateContext&&purpose==="chat"&&["technical","critical"].includes(n.task)};
 }

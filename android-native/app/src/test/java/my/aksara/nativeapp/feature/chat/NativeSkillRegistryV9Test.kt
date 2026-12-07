@@ -16,6 +16,16 @@ class NativeSkillRegistryV9Test {
     val new=my.aksara.nativeapp.core.network.Ndjson.parse(base.toString()) as my.aksara.nativeapp.core.network.ChatEvent.Done
     assertEquals(listOf("nv001","hm001"),new.acceptedCoreSkills)
  }
+ @Test fun manualGuidanceFiltersBeforeTheFourSkillCap(){
+    val q="Code Generation Code Refactoring Performance Optimization Software Architecture logik"
+    val chosen=NativeSkillRegistryV9.route(q,manualGuidance=true)
+    assertTrue(chosen.any{it.id=="s001"})
+    assertTrue(chosen.all{it.domain=="Cognitive"})
+    val attachments=NativeSkillRegistryV9.route(q,document=true,media=true,manualGuidance=true)
+    assertTrue(attachments.any{it.id=="s073"})
+    assertTrue(attachments.any{it.id=="s071"})
+    assertTrue(attachments.size<=4)
+ }
  @Test fun localFacts(){assertTrue(NativeSkillRegistryV9.answer("Apa itu Aksara Intelligence V9?")!!.contains("100"));assertNull(NativeSkillRegistryV9.answer("Jalankan gcc"))}
  @Test fun colloquialSkillInventoryIsLocal(){
     for(q in listOf("skill apa aksara ada","Aksara ada skill apa?","apa skill yang aksara ada")){

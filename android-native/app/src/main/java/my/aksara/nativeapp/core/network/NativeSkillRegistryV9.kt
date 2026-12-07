@@ -110,9 +110,10 @@ internal object NativeSkillRegistryV9 {
     private fun norm(s:String)=s.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+")," ").trim()
     val catalogue by lazy { all+NativeExternalSkills.all }
     private val indexed by lazy { catalogue.map{skill->skill to skill.aliases.map(::norm).distinct()} }
-    fun route(question:String,document:Boolean=false,media:Boolean=false):List<Skill>{
+    fun route(question:String,document:Boolean=false,media:Boolean=false,manualGuidance:Boolean=false):List<Skill>{
         val q=" "+norm(question.take(32000))+" "
         val hits=indexed.mapNotNull{(skill,aliases)->
+            if(manualGuidance&&skill.domain!="Cognitive"&&!(document&&skill.id=="s073")&&!(media&&skill.id=="s071"))return@mapNotNull null
             val score=aliases.filter{it.isNotBlank()&&q.contains(" "+it+" ")}.maxOfOrNull{it.length}?:0
             val attachment=if(document&&skill.id=="s073"||media&&skill.id=="s071") 5 else 0
             val total=maxOf(score,attachment)

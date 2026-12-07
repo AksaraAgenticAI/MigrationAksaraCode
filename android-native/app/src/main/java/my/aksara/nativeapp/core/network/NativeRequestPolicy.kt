@@ -53,8 +53,7 @@ internal object NativeRequestPolicy {
         // Manual guidance takes precedence over automatic task-specific playbooks.
         val skills=if(purpose=="chat")NativeCognitivePlan.skills(q,task,hasDocument,hasMedia)
             .filter{!hasSelectedSkills||it=="document"&&hasDocument}else emptyList()
-        val coreSkills=if(purpose=="chat") NativeSkillRegistryV9.route(q,hasDocument,hasMedia)
-            .filter{!hasSelectedSkills||it.domain=="Cognitive"||it.id=="s073"&&hasDocument||it.id=="s071"&&hasMedia}.map{it.id} else emptyList()
+        val coreSkills=if(purpose=="chat") NativeSkillRegistryV9.route(q,hasDocument,hasMedia,manualGuidance=hasSelectedSkills).map{it.id} else emptyList()
         val effort=if(purpose=="chat")NativeCognitivePlan.adaptiveEffort(q,task,depth,format,out.optString("thoughtMode")) else "low"
         val strategy=NativeCognitivePlan.plan(q,out.optJSONArray("history"),effort,out.optString("thoughtMode"))
         // Consent covers the full selected text context (including memory, summary and history).
