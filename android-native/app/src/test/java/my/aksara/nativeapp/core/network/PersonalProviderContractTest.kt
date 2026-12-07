@@ -166,4 +166,36 @@ class PersonalProviderContractTest {
         assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(video,JSONObject("""{"status":"in_progress"}"""))}
         assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(image,JSONObject("""{"data":[{"url":"https://evil.invalid"}]}"""))}
     }
+
+    @Test fun observedToolSelectionRequiresConsentBudgetAndValidTypedAction(){
+        val catalog=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"vendor/model","supported_parameters":["tools","tool_choice"]},{"id":"vendor/no-tools","supported_parameters":["tools"]}]}"""))
+        val model=catalog.first{it.id=="vendor/model"}
+        assertTrue(model.toolCalling)
+        assertFalse(catalog.first{it.id=="vendor/no-tools"}.toolCalling)
+        val profile=PersonalProviderVault.Profile("openrouter",model.id,toolCalling=model.toolCalling)
+        val access=PersonalProviderVault.Access("BYOK","openrouter",maxCalls=2)
+        assertTrue(PersonalToolSelection.eligible(profile,access,"Jana imej taman"))
+        assertFalse(PersonalToolSelection.eligible(profile,access.copy(maxCalls=1),"Jana imej taman"))
+        assertFalse(PersonalToolSelection.eligible(profile.copy(toolCalling=false),access,"Jana imej taman"))
+        val body=JSONObject()
+        PersonalToolSelection.apply(body)
+        assertTrue(body.getJSONObject("provider").getBoolean("require_parameters"))
+        assertEquals("aksara_select_action",body.getJSONObject("tool_choice").getJSONObject("function").getString("name"))
+        val args=JSONObject().put("action","studio.generate").put("prompt","taman")
+        val fn=JSONObject().put("name","aksara_select_action").put("arguments",args.toString())
+        val call=JSONObject().put("type","function").put("function",fn)
+        val calls=org.json.JSONArray().put(call)
+        val choice=JSONObject().put("finish_reason","tool_calls").put("message",JSONObject().put("tool_calls",calls))
+        val result=JSONObject().put("model","vendor/model").put("choices",org.json.JSONArray().put(choice))
+        assertEquals("studio.generate",PersonalToolSelection.parse(result)?.action)
+        assertEquals("byok_openrouter",PersonalToolSelection.parse(result)?.provider)
+        fn.put("arguments",args.put("action","terminal.run").toString())
+        assertNull(PersonalToolSelection.parse(result))
+        fn.put("arguments",args.put("action","studio.generate").put("extra","execute").toString())
+        assertNull(PersonalToolSelection.parse(result))
+        args.remove("extra")
+        fn.put("arguments",args.toString())
+        calls.put(call)
+        assertNull(PersonalToolSelection.parse(result))
+    }
 }
