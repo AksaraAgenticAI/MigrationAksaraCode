@@ -95,7 +95,7 @@ internal class PersonalInferenceSession(
         return request to researchRequested
     }
     private fun done(reply:String,model:String,researchRequested:Boolean,truncated:Boolean=false)=
-        ChatEvent.Done(reply,providerId,emptyList(),model=model,
+        ChatEvent.Done(if(truncated)reply+"\n\n[Provider output limit reached.]" else reply,providerId,emptyList(),model=model,
             researchStatus=if(researchRequested)"research_unavailable"else "not_requested",
             nativeAudit=mapOf("Access mode" to access.mode,"Transport" to "Direct personal provider",
                 "Requested model" to modelId,
@@ -236,6 +236,13 @@ internal object PersonalInferenceWire{
                 actualModel=data.optString("model")
             }
         }
+        val finish=when(profile.provider){
+            "anthropic"->data.optString("stop_reason")
+            "gemini"->data.optJSONArray("candidates")?.optJSONObject(0)?.optString("finishReason").orEmpty()
+            else->data.optJSONArray("choices")?.optJSONObject(0)?.optString("finish_reason").orEmpty()
+        }
+        if(finish.lowercase(java.util.Locale.ROOT) !in setOf("stop","end_turn","stop_sequence","complete","completed"))
+            throw ApiFailure(502,"Personal provider did not complete a buffered response; artifact generation was not verified.")
         if(reply.isBlank()||reply.length>100_000)throw ApiFailure(502,"Personal provider returned no usable text or exceeded the local archive limit.")
         return reply.trim() to actualModel.takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
     }
