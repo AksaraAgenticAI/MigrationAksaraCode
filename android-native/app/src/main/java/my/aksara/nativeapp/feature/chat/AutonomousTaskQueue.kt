@@ -37,9 +37,9 @@ internal object AutonomousTaskQueue {
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
     fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
-        entry.state in setOf("complete","partial","failed")->entry.state
-        entry.state=="queued"->"queued"
-        artifactPartial->"partial"
+        entry.state in setOf("queued","failed")->entry.state
+        entry.state=="partial"||artifactPartial->"partial"
+        entry.state=="complete"->"complete"
         artifactExists->"complete"
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
         checkpointExists->"recoverable"

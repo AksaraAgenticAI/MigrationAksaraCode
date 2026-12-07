@@ -14,6 +14,7 @@ class AutonomousQueueRecoveryTest {
     }
 
     @Test fun terminalAndUnstartedStatesAreNotRewrittenByOrphanArtifact(){
+        assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("complete"),true,true,true))
         for(state in listOf("complete","partial","failed","queued")){
             assertEquals(state,AutonomousTaskQueue.recoveryState(entry(state),true,true))
         }
