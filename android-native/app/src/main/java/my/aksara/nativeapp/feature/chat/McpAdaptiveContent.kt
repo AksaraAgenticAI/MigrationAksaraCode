@@ -62,7 +62,10 @@ internal fun McpAdaptiveContent() {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (entry.brand != null) OfficialOrganizationMark(entry.brand, Modifier.size(23.dp))
                 else Spacer(Modifier.size(23.dp))
-                AksaraText(entry.name, Modifier.weight(1f), size = 13f, weight = 500, color = AksaraUnifiedGlass.primary)
+                Column(Modifier.weight(1f)) {
+                    AksaraText(entry.name, size = 13f, weight = 500, color = AksaraUnifiedGlass.primary)
+                    if (saved) AksaraText(if (service.isConnected(entry.id)) "Connected" else "Enabled", size = 10f, color = AksaraUnifiedGlass.secondary)
+                }
                 if (saved) {
                     AksaraButton("Disconnect", {
                         service.removeServer(entry.id)
@@ -119,7 +122,8 @@ internal fun McpAdaptiveContent() {
                                         tools = discovered
                                         selectedTool = tools.firstOrNull()?.name.orEmpty()
                                         status = "Connected · ${tools.size} tools discovered"
-                                    } catch (failure: Exception) {
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
                                         status = failure.message?.take(180) ?: "MCP connection failed"
                                     } finally { busy = false }
                                 }
@@ -165,7 +169,8 @@ internal fun McpAdaptiveContent() {
                     status = "Connected · ${tools.size} tools discovered"
                     selectedTool = tools.firstOrNull()?.name.orEmpty()
                     token = ""
-                } catch (failure: Exception) {
+                } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
                     status = failure.message?.take(180) ?: "MCP connection failed"
                 } finally { busy = false }
             }
@@ -232,7 +237,8 @@ internal fun McpAdaptiveContent() {
                             val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true)
                             output = result.content.toString().take(5000)
                             status = if (result.isError) "Tool returned an error" else "Tool completed"
-                        } catch (failure: Exception) {
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
                             status = failure.message?.take(180) ?: "Tool call failed"
                         } finally { busy = false }
                     }
