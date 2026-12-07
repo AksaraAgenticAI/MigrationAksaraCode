@@ -6,7 +6,7 @@ import org.json.JSONArray
 /** Fixed provider origins. A discovered model is metadata, never permission to spend. */
 internal object PersonalProviderCatalog {
     data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
-    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>)
+    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet())
     val providers=listOf(
         Provider("openai","OpenAI","https://api.openai.com/v1/models","bearer"),
         Provider("anthropic","Anthropic Claude","https://api.anthropic.com/v1/models","anthropic"),
@@ -32,8 +32,22 @@ internal object PersonalProviderCatalog {
             if(!validModel(id))return@mapNotNull null
             val methods=row.optJSONArray("supportedGenerationMethods")?:JSONArray()
             val supported=(0 until minOf(methods.length(),32)).map{methods.optString(it)}.filter{it.isNotBlank()}.toSet()
-            Model(id,positive(row,"inputTokenLimit","context_length","context_window","max_context_length"),
-                positive(row,"outputTokenLimit","max_output_tokens","max_completion_tokens","max_completion_length"),supported)
+            val reasoning=mutableSetOf<String>()
+            if(providerId=="openrouter"){
+                val parameters=row.optJSONArray("supported_parameters")?:JSONArray()
+                if((0 until minOf(parameters.length(),128)).any{parameters.optString(it)=="reasoning"})reasoning.add("openrouter_reasoning")
+            }
+            if(providerId=="anthropic"){
+                val caps=row.optJSONObject("capabilities")
+                if(caps?.optJSONObject("thinking")?.optJSONObject("types")?.optJSONObject("adaptive")?.optBoolean("supported")==true)
+                    reasoning.add("anthropic_adaptive")
+                val effort=caps?.optJSONObject("effort")
+                for(level in listOf("low","medium","high"))
+                    if(effort?.optJSONObject(level)?.optBoolean("supported")==true)reasoning.add("anthropic_effort_"+level)
+            }
+            Model(id,positive(row,"inputTokenLimit","context_length","context_window","max_context_length","max_input_tokens"),
+                positive(row,"outputTokenLimit","max_output_tokens","max_completion_tokens","max_completion_length")
+                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning)
         }.distinctBy{it.id}.sortedBy{it.id}
     }
 }
