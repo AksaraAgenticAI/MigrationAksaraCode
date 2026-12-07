@@ -40,4 +40,44 @@ class PersonalProviderContractTest {
         assertFalse(credential.toString().contains("synthetic-test-key"))
         assertFalse(credential.profile.toString().contains("synthetic-test-key"))
     }
+
+    @Test fun personalAdaptersUseRealModelAndExplicitOutputBudget(){
+        val turns=org.json.JSONArray().put(JSONObject().put("role","user").put("content","test"))
+        for(p in PersonalProviderCatalog.providers){
+            val profile=PersonalProviderVault.Profile(p.id,"model-test",1000000,16000)
+            val request=PersonalInferenceWire.request(profile,"synthetic-test-key","shared",turns,12000,true)
+            assertEquals("https",request.url.scheme)
+            assertEquals("POST",request.method)
+            assertFalse(request.url.toString().contains("synthetic-test-key"))
+            val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+            val body=JSONObject(buffer.readUtf8())
+            assertFalse(body.toString().contains("synthetic-test-key"))
+            when(p.id){
+                "gemini"->{assertEquals(12000,body.getJSONObject("generationConfig").getInt("maxOutputTokens"));assertEquals("sse",request.url.queryParameter("alt"))}
+                "anthropic"->{assertEquals(12000,body.getInt("max_tokens"));assertEquals("model-test",body.getString("model"))}
+                else->{assertEquals(12000,body.getInt(if(p.id in setOf("openai","groq"))"max_completion_tokens"else"max_tokens"));assertEquals("model-test",body.getString("model"))}
+            }
+        }
+    }
+    @Test fun sseSeparatesHiddenReasoningAndRequiresTerminalEvidence(){
+        val d=PersonalSseDecoder("openai")
+        assertEquals("",d.accept("""{"model":"actual-model","choices":[{"delta":{"reasoning_content":"hidden"}}]}"""))
+        assertEquals("visible",d.accept("""{"choices":[{"delta":{"content":"visible"}}]}"""))
+        assertFalse(d.terminal)
+        d.accept("""{"choices":[{"finish_reason":"stop","delta":{}}]}""")
+        d.accept("[DONE]")
+        assertTrue(d.terminal);assertEquals("visible",d.text);assertEquals("actual-model",d.model)
+        val broken=PersonalSseDecoder("openai")
+        assertThrows(java.io.IOException::class.java){broken.accept("[DONE]")}
+        val gemini=PersonalSseDecoder("gemini")
+        assertEquals("visible",gemini.accept("""{"modelVersion":"observed","candidates":[{"content":{"parts":[{"thought":true,"text":"hidden"},{"text":"visible"}]},"finishReason":"MAX_TOKENS"}]}"""))
+        assertTrue(gemini.terminal);assertTrue(gemini.truncated)
+        val claude=PersonalSseDecoder("anthropic")
+        claude.accept("""{"type":"message_start","message":{"model":"claude-test"}}""")
+        assertEquals("",claude.accept("""{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"hidden"}}"""))
+        assertEquals("text",claude.accept("""{"type":"content_block_delta","delta":{"type":"text_delta","text":"text"}}"""))
+        claude.accept("""{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""")
+        claude.accept("""{"type":"message_stop"}""")
+        assertTrue(claude.terminal);assertEquals("text",claude.text)
+    }
 }
