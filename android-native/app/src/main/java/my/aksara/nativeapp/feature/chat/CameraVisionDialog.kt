@@ -116,7 +116,7 @@ private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
 /** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
 @OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 @Composable
-internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Unit, availableAttachmentSlots: Int = 4) {
+internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Boolean, availableAttachmentSlots: Int = 4) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -299,7 +299,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     }
     fun deliver(uri: Uri, prompt: String) {
         if (availableAttachmentSlots < 1) { error = "Maksimum 4 lampiran bagi satu mesej."; return }
-        // Keep the selected cache file alive for the existing asynchronous attachment reader.
+        if (!onCaptured(listOf(uri), prompt)) { error = "Lampiran belum diterima."; return }
+        // Transfer the selected cache file only after the chat accepts the handoff.
         rawBurstFiles.filter { it != selectedOwnedFile }.forEach { it.delete() }
         rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
         if (originalUri != uri) originalOwnedFile?.delete()
@@ -307,12 +308,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         selectedOwnedFile = null
         originalOwnedFile = null
         processedFile = null
-        onCaptured(listOf(uri), prompt)
     }
 
     fun deliverComparison(first: Uri, second: Uri) {
         if (first == second) return
         if (availableAttachmentSlots < 2) { error = "Dua slot lampiran diperlukan."; return }
+        if (!onCaptured(listOf(first,second), "Bandingkan dua imej ini. Jelaskan persamaan, perbezaan dan bukti visual. Jangan reka identiti atau maklumat yang tidak dapat dilihat.")) {
+            error = "Lampiran belum diterima."; return
+        }
         rawBurstFiles.filter { it != selectedOwnedFile && it != originalOwnedFile }.forEach { it.delete() }
         rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
         if (originalUri != first && originalUri != second) originalOwnedFile?.delete()
@@ -320,7 +323,6 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         selectedOwnedFile = null
         originalOwnedFile = null
         processedFile = null
-        onCaptured(listOf(first,second), "Bandingkan dua imej ini. Jelaskan persamaan, perbezaan dan bukti visual. Jangan reka identiti atau maklumat yang tidak dapat dilihat.")
     }
     LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null; objects = null; benchmarkReport = null }
     LaunchedEffect(comparisonUri) { benchmarkReport = null }

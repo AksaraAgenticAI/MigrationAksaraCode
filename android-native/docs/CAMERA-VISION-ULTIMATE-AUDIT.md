@@ -33,3 +33,6 @@ Cinematic Focus uses tracked elliptical focus region. Depth Focus and Depth Map 
 - APK audit verifies pinned model digests, NCNN blob names, ARM64 and shipped x86_64 JNI symbols and ELF PT_LOAD alignment; physical Halide constant-color/odd-width and Vulkan tests provided.
 - Media3 chooses track types based on actual audio metadata; high-speed bind failure returns to Video; local reference directory exceptions handled.
 - Remaining gates: camera transitions, attachment handoff, native runtime performance, Vulkan driver/thermal, orientation and temporal flicker, real Android exports, RAW corpus, ARCore and GCam. Host tests cannot close device gates.
+
+### Attachment privacy audit
+- Camera handoff now uses the same explicit remote-file consent as the picker. The shared reader independently rejects large upload without approval, including size/metadata changes after selection. Camera prompts are published only after the attachment transaction commits. Chat accepts the handoff before CameraVision releases its ownership. Temporary files under the exact camera cache FileProvider root are removed after read, failure or canceled approval; persistent reference images and other provider URIs are never deleted by this path. Device UI/concurrency tests remain required.
