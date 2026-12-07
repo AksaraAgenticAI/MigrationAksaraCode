@@ -9,11 +9,27 @@ internal object AksaraContinuousLearning {
     private const val marker="[Kemahiran Aksara] "
     private const val staleMs=90L*24*60*60*1000
     private fun key(s:String)=s.trim().lowercase(Locale.ROOT)
-    private fun notesSkills(notes:String):List<Pair<String,String>> = notes.lineSequence()
+    private fun allNoteSkills(notes:String):List<Pair<String,String>> = notes.lineSequence()
         .filter{it.startsWith(marker)}.map{it.removePrefix(marker)}
         .mapNotNull{val t=it.substringBefore(" => ").trim();val l=it.substringAfter(" => ","").trim()
             if(t.length in 2..80&&l.length in 3..500)t to l else null}
-        .distinctBy{key(it.first)}.take(40).toList()
+        .distinctBy{key(it.first)}.toList()
+    private fun notesSkills(notes:String)=allNoteSkills(notes).take(40)
+    fun canRepresentNotes(notes:String)=allNoteSkills(NativeMemoryIntegrity.consolidate(notes)).size<=40
+
+    /** Restore persisted data; only a legacy record or an explicit notes edit
+     * may import skills from the editable projection. */
+    fun restore(s:SavedConversationContext):SavedConversationContext {
+        if(s.skillLedgerRevision==0)return sync(s)
+        require(s.skillLedgerRevision==1)
+        val canonical=s.learning.skills.map{key(it.topic) to it.lesson}.toMap()
+        val projection=allNoteSkills(NativeMemoryIntegrity.consolidate(s.memoryNotes)).map{key(it.first) to it.second}.toMap()
+        if(canonical==projection)return s
+        val nonSkills=s.memoryNotes.lines().filter{allNoteSkills(it).isEmpty()}
+        val notes=(nonSkills+ s.learning.skills.map{"$marker${it.topic} => ${it.lesson}"}).joinToString("\n")
+        require(notes.length<=8000){"Ledger projection exceeds memory budget; original record retained."}
+        return s.copy(memoryNotes=notes)
+    }
     private fun event(l:LearningLedger,kind:String):LearningLedger =
         l.copy(events=(l.events+kind.take(180)).takeLast(60))
     fun sync(s:SavedConversationContext,origin:String="owner",now:Long=System.currentTimeMillis()):SavedConversationContext{
@@ -35,7 +51,10 @@ internal object AksaraContinuousLearning {
         if(created>0)l=event(l,"skill-created: $created · $origin")
         if(changes>0)l=event(l,"skill-evolved: $changes · $origin")
         if(skills.size<old.size)l=event(l,"skill-removed: "+(old.size-skills.size))
-        return s.copy(memoryNotes=NativeMemoryIntegrity.consolidate(s.memoryNotes),learning=l)
+        val notes=NativeMemoryIntegrity.consolidate(s.memoryNotes)
+        // Preserve legacy overflow verbatim. Never mark a partial projection as
+        // canonical until the owner reduces it to the supported record count.
+        return s.copy(memoryNotes=notes,learning=l,skillLedgerRevision=if(canRepresentNotes(notes))1 else 0)
     }
     fun snapshot(s:SavedConversationContext,now:Long=System.currentTimeMillis()):LearningSnapshot{
         if(!s.memoryEnabled)return LearningSnapshot()

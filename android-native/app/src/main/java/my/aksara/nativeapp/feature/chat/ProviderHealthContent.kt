@@ -17,7 +17,7 @@ import my.aksara.nativeapp.core.design.*
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit
+    expandedId:String,onExpandedChange:(String)->Unit,showRefresh:Boolean=true
 ){
     val context=LocalContext.current
     val agentNames=listOf("Hermes Agent","OpenCode")
@@ -213,7 +213,7 @@ import my.aksara.nativeapp.core.design.*
             }
         }
         // Refresh belongs to the overview; detail cards are read-only and content-sized.
-        if(expandedId.isBlank()) AksaraButton(if(state.providerRefreshing)"Refreshing…" else "Refresh",onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
+        if(expandedId.isBlank()&&showRefresh) AksaraButton(if(state.providerRefreshing)"Refreshing…" else "Refresh",onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
     }
 }
 @Composable

@@ -19,6 +19,31 @@ class AksaraContinuousLearningTest {
         assertEquals(1,rolled.learning.rollbacks)
         assertEquals(0,rolled.learning.skills.single().positive)
     }
+    @Test fun legacyMigrationAndCanonicalRestoreDoNotResurrectStaleNotes(){
+        val legacy=SavedConversationContext(memoryNotes="Nota biasa\n[Kemahiran Aksara] Kotlin => uji coroutine")
+        val migrated=AksaraContinuousLearning.restore(legacy)
+        assertEquals(1,migrated.skillLedgerRevision)
+        val current=migrated.copy(learning=migrated.learning.copy(skills=listOf(
+            SkillRecord("Kotlin","uji versi semasa",revision=3,negative=2,retired=true))))
+        val restored=AksaraContinuousLearning.restore(current)
+        assertTrue(restored.memoryNotes.contains("Nota biasa"))
+        assertTrue(restored.memoryNotes.contains("uji versi semasa"))
+        assertFalse(restored.memoryNotes.contains("uji coroutine"))
+        assertEquals(current.learning,restored.learning)
+        val deleted=AksaraContinuousLearning.restore(current.copy(learning=current.learning.copy(skills=emptyList())))
+        assertFalse(deleted.memoryNotes.contains("[Kemahiran Aksara]"))
+        assertTrue(deleted.memoryNotes.contains("Nota biasa"))
+        val edited=teach(restored,"uji versi pilihan pemilik")
+        assertEquals(4,edited.learning.skills.single().revision)
+        assertTrue(edited.learning.skills.single().retired)
+    }
+    @Test fun legacyOverflowRemainsEditableAndIsNotSilentlyPromoted(){
+        val notes=(1..41).joinToString("\n"){"[Kemahiran Aksara] Topik $it => uji prosedur"}
+        val restored=AksaraContinuousLearning.restore(SavedConversationContext(memoryNotes=notes))
+        assertEquals(0,restored.skillLedgerRevision)
+        assertEquals(notes,restored.memoryNotes)
+        assertFalse(AksaraContinuousLearning.canRepresentNotes(notes))
+    }
     @Test fun noLearningWhenOffAndRateLimit(){
         val s=SavedConversationContext(memoryEnabled=false)
         assertEquals(s,AksaraContinuousLearning.failed(s,"backend"))

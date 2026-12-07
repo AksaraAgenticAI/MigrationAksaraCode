@@ -238,3 +238,40 @@ test('dual distribution preserves one runtime and explicit consent',()=>{
   assert.match(screen,/text\.trim\(\)\.equals\("setuju", true\)/);
   assert.match(screen,/installationNotice\(context\)/);
 });
+
+test('workstation build-time APT uses one signed immutable snapshot, not runtime mirrors',()=>{
+  assert.match(build,/apt_snapshot=20261207T000000Z/);
+  assert.match(build,/URIs: https:\/\/snapshot\.ubuntu\.com\/ubuntu\/\$apt_snapshot\//);
+  assert.match(build,/Signed-By: \/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg/);
+  assert.match(build,/Dir::Etc::sourceparts "-"/);
+  assert.match(build,/APT::Update::Error-Mode "any"/);
+  assert.match(build,/indextargets --format/);
+  assert.match(build,/apt-index-sha256\.txt/);
+  assert.match(build,/sudo rm -f "\$root\/tmp\/aksara-snapshot\.sources" "\$root\/tmp\/aksara-snapshot\.conf"/);
+  assert.doesNotMatch(build,/--allow-unauthenticated|trusted=yes/);
+});
+test('separate tools have source or archive identity pins and explicit evidence',()=>{
+  assert.match(build,/gh_commit=b54f7a3bde50df3c31fdd68b638a0c0378a0ad58/);
+  assert.match(build,/rev-parse HEAD\)" = "\$gh_commit"/);
+  assert.match(build,/gh_build_date=2024-03-20/);
+  assert.match(build,/go build -trimpath -buildvcs=false/);
+  assert.match(build,/test "\$pnpm_integrity" = "\$pnpm_expected"/);
+  assert.match(build,/test "\$actual" = "\$pnpm_integrity"/);
+  assert.match(build,/tar --sort=name/);
+  for(const field of ['aptIndexReceiptSha256','cortexBaseSha256','cortexOverlaySha256','cortexUpstreamApkSha256','opencodeBinarySha256','pythonPptxSha256']){
+    assert.ok(build.includes(field),field);
+  }
+});
+
+test('Hermes bytecode uses canonical installed path and retains isolated compilation',()=>{
+  assert.ok(build.includes('"-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'));
+  assert.match(build,/Hermes compileall path contract changed/);
+  assert.ok(build.includes('export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0'));
+  assert.ok(build.indexOf('export SOURCE_DATE_EPOCH=') < build.indexOf('raise SystemExit(stage_native('));
+  assert.match(build,/compileall -q -f --invalidation-mode checked-hash "\$python_site\/pptx"/);
+  assert.ok(build.indexOf('compileall -q -f --invalidation-mode checked-hash "$python_site/pptx"') < build.indexOf('sudo tar --sort=name'));
+  assert.match(build,/importlib\.util\.MAGIC_NUMBER/);
+
+  assert.match(build,/--invalidation-mode", "unchecked-hash"/);
+  assert.match(build,/offline-repair-smoke\.txt/);
+});

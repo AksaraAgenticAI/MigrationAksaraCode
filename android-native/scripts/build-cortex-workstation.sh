@@ -8,7 +8,16 @@ base="$out/bootstrap-arm64.tar.zst"
 test -s "$base"
 delivery="$(realpath -m "${1:-build/workstation}")"
 mkdir -p "$delivery"
-work="$(mktemp -d)"
+# Editable wheels, uv path keys and compiler debug information can record
+# the absolute build path. Each hosted runner has its own filesystem; use a
+# fixed, exclusively created private path for independent CI builds. Never
+# reuse an existing directory, including a symlink or an interrupted build.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  work=/tmp/aksara-workstation-build-v1
+  (umask 077; mkdir -- "$work") || { echo "Fresh private workstation staging path required" >&2; exit 1; }
+else
+  work="$(mktemp -d)"
+fi
 root="$work/root"
 mkdir "$root"
 mounted=()
@@ -38,7 +47,31 @@ if [ -e "$policy" ] || [ -L "$policy" ]; then
 fi
 printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
 sudo chmod 755 "$root/usr/sbin/policy-rc.d"
-inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "$@"; }
+apt_env=()
+inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "${apt_env[@]}" "$@"; }
+# Resolve every build-time Ubuntu package against a fixed signed archive. The
+# shipped Cortex sources remain unchanged for normal runtime package management.
+apt_snapshot=20261207T000000Z
+sudo tee "$root/tmp/aksara-snapshot.sources" >/dev/null <<EOF
+Types: deb
+URIs: https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/
+Suites: resolute resolute-updates resolute-backports resolute-security
+Components: main restricted universe multiverse
+Architectures: arm64
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+Check-Valid-Until: no
+EOF
+# The fixed historical snapshot has intentionally expired validity timestamps;
+# archive signatures and package hashes are still mandatory. Never use live
+# mirrors as a fallback or leave this temporary configuration in the payload.
+sudo tee "$root/tmp/aksara-snapshot.conf" >/dev/null <<'EOF'
+Dir::Etc::sourcelist "/tmp/aksara-snapshot.sources";
+Dir::Etc::sourceparts "-";
+APT::Update::Error-Mode "any";
+EOF
+apt_env=(APT_CONFIG=/tmp/aksara-snapshot.conf)
+sudo find "$root/var/lib/apt/lists" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+printf '%s\n' "$apt_snapshot" > "$delivery/apt-snapshot.txt"
 inside dpkg --print-architecture | grep -qx arm64
 # Preserve the Android-patched glibc and loader. Fail instead of silently upgrading held libraries.
 libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
@@ -53,28 +86,39 @@ inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-p
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
 packages=(git git-lfs gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
-# Ubuntu ARM64 ports can publish package-index updates while a large install is in progress.
-# Refresh the index and retry once on transient 404s instead of failing a valid build.
+# Retry the same signed snapshot once on transient transport failure. Never advance to a live index.
 if ! inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt"; then
   inside apt-get update
   inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt" || { cat "$delivery/apt-plan.txt"; exit 100; }
 fi
 if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"; then
-  echo "APT install failed; refreshing Ubuntu ports indexes and retrying once" >&2
+  echo "APT install failed; retrying the same pinned Ubuntu snapshot once" >&2
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
+# Evidence must name the requested immutable archive, not a silently retained
+# live mirror or stale list. The release files are authenticated by APT above.
+inside apt-get indextargets --format '$(URI)' > "$delivery/apt-index-uris.txt"
+awk -v prefix="https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/" 'NF {n++; if(index($0,prefix)!=1) bad=1} END {exit(n==0||bad)}' "$delivery/apt-index-uris.txt"
+(
+  cd "$root/var/lib/apt/lists"
+  sudo find . -maxdepth 1 -type f -name '*InRelease' -print0 | LC_ALL=C sort -z | sudo xargs -0 -r sha256sum
+) > "$delivery/apt-index-sha256.txt"
+test "$(wc -l < "$delivery/apt-index-sha256.txt")" -ge 4
 
 # GitHub CLI 2.46.0's upstream safeexec delegates to Go os/exec.LookPath.
 # In the Android-hosted Linux guest, Go calls faccessat2(AT_EACCESS), which
 # Android seccomp terminates with SIGSYS. Build the same pinned upstream CLI
 # on the trusted ARM64 CI host with a narrow os.Stat-based PATH resolver.
 gh_version=2.46.0
+gh_commit=b54f7a3bde50df3c31fdd68b638a0c0378a0ad58
+gh_build_date=2024-03-20
 gh_source="$work/gh-cli"
 safeexec_module="$PWD/tools/cortex-gh-safeexec"
 test -f "$safeexec_module/go.mod"
 command -v go >/dev/null
 git clone --depth 1 --branch "v$gh_version" https://github.com/cli/cli.git "$gh_source"
+test "$(git -C "$gh_source" rev-parse HEAD)" = "$gh_commit"
 (
   cd "$safeexec_module"
   go test ./...
@@ -82,8 +126,8 @@ git clone --depth 1 --branch "v$gh_version" https://github.com/cli/cli.git "$gh_
 (
   cd "$gh_source"
   go mod edit -replace="github.com/cli/safeexec=$safeexec_module"
-  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath \
-    -ldflags="-s -w -X github.com/cli/cli/v2/internal/build.Version=$gh_version -X github.com/cli/cli/v2/internal/build.Date=$(date -u +%Y-%m-%d)" \
+  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false \
+    -ldflags="-s -w -X github.com/cli/cli/v2/internal/build.Version=$gh_version -X github.com/cli/cli/v2/internal/build.Date=$gh_build_date" \
     -o "$work/gh" ./cmd/gh
 )
 "$work/gh" --version | grep -F "gh version $gh_version"
@@ -113,11 +157,12 @@ inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
 # Version-pinned npm distribution, not the standalone executable with its own Node.
-# npm validates registry integrity; retain the exact published integrity in delivery evidence.
+# Require an independently cross-checked Corepack SHA-512 pin, live registry metadata and the actual archive to agree.
 pnpm_version=10.34.7
 pnpm_archive="pnpm-$pnpm_version.tgz"
 pnpm_integrity="$(inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org view "pnpm@$pnpm_version" dist.integrity)"
-case "$pnpm_integrity" in sha512-*) ;; *) echo "Missing pnpm registry integrity" >&2; exit 1;; esac
+pnpm_expected='sha512-upirxYVTmTM3W1lx9LxtbHOhtLftxKh559EC/lQj0eAjCdZ8YKEfBJVQk6luUhrZw7E4zdZUylvlY/N4s65IvQ=='
+test "$pnpm_integrity" = "$pnpm_expected" || { echo "pnpm registry integrity differs from the pinned digest" >&2; exit 1; }
 inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org pack --ignore-scripts --pack-destination /tmp "pnpm@$pnpm_version"
 actual="sha512-$(sudo openssl dgst -sha512 -binary "$root/tmp/$pnpm_archive" | openssl base64 -A)"
 test "$actual" = "$pnpm_integrity"
@@ -184,6 +229,22 @@ patched = source.replace(old, new, 1)
 compile(patched, str(p), "exec")
 p.write_text(patched, encoding="utf-8")
 PY
+# Baked unchecked-hash bytecode otherwise records the random mktemp staging
+# path in co_filename. Strip the full payload root and use the canonical
+# in-distro installation path; preserve the compiled code and cache coverage.
+python3 - "$work/hermes-src/scripts/bundles/bytecode.py" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+source = p.read_text(encoding="utf-8")
+old = '"--invalidation-mode", "unchecked-hash", str(source_root)'
+new = '"--invalidation-mode", "unchecked-hash", "-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'
+if source.count(old) != 1:
+    raise SystemExit("Hermes compileall path contract changed")
+patched = source.replace(old, new, 1)
+compile(patched, str(p), "exec")
+p.write_text(patched, encoding="utf-8")
+PY
 # Android phones do not provide the NVIDIA CUDA runtime. Keep CPU and Vulkan,
 # plus every other upstream tool; omit the incompatible CUDA accelerator before
 # staging, so upstream facts, locks and manifest are still generated honestly.
@@ -205,6 +266,14 @@ PY
  # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,
  # HERMES_RUNTIME_DIR, XDG state and UV cache before PM resolves dependent tools.
  # Invoking native.main directly leaves npm looking in the ambient tool store.
+ # Give source-aware compilers/build backends the same upstream revision epoch.
+ # Do not rewrite the uv repair cache or installed package timestamps after staging.
+ # Give build subprocesses a stable parent for temporary paths, while keeping
+ # uv's own unique revision/temporary names and on-disk metadata intact.
+ mkdir -m 700 "$work/hermes-tmp"
+ export TMPDIR="$work/hermes-tmp"
+ export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0
+ [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
  export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
  python3 -B - "$work/hermes" "$pin" <<'PY'
 import sys
@@ -328,13 +397,30 @@ PY
 for name in web browser terminal file code_execution vision image_gen tts skills todo memory session_search connections clarify delegation cronjob computer_use; do
   grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes core toolset not enabled: $name"; exit 1; }
 done
+# Cold audit 47759687362 identified 101 drifting python-pptx caches.
+# Compile the exact pinned wheel's installed sources inside the guest, with
+# checked-hash invalidation and canonical in-guest filenames (no staging path).
+# This keeps useful bytecode and does not alter any package source or repair cache.
+inside /usr/bin/python3 -m compileall -q -f --invalidation-mode checked-hash "$python_site/pptx"
+inside /usr/bin/python3 -B -c 'import pathlib, importlib.util, struct, pptx; root=pathlib.Path(pptx.__file__).parent; caches=list(root.rglob("*.pyc")); assert caches; assert all(p.read_bytes()[:4]==importlib.util.MAGIC_NUMBER and struct.unpack("<I",p.read_bytes()[4:8])[0]==3 for p in caches)'
 # Retain package copyright notices; no user profiles, package caches or CI credentials.
 inside apt-get clean
+apt_env=()
+sudo rm -f "$root/tmp/aksara-snapshot.sources" "$root/tmp/aksara-snapshot.conf"
 sudo rm -f "$policy" "$root/etc/resolv.conf"
 if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; then
   sudo mv -- "$work/original-policy-rc.d" "$policy"
 fi
 sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+
+# Cold-build report 47746971369 identified build-smoke artifacts below.
+# Preserve Hermes's sealed uv cache, bytecode, package metadata and tool payloads:
+# those participate in offline recovery and must be normalized at their source.
+sudo rm -rf -- "$root/home/.npm/_logs" "$root/home/.local/share/opencode/log" \
+  "$root/root/.local/share/opencode/log" "$root/tmp/node-compile-cache"
+# Logs from APT/dpkg are build-only; retain their parent directories for runtime.
+sudo rm -f -- "$root/var/log/apt/history.log" "$root/var/log/apt/term.log" \
+  "$root/var/log/alternatives.log" "$root/var/log/dpkg.log"
 # Detach all temporary mounts BEFORE walking the rootfs; /proc contains host kernel
 # magic links that cannot (and must never) be rewritten. Pop each successful mount
 # so the EXIT trap retries only the mounts that still exist on a failure.
@@ -363,7 +449,7 @@ sudo mkdir -p "$root/var/lib/apt/lists/partial"
 # Native extractor handles a tar.zst; no separate user download. Keep under GitHub single asset cap.
 sudo du -x -h -d 2 "$root" | sort -hr | head -n 80 > "$delivery/rootfs-size.txt" || true
 cat "$delivery/rootfs-size.txt"
-sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
+sudo tar --sort=name --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
 zstd -t "$delivery/bootstrap-arm64.tar.zst"
 # Test the actual final archive after normalization, not just the pre-seal staging tree.
 # Remove the disposable staging root first to avoid doubling peak disk consumption.
@@ -395,11 +481,11 @@ grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smok
 grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
-python3 - "$delivery" "$bytes" "$pin" <<'PY'
+python3 - "$delivery" "$bytes" "$pin" "$apt_snapshot" "$gh_commit" "$pnpm_expected" "$base" "$overlay" "$out/cortex-licenses/upstream-apk.sha256" "$work/opencode" <<'PY'
 import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
 with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'aptSnapshot':sys.argv[4],'aptIndexReceiptSha256':hashlib.sha256((d/'apt-index-sha256.txt').read_bytes()).hexdigest(),'ghCommit':sys.argv[5],'pnpmIntegrity':sys.argv[6],'cortexBaseSha256':hashlib.file_digest(open(sys.argv[7],'rb'),'sha256').hexdigest(),'cortexOverlaySha256':hashlib.file_digest(open(sys.argv[8],'rb'),'sha256').hexdigest(),'cortexUpstreamApkSha256':pathlib.Path(sys.argv[9]).read_text().strip(),'opencodeBinarySha256':hashlib.file_digest(open(sys.argv[10],'rb'),'sha256').hexdigest(),'pythonPptxSha256':hashlib.file_digest(open(d/'python_pptx-1.0.2-py3-none-any.whl','rb'),'sha256').hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
 PY
 echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"

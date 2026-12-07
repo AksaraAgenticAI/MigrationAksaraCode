@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.platform.Attachment
 import my.aksara.nativeapp.core.platform.UploadCandidate
 import okhttp3.MediaType.Companion.toMediaType
@@ -33,31 +34,32 @@ class LargeUploadClient(
         .callTimeout(6,TimeUnit.MINUTES)
         .build()
 ) {
-    private fun broker(payload:JSONObject):JSONObject {
+    // No redirect or automatic retry on a POST carrying an upload capability.
+    private val transport=client.newBuilder().followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false).build()
+    private suspend fun broker(payload:JSONObject):JSONObject {
         val request=Request.Builder().url(origin+BackendRoutes.LARGE_UPLOAD)
             .header("Origin",origin)
             .header("Cache-Control","no-store")
             .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-        client.newCall(request).execute().use { response ->
-            val text=response.body?.string().orEmpty()
-            val body=runCatching{JSONObject(text)}.getOrDefault(JSONObject())
-            if(!response.isSuccessful)throw IOException(
-                body.optString("error").ifBlank{"Upload backend HTTP ${response.code}"})
-            return body
-        }
+        val response=transport.newCall(request).awaitBoundedText(256_000)
+        val body=runCatching{JSONObject(response.text)}.getOrDefault(JSONObject())
+        if(!response.isSuccessful)throw IOException("Upload backend HTTP ${response.code}")
+        return body
     }
 
     suspend fun upload(
         context:Context, uri:Uri, file:UploadCandidate,
         onProgress:(Int)->Unit={}
     ):Attachment=withContext(Dispatchers.IO) {
+        require(uri.scheme=="content"&&file.sizeBytes>0){"Lampiran upload tidak sah."}
         val start=broker(JSONObject().put("action","start")
             .put("name",file.name).put("mimeType",file.mimeType)
             .put("sizeBytes",file.sizeBytes))
         val uploadUrl=start.getString("uploadUrl")
         val parsed=URI(uploadUrl)
         require(parsed.scheme=="https"&&parsed.host=="generativelanguage.googleapis.com"&&
-            parsed.userInfo==null){"URL upload Google tidak sah."}
+            parsed.userInfo==null&&parsed.fragment==null&&(parsed.port==-1||parsed.port==443)){"URL upload Google tidak sah."}
         val ticket=start.getString("ticket")
         val contextJob=currentCoroutineContext()
         val body=object:RequestBody(){
@@ -89,13 +91,12 @@ class LargeUploadClient(
             .header("X-Goog-Upload-Offset","0")
             .header("X-Goog-Upload-Command","upload, finalize")
             .header("Cache-Control","no-store").build()
-        val uploaded=client.newCall(uploadRequest).execute().use { response ->
-            val json=runCatching{JSONObject(response.body?.string().orEmpty())}.getOrDefault(JSONObject())
-            if(!response.isSuccessful)throw IOException(
-                "Gemini gagal menerima fail (HTTP ${response.code}). Cuba semula.")
-            json.optJSONObject("file")
-                ?:throw IOException("Gemini tidak memulangkan metadata fail selepas upload.")
-        }
+        val response=transport.newCall(uploadRequest).awaitBoundedText(256_000)
+        val json=runCatching{JSONObject(response.text)}.getOrDefault(JSONObject())
+        if(!response.isSuccessful)throw IOException(
+            "Gemini gagal menerima fail (HTTP ${response.code}). Semak sebelum cuba semula.")
+        val uploaded=json.optJSONObject("file")
+            ?:throw IOException("Gemini tidak memulangkan metadata fail selepas upload.")
         val fileName=uploaded.optString("name")
         require(Regex("^files/[A-Za-z0-9_-]{8,180}$").matches(fileName)){
             "Gemini tidak memulangkan nama fail yang sah."
@@ -118,7 +119,8 @@ class LargeUploadClient(
     }
 
     suspend fun delete(receipt:String)=withContext(Dispatchers.IO){
-        runCatching { broker(JSONObject().put("action","delete").put("receipt",receipt)) }
+        try{broker(JSONObject().put("action","delete").put("receipt",receipt))}
+        catch(e:CancellationException){throw e}catch(_:Exception){}
         Unit
     }
 }

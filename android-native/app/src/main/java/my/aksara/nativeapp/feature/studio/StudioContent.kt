@@ -235,6 +235,4 @@ internal object StudioGateway {
             }
         },Modifier.fillMaxWidth(),height=40.dp)
     }
-    Spacer(Modifier.height(12.dp))
-    AksaraText("SD-Turbo offline belum tersedia dalam binaan ini. Tiada hasil tempatan palsu dipaparkan.",size=10f,color=AksaraColors.muted)
 }

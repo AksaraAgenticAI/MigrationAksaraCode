@@ -604,9 +604,10 @@ const rows=[
 ];
 const external=require("./aksara-native-external-skills");
 const byId=new Map([...rows,...external].map(r=>[r.id,r]));
-function select(ids,purpose){
+function select(ids,purpose,{manualGuidance=false,document=false,media=false}={}){
  if(purpose!=="chat"||!Array.isArray(ids))return [];
- return [...new Set(ids.slice(0,16).filter(id=>typeof id==="string"&&byId.has(id)))].slice(0,4);
+ return [...new Set(ids.slice(0,16).filter(id=>typeof id==="string"&&byId.has(id)&&
+  (!manualGuidance||byId.get(id).domain==="Cognitive"||id==="s073"&&document||id==="s071"&&media)))].slice(0,4);
 }
 function guidance(ids){return select(ids,"chat").map(id=>byId.get(id).guide).join("\n");}
 module.exports={rows,external,select,guidance};

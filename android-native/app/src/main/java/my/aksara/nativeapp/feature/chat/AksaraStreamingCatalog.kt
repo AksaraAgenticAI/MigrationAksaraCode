@@ -5,6 +5,9 @@ import my.aksara.nativeapp.BuildConfig
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import my.aksara.nativeapp.core.network.awaitBoundedText
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -65,7 +68,8 @@ internal object AksaraStreamingCatalog {
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
-        .followRedirects(true)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     suspend fun search(
@@ -73,7 +77,7 @@ internal object AksaraStreamingCatalog {
         query: String,
         radioCountry: String = DEFAULT_RADIO_COUNTRY
     ): List<AksaraStreamTrack> = withContext(Dispatchers.IO) {
-        val cleanQuery = query.trim()
+        val cleanQuery = query.trim().take(300)
         when (provider) {
             AksaraStreamProvider.AUDIUS -> if (cleanQuery.isBlank()) emptyList() else searchAudius(cleanQuery)
             AksaraStreamProvider.JAMENDO -> if (cleanQuery.isBlank()) emptyList() else searchJamendo(cleanQuery)
@@ -81,20 +85,20 @@ internal object AksaraStreamingCatalog {
         }
     }
 
-    private fun searchAudius(query: String): List<AksaraStreamTrack> {
+    private suspend fun searchAudius(query: String): List<AksaraStreamTrack> {
+        // Audius public client API key is optional for public read endpoints.
+        // Never package an API secret or an authenticated bearer token here.
         val apiKey = BuildConfig.AUDIUS_API_KEY
-        if (apiKey.isBlank()) {
-            throw IOException("Audius belum dikonfigurasi. Tambah AUDIUS_API_KEY pada environment/Gradle properties.")
-        }
         val url = HttpUrl.Builder()
             .scheme("https")
             .host("api.audius.co")
             .addPathSegments("v1/tracks/search")
             .addQueryParameter("query", query)
             .addQueryParameter("limit", "25")
+            .apply { if(apiKey.isBlank()) addQueryParameter("app_name", "Aksara AI") }
             .build()
         val request = Request.Builder().url(url).apply {
-            header("x-api-key", apiKey)
+            if(apiKey.isNotBlank()) header("x-api-key", apiKey)
         }.get().build()
         val root = executeJson(request)
         val data = root.optJSONArray("data") ?: return emptyList()
@@ -113,20 +117,23 @@ internal object AksaraStreamingCatalog {
                 .addPathSegments("v1/tracks")
                 .addPathSegment(id)
                 .addPathSegment("stream")
-                .addQueryParameter("api_key", apiKey)
+                .apply {
+                    if(apiKey.isNotBlank()) addQueryParameter("api_key", apiKey)
+                    else addQueryParameter("app_name", "Aksara AI")
+                }
                 .build()
                 .toString()
             val duration = item.optLong("duration", 0L).takeIf { it > 0L }?.times(1000L)
             AksaraStreamTrack(
                 id, title, artist, item.optString("album_name").takeIf(String::isNotBlank),
-                artworkUrl, streamUrl, AksaraStreamProvider.AUDIUS, duration,
+                artworkUrl?.let(::safeStreamUrl), streamUrl, AksaraStreamProvider.AUDIUS, duration,
                 "Provider stream · access checked on playback",
                 "Audius · $artist", null
             )
         }
     }
 
-    private fun searchJamendo(query: String): List<AksaraStreamTrack> {
+    private suspend fun searchJamendo(query: String): List<AksaraStreamTrack> {
         val clientId = BuildConfig.JAMENDO_CLIENT_ID
         if (clientId.isBlank()) {
             throw IOException("Jamendo belum dikonfigurasi. Tambah JAMENDO_CLIENT_ID pada environment/Gradle properties.")
@@ -147,13 +154,13 @@ internal object AksaraStreamingCatalog {
         return (0 until data.length()).mapNotNull { index ->
             val item = data.optJSONObject(index) ?: return@mapNotNull null
             val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val streamUrl = item.optString("audio").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val streamUrl = safeStreamUrl(item.optString("audio")) ?: return@mapNotNull null
             val title = item.optString("name").takeIf(String::isNotBlank) ?: "Untitled track"
             val artist = item.optString("artist_name").takeIf(String::isNotBlank) ?: "Jamendo artist"
             val license = item.optString("license_ccurl").takeIf(String::isNotBlank)
             AksaraStreamTrack(
                 id, title, artist, item.optString("album_name").takeIf(String::isNotBlank),
-                item.optString("image").takeIf(String::isNotBlank), streamUrl,
+                safeStreamUrl(item.optString("image")), streamUrl,
                 AksaraStreamProvider.JAMENDO,
                 item.optLong("duration", 0L).takeIf { it > 0L }?.times(1000L),
                 "Jamendo stream · license shown when supplied",
@@ -171,11 +178,11 @@ internal object AksaraStreamingCatalog {
                 .addPathSegments("json/url")
                 .addPathSegment(track.id)
                 .build()
-            val resolved = runCatching {
-                executeJson(Request.Builder().url(url)
+            val resolved = try {
+                safeStreamUrl(executeJson(Request.Builder().url(url)
                     .header("User-Agent", "AksaraAI/1.0 (native Android media player)")
-                    .get().build()).optString("url")
-            }.getOrNull()?.takeIf { it.startsWith("https://", true) }
+                    .get().build()).optString("url"))
+            } catch(e:CancellationException){throw e}catch(_:Exception){null}
             if (resolved.isNullOrBlank()) track else track.copy(streamUrl = resolved)
         }
 
@@ -192,7 +199,7 @@ internal object AksaraStreamingCatalog {
         return discovered ?: "de1.api.radio-browser.info"
     }
 
-    private fun searchRadioBrowser(query: String, country: String): List<AksaraStreamTrack> {
+    private suspend fun searchRadioBrowser(query: String, country: String): List<AksaraStreamTrack> {
         val urlBuilder = HttpUrl.Builder()
             .scheme("https")
             .host(radioBrowserHost())
@@ -218,12 +225,12 @@ internal object AksaraStreamingCatalog {
             val streamUrl = item.optString("url_resolved").takeIf(String::isNotBlank)
                 ?: item.optString("url").takeIf(String::isNotBlank)
                 ?: return@mapNotNull null
-            if (!streamUrl.startsWith("https://", true)) return@mapNotNull null
+            val safeUrl = safeStreamUrl(streamUrl) ?: return@mapNotNull null
             val title = item.optString("name").takeIf(String::isNotBlank) ?: "Internet radio"
             val country = item.optString("country").takeIf(String::isNotBlank)
             AksaraStreamTrack(
                 id, title, country ?: "Radio Browser", null,
-                item.optString("favicon").takeIf(String::isNotBlank), streamUrl,
+                safeStreamUrl(item.optString("favicon")), safeUrl,
                 AksaraStreamProvider.RADIO_BROWSER, null,
                 "Live radio stream · station availability may change",
                 "Radio Browser · $title", null
@@ -231,12 +238,17 @@ internal object AksaraStreamingCatalog {
         }
     }
 
-    private fun executeJson(request: Request): JSONObject = JSONObject(executeBody(request))
+    internal fun safeStreamUrl(value:String):String? {
+        if(value.length !in 1..4096||value.any{it.isISOControl()})return null
+        val url=value.toHttpUrlOrNull()?:return null
+        return url.takeIf{it.isHttps&&it.username.isEmpty()&&it.password.isEmpty()&&it.fragment==null}?.toString()
+    }
+    private suspend fun executeJson(request: Request): JSONObject = JSONObject(executeBody(request))
 
-    private fun executeBody(request: Request): String {
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Provider returned HTTP ${response.code}")
-            return response.body?.string() ?: throw IOException("Provider returned an empty response")
-        }
+    private suspend fun executeBody(request: Request): String {
+        val response=client.newCall(request).awaitBoundedText(1_000_000)
+        if(!response.isSuccessful)throw IOException("Provider returned HTTP ${response.code}")
+        if(response.text.isBlank())throw IOException("Provider returned an empty response")
+        return response.text
     }
 }

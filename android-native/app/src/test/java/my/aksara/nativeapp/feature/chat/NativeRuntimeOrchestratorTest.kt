@@ -22,6 +22,15 @@ class NativeRuntimeOrchestratorTest {
         assertNull(NativeRuntimePlanner.plan("semakkan",listOf(Message("u","user","uji binari gcc"))))
         assertNull(NativeRuntimePlanner.plan("semakkan",listOf(Message("u","user","jana imej: bulan"))))
     }
+    @Test fun explicitDenialCannotTriggerHeuristicOrCompoundExecution(){
+        for(question in listOf("Jangan semak RAM aku sekarang","Tolong jangan semak harga bitcoin sekarang",
+            "Semak status linux; jangan semak RAM aku sekarang","Jangan uji binari gcc",
+            "Do not check RAM sekarang","Tanpa akses fail workspace")){
+            assertNull(question,NativeRuntimePlanner.plan(question))
+        }
+        assertNull(NativeRuntimePlanner.agentPlan("/agent native: jangan semak RAM aku sekarang"))
+        assertNotNull(NativeRuntimePlanner.plan("Telefon aku mampu tak nak compile program C++ yang besar?"))
+    }
     @Test fun agentLocalReadOnlyAllowlist(){
         val plan=NativeRuntimePlanner.agentPlan("/agent native: status peranti dan status linux")!!
         assertEquals(setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX),plan.requests.map{it.tool}.toSet())
@@ -38,6 +47,17 @@ class NativeRuntimeOrchestratorTest {
         val on=NativeRuntimePlanner.learn(SavedConversationContext(memoryEnabled=true),req,result,20)
         assertTrue(on.learning.events.last().contains("explorer.list"))
         assertFalse(on.learning.events.last().contains("private"))
+    }
+    @Test fun dynamicModuleIdsCannotGrowTelemetryWithoutBound(){
+        NativeRuntimeBus.reset()
+        try{
+            repeat(400){NativeRuntimeBus.publish("autonomous.project.step."+it,"ok",10,true)}
+            val s=NativeRuntimeBus.state.value
+            assertEquals(256,s.latest.size)
+            assertEquals(256,s.metrics.size)
+            assertFalse(s.latest.containsKey("autonomous.project.step.0"))
+            assertTrue(s.latest.containsKey("autonomous.project.step.399"))
+        }finally{NativeRuntimeBus.reset()}
     }
     @Test fun busRecordsRealStatusAndBoundedHistory(){
         NativeRuntimeBus.reset()

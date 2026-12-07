@@ -242,7 +242,7 @@ internal suspend fun todayLocation(context:Context):Location? {
         locationPrefs.edit()
             .putString("latitude",String.format(Locale.US,"%.3f",found.latitude))
             .putString("longitude",String.format(Locale.US,"%.3f",found.longitude))
-            .putLong("at",now).apply()
+            .putLong("at",found.time.coerceAtMost(System.currentTimeMillis())).apply()
     }
     val last=runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
     if(last!=null && last.time in (now-60L*60_000L)..now &&
@@ -261,7 +261,11 @@ internal suspend fun todayLocation(context:Context):Location? {
             if(continuation.isActive) continuation.resume(null)
         }
     }
-    if(current!=null && current.latitude in -90.0..90.0 && current.longitude in -180.0..180.0) {
+    if (!hasTodayLocationPermission(context)) {
+        locationPrefs.edit().clear().apply()
+        return null
+    }
+    if(current!=null && current.time > 0L && current.latitude in -90.0..90.0 && current.longitude in -180.0..180.0) {
         // Store only coarse coordinates for recovery, not full GPS precision.
         rememberCoarse(current)
         return current

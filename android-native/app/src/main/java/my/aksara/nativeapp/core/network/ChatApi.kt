@@ -107,9 +107,48 @@ private val sharedChatClient = OkHttpClient.Builder()
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
+internal fun publicEvidenceEligible(question:String):Boolean{
+    if(question.isBlank()||question.length>4000)return false
+    val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+    return !plan.optBoolean("private")&&(plan.optBoolean("search")||plan.optBoolean("url"))
+}
+
+// Validate the complete original topic before any angle prompt can truncate it.
+internal fun publicResearchTopicEligible(topic:String):Boolean =
+    topic.isNotBlank()&&topic.length<=1800&&publicEvidenceEligible("Cari web tentang "+topic)
+
+internal fun publicEvidencePayload(question:String):JSONObject {
+    require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
+    return JSONObject().put("question",question).put("thoughtMode","gelap")
+        .put("contextFallback",false).put("mediaFallback",false)
+}
+
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
+    private var personalSession:PersonalInferenceSession?=null
+    internal fun withPersonal(session:PersonalInferenceSession):ChatApi {
+        check(nativeCore){"Personal inference requires Native Core."}
+        return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
+    }
+    // Only a new, standalone public query can cross into the existing gateway.
+    // The personal session, credentials, history and attachments never accompany it.
+    internal fun publicEvidenceChat(question:String):Flow<ChatEvent> {
+        val personal=requireNotNull(personalSession){"No personal inference session."}
+        check(personal.publicResearchAllowed){
+            "Public research requires an enabled public-evidence permission."
+        }
+        // Return only the isolated query's response, never an unrestricted
+        // gateway transport that another caller could reuse with private context.
+        return ChatApi(origin,client,nativeCore,nativeOrigin).chat(publicEvidencePayload(question))
+    }
+    internal fun canSharePublicResearchTopic(topic:String):Boolean =
+        personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
+    internal fun usesPersonalInference()=personalSession!=null
+    internal suspend fun generatePersonalMedia(task:PersonalMediaRequest):ByteArray{
+        val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
+        return NativeInferenceScheduler.run{personal.generateMedia(task)}
+    }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM)) nativeOrigin else origin
     private fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
@@ -123,6 +162,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             throw IOException("Native Gateway protocol tidak sepadan. Web Brain tidak digunakan.")
     }
     suspend fun post(path: String, payload: JSONObject): JSONObject {
+        val personal=personalSession
+        if(personal!=null&&nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&
+            !payload.optBoolean("providerStatus")&&!payload.optBoolean("probe"))
+            return NativeInferenceScheduler.run{personal.post(payload)}
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
         return if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
     }
@@ -142,7 +185,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         })
     }
-    fun chat(payload: JSONObject): Flow<ChatEvent> = if(nativeCore)flow {
+    fun chat(payload: JSONObject): Flow<ChatEvent> = personalSession?.takeIf{nativeCore}?.let{personal->
+        flow<ChatEvent>{NativeInferenceScheduler.run{emitAll(personal.stream(payload))}}
+    } ?: if(nativeCore)flow {
         NativeInferenceScheduler.run { emitAll(chatUnscheduled(payload)) }
     } else chatUnscheduled(payload)
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {

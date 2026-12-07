@@ -1,6 +1,6 @@
 package my.aksara.nativeapp.feature.studio
 
-/** Engine-independent Studio policy. Local failures must never dispatch a Cloud request. */
+/** Cloud generation policy. LOCAL is retained only to read historical image records. */
 internal enum class StudioEngine { CLOUD, LOCAL }
 internal enum class StudioPage { GENERATE, GALLERY, HISTORY, SETTINGS }
 
@@ -29,11 +29,6 @@ internal object StudioRules {
         require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Tetapan Cloud tidak sah." }
         require(model == "klein" || (ratio == "1:1" && seed == null)) {
             "Schnell, OVH dan Horde hanya menyokong 1:1 tanpa seed."
-        }
-    }
-    fun local(ratio: String, steps: Int, cfgScale: Float) {
-        require(ratio == "1:1" && steps == 1 && cfgScale == 1.0f) {
-            "SD-Turbo hanya menggunakan 512×512, satu langkah dan CFG natif 1.0."
         }
     }
     fun lightEnhance(prompt: String): String {

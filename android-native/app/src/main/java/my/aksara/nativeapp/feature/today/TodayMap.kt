@@ -196,7 +196,10 @@ internal object TodayMapConfig {
         val observer=LifecycleEventObserver { _,event ->
             when(event) {
                 Lifecycle.Event.ON_START->mapView.onStart()
-                Lifecycle.Event.ON_RESUME->mapView.onResume()
+                Lifecycle.Event.ON_RESUME->{
+                    if(!hasTodayLocationPermission(context))TodayOfflineMaps.pause()
+                    mapView.onResume()
+                }
                 Lifecycle.Event.ON_PAUSE->mapView.onPause()
                 Lifecycle.Event.ON_STOP->mapView.onStop()
                 else->Unit
@@ -206,6 +209,7 @@ internal object TodayMapConfig {
         if(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))mapView.onStart()
         if(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))mapView.onResume()
         onDispose {
+            TodayOfflineMaps.pause()
             owner.lifecycle.removeObserver(observer)
             if(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))mapView.onPause()
             if(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))mapView.onStop()

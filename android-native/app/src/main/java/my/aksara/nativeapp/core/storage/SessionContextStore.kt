@@ -31,7 +31,9 @@ data class SavedConversationContext(
     val thoughtLedger:List<ThoughtEntry> = emptyList(),
     val adaptiveDrafts:List<String> = emptyList(),
     val lastReflection:String = "",
-    val learning:LearningLedger = LearningLedger()
+    val learning:LearningLedger = LearningLedger(),
+    // 0 = legacy editable notes; 1 = structured ledger is authoritative on load.
+    val skillLedgerRevision:Int = 0
 )
 class SessionContextStore(context:Context) {
     private val file=AtomicFile(File(context.noBackupFilesDir,"context-v1.enc"))
@@ -52,6 +54,17 @@ class SessionContextStore(context:Context) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(1,13)))
         val obj=JSONObject(String(cipher.doFinal(bytes.copyOfRange(13,bytes.size)),Charsets.UTF_8))
+        val revision=obj.optInt("skillLedgerRevision",0)
+        require(revision in 0..1) { "Revisi ledger tidak dikenali." }
+        val rawLedger=obj.optJSONObject("learning")
+        val ledger=LearningLedger.decode(rawLedger)
+        if(revision==1){
+            val rawSkills=rawLedger?.optJSONArray("skills")
+            require(rawSkills!=null&&rawSkills.length()==ledger.skills.size&&
+                ledger.skills.map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.distinct().size==ledger.skills.size){
+                "Ledger kemahiran tidak lengkap; fail asal dikekalkan."
+            }
+        }
         SavedConversationContext(
             sessionFirstId=obj.optString("sessionFirstId").take(120),
             summary=obj.optString("summary").take(4000),
@@ -62,7 +75,7 @@ class SessionContextStore(context:Context) {
                 (0 until minOf(rows.length(),12)).mapNotNull { i -> (rows.opt(i) as? String)?.take(600) }
             },
             lastReflection=obj.optString("lastReflection").take(400),
-            learning=LearningLedger.decode(obj.optJSONObject("learning")),
+            learning=ledger,skillLedgerRevision=revision,
             thoughtLedger=(obj.optJSONArray("thoughtLedger") ?: JSONArray()).let { rows ->
                 (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
                     (row.opt("idea") as? String)?.trim()?.take(170)?.takeIf { it.isNotBlank() }
@@ -80,6 +93,7 @@ class SessionContextStore(context:Context) {
             .put("adaptiveDrafts",JSONArray().apply { data.adaptiveDrafts.takeLast(12).forEach { put(it.take(600)) } })
             .put("lastReflection",data.lastReflection.take(400))
             .put("learning",data.learning.encode())
+            .put("skillLedgerRevision",data.skillLedgerRevision)
             .put("thoughtLedger",JSONArray().apply { data.thoughtLedger.takeLast(12).forEach {
                 put(JSONObject().put("idea",it.idea.take(170)).put("status",it.status.take(35)))
             } })

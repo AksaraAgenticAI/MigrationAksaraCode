@@ -17,6 +17,10 @@ internal object AutonomousStudioArtifact {
         require(UUID.fromString(id).toString()==id)
         val result=AksaraNativeSystemBridge(context,api).execute(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,prompt),emit)
         val imageId=requireNotNull(result.studioImageId){"Studio gagal menghasilkan imej."}
+        return importRecord(context,id,imageId)
+    }
+    internal suspend fun importRecord(context:Context,id:String,imageId:String):File {
+        require(UUID.fromString(id).toString()==id)
         require(UUID.fromString(imageId).toString()==imageId)
         return withContext(Dispatchers.IO){
             val source=File(context.filesDir,"studio-v2/"+imageId+".png")

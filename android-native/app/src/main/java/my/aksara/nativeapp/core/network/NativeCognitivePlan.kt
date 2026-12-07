@@ -24,7 +24,9 @@ internal object NativeCognitivePlan {
             deep.containsMatchIn(q)||mode=="gelap"&&effort!="low"&&format(q)=="default"->"analysis"
             else->"direct"
         }
-        val budget=when{format(q) in setOf("concise","one_sentence","two_sentences","three_sentences")->1000;effort=="high"->4400;effort=="medium"->2500;else->1600}
+        // Answer length and hidden reasoning are separate capabilities. A detailed
+        // response does not require a more expensive reasoning mode.
+        val budget=when{format(q) in setOf("concise","one_sentence","two_sentences","three_sentences")->1000;effort=="high"||depth(q,history)=="deep"->4400;effort=="medium"->2500;else->1600}
         return Strategy(continuity,correcting,budget,publicQuery,reasoning)
     }
     /** Adaptive local intent estimate; gateway independently validates the reasoning budget. */

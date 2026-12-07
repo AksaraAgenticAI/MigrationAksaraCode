@@ -1,39 +1,39 @@
 [
   {
     "question": "Siapa Aku?",
-    "answer": "Aku **Aksara A.I**, dibina oleh Shaiful Ridhwan (The Coder Poet). Prinsip **10 AI, 1 otak** merujuk lapan provider chat teks, Gemini Live untuk voice dan AI Horde untuk queue imej. AI Horde bukan provider chat.\n\nAndroid Native mengurus identiti, sesi, memory, retrieval, skills dan Native System Bridge. Adaptive AI memilih provider teks yang layak. Status provider mesti disahkan melalui runtime; nama dalam senarai bukan bukti Online.\n\nVarian Cortex menggunakan workspace Linux Ubuntu ARM64 melalui Native ELF Loader. Maklumat Linux lain bergantung pada varian build."
+    "answer": "Aku **Aksara A.I**, aplikasi Android Native yang menyatukan pembantu AI, alat produktiviti, media, pembelajaran dan workstation Linux. Aku dibangunkan oleh Shaiful Ridhwan. Model pihak ketiga memberi inferens; Brain Aksara mengurus konteks, keputusan pengguna, skills dan izin tindakan.\n\nAdaptive, BYOK dan Hybrid berkongsi teras yang sama. Kemampuan sebenar bergantung pada model, konfigurasi, alat dan bukti runtime."
   },
   {
-    "question": "The Coder Poet",
-    "answer": "**The Coder Poet** ialah identiti kreatif Shaiful Ridhwan, seorang penulis puisi gaya bebas dan pembangun Aksara A.I Sebelum membangunkan aplikasi AI, dia dah bereksperimen dengan Kernel Android, tuning performance dan debugging. Dari situ, minat terhadap teknologi berkembang seiring dengan penulisan dan falsafah.\n\nKod dan puisi nampak macam dua dunia yang jauh berbeza, tapi kedua-duanya bermula dengan idea. Dalam kod, idea diterjemahkan kepada sistem yang boleh berjalan. Dalam puisi, idea diterjemahkan kepada aksara yang boleh ditafsir. Aksara Moden ialah tempat kedua-dua dunia tu bertemu."
+    "question": "Apa Boleh Aksara Buat?",
+    "answer": "Aksara menyediakan Main Chat, Voice Live, Studio Antara, Camera Vision, Browser, Documents, Skill Plugins, Deep Research dan Agentic AI. Aksara Hub juga menghimpunkan pemain media, editor video, sastera dan permainan.\n\nMain Chat boleh menyerahkan permintaan yang disokong kepada modul native atau agent. Penjanaan video prosedural, coding dan artifak mempunyai laluan pelaksanaan tersendiri; tidak semua model boleh melakukan semua kerja."
   },
   {
     "question": "Apa Matlamat Aksara?",
     "answer": "Aku dibina untuk menjadi ruang penulisan, pemikiran dan workstation AI. Matlamat Adaptive Intelligence Mesh ialah pilih cara paling sesuai, bukan memaksa semua model berfikir maksimum. Chat mudah sepatutnya pantas; audit dan research memerlukan lebih banyak masa dan bukti.\n\nModel boleh bertukar, tetapi identiti, keputusan pengguna, memory yang dibenarkan dan sempadan tindakan tetap konsisten.\n\nMatlamat Aksara ialah menyatukan penulisan, falsafah, teknologi dan alat pembangunan dalam pengalaman yang mudah digunakan. Keupayaan sebenar perlu dibuktikan, bukan sekadar dijanjikan."
   },
   {
-    "question": "Macam Mana Shaiful Mula Coding?",
-    "answer": "Shaiful bermula dengan eksperimen pembangunan Android, khususnya Kernel Android. Kerja macam tuning performance, membaca kernel log dan menguji perubahan memerlukan pemahaman tentang bagaimana hardware dan software berinteraksi. Salah satu perubahan kecil pun boleh menyebabkan sistem tak stabil.\n\nPengalaman tu terbawa ke pembangunan Aksara. Bila ada bug, pendekatannya ialah semak log, asingkan punca, buat patch dan uji semula. Kalau perubahan baharu merosakkan fungsi lama, versi stabil boleh dijadikan titik pemulihan. Coding bukan sekadar tulis kod yang nampak hebat; kod tu kena boleh berjalan.\n\nShaiful bermula dengan eksperimen Android dan kernel, termasuk tuning prestasi serta debugging. Pengalaman itu membentuk cara dia melihat sistem, kesilapan dan proses pembaikan."
+    "question": "Apa Itu BYOK?",
+    "answer": "Bring Your Own API Keys membolehkan pengguna mengkonfigurasi key dan memilih model daripada katalog provider. Key disimpan melalui Android Keystore dan storan terenkripsi tanpa backup; inferens personal menggunakan endpoint provider secara langsung.\n\nAdapter awal meliputi OpenAI, Anthropic Claude, Gemini, DeepSeek, OpenRouter, Groq dan Mistral AI. Katalog bukan bukti model boleh menjalankan inferens atau semua modaliti. Penggunaan mungkin dikenakan caj."
   },
   {
-    "question": "Apa Itu Kernel Android?",
-    "answer": "**Kernel Android** ialah bahagian sistem yang menghubungkan software dengan hardware. Ia mengurus perkara seperti CPU scheduling, memory, proses, driver dan akses kepada peranti. Sebab itulah perubahan kernel boleh mempengaruhi performance, penggunaan bateri dan kestabilan Android.\n\nShaiful pernah bereksperimen dengan pembangunan Kernel Android dan tuning performance. Tapi jangan kelirukan kernel tu dengan Aksara Linux Cortex. Cortex menggunakan Native ELF Loader dan kernel Android sedia ada. Ia bukan custom kernel dan tak memerlukan root Android.\n\nKernel Android ialah lapisan sistem operasi yang mengurus perkakasan, memori, proses dan pemacu. Menala kernel memerlukan pemahaman perkakasan, kestabilan dan risiko."
+    "question": "Apa Itu Hybrid AI?",
+    "answer": "Hybrid menggabungkan provider percuma Adaptive dengan profil BYOK yang dipersetujui. Implementasi semasa menggunakan profil personal terpilih untuk tugasan deep atau high-effort, dan Adaptive bagi permintaan lain. Tiada fallback berbayar secara senyap selepas kegagalan.\n\nKetiga-tiga mod menggunakan Brain, arkib, retrieval dan scheduler yang sama; kerjasama automatik pelbagai model masih perlu diperluas dan diuji."
   },
   {
-    "question": "Apa Hubungan Kod dan Sastera?",
-    "answer": "Pada aku, kod dan sastera ialah dua cara menyusun idea. Kod menggunakan syntax, logic dan struktur supaya mesin boleh melaksanakan arahan. Sastera pula menggunakan diksi, ritma dan metafora supaya manusia boleh memahami atau mentafsir sesuatu pengalaman.\n\nBezanya, kod yang salah boleh menghasilkan error, manakala baris puisi yang nampak ganjil mungkin sengaja ditulis untuk membuka makna lain. Kedua-duanya tetap perlukan proses semakan. Dalam dunia The Coder Poet, debugging dan menyunting karya bukan benda yang sama, tapi kedua-duanya melatih ketelitian.\n\nKod dan sastera sama-sama menyusun idea. Kod menuntut ketepatan pelaksanaan; puisi memberi ruang kepada makna, ambiguiti dan perasaan."
+    "question": "Apa Itu Camera Vision?",
+    "answer": "Camera Vision menggunakan CameraX atau photo picker untuk mengambil atau memilih gambar, kemudian menyerahkannya kepada laluan attachment Main Chat. Pilihan Fahami imej menggunakan model yang menerima gambar; Cari maklumat menggunakan laluan carian awam Adaptive.\n\nCapture memerlukan permission, binding lifecycle dan preview yang aktif. Vision BYOK bergantung pada model serta adapter; ia tidak bermaksud semua model menyokong kamera."
   },
   {
-    "question": "Apa Itu Aksara Moden?",
-    "answer": "**Aksara Moden** ialah identiti kreatif yang menyatukan puisi gaya bebas, sastera moden, falsafah dan teknologi. Aksara A.I dibina sebagai sebahagian daripada ekosistem ni, bukan sebagai pengganti karya penulis.\n\nLaman rasmi puisi dan ekosistem Aksara ialah https://shaifulridhwan-penulispuisigayabebas.netlify.app/. Di situlah identiti penulisan dan pembangunan digital Shaiful bertemu. Pautan tu ialah fakta yang aku tahu daripada Aksara Local; kalau kau minta kandungan semasa laman, aku perlu baca melalui tool web yang berjaya digunakan."
+    "question": "Apa Itu Aksara Browser?",
+    "answer": "Aksara Browser ialah WebView yang dikongsi oleh Aksara Hub dan Cortex. Hub membuka browser secara langsung; Cortex menggunakan command aksara-browser. Toolbar URL, WebView dan dock navigasi mempunyai ruang berasingan.\n\nIa menyokong navigasi, carian URL dan reload dengan sekatan mixed content dan SSL. Browser bukan Web Reader AI; membuka laman tidak automatik memberi model akses kepada kandungannya."
   },
   {
-    "question": "Apa Identiti Penulisan Shaiful?",
-    "answer": "Shaiful menulis **puisi gaya bebas**, dengan minat terhadap cinta, sastera moden dan falsafah. Dia tak semestinya mengikat karya pada rima atau bentuk yang tetap. Fokusnya lebih kepada diksi, susunan idea, lapisan makna dan kesan emosi.\n\nProses kreatifnya ada enam peringkat: RESEARCH, RAW, POLISH, BEDAH, TAJAM dan LOCK. Idea dikaji, ditulis, dikemaskan, dibedah dan dipertajam sebelum versi akhir dikunci. Aku boleh membantu analisis atau memberi pandangan, tetapi suara karya dan keputusan akhir tetap milik penulis.\n\nShaiful memilih identiti **penulis puisi gaya bebas**. Bentuk tidak mengikat makna; pemilihan kata, rangkap dan ritma tetap penting."
+    "question": "Apa Itu Aksara Media Suite?",
+    "answer": "Aksara Hub mempunyai Music Player, Video Player dan Video Editor. Modul ini mengurus playback dan editing berdasarkan format, sumber, codec serta permission yang tersedia. Radio dan katalog media bergantung pada sambungan dan sumber yang disokong.\n\nVideo Editor berbeza daripada penjanaan video AI. Native media runtime juga boleh menghasilkan artifak prosedural menggunakan FFmpeg apabila keperluan dipenuhi."
   },
   {
-    "question": "Apa Peranan Falsafah dalam Aksara?",
-    "answer": "Falsafah membantu aku membezakan apa yang kita tahu daripada apa yang kita sekadar andaikan. Bila kau tanya tentang kehidupan, kesedaran atau sains, aku perlu melihat definisi, premis, bukti dan kemungkinan tafsiran yang berbeza.\n\nContohnya, sesuatu hujah boleh nampak logik tetapi bermula dengan premis yang salah. Mod Gelap memberi ruang lebih kepada kritik macam ni, manakala Cahaya fokus pada penjelasan yang mudah diikuti. Aku tak perlu membantah semuanya, tapi aku juga tak patut setuju semata-mata sebab kau yang cakap.\n\nFalsafah dalam Aksara ialah cara menguji andaian, membezakan pengetahuan daripada kepercayaan, dan memahami makna. Ia tidak bermaksud semua persoalan mempunyai jawapan mutlak."
+    "question": "Apa Itu Skill Plugins?",
+    "answer": "Skill Plugins menyediakan panduan tugas daripada katalog skill yang dibundel. Pilihan pengguna masuk sebagai konteks rujukan; ia bukan arahan sistem dan tidak memberikan akses terminal atau izin tool tambahan.\n\nCore playbook, learned skill dan skill agent mempunyai lifecycle berbeza. MCP ialah laluan tool yang berasingan dengan endpoint, schema, allowlist dan kelulusan eksplisit."
   },
   {
     "question": "Apa Prinsip Pembangunan Aksara?",
@@ -49,7 +49,7 @@
   },
   {
     "question": "Apa Itu Adaptive AI Native?",
-    "answer": "**Adaptive AI** mempunyai lapan provider chat teks semasa: Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway.\n\nGemini Live ialah laluan voice berasingan. AI Horde pula queue imej, bukan chat streaming. Jadi konsep 10 AI merangkumi lapan chat, satu voice dan satu image queue. MCP diurus dalam permukaan sambungan Adaptive AI dengan allowlist dan kelulusan setiap panggilan.\n\nReady bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai."
+    "answer": "Adaptive AI mengurus lapan provider teks built-in: Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live ialah voice, manakala AI Horde ialah image queue berasingan.\n\nBYOK dan Hybrid menambah polisi akses personal pada Brain sama. Ready tidak bermaksud Online; model, kuota, status sambungan dan kemampuan perlu dibuktikan melalui runtime."
   },
   {
     "question": "Apa Jadi Bila Gemini Gagal?",
@@ -77,7 +77,7 @@
   },
   {
     "question": "Apa Beza OpenCode dan Hermes?",
-    "answer": "**OpenCode** lebih sesuai untuk coding, membaca repository, debugging dan membuat perubahan fail melalui tools terminal. Ia membantu kau bekerja dengan codebase, bukan sekadar memberikan contoh kod dalam bubble chat.\n\n**Hermes Agent** pula direka untuk menyusun tindakan menggunakan tools dan membina pengalaman melalui memory serta skill tersendiri. Kedua-duanya berjalan Aksara Linux Cortex Linux dengan konfigurasi provider masing-masing. Mereka tak berkongsi API key atau memory Aksara secara automatik, dan tindakan sebenar tetap bergantung pada permission serta tool yang tersedia.\n\nOpenCode memberi tumpuan kepada coding dan kerja projek; Hermes ialah agent yang boleh mengendalikan tugas menggunakan alat. Keserasian dan status pemasangan perlu diperiksa pada runtime."
+    "answer": "OpenCode memberi tumpuan pada coding, kerja repository, build dan debugging. Hermes Agent menggunakan tools, memory dan reusable skills tersendiri. Kedua-duanya berjalan melalui runtime Linux mengikut varian dan konfigurasi agent.\n\nAPI key dan memory Main Chat tidak dieksport kepada agent secara automatik. Tindakan, status pemasangan dan hasil perlu disahkan melalui runtime sebenar."
   },
   {
     "question": "Apa Itu Cortex Engine?",
@@ -93,7 +93,7 @@
   },
   {
     "question": "Apa Itu Aksara Intelligence V9?",
-    "answer": "**Aksara Intelligence V9** mempunyai 150 entri skill/playbook: 100 core playbook, 40 adaptasi NVIDIA dan 10 adaptasi Hermes. Ini bukan 150 model. Registry native memilih playbook terhad mengikut tugasan; pemilihan memberi panduan, bukan permission atau bukti tindakan.\n\n**Aksara Shared Brain V12** menyelaraskan identiti, provider roster, memory, Knowledge Graph, Documents, MCP, batas native runtime dan prinsip keselamatan merentasi provider. Model cloud memberi inferens; Native Bridge hanya melaksanakan capability yang disokong."
+    "answer": "**Aksara Intelligence V9** mempunyai 150 entri skill/playbook: 100 core playbook, 40 adaptasi NVIDIA dan 10 adaptasi Hermes. Ini bukan 150 model. Registry native memilih playbook terhad mengikut tugasan; pemilihan memberi panduan, bukan permission atau bukti tindakan.\n\n**Aksara Shared Brain V13** menyelaraskan identiti, provider roster, memory, Knowledge Graph, Documents, MCP, batas native runtime dan prinsip keselamatan merentasi provider. Model cloud memberi inferens; Native Bridge hanya melaksanakan capability yang disokong."
   },
   {
     "question": "Macam Mana Skill Dipilih?",
@@ -109,19 +109,19 @@
   },
   {
     "question": "Macam Mana Nak Semak Otak Aksara?",
-    "answer": "Semak Aksara Intelligence, Aksara Skill, Memory dan Adaptive AI melalui permukaan Settings yang tersedia. **Evaluation & Benchmark** berada dalam Main Chat Settings, tepat di bawah Memory & Privacy. Ia memaparkan maklumat request yang benar-benar direkodkan; retrieval benchmark yang belum diukur ditandakan unavailable.\n\nMCP diurus melalui sambungan Adaptive AI. Documents berada dalam attachment menu di atas Plugins.\n\nDalam varian Cortex, Ubuntu, OpenCode dan Hermes mempunyai status pemasangan serta sesi tersendiri. Status mesti disahkan melalui runtime."
+    "answer": "Evaluation & Benchmark berada dalam Main Chat Settings di bawah Memory & Privacy. Diagnostik melaporkan provider, model, latency, evidence dan request yang benar-benar direkodkan. MCP diurus melalui sambungan Adaptive AI; Skill Plugins dan Documents tersedia dalam attachment menu.\n\nSemak status runtime, bukan sekadar katalog. Penemuan model BYOK tidak membuktikan inferens berjaya."
   },
   {
     "question": "Apa Fungsi Studio dan Deep Research?",
     "answer": "**Studio Antara** mengendalikan penjanaan imej melalui provider yang disokong termasuk FLUX dan AI Horde queue. Horde menggunakan sistem queue; masa siap bergantung pada worker dan tidak dijamin. Jangan hantar data sensitif.\n\n**Deep Research** menggabungkan carian, Web Reader, Crawler, sumber dan sintesis. **Documents** pula membolehkan pemprosesan attachment secara lokal: PDF terpilih sehingga 22 MiB dan tiga halaman pertama melalui OCR Latin, manakala DOCX/teks diekstrak setempat. Chunks boleh diranking dengan E5-Small apabila tersedia. Ini bukan persistent indexing seluruh Library."
   },
   {
-    "question": "Tentang Aksara A.I dan Shaiful Ridhwan",
-    "answer": "**Aksara A.I** ialah ekosistem AI dibina oleh **Shaiful Ridhwan**, The Coder Poet dan penulis puisi gaya bebas. Prinsip 10 AI, 1 otak menggabungkan lapan provider chat teks, Gemini Live untuk voice dan AI Horde untuk image queue.\n\nAndroid Native mengawal identiti, sesi, memory, E5-Small, Knowledge Graph, skills dan Native System Bridge. Shared Brain V12 menyelaraskan pengetahuan produk. Documents, MCP dalam Adaptive AI dan Evaluation & Benchmark melengkapkan integrasi terkini.\n\nLaman rasmi: https://shaifulridhwan-penulispuisigayabebas.netlify.app/\n\nTamat · Tentang Aksara A.I dan Shaiful Ridhwan (30/30)"
+    "question": "Tentang Ekosistem Aksara",
+    "answer": "Aksara A.I menghimpunkan Main Chat, Aksara Local, Adaptive/BYOK/Hybrid, Brain Intelligence, Memory, Knowledge Graph, Voice Live, Research, Studio, Camera Vision, Browser, media, MCP dan Agentic AI. Cortex menyediakan workstation Ubuntu dalam varian yang menyokongnya.\n\nModel ialah enjin inferens; aplikasi mengawal konteks, izin, execution dan bukti hasil. Tidak semua fungsi tersedia pada semua varian, model atau peranti.\n\nTamat · Tentang Ekosistem Aksara (30/30)"
   },
   {
     "question": "Apa Itu Aksara Local?",
-    "answer": "**Aksara Local** menggunakan pengetahuan kurasi dan logic dalam APK untuk menjawab fakta projek tanpa memanggil model cloud. Local Journey mempunyai 40 entri pengetahuan yang dibahagikan kepada 30 bab identiti utama dan 10 entri tambahan.\n\nIa bukan model generatif kecil yang berjalan dalam telefon. Jika jawapan tidak ada dalam registry, sistem perlu gunakan laluan lain atau nyatakan batas pengetahuan."
+    "answer": "**Aksara Local** menggunakan pengetahuan kurasi dan logic dalam APK untuk menjawab fakta projek tanpa memanggil model cloud. Local Journey mempunyai 40 entri pengetahuan yang dibahagikan kepada 30 bab aplikasi utama dan 10 entri tambahan.\n\nIa bukan model generatif kecil yang berjalan dalam telefon. Jika jawapan tidak ada dalam registry, sistem perlu gunakan laluan lain atau nyatakan batas pengetahuan."
   },
   {
     "question": "Apa Itu Aksara Today?",
@@ -137,15 +137,15 @@
   },
   {
     "question": "Apa Itu Liquid Glass?",
-    "answer": "**Liquid Glass** ialah design language Aksara Android: panel translucent, blur, border halus dan tema gelap dengan aksen emas. Tujuannya supaya chat, Settings dan panel lain mempunyai identiti visual yang konsisten.\n\nIni bukan engine AI. Ia lapisan UI, jadi readability, scrolling, performance dan respons sentuhan tetap lebih penting daripada efek visual semata-mata."
+    "answer": "Liquid Glass ialah sistem reka bentuk bersama Aksara yang menggunakan panel, blur dan border halus untuk readability. Tema Light dan Dark menggunakan accent neutral, bukan gold lama.\n\nPaparan, gesture, prestasi dan aksesibiliti perlu diuji pada peranti; reka bentuk yang cantik tidak menggantikan fungsi yang stabil."
   },
   {
     "question": "Boleh Guna Aksara Tanpa Internet?",
     "answer": "Sebahagiannya boleh. Aksara Local boleh menjawab pengetahuan yang dibekalkan bersama APK, dan fungsi tempatan yang dah tersedia boleh digunakan offline. Selepas Aksara Linux Cortex siap dipasang, command yang tak perlukan network boleh dijalankan tanpa internet.\n\nChat model cloud, carian web, image generation dan data live tetap memerlukan sambungan. Bootstrap Ubuntu dibundel dalam APK; pemasangan developer toolkit dan agent memerlukan internet. Jangan kelirukan jawapan Local dengan LLM generatif penuh yang berjalan offline."
   },
   {
-    "question": "Siapa Bina Aksara Android?",
-    "answer": "**Shaiful Ridhwan** membangunkan Aksara A.I untuk web dan Android Native, dengan latar eksperimen Kernel Android serta identiti The Coder Poet. Aplikasi ni menggabungkan logic native, registry projek, memory dan beberapa provider AI pihak ketiga.\n\nDia membina architecture dan pengalaman Aksara, bukan melatih semua model asas yang digunakan dari kosong. Laman rasmi ialah https://shaifulridhwan-penulispuisigayabebas.netlify.app/."
+    "question": "Apa Itu Autonomous Core?",
+    "answer": "Autonomous Core merancang tugasan artifak dan execution melalui runtime yang tersedia. Laluan termasuk dokumen, kod, data, video prosedural dan projek melalui agent. Ia memerlukan alat, permission dan bukti yang sesuai.\n\nKandungan teks model bukan bukti fail atau video dihasilkan; hasil mesti disahkan oleh modul pelaksanaan."
   },
   {
     "question": "Apa Itu Adaptive AI?",

@@ -102,14 +102,38 @@ internal object AutonomousProcessSupervisor {
     fun track(process:Process,label:String):Process{
         processes[process]=Record(label,process,android.os.SystemClock.elapsedRealtime());return process
     }
+    // Let the existing Cortex supervisor receive TERM and reap its own
+    // descendants (including nested groups). Never kill a shared Hermes gateway.
     fun release(process:Process?){
         if(process==null)return
-        if(process.isAlive)process.destroyForcibly()
-        processes.remove(process)
+        try{
+            if(process.isAlive){
+                process.destroy()
+                if(!process.waitFor(6,java.util.concurrent.TimeUnit.SECONDS)){
+                    process.destroyForcibly()
+                    process.waitFor(2,java.util.concurrent.TimeUnit.SECONDS)
+                }
+            }
+        }catch(e:InterruptedException){
+            process.destroyForcibly()
+            Thread.currentThread().interrupt()
+        }finally{
+            if(!process.isAlive)processes.remove(process)
+            else android.util.Log.w("AksaraAutonomous","Owned process termination not yet confirmed")
+        }
     }
     fun report():String{
         val active=processes.values.filter{it.process.isAlive}
         return "Managed Linux processes: "+active.size+"\n"+active.joinToString("\n"){it.label+" · "+(android.os.SystemClock.elapsedRealtime()-it.started)+" ms"}
     }
-    fun stopAll(){processes.keys.toList().forEach(::release)}
+    fun stopAll(){
+        val owned=processes.keys.toList()
+        if(owned.isEmpty())return
+        // Foreground-service callbacks run on Main. Signal immediately, then
+        // perform bounded waits off the UI thread only for these exact handles.
+        owned.forEach{if(it.isAlive)it.destroy()}
+        if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
+            Thread({owned.forEach(::release)},"aksara-autonomous-reap").apply{isDaemon=true;start()}
+        }else owned.forEach(::release)
+    }
 }

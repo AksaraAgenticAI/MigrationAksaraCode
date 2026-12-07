@@ -11,9 +11,9 @@ object VoiceContextSync {
     fun completedTurns(input: String, output: String, languageDrift: Boolean): List<VoiceContextTurn> = buildList {
         // The entire turn is untrusted when either input ASR or output language drifted.
         // Saving just its malformed user half poisons future Chat and reconnect context.
-        if (!languageDrift) {
-            if (input.isNotBlank()) add(VoiceContextTurn("user", input.trim()))
-            if (output.isNotBlank()) add(VoiceContextTurn("assistant", output.trim()))
+        if (!languageDrift && input.isNotBlank() && output.isNotBlank()) {
+            add(VoiceContextTurn("user", input.trim()))
+            add(VoiceContextTurn("assistant", output.trim()))
         }
     }
     private fun clean(value: String): String =

@@ -3,6 +3,8 @@
 const base="https://aksara-native-gateway.netlify.app";
 const origin=base;
 const assert=require("node:assert/strict");
+const expectedIdentity=require("../gateway/netlify/functions/aksara-shared-brain").REVISION;
+const contractOnly=process.argv.includes("--contract-only");
 const providers=["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"];
 const plan=(purpose)=>({purpose,task:purpose==="health"?"health":"general",effort:"low",providers,search:false,url:false,private:false});
 async function post(path,payload){
@@ -25,11 +27,14 @@ function checkReply(data){
  assert.equal(health.nativeCore,true);
  if(process.env.AKSARA_REQUIRE_NATIVE_REVISION)assert.equal(health.nativeRevision,Number(process.env.AKSARA_REQUIRE_NATIVE_REVISION),"Native revision not yet deployed");
  assert.equal(health.nativePatch,"adaptive-mesh-v1-v5","Native contextual routing patch not yet deployed");
- assert.equal(health.identityRevision,11);
+ assert.equal(health.identityRevision,expectedIdentity,"Native shared identity revision not yet deployed");
+ assert.equal(health.skillContextRevision,1,"Native Skill Plugins context contract not yet deployed");
  assert.equal(health.providerHealthRevision,3,"Unknown provider health contract");
  assert.equal(health.nativeParityRevision,3);
  assert.ok(Array.isArray(health.freeModels?.models),"OpenRouter catalogue contract missing");
- assert.ok(Array.isArray(health.providers)&&health.providers.some(p=>["ready","online"].includes(p.status)),"No configured provider");
+ assert.ok(Array.isArray(health.providers),"Provider health contract missing");
+ if(contractOnly){console.log("Native gateway release contract verified");return;}
+ assert.ok(health.providers.some(p=>["ready","online"].includes(p.status)),"No configured provider");
  console.log("Native health: "+health.providers.map(p=>p.id+":"+p.status).join(", "));
  const payload={nativeProtocol:1,nativePlan:plan("chat"),question:"Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.",history:[],memoryNotes:"",summary:"",thoughtMode:"cahaya",contextFallback:false,mediaFallback:false};
  checkReply(JSON.parse((await post("aksara-native-chat",payload)).body));

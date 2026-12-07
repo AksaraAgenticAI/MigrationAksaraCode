@@ -20,7 +20,7 @@ The first P2 integration tracks are:
 - Android host: `android-native/app`.
 - Existing libraries: `engine:runtime`, `engine:voice`, `engine:avatar`, and `engine:chess`.
 - The app already packages E5-Small ONNX assets and runs real ONNX inference in Android Source Checks. This is the P1 embedding path, not a local generative LLM.
-- The app uses Android NDK/CMake for the Termux native integration and has an existing CMake file for the paused SD-Turbo source path. That path is not to be reactivated or reused for this work.
+- The app uses Android NDK ndk-build for the Termux native integration. The discontinued Studio local diffusion CMake/JNI path was removed in Master Repair; the independent local-inference and speech-local CMake projects remain unchanged.
 - Existing `engine:voice` is not to be modified as part of the first sherpa-onnx integration. Add a separate module and adapter boundary.
 
 ## Proposed module boundaries

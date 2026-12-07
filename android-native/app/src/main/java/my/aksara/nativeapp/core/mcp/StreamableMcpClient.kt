@@ -39,7 +39,7 @@ internal class StreamableMcpClient(
     private var sessionId: String? = null
     private var requestId = 0L
     private var initialized = false
-    private var closed = false
+    @Volatile private var closed = false
     private var discoveredTools: Map<String, Tool> = emptyMap()
     private val activeCalls = ConcurrentHashMap.newKeySet<okhttp3.Call>()
 
@@ -67,7 +67,9 @@ internal class StreamableMcpClient(
             val parsed = linkedMapOf<String, Tool>()
             var cursor: String? = null
             val seenCursors = mutableSetOf<String>()
+            var pages = 0
             do {
+                require(++pages <= MAX_TOOL_PAGES) { "MCP tool pagination limit reached." }
                 val params = JSONObject()
                 cursor?.let { params.put("cursor", it) }
                 val page = rpc("tools/list", params).optJSONObject("result")
@@ -78,7 +80,7 @@ internal class StreamableMcpClient(
                 }
                 for (i in 0 until listed.length()) {
                     val row = listed.optJSONObject(i) ?: continue
-                    val name = row.optString("name").take(96)
+                    val name = row.optString("name")
                     if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
                     val schema = row.optJSONObject("inputSchema")
                         ?: error("MCP tool '$name' has no valid input schema.")
@@ -119,9 +121,10 @@ internal class StreamableMcpClient(
         val response = post(JSONObject().put("jsonrpc", "2.0").put("id", id)
             .put("method", method).put("params", params), id)
         require(response.optString("jsonrpc") == "2.0") { "MCP response is not JSON-RPC 2.0." }
-        val rpcError = response.optJSONObject("error")
-        if (rpcError != null) error("MCP $method failed: ${rpcError.optString("message").take(300)}")
         require(response.opt("id")?.toString() == id.toString()) { "MCP response ID mismatch." }
+        val rpcError = response.optJSONObject("error")
+        // Do not echo server-controlled errors that may include credential data.
+        if (rpcError != null) error("MCP $method failed (JSON-RPC ${rpcError.optInt("code")}).")
         return response
     }
 
@@ -141,6 +144,12 @@ internal class StreamableMcpClient(
             .post(payload.toString().toRequestBody(jsonType)).build()
         val call = client.newCall(request)
         activeCalls.add(call)
+        // A disconnect between checkOpen and call registration must not send a request.
+        if (closed) {
+            activeCalls.remove(call)
+            call.cancel()
+            checkOpen()
+        }
         val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
             if (cause is CancellationException) call.cancel()
         }
@@ -223,6 +232,7 @@ internal class StreamableMcpClient(
     companion object {
         private const val PROTOCOL_VERSION = "2025-03-26"
         private const val MAX_TOOLS = 128
+        private const val MAX_TOOL_PAGES = 16
         private const val MAX_RESPONSE_BYTES = 1_000_000
     }
 }

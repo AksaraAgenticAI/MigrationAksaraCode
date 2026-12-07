@@ -1,0 +1,35 @@
+package my.aksara.nativeapp.feature.chat
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class AutonomousQueueRecoveryTest {
+    private fun entry(state:String)=AutonomousTaskQueue.Entry("fixture","/agent local: fixture",1,state)
+
+    @Test fun startedWorkNeverAutomaticallyRepeatsWithoutCheckpoint(){
+        assertEquals("interrupted",AutonomousTaskQueue.recoveryState(entry("running"),false,false))
+        assertEquals("recoverable",AutonomousTaskQueue.recoveryState(entry("running"),false,true))
+        assertEquals("complete",AutonomousTaskQueue.recoveryState(entry("interrupted"),true,false))
+        assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("running"),true,true,true))
+    }
+
+    @Test fun deletedTerminalArtifactsAreNotReportedCompleteOrAutomaticallyReplayed(){
+        for(state in listOf("complete","partial")){
+            assertEquals("interrupted",AutonomousTaskQueue.recoveryState(entry(state),false,false))
+            assertEquals("interrupted",AutonomousTaskQueue.recoveryState(entry(state),false,true))
+        }
+    }
+    @Test fun serviceReceiptCannotClaimMissingArtifact(){
+        for(state in listOf("complete","partial")){
+            assertEquals("interrupted",AutonomousMediaService.terminalReceipt(state,false))
+            assertEquals(state,AutonomousMediaService.terminalReceipt(state,true))
+        }
+        assertEquals("cancelled",AutonomousMediaService.terminalReceipt("cancelled",false))
+    }
+    @Test fun terminalAndUnstartedStatesAreNotRewrittenByOrphanArtifact(){
+        assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("complete"),true,true,true))
+        for(state in listOf("complete","partial","failed","queued")){
+            assertEquals(state,AutonomousTaskQueue.recoveryState(entry(state),true,true))
+        }
+    }
+}

@@ -19,16 +19,19 @@ internal object NativeEpisodicMemory {
         return Request(q.substringAfter(':').trim().take(300),prefix.startsWith("rujuk"))
     }
     private val localModels=setOf("native-system-bridge-v6","native-episodic-v1","native-ecosystem-v1","native-agent","native-benchmark-report","native-skill-transfer","native-experience-replay","adaptive-reflection-v2","adaptive-learning-v1","native-skill-registry-v9","native-identity-v2","project-registry-v8")
+    // Provider attribution is authoritative even when a new local model ID is introduced.
+    // Keep the legacy model list for older archives without provider metadata.
+    private fun localResult(row:Message)=row.provider=="aksara_local"||row.model in localModels
     /** Remove recalled excerpts and local device diagnostics before later cloud/voice context. */
     fun cloudHistory(rows:List<Message>):List<Message>{
         var localTurn=false
         return rows.filterIndexed{index,m->
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&it.model in localModels}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||request(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||request(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
                 !localTurn
             }else if(m.role=="assistant"){
-                !localTurn&&m.model !in localModels
+                !localTurn&&!localResult(m)
             }else false
         }
     }

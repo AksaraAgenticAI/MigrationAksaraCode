@@ -17,6 +17,16 @@ class AksaraLearningRetrievalTest {
         val removed=AksaraContinuousLearning.command("lupakan fakta: Kotlin",second)!!.updated!!
         assertTrue(removed.memoryNotes.isBlank())
     }
+    @Test fun ledgerOwnsSelectedLessonAndCannotResurrectDeletedProjection(){
+        val notes="[Kemahiran Aksara] Kotlin => versi lama"
+        val ledger=my.aksara.nativeapp.core.storage.LearningLedger(skills=listOf(
+            my.aksara.nativeapp.core.storage.SkillRecord("Kotlin","versi terkini")))
+        val selected=ContextPolicy.selectMemory(notes,"Kotlin",ledger)
+        assertTrue(selected.contains("versi terkini"))
+        assertFalse(selected.contains("versi lama"))
+        assertTrue(ContextPolicy.selectMemory(notes,"Kotlin",ledger.copy(skills=emptyList())).isBlank())
+        assertTrue(ContextPolicy.selectMemory(notes,"Kotlin",ledger.copy(skills=ledger.skills.map{it.copy(retired=true)})).isBlank())
+    }
     @Test fun compositionBounded(){
         val notes=(1..5).joinToString("\n"){"[Kemahiran Aksara] Kotlin $it => langkah $it"}
         assertEquals(2,ContextPolicy.selectMemory(notes,"Kotlin").lines().size)

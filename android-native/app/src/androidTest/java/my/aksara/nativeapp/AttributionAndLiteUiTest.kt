@@ -225,7 +225,7 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").performClick().assertIsFocused()
         compose.onNodeWithContentDescription("Explore").performClick()
         compose.onNodeWithText("Explore").assertExists()
-        compose.onNodeWithText("Game · Linux · SD-Turbo").assertDoesNotExist()
+        compose.onNodeWithText("Game · Linux").assertDoesNotExist()
         compose.onNodeWithText("Laman Utama").assertExists()
         compose.onNodeWithText("Image Generation").assertExists()
         compose.onNodeWithText("Sastera").assertExists()

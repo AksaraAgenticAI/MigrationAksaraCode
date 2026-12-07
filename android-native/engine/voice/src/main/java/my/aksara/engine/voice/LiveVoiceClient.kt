@@ -924,6 +924,7 @@ class LiveVoiceClient(
         desiredRouteId = null
         mutable.value = mutable.value.copy(phase = "idle", message = "Sesi ditamatkan.",
             startedAt = null, ready = false, reconnectAttempt = 0,
+            lastHeard = "", lastSpoken = "", transcriptWarning = "",
             microphoneDevice="Belum disahkan",outputDevice="Belum disahkan",routeWarning="",
             routes=emptyList(),selectedRouteId=null,talkHeld=false,micLevel=0f,
             echoCancellation=false,noiseSuppression=false)

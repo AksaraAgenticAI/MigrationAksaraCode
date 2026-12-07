@@ -10,6 +10,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -75,6 +76,23 @@ internal object AutonomousAgentBundle {
         if(Regex("""\b(?:graf|chart|plot|imej|gambar)\s+png\b|\bpng\s+(?:chart|plot|image)\b""").containsMatchIn(q))requested+="png"
         return requested
     }
+    internal fun checkedSource(root:File,source:File):File {
+        val boundary=root.canonicalFile
+        require(!Files.isSymbolicLink(root.toPath())&&root.isDirectory)
+        // Android app storage can have a legitimate alias above the workspace
+        // (for example /data/user/0 versus /data/data). Resolve only that
+        // trusted root, never a symlink within the deliverables directory.
+        val lexicalRoot=root.toPath().toAbsolutePath().normalize()
+        val lexicalSource=source.toPath().toAbsolutePath().normalize()
+        require(lexicalSource.startsWith(lexicalRoot)&&lexicalSource!=lexicalRoot)
+        var current=boundary.toPath()
+        for(part in lexicalRoot.relativize(lexicalSource)){
+            current=current.resolve(part)
+            require(!Files.isSymbolicLink(current)){"Deliverable symlink ditolak."}
+        }
+        require(Files.isRegularFile(current,NOFOLLOW_LINKS)){"Deliverable bukan fail biasa."}
+        return current.toFile()
+    }
     suspend fun export(context:Context,id:String,workspace:File,objective:String="",reviewPassed:Boolean?=null):File {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
@@ -97,29 +115,45 @@ internal object AutonomousAgentBundle {
         require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){"Saiz projek melebihi kapasiti eksport."}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
-        require(base.usableSpace>total+4_000_000){"Storan tidak mencukupi."}
+        require(base.usableSpace>total+files.maxOf{it.length()}+4_000_000){"Storan tidak mencukupi."}
         val dir=File(base,id);require(!Files.isSymbolicLink(dir.toPath())&&dir.mkdir())
         val output=File(dir,"output.zip");var success=false
         try{
             val records=JSONArray()
+            var copiedTotal=0L
             ZipOutputStream(output.outputStream().buffered()).use{z->
                 for(f in files){
                     currentCoroutineContext().ensureActive()
                     val relative=f.relativeTo(root).invariantSeparatorsPath
                     require(!relative.contains('\\')&&!relative.contains(':')&&relative.split('/').all{it.isNotBlank()&&it!=".."&&it!="."})
-                    val validation=verify(f)
-                    val expected=f.length()
-                    val md=MessageDigest.getInstance("SHA-256")
-                    z.putNextEntry(ZipEntry("deliverables/"+relative))
-                    var count=0L
-                    f.inputStream().buffered().use{input->val buffer=ByteArray(65536);while(true){
-                        currentCoroutineContext().ensureActive()
-                        val n=input.read(buffer);if(n<0)break
-                        count+=n;require(count<=expected);md.update(buffer,0,n);z.write(buffer,0,n)
-                    }}
-                    require(count==expected);z.closeEntry()
-                    val digest=md.digest().joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
-                    records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
+                    val source=checkedSource(root,f)
+                    val expected=source.length();val modified=source.lastModified()
+                    require(expected>0&&copiedTotal+expected<=total){"Saiz deliverable berubah."}
+                    // Verify the exact staged bytes, not a mutable agent workspace path.
+                    val staged=Files.createTempFile(dir.toPath(),".snapshot-","."+source.extension).toFile()
+                    try{
+                        var count=0L
+                        Files.newInputStream(source.toPath(),NOFOLLOW_LINKS).buffered().use{input->
+                            staged.outputStream().buffered().use{out->
+                                val buffer=ByteArray(65536)
+                                while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break
+                                    count+=n;require(count<=expected);out.write(buffer,0,n)}
+                            }
+                        }
+                        require(count==expected&&checkedSource(root,f).length()==expected&&source.lastModified()==modified){"Deliverable berubah semasa disalin."}
+                        val validation=verify(staged)
+                        val md=MessageDigest.getInstance("SHA-256")
+                        z.putNextEntry(ZipEntry("deliverables/"+relative))
+                        var written=0L
+                        staged.inputStream().buffered().use{input->val buffer=ByteArray(65536);while(true){
+                            currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break
+                            written+=n;require(written<=count);md.update(buffer,0,n);z.write(buffer,0,n)
+                        }}
+                        require(written==count);z.closeEntry()
+                        copiedTotal+=count
+                        val digest=md.digest().joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+                        records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
+                    }finally{staged.delete()}
                 }
                 z.putNextEntry(ZipEntry("manifest.json"))
                 z.write(JSONObject().put("projectId",id).put("state",if(reviewPassed==false)"partial" else "imported").put("agentReview",when(reviewPassed){true->"pass";false->"unresolved";null->"not_requested"}).put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())

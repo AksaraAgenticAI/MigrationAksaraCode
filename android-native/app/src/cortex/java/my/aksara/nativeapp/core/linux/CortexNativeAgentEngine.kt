@@ -22,6 +22,7 @@ internal object CortexNativeAgentEngine {
     private fun safeSession(s:String)=s.takeIf{sessionPattern.matches(it)}.orEmpty()
     private fun clean(s:String)=s.filter{it=='\n'||it=='\t'||!Character.isISOControl(it)}
     private fun redactLog(s:String)=clean(s).replace(Regex("(?i)(https?://)[^\\s/@]+:[^\\s/@]+@"),"$1<redacted>@")
+        .replace(Regex("(?i)\\bBearer\\s+[A-Za-z0-9._~+/=:-]+"),"Bearer <redacted>")
         .replace(Regex("(?i)(authorization|api[_-]?key|access[_-]?token|password|secret|bearer)([=:\\s]+)[^\\s,;]+"),"$1$2<redacted>").take(500)
     internal fun classifyFailure(text:String):String {
         val s=text.lowercase(java.util.Locale.ROOT)
@@ -315,8 +316,12 @@ internal object CortexNativeAgentEngine {
         val temp=File.createTempFile(".native-decision-",".json",dir)
         try{
             temp.writeText(JSONObject().put("job",approval.job).put("nonce",approval.nonce).put("choice",choice).toString())
-            Files.move(temp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-            true
+            // ATOMIC_MOVE may replace an existing destination on Unix, even
+            // without REPLACE_EXISTING. Publish a fully written inode exactly once.
+            try {
+                Files.createLink(target.toPath(),temp.toPath())
+                true
+            }catch(_:java.nio.file.FileAlreadyExistsException){false}
         }finally{temp.delete()}
     }
 

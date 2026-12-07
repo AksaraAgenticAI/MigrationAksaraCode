@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-27",
+  "updated": "2026-12-07",
   "policy": {
     "scope": "bundled-offline-curated",
     "memory_default": true,
@@ -13,31 +13,12 @@
       "title": "Identiti Aksara",
       "aliases": [
         "siapa aksara",
-        "siapa buat aksara",
-        "aksara ai"
+        "aksara ai",
+        "identiti aksara"
       ],
       "facts": [
-        "Aku Aksara A.I., pembantu AI yang Shaiful Ridhwan bina untuk web dan Android Native. Architecture aku gabungkan native logic, memory, skills, tool routing dan model cloud.",
-        "Adaptive AI memilih antara lapan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan. Status provider sebenar bergantung pada runtime, bukan registry offline.",
-        "Aksara Local menjawab fakta yang dibekalkan dalam APK tanpa panggilan model cloud; ia bukan LLM on-device."
-      ]
-    },
-    {
-      "id": "author",
-      "title": "Shaiful Ridhwan",
-      "aliases": [
-        "shaiful ridhwan",
-        "the coder poet",
-        "penulis aksara",
-        "website shaiful",
-        "laman rasmi aksara",
-        "laman web shaiful"
-      ],
-      "facts": [
-        "Shaiful Ridhwan ialah penulis puisi gaya bebas dan pembangun Aksara A.I. Identiti kreatifnya The Coder Poet dan Aksara Moden.",
-        "Dia pernah membangunkan Kernel Android, melakukan tuning performance dan debugging.",
-        "Laman rasmi puisi dan ekosistem Aksara: https://shaifulridhwan-penulispuisigayabebas.netlify.app/. Ini pautan identiti yang diketahui, bukan bukti laman telah dibaca secara live.",
-        "Dulu aku debug code. Sekarang aku debug diri sendiri."
+        "Aksara A.I ialah aplikasi Android Native yang menggabungkan AI, produktiviti, media, sastera dan workstation. Brain mengurus konteks, skills, routing dan izin; model ialah enjin inferens.",
+        "Adaptive, BYOK dan Hybrid berkongsi teras yang sama. Aksara Local menggunakan fakta kurasi, bukan LLM offline."
       ]
     },
     {
@@ -68,10 +49,8 @@
         "kilo gateway"
       ],
       "facts": [
-        "Adaptive AI memilih antara lapan provider teks: Gemini, Groq, OpenRouter, Cloudflare Workers AI, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM mengikut tugasan, kemampuan dan status runtime. AI Horde ialah provider queue imej berasingan.",
-        "Status online, quota dan model aktif mesti disemak melalui runtime. Ready bukan bukti semua provider berjaya menjawab.",
-        "Routing dan fallback memilih laluan yang layak. Full context fallback untuk chat teks boleh membawa sejarah, ringkasan dan nota memory apabila context sharing aktif.",
-        "Maximum Thinking menyasarkan effort tertinggi yang disokong setiap provider dalam konfigurasi yang sedang dibangunkan; capability setiap model masih berbeza."
+        "Adaptive menyediakan lapan provider teks built-in: Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live dan AI Horde bukan provider chat teks.",
+        "Routing ikut kemampuan, akses, kuota, privasi dan bukti runtime. BYOK menggunakan credential personal; Hybrid memilih akses berdasarkan polisi. Ready bukan bukti Online."
       ]
     },
     {
@@ -98,8 +77,8 @@
         "image generator"
       ],
       "facts": [
-        "Studio Antara menggunakan Cloudflare Workers AI dan model keluarga FLUX untuk generate imej daripada prompt.",
-        "Ia memerlukan sambungan kepada provider. Aku tak boleh mendakwa model on-device atau hasil generation tersedia tanpa semakan runtime."
+        "Studio Antara menggunakan laluan FLUX dan AI Horde queue untuk penjanaan imej. Masa siap bergantung pada provider dan worker.",
+        "Model teks tidak menghasilkan piksel sendiri; bukti artifak diperlukan."
       ]
     },
     {
@@ -138,8 +117,8 @@
         "background aksara"
       ],
       "facts": [
-        "UI Android menggunakan tema gelap, aksen emas dan Liquid Glass dengan panel translucent, blur serta border halus.",
-        "Design ni perlu jaga readability, performance dan kestabilan aplikasi, bukan sekadar efek visual."
+        "Liquid Glass ialah reka bentuk bersama dengan tema Light dan Dark, accent neutral dan panel blur. Gold accent lama bukan tema semasa.",
+        "Readability, prestasi dan aksesibiliti perlu diuji pada peranti."
       ]
     },
     {
@@ -222,8 +201,8 @@
         "penyelidikan aksara"
       ],
       "facts": [
-        "Deep Research menyusun kajian dari beberapa sudut melalui backend, kemudian menghasilkan sintesis bersama metadata sumber. Ia menyokong stop, retry dan export Markdown.",
-        "Web Intelligence yang sedang dibangunkan menambah pembacaan URL dan crawl terkawal. Bukti sebenar bergantung pada hasil tool, bukan semata-mata jumlah link."
+        "Deep Research mengurus carian, Web Reader, Crawler dan sintesis dengan bukti sumber melalui laluan yang dibenarkan.",
+        "Carian sebenar memerlukan hasil tool. BYOK research parity masih belum lengkap."
       ]
     },
     {
@@ -263,10 +242,8 @@
         "python-deps"
       ],
       "facts": [
-        "Agentic AI menyediakan OpenCode untuk coding, debugging dan analisis repository, serta Hermes Agent untuk tugasan berasaskan tools, memory dan reusable skills.",
-        "Kedua-duanya berjalan dalam Kali Linux ARM64 PRoot melalui PTY khusus dengan konfigurasi provider masing-masing.",
-        "Hermes menggunakan installer dengan shallow fetch, checkpoint dan retry. python-deps ialah peringkat memasang dependencies Python, bukan bukti installer gagal.",
-        "Native Bridge boleh semak launcher, checkpoint dan sesi PTY. Sesi yang terbuka tak membuktikan inference berjaya. Memory Hermes tak sync secara automatik dengan Aksara Memory."
+        "OpenCode fokus coding dan kerja repository; Hermes Agent menggunakan tools, memory dan skills tersendiri. Kedua-duanya menggunakan konfigurasi dan lifecycle agent masing-masing dalam runtime Linux yang disokong.",
+        "API key dan memory Main Chat tidak dipindah secara automatik. Status launcher tidak membuktikan inferens atau execution berjaya."
       ]
     },
     {
@@ -281,6 +258,124 @@
         "Web Intelligence ialah laluan yang sedang dibangunkan untuk membaca kandungan HTTPS awam, menyelesaikan URL daripada konteks chat dan melakukan crawl terkawal dalam domain yang sama.",
         "Kandungan yang berjaya dibaca boleh dihantar sebagai bukti kepada provider yang menjawab. Pembaca HTML bukan browser yang menjalankan JavaScript.",
         "Status akses web sebenar mesti disahkan melalui hasil tool. Jangan anggap PR atau nama feature sebagai bukti deployment berjaya."
+      ]
+    },
+    {
+      "id": "byok",
+      "title": "Bring Your Own API Keys",
+      "aliases": [
+        "byok",
+        "api key sendiri",
+        "personal provider"
+      ],
+      "facts": [
+        "Key personal disimpan dalam vault Android Keystore tanpa backup; katalog model diambil daripada endpoint provider. Adapter awal: OpenAI, Claude, Gemini, DeepSeek, OpenRouter, Groq dan Mistral.",
+        "Discovery bukan bukti akses inferens. Penggunaan personal perlu persetujuan, had output dan panggilan; caj sebenar bergantung provider."
+      ]
+    },
+    {
+      "id": "hybrid",
+      "title": "Hybrid AI",
+      "aliases": [
+        "hybrid ai",
+        "hybrid mode",
+        "free dan byok"
+      ],
+      "facts": [
+        "Hybrid menggunakan provider personal terpilih bagi tugas deep/high-effort dan Adaptive bagi tugas lain. Brain, konteks dan sejarah kekal sama.",
+        "Tiada fallback premium senyap. Multi-model collaboration penuh belum disahkan."
+      ]
+    },
+    {
+      "id": "camera",
+      "title": "Camera Vision",
+      "aliases": [
+        "camera vision",
+        "kamera aksara",
+        "fahami imej"
+      ],
+      "facts": [
+        "CameraX dan photo picker menyerahkan gambar terpilih kepada Main Chat. Capture bergantung pada permission, lifecycle dan preview streaming.",
+        "Image understanding BYOK mempunyai adapter OpenAI, Claude, Gemini dan OpenRouter, tetapi sokongan model perlu diuji. Carian visual awam menggunakan Adaptive."
+      ]
+    },
+    {
+      "id": "browser",
+      "title": "Aksara Browser",
+      "aliases": [
+        "aksara browser",
+        "browser aksara",
+        "aksara-browser"
+      ],
+      "facts": [
+        "Aksara Hub membuka shared WebView secara langsung; Cortex menggunakan command aksara-browser. Toolbar dan dock mengapit viewport web.",
+        "SSL error dibatalkan dan mixed content disekat. Browser bukan Web Reader AI."
+      ]
+    },
+    {
+      "id": "media-suite",
+      "title": "Aksara Media Suite",
+      "aliases": [
+        "music player",
+        "video player",
+        "video editor",
+        "radio"
+      ],
+      "facts": [
+        "Aksara Hub menyediakan pemain muzik, pemain video dan editor video. Playback dan export bergantung pada sumber, codec, runtime dan izin.",
+        "Video prosedural melalui FFmpeg bukan penjanaan video AI fotorealistik."
+      ]
+    },
+    {
+      "id": "skills",
+      "title": "Skill Plugins",
+      "aliases": [
+        "skill plugins",
+        "plugin skill",
+        "official skills"
+      ],
+      "facts": [
+        "Katalog skill dibundel sebagai panduan yang dipilih pengguna, bukan kuasa execution. Core playbook, learned skill dan skill agent berasingan.",
+        "MCP mempunyai endpoint policy, allowlist, schema validation dan kelulusan tool."
+      ]
+    },
+    {
+      "id": "autonomous",
+      "title": "Autonomous Core",
+      "aliases": [
+        "autonomous core",
+        "agent execution",
+        "artifact engine"
+      ],
+      "facts": [
+        "Autonomous Core menyusun tugasan dokumen, kod, data, video prosedural dan projek agent melalui runtime tersedia.",
+        "Artifak dan tindakan memerlukan bukti sebenar. Cloud video premium belum lengkap."
+      ]
+    },
+    {
+      "id": "documents",
+      "title": "Document Intelligence",
+      "aliases": [
+        "document intelligence",
+        "documents attachment",
+        "ocr pdf"
+      ],
+      "facts": [
+        "Documents mengekstrak teks daripada lampiran yang disokong; E5-Small membantu ranking chunk apabila tersedia.",
+        "PDF terpilih mempunyai had 22 MiB dan OCR Latin sehingga tiga halaman pertama. Bukan indeks seluruh Library."
+      ]
+    },
+    {
+      "id": "brain",
+      "title": "Aksara Brain Intelligence",
+      "aliases": [
+        "shared brain",
+        "otak aksara",
+        "brain intelligence"
+      ],
+      "facts": [
+        "Sesi encrypted ialah sumber kanonik; E5-Small, SQLite vector dan Knowledge Graph ialah indeks terbitan. Memory OFF membersihkan indeks berkaitan.",
+        "Adaptive, BYOK dan Hybrid berkongsi Context Engine dan native scheduler. Had model diketahui boleh menyesuaikan konteks; status model tidak diteka."
       ]
     }
   ]

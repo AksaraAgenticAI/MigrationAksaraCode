@@ -61,7 +61,15 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)else chatHistory).filterNot{it.incomplete}
             .map{VoiceContextTurn(it.role,it.text)},limit=12,maxChars=4600)
     }
-    val notes=if(!memoryEnabled)"" else if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes,my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory).lastOrNull{it.role=="user"}?.text.orEmpty()).take(700) else memoryNotes.take(700)
+    // Match the opening text context, not each newly appended voice turn.
+    // Otherwise a change in selected notes triggers a fresh Live socket mid-turn.
+    val openingQuestion=remember {
+        my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)
+            .lastOrNull{it.role=="user"}?.text.orEmpty()
+    }
+    val notes=if(!memoryEnabled||my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval.isPrivate(openingQuestion))""
+        else if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes,openingQuestion).take(700)
+        else memoryNotes.take(700)
     val modePrompt=when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
     val lock="UTAMAKAN Bahasa Melayu Malaysia (ms-MY) sepanjang perbualan. " +
         "Jangan tiba-tiba bertukar ke bahasa Sepanyol, Inggeris atau bahasa lain. " +
@@ -70,9 +78,9 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         "Jika tidak pasti sebutan negeri, gunakan Bahasa Melayu santai, jangan reka loghat."
     val projectFacts=remember(context){
         runCatching{
-            val raw=context.assets.open("aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
+            val raw=context.assets.open(if(BuildConfig.CORTEX_PREVIEW)"cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
             my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.entries(raw)
-                .filter{it.id in setOf("linux","explorer","monitor","research","media","today")}
+                .filter{it.id in setOf("linux","explorer","monitor","research","media","today","brain","providers","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents")}
                 .joinToString("\n"){it.title+": "+it.facts.joinToString(" ")}
         }.getOrDefault("")
     }

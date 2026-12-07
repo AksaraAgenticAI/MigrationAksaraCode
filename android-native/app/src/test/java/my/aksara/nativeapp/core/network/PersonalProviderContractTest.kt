@@ -1,0 +1,269 @@
+package my.aksara.nativeapp.core.network
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class PersonalProviderContractTest {
+    @Test fun fixedOriginAndProviderSpecificAuthentication(){
+        val key="synthetic-test-key"
+        for(provider in PersonalProviderCatalog.providers){
+            val request=PersonalProviderDiscovery.request(provider.id,key)
+            assertEquals("https",request.url.scheme)
+            assertEquals(provider.modelsUrl,request.url.toString())
+            assertNull(request.url.query)
+            assertFalse(request.url.toString().contains(key))
+            assertEquals("GET",request.method)
+            val headers=listOf("Authorization","x-api-key","x-goog-api-key").mapNotNull{request.header(it)}
+            assertEquals(1,headers.size)
+            assertTrue(headers.single().endsWith(key))
+        }
+        assertThrows(IllegalStateException::class.java){PersonalProviderDiscovery.request("https://evil.invalid",key)}
+        assertThrows(IllegalArgumentException::class.java){PersonalProviderDiscovery.request("openai","test-key\nInjected")}
+    }
+    @Test fun cataloguePreservesActualModelIdsAndDoesNotInventLimits(){
+        val response=JSONObject("""{"models":[{"name":"models/model-a","inputTokenLimit":2000000,"outputTokenLimit":65536,"supportedGenerationMethods":["generateContent"]},{"name":"models/model-b"},{"name":"bad model"},{"name":"models/model-a"}]}""")
+        val rows=PersonalProviderCatalog.parse("gemini",response)
+        assertEquals(listOf("model-a","model-b"),rows.map{it.id})
+        assertEquals(2000000,rows[0].contextTokens)
+        assertEquals(65536,rows[0].outputTokens)
+        assertTrue(rows[0].methods.contains("generateContent"))
+        assertNull(rows[1].contextTokens)
+        assertNull(rows[1].outputTokens)
+        val premium=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"vendor/premium","context_length":1000000}]}"""))
+        assertEquals("vendor/premium",premium.single().id)
+        assertEquals(1000000,premium.single().contextTokens)
+        assertNull(premium.single().outputTokens)
+    }
+    @Test fun credentialDebugRepresentationIsRedacted(){
+        val credential=PersonalProviderVault.Credential(PersonalProviderVault.Profile("openai","model-test"),"synthetic-test-key")
+        assertFalse(credential.toString().contains("synthetic-test-key"))
+        assertFalse(credential.profile.toString().contains("synthetic-test-key"))
+    }
+
+    @Test fun personalAdaptersUseRealModelAndExplicitOutputBudget(){
+        val turns=org.json.JSONArray().put(JSONObject().put("role","user").put("content","test"))
+        for(p in PersonalProviderCatalog.providers){
+            val profile=PersonalProviderVault.Profile(p.id,"model-test",1000000,16000)
+            val request=PersonalInferenceWire.request(profile,"synthetic-test-key","shared",turns,12000,true)
+            assertEquals("https",request.url.scheme)
+            assertEquals("POST",request.method)
+            assertFalse(request.url.toString().contains("synthetic-test-key"))
+            val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+            val body=JSONObject(buffer.readUtf8())
+            assertFalse(body.toString().contains("synthetic-test-key"))
+            when(p.id){
+                "gemini"->{assertEquals(12000,body.getJSONObject("generationConfig").getInt("maxOutputTokens"));assertEquals("sse",request.url.queryParameter("alt"))}
+                "anthropic"->{assertEquals(12000,body.getInt("max_tokens"));assertEquals("model-test",body.getString("model"))}
+                else->{assertEquals(12000,body.getInt(if(p.id in setOf("openai","groq"))"max_completion_tokens"else"max_tokens"));assertEquals("model-test",body.getString("model"))}
+            }
+        }
+    }
+    @Test fun sseSeparatesHiddenReasoningAndRequiresTerminalEvidence(){
+        val d=PersonalSseDecoder("openai")
+        assertEquals("",d.accept("""{"model":"actual-model","choices":[{"delta":{"reasoning_content":"hidden"}}]}"""))
+        assertEquals("visible",d.accept("""{"choices":[{"delta":{"content":"visible"}}]}"""))
+        assertFalse(d.terminal)
+        d.accept("""{"choices":[{"finish_reason":"stop","delta":{}}]}""")
+        d.accept("[DONE]")
+        assertTrue(d.terminal);assertEquals("visible",d.text);assertEquals("actual-model",d.model)
+        val broken=PersonalSseDecoder("openai")
+        assertThrows(java.io.IOException::class.java){broken.accept("[DONE]")}
+        val gemini=PersonalSseDecoder("gemini")
+        assertEquals("visible",gemini.accept("""{"modelVersion":"observed","candidates":[{"content":{"parts":[{"thought":true,"text":"hidden"},{"text":"visible"}]},"finishReason":"MAX_TOKENS"}]}"""))
+        assertTrue(gemini.terminal);assertTrue(gemini.truncated)
+        val claude=PersonalSseDecoder("anthropic")
+        claude.accept("""{"type":"message_start","message":{"model":"claude-test"}}""")
+        assertEquals("",claude.accept("""{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"hidden"}}"""))
+        assertEquals("text",claude.accept("""{"type":"content_block_delta","delta":{"type":"text_delta","text":"text"}}"""))
+        claude.accept("""{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""")
+        claude.accept("""{"type":"message_stop"}""")
+        assertTrue(claude.terminal);assertEquals("text",claude.text)
+    }
+
+
+    @Test fun personalResponsesRejectAmbiguousAndCrossProtocolCompletion(){
+        val claude=PersonalSseDecoder("anthropic")
+        claude.accept("""{"type":"content_block_delta","delta":{"type":"text_delta","text":"partial"}}""")
+        claude.accept("""{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""")
+        assertThrows(java.io.IOException::class.java){claude.accept("[DONE]")}
+        assertFalse(claude.terminal)
+        claude.accept("""{"type":"message_stop"}""")
+        assertTrue(claude.terminal)
+        val openai=PersonalSseDecoder("openai")
+        assertThrows(java.io.IOException::class.java){openai.accept("""{"choices":[{"index":0,"delta":{"content":"A"}},{"index":1,"delta":{"content":"B"}}]}""")}
+        assertThrows(java.io.IOException::class.java){openai.accept("""{"choices":[{"index":1,"delta":{"content":"B"}}]}""")}
+        assertEquals("",openai.text)
+        val gemini=PersonalSseDecoder("gemini")
+        assertThrows(java.io.IOException::class.java){gemini.accept("""{"candidates":[{"content":{"parts":[{"text":"A"}]}},{"content":{"parts":[{"text":"B"}]}}]}""")}
+        assertFalse(gemini.terminal)
+        val profile=PersonalProviderVault.Profile("openai","model-test")
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.parse(profile,JSONObject("""{"choices":[{"finish_reason":"stop","message":{"content":"A"}},{"finish_reason":"stop","message":{"content":"B"}}]}"""))}
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.parse(profile,JSONObject("""{"error":{"message":"failed"},"choices":[{"finish_reason":"stop","message":{"content":"A"}}]}"""))}
+        assertEquals("A",PersonalInferenceWire.parse(profile,JSONObject("""{"choices":[{"finish_reason":"stop","message":{"content":"A"}}]}""")).first)
+    }
+
+    @Test fun knownModelWindowExpandsSharedContextWithoutChangingUnknownDefaults(){
+        val access=PersonalProviderVault.Access("BYOK","openai",8192,1)
+        val known=PersonalProviderVault.Profile("openai","model-test",1000000,16000)
+        val limits=PersonalContextBudget.limits(known,access,28000)
+        assertTrue(limits.chars>60000)
+        assertTrue(limits.turns>24)
+        assertEquals(PersonalContextBudget.Limits(28000,24),PersonalContextBudget.limits(known.copy(contextTokens=null),access,28000))
+        assertTrue(PersonalContextBudget.limits(known,access,28000,100000).chars<limits.chars)
+    }
+    @Test fun imageAttachmentsAreEncodedForTheSelectedProviderOnly(){
+        val png=java.util.Base64.getEncoder().encodeToString(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+        val media=org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data",png))
+        val turns=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Fahami imej"))
+        for(id in listOf("openai","openrouter","anthropic","gemini")){
+            val images=PersonalInferenceWire.images(id,media)
+            val request=PersonalInferenceWire.request(PersonalProviderVault.Profile(id,"model-test"),"synthetic-test-key","shared",turns,1000,false,images)
+            val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+            val body=JSONObject(buffer.readUtf8())
+            when(id){
+                "gemini"->assertEquals(png,body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(1).getJSONObject("inlineData").getString("data"))
+                "anthropic"->assertEquals(png,body.getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(1).getJSONObject("source").getString("data"))
+                else->assertEquals("data:image/png;base64,"+png,body.getJSONArray("messages").getJSONObject(1).getJSONArray("content").getJSONObject(1).getJSONObject("image_url").getString("url"))
+            }
+        }
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("deepseek",media)}
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("openai",org.json.JSONArray().put(JSONObject().put("mimeType","image/jpeg").put("data",png)))}
+    }
+
+    @Test fun reasoningParametersRequireAdvertisedModelSupport(){
+        val openrouter=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"vendor/model","context_length":100000,"top_provider":{"max_completion_tokens":16000},"supported_parameters":["reasoning","tools"]}]}""")).single()
+        assertEquals(16000,openrouter.outputTokens)
+        val known=PersonalProviderVault.Profile("openrouter",openrouter.id,openrouter.contextTokens,openrouter.outputTokens,openrouter.reasoning)
+        val body=JSONObject()
+        assertTrue(PersonalInferenceWire.applyReasoning(known,body,"high"))
+        assertEquals("high",body.getJSONObject("reasoning").getString("effort"))
+        assertTrue(body.getJSONObject("provider").getBoolean("require_parameters"))
+        assertTrue(body.getJSONObject("reasoning").getBoolean("exclude"))
+        val unknown=JSONObject()
+        assertFalse(PersonalInferenceWire.applyReasoning(known.copy(reasoning=emptySet()),unknown,"high"))
+        assertEquals(0,unknown.length())
+        val claude=PersonalProviderCatalog.parse("anthropic",JSONObject("""{"data":[{"id":"claude-model","capabilities":{"thinking":{"types":{"adaptive":{"supported":true}}},"effort":{"high":{"supported":true}}}}]}""")).single()
+        val cp=PersonalProviderVault.Profile("anthropic",claude.id,reasoning=claude.reasoning)
+        val cb=JSONObject()
+        assertTrue(PersonalInferenceWire.applyReasoning(cp,cb,"high"))
+        assertEquals("adaptive",cb.getJSONObject("thinking").getString("type"))
+        assertEquals("high",cb.getJSONObject("output_config").getString("effort"))
+        assertFalse(PersonalInferenceWire.applyReasoning(cp,JSONObject(),"medium"))
+    }
+
+    @Test fun publicResearchConsentAndPrivacyGate(){
+        assertFalse(PersonalProviderVault.Access("BYOK","openai").publicResearch)
+        assertTrue(publicEvidenceEligible("Cari web dan buat penyelidikan tentang sejarah fizik."))
+        assertFalse(publicEvidenceEligible("Cari web tentang kata laluan private"))
+        assertFalse(publicEvidenceEligible("Cari web tentang alice@example.com"))
+        assertFalse(publicEvidenceEligible("Tulis puisi tentang hujan"))
+        assertTrue(publicResearchTopicEligible("GitHub API and Kotlin"))
+        assertFalse(publicResearchTopicEligible("a".repeat(1800)+" kata laluan private"))
+        assertFalse(publicResearchTopicEligible("kata laluan private"))
+        assertFalse(publicResearchTopicEligible(""))
+        val isolated=publicEvidencePayload("Cari web tentang sejarah fizik.")
+        assertEquals(setOf("question","thoughtMode","contextFallback","mediaFallback"),isolated.keys().asSequence().toSet())
+        assertFalse(isolated.getBoolean("contextFallback"))
+        assertFalse(isolated.getBoolean("mediaFallback"))
+        assertThrows(IllegalArgumentException::class.java){publicEvidencePayload("Cari web tentang alice@example.com")}
+
+    }
+    @Test fun premiumMediaExplicitParametersAndFixedOrigins(){
+        val image=PersonalMediaRequest.parse("premiumimage","gpt-image-1.5 1024x1024 low: a garden")
+        val video=PersonalMediaRequest.parse("premiumvideo","gemini-omni-1.2-flash 3 360p 16:9: a garden: rain")
+        assertEquals("a garden: rain",video.prompt)
+        val key="synthetic-test-key"
+        val ir=PersonalMediaWire.request(image,key)
+        val vr=PersonalMediaWire.request(video,key)
+        assertEquals("https://api.openai.com/v1/images/generations",ir.url.toString())
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/interactions",vr.url.toString())
+        assertEquals("Bearer "+key,ir.header("Authorization"))
+        assertEquals(key,vr.header("x-goog-api-key"))
+        val ib=okio.Buffer();ir.body!!.writeTo(ib)
+        val vb=okio.Buffer();vr.body!!.writeTo(vb)
+        val im=JSONObject(ib.readUtf8());val vi=JSONObject(vb.readUtf8())
+        assertEquals(1,im.getInt("n"));assertEquals("png",im.getString("output_format"))
+        assertEquals("3s",vi.getJSONObject("response_format").getString("duration"))
+        assertEquals("16:9",vi.getJSONObject("response_format").getString("aspect_ratio"))
+        assertFalse(im.toString().contains(key));assertFalse(vi.toString().contains(key))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumvideo","gemini-omni-1.2-flash 99 360p 16:9: test")}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","https://evil.invalid 1024x1024 low: test")}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(video,JSONObject("""{"status":"in_progress"}"""))}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(image,JSONObject("""{"data":[{"url":"https://evil.invalid"}]}"""))}
+    }
+
+    @Test fun observedToolSelectionRequiresConsentBudgetAndValidTypedAction(){
+        val catalog=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"vendor/model","supported_parameters":["tools","tool_choice"]},{"id":"vendor/no-tools","supported_parameters":["tools"]}]}"""))
+        val model=catalog.first{it.id=="vendor/model"}
+        assertTrue(model.toolCalling)
+        assertFalse(catalog.first{it.id=="vendor/no-tools"}.toolCalling)
+        val profile=PersonalProviderVault.Profile("openrouter",model.id,toolCalling=model.toolCalling)
+        val access=PersonalProviderVault.Access("BYOK","openrouter",maxCalls=2)
+        assertTrue(PersonalToolSelection.eligible(profile,access,"Jana imej taman"))
+        assertFalse(PersonalToolSelection.eligible(profile,access.copy(maxCalls=1),"Jana imej taman"))
+        assertFalse(PersonalToolSelection.eligible(profile.copy(toolCalling=false),access,"Jana imej taman"))
+        val body=JSONObject()
+        PersonalToolSelection.apply(body)
+        assertTrue(body.getJSONObject("provider").getBoolean("require_parameters"))
+        assertEquals("aksara_select_action",body.getJSONObject("tool_choice").getJSONObject("function").getString("name"))
+        val args=JSONObject().put("action","studio.generate").put("prompt","taman")
+        val fn=JSONObject().put("name","aksara_select_action").put("arguments",args.toString())
+        val call=JSONObject().put("type","function").put("function",fn)
+        val calls=org.json.JSONArray().put(call)
+        val choice=JSONObject().put("finish_reason","tool_calls").put("message",JSONObject().put("tool_calls",calls))
+        val result=JSONObject().put("model","vendor/model").put("choices",org.json.JSONArray().put(choice))
+        assertEquals("studio.generate",PersonalToolSelection.parse(result)?.action)
+        assertEquals("byok_openrouter",PersonalToolSelection.parse(result)?.provider)
+        for(action in listOf("studio.history","system.monitor","linux.inventory","explorer.list","provider.health")){
+            fn.put("arguments",JSONObject().put("action",action).put("prompt","").toString())
+            assertEquals(action,PersonalToolSelection.parse(result)?.action)
+        }
+        fn.put("arguments",JSONObject().put("action","deep_research").put("prompt","Kotlin").toString())
+        assertEquals("deep_research",PersonalToolSelection.parse(result)?.action)
+        assertNull(PersonalToolSelection.parse(JSONObject(result.toString()).put("error",JSONObject())))
+        fn.put("arguments",args.put("action","terminal.run").toString())
+        assertNull(PersonalToolSelection.parse(result))
+        fn.put("arguments",args.put("action","studio.generate").put("extra","execute").toString())
+        assertNull(PersonalToolSelection.parse(result))
+        args.remove("extra")
+        fn.put("arguments",args.toString())
+        calls.put(call)
+        assertNull(PersonalToolSelection.parse(result))
+    }
+
+    @Test fun nativeClaudeAndGeminiSelectionUsesSameRestrictedActionContract(){
+        val claude=PersonalProviderCatalog.parse("anthropic",JSONObject("""{"data":[{"id":"claude-sonnet-5-5"},{"id":"claude-unknown"}]}"""))
+        assertTrue(claude.first{it.id=="claude-sonnet-5-5"}.toolCalling)
+        assertFalse(claude.first{it.id=="claude-unknown"}.toolCalling)
+        val gemini=PersonalProviderCatalog.parse("gemini",JSONObject("""{"models":[{"name":"models/gemini-3.6-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["countTokens"]}]}"""))
+        assertTrue(gemini.first{it.id=="gemini-3.6-flash"}.toolCalling)
+        assertFalse(gemini.first{it.id=="gemini-3.5-flash-lite"}.toolCalling)
+        val turns=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Jana imej taman"))
+        for((provider,model) in listOf("anthropic" to "claude-sonnet-5-5","gemini" to "gemini-3.6-flash")){
+            val profile=PersonalProviderVault.Profile(provider,model,toolCalling=true)
+            assertTrue(PersonalToolSelection.eligible(profile,PersonalProviderVault.Access("BYOK",provider,maxCalls=2),"Jana imej taman"))
+            val request=PersonalInferenceWire.request(profile,"synthetic-test-key","selector",turns,512,toolSelection=true)
+            val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+            val body=JSONObject(buffer.readUtf8())
+            assertFalse(body.has("thinking"))
+            assertFalse(body.has("reasoning"))
+            if(provider=="anthropic"){
+                assertEquals("auto",body.getJSONObject("tool_choice").getString("type"))
+                assertTrue(body.getJSONArray("tools").getJSONObject(0).has("input_schema"))
+            }else{
+                assertEquals("AUTO",body.getJSONObject("toolConfig").getJSONObject("functionCallingConfig").getString("mode"))
+                assertTrue(body.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").getJSONObject(0).has("parametersJsonSchema"))
+            }
+        }
+        val claudeResult=JSONObject("""{"model":"claude-sonnet-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","name":"aksara_select_action","input":{"action":"studio.generate","prompt":"taman"}}]}""")
+        assertEquals("byok_anthropic",PersonalToolSelection.parse(claudeResult,"anthropic")?.provider)
+        claudeResult.put("stop_reason","max_tokens")
+        assertNull(PersonalToolSelection.parse(claudeResult,"anthropic"))
+        val geminiResult=JSONObject("""{"modelVersion":"gemini-3.6-flash","candidates":[{"finishReason":"STOP","content":{"parts":[{"functionCall":{"name":"aksara_select_action","args":{"action":"studio.generate","prompt":"taman"}}}]}}]}""")
+        assertEquals("byok_gemini",PersonalToolSelection.parse(geminiResult,"gemini")?.provider)
+        val parts=geminiResult.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+        parts.put(parts.getJSONObject(0))
+        assertNull(PersonalToolSelection.parse(geminiResult,"gemini"))
+    }
+}
