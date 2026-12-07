@@ -79,7 +79,7 @@ def apk_inventory(path):
                 rows.append(record(info.filename,size,digest,'APK entry; map to Gradle/SBOM or project asset provenance'))
     return rows
 
-def tar_inventory(path, copyright_output=None):
+def tar_inventory(path, copyright_output=None, member_metadata=None):
     rows=[]; packages=[]; package_docs={}; owners={}; links={}
     seen=set()
     if copyright_output is not None:
@@ -91,6 +91,15 @@ def tar_inventory(path, copyright_output=None):
             if name and name!='.':
                 if name in seen: raise SystemExit(f'Duplicate rootfs entry: {name}')
                 seen.add(name)
+            if member_metadata is not None:
+                # Include directories, links, devices and regular members;
+                # raw archive digest remains the only equality gate.
+                member_metadata[name or '.'] = {
+                    'type':m.type.hex(), 'mode':m.mode, 'uid':m.uid, 'gid':m.gid,
+                    'uname':m.uname, 'gname':m.gname, 'mtime':m.mtime, 'size':m.size,
+                    'linkname':m.linkname, 'devmajor':m.devmajor, 'devminor':m.devminor,
+                    'pax_headers':m.pax_headers
+                }
             if m.issym() or m.islnk():
                 target=m.linkname
                 if m.issym() and not target.startswith('/'):
@@ -164,6 +173,37 @@ def tar_inventory(path, copyright_output=None):
         if target:
             package['copyright_evidence']={'path':doc,'resolved_path':target,'sha256':package_docs[target]}
     return rows,packages,package_docs
+
+def compare_rootfs_member_details(files_a, files_b, headers_a, headers_b):
+    """Explain exact-byte drift without treating renamed entries as equal archives."""
+    from collections import Counter
+    a,b=set(files_a),set(files_b)
+    removed,added=sorted(a-b),sorted(b-a)
+    content=sorted(p for p in a&b if files_a[p]!=files_b[p])
+    common=set(headers_a)&set(headers_b)
+    fields=Counter()
+    changed_headers=[]
+    for p in sorted(common):
+        different=sorted(k for k in set(headers_a[p])|set(headers_b[p])
+                         if headers_a[p].get(k)!=headers_b[p].get(k))
+        if different:
+            changed_headers.append(p)
+            fields.update(different)
+    # This is explanatory only: identical byte digests under different names
+    # do not establish equivalent package identity, permissions or link targets.
+    moved_candidates=Counter(files_a[p] for p in removed)&Counter(files_b[p] for p in added)
+    return {
+        'removed_regular_paths':len(removed), 'added_regular_paths':len(added),
+        'changed_content_at_same_path':len(content),
+        'same_digest_removed_added_candidates':sum(moved_candidates.values()),
+        'changed_content_paths':content,
+        'removed_member_paths':len(set(headers_a)-set(headers_b)),
+        'added_member_paths':len(set(headers_b)-set(headers_a)),
+        'changed_member_metadata_count':len(changed_headers),
+        'changed_member_metadata_paths':changed_headers,
+        'metadata_drift_by_field':dict(sorted(fields.items())),
+    }
+
 
 def corresponding_source_inventory(packages):
     """Map installed binary packages to exact declared source versions.

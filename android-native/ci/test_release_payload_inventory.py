@@ -28,6 +28,29 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(result['rootfs_copyright_documents'],[])
             self.assertEqual(result['summary']['files'],1)
 
+    def test_member_metadata_distinguishes_paths_content_and_headers(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d)/'rootfs.tar'
+            with tarfile.open(p,'w') as t:
+                m=tarfile.TarInfo('file');m.size=1;m.mtime=10
+                t.addfile(m,io.BytesIO(b'x'))
+                m=tarfile.TarInfo('alias');m.type=tarfile.SYMTYPE;m.linkname='file';t.addfile(m)
+                m=tarfile.TarInfo('dir');m.type=tarfile.DIRTYPE;t.addfile(m)
+            headers={}
+            rows,_,_=mod.tar_inventory(p,member_metadata=headers)
+            self.assertEqual([r['path'] for r in rows],['file'])
+            self.assertEqual(headers['alias']['linkname'],'file')
+            self.assertEqual(headers['file']['mtime'],10)
+            self.assertIn('dir',headers)
+            a={'file':'x','old':'y'}
+            b={'file':'z','new':'y'}
+            changed=dict(headers,file=dict(headers['file'],mtime=11))
+            report=mod.compare_rootfs_member_details(a,b,headers,changed)
+            self.assertEqual(report['changed_content_at_same_path'],1)
+            self.assertEqual(report['same_digest_removed_added_candidates'],1)
+            self.assertEqual(report['changed_member_metadata_count'],1)
+            self.assertEqual(report['metadata_drift_by_field'],{'mtime':1})
+
     def test_rootfs_package_and_copyright_link(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/'rootfs.tar.gz'

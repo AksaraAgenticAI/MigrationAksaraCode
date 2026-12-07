@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/workstation-reproducibility.yml'
       - 'android-native/scripts/build-cortex-workstation.sh'
+      - 'android-native/ci/inventory_release_payload.py'
 permissions:
   contents: read
   attestations: read
@@ -54,7 +55,9 @@ jobs:
           with archive.open('rb') as f:
               digest=hashlib.file_digest(f,'sha256').hexdigest()
           assert manifest['payloadSha256']==digest and manifest['payloadBytes']==archive.stat().st_size
-          rows,packages,_=tar_inventory(archive,pathlib.Path('evidence/rootfs-copyright'))
+          headers={}
+          rows,packages,_=tar_inventory(archive,pathlib.Path('evidence/rootfs-copyright'),member_metadata=headers)
+          pathlib.Path('evidence/member-metadata.json').write_text(json.dumps(headers,sort_keys=True))
           sources=corresponding_source_inventory(packages)
           pathlib.Path('evidence/ubuntu-corresponding-source-review.json').write_text(json.dumps({'source_commit':os.environ['GITHUB_SHA'],'source_packages':sources,'license_clearance':'NOT_ASSERTED'},indent=2,sort_keys=True)+'\n')
           verification=verify_package_manifest(packages,root/'ubuntu-packages.tsv')
@@ -90,7 +93,7 @@ jobs:
           python3 - <<'PY'
           import json,os,pathlib,sys
           sys.path.insert(0,'android-native/ci')
-          from inventory_release_payload import compare_workstation_inventories
+          from inventory_release_payload import compare_workstation_inventories, compare_rootfs_member_details
           root=pathlib.Path('evidence')
           a,b=[json.loads((root/f'cold-workstation-{leg}'/'inventory.json').read_text()) for leg in ('a','b')]
           assert a['leg']=='a' and b['leg']=='b'
@@ -107,10 +110,12 @@ jobs:
           drift=[p for p in sorted(set(x)|set(y)) if x.get(p)!=y.get(p)]
           report['changed_regular_file_count']=len(drift)
           report['changed_regular_files']=drift
+          ha,hb=[json.loads((root/f'cold-workstation-{leg}'/'member-metadata.json').read_text()) for leg in ('a','b')]
+          report.update(compare_rootfs_member_details(x,y,ha,hb))
           from collections import Counter
           report['drift_by_directory']=dict(Counter('/'.join(p.split('/')[:4]) for p in drift).most_common(30))
           pathlib.Path('workstation-reproducibility.json').write_text(json.dumps(report,indent=2,sort_keys=True))
-          print(json.dumps({k:v for k,v in report.items() if k!='changed_regular_files'},indent=2))
+          print(json.dumps({k:v for k,v in report.items() if k not in {'changed_regular_files','changed_content_paths','changed_member_metadata_paths'}},indent=2))
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

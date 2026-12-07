@@ -8,7 +8,16 @@ base="$out/bootstrap-arm64.tar.zst"
 test -s "$base"
 delivery="$(realpath -m "${1:-build/workstation}")"
 mkdir -p "$delivery"
-work="$(mktemp -d)"
+# Editable wheels, uv path keys and compiler debug information can record
+# the absolute build path. Each hosted runner has its own filesystem; use a
+# fixed, exclusively created private path for independent CI builds. Never
+# reuse an existing directory, including a symlink or an interrupted build.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  work=/tmp/aksara-workstation-build-v1
+  (umask 077; mkdir -- "$work") || { echo "Fresh private workstation staging path required" >&2; exit 1; }
+else
+  work="$(mktemp -d)"
+fi
 root="$work/root"
 mkdir "$root"
 mounted=()
@@ -259,6 +268,10 @@ PY
  # Invoking native.main directly leaves npm looking in the ambient tool store.
  # Give source-aware compilers/build backends the same upstream revision epoch.
  # Do not rewrite the uv repair cache or installed package timestamps after staging.
+ # Give build subprocesses a stable parent for temporary paths, while keeping
+ # uv's own unique revision/temporary names and on-disk metadata intact.
+ mkdir -m 700 "$work/hermes-tmp"
+ export TMPDIR="$work/hermes-tmp"
  export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0
  [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
  export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
