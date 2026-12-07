@@ -52,15 +52,16 @@ internal object AutonomousRuntimeCatalog {
     }
     suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
+        val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
         try{
             val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
             require(result.reply.isNotBlank()){"Gateway tidak mengembalikan kandungan."}
-            NativeRuntimeBus.publish("autonomous.provider.gateway","ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             return result
-        }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish("autonomous.provider.gateway","timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish(metric,"timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
         catch(e:CancellationException){throw e}
-        catch(e:Exception){NativeRuntimeBus.publish("autonomous.provider.gateway","unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        catch(e:Exception){NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
     }
     /** Read-only preflight. Benchmark requires full Agentic setup by product policy,
      * even though the remote provider probes do not technically depend on Linux. */
