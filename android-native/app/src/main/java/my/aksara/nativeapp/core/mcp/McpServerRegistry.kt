@@ -14,7 +14,7 @@ import javax.crypto.SecretKey
 
 /** Encrypted owner-managed MCP endpoint registry. Tokens never enter plaintext preferences or logs. */
 internal class McpServerRegistry(context: Context) {
-    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?) {
+    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?, val resource: String? = null) {
         override fun toString() = "OAuthGrant(<redacted>)"
     }
 
@@ -139,7 +139,7 @@ internal object McpServerRegistryCodec {
                 .put("createdAt", row.createdAt)
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
-                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL) } ?: JSONObject.NULL))
+                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL) } ?: JSONObject.NULL))
         }
         val bytes = array.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= 256 * 1024)
@@ -164,7 +164,8 @@ internal object McpServerRegistryCodec {
                 oauth = row.optJSONObject("oauth")?.let { grant -> McpServerRegistry.OAuthGrant(
                     grant.getString("tokenEndpoint"), grant.getString("clientId"),
                     grant.optString("refreshToken").takeIf { !grant.isNull("refreshToken") },
-                    grant.optLong("expiresAt").takeIf { !grant.isNull("expiresAt") }) }
+                    grant.optLong("expiresAt").takeIf { !grant.isNull("expiresAt") },
+                    grant.optString("resource").takeIf { !grant.isNull("resource") }) }
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
@@ -186,6 +187,10 @@ internal object McpServerRegistryCodec {
             require(grant.clientId.length in 1..1024)
             require(grant.refreshToken == null || grant.refreshToken.length in 1..4096)
             require(grant.expiresAt == null || grant.expiresAt >= 0L)
+            grant.resource?.let { resource ->
+                McpEndpointPolicy.validate(resource, false)
+                require(resource == row.endpoint || (row.endpoint == "https://mcp.exa.ai/mcp?login" && resource == "https://mcp.exa.ai/mcp"))
+            }
         }
         require(row.createdAt > 0)
     }
