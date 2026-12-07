@@ -1,0 +1,125 @@
+"""Credential-free live MCP smoke check. Fixed public endpoints and read-only probes."""
+import concurrent.futures
+import json
+import re
+import urllib.request
+import urllib.error
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "android-native/app/src/main/java/my/aksara/nativeapp/core/mcp/McpPublicCatalog.kt"
+CATALOG = re.findall(r'Entry\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(?:null|"[^"]+"),\s*setOf\(([^)]*)\)\)', SOURCE.read_text())
+PROTOCOL = "2025-11-25"
+SUPPORTED = {"2025-03-26", "2025-06-18", PROTOCOL}
+PROBES = {
+    "public-exa": ("web_search_exa", {"query":"Jetpack Compose Android documentation"}),
+    "public-context7": ("resolve-library-id", {"libraryName":"Jetpack Compose", "query":"Android UI"}),
+    "public-deepwiki": ("read_wiki_structure", {"repoName":"android/nowinandroid"}),
+    "public-mslearn": ("microsoft_docs_search", {"query":"Azure Functions HTTP trigger"}),
+    "public-openai-docs": ("search_openai_docs", {"query":"Responses API streaming"}),
+    "public-aws-knowledge": ("aws___list_regions", {}),
+    "public-huggingface": ("hub_repo_search", {"query":"multilingual-e5-small"}),
+    "public-cloudflare-docs": ("search_cloudflare_documentation", {"query":"Workers fetch API"}),
+}
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def smoke(row):
+    server_id, name, url, names = row
+    allowed = set(re.findall(r'"([^"]+)"', names))
+    report = {"server": name, "endpoint": url, "status": "failed", "stage":"initialize"}
+    session = None
+    protocol = PROTOCOL
+    opener = urllib.request.build_opener(NoRedirect())
+    def rpc(method, params=None, ident=None):
+        nonlocal session
+        body = {"jsonrpc":"2.0", "method":method}
+        if params is not None:
+            body["params"] = params
+        if ident is not None:
+            body["id"] = ident
+        headers = {"Content-Type":"application/json", "Accept":"application/json, text/event-stream",
+                   "MCP-Protocol-Version":protocol}
+        if session:
+            headers["Mcp-Session-Id"] = session
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+        with opener.open(req, timeout=18) as resp:
+            session = resp.headers.get("Mcp-Session-Id", session)
+            if ident is None and resp.status in (202,204):
+                return {}
+            if "text/event-stream" in resp.headers.get("Content-Type",""):
+                data, total = [], 0
+                for line in resp:
+                    total += len(line)
+                    if total > 1_000_000:
+                        raise ValueError("response exceeds limit")
+                    line = line.decode("utf-8").rstrip("\r\n")
+                    if line.startswith("data:"):
+                        data.append(line[5:].lstrip(" "))
+                    elif not line and data:
+                        event = json.loads("\n".join(data))
+                        data = []
+                        if event.get("id") == ident:
+                            return event
+                raise ValueError("matching SSE response not received")
+            raw = resp.read(1_000_001)
+            if len(raw) > 1_000_000:
+                raise ValueError("response exceeds limit")
+            return json.loads(raw) if raw else {}
+    def result(method, params, ident):
+        reply = rpc(method, params, ident)
+        if reply.get("id") != ident or not isinstance(reply.get("result"),dict):
+            raise ValueError("invalid RPC result")
+        return reply["result"]
+    try:
+        init = result("initialize", {"protocolVersion":protocol,"capabilities":{},"clientInfo":{"name":"Aksara public QA","version":"1"}}, 1)
+        protocol = init["protocolVersion"]
+        if protocol not in SUPPORTED:
+            raise ValueError("unsupported protocol")
+        report["protocol"] = protocol
+        rpc("notifications/initialized")
+        report["stage"] = "discovery"
+        tools, cursor, ident = [], None, 2
+        for _ in range(16):
+            page = result("tools/list", {"cursor":cursor} if cursor else {}, ident)
+            ident += 1
+            tools.extend(page.get("tools",[]))
+            cursor = page.get("nextCursor")
+            if not cursor:
+                break
+        found = {t["name"]:t for t in tools if t.get("name") in allowed}
+        report["allowed_discovered"] = sorted(found)
+        if not found:
+            raise ValueError("no allowed tools discovered")
+        report["stage"] = "execution"
+        tool, args = PROBES[server_id]
+        if tool not in found:
+            raise ValueError("smoke tool unavailable")
+        schema = found[tool].get("inputSchema",{})
+        report["smoke_tool"] = tool
+        required = set(schema.get("required",[]))
+        if not required <= args.keys():
+            report["missing_required"] = sorted(required-args.keys())
+            raise ValueError("smoke arguments need schema update")
+        response = result("tools/call", {"name":tool,"arguments":args}, ident)
+        if response.get("isError") or not (response.get("content") or response.get("structuredContent")):
+            raise ValueError("tool returned error or empty content")
+        report["status"] = "passed"
+    except urllib.error.HTTPError as e:
+        report["error"] = "HTTP " + str(e.code)
+    except Exception as e:
+        report["error"] = str(e)[:180]
+    return report
+
+def main():
+    assert len(CATALOG) == 8 and set(PROBES) == {row[0] for row in CATALOG}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        reports = list(pool.map(smoke, CATALOG))
+    print(json.dumps(reports, indent=2))
+    Path("mcp-live-probe.json").write_text(json.dumps(reports,indent=2))
+    return 0 if all(r["status"]=="passed" for r in reports) else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
