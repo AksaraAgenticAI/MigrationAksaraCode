@@ -31,6 +31,7 @@ internal object McpOAuth {
         val tokenEndpoint: String, val clientId: String, val verifier: String,
         val state: String, val allowedTools: Set<String>, val deadline: Long)
     private var pending: Pending? = null
+    fun cancelPending() = synchronized(this) { pending = null }
 
     internal fun verifier(): String = randomText(32)
     internal fun challenge(value: String): String =
@@ -91,9 +92,6 @@ internal object McpOAuth {
             require(clientId.length in 1..1024)
             val verifier = verifier()
             val state = randomText(32)
-            val scope = resourceMetadata.optJSONArray("scopes_supported")
-            val scopeText = if (scope == null) "" else (0 until minOf(scope.length(), 32)).joinToString(" ") { scope.getString(it) }
-            require(scopeText.length <= 2048)
             // Scope selection is left to the server's authorization/consent screen; do not request all advertised scopes.
             val uri = Uri.parse(authUrl).buildUpon()
                 .appendQueryParameter("response_type", "code").appendQueryParameter("client_id", clientId)
@@ -115,7 +113,7 @@ internal object McpOAuth {
     }
 
     suspend fun finish(context: Context, callback: Uri): String = withContext(Dispatchers.IO) {
-        require(callback.scheme == "my.aksara.nativeapp.mcp" && callback.authority == null &&
+        require(callback.isHierarchical && callback.scheme == "my.aksara.nativeapp.mcp" && callback.authority == null &&
             callback.path == "/oauth/callback" && callback.fragment == null) { "Invalid OAuth callback." }
         val state = callback.getQueryParameters("state").singleOrNull() ?: error("OAuth state missing.")
         val flow = synchronized(this@McpOAuth) {
