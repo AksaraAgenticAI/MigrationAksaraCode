@@ -190,7 +190,7 @@ test("MCP is accessible from Attachment with explicit per-call approval",()=>{
  assert.match(mcp,/val approvedTool = selectedTool/);
  assert.match(mcp,/val approvedArguments = arguments/);
  assert.match(mcp,/JSONObject\(approvedArguments\)/);
- assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true\)/);
+ assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration\)/);
  assert.match(service,/connecting\[id\] === client/);
  assert.match(client,/require\(userApproved\)/);
  assert.match(mcp,/Approve & Run/);
