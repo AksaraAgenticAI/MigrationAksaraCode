@@ -151,6 +151,7 @@ internal class UnifiedContextEngine(
                 row.copy(text = SEMANTIC_SOURCE_MARKER + "\n" + row.text)
             }
             val required = tagged.sumOf { it.text.length }
+            if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
             // Keep each recalled turn paired and never exceed the caller's context budget.
             if (required <= remaining && history.size + attributedSemantic.size + tagged.size <= turnLimit) {
                 attributedSemantic += tagged
@@ -167,6 +168,7 @@ internal class UnifiedContextEngine(
                 row.copy(text = GRAPH_SOURCE_MARKER + "\n" + row.text)
             }
             val required = tagged.sumOf { it.text.length }
+            if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
             if (required <= remaining && history.size + attributedSemantic.size + attributedGraph.size + tagged.size <= turnLimit) {
                 attributedGraph += tagged
                 remaining -= required
