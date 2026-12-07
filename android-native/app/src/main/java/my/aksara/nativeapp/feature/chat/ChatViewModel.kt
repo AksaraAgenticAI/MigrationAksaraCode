@@ -536,6 +536,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
+                // Snapshot the access policy for the entire turn. Every nested
+                // Main Chat model call uses this same request-scoped transport.
+                val personalRoute=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
+                val personalSession=personalRoute?.let{(access,credential)->
+                    check(BuildConfig.NATIVE_CORE_ENABLED){"Personal inference requires Native Core."}
+                    PersonalInferenceSession(getApplication<Application>(),access,credential)
+                }
+                val api=personalSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api
+                val nativeBridge=if(personalSession!=null)AksaraNativeSystemBridge(getApplication<Application>(),api)else this@ChatViewModel.nativeBridge
                 // Native observations precede provider inference; an unavailable tool cannot be replaced with guessed facts.
                 val explicitAgent=!publicOnly&&question.trim().startsWith("/agent native:",ignoreCase=true)
                 val automaticAgent=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)LiveExecutionIntent.agentObjective(question)else null
@@ -937,7 +946,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         inferenceHistory = completed
                     }
                 }
-                val semanticTopics=if(!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
+                val semanticTopics=if(personalSession==null&&!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
                     try{withTimeoutOrNull(1_200L){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList()}
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
                 }else emptyList()
@@ -999,7 +1008,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
-                    val trace=NativeRequestTrace.from(plan,payload).copy(requestId=requestId)
+                    val trace=NativeRequestTrace.from(plan,payload).copy(requestId=requestId).let{base->
+                        if(personalRoute==null)base else base.copy(eligible=1,outputBudget=minOf(personalRoute.first.outputBudget,personalRoute.second.profile.outputTokens?:personalRoute.first.outputBudget),
+                            audit=mapOf("Access mode" to personalRoute.first.mode,"Requested provider" to personalRoute.second.profile.provider,"Requested model" to personalRoute.second.profile.model))
+                    }
                     mutable.update{it.copy(nativeTrace=trace)}
                     if(!publicOnly&&savedContext.memoryEnabled)trace.coreSkills.forEach{id->NativeRuntimeBus.publish("skill.v9."+id,"selected",count=true)}
                 }
@@ -1100,7 +1112,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 studioImageId = event.studioImageId,
                                 evidenceLevel = event.evidenceLevel,
                                 reviewApplied = event.reviewApplied,
-                                routingMode=value.nativeTrace?.mode?:value.mode,
+                                routingMode=event.nativeAudit["Access mode"]?:value.nativeTrace?.mode?:value.mode,
                                 thinkingTarget=value.nativeTrace?.effort?.takeIf{it.isNotBlank()},
                                 firstTokenMs=value.lastFirstTokenMs,
                                 durationMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,
@@ -1150,7 +1162,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
-                if(BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
+                if(personalSession==null && BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
                     val segment=completed.slice(window)
                     if(segment.size>=4) {
                         try {
@@ -1172,7 +1184,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         updated=NativeEvolution.cultivate(updated,question,experience,finished)
                     }
                     var proposed=false
-                    if(AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())){
+                    if(personalSession==null&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())){
                         updated=AksaraContinuousLearning.attempted(updated)
                         mutable.update{it.copy(responsePhase="reflecting")}
                         try {
@@ -1235,6 +1247,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 if (message.id != assistant.id) message else {
                                     val displayText = if (message.incomplete && message.text.isBlank()) when {
                                         value.nativeTrace?.http != null -> "Respons gagal · HTTP " + value.nativeTrace.http + "."
+                                        value.nativeTrace?.audit?.containsKey("Access mode")==true -> "Respons personal tidak diterima. Tiada fallback automatik."
                                         value.nativeTrace?.privateContext == true && value.nativeTrace.eligible == 1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
                                         else -> "Respons tidak diterima. Semak Butiran untuk punca."
                                     } else message.text
