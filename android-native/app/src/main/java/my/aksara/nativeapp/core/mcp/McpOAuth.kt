@@ -29,7 +29,7 @@ internal object McpOAuth {
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
     private data class Pending(val name: String, val resource: String, val issuer: String,
         val tokenEndpoint: String, val clientId: String, val verifier: String,
-        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?)
+        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?, val connectionEndpoint: String)
     private var pending: Pending? = null
     fun cancelPending() = synchronized(this) { pending = null }
 
@@ -64,15 +64,17 @@ internal object McpOAuth {
     suspend fun begin(context: Context, name: String, endpoint: String, allowedTools: Set<String>,
                       suppliedClientId: String = "", catalogId: String? = null) {
         val launchUri = withContext(Dispatchers.IO) {
-            val resource = validate(endpoint).toASCIIString()
+            val requestedEndpoint = validate(endpoint).toASCIIString()
+            val connectionEndpoint = if (catalogId == "public-exa") "https://mcp.exa.ai/mcp?login" else requestedEndpoint
             if (catalogId != null) {
                 val entry = requireNotNull(McpPublicCatalog.find(catalogId))
-                require(entry.name == name && entry.endpoint == resource && entry.allowedTools == allowedTools)
+                require(entry.name == name && entry.endpoint == requestedEndpoint && entry.allowedTools == allowedTools)
             }
             require(name.trim().length in 1..64 && allowedTools.isNotEmpty())
             require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
-            val resourceMetadata = metadata(wellKnown(validate(resource), "oauth-protected-resource"))
-            require(resourceMetadata.getString("resource") == resource) { "OAuth resource mismatch." }
+            val resourceMetadata = metadata(wellKnown(validate(connectionEndpoint), "oauth-protected-resource"))
+            val resource = validate(resourceMetadata.getString("resource")).toASCIIString()
+            require(resource == connectionEndpoint || (catalogId == "public-exa" && resource == requestedEndpoint)) { "OAuth resource mismatch." }
             val issuer = validate(resourceMetadata.getJSONArray("authorization_servers").getString(0)).toASCIIString()
             val server = metadata(wellKnown(validate(issuer), "oauth-authorization-server"))
             require(server.getString("issuer") == issuer) { "OAuth issuer mismatch." }
@@ -104,7 +106,7 @@ internal object McpOAuth {
                 .appendQueryParameter("state", state).build()
             synchronized(this@McpOAuth) {
                 pending = Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
-                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId)
+                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId, connectionEndpoint)
             }
             uri
         }
@@ -140,10 +142,10 @@ internal object McpOAuth {
         require(token.optString("token_type").equals("Bearer", true)) { "Unsupported OAuth token type." }
         val access = token.getString("access_token")
         require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
-        val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null)
+        val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null).copy(resource = flow.resource)
         val service = McpIntegrationService.get(context)
         val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
-        val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.resource,
+        val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.connectionEndpoint,
             bearerToken = access, allowedTools = flow.allowedTools, oauth = grant)
         try {
             service.connectServer(registration.id)
@@ -170,12 +172,12 @@ internal object McpOAuth {
             val refresh = grant.refreshToken ?: error("OAuth session expired. Authorize again.")
             val form = FormBody.Builder().add("grant_type", "refresh_token")
                 .add("client_id", grant.clientId).add("refresh_token", refresh)
-                .add("resource", row.endpoint).build()
+                .add("resource", grant.resource ?: row.endpoint).build()
             val response = document(Request.Builder().url(grant.tokenEndpoint).post(form).build())
                 ?: error("OAuth refresh failed. Authorize again.")
             require(response.optString("token_type").equals("Bearer", true))
             val access = response.getString("access_token")
             require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
-            row.copy(bearerToken = access, oauth = grantFrom(response, grant.tokenEndpoint, grant.clientId, refresh))
+            row.copy(bearerToken = access, oauth = grantFrom(response, grant.tokenEndpoint, grant.clientId, refresh).copy(resource = grant.resource))
         }
 }
