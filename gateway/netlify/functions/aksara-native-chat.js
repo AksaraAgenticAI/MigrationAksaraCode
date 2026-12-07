@@ -98,7 +98,7 @@ function validate(p){
  const synthesis=p.nativeSynthesis===true;
  const parity=Parity.plan(skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
  const coreSkills=CoreSkills.select(n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
- const outputBudget=Mesh.budget(effort,format,n.outputBudget);
+ const outputBudget=Mesh.budget(effort,format,n.outputBudget,n.depth);
  return {q,purpose,task:n.task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,contextFallback,safeContextFallback,imageFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify:n.verify===true&&!privateContext&&purpose==="chat"&&["technical","critical"].includes(n.task)};
 }
 const TASK_GUIDE={
