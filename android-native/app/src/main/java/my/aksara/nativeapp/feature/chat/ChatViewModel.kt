@@ -899,6 +899,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 indexClearJob?.join()
+                val personalContextLimits=personalRoute?.let{(access,credential)->
+                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length)
+                }
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
@@ -918,7 +921,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                     indexedContextFingerprint = fingerprint
                                 }
                                 engine.retrieve(completed, question, "", memoryEnabled = true,
-                                    maxHistoryChars = NativeMemoryIntegrity.memoryBudget(question, completed.size))
+                                    maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
+                                    maxHistoryTurns = personalContextLimits?.turns ?: 24)
                             }
                             mutable.update { it.copy(
                                 lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
@@ -990,7 +994,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     fileUploads = effective?.let { JSONArray(it.receiptsJson) },
                     learningLedger=savedContext.learning,semanticTopics=semanticTopics,
                     historyAlreadySelected=semanticContextEngine != null,
-                    skillContext=if(BuildConfig.NATIVE_CORE_ENABLED)pluginContext else ""
+                    skillContext=if(BuildConfig.NATIVE_CORE_ENABLED)pluginContext else "",
+                    personalContextLimits=personalContextLimits
                 )
                 if(BuildConfig.NATIVE_CORE_ENABLED){
                     if(nativeEligible&&episode==null){
