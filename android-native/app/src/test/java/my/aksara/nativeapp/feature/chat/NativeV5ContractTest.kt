@@ -45,4 +45,9 @@ class NativeV5ContractTest{
   val short=NativeCognitivePlan.plan("Pendekkan penerangan tadi kepada tiga ayat.",JSONArray().put("turn"),"low")
   assertEquals("continuity",short.reasoning);assertEquals(1000,short.budget)
  }
+ @Test fun r23DetailedOutputIsIndependentOfReasoning(){
+  assertEquals(4400,NativeCognitivePlan.plan("Huraikan konsep ini dengan terperinci",null,"medium").budget)
+  assertEquals(2500,NativeCognitivePlan.plan("Terangkan Kotlin",null,"medium").budget)
+  assertEquals(1000,NativeCognitivePlan.plan("Jawab dalam tiga ayat",null,"high").budget)
+ }
 }
