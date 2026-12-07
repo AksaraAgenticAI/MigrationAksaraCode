@@ -16,6 +16,16 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.targets("Guna Context7 untuk Compose", emptySet()).isEmpty())
     }
 
+    @Test fun customAndAllEnabledServersCanParticipate() {
+        val rows = McpPublicCatalog.entries.map {
+            my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(it.id,it.name,it.endpoint,it.allowedTools,1L)
+        } + my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "custom-example","Example Docs","https://example.com/mcp",setOf("lookup"),1L)
+        assertEquals(listOf("custom-example"), McpChatTools.registeredTargets("Guna Example Docs untuk Kotlin",rows))
+        assertEquals(rows.map { it.id }, McpChatTools.registeredTargets("Guna MCP untuk Kotlin",rows))
+        assertTrue(McpChatTools.registeredTargets("Guna Example Docs tetapi jangan cari",rows).isEmpty())
+    }
+
     @Test fun protectedAndNegatedRequestsNeverSelectMcp() {
         assertTrue(McpChatTools.targets("Guna Context7 untuk token rahsia", enabled).isEmpty())
         assertTrue(McpChatTools.targets("Guna Context7 tetapi jangan cari", enabled).isEmpty())
