@@ -38,7 +38,31 @@ if [ -e "$policy" ] || [ -L "$policy" ]; then
 fi
 printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
 sudo chmod 755 "$root/usr/sbin/policy-rc.d"
-inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "$@"; }
+apt_env=()
+inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "${apt_env[@]}" "$@"; }
+# Resolve every build-time Ubuntu package against a fixed signed archive. The
+# shipped Cortex sources remain unchanged for normal runtime package management.
+apt_snapshot=20261207T000000Z
+sudo tee "$root/tmp/aksara-snapshot.sources" >/dev/null <<EOF
+Types: deb
+URIs: https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/
+Suites: resolute resolute-updates resolute-backports resolute-security
+Components: main restricted universe multiverse
+Architectures: arm64
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+Check-Valid-Until: no
+EOF
+# The fixed historical snapshot has intentionally expired validity timestamps;
+# archive signatures and package hashes are still mandatory. Never use live
+# mirrors as a fallback or leave this temporary configuration in the payload.
+sudo tee "$root/tmp/aksara-snapshot.conf" >/dev/null <<'EOF'
+Dir::Etc::sourcelist "/tmp/aksara-snapshot.sources";
+Dir::Etc::sourceparts "-";
+APT::Update::Error-Mode "any";
+EOF
+apt_env=(APT_CONFIG=/tmp/aksara-snapshot.conf)
+sudo find "$root/var/lib/apt/lists" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+printf '%s\n' "$apt_snapshot" > "$delivery/apt-snapshot.txt"
 inside dpkg --print-architecture | grep -qx arm64
 # Preserve the Android-patched glibc and loader. Fail instead of silently upgrading held libraries.
 libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
@@ -53,14 +77,13 @@ inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-p
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
 packages=(git git-lfs gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
-# Ubuntu ARM64 ports can publish package-index updates while a large install is in progress.
-# Refresh the index and retry once on transient 404s instead of failing a valid build.
+# Retry the same signed snapshot once on transient transport failure. Never advance to a live index.
 if ! inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt"; then
   inside apt-get update
   inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt" || { cat "$delivery/apt-plan.txt"; exit 100; }
 fi
 if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"; then
-  echo "APT install failed; refreshing Ubuntu ports indexes and retrying once" >&2
+  echo "APT install failed; retrying the same pinned Ubuntu snapshot once" >&2
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
@@ -70,11 +93,14 @@ fi
 # Android seccomp terminates with SIGSYS. Build the same pinned upstream CLI
 # on the trusted ARM64 CI host with a narrow os.Stat-based PATH resolver.
 gh_version=2.46.0
+gh_commit=b54f7a3bde50df3c31fdd68b638a0c0378a0ad58
+gh_build_date=2024-03-20
 gh_source="$work/gh-cli"
 safeexec_module="$PWD/tools/cortex-gh-safeexec"
 test -f "$safeexec_module/go.mod"
 command -v go >/dev/null
 git clone --depth 1 --branch "v$gh_version" https://github.com/cli/cli.git "$gh_source"
+test "$(git -C "$gh_source" rev-parse HEAD)" = "$gh_commit"
 (
   cd "$safeexec_module"
   go test ./...
@@ -82,8 +108,8 @@ git clone --depth 1 --branch "v$gh_version" https://github.com/cli/cli.git "$gh_
 (
   cd "$gh_source"
   go mod edit -replace="github.com/cli/safeexec=$safeexec_module"
-  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath \
-    -ldflags="-s -w -X github.com/cli/cli/v2/internal/build.Version=$gh_version -X github.com/cli/cli/v2/internal/build.Date=$(date -u +%Y-%m-%d)" \
+  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false \
+    -ldflags="-s -w -X github.com/cli/cli/v2/internal/build.Version=$gh_version -X github.com/cli/cli/v2/internal/build.Date=$gh_build_date" \
     -o "$work/gh" ./cmd/gh
 )
 "$work/gh" --version | grep -F "gh version $gh_version"
@@ -113,11 +139,12 @@ inside dpkg --audit > "$delivery/dpkg-audit.txt"
 test ! -s "$delivery/dpkg-audit.txt"
 inside dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$delivery/ubuntu-packages.tsv"
 # Version-pinned npm distribution, not the standalone executable with its own Node.
-# npm validates registry integrity; retain the exact published integrity in delivery evidence.
+# Require an independently cross-checked Corepack SHA-512 pin, live registry metadata and the actual archive to agree.
 pnpm_version=10.34.7
 pnpm_archive="pnpm-$pnpm_version.tgz"
 pnpm_integrity="$(inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org view "pnpm@$pnpm_version" dist.integrity)"
-case "$pnpm_integrity" in sha512-*) ;; *) echo "Missing pnpm registry integrity" >&2; exit 1;; esac
+pnpm_expected='sha512-upirxYVTmTM3W1lx9LxtbHOhtLftxKh559EC/lQj0eAjCdZ8YKEfBJVQk6luUhrZw7E4zdZUylvlY/N4s65IvQ=='
+test "$pnpm_integrity" = "$pnpm_expected" || { echo "pnpm registry integrity differs from the pinned digest" >&2; exit 1; }
 inside npm --cache /tmp/aksara-pnpm-cache --registry https://registry.npmjs.org pack --ignore-scripts --pack-destination /tmp "pnpm@$pnpm_version"
 actual="sha512-$(sudo openssl dgst -sha512 -binary "$root/tmp/$pnpm_archive" | openssl base64 -A)"
 test "$actual" = "$pnpm_integrity"
@@ -330,6 +357,8 @@ for name in web browser terminal file code_execution vision image_gen tts skills
 done
 # Retain package copyright notices; no user profiles, package caches or CI credentials.
 inside apt-get clean
+apt_env=()
+sudo rm -f "$root/tmp/aksara-snapshot.sources" "$root/tmp/aksara-snapshot.conf"
 sudo rm -f "$policy" "$root/etc/resolv.conf"
 if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; then
   sudo mv -- "$work/original-policy-rc.d" "$policy"
@@ -363,7 +392,7 @@ sudo mkdir -p "$root/var/lib/apt/lists/partial"
 # Native extractor handles a tar.zst; no separate user download. Keep under GitHub single asset cap.
 sudo du -x -h -d 2 "$root" | sort -hr | head -n 80 > "$delivery/rootfs-size.txt" || true
 cat "$delivery/rootfs-size.txt"
-sudo tar --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
+sudo tar --sort=name --format=gnu --numeric-owner --owner=0 --group=0 --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' -C "$root" -cf - . | zstd -T2 -19 -o "$delivery/bootstrap-arm64.tar.zst"
 zstd -t "$delivery/bootstrap-arm64.tar.zst"
 # Test the actual final archive after normalization, not just the pre-seal staging tree.
 # Remove the disposable staging root first to avoid doubling peak disk consumption.
@@ -395,11 +424,11 @@ grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smok
 grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
-python3 - "$delivery" "$bytes" "$pin" <<'PY'
+python3 - "$delivery" "$bytes" "$pin" "$apt_snapshot" "$gh_commit" "$pnpm_expected" <<'PY'
 import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
 with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'aptSnapshot':sys.argv[4],'ghCommit':sys.argv[5],'pnpmIntegrity':sys.argv[6],'providerInferenceVerified':False},indent=2)+'\n')
 PY
 echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
