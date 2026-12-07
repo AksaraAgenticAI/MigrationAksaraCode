@@ -24,8 +24,9 @@ internal object DeepResearchEngine {
         val payload=WebBrainBridge.chatPayload(question,emptyList(),"gelap","",false,"",emptyList())
         if(synthesis)payload.put("nativeSynthesis",true)
         var done:ChatEvent.Done?=null
-        val transport=if(publicEvidence)api.forPublicEvidence(question)else api
-        transport.chat(payload).collect { if(it is ChatEvent.Done) done=it }
+        require(!synthesis||!publicEvidence){"Research synthesis must stay on the selected inference route."}
+        val responses=if(publicEvidence&&api.usesPersonalInference())api.publicEvidenceChat(question)else api.chat(payload)
+        responses.collect { if(it is ChatEvent.Done) done=it }
         val result=checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
         check(result.nativeAction==null){"Gateway memulangkan arahan modul, bukan dapatan kajian."}
         return if(BuildConfig.NATIVE_CORE_ENABLED)result else result.copy(reply=AksaraIntelligenceV8.repairLegacyGuard(result.reply,result.sources))
