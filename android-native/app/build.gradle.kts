@@ -153,6 +153,32 @@ val prepareCameraNeuralAssets = tasks.register("prepareCameraNeuralAssets") {
     }
 }
 
+val prepareCameraObjectModel = tasks.register("prepareCameraObjectModel") {
+    val expected = "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb"
+    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/efficientdet-lite0-int8.tflite")
+    inputs.property("sha256", expected)
+    outputs.file(output)
+    doLast {
+        fun sha(file: IoFile) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+        output.parentFile.mkdirs()
+        if (!output.isFile || output.length() != 4_602_795L || sha(output) != expected) {
+            val tmp = IoFile(output.parentFile, output.name + ".partial")
+            try {
+                val conn = URL("https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite").openConnection() as HttpURLConnection
+                conn.connectTimeout = 30_000
+                conn.readTimeout = 120_000
+                try {
+                    val data = conn.inputStream.use { it.readNBytes(4_602_796) }
+                    check(data.size == 4_602_795) { "Object model size mismatch" }
+                    tmp.writeBytes(data)
+                } finally { conn.disconnect() }
+                check(sha(tmp) == expected) { "Object model checksum mismatch" }
+                Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+    }
+}
+
 android {
     externalNativeBuild {
         ndkBuild {
@@ -248,7 +274,7 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets) }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel) }
 
 cargo {
     module = "src/main/rust"
@@ -289,6 +315,7 @@ dependencies {
     implementation("androidx.camera:camera-extensions:1.5.3")
     // Built-in offline computer vision; lazily initialize native OpenCV only on explicit processing.
     implementation("org.opencv:opencv:4.12.0")
+    implementation("com.google.mediapipe:tasks-vision:0.10.32")
     implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

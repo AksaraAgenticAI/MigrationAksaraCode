@@ -169,6 +169,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var visualReferences by remember { mutableStateOf<List<File>>(emptyList()) }
     var referenceBusy by remember { mutableStateOf(false) }
     var referenceMessage by remember { mutableStateOf<String?>(null) }
+    var objects by remember { mutableStateOf<List<CameraObjectRegion>?>(null) }
     var inspector by remember { mutableStateOf<CameraImageMetrics?>(null) }
     var barcode by remember { mutableStateOf<CameraBarcode?>(null) }
     var barcodeChecked by remember { mutableStateOf(false) }
@@ -294,7 +295,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         processedFile = null
         onCaptured(listOf(first,second), "Bandingkan dua imej ini. Jelaskan persamaan, perbezaan dan bukti visual. Jangan reka identiti atau maklumat yang tidak dapat dilihat.")
     }
-    LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null }
+    LaunchedEffect(selected) { comparisonUri = null; referenceMessage = null; objects = null }
     LaunchedEffect(referencePanel) {
         if (referencePanel) visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
     }
@@ -748,6 +749,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 finally { referenceBusy = false }
                             }
                         }.padding(8.dp))
+                        Text("Objects", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
+                            inspecting = true
+                            scope.launch {
+                                try { objects = CameraObjectVision.detect(context,uri) }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (failure: Exception) { fail("Object detection",failure) }
+                                finally { inspecting = false }
+                            }
+                        }.padding(8.dp))
                         Text("References", color = Color.White, modifier = Modifier.clickable(enabled = !referenceBusy) {
                             referencePanel = !referencePanel
                         }.padding(8.dp))
@@ -791,6 +801,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 }
                             }
                         }
+                    }
+                    objects?.let { regions ->
+                        Text(if (regions.isEmpty()) "Tiada objek dikesan" else regions.joinToString("   ") { it.label + " " + (it.confidence*100).toInt() + "%" },
+                            color = Color.White,fontSize = 12.sp,modifier = Modifier.fillMaxWidth().heightIn(max = 72.dp).verticalScroll(rememberScrollState()))
                     }
                     referenceMessage?.let { Text(it,color = Color.LightGray,fontSize = 11.sp) }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
