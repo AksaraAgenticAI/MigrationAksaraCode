@@ -2,8 +2,10 @@ package my.aksara.nativeapp.core.mcp
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -122,7 +124,11 @@ internal class StreamableMcpClient(
                 val result = rpc("tools/call", JSONObject()
                     .put("name", name).put("arguments", arguments))
                     .optJSONObject("result") ?: error("MCP tool response is invalid.")
-                ToolResult(result.optJSONArray("content") ?: JSONArray(), result.optBoolean("isError"))
+                val content = result.optJSONArray("content") ?: JSONArray()
+                result.optJSONObject("structuredContent")?.let { structured ->
+                    if (content.length() == 0) content.put(JSONObject().put("type", "text").put("text", structured.toString()))
+                }
+                ToolResult(content, result.optBoolean("isError"))
             }
         }
 
@@ -161,11 +167,23 @@ internal class StreamableMcpClient(
             call.cancel()
             checkOpen()
         }
-        val cancellation = currentCoroutineContext().job.invokeOnCompletion { cause ->
-            if (cause is CancellationException) call.cancel()
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel(); activeCalls.remove(call) }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) {
+                    activeCalls.remove(call)
+                    if (continuation.isActive) continuation.resumeWith(Result.failure(e))
+                }
+                override fun onResponse(call: okhttp3.Call, response: Response) {
+                    val outcome = runCatching { response.use { parseResponse(it, expectedId) } }
+                    activeCalls.remove(call)
+                    if (continuation.isActive) continuation.resumeWith(outcome)
+                }
+            })
         }
-        try {
-            call.execute().use { response ->
+    }
+
+    private fun parseResponse(response: Response, expectedId: Long?): JSONObject {
                 require(response.request.url.scheme == uri.scheme &&
                     response.request.url.host.equals(uri.host, ignoreCase = true) &&
                     response.request.url.port == (uri.port.takeIf { it >= 0 } ?: if (uri.scheme.equals("https", true)) 443 else 80)) {
@@ -182,6 +200,12 @@ internal class StreamableMcpClient(
                     }
                     sessionId = value
                 }
+                val contentType = response.header("Content-Type")?.substringBefore(';')?.trim()
+                if (contentType.equals("text/event-stream", ignoreCase = true)) {
+                    require(expectedId != null) { "MCP notification unexpectedly returned an event stream." }
+                    val input = response.body?.charStream() ?: error("MCP event stream is empty.")
+                    return McpSseParser.readResponse(input, expectedId)
+                }
                 val body = response.body?.byteStream()?.use { input ->
                     val output = ByteArrayOutputStream()
                     val buffer = ByteArray(8 * 1024)
@@ -196,12 +220,7 @@ internal class StreamableMcpClient(
                     String(output.toByteArray(), Charsets.UTF_8)
                 }.orEmpty()
                 if (expectedId == null && body.isBlank()) return JSONObject()
-                val contentType = response.header("Content-Type")?.substringBefore(';')?.trim()
                 return when {
-                    contentType.equals("text/event-stream", ignoreCase = true) -> {
-                        require(expectedId != null) { "MCP notification unexpectedly returned an event stream." }
-                        McpSseParser.response(body, expectedId)
-                    }
                     contentType.equals("application/json", ignoreCase = true) ||
                         contentType.equals("application/json-rpc", ignoreCase = true) -> {
                         require(body.isNotBlank()) { "MCP server returned an empty JSON response." }
@@ -209,11 +228,6 @@ internal class StreamableMcpClient(
                     }
                     else -> error("MCP server returned an unsupported content type.")
                 }
-            }
-        } finally {
-            cancellation.dispose()
-            activeCalls.remove(call)
-        }
     }
 
 
