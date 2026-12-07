@@ -12,6 +12,7 @@ import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.PersonalMediaRequest
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -31,8 +32,8 @@ internal object AutonomousCore {
         IMAGE("output.png","image/png"), ZIP("output.zip","application/zip")
     }
     enum class Agent { GATEWAY,HERMES,OPENCODE,AUTO,LOCAL,AGENTIC_AUTO,PYTHON,MEDIA_AGENT,PROJECT,PROJECT_RESUME,PROJECT_AGENT,PROJECT_TEAM,SETUP,BENCHMARK,QUEUE,QUEUE_RESUME }
-    data class Task(val kind:Kind?,val agent:Agent,val objective:String,val backgroundArtifactId:String?=null,val inlineInput:AutonomousInlineInput?=null)
-    private val command=Regex("""^/agent\s+(?:(run)\s+)?(auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
+    data class Task(val kind:Kind?,val agent:Agent,val objective:String,val backgroundArtifactId:String?=null,val inlineInput:AutonomousInlineInput?=null,val personalMedia:PersonalMediaRequest?=null)
+    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumvideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     // Natural requests are explicit creation/execution intents, not every mention of a file or agent.
     private val prefix="""(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*"""
     private val verb="""(?:buat(?:kan)?|jana(?:kan)?|hasilkan|sediakan|cipta(?:kan)?|bina(?:kan)?|bangunkan|create|build|generate|tulis(?:kan)?)"""
@@ -92,6 +93,11 @@ internal object AutonomousCore {
             require(objective.isNotBlank())
             val confirmed=m.groupValues[1].isNotEmpty()
             return when(mode){
+                "premiumimage","premiumvideo"->{
+                    require(confirmed){"Paid generation requires /agent run premiumimage or /agent run premiumvideo, explicit model and parameters."}
+                    val media=PersonalMediaRequest.parse(mode,objective)
+                    Task(if(media.video)Kind.VIDEO else Kind.IMAGE,Agent.LOCAL,media.prompt,personalMedia=media)
+                }
                 "hermes","opencode","autoagent"->{
                     require(confirmed){"Agent menggunakan konfigurasi dan provider sendiri serta mungkin mengakses Linux. Untuk membenarkan, tulis: /agent run "+mode+": tugasan."}
                     Task(requestedKind(objective),agent(mode),objective)
@@ -258,6 +264,15 @@ internal object AutonomousCore {
                 parsePlan(response.reply,task.objective)
             }else task
             emit("autonomous.plan","returned")
+            planned.personalMedia?.let{media->
+                AutonomousJournal.write(context,id,"running",null)
+                try{
+                    val file=PersonalMediaArtifact.create(context,api,id,media,emit)
+                    AutonomousJournal.write(context,id,"complete",null)
+                    return@coroutineScope file
+                }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
+                catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
+            }
             val resumeId=planned.objective.takeIf{planned.agent==Agent.LOCAL&&it.startsWith("resume:")}?.removePrefix("resume:")?.trim()
             val staged=resumeId?.let{withContext(Dispatchers.IO){AutonomousJournal.staged(context,it)}}
             val kind=staged?.first?:requireNotNull(planned.kind)
