@@ -19,6 +19,10 @@ import my.aksara.nativeapp.core.mcp.McpIntegrationService
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 import my.aksara.nativeapp.core.mcp.McpArgumentSchema
 import my.aksara.nativeapp.core.mcp.McpOAuth
+import my.aksara.nativeapp.core.mcp.McpHttpFailure
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
@@ -55,6 +59,15 @@ internal fun McpAdaptiveContent() {
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var authRequired by remember { mutableStateOf(setOf<String>()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, service) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var customOpen by remember { mutableStateOf(false) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
@@ -79,17 +92,27 @@ internal fun McpAdaptiveContent() {
                         status = ""
                     }, height = 34.dp, size = 10f, enabled = !busy)
                 } else {
-                    AksaraButton("Connect", {
+                    AksaraButton(if (entry.id in authRequired) "Authorize" else "Connect", {
                         busy = true; status = ""; output = ""
                         scope.launch {
                             try {
+                                if (entry.id in authRequired) {
+                                    McpOAuth.begin(context, entry.name, entry.endpoint, entry.allowedTools, catalogId = entry.id)
+                                    status = "Authorize in browser"
+                                    return@launch
+                                }
                                 val found = service.enablePublic(entry.id)
                                 savedServers = service.registrations()
                                 serverId = entry.id; serverName = entry.name; tools = found
                                 selectedTool = found.firstOrNull()?.name.orEmpty(); arguments = "{}"
                                 status = "Connected"
                             } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (failure: Exception) { status = failure.message?.take(180) ?: "Connection failed" }
+                            catch (failure: Exception) {
+                                if (failure is McpHttpFailure && failure.status in setOf(401,403)) {
+                                    authRequired = authRequired + entry.id
+                                    status = "Access denied. Authorization available if supported."
+                                } else status = failure.message?.take(180) ?: "Connection failed"
+                            }
                             finally { busy = false }
                         }
                     }, height = 34.dp, size = 10f, enabled = !busy)
