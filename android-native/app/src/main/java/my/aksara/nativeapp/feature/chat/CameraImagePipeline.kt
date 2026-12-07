@@ -15,7 +15,7 @@ import kotlin.math.*
 
 internal enum class CameraImageEffect(val label: String) {
     ENHANCE("Enhance"), DOCUMENT("Document"), MONO("Mono"),
-    RESTORE("Restore"), PERSPECTIVE("Perspective"), NEURAL("Neural 3x"), ESRGAN("AI Restore"), ESRGAN_UPSCALE("AI 4x"), SUBJECT_BLUR("Subject Blur"), SUBJECT_MONO("Subject Color")
+    RESTORE("Restore"), PERSPECTIVE("Perspective"), NEURAL("Neural 3x"), ESRGAN("AI Restore"), ESRGAN_UPSCALE("AI 4x"), SUBJECT_BLUR("Subject Blur"), SUBJECT_MONO("Subject Color"), VULKAN_SR("Vulkan 4x"), HALIDE("Halide Detail")
 }
 
 internal data class CameraImageMetrics(
@@ -115,6 +115,10 @@ internal object CameraImagePipeline {
         val activity = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { activity.getMemoryInfo(it) }
         require(!memory.lowMemory && memory.availMem >= 192L * 1024 * 1024) { "Memori tersedia tidak mencukupi." }
+        if (effect == CameraImageEffect.VULKAN_SR || effect == CameraImageEffect.HALIDE) {
+            CameraAccelerators.process(context,uri,effect,destination)
+            return@withContext
+        }
         if (effect == CameraImageEffect.SUBJECT_BLUR || effect == CameraImageEffect.SUBJECT_MONO) {
             CameraSubjectEffects.process(context,uri,effect,destination)
             return@withContext

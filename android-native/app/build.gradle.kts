@@ -209,6 +209,8 @@ val prepareCameraEsrgan = tasks.register("prepareCameraEsrgan") {
 }
 
 // Independent camera RAW native library; does not modify the existing Termux ndk-build target.
+val cameraAcceleratorJni = layout.buildDirectory.dir("generated/cameraAccelerator/jniLibs")
+val cameraAcceleratorAssets = layout.buildDirectory.dir("generated/cameraAccelerator/assets")
 val cameraRawJni = layout.buildDirectory.dir("generated/cameraRaw/jniLibs")
 val cameraRawAssets = layout.buildDirectory.dir("generated/cameraRaw/assets")
 val cameraRawCache = layout.buildDirectory.dir("intermediates/cameraRaw")
@@ -277,6 +279,8 @@ android {
     sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
     sourceSets.getByName("main").assets.srcDir(cameraRawAssets)
     sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni)
+    sourceSets.getByName("main").jniLibs.srcDir(cameraAcceleratorJni)
+    sourceSets.getByName("main").assets.srcDir(cameraAcceleratorAssets)
     sourceSets.getByName("main").apply {
         assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
@@ -326,7 +330,25 @@ val prepareCameraRaw = tasks.register<Exec>("prepareCameraRaw") {
             "--assets", cameraRawAssets.get().asFile.absolutePath, "--bridge", bridge.absolutePath, "--abis", abis)
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw) }
+val prepareCameraAccelerators = tasks.register<Exec>("prepareCameraAccelerators") {
+    val script = rootProject.file("tools/build_camera_accelerators.py")
+    val sources = project.file("src/main/jni/camera_accelerator")
+    val ndk = androidComponents.sdkComponents.ndkDirectory
+    val abis = if (enableCortexPreview || enableLinuxPreview) "arm64-v8a" else "arm64-v8a,x86_64"
+    inputs.file(script)
+    inputs.dir(sources)
+    inputs.property("abis", abis)
+    inputs.property("ndkVersion", "29.0.13113456")
+    outputs.dir(cameraAcceleratorJni)
+    outputs.dir(cameraAcceleratorAssets)
+    doFirst {
+        commandLine("python3",script.absolutePath,"--ndk",ndk.get().asFile.absolutePath,
+            "--cache",layout.buildDirectory.dir("intermediates/cameraAccelerator").get().asFile.absolutePath,
+            "--jni",cameraAcceleratorJni.get().asFile.absolutePath,"--assets",cameraAcceleratorAssets.get().asFile.absolutePath,
+            "--sources",sources.absolutePath,"--abis",abis)
+    }
+}
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw, prepareCameraAccelerators) }
 
 cargo {
     module = "src/main/rust"

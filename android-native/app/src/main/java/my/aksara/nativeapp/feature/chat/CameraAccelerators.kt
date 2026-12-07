@@ -1,0 +1,81 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.PowerManager
+import androidx.annotation.Keep
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+
+@Keep internal object CameraAccelerators {
+    private val lock=Mutex()
+    private val loaded by lazy { runCatching { System.loadLibrary("aksara_camera_accelerator") }.isSuccess }
+    @Keep private external fun openVulkan(assets:AssetManager):Long
+    @Keep private external fun closeVulkan(handle:Long)
+    @Keep private external fun tileVulkan(handle:Long,pixels:IntArray,w:Int,h:Int):IntArray
+    @Keep private external fun halideDetail(pixels:IntArray,w:Int,h:Int):IntArray
+    private fun verify(context:Context){
+        val hash=MessageDigest.getInstance("SHA-256")
+        context.assets.open("camera-accelerator/realesrgan-x4plus.bin").use { input ->
+            val buf=ByteArray(64*1024)
+            while(true){val n=input.read(buf);if(n<0)break;hash.update(buf,0,n)}
+        }
+        check(hash.digest().joinToString(""){"%02x".format(it.toInt() and 255)}=="713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf")
+    }
+    suspend fun process(context:Context,uri:Uri,effect:CameraImageEffect,output:File)=withContext(Dispatchers.Default){
+        lock.withLock {
+            require(loaded){"Camera accelerator tidak tersedia."}
+            val power=context.getSystemService(PowerManager::class.java)
+            fun guard(){
+                val memory=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
+                require(!memory.lowMemory && memory.availMem>=512L*1024*1024){"Memori tidak mencukupi."}
+                require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"Peranti terlalu panas."}
+            }
+            guard()
+            val vulkan=effect==CameraImageEffect.VULKAN_SR
+            val src=CameraImagePipeline.decode(context,uri,if(vulkan) 1024 else 4096,if(vulkan) 500_000L else 8_000_000L)
+            try{
+                val w=src.width;val h=src.height
+                val result=Bitmap.createBitmap(w*(if(vulkan)4 else 1),h*(if(vulkan)4 else 1),Bitmap.Config.ARGB_8888)
+                try{
+                    if(vulkan){
+                        verify(context)
+                        val handle=openVulkan(context.assets);check(handle!=0L)
+                        try{
+                            val tile=128;val pad=16;val core=96
+                            val pixels=IntArray(tile*tile);val row=IntArray(w)
+                            for(y0 in 0 until h step core)for(x0 in 0 until w step core){
+                                currentCoroutineContext().ensureActive();guard()
+                                for(y in 0 until tile){
+                                    src.getPixels(row,0,w,0,(y0+y-pad).coerceIn(0,h-1),w,1)
+                                    for(x in 0 until tile)pixels[y*tile+x]=row[(x0+x-pad).coerceIn(0,w-1)]
+                                }
+                                val up=tileVulkan(handle,pixels,tile,tile)
+                                check(up.size==512*512)
+                                val cw=minOf(core,w-x0)*4;val ch=minOf(core,h-y0)*4
+                                result.setPixels(up,pad*4*512+pad*4,512,x0*4,y0*4,cw,ch)
+                            }
+                        }finally{closeVulkan(handle)}
+                    }else{
+                        val pixels=IntArray(w*h)
+                        src.getPixels(pixels,0,w,0,0,w,h)
+                        val out=halideDetail(pixels,w,h);check(out.size==pixels.size)
+                        result.setPixels(out,0,w,0,0,w,h)
+                    }
+                    currentCoroutineContext().ensureActive();guard()
+                    output.outputStream().use{check(result.compress(Bitmap.CompressFormat.JPEG,96,it))}
+                }finally{result.recycle()}
+            }catch(failure:Throwable){output.delete();throw failure}
+            finally{src.recycle()}
+        }
+    }
+}
