@@ -12,7 +12,6 @@ import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
-import my.aksara.nativeapp.core.network.NativeSemanticRetrieval
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -60,8 +59,11 @@ internal object McpChatTools {
     suspend fun run(context: Context, api: ChatApi, question: String,
                     approve: suspend (Approval) -> Boolean,
                     progress: (String, String) -> Unit): ChatEvent.Done? {
+        if (targets(question, McpPublicCatalog.entries.map { it.id }.toSet()).isEmpty() && !explicitRequest(question)) return null
         val service = McpIntegrationService.get(context)
-        val registrations = withContext(Dispatchers.IO) { service.registrations() }
+        val registrations = try { withContext(Dispatchers.IO) { service.registrations() } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { return if (explicitRequest(question)) unavailable("Registry MCP tidak tersedia.") else null }
         val ids = targets(question, registrations.map { it.id }.toSet())
         if (ids.isEmpty()) {
             return if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
@@ -110,7 +112,7 @@ internal object McpChatTools {
             val parsed = parse(response.optString("reply"))
             if (parsed == null) { failure = "Cadangan tool daripada provider tidak sah."; break }
             val answer = parsed.opt("answer") as? String
-            if (!answer.isNullOrBlank() && used.isNotEmpty()) {
+            if (!answer.isNullOrBlank() && used.isNotEmpty() && parsed.length() == 1) {
                 return ChatEvent.Done(answer.take(16000), selectionProvider.ifBlank { "aksara_local" }, emptyList(),
                     model = selectionModel, researchStatus = "mcp_result", toolsUsed = used.toList(),
                     evidenceLevel = "no_external_evidence")
@@ -118,7 +120,7 @@ internal object McpChatTools {
             if (round == 2) break
             val index = parsed.opt("index") as? Number
             val args = parsed.optJSONObject("arguments")
-            if (index == null || index.toDouble() % 1.0 != 0.0 || index.toInt() !in visible || args == null) {
+            if (index == null || !index.toDouble().isFinite() || index.toDouble() != index.toInt().toDouble() || index.toInt() !in visible || args == null) {
                 failure = "Tiada cadangan panggilan MCP yang sah."; break
             }
             val candidate = candidates[index.toInt()]
