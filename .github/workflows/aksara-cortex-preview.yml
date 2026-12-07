@@ -415,7 +415,11 @@ jobs:
             mode=(-PaksaraStableCortex=true)
             export AKSARA_CORTEX_VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
           fi
-          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraCortexBasic=true "${mode[@]}" assembleDebug
+          # AGP incremental ZIP updates may retain the removed multi-GiB entry as
+          # unused space. Start Basic packaging from an empty output and fresh
+          # incremental state, without rebuilding the workstation.
+          rm -rf app/build/outputs/apk/debug app/build/intermediates/incremental
+          gradle --no-daemon --no-build-cache --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraCortexBasic=true "${mode[@]}" assembleDebug
           apk=app/build/outputs/apk/debug/app-debug.apk
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           if [[ "$stable" == true ]]; then
@@ -434,6 +438,7 @@ jobs:
           diff <(grep '^Signer #1 certificate SHA-256 digest:' ../delivery/APK-SIGNATURE.txt) <(grep '^Signer #1 certificate SHA-256 digest:' ../delivery/BASIC-APK-SIGNATURE.txt)
           diff <(grep '^package:' ../delivery/APK-METADATA.txt) <(grep '^package:' ../delivery/BASIC-APK-METADATA.txt)
           python3 -m unittest discover -s ci -p test_verify_dual_distribution.py
+          stat -c "%n: %s bytes" "$full" "$apk"
           python3 ci/verify_dual_distribution.py "$full" "$apk" "$tag"
           python3 ci/inventory_release_payload.py --apk "$apk" --source-commit "$GITHUB_SHA" --output ../delivery/basic-inventory
           (cd ../delivery && sha256sum -- *.apk *.tar.gz *APK-SIGNATURE.txt *APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv basic-inventory/release-payload-inventory.json basic-inventory/release-payload-inventory.csv > SHA256SUMS)

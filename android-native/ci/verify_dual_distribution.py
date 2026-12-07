@@ -22,6 +22,7 @@ def verify(full_path, basic_path, tag):
         assert full.read(MANIFEST) == basic.read(MANIFEST)
         manifest = json.loads(basic.read(MANIFEST))
         assert full.getinfo(PAYLOAD).file_size == manifest["payloadBytes"]
+        payload_zip_bytes = full.getinfo(PAYLOAD).compress_size
         assert digest(full, PAYLOAD) == manifest["payloadSha256"]
         descriptor = json.loads(basic.read(DOWNLOAD))
         assert descriptor["url"] == ("https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/" + tag + "/bootstrap-arm64.tar.zst")
@@ -30,7 +31,17 @@ def verify(full_path, basic_path, tag):
         assert content(f) == content(b), (content(f)-content(b), content(b)-content(f))
         for name in sorted(content(f)):
             assert digest(full, name) == digest(basic, name), "Edition mismatch: " + name
-    assert Path(basic_path).stat().st_size < Path(full_path).stat().st_size
+    full_bytes = Path(full_path).stat().st_size
+    basic_bytes = Path(basic_path).stat().st_size
+    saved = full_bytes - basic_bytes
+    # A missing ZIP entry alone is insufficient: incremental ZIP writers can
+    # leave its old bytes as unused padding. Permit bounded signing/alignment
+    # overhead, but require real savings proportional to the removed payload.
+    required_savings = max(1, payload_zip_bytes - 16 * 1024 * 1024)
+    assert saved >= required_savings, (
+        f"Basic APK not compact: full={full_bytes}, basic={basic_bytes}, "
+        f"payload_zip={payload_zip_bytes}, saved={saved}, required={required_savings}"
+    )
     print("Basic/Full application parity and pinned workstation verified")
 
 if __name__ == "__main__":

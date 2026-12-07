@@ -30,6 +30,14 @@ class DistributionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(AssertionError):
                 dual.verify(*self.make(directory,change=True),"test")
+    def test_removed_payload_must_reduce_physical_apk_size(self):
+        with tempfile.TemporaryDirectory() as directory:
+            full, basic = self.make(directory)
+            # ZIP can carry arbitrary bytes before the local entries; the archive
+            # still reads correctly despite retaining unwanted payload-sized space.
+            basic.write_bytes(b"x" * full.stat().st_size + basic.read_bytes())
+            with self.assertRaisesRegex(AssertionError, "not compact"):
+                dual.verify(full,basic,"test")
     def test_corrupt_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(AssertionError):
