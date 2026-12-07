@@ -1,0 +1,120 @@
+name: Workstation independent cold-build audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [audit/master-root-integration]
+    paths: ['.github/workflows/workstation-reproducibility.yml']
+permissions:
+  contents: read
+  attestations: read
+concurrency:
+  group: workstation-cold-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cold-build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [a, b]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+      - name: Install cold-build tools
+        run: |
+          command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.24.2'
+          cache: false
+      - name: Build independently without a restored workstation cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash android-native/scripts/prepare-cortex-preview.sh
+          bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
+      - name: Collect actual archive and package evidence
+        env:
+          LEG: ${{ matrix.leg }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - "$RUNNER_TEMP/workstation" <<'PY'
+          import hashlib, json, os, pathlib, sys
+          sys.path.insert(0,'android-native/ci')
+          from inventory_release_payload import tar_inventory, verify_package_manifest
+          root=pathlib.Path(sys.argv[1])
+          archive=root/'bootstrap-arm64.tar.zst'
+          manifest=json.loads((root/'workstation-manifest.json').read_text())
+          with archive.open('rb') as f:
+              digest=hashlib.file_digest(f,'sha256').hexdigest()
+          assert manifest['payloadSha256']==digest and manifest['payloadBytes']==archive.stat().st_size
+          rows,packages,_=tar_inventory(archive)
+          verification=verify_package_manifest(packages,root/'ubuntu-packages.tsv')
+          report={'source_commit':os.environ['GITHUB_SHA'],
+              'run_id':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],
+              'leg':os.environ['LEG'],'workstation_cache_restored':False,
+              'inputs':[{'kind':'rootfs_archive','bytes':archive.stat().st_size,'sha256':digest}],
+              'rootfs_packages':packages,'manifest':manifest,'package_verification':verification}
+          pathlib.Path('evidence/inventory.json').write_text(json.dumps(report,sort_keys=True))
+          pathlib.Path('evidence/file-hashes.json').write_text(json.dumps(
+              {r['path']:r['sha256'] for r in rows},sort_keys=True))
+          PY
+          cp "$RUNNER_TEMP/workstation/"{apt-index-sha256.txt,apt-index-uris.txt,ubuntu-packages.tsv,final-archive-smoke.txt,offline-repair-smoke.txt} evidence/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cold-workstation-${{ matrix.leg }}
+          path: evidence/
+          if-no-files-found: error
+  compare:
+    needs: cold-build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: cold-workstation-*
+          path: evidence
+      - name: Compare independent archive bytes and package versions
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib,sys
+          sys.path.insert(0,'android-native/ci')
+          from inventory_release_payload import compare_workstation_inventories
+          root=pathlib.Path('evidence')
+          a,b=[json.loads((root/f'cold-workstation-{leg}'/'inventory.json').read_text()) for leg in ('a','b')]
+          assert a['leg']=='a' and b['leg']=='b'
+          for item in (a,b):
+              assert item['source_commit']==os.environ['GITHUB_SHA']
+              assert item['run_id']==os.environ['GITHUB_RUN_ID']
+              assert item['attempt']==os.environ['GITHUB_RUN_ATTEMPT']
+              assert item['workstation_cache_restored'] is False
+          report=compare_workstation_inventories(a,b)
+          report['independent_cold_builds_verified']=True
+          fields=('aptSnapshot','aptIndexReceiptSha256','ghCommit','pnpmIntegrity','cortexBaseSha256','cortexOverlaySha256','cortexUpstreamApkSha256')
+          report['pinned_inputs_match']=all(a['manifest'].get(f) and a['manifest'][f]==b['manifest'].get(f) for f in fields)
+          x,y=[json.loads((root/f'cold-workstation-{leg}'/'file-hashes.json').read_text()) for leg in ('a','b')]
+          drift=[p for p in sorted(set(x)|set(y)) if x.get(p)!=y.get(p)]
+          report['changed_regular_file_count']=len(drift)
+          report['changed_regular_files']=drift
+          pathlib.Path('workstation-reproducibility.json').write_text(json.dumps(report,indent=2,sort_keys=True))
+          print(json.dumps({k:v for k,v in report.items() if k!='changed_regular_files'},indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workstation-reproducibility-report
+          path: workstation-reproducibility.json
+          if-no-files-found: error
+      - name: Require actual equality before claiming byte reproducibility
+        run: |
+          python3 - <<'PY'
+          import json
+          with open('workstation-reproducibility.json') as f: r=json.load(f)
+          assert r['pinned_inputs_match'] and r['installed_package_versions_match'] and r['rootfs_bytes_match'], 'Independent cold builds differ; inspect uploaded report'
+          PY
