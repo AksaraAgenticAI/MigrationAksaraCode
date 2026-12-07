@@ -199,6 +199,10 @@ test("PDF document intelligence stays local and bounded before semantic retrieva
 });
 
 
+test("Camera Vision dialog receives the workspace backdrop composition local",()=>{
+ const screen=read("feature/chat/AksaraScreen.kt");
+ assert.match(screen,/if\(cameraVisionOpen\)\s*\{\s*\/\/ CameraVisionDialog is a sibling of AksaraScreen[\s\S]*?CompositionLocalProvider\(LocalBackdrop provides workspaceBackdrop\)\s*\{\s*CameraVisionDialog/);
+});
 test("Camera Vision failures can be copied from local diagnostics without ADB",()=>{
  const diagnostics=read("feature/chat/CameraVisionDiagnostics.kt");
  const camera=read("feature/chat/CameraVisionDialog.kt");
