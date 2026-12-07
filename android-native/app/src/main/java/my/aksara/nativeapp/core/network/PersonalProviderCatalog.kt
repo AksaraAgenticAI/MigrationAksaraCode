@@ -33,7 +33,7 @@ internal object PersonalProviderCatalog {
             val methods=row.optJSONArray("supportedGenerationMethods")?:JSONArray()
             val supported=(0 until minOf(methods.length(),32)).map{methods.optString(it)}.filter{it.isNotBlank()}.toSet()
             val reasoning=mutableSetOf<String>()
-            var toolCalling=false
+            var toolCalling=PersonalToolSelection.documentedSupport(providerId,id,supported)
             if(providerId=="openrouter"){
                 val parameters=row.optJSONArray("supported_parameters")?:JSONArray()
                 val advertised=(0 until minOf(parameters.length(),128)).map{parameters.optString(it)}.toSet()
