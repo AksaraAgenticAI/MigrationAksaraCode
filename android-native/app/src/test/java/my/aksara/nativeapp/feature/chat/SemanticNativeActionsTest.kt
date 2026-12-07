@@ -13,7 +13,7 @@ class SemanticNativeActionsTest {
     }
     @Test fun rejectUnsupportedActionsAndNegations() {
         val image=NativeActionDirective("studio.generate","flower","gemini","model")
-        for(q in listOf("jangan jana gambar","buat prompt gambar","cara generate image","ubah imej tadi","/agent native: jana image bunga"))assertNull(q,SemanticNativeActions.plan(image,q))
+        for(q in listOf("jangan jana gambar","buat prompt gambar","cara generate image","ubah imej tadi","/agent native: jana image bunga","Aku nak kau jangan jana gambar","Terangkan cara generate image","Aku mahu contoh untuk jana gambar","Please don't generate an image"))assertNull(q,SemanticNativeActions.plan(image,q))
         assertNull(SemanticNativeActions.plan(image.copy(action="shell.exec"),"jalankan skrip"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt=""),"jana image"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt="x".repeat(851)),"jana image"))

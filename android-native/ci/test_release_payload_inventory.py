@@ -1,4 +1,4 @@
-import importlib.util, io, json, pathlib, sys, tempfile, tarfile, unittest, zipfile
+import importlib.util, io, json, pathlib, shutil, subprocess, sys, tempfile, tarfile, unittest, zipfile
 from unittest.mock import patch
 SCRIPT = pathlib.Path(__file__).with_name('inventory_release_payload.py')
 spec = importlib.util.spec_from_file_location('inventory_release_payload', SCRIPT)
@@ -45,6 +45,28 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(binary['package_sources'][0]['Version'],'5.2')
             self.assertEqual(binary['copyright_evidence'][0]['path'],'usr/share/doc/bash/copyright')
             self.assertEqual(len(docs),1)
+
+    def test_streaming_apk_does_not_use_read_all(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d)/'app.apk'
+            with zipfile.ZipFile(p,'w') as z:
+                z.writestr('assets/large.bin',b'x'*(3*1024*1024))
+            with patch.object(zipfile.ZipFile,'read',side_effect=AssertionError('must stream')):
+                rows=mod.apk_inventory(p)
+            self.assertEqual(rows[0]['bytes'],3*1024*1024)
+
+    @unittest.skipUnless(shutil.which('zstd'),'zstd decoder unavailable')
+    def test_zstd_rootfs_is_streamed(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d)/'root.tar'
+            archive=p.with_suffix('.tar.zst')
+            with tarfile.open(p,'w') as t:
+                data=b'Package: bash\nVersion: 5\nArchitecture: arm64\n\n'
+                info=tarfile.TarInfo('var/lib/dpkg/status');info.size=len(data);t.addfile(info,io.BytesIO(data))
+            subprocess.run(['zstd','-q',str(p),'-o',str(archive)],check=True)
+            rows,packages,docs=mod.tar_inventory(archive)
+            self.assertEqual(packages[0]['Package'],'bash')
+            self.assertEqual(rows[0]['bytes'],len(data))
 
     def test_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as d:

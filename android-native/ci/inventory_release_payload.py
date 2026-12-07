@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Hash inventory for the exact APK and optional Kali rootfs archive.
+"""Streaming hash inventory for the exact APK and optional Linux rootfs archive.
 
 Evidence collection only. Unknown source/license mappings remain explicit.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, pathlib, re, tarfile, zipfile
+import argparse, csv, hashlib, json, pathlib, re, subprocess, tarfile, zipfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 IMAGE={'.png','.jpg','.jpeg','.webp','.gif','.svg','.avif','.heic'}
@@ -15,6 +16,38 @@ NATIVE={'.so','.dll','.dylib','.a'}
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+def stream_hash(source):
+    digest=hashlib.sha256()
+    count=0
+    while chunk:=source.read(1024*1024):
+        digest.update(chunk)
+        count+=len(chunk)
+    return count,digest.hexdigest()
+
+def file_hash(path):
+    with path.open('rb') as f:
+        return stream_hash(f)[1]
+
+@contextmanager
+def open_tar(path):
+    if path.suffix.lower()!='.zst':
+        with tarfile.open(path,'r|*') as t:
+            yield t
+        return
+    # Python 3.12 tarfile does not support zstd. Stream via the installed
+    # decoder, never expand the rootfs into the runner filesystem.
+    with subprocess.Popen(['zstd','-q','-d','-c','--',str(path)],stdout=subprocess.PIPE) as p:
+        try:
+            with tarfile.open(fileobj=p.stdout,mode='r|') as t:
+                yield t
+            while p.stdout.read(1024*1024):
+                pass
+            if p.wait()!=0: raise SystemExit('Rootfs zstd decompression failed')
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
 
 def classify(name: str) -> str:
     p=pathlib.PurePosixPath(name); low=name.lower(); ext=p.suffix.lower()
@@ -27,31 +60,44 @@ def classify(name: str) -> str:
     if low.startswith('assets/') and ext in {'.sh','.py','.js','.mjs','.cjs'}: return 'bundled_tool_or_script'
     return 'application_resource_or_other'
 
-def record(name, data, origin):
-    return {'path':name,'category':classify(name),'bytes':len(data),'sha256':sha(data),
+def record(name, size, digest, origin):
+    return {'path':name,'category':classify(name),'bytes':size,'sha256':digest,
             'origin':origin,'license_evidence':'not mapped automatically; manual review required'}
 
 def apk_inventory(path):
     rows=[]
     with zipfile.ZipFile(path) as z:
-        bad=z.testzip()
-        if bad: raise SystemExit(f'Corrupt APK entry: {bad}')
+        seen=set()
         for info in sorted(z.infolist(),key=lambda x:x.filename):
+            if info.filename in seen: raise SystemExit(f'Duplicate APK entry: {info.filename}')
+            seen.add(info.filename)
             if not info.is_dir():
-                rows.append(record(info.filename,z.read(info),'APK entry; map to Gradle/SBOM or project asset provenance'))
+                # Reading to EOF also verifies the ZIP CRC.
+                with z.open(info) as f:
+                    size,digest=stream_hash(f)
+                if size!=info.file_size: raise SystemExit(f'APK entry size mismatch: {info.filename}')
+                rows.append(record(info.filename,size,digest,'APK entry; map to Gradle/SBOM or project asset provenance'))
     return rows
 
 def tar_inventory(path):
     rows=[]; packages=[]; package_docs={}; owners={}
-    with tarfile.open(path,'r:*') as t:
+    with open_tar(path) as t:
         for m in t:
             name=m.name.removeprefix('./').lstrip('/')
             if '..' in pathlib.PurePosixPath(name).parts: raise SystemExit(f'Unsafe archive path: {name}')
             if not m.isfile(): continue
             f=t.extractfile(m)
             if f is None: continue
-            data=f.read()
-            rows.append(record(name,data,'Kali ARM64 rootfs archive; dpkg ownership mapped where available'))
+            metadata=name=='var/lib/dpkg/status' or (name.startswith('var/lib/dpkg/info/') and name.endswith('.list'))
+            with f:
+                if metadata:
+                    if m.size>32*1024*1024: raise SystemExit(f'Oversized dpkg metadata: {name}')
+                    data=f.read()
+                    size,digest=len(data),sha(data)
+                else:
+                    size,digest=stream_hash(f)
+            if size!=m.size: raise SystemExit(f'Rootfs member size mismatch: {name}')
+            rows.append(record(name,size,digest,'Linux ARM64 rootfs archive; dpkg ownership mapped where available'))
             if name.startswith('var/lib/dpkg/info/') and name.endswith('.list'):
                 pkg=pathlib.PurePosixPath(name).name[:-5]
                 for owned in data.decode('utf-8','replace').splitlines():
@@ -66,15 +112,18 @@ def tar_inventory(path):
                     if fields.get('Package'):
                         packages.append({k:fields.get(k,'') for k in ('Package','Version','Architecture','Source','Status')})
             if name.startswith('usr/share/doc/') and name.endswith('/copyright'):
-                package_docs[name]=sha(data)
-    pkg_by_name={p['Package']:p for p in packages}
+                package_docs[name]=digest
+    pkg_by_name={}
+    for package in packages:
+        pkg_by_name[package['Package']+':'+package['Architecture']]=package
+        pkg_by_name.setdefault(package['Package'],package)
     for row in rows:
         names=owners.get(row['path'],[])
         if names:
             row['dpkg_owners']=names
             row['package_sources']=[pkg_by_name.get(n,{}) for n in names]
             for n in names:
-                doc='usr/share/doc/'+n+'/copyright'
+                doc='usr/share/doc/'+n.split(':',1)[0]+'/copyright'
                 if doc in package_docs:
                     row.setdefault('copyright_evidence',[]).append({'path':doc,'sha256':package_docs[doc]})
     return rows,packages,package_docs
@@ -89,11 +138,11 @@ def main():
     if not re.fullmatch(r'[0-9a-f]{40}',a.source_commit): raise SystemExit('source commit must be a full lowercase SHA')
     if not a.apk.is_file() or a.apk.stat().st_size==0: raise SystemExit('APK missing or empty')
     rows=apk_inventory(a.apk); packages=[]; docs={}
-    inputs=[{'kind':'apk','file':a.apk.name,'bytes':a.apk.stat().st_size,'sha256':sha(a.apk.read_bytes())}]
+    inputs=[{'kind':'apk','file':a.apk.name,'bytes':a.apk.stat().st_size,'sha256':file_hash(a.apk)}]
     if a.archive:
         if not a.archive.is_file(): raise SystemExit('rootfs archive missing')
         more,packages,docs=tar_inventory(a.archive); rows.extend(more)
-        inputs.append({'kind':'rootfs_archive','file':a.archive.name,'bytes':a.archive.stat().st_size,'sha256':sha(a.archive.read_bytes())})
+        inputs.append({'kind':'rootfs_archive','file':a.archive.name,'bytes':a.archive.stat().st_size,'sha256':file_hash(a.archive)})
     categories={}
     for row in rows: categories[row['category']]=categories.get(row['category'],0)+1
     result={'schema':'aksara.release-payload-inventory.v1','generated_at':datetime.now(timezone.utc).isoformat(),

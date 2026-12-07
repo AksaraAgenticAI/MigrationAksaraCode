@@ -10,8 +10,12 @@ import org.json.JSONObject
 /** Model selects intent; the app retains authority over typed execution and permissions. */
 internal object SemanticNativeActions {
     private val veto=Regex("""^\s*(?:(?:tolong|please|boleh kau)\s+)?(?:jangan|don't|do not|stop|cancel|batalkan|bukan nak|tak nak|cara|how to|tutorial|apa itu|what is|terangkan|explain|tulis prompt|buat prompt|write a prompt|write code|tulis kod|ubah imej|edit (?:the )?image|cari gambar|find (?:an? )?image)\b""",RegexOption.IGNORE_CASE)
+    private val generationDenied=Regex("""\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|anda|please|tolong)\s+)?(?:jana|generate|hasilkan|buat|create|draw|lukis|gambarkan|render)\b|\b(?:contoh|example|terangkan|explain|tutorial|panduan|cara|how to|prompt)\s+(?:untuk\s+|for\s+)?(?:jana|generate|hasilkan|buat|create|draw|lukis|gambarkan|render)\b""",RegexOption.IGNORE_CASE)
     fun plan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan?{
         if(question.isBlank()||question.length>1200||question.trimStart().startsWith("/")||veto.containsMatchIn(question))return null
+        // A model directive cannot turn a quoted instruction, negative request
+        // or request to explain a feature into an actual generation operation.
+        if(action.action=="studio.generate"&&generationDenied.containsMatchIn(question))return null
         val tool=when(action.action){
             "studio.generate"->NativeToolRouter.Tool.STUDIO_GENERATE
             "studio.history"->NativeToolRouter.Tool.STUDIO

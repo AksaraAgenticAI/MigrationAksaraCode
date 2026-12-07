@@ -44,3 +44,8 @@ Release integrity: Cortex APK verification checks the exported local PTY provena
 - External blockers remain: deployment credentials, actual production gateway contract, physical-device tests and independently reproducible Ubuntu package inputs/upstream license clearance. Do not report all as closed.
 
 Additional lifecycle review: the isolated runtime client has a 15s end-to-end admission/binding/response timeout, independent of its 6s service watchdog. Destroying a service invalidates its owner and removes its watchdog, and a shell process published concurrently with destruction is terminated. No new service or runtime is introduced. Actual Binder lifecycle/device tests remain required.
+
+## Third-pass credential, execution and inventory review
+- Shared Device Link memory now respects the same sensitive-query exclusion as locally selected notes. This is a conservative heuristic, not a general DLP guarantee.
+- Semantic image execution rejects additional explicit negative/instructional requests without removing supported natural-language generation. Cortex approval decisions publish via atomic no-replace hard-link creation in the existing private job directory; this preserves the first decision rather than allowing an atomic rename to overwrite it. It does not turn the guest into a security sandbox. Bearer log redaction runs before generic label redaction.
+- Release inventory hashes ZIP entries and archive files in bounded chunks, rejects duplicate APK entries, and streams Zstandard Ubuntu tar payloads without extracting to disk. The Full job records actual dpkg package/version/source and available copyright evidence alongside its APK inventory. This is evidence, not legal clearance. No changes to the workstation recipe/cache inputs.

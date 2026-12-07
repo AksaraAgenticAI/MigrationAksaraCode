@@ -366,6 +366,7 @@ jobs:
           cp "$apk" delivery/Aksara-Full-arm64.apk
           python3 android-native/ci/inventory_release_payload.py \
             --apk "$apk" \
+            --archive workstation-payload/bootstrap-arm64.tar.zst \
             --source-commit "$GITHUB_SHA" \
             --output delivery
           cp workstation-payload/{workstation-manifest.json,ubuntu-packages.tsv,offline-smoke.txt,final-archive-smoke.txt,offline-repair-smoke.txt,dpkg-audit.txt} delivery/
