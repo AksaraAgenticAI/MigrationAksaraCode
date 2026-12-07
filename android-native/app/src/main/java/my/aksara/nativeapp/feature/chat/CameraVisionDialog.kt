@@ -168,6 +168,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var iso by remember { mutableIntStateOf(100) }
     var shutterNs by remember { mutableLongStateOf(10_000_000L) }
     var manualUpdating by remember { mutableStateOf(false) }
+    var manualFocus by remember { mutableStateOf(false) }
+    var focusDistance by remember { mutableFloatStateOf(0f) }
+    var whiteBalance by remember { mutableStateOf<Int?>(null) }
+    var stabilization by remember { mutableStateOf(true) }
+    var stabilizationAvailable by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(true) }
 
     fun fail(stage: String, failure: Throwable) {
@@ -251,7 +256,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
-    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality) {
+    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization) {
         val previewView = view
         if (!permitted || selected != null || previewView == null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -266,6 +271,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             torch = false
             exposure = 0
             manualExposure = false
+            manualFocus = false
+            focusDistance = 0f
+            whiteBalance = null
+            stabilizationAvailable = false
             manualUpdating = false
             sensorProfile = null
             error = null
@@ -326,7 +335,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     val chosen = if (quality in availableQualities) quality else availableQualities.firstOrNull() ?: Quality.FHD
                     val recorder = Recorder.Builder().setQualitySelector(QualitySelector.fromOrderedList(
                         listOf(chosen), FallbackStrategy.lowerQualityOrHigherThan(chosen))).build()
-                    val vc = VideoCapture.withOutput(recorder).apply { targetRotation = rotation }
+                    stabilizationAvailable = info?.let { Recorder.getVideoCapabilities(it).isStabilizationSupported } == true &&
+                        chosen != Quality.UHD
+                    val vc = VideoCapture.Builder(recorder).setTargetRotation(rotation)
+                        .setVideoStabilizationEnabled(stabilization && stabilizationAvailable).build()
                     owned.add(vc)
                     video = vc
                 } else {
@@ -411,6 +423,25 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         }
     }
 
+    fun configurePro(ae: Boolean, focus: Boolean, wb: Int?) {
+        val active = camera ?: return
+        val token = session ?: return
+        if (manualUpdating || busy || !streaming) return
+        manualUpdating = true
+        scope.launch {
+            try {
+                CameraSensorControl.configure(active, iso.takeIf { ae }, shutterNs.takeIf { ae },
+                    focusDistance.takeIf { focus }, wb).awaitCamera(context)
+                if (session === token) {
+                    manualExposure = ae
+                    manualFocus = focus
+                    whiteBalance = wb
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { if (session === token) fail("Manual sensor", failure) }
+            finally { if (session === token) manualUpdating = false }
+        }
+    }
     fun setZoom(value: Float) {
         val c = camera ?: return
         val z = c.cameraInfo.zoomState.value ?: return
@@ -756,33 +787,41 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     sensorProfile?.let { profile ->
                         Text(profile.summary, color = Color.LightGray, fontSize = 11.sp)
+                        if (profile.focusMax > 0f) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AksaraButton(if (manualFocus) "Auto AF" else "Manual AF", {
+                                    configurePro(manualExposure, !manualFocus, whiteBalance)
+                                }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
+                                if (manualFocus) AksaraButton("Apply focus", {
+                                    configurePro(manualExposure, true, whiteBalance)
+                                }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
+                            }
+                            if (manualFocus) {
+                                Text("Focus ${"%.2f".format(focusDistance)} D", color = Color.White, fontSize = 11.sp)
+                                Slider(value = focusDistance, onValueChange = { focusDistance = it },
+                                    valueRange = 0f..profile.focusMax, enabled = !busy && !manualUpdating)
+                            }
+                        }
+                        if (profile.whiteBalanceModes.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("WB", color = Color.LightGray, modifier = Modifier.padding(6.dp))
+                                profile.whiteBalanceModes.forEach { wb ->
+                                    val auto = wb == android.hardware.camera2.CaptureRequest.CONTROL_AWB_MODE_AUTO
+                                    Text(CameraWhiteBalance.labels[wb].orEmpty(),
+                                        color = if (whiteBalance == wb || (whiteBalance == null && auto)) Color.White else Color.Gray,
+                                        modifier = Modifier.clickable(enabled = streaming && !busy && !manualUpdating) {
+                                            configurePro(manualExposure, manualFocus, wb.takeUnless { auto })
+                                        }.padding(6.dp))
+                                }
+                            }
+                        }
                         if (profile.manual && profile.isoMin < profile.isoMax && profile.shutterMin < profile.shutterMax) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AksaraButton(if (manualExposure) "Auto AE" else "Manual AE", {
-                                    val active = camera ?: return@AksaraButton
-                                    val token = session
-                                    manualUpdating = true
-                                    scope.launch {
-                                        try {
-                                            val target = !manualExposure
-                                            if (target) CameraSensorControl.apply(active, iso, shutterNs).awaitCamera(context)
-                                            else CameraSensorControl.auto(active).awaitCamera(context)
-                                            if (session === token) manualExposure = target
-                                        } catch (cancelled: CancellationException) { throw cancelled }
-                                        catch (failure: Exception) { if (session === token) fail("Manual sensor", failure) }
-                                        finally { if (session === token) manualUpdating = false }
-                                    }
+                                    configurePro(!manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
                                 if (manualExposure) AksaraButton("Apply", {
-                                    val active = camera ?: return@AksaraButton
-                                    val token = session
-                                    manualUpdating = true
-                                    scope.launch {
-                                        try { CameraSensorControl.apply(active, iso, shutterNs).awaitCamera(context) }
-                                        catch (cancelled: CancellationException) { throw cancelled }
-                                        catch (failure: Exception) { if (session === token) fail("Manual sensor", failure) }
-                                        finally { if (session === token) manualUpdating = false }
-                                    }
+                                    configurePro(manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = !busy && !manualUpdating)
                             }
                             if (manualExposure) {
@@ -850,6 +889,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                             }.padding(6.dp))
                         }
                     }
+                    if (stabilizationAvailable) Text(if (stabilization) "Stabilization On" else "Stabilization Off",
+                        color = Color.White, modifier = Modifier.clickable(enabled = !busy) { stabilization = !stabilization }.padding(6.dp))
                     Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
                         modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
                 }

@@ -12,7 +12,8 @@ import com.google.common.util.concurrent.ListenableFuture
 
 internal data class CameraSensorProfile(
     val manual: Boolean, val isoMin: Int, val isoMax: Int,
-    val shutterMin: Long, val shutterMax: Long, val summary: String
+    val shutterMin: Long, val shutterMax: Long, val summary: String,
+    val focusMax: Float, val whiteBalanceModes: List<Int>
 )
 
 /** Direct Camera2 access through CameraX; never opens a second camera device. */
@@ -32,19 +33,48 @@ internal object CameraSensorControl {
             if (size != null) append("%.1f MP".format(size.width.toLong()*size.height/1_000_000.0))
             if (lenses.isNotEmpty()) { if (isNotEmpty()) append("   "); append(lenses.joinToString(" / ") { "%.1f mm".format(it) }) }
         }
+        val af = c.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
+        val focus = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+        val wb = c.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES) ?: intArrayOf()
         return CameraSensorProfile(manual, iso?.lower ?: 100, iso?.upper ?: 100,
-            (duration?.lower ?: 1L).coerceAtLeast(1L), upper, summary)
+            (duration?.lower ?: 1L).coerceAtLeast(1L), upper, summary,
+            if (manual && CaptureRequest.CONTROL_AF_MODE_OFF in af) focus.coerceAtLeast(0f) else 0f,
+            wb.filter { it in CameraWhiteBalance.labels.keys })
     }
-    fun apply(camera: Camera, iso: Int, shutterNs: Long): ListenableFuture<Void> {
+    fun configure(camera: Camera, iso: Int?, shutterNs: Long?, focus: Float?, wb: Int?): ListenableFuture<Void> {
         val p = profile(camera.cameraInfo)
-        require(p.manual && iso in p.isoMin..p.isoMax && shutterNs in p.shutterMin..p.shutterMax)
         val options = CaptureRequestOptions.Builder()
-            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-            .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
-            .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, shutterNs)
-            .build()
-        return Camera2CameraControl.from(camera.cameraControl).setCaptureRequestOptions(options)
+        require((iso == null) == (shutterNs == null))
+        if (iso != null && shutterNs != null) {
+            require(p.manual && iso in p.isoMin..p.isoMax && shutterNs in p.shutterMin..p.shutterMax)
+            options.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
+                .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, shutterNs)
+        }
+        if (focus != null) {
+            require(p.focusMax > 0f && focus in 0f..p.focusMax)
+            options.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
+        }
+        if (wb != null) {
+            require(wb in p.whiteBalanceModes)
+            options.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, wb)
+        }
+        val control = Camera2CameraControl.from(camera.cameraControl)
+        return if (iso == null && focus == null && wb == null) control.clearCaptureRequestOptions()
+            else control.setCaptureRequestOptions(options.build())
     }
-    fun auto(camera: Camera): ListenableFuture<Void> =
-        Camera2CameraControl.from(camera.cameraControl).clearCaptureRequestOptions()
+}
+
+internal object CameraWhiteBalance {
+    val labels = linkedMapOf(
+        CaptureRequest.CONTROL_AWB_MODE_AUTO to "Auto",
+        CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT to "Daylight",
+        CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT to "Cloudy",
+        CaptureRequest.CONTROL_AWB_MODE_SHADE to "Shade",
+        CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT to "Tungsten",
+        CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT to "Fluorescent",
+        CaptureRequest.CONTROL_AWB_MODE_WARM_FLUORESCENT to "Warm",
+        CaptureRequest.CONTROL_AWB_MODE_TWILIGHT to "Twilight"
+    )
 }
