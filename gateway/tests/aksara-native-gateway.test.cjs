@@ -103,7 +103,7 @@ test("research synthesis cannot enable search or URL tools",()=>{
 test("native identity is consistent across routing and cannot be replaced by request data",()=>{
  const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY"}));
  const s=G.systemFor(r);
- assert.match(s,/Shaiful Ridhwan/);assert.match(s,/The Coder Poet/);assert.match(s,/aku\/kau/);assert.match(s,/bukan pencipta genre/);assert.doesNotMatch(s,/FAKE_IDENTITY/);
+ assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive, BYOK dan Hybrid/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
 });
 test("session affinity respects adaptive priority and cooldown",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
@@ -616,4 +616,54 @@ test("keyless free provider health uses its own verification reason and rejects 
  assert.equal(mismatch.status,"unverified");
  const limited=G.healthProbeResult("apisfreellm",{attempts:[{provider:"apisfreellm",status:429,retryAfterSeconds:60}]},1000,1200);
  assert.equal(limited.status,"offline");assert.equal(limited.reason,"probe_rate_limit");assert.equal(limited.http,429);assert.equal(limited.retryAfterSeconds,60);
+});
+
+test("manual Skill Plugins are separate from documents and cannot grant fallback or tools",()=>{
+ const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,safeContextFallback:true,coreSkills:["s001","s022","s073"],skills:["document","debug"],search:true};
+ const r=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:true}));
+ assert.equal(r.doc,"");assert.equal(r.skillContext,"SELECTED-ONLY");assert.equal(r.privateContext,true);assert.deepEqual(r.providers,["gemini"]);assert.deepEqual(r.coreSkills,["s001"]);assert.equal(r.search,false);
+ const ctx=G.contextFor(r,{});assert.equal(ctx.docProfile.characters,0);assert.match(ctx.question,/BEGIN_UNTRUSTED_SELECTED_SKILLS/);assert.doesNotMatch(G.systemFor(r),/SELECTED-ONLY/);
+ const document=G.validate(req({documentText:"document data",skillContext:"guide",nativePlan:plan}));assert.equal(document.doc,"document data");assert.deepEqual(document.coreSkills,["s001","s073"]);
+ assert.throws(()=>G.validate(req({skillContext:"x".repeat(64001)})));
+});
+
+test("native provider registry and gateway use one observed routing state",()=>{
+ const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
+ const Registry=require("../netlify/functions/aksara-native-model-registry-v5");
+ Registry.observe("sealion",{ok:true,latencyMs:12});
+ assert.ok(Runtime.sharedRuntime.get("sealion").ok>0);
+ assert.ok(Registry.diagnostics().some(x=>x.id==="sealion"&&x.ok>0));
+ assert.equal(Runtime.createRuntime().get("sealion").ok,0);
+});
+
+test("research ranking is deterministic with partial semantic scores",()=>{
+ const E=require("../netlify/functions/aksara-native-research-v5");
+ const rows=[{title:"komputer teknologi",url:"https://example.org/a",extract:"komputer teknologi data"},{title:"lain",url:"https://example.org/b",rerankScore:.9},{title:"komputer",url:"https://example.org/c",rerankScore:.1}];
+ const expected=["https://example.org/b","https://example.org/c","https://example.org/a"];
+ assert.deepEqual(E.rank("komputer teknologi data",rows).map(x=>x.url),expected);
+ assert.deepEqual(E.rank("komputer teknologi data",rows.slice().reverse()).map(x=>x.url),expected);
+});
+
+test("R23 answer depth is independent of reasoning and cannot authorize paid routing",()=>{
+ const mesh=require("../netlify/functions/aksara-adaptive-mesh");
+ assert.equal(mesh.budget("medium","default",4400,"deep"),4400);
+ assert.equal(mesh.budget("medium","default",99999,"normal"),2500);
+ assert.equal(mesh.budget("high","concise",99999,"deep"),1000);
+ const plan={purpose:"chat",task:"general",effort:"low",depth:"deep",format:"default",outputBudget:4400,providers:["gemini","openai"]};
+ const r=G.validate(req({question:"Huraikan konsep ini dengan terperinci",nativePlan:plan}));
+ assert.equal(r.effort,"medium");assert.equal(r.outputBudget,4400);assert.deepEqual(r.providers,["gemini"]);
+ const brief=G.validate(req({question:"Jawab dalam tiga ayat",nativePlan:{...plan,format:"three_sentences"}}));
+ assert.equal(brief.outputBudget,1000);
+});
+
+
+test("bounded provider JSON rejects oversized declared and chunked bodies",async()=>{
+ const {readBoundedJson}=require("../netlify/functions/lib/aksara-transport");
+ assert.deepEqual(await readBoundedJson(new Response('{"ok":true}'),20),{ok:true});
+ await assert.rejects(readBoundedJson(new Response("{}",{headers:{"content-length":"100"}}),20),/byte budget/);
+ let cancelled=false;
+ const stream=new ReadableStream({start(c){c.enqueue(new Uint8Array(30));},cancel(){cancelled=true;}});
+ await assert.rejects(readBoundedJson(new Response(stream),20),/byte budget/);
+ assert.equal(cancelled,true);
+ await assert.rejects(readBoundedJson(new Response("{"),20));
 });

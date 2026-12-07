@@ -10,6 +10,8 @@ class VoiceContextSyncTest {
         // Do not retain a malformed user turn after output-language drift.
         assertTrue(VoiceContextSync.completedTurns("Sambung", "hola", true).isEmpty())
         assertTrue(VoiceContextSync.completedTurns("", "", false).isEmpty())
+        assertTrue(VoiceContextSync.completedTurns("User only", "", false).isEmpty())
+        assertTrue(VoiceContextSync.completedTurns("", "Assistant only", false).isEmpty())
     }
     @Test fun overlappingFragmentsDoNotRepeatWords() {
         assertEquals("Aku nak tahu pasal fizik kuantum",

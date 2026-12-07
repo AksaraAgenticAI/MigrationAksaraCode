@@ -34,9 +34,10 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             put("dimensions", normalized.size)
             put("vector_ciphertext", encrypted)
         }
-        helper.writableDatabase.insertWithOnConflict(
+        val inserted = helper.writableDatabase.insertWithOnConflict(
             "vectors", null, values, SQLiteDatabase.CONFLICT_REPLACE
         )
+        check(inserted != -1L) { "Derived vector index write failed." }
     }
 
     override fun search(query: FloatArray, modelVersion: String, limit: Int): List<VectorMatch> {

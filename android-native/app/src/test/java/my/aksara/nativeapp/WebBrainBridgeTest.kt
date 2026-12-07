@@ -45,6 +45,12 @@ class WebBrainBridgeTest {
         assertFalse(enabled.toString().contains("Separuh"))
     }
 
+    @Test fun privateQuestionNeverAddsCrossSessionLearnedNotes() {
+        val payload=WebBrainBridge.chatPayload("kata laluan peribadi",emptyList(),"cahaya","",
+            true,"Nota pengguna yang tidak berkaitan",emptyList())
+        assertEquals("",payload.getString("memoryNotes"))
+    }
+
     @Test fun imagesAndFileReceiptsKeepBackendMediaContract() {
         val images = JSONArray().put(JSONObject().put("mimeType", "image/png").put("data", "AQID"))
         val uploads = JSONArray().put("signed-receipt")
@@ -63,6 +69,21 @@ class WebBrainBridgeTest {
         assertTrue(summary.getBoolean("summarize"))
         assertFalse(summary.getBoolean("contextFallback"))
         assertEquals(2, summary.getJSONArray("history").length())
+    }
+
+    @Test fun selectedSkillContextIsNotDocumentContent() {
+        val payload = WebBrainBridge.chatPayload("Semak kod", emptyList(), "cahaya", "", false, "", emptyList(),
+            documentText = "actual document", skillContext = "selected guidance")
+        assertEquals("actual document", payload.getString("documentText"))
+        assertEquals("selected guidance", payload.getString("skillContext"))
+    }
+
+    @Test fun resolvedSemanticHistoryIsSerializedWithoutSecondSelection() {
+        val rows = (1..24).map { n -> row(n.toString(), if (n % 2 == 0) "assistant" else "user", "Distinct recall $n") }
+        val payload = WebBrainBridge.chatPayload("Unrelated query", rows,
+            "cahaya", "", true, "", emptyList(), historyAlreadySelected = true)
+        assertEquals(24, payload.getJSONArray("history").length())
+        for (n in 1..24) assertEquals("Distinct recall $n", payload.getJSONArray("history").getJSONObject(n - 1).getString("content"))
     }
 
     @Test fun transportWindowRespectsBackend24MessageCapWithoutLosingRecentTurns() {

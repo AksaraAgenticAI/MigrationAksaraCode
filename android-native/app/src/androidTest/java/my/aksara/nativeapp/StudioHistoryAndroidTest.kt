@@ -14,10 +14,10 @@ class StudioHistoryAndroidTest {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val store=StudioHistoryStore(context)
         val bitmap=Bitmap.createBitmap(8,8,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }
-        val record=store.save(bitmap,"LOCAL","SD-Turbo","Test device image",1480L,123L,"1:1","fast")
+        val record=store.save(bitmap,"LOCAL","legacy-local-model","Test device image",1480L,123L,"1:1","fast")
         try {
             val reopened=StudioHistoryStore(context)
-            assertTrue(reopened.list().any{it.id==record.id && it.engine=="LOCAL"})
+            assertTrue(reopened.list().any{it.id==record.id && it.engine=="LOCAL" && it.model=="legacy-local-model"})
             val restored=reopened.bitmap(record)
             assertNotNull(restored)
             assertEquals(8,restored!!.width)

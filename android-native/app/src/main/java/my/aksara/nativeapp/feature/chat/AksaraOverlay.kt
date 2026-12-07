@@ -236,7 +236,7 @@ import my.aksara.nativeapp.feature.tools.*
                             }
                         }
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
-                            ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
+                            AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
                                 onExpandedChange={expandedProviderId=it})
                             Spacer(Modifier.height(12.dp))
                             McpAdaptiveContent()
@@ -281,7 +281,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(12.dp))
                             NativeThinkingContent(state,onMode)
                             Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
-                                ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedProviderId,
+                                AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
                                     onExpandedChange={expandedProviderId=it})
                             }
                         }

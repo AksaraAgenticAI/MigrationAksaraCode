@@ -85,6 +85,26 @@ class AutonomousWorkspaceTest {
         listOf("demo.py","report.pdf","slides.pptx","data.xlsx","model.glb","sound.wav","animation.mp4","README.md","index.html").forEach{assertTrue(it,AutonomousAgentBundle.accepted(it))}
         listOf(".env",".gitignore","id_rsa","private_key.pem","credentials.json","api_token.txt","unknown.bin").forEach{assertFalse(it,AutonomousAgentBundle.accepted(it))}
     }
+    @Test fun deliverableSourceCannotFollowSymlinkOrEscapeRoot(){
+        val parent=java.nio.file.Files.createTempDirectory("agent-source").toFile()
+        try{
+            val root=File(parent,"deliverables").apply{mkdir()}
+            val outside=File(parent,"outside.txt").apply{writeText("outside")}
+            val good=File(root,"good.txt").apply{writeText("inside")}
+            assertEquals(good.canonicalFile,AutonomousAgentBundle.checkedSource(root,good))
+            val alias=File(parent,"storage-alias")
+            java.nio.file.Files.createSymbolicLink(alias.toPath(),parent.toPath())
+            val aliasedRoot=File(alias,"deliverables")
+            assertEquals(good.canonicalFile,AutonomousAgentBundle.checkedSource(aliasedRoot,File(aliasedRoot,"good.txt")))
+            val nested=File(root,"nested")
+            java.nio.file.Files.createSymbolicLink(nested.toPath(),parent.toPath())
+            assertTrue(runCatching{AutonomousAgentBundle.checkedSource(root,File(nested,"outside.txt"))}.isFailure)
+            val link=File(root,"linked.txt")
+            java.nio.file.Files.createSymbolicLink(link.toPath(),outside.toPath())
+            assertTrue(runCatching{AutonomousAgentBundle.checkedSource(root,link)}.isFailure)
+            assertTrue(runCatching{AutonomousAgentBundle.checkedSource(root,outside)}.isFailure)
+        }finally{parent.deleteRecursively()}
+    }
     @Test fun studioAndBackgroundRecoveryRoutes(){
         assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent buat gambar neuron").kind)
         assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent image: neuron").kind)

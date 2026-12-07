@@ -179,7 +179,13 @@ test("MCP is managed inside Adaptive AI with explicit per-call approval",()=>{
  assert.match(overlay,/"connection" -> Column[\s\S]*?McpAdaptiveContent\(\)/);
  assert.match(mcp,/McpIntegrationService\(context\.applicationContext\)/);
  assert.match(mcp,/service\.connectServer\(row\.id\)/);
- assert.match(mcp,/service\.callTool\(serverId, selectedTool, parsed, userApproved = true\)/);
+ assert.match(mcp,/val approvedServer = serverId/);
+ assert.match(mcp,/val approvedTool = selectedTool/);
+ assert.match(mcp,/val approvedArguments = arguments/);
+ assert.match(mcp,/JSONObject\(approvedArguments\)/);
+ assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true\)/);
+ assert.match(service,/connecting\[id\] === client/);
+ assert.match(client,/require\(userApproved\)/);
  assert.match(mcp,/Approve & Run/);
  assert.match(client,/require\(userApproved\)/);
  assert.match(client,/require\(name in allowedTools\)/);
@@ -213,4 +219,38 @@ test("Camera Vision failures can be copied from local diagnostics without ADB",(
  assert.match(camera,/Salin log diagnostik kamera/);
  assert.ok(camera.includes("CameraVisionDiagnostics.beginSession"));
  assert.ok(activity.includes("CameraVisionDiagnostics.install"));
+});
+
+test("R23 shares canonical Brain and keeps personal keys out of gateway inference",()=>{
+ const shared=require("../gateway/netlify/functions/aksara-shared-brain.js");
+ const asset=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/shared-brain.txt"),"utf8");
+ assert.equal(asset.trimEnd(),shared.IDENTITY.trimEnd());
+ const api=read("core/network/ChatApi.kt"), vm=read("feature/chat/ChatViewModel.kt"), wire=read("core/network/PersonalInferenceSession.kt");
+ assert.match(api,/NativeInferenceScheduler.run\{emitAll\(personal.stream\(payload\)\)\}/);
+ assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(if\(publicOnly\)publicQuestion else question\)/);
+ assert.match(vm,/publicOnly&&personalSession!=null&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
+ assert.match(vm,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
+ assert.match(vm,/SemanticNativeActions.personalCandidate\(question\)!=null/);
+ assert.match(vm,/SemanticNativeActions.personalPlan\(it,question\)/);
+ assert.match(vm,/personalSession==null&&AksaraReflection.eligible/);
+ assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
+ assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
+});
+
+test("R24 camera owns bound use cases and requires a real stream before capture",()=>{
+ const camera=read("feature/chat/CameraVisionDialog.kt");
+ assert.match(camera,/repeatOnLifecycle\(Lifecycle\.State\.STARTED\)/);
+ assert.doesNotMatch(camera,/\.unbindAll\(|DisposableEffect\(cameraProvider\)/);
+ assert.match(camera,/boundProvider\?\.unbind\(preview, capture\)/);
+ assert.match(camera,/previewStreamState\.observe\(lifecycleOwner, streamObserver\)/);
+ assert.match(camera,/cameraProvider\?\.isBound\(capture\) != true/);
+ assert.match(camera,/enabled = canCapture/);
+ assert.ok(camera.includes('File(folder, "aksara-${System.currentTimeMillis()}.jpg")'));
+ assert.ok(camera.includes('FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", photo)'));
+ assert.ok(!camera.includes('\\${'));
+ assert.match(camera,/CameraX stream timeout/);
+ const paths=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/xml/autonomous_file_paths.xml"),"utf8");
+ assert.ok(paths.includes('path="camera-vision/"'));
+ assert.match(camera,/activeSession !== session/);
+ assert.match(camera,/catch \(cancelled: CancellationException\) \{\s*throw cancelled/);
 });

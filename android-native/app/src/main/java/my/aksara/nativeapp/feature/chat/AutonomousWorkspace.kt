@@ -188,7 +188,7 @@ internal object AutonomousWorkspace {
         val requestedUrls=Regex("""https?://[^\s<>]+""",RegexOption.IGNORE_CASE).findAll(topic).map{it.value.trimEnd('.',',',';',')')}.toSet()
         for(angle in DeepResearchEngine.angles){
             try{
-                val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle))}
+                val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle),publicEvidence=true)}
                 findings+=DeepResearchEngine.Finding(angle,answer)
                 if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only"))failures+=angle+": bukti belum mencukupi"
             }catch(e:TimeoutCancellationException){failures+=angle+": timeout"}
@@ -221,6 +221,12 @@ internal object AutonomousWorkspace {
             try{
                 val output=if(step.operation==Operation.RESEARCH){
                     emit("autonomous.research","running")
+                    // Never disclose a model-generated topic or document-derived
+                    // material to a second provider without a fresh user request.
+                    require(!api.usesPersonalInference()||
+                        (step.objective==input&&prior.isEmpty()&&!input.contains("[PROJECT_CONTEXT]")&&!input.contains("User-provided document data"))){
+                        "Personal project research requires an explicit standalone public topic; use Deep Research separately."
+                    }
                     research(context,api,id,step.objective,emit)
                 }else{
                     val kind=AutonomousCore.Kind.valueOf(step.operation.name)

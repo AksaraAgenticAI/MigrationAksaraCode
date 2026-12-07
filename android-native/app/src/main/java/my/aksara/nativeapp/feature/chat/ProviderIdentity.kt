@@ -13,7 +13,14 @@ object ProviderIdentity {
         "apisfreellm" to ProviderVisual("apisfreellm", "APIsFreeLLM", "apisfreellm"),
         "kilo" to ProviderVisual("kilo", "Kilo Gateway", "kilo"),
         "ai_horde" to ProviderVisual("ai_horde", "AI Horde", "ai_horde"),
-        "aksara_local" to ProviderVisual("aksara_local", "Aksara Local", "aksara")
+        "aksara_local" to ProviderVisual("aksara_local", "Aksara Local", "aksara"),
+        "byok_openai" to ProviderVisual("byok_openai", "OpenAI (BYOK)", "network"),
+        "byok_anthropic" to ProviderVisual("byok_anthropic", "Claude (BYOK)", "network"),
+        "byok_gemini" to ProviderVisual("byok_gemini", "Gemini (BYOK)", "gemini"),
+        "byok_deepseek" to ProviderVisual("byok_deepseek", "DeepSeek (BYOK)", "network"),
+        "byok_openrouter" to ProviderVisual("byok_openrouter", "OpenRouter (BYOK)", "openrouter"),
+        "byok_groq" to ProviderVisual("byok_groq", "Groq (BYOK)", "groq"),
+        "byok_mistral" to ProviderVisual("byok_mistral", "Mistral AI (BYOK)", "network")
     )
     fun normalize(value: String?): String? {
         val id = value?.trim()?.lowercase(java.util.Locale.ROOT)?.take(64)

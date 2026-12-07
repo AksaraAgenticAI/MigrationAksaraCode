@@ -19,4 +19,6 @@ function createRuntime(){
  function diagnostics(now=Date.now()){return [...rows.keys()].map(id=>({id,...get(id,now)}));}
  return {get,observe,order,diagnostics};
 }
-module.exports={createRuntime};
+// One observed native routing state per warm gateway process. Factory remains for isolated tests.
+const sharedRuntime=createRuntime();
+module.exports={createRuntime,sharedRuntime};

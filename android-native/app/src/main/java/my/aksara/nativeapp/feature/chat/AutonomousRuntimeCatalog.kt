@@ -50,21 +50,23 @@ internal object AutonomousRuntimeCatalog {
         val rows=NativeRuntimeBus.state.value.metrics.filterKeys{it.startsWith("autonomous.operation.")||it.startsWith("autonomous.provider.")}
         return if(rows.isEmpty())"Belum ada metrik runtime dalam proses ini." else rows.entries.sortedBy{it.key}.joinToString("\n"){(id,m)->"$id · ${m.success}/${m.calls} berjaya · ${m.lastMs} ms terakhir"}
     }
-    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
+    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
+        val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
         try{
-            val result=DeepResearchEngine.query(api,question,synthesis)
+            val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
             require(result.reply.isNotBlank()){"Gateway tidak mengembalikan kandungan."}
-            NativeRuntimeBus.publish("autonomous.provider.gateway","ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             return result
-        }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish("autonomous.provider.gateway","timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish(metric,"timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
         catch(e:CancellationException){throw e}
-        catch(e:Exception){NativeRuntimeBus.publish("autonomous.provider.gateway","unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        catch(e:Exception){NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
     }
     /** Read-only preflight. Benchmark requires full Agentic setup by product policy,
      * even though the remote provider probes do not technically depend on Linux. */
     fun setupWarning(task:AutonomousCore.Task,linux:Boolean,hermes:Boolean,opencode:Boolean,python:Boolean,ffmpeg:Boolean):String? {
+        if(task.personalMedia!=null)return null // Cloud media does not require a Linux/FFmpeg installation.
         val needs=when(task.agent){
             AutonomousCore.Agent.BENCHMARK,AutonomousCore.Agent.PROJECT_TEAM->!linux||!hermes||!opencode
             AutonomousCore.Agent.HERMES->!linux||!hermes

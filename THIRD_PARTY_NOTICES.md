@@ -84,6 +84,29 @@ The Android runtime SBOM does not prove that all files shipped in every APK or d
 
 A release must not be declared license-cleared until these inventories are generated from the actual release APK and all first-run/downloadable payloads, not only Gradle dependency resolution.
 
+## Cortex workstation: overwritten and separately shipped upstream artifacts
+
+The workstation builder installs Ubuntu's `gh` package, then replaces `/usr/bin/gh` with a Cortex-compatible build of GitHub CLI 2.46.0, using the Aksara safeexec replacement. The dpkg package version and copyright file do not independently describe the actual replacement binary. The Full APK also ships the same replacement as a recovery asset. The inventory now verifies the APK recovery binary, rootfs binary and workstation manifest SHA-256 agree, records the custom origin separately, and explicitly leaves the exact upstream license and transitive Go dependency review open. Upstream source: [cli/cli v2.46.0](https://github.com/cli/cli/tree/v2.46.0); local patch: `android-native/tools/cortex-gh-safeexec`.
+
+The separately shipped pnpm 10.34.7 archive is likewise matched between the APK and rootfs against the workstation manifest. The builder now requires a fixed SHA-512 pin, cross-checked against two independent Corepack packageManager declarations, to agree with registry metadata and downloaded bytes. Upstream: [pnpm registry metadata](https://registry.npmjs.org/pnpm/10.34.7). Preserve exact license notices and inspect bundled dependencies before redistribution clearance.
+
+Other separate payloads still requiring exact-revision/source and license evidence include OpenCode 2.4.0, Hermes and its sealed dependencies, the patched Ubuntu bootstrap/development overlay and the Python wheel. An installed-package list cannot substitute for those reviews. Preserve existing notices and corresponding-source artifacts. Do not infer clearance from a successful hash check.
+
+### Exact upstream project licenses
+
+The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt` contains the complete upstream license files, with source links and Git blob IDs.
+
+| Component | Source revision | Project license |
+|---|---|---|
+| Cortex 1.29.1 | [8f0c2c9](https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054) | Apache-2.0 |
+| GitHub CLI 2.46.0 | [b54f7a3](https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58) | MIT |
+| OpenCode 2.4.0 | [44aed4f](https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad) | MIT |
+| Hermes | [8fc0374](https://github.com/NousResearch/hermes-agent/tree/8fc0374447313e276f6b9a2764bfc750190c966a) | MIT |
+| pnpm 10.34.7 | [f2c3feb](https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a) | MIT |
+| python-pptx 1.0.2 | [278b47b](https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be) | MIT |
+
+Cortex's Apache-2.0 license applies to the Cortex project, not the entire Ubuntu rootfs. Preserve upstream notices, identify modified files, and meet individual Ubuntu package and bundled dependency license/source obligations (including the patched glibc and development overlay). These project-license findings do not clear every binary or transitive component.
+
 ## Maintainer release checklist
 
 - [x] Distinguish missing embedded license text from missing license metadata.

@@ -32,7 +32,7 @@ function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
   shared:{nativeRead:f.researchEnabled&&f.toolExecutionEnabled,nativeCrawl:f.researchEnabled&&f.toolExecutionEnabled,calculator:f.toolExecutionEnabled,tavily:f.researchEnabled&&yes(env,"AKSARA_TAVILY_ENABLED")&&configured(env,"TAVILY_API_KEY"),brave:f.researchEnabled&&yes(env,"AKSARA_WEB_SEARCH_ENABLED")&&configured(env,"BRAVE_SEARCH_API_KEY"),geminiSlots:slots,workersRest:Cloudflare.readiness(env).enabled,freeModelCount:freeModels.length,primaryModel:model}};
 }
 function wantsCode(r){
- return r?.purpose==="chat"&&!r.url&&!r.search&&r.format!=="json"&&!r.media?.length&&!r.files?.length&&!r.doc&&
+ return r?.purpose==="chat"&&!r.url&&!r.search&&r.format!=="json"&&!r.media?.length&&!r.files?.length&&!r.doc&&!r.skillContext&&
  /\b(?:jalankan|run|execute|laksanakan|uji|test)\b.{0,45}\b(?:python|kod|code|script|skrip|program)\b|\b(?:python|kod|code|script|skrip)\b.{0,45}\b(?:jalankan|execute|run|uji)\b/i.test(r.q||"");
 }
 function geminiTools(r,research,flags,env=process.env){
@@ -71,7 +71,7 @@ function arithmetic(expression){
  function sum(){let v=product();while(["+","-"].includes(tokens[i])){const op=tokens[i++],b=product();v=op==="+"?v+b:v-b;}return v;}
  try{const v=sum();return i===tokens.length&&Number.isFinite(v)&&Math.abs(v)<=1e15?v:null;}catch(_){return null;}
 }
-function calculation(r,flags){if(!flags.toolExecutionEnabled||r.purpose!=="chat"||r.url||r.search||r.media?.length||r.files?.length||r.doc)return null;
+function calculation(r,flags){if(!flags.toolExecutionEnabled||r.purpose!=="chat"||r.url||r.search||r.media?.length||r.files?.length||r.doc||r.skillContext)return null;
  const m=String(r.q||"").trim().match(/^(?:kira|calculate|hitung|berapa)\s*:?\s*([0-9.+*/()% \t-]+)\??$/i);
  if(!m)return null;const value=arithmetic(m[1]);return value===null?null:{expression:m[1].trim(),value};}
 function nativeFunctionProvider(id,env=process.env){
@@ -90,7 +90,7 @@ function validJson(value){try{JSON.parse(value);return true;}catch(_){return fal
 const FUNCTION_SPEC={name:"aksara_calculate",description:"Calculate the exact arithmetic expression explicitly requested by the user.",parameters:{type:"object",properties:{expression:{type:"string"}},required:["expression"],additionalProperties:false}};
 const functionTool=()=>({type:"function",function:FUNCTION_SPEC});
 function functionRequest(r){
- if(r?.purpose!=="chat"||r.format==="json"||r.url||r.search||r.media?.length||r.files?.length||r.doc)return null;
+ if(r?.purpose!=="chat"||r.format==="json"||r.url||r.search||r.media?.length||r.files?.length||r.doc||r.skillContext)return null;
  const m=String(r.q||"").trim().match(/^(?:guna|use)\s+function calling\s*[:,-]?\s*(?:kira|calculate)\s*:?\s*([0-9.+*/()% \t-]+)\??$/i);
  if(!m||arithmetic(m[1])===null)return null;
  return {expression:m[1].trim()};
@@ -165,7 +165,7 @@ const AUDIO_MODELS=Object.freeze({groq:{model:"whisper-large-v3",url:"https://ap
 const AUDIO_EXT=Object.freeze({"audio/mpeg":"mp3","audio/wav":"wav","audio/mp4":"m4a","audio/ogg":"ogg","audio/webm":"webm"});
 function audioRequest(r){
  const match=/^izin transkripsi groq\s*:?\s*$/i.exec(String(r.q||"").trim());
- return match&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.files?.length&&!r.synthesis&&r.media?.length===1&&Object.hasOwn(AUDIO_EXT,r.media[0].mimeType)?{provider:"groq",audio:r.media[0]}:null;
+ return match&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.files?.length&&!r.synthesis&&r.media?.length===1&&Object.hasOwn(AUDIO_EXT,r.media[0].mimeType)?{provider:"groq",audio:r.media[0]}:null;
 }
 async function transcribe(request,{env=process.env,signal,fetchFn=fetch}={}){
  const spec=AUDIO_MODELS[request?.provider],audio=request?.audio;

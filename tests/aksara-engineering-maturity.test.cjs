@@ -312,7 +312,7 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-permission"\)\}/);
   assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
   assert.match(s,/"connection"->connectionParent.also/);
-  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?ProviderHealthContent\(state,onRefresh/);
+  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
   const account=u.split("val account=LocalAksaraAccount.current")[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
@@ -378,10 +378,13 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
 
 test("Phase IV shares provider overview, inline Listen and simplified display-only Cortex facts",()=>{
  const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const access=read(main+"feature/chat/PersonalProviderContent.kt");
+ assert.match(access,/ProviderHealthContent\(state,onRefresh/);
+ assert.match(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
  const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
  assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
- assert.match(thinking,/ProviderHealthContent\(state,onRefresh/);
+ assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
  assert.match(p,/providerDisplayOrder\.chunked\(2\)/);
@@ -446,4 +449,16 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(doctor,/gh auth setup-git/);
   assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
+});
+
+// Standalone contracts must not silently become app dependencies through an engine.
+test("standalone local inference and speech modules remain outside app runtime dependency graph",()=>{
+  const modules=["runtime","voice","knowledge-graph","avatar","chess"];
+  const gradle=read("android-native/app/build.gradle.kts");
+  for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
+  for(const file of ["android-native/app/build.gradle.kts",...modules.map(m=>"android-native/engine/"+m+"/build.gradle.kts")]){
+    assert.doesNotMatch(read(file),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
+  }
+  const settings=read("android-native/settings.gradle.kts");
+  for(const m of ["local-inference","speech-local"])assert.ok(settings.includes('include(":engine:'+m+'")'),m);
 });

@@ -72,12 +72,12 @@ test('Aksara Browser uses shared Liquid Glass, legible address input and a float
  assert.match(browser,/hazeSource\(haze\)/);
  assert.match(browser,/BasicTextField\(/);
  assert.match(browser,/AksaraUnifiedGlass\.primary/);
- assert.match(browser,/SolidColor\(AksaraColors\.gold\)/);
+ assert.match(browser,/SolidColor\(AksaraUnifiedGlass\.primary\)/);
  assert.match(browser,/BrowserDockAction\("Kembali"/);
- assert.match(browser,/navigationBarsPadding\(\)/);
+ assert.match(browser,/safeDrawingPadding\(\)/);
  assert.match(browser,/imePadding\(\)/);
  assert.match(browser,/LinearProgressIndicator/);
- assert.match(browser,/AksaraColors\.gold/);
+ assert.doesNotMatch(browser,/AksaraColors\.gold|E6C58B/);
  assert.match(browser,/Halaman tak dapat dibuka/);
  assert.match(browser,/onReceivedHttpError/);
  assert.match(browser,/onRenderProcessGone/);

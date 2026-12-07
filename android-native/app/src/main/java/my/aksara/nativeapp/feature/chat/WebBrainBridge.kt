@@ -36,10 +36,21 @@ internal object WebBrainBridge {
         media: JSONArray? = null,
         fileUploads: JSONArray? = null,
         learningLedger: my.aksara.nativeapp.core.storage.LearningLedger? = null,
-        semanticTopics:List<String> = emptyList()
+        semanticTopics:List<String> = emptyList(),
+        historyAlreadySelected:Boolean = false,
+        skillContext:String = "",
+        personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null
     ): JSONObject {
-        val recent = ContextPolicy.selectHistory(completed, question,NativeMemoryIntegrity.memoryBudget(question,completed.size))
-        val notes = if (memoryEnabled) ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
+        require(skillContext.toByteArray(Charsets.UTF_8).size <= OfficialSkillLibrary.MAX_CONTEXT_BYTES)
+        // UnifiedContextEngine has already applied relevance, ordering and the
+        // transport budget; never rerank its semantic/graph selections.
+        val recent = if (historyAlreadySelected) {
+            require(completed.size <= (personalContextLimits?.turns ?: 24) && completed.sumOf { it.text.length } <= (personalContextLimits?.chars ?: 60_000))
+            require(completed.all { !it.incomplete && it.role in setOf("user", "assistant") && it.text.isNotBlank() })
+            completed
+        } else ContextPolicy.selectHistory(completed, question,personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24)
+        val notes = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question))
+            ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))
@@ -60,6 +71,7 @@ internal object WebBrainBridge {
             .put("documentName", documentName.take(200))
             .put("media", media?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
             .put("fileUploads", fileUploads?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
+        if (skillContext.isNotBlank()) result.put("skillContext", skillContext)
         require(result.toString().toByteArray(Charsets.UTF_8).size <= 5_350_000) {
             "Jumlah mesej, sejarah dan lampiran melebihi had API 5.35 MB."
         }

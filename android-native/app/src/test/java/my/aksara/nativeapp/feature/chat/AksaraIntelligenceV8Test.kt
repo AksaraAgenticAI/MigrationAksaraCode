@@ -29,4 +29,10 @@ class AksaraIntelligenceV8Test {
         assertFalse(AksaraPublicNews.eligible("Berita teknologi terkini mengenai telefon aku"))
         assertFalse(AksaraPublicNews.eligible("Jangan cari web, berita teknologi terkini"))
     }
+    @Test fun refreshedAppModulesAreAvailableWithoutCloudOrRuntimeClaims(){
+        val facts="""{"schema_version":1,"entries":[{"id":"byok","title":"Bring Your Own API Keys","aliases":["byok"],"facts":["Profil personal."]},{"id":"camera","title":"Camera Vision","aliases":["camera vision"],"facts":["CameraX."]}]}"""
+        assertTrue(requireNotNull(AksaraIntelligenceV8.answer("Apa itu BYOK?",facts)).contains("Profil personal."))
+        assertTrue(requireNotNull(AksaraIntelligenceV8.answer("Apa itu Camera Vision?",facts)).contains("CameraX."))
+        assertNull(AksaraIntelligenceV8.answer("Status Camera Vision sekarang?",facts))
+    }
 }

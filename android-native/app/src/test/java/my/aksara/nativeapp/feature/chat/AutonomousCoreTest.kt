@@ -116,4 +116,17 @@ class AutonomousCoreTest{
         assertTrue(runCatching{AutonomousCore.parse("/agent python: print(2+2)")}.isFailure)
         assertTrue(runCatching{AutonomousCore.parse("/agent media: buat video")}.isFailure)
     }
+
+    @Test fun paidMediaCannotBeInferredOrQueued(){
+        val image="/agent run premiumimage: gpt-image-1.5 1024x1024 low: a garden"
+        val video="/agent run premiumvideo: gemini-omni-1.2-flash 3 360p 16:9: a garden"
+        val imageTask=AutonomousCore.parse(image);val videoTask=AutonomousCore.parse(video)
+        assertEquals(AutonomousCore.Kind.IMAGE,imageTask.kind)
+        assertEquals(AutonomousCore.Kind.VIDEO,videoTask.kind)
+        assertNotNull(imageTask.personalMedia);assertNotNull(videoTask.personalMedia)
+        assertNull(AutonomousRuntimeCatalog.setupWarning(videoTask,false,false,false,false,false))
+        assertTrue(runCatching{AutonomousCore.parse(image.replace("run ",""))}.isFailure)
+        assertTrue(runCatching{AutonomousTaskQueue.parse(image)}.isFailure)
+        assertNull(AutonomousCore.semanticPlan("""{"kind":"IMAGE"}""","buat gambar taman").personalMedia)
+    }
 }

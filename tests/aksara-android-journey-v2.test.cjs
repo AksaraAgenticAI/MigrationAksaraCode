@@ -8,14 +8,14 @@ const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/jou
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
 const chapterQuestions = [
   "Siapa Aku?",
-  "The Coder Poet",
+  "Apa Boleh Aksara Buat?",
   "Apa Matlamat Aksara?",
-  "Macam Mana Shaiful Mula Coding?",
-  "Apa Itu Kernel Android?",
-  "Apa Hubungan Kod dan Sastera?",
-  "Apa Itu Aksara Moden?",
-  "Apa Identiti Penulisan Shaiful?",
-  "Apa Peranan Falsafah dalam Aksara?",
+  "Apa Itu BYOK?",
+  "Apa Itu Hybrid AI?",
+  "Apa Itu Camera Vision?",
+  "Apa Itu Aksara Browser?",
+  "Apa Itu Aksara Media Suite?",
+  "Apa Itu Skill Plugins?",
   "Apa Prinsip Pembangunan Aksara?",
   "Apa Itu Bilik Antara?",
   "Macam Mana Otak Aksara Berfungsi?",
@@ -36,11 +36,11 @@ const chapterQuestions = [
   "Apa Beza Core Skill Dengan Learned Skill?",
   "Macam Mana Nak Semak Otak Aksara?",
   "Apa Fungsi Studio dan Deep Research?",
-  "Tentang Aksara A.I dan Shaiful Ridhwan"
+  "Tentang Ekosistem Aksara"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "ab5c9035";
-const cortexChapterFingerprint = "4e04e8a1";
+const chapterFingerprint = "fac88599";
+const cortexChapterFingerprint = "dce748ac";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -49,25 +49,29 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturity answers and ten native-only extras", () => {
+test("Android Journey retains Shared Brain V13 30 chapter titles, revised maturity answers and ten native-only extras", () => {
   const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
   assert.equal(rows.length,40);
   assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
   assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),chapterFingerprint);
   for(const row of rows) assert.ok(typeof row.answer === "string" && row.answer.length > 250, row.question);
   assert.match(rows[0].answer,/Android/);
-  assert.match(rows[1].answer,/Kernel Android/);
+  assert.match(rows[1].answer,/Camera Vision/);
+  assert.match(rows[3].answer,/Android Keystore/);
+  assert.match(rows[4].answer,/Tiada fallback berbayar/);
   assert.match(rows[23].answer,/150 entri skill\/playbook/);
   assert.match(rows[23].answer,/40 adaptasi NVIDIA/);
   assert.match(rows[23].answer,/10 adaptasi Hermes/);
-  assert.match(rows[29].answer,/Tamat · Tentang Aksara A\.I dan Shaiful Ridhwan \(30\/30\)/);
+  assert.ok(rows[29].answer.includes("Tamat · Tentang Ekosistem Aksara (30/30)"));
   assert.equal(rows[30].question,"Apa Itu Aksara Local?");
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
   assert.match(rows[16].answer,/Aksara Memory/);
   assert.match(rows[17].answer,/Memory OFF/);
   assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
   assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
-  assert.match(rows[6].answer,/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
+  assert.match(rows[6].answer,/aksara-browser/);
+  assert.ok(rows[0].answer.includes("Shaiful Ridhwan"));
+  assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
   assert.match(rows[14].answer,/Adaptive Thinking/);
   assert.match(rows[14].answer,/bukan High Thinking/);
   assert.match(rows[28].answer,/Web Reader/);
@@ -82,7 +86,7 @@ test("Android Journey retains Shared Brain V12 30 chapter titles, revised maturi
   assert.match(rows[28].answer,/OCR Latin/);
   assert.doesNotMatch(JSON.stringify(rows),/Advanced Settings/);
   for (const provider of ["Gemini","Groq","Cloudflare Workers AI","OpenRouter","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
-  assert.match(rows[0].answer,/10 AI, 1 otak/);
+  assert.match(rows[0].answer,/Adaptive, BYOK dan Hybrid/);
   assert.equal(rows[39].question,"Macam Mana Aksara Ingat Pilihan Lama?");
 });
 
@@ -104,6 +108,7 @@ test("Cortex has 40 build-specific journey answers and no stale active Kali clai
  assert.match(rows[20].answer,/Native ELF Loader/);
  assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
  assert.doesNotMatch(JSON.stringify(rows),/Pemasangan pertama Kali|dalam Kali|Aksara Kali Linux/i);
+ assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
 });
 
 
@@ -194,10 +199,10 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
 });
 
-test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
+test("Shared Brain V13 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
- assert.match(brain,/const REVISION=12/);
+ assert.match(brain,/const REVISION=13/);
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
@@ -207,12 +212,12 @@ test("Shared Brain V12 matches the live Adaptive AI roster and merged P2.5 capab
  assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
 });
 
-test("Gemini Live voice assets inherit Shared Brain V12 without inheriting chat tool permissions",()=>{
+test("Gemini Live voice assets inherit Shared Brain V13 without inheriting chat tool permissions",()=>{
  const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
  assert.match(script,/aksara-shared-brain/);
  for(const mode of ["cahaya","gelap"]){
   const voice=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/voice-web-brain-"+mode+".txt"),"utf8");
-  assert.match(voice,/AKSARA SHARED BRAIN V12/);
+  assert.match(voice,/AKSARA SHARED BRAIN V13/);
   assert.match(voice,/BATAS VOICE GEMINI LIVE/);
   assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
  }

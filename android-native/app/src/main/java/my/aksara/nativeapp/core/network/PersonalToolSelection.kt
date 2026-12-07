@@ -1,0 +1,93 @@
+package my.aksara.nativeapp.core.network
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Provider-native selection in the existing typed native preflight.
+ * A result is only a typed suggestion; the native planner retains authority.
+ * No tool, URL, shell command or schema supplied by a model is executed.
+ */
+internal object PersonalToolSelection {
+    private const val NAME="aksara_select_action"
+    private val actions=listOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
+    private val transports=setOf("openrouter","anthropic","gemini")
+    // Exact documented model IDs, intersected with the user's observed catalogue.
+    // Unknown models still chat and use the existing local router. This is not
+    // a chat-model allowlist or a claim that live inference has been verified.
+    private val documentedClaude=setOf("claude-fable-5-2","claude-opus-5-5","claude-sonnet-5-5","claude-haiku-5-5","claude-sonnet-4-6")
+    private val documentedGemini=setOf("gemini-3.6-flash","gemini-3.5-flash-lite")
+    fun documentedSupport(provider:String,model:String,methods:Set<String>):Boolean = when(provider){
+        "anthropic"->model in documentedClaude
+        "gemini"->model in documentedGemini&&"generateContent" in methods
+        else->false
+    }
+    fun eligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access,question:String):Boolean =
+        profile.provider in transports&&profile.toolCalling&&access.maxCalls>=2&&
+            access.outputBudget>=256&&(profile.outputTokens?:access.outputBudget)>=256&&
+            question.isNotBlank()&&question.length<=1200&&!question.trimStart().startsWith("/")
+    fun apply(body:JSONObject,provider:String="openrouter"){
+        require(provider in transports)
+        val fields=JSONObject()
+            .put("action",JSONObject().put("type","string").put("enum",JSONArray(actions)))
+            .put("prompt",JSONObject().put("type","string").put("maxLength",850))
+        val schema=JSONObject().put("type","object").put("properties",fields)
+            .put("required",JSONArray(listOf("action","prompt"))).put("additionalProperties",false)
+        val description="Choose only the explicitly requested existing capability: studio.generate (image creation), studio.history, system.monitor, linux.inventory, explorer.list, provider.health, deep_research. Use a prompt only for image creation or research. Otherwise select chat with an empty prompt. Never execute anything."
+        val fn=JSONObject().put("name",NAME).put("description",description)
+        when(provider){
+            "anthropic"->body.put("tools",JSONArray().put(fn.put("input_schema",schema)))
+                .put("tool_choice",JSONObject().put("type","auto"))
+            "gemini"->body.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray().put(fn.put("parametersJsonSchema",schema)))))
+                .put("toolConfig",JSONObject().put("functionCallingConfig",JSONObject().put("mode","AUTO")))
+            else->body.put("tools",JSONArray().put(JSONObject().put("type","function").put("function",fn.put("parameters",schema))))
+                .put("tool_choice",JSONObject().put("type","function").put("function",JSONObject().put("name",NAME)))
+                .put("provider",JSONObject().put("require_parameters",true))
+        }
+    }
+    fun parse(data:JSONObject,provider:String="openrouter"):NativeActionDirective?{
+        if(provider !in transports||data.has("error")||data.optString("type")=="error")return null
+        val args:JSONObject
+        when(provider){
+            "anthropic"->{
+                if(data.optString("stop_reason")!="tool_use")return null
+                val blocks=data.optJSONArray("content")?:return null
+                val calls=(0 until blocks.length()).mapNotNull{blocks.optJSONObject(it)?.takeIf{b->b.optString("type")=="tool_use"}}
+                val call=calls.singleOrNull()?:return null
+                if(call.optString("name")!=NAME)return null
+                args=call.optJSONObject("input")?:return null
+            }
+            "gemini"->{
+                val candidates=data.optJSONArray("candidates")?:return null
+                if(candidates.length()!=1)return null
+                val candidate=candidates.optJSONObject(0)?:return null
+                if(candidate.optString("finishReason")!="STOP")return null
+                val parts=candidate.optJSONObject("content")?.optJSONArray("parts")?:return null
+                val calls=(0 until parts.length()).mapNotNull{parts.optJSONObject(it)?.optJSONObject("functionCall")}
+                val call=calls.singleOrNull()?:return null
+                if(call.optString("name")!=NAME)return null
+                args=call.optJSONObject("args")?:return null
+            }
+            else->{
+                val choices=data.optJSONArray("choices")?:return null
+                if(choices.length()!=1)return null
+                val choice=choices.optJSONObject(0)?:return null
+                if(choice.optString("finish_reason")!="tool_calls")return null
+                val calls=choice.optJSONObject("message")?.optJSONArray("tool_calls")?:return null
+                if(calls.length()!=1)return null
+                val call=calls.optJSONObject(0)?:return null
+                if(call.optString("type")!="function")return null
+                val fn=call.optJSONObject("function")?:return null
+                if(fn.optString("name")!=NAME)return null
+                val raw=fn.opt("arguments") as? String ?:return null
+                if(raw.length>6000)return null
+                args=try{JSONObject(raw)}catch(_:Exception){return null}
+            }
+        }
+        if(args.toString().length>6000||args.keys().asSequence().toSet()!=setOf("action","prompt"))return null
+        val action=args.opt("action") as? String ?:return null
+        if(action !in actions)return null
+        val prompt=args.opt("prompt") as? String ?:return null
+        val model=data.optString(if(provider=="gemini")"modelVersion" else "model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
+        return NativeActionDirective.parse(JSONObject().put("action",action).put("prompt",prompt).put("provider","byok_"+provider).put("model",model))
+    }
+}

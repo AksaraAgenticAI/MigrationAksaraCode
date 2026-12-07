@@ -58,9 +58,15 @@ internal fun McpAdaptiveContent() {
                                 busy = true
                                 scope.launch {
                                     try {
+                                        serverId = ""
+                                        serverName = ""
+                                        selectedTool = ""
+                                        tools = emptyList()
+                                        output = ""
+                                        val discovered = service.connectServer(server.id)
                                         serverId = server.id
                                         serverName = server.name
-                                        tools = service.connectServer(server.id)
+                                        tools = discovered
                                         selectedTool = tools.firstOrNull()?.name.orEmpty()
                                         status = "Connected · ${tools.size} tools discovered"
                                     } catch (failure: Exception) {
@@ -96,10 +102,16 @@ internal fun McpAdaptiveContent() {
                         bearerToken = token.takeIf { it.isNotBlank() },
                         allowedTools = allowed
                     )
+                    token = ""
+                    serverId = ""
+                    serverName = ""
+                    selectedTool = ""
+                    tools = emptyList()
+                    savedServers = service.registrations()
+                    val discovered = service.connectServer(row.id)
                     serverId = row.id
                     serverName = row.name
-                    savedServers = service.registrations()
-                    tools = service.connectServer(row.id)
+                    tools = discovered
                     status = "Connected · ${tools.size} tools discovered"
                     selectedTool = tools.firstOrNull()?.name.orEmpty()
                     token = ""
@@ -118,7 +130,7 @@ internal fun McpAdaptiveContent() {
                         AksaraButton(if (selectedTool == tool.name) "Selected" else "Select tool", {
                             selectedTool = tool.name
                             output = ""
-                        }, Modifier.fillMaxWidth(), height = 30.dp, size = 9.5f)
+                        }, Modifier.fillMaxWidth(), height = 30.dp, size = 9.5f, enabled = !busy)
                     }
                 }
             }
@@ -127,11 +139,14 @@ internal fun McpAdaptiveContent() {
                 McpInput("{}", arguments, { arguments = it }, multiline = true)
                 AksaraButton(if (busy) "Running…" else "Approve & Run $selectedTool", {
                     if (busy) return@AksaraButton
+                    val approvedServer = serverId
+                    val approvedTool = selectedTool
+                    val approvedArguments = arguments
                     busy = true
                     scope.launch {
                         try {
-                            val parsed = JSONObject(arguments)
-                            val result = service.callTool(serverId, selectedTool, parsed, userApproved = true)
+                            val parsed = JSONObject(approvedArguments)
+                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true)
                             output = result.content.toString().take(5000)
                             status = if (result.isError) "Tool returned an error" else "Tool completed"
                         } catch (failure: Exception) {
@@ -149,7 +164,7 @@ internal fun McpAdaptiveContent() {
                 selectedTool = ""
                 output = ""
                 status = "Server removed"
-            }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f)
+            }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
         }
         if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraColors.gold)
         if (output.isNotBlank()) {

@@ -58,4 +58,22 @@ async function readSSE(body,consume){
   }
  }finally{try{await reader.cancel();}catch(_){}reader.releaseLock();}
 }
-module.exports={boundedText,boundedHistory,requestControl,readSSE,waitFor};
+// Bound decoded bytes before parsing, including chunked or compressed responses.
+async function readBoundedJson(response,maxBytes=2000000){
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1)throw new RangeError("Invalid response budget");
+ const body=response.body;
+ const oversized=()=>Object.assign(new Error("Provider response exceeds byte budget"),{status:502,reason:"response_too_large"});
+ if(Number(response.headers?.get("content-length"))>maxBytes){try{await body?.cancel();}catch(_){}throw oversized();}
+ if(!body)throw new Error("Empty provider response");
+ const reader=body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+ let bytes=0,text="";
+ try{
+  while(true){
+   const {value,done}=await reader.read();if(done)break;
+   bytes+=value.byteLength;if(bytes>maxBytes)throw oversized();
+   text+=decoder.decode(value,{stream:true});
+  }
+  return JSON.parse(text+decoder.decode());
+ }finally{try{await reader.cancel();}catch(_){}reader.releaseLock();}
+}
+module.exports={boundedText,boundedHistory,requestControl,readSSE,waitFor,readBoundedJson};

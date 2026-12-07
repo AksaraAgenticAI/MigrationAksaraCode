@@ -28,6 +28,7 @@ jobs:
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
       - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py
+      - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-hub-media-modules.test.cjs tests/aksara-hub-media-streaming.test.cjs
 
@@ -93,8 +94,8 @@ jobs:
                       target.write(chunk)
           PY
           "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_e5_onnx_runtime.py "$model" "$tokenizer"
-      - name: Run P2 Knowledge Graph JVM tests
-        if: github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline'
+      - name: Run Knowledge Graph JVM tests
+        if: github.event_name == 'pull_request'
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.

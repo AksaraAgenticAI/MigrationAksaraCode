@@ -21,6 +21,8 @@ internal object TodayOfflineMaps {
     private const val MAX_TILES=2_700L
     private var configured=false
     private var currentRegion:OfflineRegion?=null
+    private var preparing=false
+    private var generation=0L
 
     fun configure(context:Context) {
         if(configured)return
@@ -43,6 +45,8 @@ internal object TodayOfflineMaps {
         report:(String)->Unit
     ) {
         require(route.points.isNotEmpty()) { "Laluan belum tersedia" }
+        if(!hasTodayLocationPermission(context)){report("Izin lokasi diperlukan.");return}
+        if(preparing||currentRegion!=null){report("Satu pek peta sedang dimuat turun.");return}
         val lowLat=route.points.minOf {it.latitude}
         val highLat=route.points.maxOf {it.latitude}
         val lowLon=route.points.minOf {it.longitude}
@@ -57,54 +61,76 @@ internal object TodayOfflineMaps {
         val north=(highLat+0.002).coerceAtMost(90.0)
         val bounds=LatLngBounds.Builder()
             .include(LatLng(south,west)).include(LatLng(north,east)).build()
+        val request=++generation
+        preparing=true
+        fun valid()=request==generation&&hasTodayLocationPermission(context)
+        fun fail(message:String){if(request==generation){preparing=false;currentRegion=null;report(message)}}
+        val fingerprint=java.security.MessageDigest.getInstance("SHA-256")
+            .digest(listOf(TodayMapConfig.style,south,west,north,east,9.0,14.0).joinToString("|").toByteArray())
+            .joinToString(""){"%02x".format(it)}
+        fun activate(region:OfflineRegion) {
+            // A stale callback must not stop a region now owned by a newer request.
+            if(!valid()){fail("Izin lokasi tidak tersedia.");return}
+            preparing=false
+            currentRegion=region
+            fun finish(message:String){
+                if(request!=generation||currentRegion!==region)return
+                region.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                region.setObserver(null)
+                currentRegion=null
+                report(message)
+            }
+            region.setObserver(object:OfflineRegion.OfflineRegionObserver {
+                override fun onStatusChanged(status:OfflineRegionStatus) {
+                    if(request!=generation||currentRegion!==region)return
+                    if(!valid()){finish("Muat turun peta dihentikan.");return}
+                    if(status.completedTileCount>MAX_TILES||status.completedResourceSize>MAX_BYTES){
+                        finish("Had pek peta dicapai. Muat turun dihentikan.");return
+                    }
+                    if(status.isComplete){finish("Peta kawasan kecil selesai disimpan offline.");return}
+                    report("Peta: "+status.completedTileCount+" jubin, "+status.completedResourceSize/1_048_576L+" MB")
+                }
+                override fun onError(error:OfflineRegionError){finish("Peta offline gagal: "+error.message)}
+                override fun mapboxTileCountLimitExceeded(limit:Long){finish("Had "+limit+" jubin dicapai. Pilih kawasan lebih kecil.")}
+            })
+            region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+        }
         runCatching {
             configure(context)
             val manager=OfflineManager.getInstance(context.applicationContext)
             manager.setOfflineMapboxTileCountLimit(MAX_TILES)
-            val definition=OfflineTilePyramidRegionDefinition(TodayMapConfig.style,
-                bounds,9.0,14.0,1f)
-            val metadata=JSONObject().put("name","AKSARA Route Offline")
+            val definition=OfflineTilePyramidRegionDefinition(TodayMapConfig.style,bounds,9.0,14.0,1f)
+            val metadata=JSONObject().put("name","AKSARA Route Offline").put("fingerprint",fingerprint)
                 .put("createdAt",System.currentTimeMillis()).toString().toByteArray()
             report("Menyediakan pek peta kecil…")
-            manager.createOfflineRegion(definition,metadata,
-                object:OfflineManager.CreateOfflineRegionCallback {
-                    override fun onCreate(region:OfflineRegion) {
-                        currentRegion=region
-                        region.setObserver(object:OfflineRegion.OfflineRegionObserver {
-                            override fun onStatusChanged(status:OfflineRegionStatus) {
-                                if(status.completedTileCount>MAX_TILES ||
-                                    status.completedResourceSize>MAX_BYTES) {
-                                    region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                                    report("Had pek peta dicapai. Muat turun dihentikan.")
-                                    return
-                                }
-                                report(when {
-                                    status.isComplete->"Peta kawasan kecil selesai disimpan offline."
-                                    else->"Peta: "+status.completedTileCount+
-                                        " jubin, "+status.completedResourceSize/1_048_576L+" MB"
-                                })
-                                if(status.isComplete)region.setDownloadState(
-                                    OfflineRegion.STATE_INACTIVE)
-                            }
-                            override fun onError(error:OfflineRegionError) {
-                                region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                                report("Peta offline gagal: "+error.message)
-                            }
-                            override fun mapboxTileCountLimitExceeded(limit:Long) {
-                                region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                                report("Had "+limit+" jubin dicapai. Pilih kawasan lebih kecil.")
-                            }
-                        })
-                        region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+            manager.listOfflineRegions(object:OfflineManager.ListOfflineRegionsCallback{
+                override fun onList(offlineRegions:Array<OfflineRegion>?){
+                    if(!valid()){fail("Muat turun peta dihentikan.");return}
+                    val owned=offlineRegions.orEmpty().mapNotNull{region->
+                        val info=runCatching{JSONObject(String(region.metadata,Charsets.UTF_8))}.getOrNull()
+                        if(info!=null&&info.optString("name")=="AKSARA Route Offline")region to info else null
                     }
-                    override fun onError(error:String) {
-                        report("Gagal cipta peta offline: "+error)
-                    }
-                })
-        }.onFailure { report("Peta offline tidak tersedia: "+(it.message ?: "ralat")) }
+                    val match=owned.firstOrNull{it.second.optString("fingerprint")==fingerprint}
+                    if(match!=null){activate(match.first);return}
+                    // Do not evict an existing user-saved offline area silently.
+                    if(owned.size>=5){fail("Had lima pek peta offline dicapai.");return}
+                    manager.createOfflineRegion(definition,metadata,object:OfflineManager.CreateOfflineRegionCallback{
+                        override fun onCreate(region:OfflineRegion){activate(region)}
+                        override fun onError(error:String){fail("Gagal cipta peta offline: "+error)}
+                    })
+                }
+                override fun onError(error:String){fail("Peta offline tidak tersedia: "+error)}
+            })
+        }.onFailure { fail("Peta offline tidak tersedia: "+(it.message ?: "ralat")) }
     }
 
     fun pause() {
-        currentRegion?.setDownloadState(OfflineRegion.STATE_INACTIVE)
+        generation++
+        preparing=false
+        currentRegion?.let{region->
+            region.setDownloadState(OfflineRegion.STATE_INACTIVE)
+            region.setObserver(null)
+        }
+        currentRegion=null
     }
 }
