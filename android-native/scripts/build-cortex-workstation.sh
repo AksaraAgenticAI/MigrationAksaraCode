@@ -220,6 +220,22 @@ patched = source.replace(old, new, 1)
 compile(patched, str(p), "exec")
 p.write_text(patched, encoding="utf-8")
 PY
+# Baked unchecked-hash bytecode otherwise records the random mktemp staging
+# path in co_filename. Strip the full payload root and use the canonical
+# in-distro installation path; preserve the compiled code and cache coverage.
+python3 - "$work/hermes-src/scripts/bundles/bytecode.py" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+source = p.read_text(encoding="utf-8")
+old = '"--invalidation-mode", "unchecked-hash", str(source_root)'
+new = '"--invalidation-mode", "unchecked-hash", "-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'
+if source.count(old) != 1:
+    raise SystemExit("Hermes compileall path contract changed")
+patched = source.replace(old, new, 1)
+compile(patched, str(p), "exec")
+p.write_text(patched, encoding="utf-8")
+PY
 # Android phones do not provide the NVIDIA CUDA runtime. Keep CPU and Vulkan,
 # plus every other upstream tool; omit the incompatible CUDA accelerator before
 # staging, so upstream facts, locks and manifest are still generated honestly.
