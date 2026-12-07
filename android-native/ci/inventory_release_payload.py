@@ -356,11 +356,13 @@ def main():
     ap.add_argument('--compare-with',type=pathlib.Path,help='Compare rootfs bytes and installed versions against a prior same-commit inventory')
     ap.add_argument('--source-commit',required=True)
     ap.add_argument('--require-workstation-manifest',action='store_true',help='Require Full Cortex APK and matching rootfs archive')
+    ap.add_argument('--allow-external-workstation',action='store_true',help='Require Basic descriptor instead of embedded rootfs; verify identical manifest/archive provenance')
     ap.add_argument('--collect-rootfs-copyright',action='store_true',help='Export exact copyright documents by SHA-256 for source review')
     ap.add_argument('--output',type=pathlib.Path,required=True)
     a=ap.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}',a.source_commit): raise SystemExit('source commit must be a full lowercase SHA')
     if not a.apk.is_file() or a.apk.stat().st_size==0: raise SystemExit('APK missing or empty')
+    if a.allow_external_workstation and not a.require_workstation_manifest: raise SystemExit('External workstation requires manifest verification')
     if (a.require_workstation_manifest or a.collect_rootfs_copyright) and not a.archive:
         raise SystemExit('Workstation manifest/copyright collection requires rootfs archive')
     rows=apk_inventory(a.apk); packages=[]; docs={}; overrides=[]
@@ -375,7 +377,14 @@ def main():
                 if info.file_size>64*1024: raise SystemExit('Oversized workstation manifest')
                 manifest=json.loads(z.read(info))
                 embedded=next((r for r in rows if r['path']=='assets/bootstrap-arm64.tar.zst'),None)
-                if not embedded or embedded['sha256']!=inputs[-1]['sha256'] or embedded['bytes']!=inputs[-1]['bytes']:
+                if a.allow_external_workstation:
+                    if embedded or 'assets/workstation-download.json' not in z.namelist():
+                        raise SystemExit('Basic APK must use an external workstation descriptor')
+                    descriptor=json.loads(z.read('assets/workstation-download.json'))
+                    pattern=r'https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+a.source_commit+r'-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst'
+                    if not re.fullmatch(pattern,descriptor.get('url','')):
+                        raise SystemExit('Basic workstation descriptor source mismatch')
+                elif not embedded or embedded['sha256']!=inputs[-1]['sha256'] or embedded['bytes']!=inputs[-1]['bytes']:
                     raise SystemExit('Embedded APK rootfs differs from supplied archive')
                 overrides=verify_workstation_overrides(rows,more,manifest,inputs[-1])
             elif a.require_workstation_manifest:
