@@ -31,6 +31,7 @@ internal class PersonalInferenceSession(
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
+    val publicResearchAllowed get()=access.publicResearch
     suspend fun post(payload:JSONObject):JSONObject {
         // Use the same local/native router for explicit image intent; no hidden paid classifier.
         if(payload.optBoolean("nativeIntentOnly"))return JSONObject().put("nativeProtocol",1).put("intentStatus","unavailable")
