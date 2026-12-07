@@ -180,7 +180,11 @@ test("MCP is accessible from Attachment with explicit per-call approval",()=>{
  assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)/);
  assert.match(screen,/onMcpPlugins=\{open\("mcp-plugins"\)\}/);
  assert.match(screen,/McpPluginsDialog\(onClose=/);
- assert.match(mcp,/McpIntegrationService\(context\.applicationContext\)/);
+ assert.match(mcp,/McpIntegrationService\.get\(context\.applicationContext\)/);
+ assert.match(mcp,/service\.enablePublic\(entry\.id\)/);
+ assert.match(service,/McpPublicCatalog\.find\(id\)/);
+ assert.match(mcp,/McpArgumentSchema\.fromFields/);
+ assert.doesNotMatch(mcp,/onDispose\s*\{\s*service\.close\(\)/);
  assert.match(mcp,/service\.connectServer\(row\.id\)/);
  assert.match(mcp,/val approvedServer = serverId/);
  assert.match(mcp,/val approvedTool = selectedTool/);
