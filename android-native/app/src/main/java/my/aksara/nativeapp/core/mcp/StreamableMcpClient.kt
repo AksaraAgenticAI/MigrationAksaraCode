@@ -22,6 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
  * MCP Streamable HTTP client. Tool discovery is read-only; calls require an allow-list and
  * explicit per-call user approval. Redirects and private-network DNS targets are rejected.
  */
+internal class McpHttpFailure(val status: Int) : java.io.IOException("MCP HTTP status $status.")
+
 internal class StreamableMcpClient(
     private val endpoint: String,
     private val bearerToken: String?,
@@ -172,7 +174,7 @@ internal class StreamableMcpClient(
                     require(expectedId == null) { "MCP server accepted a request without returning its response." }
                     return JSONObject()
                 }
-                require(response.isSuccessful) { "MCP HTTP status ${response.code}." }
+                if (!response.isSuccessful) throw McpHttpFailure(response.code)
                 response.header("Mcp-Session-Id")?.let { value ->
                     require(value.length in 1..256 && value.all { it.code in 0x21..0x7e }) {
                         "MCP session identifier is invalid."
