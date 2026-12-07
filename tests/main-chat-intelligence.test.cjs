@@ -227,7 +227,11 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.equal(asset.trimEnd(),shared.IDENTITY.trimEnd());
  const api=read("core/network/ChatApi.kt"), vm=read("feature/chat/ChatViewModel.kt"), wire=read("core/network/PersonalInferenceSession.kt");
  assert.match(api,/NativeInferenceScheduler.run\{emitAll\(personal.stream\(payload\)\)\}/);
- assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(question\)/);
+ assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(if\(publicOnly\)publicQuestion else question\)/);
+ assert.match(vm,/publicOnly&&personalSession!=null&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
+ assert.match(vm,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
+ assert.match(vm,/SemanticNativeActions.personalCandidate\(question\)!=null/);
+ assert.match(vm,/SemanticNativeActions.personalPlan\(it,question\)/);
  assert.match(vm,/personalSession==null&&AksaraReflection.eligible/);
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);

@@ -23,6 +23,19 @@ class SemanticNativeActionsTest {
         assertEquals(topic,NativeToolRouter.explicit("Deep Research tentang "+topic)?.argument)
         assertEquals(topic,NativeToolRouter.explicit("Buat kajian mendalam mengenai "+topic)?.argument)
     }
+    @Test fun personalModelCannotExpandUserAuthorizedAction() {
+        val monitor=NativeActionDirective("system.monitor","","byok_openrouter","model")
+        val question="Boleh kau semak RAM yang masih tersedia"
+        assertEquals("system.monitor",SemanticNativeActions.personalCandidate(question))
+        assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.personalPlan(monitor,question)?.requests?.single()?.tool)
+        assertNull(SemanticNativeActions.personalPlan(monitor.copy(action="explorer.list"),question))
+        assertNull(SemanticNativeActions.personalCandidate("Jangan semak RAM"))
+        assertNull(SemanticNativeActions.personalCandidate("Semak RAM dan status provider"))
+        assertNull(SemanticNativeActions.personalCandidate("Terangkan cara semak RAM"))
+        val research="Tunjukkan kajian mendalam tentang Kotlin"
+        val plan=SemanticNativeActions.personalPlan(monitor.copy(action="deep_research",prompt="model supplied topic"),research)
+        assertEquals(research,plan?.requests?.single()?.argument)
+    }
     @Test fun typedReadOnlyAndResearchPlans() {
         for((action,tool) in mapOf("system.monitor" to NativeToolRouter.Tool.MONITOR,"linux.inventory" to NativeToolRouter.Tool.LINUX,"explorer.list" to NativeToolRouter.Tool.EXPLORER,"studio.history" to NativeToolRouter.Tool.STUDIO,"provider.health" to NativeToolRouter.Tool.PROVIDER_HEALTH)){
             val plan=SemanticNativeActions.plan(NativeActionDirective(action,"","groq","model"),"semak keadaan")

@@ -671,6 +671,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         else localCandidate
                     }else if(decision.action=="studio.generate")SemanticNativeActions.plan(decision,question)
                     else null
+                }else if(personalSession!=null&&nativeEligible&&!nativeAgent&&localCandidate==null&&SemanticNativeActions.personalCandidate(question)!=null){
+                    mutable.update{it.copy(responsePhase="semantic_intent")}
+                    val decision=SemanticNativeActions.resolve(api,question)
+                    ensureActive()
+                    semanticResolved=decision!=null
+                    decision?.let{SemanticNativeActions.personalPlan(it,question)}
                 }else localCandidate
                 val nativeRequest=selected?.let{NativeRuntimePlanner.adapt(it,savedContext)}
                 if(nativeRequest!=null||nativeAgent){

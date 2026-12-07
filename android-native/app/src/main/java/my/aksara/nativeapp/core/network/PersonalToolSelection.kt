@@ -3,12 +3,13 @@ package my.aksara.nativeapp.core.network
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Provider-native selection in the existing Studio preflight.
+/** Provider-native selection in the existing typed native preflight.
  * A result is only a typed suggestion; the native planner retains authority.
  * No tool, URL, shell command or schema supplied by a model is executed.
  */
 internal object PersonalToolSelection {
     private const val NAME="aksara_select_action"
+    private val actions=listOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
     private val transports=setOf("openrouter","anthropic","gemini")
     // Exact documented model IDs, intersected with the user's observed catalogue.
     // Unknown models still chat and use the existing local router. This is not
@@ -27,11 +28,11 @@ internal object PersonalToolSelection {
     fun apply(body:JSONObject,provider:String="openrouter"){
         require(provider in transports)
         val fields=JSONObject()
-            .put("action",JSONObject().put("type","string").put("enum",JSONArray(listOf("chat","studio.generate"))))
+            .put("action",JSONObject().put("type","string").put("enum",JSONArray(actions)))
             .put("prompt",JSONObject().put("type","string").put("maxLength",850))
         val schema=JSONObject().put("type","object").put("properties",fields)
             .put("required",JSONArray(listOf("action","prompt"))).put("additionalProperties",false)
-        val description="Select studio.generate only for an explicit image creation request. Otherwise select chat with an empty prompt. Never execute anything."
+        val description="Choose only the explicitly requested existing capability: studio.generate (image creation), studio.history, system.monitor, linux.inventory, explorer.list, provider.health, deep_research. Use a prompt only for image creation or research. Otherwise select chat with an empty prompt. Never execute anything."
         val fn=JSONObject().put("name",NAME).put("description",description)
         when(provider){
             "anthropic"->body.put("tools",JSONArray().put(fn.put("input_schema",schema)))
@@ -44,7 +45,7 @@ internal object PersonalToolSelection {
         }
     }
     fun parse(data:JSONObject,provider:String="openrouter"):NativeActionDirective?{
-        if(provider !in transports)return null
+        if(provider !in transports||data.has("error")||data.optString("type")=="error")return null
         val args:JSONObject
         when(provider){
             "anthropic"->{
@@ -84,7 +85,7 @@ internal object PersonalToolSelection {
         }
         if(args.toString().length>6000||args.keys().asSequence().toSet()!=setOf("action","prompt"))return null
         val action=args.opt("action") as? String ?:return null
-        if(action !in setOf("chat","studio.generate"))return null
+        if(action !in actions)return null
         val prompt=args.opt("prompt") as? String ?:return null
         val model=data.optString(if(provider=="gemini")"modelVersion" else "model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
         return NativeActionDirective.parse(JSONObject().put("action",action).put("prompt",prompt).put("provider","byok_"+provider).put("model",model))

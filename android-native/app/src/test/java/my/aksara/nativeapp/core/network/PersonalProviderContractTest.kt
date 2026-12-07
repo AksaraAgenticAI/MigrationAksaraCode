@@ -215,6 +215,13 @@ class PersonalProviderContractTest {
         val result=JSONObject().put("model","vendor/model").put("choices",org.json.JSONArray().put(choice))
         assertEquals("studio.generate",PersonalToolSelection.parse(result)?.action)
         assertEquals("byok_openrouter",PersonalToolSelection.parse(result)?.provider)
+        for(action in listOf("studio.history","system.monitor","linux.inventory","explorer.list","provider.health")){
+            fn.put("arguments",JSONObject().put("action",action).put("prompt","").toString())
+            assertEquals(action,PersonalToolSelection.parse(result)?.action)
+        }
+        fn.put("arguments",JSONObject().put("action","deep_research").put("prompt","Kotlin").toString())
+        assertEquals("deep_research",PersonalToolSelection.parse(result)?.action)
+        assertNull(PersonalToolSelection.parse(JSONObject(result.toString()).put("error",JSONObject())))
         fn.put("arguments",args.put("action","terminal.run").toString())
         assertNull(PersonalToolSelection.parse(result))
         fn.put("arguments",args.put("action","studio.generate").put("extra","execute").toString())

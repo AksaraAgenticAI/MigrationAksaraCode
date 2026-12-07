@@ -11,6 +11,31 @@ import org.json.JSONObject
 internal object SemanticNativeActions {
     private val veto=Regex("""^\s*(?:(?:tolong|please|boleh kau)\s+)?(?:jangan|don't|do not|stop|cancel|batalkan|bukan nak|tak nak|cara|how to|tutorial|apa itu|what is|terangkan|explain|tulis prompt|buat prompt|write a prompt|write code|tulis kod|ubah imej|edit (?:the )?image|cari gambar|find (?:an? )?image)\b""",RegexOption.IGNORE_CASE)
     private val generationDenied=Regex("""\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|anda|please|tolong)\s+)?(?:jana|generate|hasilkan|buat|create|draw|lukis|gambarkan|render)\b|\b(?:contoh|example|terangkan|explain|tutorial|panduan|cara|how to|prompt)\s+(?:untuk\s+|for\s+)?(?:jana|generate|hasilkan|buat|create|draw|lukis|gambarkan|render)\b""",RegexOption.IGNORE_CASE)
+    // Only an explicit observation/research request can enter the personal
+    // semantic preflight. The model cannot broaden this user-derived scope.
+    private val observationVerb=Regex("""^\s*(?:(?:tolong|please|boleh kau|boleh tak kau|aku nak kau|can you)\s+)?(?:semak|periksa|tunjukkan|senaraikan|lihat|check|show|list|inspect|diagnose)\b""",RegexOption.IGNORE_CASE)
+    private val noAction=Regex("""\b(?:jangan|tidak mahu|tak nak|don't|do not|never|without|tanpa|contoh|example|tutorial|panduan|how to)\b""",RegexOption.IGNORE_CASE)
+    private val cues=linkedMapOf(
+        "studio.history" to Regex("""\b(?:sejarah studio|galeri studio|studio history|studio gallery)\b""",RegexOption.IGNORE_CASE),
+        "system.monitor" to Regex("""\b(?:ram|bateri|battery|storan|storage|thermal|suhu|status peranti|system monitor)\b""",RegexOption.IGNORE_CASE),
+        "linux.inventory" to Regex("""\b(?:pakej linux|linux packages|linux inventory|tool linux|tools linux|status linux)\b""",RegexOption.IGNORE_CASE),
+        "explorer.list" to Regex("""\b(?:fail workspace|folder workspace|workspace files|workspace folders|fail linux|folder linux)\b""",RegexOption.IGNORE_CASE),
+        "provider.health" to Regex("""\b(?:status provider|provider health|diagnostik adaptive ai|adaptive ai status|sambungan provider)\b""",RegexOption.IGNORE_CASE),
+        "deep_research" to Regex("""\b(?:kajian mendalam|deep research)\b""",RegexOption.IGNORE_CASE)
+    )
+    fun personalCandidate(question:String):String? {
+        if(question.isBlank()||question.length>850||question.any{it.isISOControl()}||
+            question.trimStart().startsWith("/")||veto.containsMatchIn(question)||noAction.containsMatchIn(question)||
+            !observationVerb.containsMatchIn(question))return null
+        return cues.filterValues{it.containsMatchIn(question)}.keys.singleOrNull()
+    }
+    fun personalPlan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? {
+        val candidate=personalCandidate(question)?:return null
+        if(action.action!=candidate)return null
+        // Never let a model-supplied rewrite introduce data into public research.
+        val validated=if(candidate=="deep_research")action.copy(prompt=question.trim())else action
+        return plan(validated,question)
+    }
     fun plan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan?{
         if(question.isBlank()||question.length>1200||question.trimStart().startsWith("/")||veto.containsMatchIn(question))return null
         // A model directive cannot turn a quoted instruction, negative request
