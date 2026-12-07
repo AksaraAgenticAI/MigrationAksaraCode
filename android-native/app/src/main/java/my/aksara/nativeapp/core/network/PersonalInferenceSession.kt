@@ -314,6 +314,14 @@ internal object PersonalInferenceWire{
         awaitClose{call.cancel();worker.cancel()}
     }.flowOn(Dispatchers.IO)
     fun parse(profile:PersonalProviderVault.Profile,data:JSONObject):Pair<String,String>{
+        if(data.has("error")||data.optString("type")=="error")throw ApiFailure(502,"Personal provider returned an error response.")
+        val rows=when(profile.provider){
+            "anthropic"->null
+            "gemini"->data.optJSONArray("candidates")
+            else->data.optJSONArray("choices")
+        }
+        if(profile.provider!="anthropic"&&(rows?.length()!=1||rows?.optJSONObject(0)==null))
+            throw ApiFailure(502,"Personal provider response did not contain one unambiguous answer.")
         val reply:String
         val actualModel:String
         when(profile.provider){
@@ -358,7 +366,8 @@ internal class PersonalSseDecoder(private val provider:String){
     fun accept(raw:String):String{
         if(terminal)return ""
         if(raw.trim()=="[DONE]"){
-            if(!finishSeen)throw IOException("Missing provider finish reason")
+            if(provider in setOf("anthropic","gemini")||!finishSeen)
+                throw IOException("Unexpected provider terminal marker")
             terminal=true;return ""
         }
         val event=JSONObject(raw)
@@ -382,7 +391,9 @@ internal class PersonalSseDecoder(private val provider:String){
             }
             "gemini"->{
                 observed(event.optString("modelVersion"))
-                val row=event.optJSONArray("candidates")?.optJSONObject(0)
+                val candidates=event.optJSONArray("candidates")
+                if(candidates!=null&&candidates.length()>1)throw IOException("Ambiguous provider candidates")
+                val row=candidates?.optJSONObject(0)
                 val parts=row?.optJSONObject("content")?.optJSONArray("parts")?:JSONArray()
                 val visible=(0 until parts.length()).mapNotNull{parts.optJSONObject(it)?.takeIf{p->!p.optBoolean("thought")}?.optString("text")}.joinToString("")
                 finish(row?.optString("finishReason").orEmpty())
@@ -391,7 +402,10 @@ internal class PersonalSseDecoder(private val provider:String){
             }
             else->{
                 observed(event.optString("model"))
-                val row=event.optJSONArray("choices")?.optJSONObject(0)
+                val choices=event.optJSONArray("choices")
+                if(choices!=null&&choices.length()>1)throw IOException("Ambiguous provider choices")
+                val row=choices?.optJSONObject(0)
+                if(row?.has("index")==true&&row.optInt("index",-1)!=0)throw IOException("Unexpected provider choice index")
                 finish(row?.optString("finish_reason").orEmpty())
                 row?.optJSONObject("delta")?.opt("content") as? String ?: ""
             }

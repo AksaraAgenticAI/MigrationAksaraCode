@@ -81,6 +81,28 @@ class PersonalProviderContractTest {
         assertTrue(claude.terminal);assertEquals("text",claude.text)
     }
 
+
+    @Test fun personalResponsesRejectAmbiguousAndCrossProtocolCompletion(){
+        val claude=PersonalSseDecoder("anthropic")
+        claude.accept("""{"type":"content_block_delta","delta":{"type":"text_delta","text":"partial"}}""")
+        claude.accept("""{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""")
+        assertThrows(java.io.IOException::class.java){claude.accept("[DONE]")}
+        assertFalse(claude.terminal)
+        claude.accept("""{"type":"message_stop"}""")
+        assertTrue(claude.terminal)
+        val openai=PersonalSseDecoder("openai")
+        assertThrows(java.io.IOException::class.java){openai.accept("""{"choices":[{"index":0,"delta":{"content":"A"}},{"index":1,"delta":{"content":"B"}}]}""")}
+        assertThrows(java.io.IOException::class.java){openai.accept("""{"choices":[{"index":1,"delta":{"content":"B"}}]}""")}
+        assertEquals("",openai.text)
+        val gemini=PersonalSseDecoder("gemini")
+        assertThrows(java.io.IOException::class.java){gemini.accept("""{"candidates":[{"content":{"parts":[{"text":"A"}]}},{"content":{"parts":[{"text":"B"}]}}]}""")}
+        assertFalse(gemini.terminal)
+        val profile=PersonalProviderVault.Profile("openai","model-test")
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.parse(profile,JSONObject("""{"choices":[{"finish_reason":"stop","message":{"content":"A"}},{"finish_reason":"stop","message":{"content":"B"}}]}"""))}
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.parse(profile,JSONObject("""{"error":{"message":"failed"},"choices":[{"finish_reason":"stop","message":{"content":"A"}}]}"""))}
+        assertEquals("A",PersonalInferenceWire.parse(profile,JSONObject("""{"choices":[{"finish_reason":"stop","message":{"content":"A"}}]}""")).first)
+    }
+
     @Test fun knownModelWindowExpandsSharedContextWithoutChangingUnknownDefaults(){
         val access=PersonalProviderVault.Access("BYOK","openai",8192,1)
         val known=PersonalProviderVault.Profile("openai","model-test",1000000,16000)
