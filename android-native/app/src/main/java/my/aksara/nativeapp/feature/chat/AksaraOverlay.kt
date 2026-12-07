@@ -238,8 +238,6 @@ import my.aksara.nativeapp.feature.tools.*
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
                             AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
                                 onExpandedChange={expandedProviderId=it})
-                            Spacer(Modifier.height(12.dp))
-                            McpAdaptiveContent()
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
