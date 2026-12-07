@@ -256,6 +256,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(chunk.model)model=chunk.model;
      if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
      if(chunk.usage)usage=chunk.usage;
+     else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
      if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
         chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
@@ -270,7 +271,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        emitted=true;onDelta(full.slice(sent));sent=full.length;
       }
      }
-     return !finish;
+     // Wait for trailing usage only on providers with a known usage-frame contract.
+     return !finish||!usage&&["groq","openrouter"].includes(provider.id);
     });
     if(!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
@@ -317,7 +319,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    }
    const finishReason=String(data?.choices?.[0]?.finish_reason||"");
-   return {reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,usage:data.usage||null,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,usage:data.usage||null,quota:provider.id==="groq"?require("./lib/aksara-provider-usage").quota(res.headers):null,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;

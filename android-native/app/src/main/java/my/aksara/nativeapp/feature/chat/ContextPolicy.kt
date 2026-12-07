@@ -36,8 +36,22 @@ object ContextPolicy {
     }
     private fun tokens(text:String):Set<String> = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.take(12000).lowercase(Locale.forLanguageTag("ms-MY")))
         .map { it.value }.filter { it !in stop }.take(72).toSet()
-    fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24):List<Message> {
-        val rows=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }.takeLast(300)
+    /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
+    internal fun sessionRecall(messages:List<Message>,question:String):String? {
+        val q=question.trim().trimEnd('?','.','!').trim()
+        val first=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:ini|ni))?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
+        val last=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
+        val isFirst=first.matches(q)
+        if(!isFirst&&!last.matches(q))return null
+        val rows=messages.filter{it.role=="user"&&!it.incomplete&&it.text.isNotBlank()}
+        val match=if(isFirst)rows.firstOrNull() else rows.lastOrNull()
+        return if(match==null)"Tiada mesej pengguna terdahulu dalam sesi ini." else
+            (if(isFirst)"Mesej pertama kau dalam sesi ini:" else "Mesej pengguna sebelum ini:")+"\n\n"+match.text
+    }
+    fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24,fillSpare:Boolean=true):List<Message> {
+        val eligible=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }
+        // Retain the actual beginning even when the working candidate window is bounded.
+        val rows=if(eligible.size<=300)eligible else (eligible.take(2)+eligible.takeLast(298)).distinctBy{it.id}
         if(rows.isEmpty())return emptyList()
         val chosen=mutableSetOf<Int>()
         val compressed=mutableMapOf<Int,Message>()
@@ -47,9 +61,9 @@ object ContextPolicy {
         fun include(i:Int, cap:Int=remaining):Boolean {
             if(chosen.contains(i) || chosen.size>=turnLimit || remaining<256)return false
             val original=rows[i]
-            val available=minOf(remaining,cap)
+            val available=minOf(remaining,cap).coerceAtMost(if(turnLimit>24)100_000 else 30_000)
             if(original.text.length>available){
-                if(i<rows.size-2 || available<256)return false
+                if(available<256)return false
                 val limit=minOf(available,if(turnLimit>24)100_000 else 16000)
                 val marker="\n[... konteks dipendekkan ...]\n"
                 val head=(limit-marker.length)*2/3
@@ -59,9 +73,21 @@ object ContextPolicy {
             return true
         }
         val recentStart=(rows.size-if(turnLimit>24)(turnLimit*2/3).coerceAtLeast(7) else 7).coerceAtLeast(0)
-        // Deep retrieval remains inside the active conversation; transport caps are unchanged.
-        // Reserve half the total for the preceding turn and older relevant decisions.
-        for(i in rows.lastIndex downTo recentStart)include(i,if(i>=rows.size-2) budget/2 else remaining)
+        // Keep the last exchange, then reserve a small anchor for the start of the
+        // session before longer recent answers can consume the whole budget.
+        for(i in rows.lastIndex downTo (rows.size-2).coerceAtLeast(0))include(i, budget/2)
+        val anchor=rows.indexOfFirst{it.role=="user"}
+        // Do not reintroduce an unrelated old URL or a sensitive first turn
+        // purely because it was first. Explicit recall still uses local history.
+        val oldUrl=Regex("""https?://""",RegexOption.IGNORE_CASE)
+        if(anchor>=0 && anchor<recentStart && !oldUrl.containsMatchIn(rows[anchor].text)&&
+            !NativeSemanticRetrieval.isPrivate(rows[anchor].text)){
+            include(anchor,(budget/8).coerceAtLeast(256))
+            val next=rows.getOrNull(anchor+1)
+            if(next?.role=="assistant"&&anchor+1<recentStart&&!oldUrl.containsMatchIn(next.text)&&
+                !NativeSemanticRetrieval.isPrivate(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
+        }
+        for(i in rows.size-3 downTo recentStart)if(i>=0)include(i)
         // The backend resolves URL follow-ups from recent user turns. Preserve the
         // referenced turn when relevance scoring would otherwise drop it.
         val followUpUrl=Regex("(?:\\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\\b.{0,55}\\b(?:web|website|laman|link|pautan|url)\\b|\\b(?:web|website|laman|link|pautan|url)\\b.{0,35}\\b(?:tadi|itu|tu|tersebut)\\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\\s+(?:yang\\s+)?(?:tadi|tu|itu)\\b)",RegexOption.IGNORE_CASE)
@@ -94,6 +120,13 @@ object ContextPolicy {
             include(i)
             if(rows[i].role=="user" && i+1<recentStart && rows[i+1].role=="assistant")
                 include(i+1)
+        }
+        // Use otherwise unused capacity for ordinary chronological conversation,
+        // even if its vocabulary does not overlap the current short follow-up.
+        // Old unrelated links still require a specific relevance/URL match.
+        if(fillSpare)for(i in recentStart-1 downTo 0){
+            val row=rows[i]
+            if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.isPrivate(row.text))include(i)
         }
         // Keep retrieved older assistant option lists even when the initiating user
         // turn falls outside the bounded history. Dropping everything before the

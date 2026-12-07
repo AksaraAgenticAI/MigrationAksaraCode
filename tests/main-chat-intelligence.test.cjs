@@ -226,7 +226,11 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  const asset=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/shared-brain.txt"),"utf8");
  assert.equal(asset.trimEnd(),shared.IDENTITY.trimEnd());
  const api=read("core/network/ChatApi.kt"), vm=read("feature/chat/ChatViewModel.kt"), wire=read("core/network/PersonalInferenceSession.kt");
- assert.match(api,/NativeInferenceScheduler.run\{emitAll\(personal.stream\(payload\)\)\}/);
+ assert.match(api,/NativeInferenceScheduler.run\{/);
+ assert.match(api,/personal.stream\(payload\).collect/);
+ assert.match(api,/e.status===402|e.status==402/);
+ assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
+ assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
  assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(if\(publicOnly\)publicQuestion else question\)/);
  assert.match(vm,/publicOnly&&personalSession!=null&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
  assert.match(vm,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);

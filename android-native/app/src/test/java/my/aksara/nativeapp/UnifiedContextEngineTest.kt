@@ -42,8 +42,10 @@ class UnifiedContextEngineTest {
 
         val result = engine.retrieve(rows, "needle query", "", memoryEnabled = true, maxHistoryChars = 5000)
         assertTrue(result.semanticMatches.any { it.id == "eligible-user" })
+        // A canonical active-session anchor need not be relabelled as a semantic addition.
         assertTrue(result.history.any {
-            it.id == "eligible-user" && it.text.startsWith("[Memori semantik setempat")
+            it.id == "eligible-user" && (it.text=="alpha target: keputusan tentang reka bentuk" ||
+                it.text.startsWith("[Memori semantik setempat"))
         })
         assertTrue(result.history.any { it.id == "eligible-answer" })
         assertTrue(result.history.sumOf { it.text.length } <= 5000)

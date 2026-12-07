@@ -15,7 +15,7 @@ import org.json.JSONObject
 /** One device-local vault for personal Main Chat profiles and explicit access consent. */
 internal class PersonalProviderVault(context:Context) {
     data class Profile(val provider:String,val model:String,val contextTokens:Int?=null,val outputTokens:Int?=null,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false)
-    data class Access(val mode:String="Adaptive",val provider:String="",val outputBudget:Int=8192,val maxCalls:Int=1,val publicResearch:Boolean=false){
+    data class Access(val mode:String="Adaptive",val provider:String="",val outputBudget:Int=8192,val maxCalls:Int=1,val publicResearch:Boolean=false,val billingFallback:Boolean=false){
         init{
             require(mode in setOf("Adaptive","BYOK","Hybrid"))
             require(outputBudget in 1..131072&&maxCalls in 1..20)
@@ -62,7 +62,7 @@ internal class PersonalProviderVault(context:Context) {
                 Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false)),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
-            val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false))
+            val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false))
             require(access.mode=="Adaptive"||profiles.any{it.profile.provider==access.provider})
             return Stored(profiles,access)
         }finally{plain.fill(0)}
@@ -70,7 +70,7 @@ internal class PersonalProviderVault(context:Context) {
     private fun persist(stored:Stored){
         val a=stored.access
         val plain=JSONObject().put("profiles",JSONArray().apply{stored.profiles.forEach{put(it.encoded())}})
-            .put("access",JSONObject().put("mode",a.mode).put("provider",a.provider).put("outputBudget",a.outputBudget).put("maxCalls",a.maxCalls).put("publicResearch",a.publicResearch))
+            .put("access",JSONObject().put("mode",a.mode).put("provider",a.provider).put("outputBudget",a.outputBudget).put("maxCalls",a.maxCalls).put("publicResearch",a.publicResearch).put("billingFallback",a.billingFallback))
             .toString().toByteArray(Charsets.UTF_8)
         val encrypted=try{McpRegistryCipher{key(!exists())}.encrypt(plain)}finally{plain.fill(0)}
         val out=file.startWrite()
@@ -84,6 +84,7 @@ internal class PersonalProviderVault(context:Context) {
         require(PersonalProviderCatalog.validModel(model.id)&&PersonalProviderCatalog.validKey(secret))
         val stored=load()
         // Changing the key or selected model revokes previously granted use.
+        ProviderTelemetry.clear("byok_"+provider)
         persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens,model.reasoning,model.toolCalling),secret),
             if(stored.access.provider==provider)Access()else stored.access))
     }
@@ -97,7 +98,7 @@ internal class PersonalProviderVault(context:Context) {
         if(a.mode=="Adaptive")return@synchronized null
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
         // Hybrid spends only for explicitly opted-in deep or high-effort turns.
-        // No paid-on-error fallback, or fallback after an upstream paid attempt.
+        // No paid-on-error fallback. Explicitly permitted billing fallback uses only the Adaptive route.
         val explicitMedia=Regex("""^/agent\s+run\s+premium(?:image|video)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
         if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
         a to requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
@@ -105,9 +106,11 @@ internal class PersonalProviderVault(context:Context) {
     fun remove(provider:String)=synchronized(lock){
         PersonalProviderCatalog.provider(provider)
         val stored=load()
+        ProviderTelemetry.clear("byok_"+provider)
         persist(Stored(stored.profiles.filterNot{it.profile.provider==provider},if(stored.access.provider==provider)Access()else stored.access))
     }
     fun clear()=synchronized(lock){
+        ProviderTelemetry.clearAll()
         val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
         if(store.containsAlias(ALIAS))store.deleteEntry(ALIAS)
         file.delete()

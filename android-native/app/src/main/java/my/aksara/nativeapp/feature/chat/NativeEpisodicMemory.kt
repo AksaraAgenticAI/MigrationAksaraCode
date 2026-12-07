@@ -22,16 +22,23 @@ internal object NativeEpisodicMemory {
     // Provider attribution is authoritative even when a new local model ID is introduced.
     // Keep the legacy model list for older archives without provider metadata.
     private fun localResult(row:Message)=row.provider=="aksara_local"||row.model in localModels
+    // Only a verifiable, static public identity exchange may cross the local boundary.
+    // Unknown local models, device observations, recalled messages and workspace data remain excluded.
+    private fun publicIdentity(user:Message,answer:Message?):Boolean =
+        answer?.role=="assistant"&&answer.model=="native-identity-v2"&&!answer.incomplete&&
+            NativeIdentity.answer(user.text)?.let{it==answer.text}==true
     /** Remove recalled excerpts and local device diagnostics before later cloud/voice context. */
     fun cloudHistory(rows:List<Message>):List<Message>{
         var localTurn=false
+        var identityTurn=false
         return rows.filterIndexed{index,m->
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||request(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
+                identityTurn=publicIdentity(m,rows.getOrNull(index+1))
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||request(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
                 !localTurn
             }else if(m.role=="assistant"){
-                !localTurn&&!localResult(m)
+                !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")
             }else false
         }
     }

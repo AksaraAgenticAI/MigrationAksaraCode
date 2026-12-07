@@ -15,6 +15,7 @@ internal object ChatFailurePolicy {
         }.getOrNull()
     }
     fun recovery(status:Int?):String=when(status){
+        402->"Baki kredit provider tidak mencukupi. Semak bil atau gunakan Adaptive."
         429->"Provider mencapai had kadar. Tunggu sebelum cuba semula."
         401,403->"Semak konfigurasi atau kebenaran gateway."
         503,502,504->"Gateway atau provider tidak tersedia. Teks separa dikekalkan."

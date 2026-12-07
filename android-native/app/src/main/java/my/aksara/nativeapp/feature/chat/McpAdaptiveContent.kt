@@ -1,8 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -37,7 +35,8 @@ internal fun McpAdaptiveContent() {
 
     DisposableEffect(service) { onDispose { service.close() } }
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Parent Adaptive modal owns the vertical scroll.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AksaraText("MCP · Adaptive AI", size = 13f, weight = 650, color = AksaraColors.gold)
         AksaraText("Sambung MCP server melalui HTTPS. Token disimpan dalam storan tersulit. Tool tidak berjalan tanpa kelulusan setiap panggilan.", size = 10.5f, line = 15f, color = AksaraColors.muted)
         McpInput("Server name", name, { name = it })
