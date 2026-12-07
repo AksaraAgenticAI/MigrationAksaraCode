@@ -28,6 +28,7 @@ jobs:
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
       - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py
+      - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-hub-media-modules.test.cjs tests/aksara-hub-media-streaming.test.cjs

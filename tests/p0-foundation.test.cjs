@@ -29,14 +29,22 @@ test('Workstation cache is tied to all relevant source inputs and unique per run
   assert.match(recipe, /Save verified workstation immediately/);
 });
 
-test('a restored Workstation cache is verified before reuse', () => {
+test('a restored Workstation cache or matching artifact is verified before reuse', () => {
   const workflow = read('.github/workflows/aksara-cortex-preview.yml');
+  const recovery = read('android-native/ci/workstation_cache_recovery.py');
   assert.match(workflow, /CACHE_MATCHED_KEY:\s*\$\{\{ steps\.workstation-cache\.outputs\.cache-matched-key \}\}/);
-  assert.match(workflow, /\[\[ -n "\$CACHE_MATCHED_KEY" \]\]/);
-  assert.match(workflow, /sha256sum --strict -c WORKSTATION-SHA256SUMS/);
-  assert.match(workflow, /grep -qx WORKSTATION_LOCAL_OK final-archive-smoke\.txt/);
-  assert.match(workflow, /grep -qx WORKSTATION_LOCAL_OK offline-repair-smoke\.txt/);
-  assert.match(workflow, /test ! -s dpkg-audit\.txt/);
+  assert.match(workflow, /CACHE_RESTORE_OUTCOME:\s*\$\{\{ steps\.workstation-cache\.outcome \}\}/);
+  assert.match(workflow, /python3 android-native\/ci\/workstation_cache_recovery\.py/);
+  assert.match(workflow, /if: steps\.workstation-verify\.outputs\.valid != 'true'/);
+  assert.match(workflow, /python3 -m unittest discover -s android-native\/ci -p test_workstation_cache_recovery\.py/);
+  assert.match(recovery, /if restore_ok and verify_payload\(folder\):/);
+  assert.match(recovery, /if set\(expected\) != FILES:/);
+  assert.match(recovery, /digest\(item\) != sha/);
+  assert.match(recovery, /"final-archive-smoke\.txt", "offline-repair-smoke\.txt"/);
+  assert.match(recovery, /"WORKSTATION_LOCAL_OK" not in/);
+  assert.match(recovery, /\(folder \/ "dpkg-audit\.txt"\)\.stat\(\)\.st_size/);
+  assert.match(recovery, /if not matching_source\(sha, current_recipe\):/);
+  assert.match(recovery, /if verify_payload\(candidate, expected_source=sha\):/);
 });
 
 test('preview build modes remain mutually exclusive and isolated from normal SDK target', () => {
