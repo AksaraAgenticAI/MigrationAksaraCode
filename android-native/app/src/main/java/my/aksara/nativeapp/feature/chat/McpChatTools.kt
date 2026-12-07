@@ -29,14 +29,32 @@ internal object McpChatTools {
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
     private val read = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:cari|semak|rujuk|search|find|check|compare|bandingkan)\b""", RegexOption.IGNORE_CASE)
 
+    private const val MAX_CALLS = 6
+    private const val MAX_CATALOG_CHARS = 18000
+    private fun safeRequest(question: String): Boolean = question.length in 4..1200 &&
+        question.none { it.isISOControl() } && !veto.containsMatchIn(question) && !NativeSemanticRetrieval.isPrivate(question)
+
+    internal fun registeredTargets(question: String, registrations: List<McpIntegrationService.ServerSummary>): List<String> {
+        if (!safeRequest(question)) return emptyList()
+        val named = if (explicit.containsMatchIn(question)) registrations.filter { row ->
+            Regex("""\b""" + Regex.escape(row.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
+        } else emptyList()
+        if (named.isNotEmpty()) return named.map { it.id }
+        if (explicit.containsMatchIn(question) && Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
+            // Generic explicit MCP requests may consider every enabled server, including Custom MCP.
+            return registrations.map { it.id }
+        }
+        return targets(question, registrations.map { it.id }.toSet())
+    }
+
     fun targets(question: String, enabledIds: Set<String>): List<String> {
         if (question.length !in 4..1200 || question.any { it.isISOControl() } ||
             veto.containsMatchIn(question) || NativeSemanticRetrieval.isPrivate(question)) return emptyList()
         val enabled = McpPublicCatalog.entries.filter { it.id in enabledIds }
         if (explicit.containsMatchIn(question)) {
             val named = enabled.filter { Regex("""\b""" + Regex.escape(it.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) }
-            if (named.isNotEmpty()) return named.map { it.id }.take(2)
-            if (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) return enabled.take(2).map { it.id }
+            if (named.isNotEmpty()) return named.map { it.id }
+            if (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) return enabled.map { it.id }
         }
         if (read.containsMatchIn(question) && docs.containsMatchIn(question)) {
             val preferred = when {
@@ -59,12 +77,13 @@ internal object McpChatTools {
     suspend fun run(context: Context, api: ChatApi, question: String,
                     approve: suspend (Approval) -> Boolean,
                     progress: (String, String) -> Unit): ChatEvent.Done? {
-        if (targets(question, McpPublicCatalog.entries.map { it.id }.toSet()).isEmpty() && !explicitRequest(question)) return null
+        if (!safeRequest(question)) return if (explicitRequest(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
+        if (!explicit.containsMatchIn(question) && !read.containsMatchIn(question)) return null
         val service = McpIntegrationService.get(context)
         val registrations = try { withContext(Dispatchers.IO) { service.registrations() } }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { return if (explicitRequest(question)) unavailable("Registry MCP tidak tersedia.") else null }
-        val ids = targets(question, registrations.map { it.id }.toSet())
+        val ids = registeredTargets(question, registrations)
         if (ids.isEmpty()) {
             return if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
         }
@@ -73,8 +92,8 @@ internal object McpChatTools {
             val entry = registrations.firstOrNull { it.id == id } ?: continue
             progress("mcp.discovery", "running")
             try {
-                val tools = service.ensureConnected(id)
-                tools.take(16).forEach { candidates.add(Candidate(entry, it)) }
+                val tools = withTimeoutOrNull(22_000L) { service.ensureConnected(id) }.orEmpty()
+                tools.forEach { candidates.add(Candidate(entry, it)) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { progress("mcp.discovery", "unavailable") }
         }
@@ -83,8 +102,8 @@ internal object McpChatTools {
         val catalogue = JSONArray()
         candidates.forEachIndexed { index, c ->
             val descriptor = JSONObject().put("index", index).put("server", c.server.name)
-                .put("tool", c.tool.name).put("schema", c.tool.inputSchema)
-            if (catalogue.toString().length + descriptor.toString().length <= 9000) catalogue.put(descriptor)
+                .put("tool", c.tool.name).put("description", c.tool.description.take(300)).put("schema", c.tool.inputSchema)
+            if (catalogue.toString().length + descriptor.toString().length <= MAX_CATALOG_CHARS) catalogue.put(descriptor)
         }
         val visible = (0 until catalogue.length()).map { catalogue.getJSONObject(it).getInt("index") }.toSet()
         if (visible.isEmpty()) return unavailable("Skema MCP melebihi had konteks.")
@@ -93,9 +112,14 @@ internal object McpChatTools {
         var selectionProvider = ""
         var selectionModel = ""
         var failure = ""
-        for (round in 0..2) {
-            val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", observations)
-            val instructions = if (round == 2)
+        for (round in 0..MAX_CALLS) {
+            val boundedObservations = JSONArray()
+            for (i in 0 until observations.length()) {
+                val row = observations.getJSONObject(i)
+                if (boundedObservations.toString().length + row.toString().length <= 10000) boundedObservations.put(row)
+            }
+            val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", boundedObservations)
+            val instructions = if (round == MAX_CALLS)
                 "Return JSON only: {\"answer\":\"answer based only on supplied observations; cite actual source URLs when present\"}. No more tools."
             else "Return JSON only, either {\"index\":0,\"arguments\":{}} for one useful tool with exact schema arguments, or {\"answer\":\"answer from supplied observations\"}. Never invent evidence. For Context7 resolve the library ID before query-docs."
             val response = try {
@@ -117,7 +141,7 @@ internal object McpChatTools {
                     model = selectionModel, researchStatus = "mcp_result", toolsUsed = used.toList(),
                     evidenceLevel = "no_external_evidence")
             }
-            if (round == 2) break
+            if (round == MAX_CALLS) break
             val index = parsed.opt("index") as? Number
             val args = parsed.optJSONObject("arguments")
             if (index == null || !index.toDouble().isFinite() || index.toDouble() != index.toInt().toDouble() || index.toInt() !in visible || args == null) {
@@ -140,7 +164,7 @@ internal object McpChatTools {
             try {
                 val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true)
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
-                val text = result.content.toString().take(5000)
+                val text = result.content.toString().take(4000)
                 observations.put(JSONObject().put("server", candidate.server.name).put("tool", candidate.tool.name).put("data", text))
                 used.add(toolId)
                 progress(toolId, "returned")
