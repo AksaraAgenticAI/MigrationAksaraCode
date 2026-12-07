@@ -21,8 +21,8 @@ internal object McpPublicCatalog {
             setOf("search_openai_docs", "fetch_openai_doc", "list_openai_docs")),
         Entry("public-aws-knowledge", "AWS Knowledge", "https://knowledge-mcp.global.api.aws/", null,
             setOf("aws___search_documentation", "aws___read_documentation", "aws___list_regions", "aws___get_regional_availability")),
-        Entry("public-huggingface", "Hugging Face", "https://huggingface.co/mcp", "Hugging Face",
-            setOf("hub_repo_search", "model_search", "dataset_search", "paper_search", "space_search", "hf_doc_search")),
+        Entry("public-huggingface", "Hugging Face", "https://huggingface.co/mcp?bouquet=openai", "Hugging Face",
+            setOf("hub_repo_search", "hub_repo_details", "model_search", "dataset_search", "paper_search", "space_search", "hf_doc_search")),
         Entry("public-cloudflare-docs", "Cloudflare Docs", "https://docs.mcp.cloudflare.com/mcp", "Cloudflare",
             setOf("search_cloudflare_documentation", "docs", "search"))
     )
