@@ -40,7 +40,7 @@ jobs:
           assert.equal(health.nativeProtocol,1);
           assert.equal(health.nativeCore,true);
           assert.equal(health.nativePatch,'adaptive-mesh-v1-v5');
-          assert.equal(health.identityRevision,11);
+          assert.equal(health.identityRevision,require('./gateway/netlify/functions/aksara-shared-brain.js').REVISION);
           assert.equal(health.providerHealthRevision,3);
           assert.equal(health.nativeParityRevision,3);
           assert.ok(Array.isArray(health.providers));
