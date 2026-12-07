@@ -20,6 +20,8 @@ import androidx.camera.core.CameraState
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ExperimentalSessionConfig
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
@@ -87,9 +89,12 @@ import java.util.concurrent.Executors
 import androidx.compose.ui.graphics.asImageBitmap
 
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
-    PHOTO("Photo"), VIDEO("Video"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
+    PHOTO("Photo"), VIDEO("Video"), HIGH_SPEED("High Speed"), SLOW_MOTION("Slow Motion"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
     NIGHT("Night", ExtensionMode.NIGHT), HDR("HDR", ExtensionMode.HDR),
     PRO("Pro"), RAW("RAW"), ULTRA_HDR("Ultra HDR"), FUSION("Fusion"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
+
+    val isVideo: Boolean get() = this == VIDEO || this == HIGH_SPEED || this == SLOW_MOTION
+    val isHighSpeed: Boolean get() = this == HIGH_SPEED || this == SLOW_MOTION
 
     fun prompt(): String = when (this) {
         VISION -> "Terangkan kandungan imej ini. Bezakan pemerhatian daripada andaian."
@@ -109,6 +114,7 @@ private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
     }
 
 /** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
+@androidx.annotation.OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 @Composable
 internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -> Unit) {
     val context = LocalContext.current
@@ -173,6 +179,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var whiteBalance by remember { mutableStateOf<Int?>(null) }
     var stabilization by remember { mutableStateOf(true) }
     var stabilizationAvailable by remember { mutableStateOf(false) }
+    var highSpeedAvailable by remember { mutableStateOf(false) }
+    var highSpeedSession by remember { mutableStateOf<HighSpeedVideoSessionConfig?>(null) }
+    var requestedFps by remember { mutableIntStateOf(120) }
+    var supportedFps by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var actualFps by remember { mutableIntStateOf(0) }
     var opened by remember { mutableStateOf(true) }
 
     fun fail(stage: String, failure: Throwable) {
@@ -199,7 +210,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             error = null
         }
     }
-    fun pick() = picker.launch(PickVisualMediaRequest(if (mode == CameraUltimateMode.VIDEO) ActivityResultContracts.PickVisualMedia.VideoOnly else ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun pick() = picker.launch(PickVisualMediaRequest(if (mode.isVideo) ActivityResultContracts.PickVisualMedia.VideoOnly else ActivityResultContracts.PickVisualMedia.ImageOnly))
     fun close() {
         opened = false
         recording?.stop()
@@ -256,7 +267,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
-    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization) {
+    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization, requestedFps) {
         val previewView = view
         if (!permitted || selected != null || previewView == null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -275,11 +286,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             focusDistance = 0f
             whiteBalance = null
             stabilizationAvailable = false
+            supportedFps = emptyList()
+            actualFps = 0
             manualUpdating = false
             sensorProfile = null
             error = null
             var provider: ProcessCameraProvider? = null
             val owned = mutableListOf<UseCase>()
+            var ownedHighSpeed: HighSpeedVideoSessionConfig? = null
             var analysis: ImageAnalysis? = null
             var analysisExecutor: java.util.concurrent.ExecutorService? = null
             var state: androidx.lifecycle.LiveData<CameraState>? = null
@@ -311,6 +325,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 extensionAvailable = listOf(ExtensionMode.BOKEH, ExtensionMode.NIGHT, ExtensionMode.HDR)
                     .filter { extensions != null && runCatching { extensions.isExtensionAvailable(base, it) }.getOrDefault(false) }.toSet()
                 val baseInfo = base.filter(p.availableCameraInfos).firstOrNull()
+                val highSpeedCaps = baseInfo?.let { Recorder.getHighSpeedVideoCapabilities(it) }
+                highSpeedAvailable = highSpeedCaps != null
+                if (mode.isHighSpeed && highSpeedCaps == null) { mode = CameraUltimateMode.VIDEO; return@repeatOnLifecycle }
                 outputFormats = baseInfo?.let { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }
                     ?: setOf(ImageCapture.OUTPUT_FORMAT_JPEG)
                 if ((mode == CameraUltimateMode.RAW && ImageCapture.OUTPUT_FORMAT_RAW !in outputFormats) ||
@@ -328,19 +345,31 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 owned.add(preview)
-                if (mode == CameraUltimateMode.VIDEO) {
+                if (mode.isVideo) {
                     val info = base.filter(p.availableCameraInfos).firstOrNull()
-                    val supported = info?.let { QualitySelector.getSupportedQualities(it) }.orEmpty()
+                    val supported = if (mode.isHighSpeed) highSpeedCaps?.getSupportedQualities(DynamicRange.SDR).orEmpty()
+                        else info?.let { QualitySelector.getSupportedQualities(it) }.orEmpty()
                     availableQualities = listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD).filter { it in supported }
                     val chosen = if (quality in availableQualities) quality else availableQualities.firstOrNull() ?: Quality.FHD
                     val recorder = Recorder.Builder().setQualitySelector(QualitySelector.fromOrderedList(
                         listOf(chosen), FallbackStrategy.lowerQualityOrHigherThan(chosen))).build()
-                    stabilizationAvailable = info?.let { Recorder.getVideoCapabilities(it).isStabilizationSupported } == true &&
+                    stabilizationAvailable = !mode.isHighSpeed && info?.let { Recorder.getVideoCapabilities(it).isStabilizationSupported } == true &&
                         chosen != Quality.UHD
                     val vc = VideoCapture.Builder(recorder).setTargetRotation(rotation)
                         .setVideoStabilizationEnabled(stabilization && stabilizationAvailable).build()
                     owned.add(vc)
                     video = vc
+                    if (mode.isHighSpeed) {
+                        val config = HighSpeedVideoSessionConfig.Builder(vc).setPreview(preview)
+                            .setSlowMotionEnabled(mode == CameraUltimateMode.SLOW_MOTION)
+                        val ranges = requireNotNull(info).getSupportedFrameRateRanges(config.build())
+                            .filter { it.lower == it.upper && it.upper >= 120 }.sortedBy { it.upper }
+                        if (ranges.isEmpty()) { mode = CameraUltimateMode.VIDEO; return@repeatOnLifecycle }
+                        supportedFps = ranges.map { it.upper }.distinct()
+                        val fps = ranges.firstOrNull { it.upper == requestedFps } ?: ranges.first()
+                        actualFps = fps.upper
+                        ownedHighSpeed = config.setFrameRateRange(fps).build()
+                    }
                 } else {
                     val photoBuilder = ImageCapture.Builder()
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
@@ -365,7 +394,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     owned.add(analyzer)
                 }
                 val bound = try {
-                    p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                    val special = ownedHighSpeed
+                    if (special != null) p.bindToLifecycle(owner, selector, special)
+                    else p.bindToLifecycle(owner, selector, *owned.toTypedArray())
                 } catch (failure: Exception) {
                     // Some devices cannot bind preview, JPEG and analysis simultaneously.
                     val analyzer = analysis ?: throw failure
@@ -378,6 +409,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     p.bindToLifecycle(owner, selector, *owned.toTypedArray())
                 }
                 cameraProvider = p
+                highSpeedSession = ownedHighSpeed
                 camera = bound
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     sensorProfile = runCatching { CameraSensorControl.profile(bound.cameraInfo) }.getOrNull()
@@ -409,6 +441,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     recording = null
                     stopping = false
                     cameraProvider = null
+                    highSpeedSession = null
                     camera = null
                     capture = null
                     video = null
@@ -417,7 +450,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 }
                 analysis?.clearAnalyzer()
                 analysisExecutor?.shutdown()
-                if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
+                val special = ownedHighSpeed
+                if (special != null) provider?.unbind(special)
+                else if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
                 owned.filterIsInstance<Preview>().forEach { it.setSurfaceProvider(null) }
             }
         }
@@ -457,8 +492,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         val token = session ?: return
         if (!streaming || busy || manualUpdating || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
             view?.previewStreamState?.value != PreviewView.StreamState.STREAMING) return
-        val boundUseCase = if (mode == CameraUltimateMode.VIDEO) video else capture
-        if (boundUseCase == null || cameraProvider?.isBound(boundUseCase) != true) return
+        val boundUseCase = if (mode.isVideo) video else capture
+        if (boundUseCase == null) return
+        val special = highSpeedSession
+        if (special != null) {
+            if (cameraProvider?.isBound(special) != true) return
+        } else if (cameraProvider?.isBound(boundUseCase) != true) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
         if (mode == CameraUltimateMode.FUSION) {
@@ -503,7 +542,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             }
             return
         }
-        val isVideo = mode == CameraUltimateMode.VIDEO
+        val isVideo = mode.isVideo
         val file = File(folder, "aksara-${UUID.randomUUID()}." + when { isVideo -> "mp4"; mode == CameraUltimateMode.RAW -> "dng"; else -> "jpg" })
         busy = true
         if (isVideo) {
@@ -514,7 +553,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 vc.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
                 var pending = vc.output.prepareRecording(context, FileOutputOptions.Builder(file)
                     .setFileSizeLimit(512L * 1024 * 1024).build())
-                if (mic && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                if (!mode.isHighSpeed && mic && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                     pending = pending.withAudioEnabled()
                 recording = pending.start(executor) { event ->
                     if (event is VideoRecordEvent.Finalize) {
@@ -563,7 +602,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var timerJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun triggerShutter() {
         if (countdown > 0) { timerJob?.cancel(); countdown = 0; return }
-        if (timer == 0 || mode == CameraUltimateMode.VIDEO) { shutter(); return }
+        if (timer == 0 || mode.isVideo) { shutter(); return }
         val token = session ?: return
         countdown = timer
         timerJob?.cancel()
@@ -586,7 +625,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 if (selected == null)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CameraControl(R.drawable.ic_camera_ultimate_grid, "Grid", !busy) { grid = !grid }
-                        if (mode != CameraUltimateMode.VIDEO) {
+                        if (!mode.isVideo) {
                             Box(contentAlignment = Alignment.Center) {
                                 CameraControl(R.drawable.ic_camera_ultimate_timer, "Timer", !busy && countdown == 0) {
                                     timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
@@ -849,6 +888,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CameraUltimateMode.entries.filter { item ->
                         (item.extension == null || item.extension in extensionAvailable) &&
+                            (!item.isHighSpeed || highSpeedAvailable) &&
                             (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
                             (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
                             (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
@@ -861,16 +901,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     CameraControl(R.drawable.ic_camera_ultimate_gallery, "Galeri", !busy && countdown == 0, ::pick)
                     Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
                         .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
-                            onClickLabel = if (mode == CameraUltimateMode.VIDEO) "Rakaman" else "Ambil gambar", onClick = ::triggerShutter),
+                            onClickLabel = if (mode.isVideo) "Rakaman" else "Ambil gambar", onClick = ::triggerShutter),
                         contentAlignment = Alignment.Center) {
-                        val red = mode == CameraUltimateMode.VIDEO
+                        val red = mode.isVideo
                         Box(Modifier.size(if (recording != null) 34.dp else 60.dp)
                             .background(if (red) Color(0xFFE43D45) else Color.White,
                                 if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
                     }
                     CameraControl(R.drawable.ic_camera_ultimate_switch, "Tukar kamera", canSwitch && !busy && countdown == 0) { front = !front }
                 }
-                if (mode == CameraUltimateMode.VIDEO) {
+                if (mode.isVideo) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         availableQualities.forEach { option ->
                             val label = when (option) {
@@ -891,7 +931,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     }
                     if (stabilizationAvailable) Text(if (stabilization) "Stabilization On" else "Stabilization Off",
                         color = Color.White, modifier = Modifier.clickable(enabled = !busy) { stabilization = !stabilization }.padding(6.dp))
-                    Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
+                    if (mode.isHighSpeed) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            supportedFps.forEach { fps ->
+                                Text("$fps fps", color = if (fps == actualFps) Color.White else Color.Gray,
+                                    modifier = Modifier.clickable(enabled = !busy) { requestedFps = fps }.padding(6.dp))
+                            }
+                        }
+                    } else Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
                         modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
                 }
             }
