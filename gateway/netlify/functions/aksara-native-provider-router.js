@@ -141,7 +141,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   ...images.map(x=>({type:"image_url",image_url:{url:"data:"+x.mimeType+";base64,"+x.data}}))
  ]:null;
  const messages=[
-  {role:"system",content:safeMessage(nativeTransport&&!synthetic?Brain.attach(system):system)+(nativeTransport?"":"\nSANDARAN: Identiti kekal Aksara A.I, pembantu buatan Shaiful Ridhwan. Kekalkan Bahasa Melayu Malaysia santai dan kata ganti AKU, bukan SAYA. Ikut nada serta konteks terdahulu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta. Jawab dalam Melayu walaupun model asal dilatih untuk bahasa lain. Jangan hasilkan fakta atau sumber rekaan. Tiada alat carian web, pelaksanaan kod atau URL Context aktif pada laluan ini; imej hanya tersedia apabila benar-benar dilampirkan dan pengguna membenarkan sandaran imej. Puisi gaya bebas sudah wujud sebelum Shaiful; beliau tidak mencipta genre itu.")},
+  {role:"system",content:safeMessage(nativeTransport&&!synthetic?Brain.attach(system):system)+(nativeTransport?"":"\nSANDARAN: Identiti kekal Aksara A.I. Utamakan fungsi aplikasi; sebut pembangun hanya jika ditanya. Kekalkan Bahasa Melayu Malaysia santai dan kata ganti AKU, bukan SAYA. Ikut nada serta konteks terdahulu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta. Jawab dalam Melayu walaupun model asal dilatih untuk bahasa lain. Jangan hasilkan fakta atau sumber rekaan. Tiada alat carian web, pelaksanaan kod atau URL Context aktif pada laluan ini; imej hanya tersedia apabila benar-benar dilampirkan dan pengguna membenarkan sandaran imej.")},
   ...(nativeTransport&&!images.length&&Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,32000)})):boundedHistory(history,images.length?18000:30000)),
   {role:"user",content:imageContent||boundedText(question,30000)}
  ];
@@ -183,7 +183,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const prefix=safeMessage(systemPrefix);
    let providerMessages=provider.id==="groq"&&prefix&&String(system).startsWith(prefix)?[
     {role:"system",content:prefix},
-    {role:"system",content:String(system).slice(prefix.length)+"\nSANDARAN TEKS: Tiada alat carian, URL atau pelaksanaan kod aktif. Jangan reka sumber atau mengaku alat yang tiada digunakan. Identiti kekal Aksara. Shaiful bukan pencipta genre puisi gaya bebas."},
+    {role:"system",content:String(system).slice(prefix.length)+"\nSANDARAN TEKS: Tiada alat carian, URL atau pelaksanaan kod aktif. Jangan reka sumber atau mengaku alat yang tiada digunakan. Identiti kekal Aksara."},
     ...messages.slice(1)
    ]:messages;
    if(!nativeTransport&&(provider.id==="openrouter"||provider.id==="workers_ai")){
