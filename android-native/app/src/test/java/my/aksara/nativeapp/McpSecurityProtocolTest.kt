@@ -21,6 +21,23 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun liveSseReturnsMatchingEventWithoutReadingUntilEof() {
+        val prefix = "data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{}}\n\n" +
+            "data: {\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"ok\":true}}\n\n"
+        val live = object : java.io.Reader() {
+            var position = 0
+            override fun read(cbuf: CharArray, off: Int, len: Int): Int {
+                check(position < prefix.length) { "Must stop at the matching SSE event, not wait for EOF." }
+                val count = minOf(len, prefix.length - position)
+                prefix.toCharArray(cbuf,off,position,position+count)
+                position += count
+                return count
+            }
+            override fun close() {}
+        }
+        assertTrue(McpSseParser.readResponse(live,9).getJSONObject("result").getBoolean("ok"))
+    }
+
     @Test fun exaLoginIsPinnedAndResourceBound() {
         val catalog = my.aksara.nativeapp.core.mcp.McpPublicCatalog
         val exa = requireNotNull(catalog.find("public-exa"))
