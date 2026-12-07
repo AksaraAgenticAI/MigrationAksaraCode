@@ -21,6 +21,81 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun liveSseReturnsMatchingEventWithoutReadingUntilEof() {
+        val prefix = "data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{}}\n\n" +
+            "data: {\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"ok\":true}}\n\n"
+        val live = object : java.io.Reader() {
+            var position = 0
+            override fun read(cbuf: CharArray, off: Int, len: Int): Int {
+                check(position < prefix.length) { "Must stop at the matching SSE event, not wait for EOF." }
+                val count = minOf(len, prefix.length - position)
+                prefix.toCharArray(cbuf,off,position,position+count)
+                position += count
+                return count
+            }
+            override fun close() {}
+        }
+        assertTrue(McpSseParser.readResponse(live,9).getJSONObject("result").getBoolean("ok"))
+    }
+
+    @Test fun exaLoginIsPinnedAndResourceBound() {
+        val catalog = my.aksara.nativeapp.core.mcp.McpPublicCatalog
+        val exa = requireNotNull(catalog.find("public-exa"))
+        val login = "https://mcp.exa.ai/mcp?login"
+        assertEquals("login", McpEndpointPolicy.validate(login,false).rawQuery)
+        assertTrue(catalog.matchesEndpoint(exa,login,true))
+        assertFalse(catalog.matchesEndpoint(exa,login,false))
+        assertFalse(catalog.matchesEndpoint(exa,"https://example.com/mcp?login",true))
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate(login + "&api_key=secret",false)
+        }
+        val grant = McpServerRegistry.OAuthGrant("https://example.com/token","client","refresh",null,exa.endpoint)
+        val row = McpServerRegistry.Registration("public-exa","Exa",login,"access",exa.allowedTools,1L,grant)
+        assertEquals(row,McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(row))).single())
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(listOf(row.copy(oauth=grant.copy(resource="https://other.example/mcp"))))
+        }
+    }
+
+    @Test fun oauthRefreshRotationAndEncryptedRegistryCodecRoundTrip() {
+        val oauth = my.aksara.nativeapp.core.mcp.McpOAuth
+        val grant = oauth.grantFrom(JSONObject("""{"refresh_token":"rotated","expires_in":3600}"""),
+            "https://example.com/token","client","previous",1000L)
+        assertEquals("rotated",grant.refreshToken)
+        assertEquals(3601000L,grant.expiresAt)
+        val retained = oauth.grantFrom(JSONObject(),"https://example.com/token","client","rotated",1000L)
+        assertEquals("rotated",retained.refreshToken)
+        val row = McpServerRegistry.Registration("oauth-test","Example","https://example.com/mcp",
+            "access",setOf("lookup"),1L,grant)
+        assertEquals(row,McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(row))).single())
+        assertFalse(grant.toString().contains("rotated"))
+    }
+
+    @Test fun onlyPinnedHuggingFaceProfileMayUseQuery() {
+        assertEquals("bouquet=openai", McpEndpointPolicy.validate("https://huggingface.co/mcp?bouquet=openai",false).rawQuery)
+        assertThrows(IllegalArgumentException::class.java) {
+            McpEndpointPolicy.validate("https://huggingface.co/mcp?bouquet=openai&token=secret",false)
+        }
+    }
+
+    @Test fun oauthPkceMatchesRfc7636AndDiscoveryUsesResourcePath() {
+        val oauth = my.aksara.nativeapp.core.mcp.McpOAuth
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            oauth.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        assertTrue(oauth.verifier().matches(Regex("[A-Za-z0-9_-]{43}")))
+        assertFalse(oauth.verifier() == oauth.verifier())
+        assertEquals(listOf("https://example.com/.well-known/oauth-protected-resource/mcp",
+            "https://example.com/.well-known/oauth-protected-resource"),
+            oauth.wellKnown(java.net.URI("https://example.com/mcp"), "oauth-protected-resource"))
+    }
+
+    @Test fun schemaSupportsNonExecutableAnnotationsAndStillChecksValues() {
+        val schema = JSONObject("""{"type":"object","properties":{"limit":{"type":"integer","default":5,"minimum":1}}}""")
+        McpArgumentSchema.validateSchema(schema)
+        McpArgumentSchema.validate(JSONObject().put("limit", 2),schema)
+        assertThrows(IllegalArgumentException::class.java) { McpArgumentSchema.validate(JSONObject().put("limit",0),schema) }
+    }
+
     @Test fun rejectsPrivateAndReservedDnsTargets() {
         listOf("10.1.2.3", "172.20.1.2", "192.168.1.1", "100.64.0.1", "169.254.1.1", "127.0.0.1")
             .forEach { assertFalse("$it must not be a remote MCP target",
@@ -112,7 +187,7 @@ class McpSecurityProtocolTest {
                 allowLocalDevelopment = true
             )
             try {
-                assertThrows(IllegalArgumentException::class.java) {
+                assertThrows(my.aksara.nativeapp.core.mcp.McpHttpFailure::class.java) {
                     runBlocking { redirectClient.connectAndListTools() }
                 }
             } finally {
@@ -174,6 +249,11 @@ data: "id":2,"result":{"tools":[{"name":"search","description":"Search","inputSc
                 val result = client.callTool("search", JSONObject().put("query", "hello"), userApproved = true)
                 assertFalse(result.isError)
                 assertEquals("ok", result.content.getJSONObject(0).getString("text"))
+                val initialization = server.takeRequest(1, TimeUnit.SECONDS)!!
+                assertEquals("2025-11-25", JSONObject(initialization.body.readUtf8()).getJSONObject("params").getString("protocolVersion"))
+                repeat(3) {
+                    assertEquals("2025-03-26", server.takeRequest(1, TimeUnit.SECONDS)!!.getHeader("MCP-Protocol-Version"))
+                }
             } finally {
                 client.close()
             }

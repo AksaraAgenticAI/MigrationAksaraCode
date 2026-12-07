@@ -80,7 +80,7 @@ internal fun imeViewportFollowDelta(
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","connection","thinking"
+    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connection","thinking"
 )
 
 const val WelcomeText = "Good to see you, curious mind."
@@ -96,6 +96,7 @@ const val WelcomeText = "Good to see you, curious mind."
 }
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.loaded,state.busy){
         if(state.loaded)NativeRuntimeBus.publish("chat.lifecycle",if(state.busy)"running" else "idle")
@@ -463,6 +464,30 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     }
 
+    pendingMcp?.let { proposal ->
+        Dialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
+            val localBackdrop = remember { HazeState() }
+            CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
+                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 22.dp, blur = 18.dp) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AksaraText("MCP Approval", size = 16f, weight = 650)
+                        AksaraText(proposal.server, size = 13f, weight = 600)
+                        AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
+                        AksaraText(proposal.tool, size = 12f)
+                        Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                            AksaraText(proposal.arguments, size = 11f, line = 16f)
+                        }
+                        AksaraText("Parameter dihantar ke server ini. Hasil tool, termasuk data yang dipulangkan oleh Custom MCP, dikongsi dengan provider AI aktif.", size = 11f, color = AksaraUnifiedGlass.secondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AksaraButton("Deny", { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton("Approve", { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // A document-picker selection is not consent for uploading multi-megabyte
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
@@ -728,7 +753,7 @@ const val WelcomeText = "Good to see you, curious mind."
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
-            "plugins"->"attachments"
+            "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null
         }
@@ -894,7 +919,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
-                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision)
+                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
                             }
                         },
                         editor={
@@ -934,6 +959,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 if(overlay=="plugins") OfficialPluginsDialog(onClose={dismissOverlay()},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
+                else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.gold)

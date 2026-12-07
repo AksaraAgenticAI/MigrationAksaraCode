@@ -171,19 +171,26 @@ test("Moonlight Farewell is the default and Twilight Butterfly Meadow is retired
 });
 
 
-test("MCP is managed inside Adaptive AI with explicit per-call approval",()=>{
+test("MCP is accessible from Attachment with explicit per-call approval",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
  const client=read("core/mcp/StreamableMcpClient.kt");
- assert.match(overlay,/"connection" -> Column[\s\S]*?McpAdaptiveContent\(\)/);
- assert.match(mcp,/McpIntegrationService\(context\.applicationContext\)/);
+ const screen=read("feature/chat/AksaraScreen.kt");
+ assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)/);
+ assert.match(screen,/onMcpPlugins=\{open\("mcp-plugins"\)\}/);
+ assert.match(screen,/McpPluginsDialog\(onClose=/);
+ assert.match(mcp,/McpIntegrationService\.get\(context\.applicationContext\)/);
+ assert.match(mcp,/service\.enablePublic\(entry\.id\)/);
+ assert.match(service,/McpPublicCatalog\.find\(id\)/);
+ assert.match(mcp,/McpArgumentSchema\.fromFields/);
+ assert.doesNotMatch(mcp,/onDispose\s*\{\s*service\.close\(\)/);
  assert.match(mcp,/service\.connectServer\(row\.id\)/);
  assert.match(mcp,/val approvedServer = serverId/);
  assert.match(mcp,/val approvedTool = selectedTool/);
  assert.match(mcp,/val approvedArguments = arguments/);
  assert.match(mcp,/JSONObject\(approvedArguments\)/);
- assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true\)/);
+ assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration\)/);
  assert.match(service,/connecting\[id\] === client/);
  assert.match(client,/require\(userApproved\)/);
  assert.match(mcp,/Approve & Run/);
@@ -257,4 +264,19 @@ test("R24 camera owns bound use cases and requires a real stream before capture"
  assert.ok(paths.includes('path="camera-vision/"'));
  assert.match(camera,/activeSession !== session/);
  assert.match(camera,/catch \(cancelled: CancellationException\) \{\s*throw cancelled/);
+});
+
+test("MCP approval is bound to the selected registration and cancellable transport",()=>{
+ const service=read("core/mcp/McpIntegrationService.kt");
+ const client=read("core/mcp/StreamableMcpClient.kt");
+ const chat=read("feature/chat/McpChatTools.kt");
+ const dialog=read("feature/chat/McpAdaptiveContent.kt");
+ const oauth=read("core/mcp/McpOAuth.kt");
+ assert.match(service,/expectedServer: ServerSummary/);
+ assert.match(service,/registrations\(\)\.firstOrNull\s*\{\s*it\.id == serverId\s*\} == expectedServer/);
+ assert.match(chat,/expectedServer = candidate\.server/);
+ assert.match(dialog,/expectedServer = approvedRegistration/);
+ assert.match(client,/invokeOnCancellation\s*\{\s*call\.cancel\(\)/);
+ assert.match(client,/McpSseParser\.readResponse/);
+ assert.match(oauth,/expectedAuthorizationEpoch = flow\.authorizationEpoch/);
 });

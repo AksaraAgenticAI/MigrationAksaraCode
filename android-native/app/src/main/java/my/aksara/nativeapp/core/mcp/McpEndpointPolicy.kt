@@ -33,7 +33,9 @@ internal object McpEndpointPolicy {
             }
         }
         require(uri.scheme == "https" || uri.scheme == "http")
-        require(uri.rawQuery == null) { "MCP endpoint query parameters are not allowed; use the encrypted bearer-token field." }
+        require(uri.rawQuery == null || uri.toASCIIString() in setOf("https://huggingface.co/mcp?bouquet=openai", "https://mcp.exa.ai/mcp?login")) {
+            "MCP endpoint query parameters are not allowed except pinned public provider profiles."
+        }
         return uri
     }
 

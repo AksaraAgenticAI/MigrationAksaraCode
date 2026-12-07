@@ -1,6 +1,11 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import my.aksara.nativeapp.R
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -11,19 +16,41 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpIntegrationService
+import my.aksara.nativeapp.core.mcp.McpPublicCatalog
+import my.aksara.nativeapp.core.mcp.McpArgumentSchema
+import my.aksara.nativeapp.core.mcp.McpOAuth
+import my.aksara.nativeapp.core.mcp.McpHttpFailure
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
-/** MCP is managed inside Adaptive AI. Every tool call is a separate, visible approval. */
+/** Attachment entry point; MCP execution retains explicit per-call approval. */
+@Composable
+internal fun McpPluginsDialog(onClose: () -> Unit) {
+    AksaraGlassModal(onClose = onClose, preferredHeight = 520.dp) {
+        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AksaraDialogHeader("MCP Plugins", onBack = onClose)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                McpAdaptiveContent()
+            }
+        }
+    }
+}
+
 @Composable
 internal fun McpAdaptiveContent() {
     val context = LocalContext.current
-    val service = remember(context) { McpIntegrationService(context.applicationContext) }
+    val service = remember(context) { McpIntegrationService.get(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var savedServers by remember { mutableStateOf(runCatching { service.registrations() }.getOrDefault(emptyList())) }
     var name by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var allowlist by remember { mutableStateOf("") }
+    var oauthOpen by remember { mutableStateOf(false) }
+    var oauthClientId by remember { mutableStateOf("") }
     var serverId by remember { mutableStateOf("") }
     var serverName by remember { mutableStateOf("") }
     var tools by remember { mutableStateOf<List<my.aksara.nativeapp.core.mcp.StreamableMcpClient.Tool>>(emptyList()) }
@@ -32,20 +59,99 @@ internal fun McpAdaptiveContent() {
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var authRequired by remember { mutableStateOf(setOf<String>()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, service) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
-    DisposableEffect(service) { onDispose { service.close() } }
+    var customOpen by remember { mutableStateOf(false) }
+    var diagnosticsOpen by remember { mutableStateOf(false) }
 
     // Parent Adaptive modal owns the vertical scroll.
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AksaraText("MCP · Adaptive AI", size = 13f, weight = 650, color = AksaraColors.gold)
-        AksaraText("Sambung MCP server melalui HTTPS. Token disimpan dalam storan tersulit. Tool tidak berjalan tanpa kelulusan setiap panggilan.", size = 10.5f, line = 15f, color = AksaraColors.muted)
+        McpPublicCatalog.entries.forEach { entry ->
+            val saved = savedServers.any { it.id == entry.id }
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                McpProviderMark(entry, Modifier.size(23.dp))
+                Column(Modifier.weight(1f)) {
+                    AksaraText(entry.name, size = 13f, weight = 500, color = AksaraUnifiedGlass.primary)
+                    if (saved) AksaraText(if (service.isConnected(entry.id)) "Connected" else "Enabled", size = 10f, color = AksaraUnifiedGlass.secondary)
+                }
+                if (saved) {
+                    AksaraButton("Disconnect", {
+                        service.removeServer(entry.id)
+                        savedServers = service.registrations()
+                        if (serverId == entry.id) { serverId = ""; serverName = ""; tools = emptyList(); selectedTool = ""; output = "" }
+                        status = ""
+                    }, height = 34.dp, size = 10f, enabled = !busy)
+                } else {
+                    AksaraButton(if (entry.id in authRequired) "Authorize" else "Connect", {
+                        busy = true; status = ""; output = ""
+                        scope.launch {
+                            try {
+                                if (entry.id in authRequired) {
+                                    McpOAuth.begin(context, entry.name, entry.endpoint, entry.allowedTools, catalogId = entry.id)
+                                    status = "Authorize in browser"
+                                    return@launch
+                                }
+                                val found = service.enablePublic(entry.id)
+                                savedServers = service.registrations()
+                                serverId = entry.id; serverName = entry.name; tools = found
+                                selectedTool = found.firstOrNull()?.name.orEmpty(); arguments = "{}"
+                                status = "Connected"
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (failure: Exception) {
+                                if (failure is McpHttpFailure && (failure.status == 401 || (failure.status == 403 && entry.id in setOf("public-exa", "public-cloudflare-docs")))) {
+                                    authRequired = authRequired + entry.id
+                                    status = "Keyless access denied. Authorize or retry."
+                                } else if (failure is McpHttpFailure && failure.status == 403) {
+                                    status = "Provider access denied (403). Retry on an allowed connection."
+                                } else status = failure.message?.take(180) ?: "Connection failed"
+                                if (entry.id in authRequired && failure !is McpHttpFailure) authRequired = authRequired - entry.id
+                            }
+                            finally { busy = false }
+                        }
+                    }, height = 34.dp, size = 10f, enabled = !busy)
+                    if (entry.id in authRequired) AksaraButton("Retry", { authRequired = authRequired - entry.id; status = "" }, height = 34.dp, size = 10f, enabled = !busy)
+                }
+            }
+        }
+        AksaraButton("Custom MCP", { customOpen = !customOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+        if (customOpen) {
         McpInput("Server name", name, { name = it })
         McpInput("HTTPS endpoint", endpoint, { endpoint = it })
         McpInput("Bearer token · optional", token, { token = it }, secret = true)
         McpInput("Allowed tool names · comma separated", allowlist, { allowlist = it })
-        if (savedServers.isNotEmpty()) {
+        AksaraButton("OAuth", { oauthOpen = !oauthOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+        if (oauthOpen) {
+            McpInput("Public client ID (optional)", oauthClientId, { oauthClientId = it })
+            AksaraButton("Authorize", {
+                busy = true
+                scope.launch {
+                    try {
+                        val allowed = allowlist.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
+                        McpOAuth.begin(context, name, endpoint.trim(), allowed, oauthClientId)
+                        token = ""
+                        status = "Complete authorization in browser"
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { status = "OAuth discovery or authorization failed" }
+                    finally { busy = false }
+                }
+            }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy && name.isNotBlank() && endpoint.isNotBlank() && allowlist.isNotBlank())
+            AksaraButton("Refresh", {
+                savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
+            }, Modifier.fillMaxWidth(), height = 32.dp, enabled = !busy)
+        }
+        if (savedServers.any { !McpPublicCatalog.isReserved(it.id) }) {
             AksaraText("Registered servers", size = 10.5f, weight = 600)
-            savedServers.forEach { server ->
+            savedServers.filterNot { McpPublicCatalog.isReserved(it.id) }.forEach { server ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -68,13 +174,14 @@ internal fun McpAdaptiveContent() {
                                         tools = discovered
                                         selectedTool = tools.firstOrNull()?.name.orEmpty()
                                         status = "Connected · ${tools.size} tools discovered"
-                                    } catch (failure: Exception) {
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
                                         status = failure.message?.take(180) ?: "MCP connection failed"
                                     } finally { busy = false }
                                 }
                             }
                         }, height = 30.dp, size = 9f, enabled = !busy)
-                        AksaraButton("×", {
+                        AksaraButton("Remove", {
                             service.removeServer(server.id)
                             savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
                             if (serverId == server.id) {
@@ -114,13 +221,32 @@ internal fun McpAdaptiveContent() {
                     status = "Connected · ${tools.size} tools discovered"
                     selectedTool = tools.firstOrNull()?.name.orEmpty()
                     token = ""
-                } catch (failure: Exception) {
+                } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
                     status = failure.message?.take(180) ?: "MCP connection failed"
                 } finally { busy = false }
             }
         }, Modifier.fillMaxWidth(), height = 36.dp, size = 10.5f, enabled = !busy && name.isNotBlank() && endpoint.isNotBlank() && allowlist.isNotBlank())
+        }
+        AksaraButton("Advanced MCP Diagnostics", { diagnosticsOpen = !diagnosticsOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+        if (diagnosticsOpen) {
+        savedServers.forEach { row ->
+            AksaraButton(row.name, {
+                busy = true; status = ""; output = ""
+                scope.launch {
+                    try {
+                        val found = if (service.isConnected(row.id)) service.connectedTools(row.id) else service.connectServer(row.id)
+                        serverId = row.id; serverName = row.name; tools = found
+                        selectedTool = found.firstOrNull()?.name.orEmpty(); arguments = "{}"
+                        status = "Connected"
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (failure: Exception) { status = failure.message?.take(180) ?: "Connection failed" }
+                    finally { busy = false }
+                }
+            }, Modifier.fillMaxWidth(), height = 32.dp, enabled = !busy)
+        }
         if (serverId.isNotBlank()) {
-            AksaraText("Connected server · $serverName", size = 11f, weight = 600)
+            AksaraText(serverName, size = 11f, weight = 600)
             tools.forEach { tool ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 11.dp) {
                     Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -128,6 +254,7 @@ internal fun McpAdaptiveContent() {
                         if (tool.description.isNotBlank()) AksaraText(tool.description.take(240), size = 9.5f, color = AksaraColors.muted)
                         AksaraButton(if (selectedTool == tool.name) "Selected" else "Select tool", {
                             selectedTool = tool.name
+                            arguments = "{}"
                             output = ""
                         }, Modifier.fillMaxWidth(), height = 30.dp, size = 9.5f, enabled = !busy)
                     }
@@ -135,20 +262,36 @@ internal fun McpAdaptiveContent() {
             }
             if (selectedTool.isNotBlank()) {
                 AksaraText("Arguments · JSON", size = 10.5f, weight = 600)
-                McpInput("{}", arguments, { arguments = it }, multiline = true)
+                val schema = tools.firstOrNull { it.name == selectedTool }?.inputSchema
+                if (schema != null) {
+                    val fields = schema.optJSONObject("properties") ?: JSONObject()
+                    val required = schema.optJSONArray("required")
+                    val requiredNames = if (required == null) emptySet() else (0 until required.length()).map { required.getString(it) }.toSet()
+                    val values = remember(serverId, selectedTool) { mutableStateMapOf<String, String>() }
+                    fields.keys().asSequence().toList().sorted().forEach { key ->
+                        val type = fields.getJSONObject(key).optString("type")
+                        McpInput(key + if (key in requiredNames) " (required)" else "", values[key].orEmpty(), { value ->
+                            values[key] = value
+                            arguments = runCatching { McpArgumentSchema.fromFields(schema, values).toString() }.getOrElse { "" }
+                        }, multiline = type == "array" || type == "object")
+                    }
+                }
+                McpInput("JSON", arguments, { arguments = it }, multiline = true)
                 AksaraButton(if (busy) "Running…" else "Approve & Run $selectedTool", {
                     if (busy) return@AksaraButton
                     val approvedServer = serverId
                     val approvedTool = selectedTool
                     val approvedArguments = arguments
+                    val approvedRegistration = savedServers.firstOrNull { it.id == approvedServer } ?: return@AksaraButton
                     busy = true
                     scope.launch {
                         try {
                             val parsed = JSONObject(approvedArguments)
-                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true)
+                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration)
                             output = result.content.toString().take(5000)
                             status = if (result.isError) "Tool returned an error" else "Tool completed"
-                        } catch (failure: Exception) {
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (failure: Exception) {
                             status = failure.message?.take(180) ?: "Tool call failed"
                         } finally { busy = false }
                     }
@@ -165,7 +308,8 @@ internal fun McpAdaptiveContent() {
                 status = "Server removed"
             }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
         }
-        if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraColors.gold)
+        }
+        if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraUnifiedGlass.primary)
         if (output.isNotBlank()) {
             AksaraText("Tool result", size = 10.5f, weight = 650)
             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
@@ -196,4 +340,20 @@ private fun McpInput(
             )
         }
     }
+}
+
+@Composable
+private fun McpProviderMark(entry: McpPublicCatalog.Entry, modifier: Modifier) {
+    val drawable = when (entry.id) {
+        "public-exa" -> R.drawable.mcp_exa_mark
+        "public-context7" -> R.drawable.mcp_context7_mark
+        "public-deepwiki" -> R.drawable.mcp_deepwiki_mark
+        "public-aws-knowledge" -> R.drawable.mcp_aws_mark
+        "public-mslearn" -> R.drawable.mcp_mslearn_mark
+        "public-openai-docs" -> R.drawable.mcp_openai_docs_mark
+        "public-huggingface" -> R.drawable.mcp_huggingface_mark
+        "public-cloudflare-docs" -> R.drawable.mcp_cloudflare_docs_mark
+        else -> error("Unknown MCP catalog brand")
+    }
+    Image(painterResource(drawable), contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
 }

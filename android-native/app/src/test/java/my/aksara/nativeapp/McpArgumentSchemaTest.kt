@@ -7,6 +7,17 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class McpArgumentSchemaTest {
+    @Test fun formConvertsTypesAndRetainsRequiredValidation() {
+        val schema = JSONObject("""{"type":"object","required":["libraryId"],"properties":{"libraryId":{"type":"string"},"count":{"type":"integer"},"flag":{"type":"boolean"},"filter":{"type":"object"}}}""")
+        val args = McpArgumentSchema.fromFields(schema, mapOf("libraryId" to "/org/repo", "count" to "2", "flag" to "true", "filter" to "{}"))
+        org.junit.Assert.assertEquals("/org/repo", args.getString("libraryId"))
+        org.junit.Assert.assertEquals(2, args.getInt("count"))
+        org.junit.Assert.assertTrue(args.getBoolean("flag"))
+        McpArgumentSchema.validate(args, schema)
+        assertThrows(IllegalArgumentException::class.java) { McpArgumentSchema.validate(McpArgumentSchema.fromFields(schema, emptyMap()), schema) }
+        assertThrows(IllegalArgumentException::class.java) { McpArgumentSchema.fromFields(schema, mapOf("flag" to "invalid")) }
+    }
+
     @Test fun acceptsTypedRequiredAndNestedArguments() {
         val schema = JSONObject()
             .put("type", "object")

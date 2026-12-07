@@ -22,8 +22,9 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
     AttachmentMenuItem("Videos","Video","attachment-film"),
     AttachmentMenuItem("Audio","Audio","attachment-waveform"),
-    AttachmentMenuItem("Documents","Dokumen","document-intelligence"),
-    AttachmentMenuItem("Skill Plugins","Plugins","plugin")
+    AttachmentMenuItem("Document","Dokumen","document-intelligence"),
+    AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
+    AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )
 
 /** Anchored directly above the composer button; stay inside the visible window. */
@@ -36,7 +37,7 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit) {
     val density=androidx.compose.ui.platform.LocalDensity.current
     val gap=with(density){8.dp.roundToPx()}
     val position=remember(gap){object:PopupPositionProvider {
@@ -50,7 +51,7 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
                 attachmentMenuItems.forEach { item ->
                     Row(Modifier.fillMaxWidth().height(45.dp)
                         .semantics { role=Role.Button }
-                        .aksaraBouncyClick { when(item.category) { "Plugins" -> onPlugins(); "CameraVision" -> { onDismiss(); onCameraVision() }; else -> { onDismiss(); onPick(item.category) } } },
+                        .aksaraBouncyClick { when(item.category) { "Plugins" -> onPlugins(); "McpPlugins" -> onMcpPlugins(); "CameraVision" -> { onDismiss(); onCameraVision() }; else -> { onDismiss(); onPick(item.category) } } },
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent) {
                             AksaraIcon(item.icon,Modifier.align(Alignment.Center).size(20.dp),AksaraUnifiedGlass.primary)
