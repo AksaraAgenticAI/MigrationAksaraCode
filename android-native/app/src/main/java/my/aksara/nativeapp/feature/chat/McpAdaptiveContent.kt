@@ -1,6 +1,9 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import my.aksara.nativeapp.R
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -60,8 +63,7 @@ internal fun McpAdaptiveContent() {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (entry.brand != null) OfficialOrganizationMark(entry.brand, Modifier.size(23.dp))
-                else Spacer(Modifier.size(23.dp))
+                McpProviderMark(entry, Modifier.size(23.dp))
                 Column(Modifier.weight(1f)) {
                     AksaraText(entry.name, size = 13f, weight = 500, color = AksaraUnifiedGlass.primary)
                     if (saved) AksaraText(if (service.isConnected(entry.id)) "Connected" else "Enabled", size = 10f, color = AksaraUnifiedGlass.secondary)
@@ -287,4 +289,17 @@ private fun McpInput(
             )
         }
     }
+}
+
+@Composable
+private fun McpProviderMark(entry: McpPublicCatalog.Entry, modifier: Modifier) {
+    val drawable = when (entry.id) {
+        "public-exa" -> R.drawable.mcp_exa_mark
+        "public-context7" -> R.drawable.mcp_context7_mark
+        "public-deepwiki" -> R.drawable.mcp_deepwiki_mark
+        "public-aws-knowledge" -> R.drawable.mcp_aws_mark
+        else -> null
+    }
+    if (drawable != null) Image(painterResource(drawable), contentDescription = null, modifier = modifier)
+    else OfficialOrganizationMark(requireNotNull(entry.brand), modifier)
 }
