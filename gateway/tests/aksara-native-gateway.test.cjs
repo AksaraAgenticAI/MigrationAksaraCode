@@ -103,7 +103,7 @@ test("research synthesis cannot enable search or URL tools",()=>{
 test("native identity is consistent across routing and cannot be replaced by request data",()=>{
  const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY"}));
  const s=G.systemFor(r);
- assert.match(s,/Shaiful Ridhwan/);assert.match(s,/The Coder Poet/);assert.match(s,/aku\/kau/);assert.match(s,/bukan pencipta genre/);assert.doesNotMatch(s,/FAKE_IDENTITY/);
+ assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive, BYOK dan Hybrid/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
 });
 test("session affinity respects adaptive priority and cooldown",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
