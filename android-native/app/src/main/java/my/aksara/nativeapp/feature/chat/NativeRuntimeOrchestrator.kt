@@ -10,6 +10,8 @@ import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SavedConversationContext
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.BuildConfig
 import java.io.File
 import java.util.Locale
 
@@ -18,14 +20,19 @@ internal object NativeRuntimeBus {
     data class Signal(val module:String,val status:String,val at:Long,val elapsedMs:Long=0)
     data class Metric(val calls:Int=0,val success:Int=0,val lastMs:Long=0)
     data class Snapshot(val latest:Map<String,Signal> = emptyMap(),val metrics:Map<String,Metric> = emptyMap(),val recent:List<Signal> = emptyList())
+    private const val MAX_MODULES=256
     private val mutable=MutableStateFlow(Snapshot())
     val state=mutable.asStateFlow()
     fun publish(module:String,status:String,elapsedMs:Long=0,count:Boolean=false){
         val signal=Signal(module,status,System.currentTimeMillis(),elapsedMs.coerceAtLeast(0))
         mutable.update{old->
             val metric=old.metrics[module]?:Metric()
-            old.copy(latest=old.latest+(module to signal),recent=(old.recent+signal).takeLast(64),
-                metrics=if(count)old.metrics+(module to metric.copy(calls=metric.calls+1,success=metric.success+if(status=="ok")1 else 0,lastMs=signal.elapsedMs))else old.metrics)
+            // Dynamic task/step IDs must not grow process-lifetime maps without bound.
+            val latest=(old.latest-module)+(module to signal)
+            val bounded=latest.entries.toList().takeLast(MAX_MODULES).associate{it.key to it.value}
+            val metrics=if(count)old.metrics+(module to metric.copy(calls=metric.calls+1,success=metric.success+if(status=="ok")1 else 0,lastMs=signal.elapsedMs))else old.metrics
+            old.copy(latest=bounded,recent=(old.recent+signal).takeLast(64),
+                metrics=metrics.filterKeys{it in bounded})
         }
     }
     /** Shared metadata only: agents retain independent lifecycle and credentials. */
@@ -52,7 +59,11 @@ internal object NativeRuntimePlanner {
     private fun norm(q:String)=my.aksara.nativeapp.core.network.NativeCognitivePlan.normalizeIntent(q).lowercase(Locale.ROOT).trimEnd('?','!','.')
     private val blocked=Regex("\\b(padam|hapus|ubah|overwrite|install|pasang|jalankan skrip|sudo|root|hack|serang|puisi|caption|cerita|terjemah)\\b")
     private val follow=Regex("^(?:semak(?:kan)?|check|cek|refresh|segar semula|ulang semakan|cuba lagi)(?: (?:lagi|semula|sekali lagi|balik|yang tadi|tu|itu))?$")
+    // Check explicit refusal before image, package, compound or heuristic matching.
+    // Do not treat "mampu tak nak compile" or "jangan terlalu ringkas" as denial.
+    private val deniedExecution=Regex("""\b(?:jangan|tak nak|tak mahu|tidak mahu|do not|don't|never|tanpa|without)\s+(?:(?:kau|anda|tolong|please|buat|perlu)\s+)*(?:semak|semakkan|periksa|check|inspect|lihat|tunjukkan|senarai(?:kan)?|list|uji|test|jalankan|execute|jana|hasilkan|generate|lukis(?:kan)?|draw|akses|access|cari|search)\b""",RegexOption.IGNORE_CASE)
     fun plan(question:String,previous:List<Message> = emptyList()):Plan?{
+        if(deniedExecution.containsMatchIn(my.aksara.nativeapp.core.network.NativeCognitivePlan.normalizeIntent(question)))return null
         StudioIntent.prompt(question)?.let{return Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,it)))}
         if(StudioIntent.explicitRepeat(question)){
             val last=previous.lastOrNull()
@@ -158,22 +169,28 @@ internal object NativeLinuxProbe {
         "ffmpeg" to listOf("/usr/bin/ffmpeg","-version"),"tmux" to listOf("/usr/bin/tmux","-V"))
     fun supported(name:String)=name in commands
     suspend fun run(context:Context,name:String):String=withContext(Dispatchers.IO){
-        require(AksaraLinuxRuntime.installed(context)){"Kali belum dipasang/disahkan"}
+        val cortex=BuildConfig.CORTEX_PREVIEW
+        require(if(cortex)CortexAgentRuntime.installed(context)else AksaraLinuxRuntime.installed(context)){
+            "Runtime Linux aktif belum dipasang/disahkan"
+        }
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mengizinkan diagnostik"}
         val command=requireNotNull(commands[name])
-        val root=AksaraLinuxRuntime.rootfs(context)
+        val root=if(cortex)CortexAgentRuntime.root(context)else AksaraLinuxRuntime.rootfs(context)
         val guest=File(root,command.first().removePrefix("/"))
         require(guest.exists()||java.nio.file.Files.isSymbolicLink(guest.toPath())){"Binari tidak ditemui"}
         val output=File.createTempFile("native-probe-",".txt",context.cacheDir)
         var process:Process?=null
         val started=SystemClock.elapsedRealtime()
         try {
-            val builder=ProcessBuilder(listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","-r",root.absolutePath,"-w","/")+command)
-            builder.environment().apply{clear();put("PATH","/usr/bin:/bin");put("HOME","/root");put("LANG","C");put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_TMP_DIR",context.cacheDir.absolutePath);put("PROOT_NO_SECCOMP","1")}
+            val builder=if(cortex)CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),command)
+                else ProcessBuilder(listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","-r",root.absolutePath,"-w","/")+command).apply{
+                    environment().apply{clear();put("PATH","/usr/bin:/bin");put("HOME","/root");put("LANG","C");put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_TMP_DIR",context.cacheDir.absolutePath);put("PROOT_NO_SECCOMP","1")}
+                }
             process=builder.redirectErrorStream(true).redirectOutput(output).start()
             val p=checkNotNull(process)
+            p.outputStream.close()
             while(p.isAlive&&SystemClock.elapsedRealtime()-started<8000&&output.length()<65536){delay(50)}
-            if(p.isAlive){p.destroyForcibly();error("Diagnostik melebihi had masa atau output")}
+            if(p.isAlive||output.length()>65536){if(p.isAlive)p.destroyForcibly();error("Diagnostik melebihi had masa atau output")}
             val result=output.inputStream().use{val b=ByteArray(8192);val n=it.read(b);if(n<=0)"" else String(b,0,n,Charsets.UTF_8)}
             "Exit code: "+p.exitValue()+" · "+(SystemClock.elapsedRealtime()-started)+" ms\nstdout/stderr gabungan:\n"+result
         }finally{process?.destroyForcibly();output.delete()}
