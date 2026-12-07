@@ -84,6 +84,14 @@ The Android runtime SBOM does not prove that all files shipped in every APK or d
 
 A release must not be declared license-cleared until these inventories are generated from the actual release APK and all first-run/downloadable payloads, not only Gradle dependency resolution.
 
+## Cortex workstation: overwritten and separately shipped upstream artifacts
+
+The workstation builder installs Ubuntu's `gh` package, then replaces `/usr/bin/gh` with a Cortex-compatible build of GitHub CLI 2.46.0, using the Aksara safeexec replacement. The dpkg package version and copyright file do not independently describe the actual replacement binary. The Full APK also ships the same replacement as a recovery asset. The inventory now verifies the APK recovery binary, rootfs binary and workstation manifest SHA-256 agree, records the custom origin separately, and explicitly leaves the exact upstream license and transitive Go dependency review open. Upstream source: [cli/cli v2.46.0](https://github.com/cli/cli/tree/v2.46.0); local patch: `android-native/tools/cortex-gh-safeexec`.
+
+The separately shipped pnpm 10.34.7 archive is likewise matched between the APK and rootfs against the workstation manifest. This is not an independent source pin: the builder currently obtains npm integrity metadata at build time. Upstream: [pnpm registry metadata](https://registry.npmjs.org/pnpm/10.34.7). Preserve exact license notices and inspect bundled dependencies before redistribution clearance.
+
+Other separate payloads still requiring exact-revision/source and license evidence include OpenCode 2.4.0, Hermes and its sealed dependencies, the patched Ubuntu bootstrap/development overlay and the Python wheel. An installed-package list cannot substitute for those reviews. Preserve existing notices and corresponding-source artifacts. Do not infer clearance from a successful hash check.
+
 ## Maintainer release checklist
 
 - [x] Distinguish missing embedded license text from missing license metadata.
