@@ -36,7 +36,9 @@ test("Both Hub entry points use one shared browser activity and unified glass UR
  assert.match(shared,/open class AksaraBrowserActivity/);
  assert.match(shared,/AksaraIcon\("globe", Modifier\.size\(20\.dp\), AksaraUnifiedGlass\.primary\)/);
  assert.match(shared,/AksaraIcon\("search", Modifier\.size\(17\.dp\)/);
- assert.match(shared,/Modifier\.align\(Alignment\.TopCenter\)[\s\S]{0,1200}AksaraGlassSurface/);
+ assert.match(shared,/\.safeDrawingPadding\(\)[\s\S]*?AksaraGlassSurface[\s\S]*?Box\(Modifier\.fillMaxWidth\(\)\.weight\(1f\)\)[\s\S]*?AndroidView/);
+ assert.ok(shared.indexOf('BrowserDockAction("Pergi"')<shared.indexOf('Box(Modifier.fillMaxWidth().weight(1f))'));
+ assert.ok(shared.indexOf('Box(Modifier.fillMaxWidth().weight(1f))')<shared.indexOf('BrowserDockAction("Kembali"'));
  assert.match(cortex,/CortexBrowserActivity : AksaraBrowserActivity\(\)/);
  assert.match(manifest,/\.feature\.browser\.AksaraBrowserActivity/);
 });
