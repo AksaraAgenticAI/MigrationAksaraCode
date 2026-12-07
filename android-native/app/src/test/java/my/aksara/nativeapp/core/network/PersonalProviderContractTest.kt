@@ -80,4 +80,32 @@ class PersonalProviderContractTest {
         claude.accept("""{"type":"message_stop"}""")
         assertTrue(claude.terminal);assertEquals("text",claude.text)
     }
+
+    @Test fun knownModelWindowExpandsSharedContextWithoutChangingUnknownDefaults(){
+        val access=PersonalProviderVault.Access("BYOK","openai",8192,1)
+        val known=PersonalProviderVault.Profile("openai","model-test",1000000,16000)
+        val limits=PersonalContextBudget.limits(known,access,28000)
+        assertTrue(limits.chars>60000)
+        assertTrue(limits.turns>24)
+        assertEquals(PersonalContextBudget.Limits(28000,24),PersonalContextBudget.limits(known.copy(contextTokens=null),access,28000))
+        assertTrue(PersonalContextBudget.limits(known,access,28000,100000).chars<limits.chars)
+    }
+    @Test fun imageAttachmentsAreEncodedForTheSelectedProviderOnly(){
+        val png=java.util.Base64.getEncoder().encodeToString(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+        val media=org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data",png))
+        val turns=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Fahami imej"))
+        for(id in listOf("openai","openrouter","anthropic","gemini")){
+            val images=PersonalInferenceWire.images(id,media)
+            val request=PersonalInferenceWire.request(PersonalProviderVault.Profile(id,"model-test"),"synthetic-test-key","shared",turns,1000,false,images)
+            val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+            val body=JSONObject(buffer.readUtf8())
+            when(id){
+                "gemini"->assertEquals(png,body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(1).getJSONObject("inlineData").getString("data"))
+                "anthropic"->assertEquals(png,body.getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(1).getJSONObject("source").getString("data"))
+                else->assertEquals("data:image/png;base64,"+png,body.getJSONArray("messages").getJSONObject(1).getJSONArray("content").getJSONObject(1).getJSONObject("image_url").getString("url"))
+            }
+        }
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("deepseek",media)}
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("openai",org.json.JSONArray().put(JSONObject().put("mimeType","image/jpeg").put("data",png)))}
+    }
 }
