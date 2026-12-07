@@ -36,6 +36,23 @@ internal object SemanticNativeActions {
         val validated=if(candidate=="deep_research")action.copy(prompt=question.trim())else action
         return plan(validated,question)
     }
+    /** A gateway handoff is a proposal, never user authorization. */
+    fun authorizedHandoff(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? {
+        if(action.action=="studio.generate"){
+            // Retain natural visual requests without letting arbitrary text become
+            // an image-generation job. Existing explicit repeat is handled upstream.
+            val visual=StudioIntent.prompt(question)!=null||
+                Regex("""^\s*(?:(?:aku nak kau|saya mahu|tolong|please|can you)\s+)?(?:gambarkan|lukiskan|draw|render)\s+.+$""",RegexOption.IGNORE_CASE).matches(question)
+            if(!visual)return null
+            return plan(action,question)
+        }
+        val explicit=NativeToolRouter.explicit(question)
+        if(explicit!=null&&explicit.tool.id==action.action){
+            if(plan(action,question)==null)return null
+            return NativeRuntimePlanner.Plan(listOf(explicit))
+        }
+        return personalPlan(action,question)
+    }
     fun plan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan?{
         if(question.isBlank()||question.length>1200||question.trimStart().startsWith("/")||veto.containsMatchIn(question))return null
         // A model directive cannot turn a quoted instruction, negative request

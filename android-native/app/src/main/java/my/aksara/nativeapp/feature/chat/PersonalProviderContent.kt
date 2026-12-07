@@ -198,7 +198,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
                 if(confirm){
                     AksaraText("Selected context is sent directly to "+provider.name+". Provider charges may apply. Set a spending limit with the provider. Selected image attachments may be sent to a supported provider adapter. Other media and live tools depend on Aksara modules.",size=10f,color=AksaraColors.muted)
                     if(provider.id=="openai"||provider.id=="gemini")AksaraText("Premium media is an explicit /agent run premiumimage or /agent run premiumvideo task. Generation charges are separate from text tokens; cancelling locally may not cancel billing.",size=10f,color=AksaraColors.muted)
-                    if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText("Explicit Studio requests may use one additional model call for tool selection, within the per-task allowance.",size=10f,color=AksaraColors.muted)
+                    if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText("Explicit supported native tool requests may use one additional model call for selection, within the per-task allowance.",size=10f,color=AksaraColors.muted)
                     if(publicResearch)AksaraText("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. Do not include confidential information.",size=10f,color=AksaraColors.muted)
                     if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.",size=10f,color=AksaraColors.muted)
                 }

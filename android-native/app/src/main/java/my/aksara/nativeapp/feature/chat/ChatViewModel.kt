@@ -1085,8 +1085,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // The gateway returns a typed handoff before streaming text; execute once in this turn.
                     val directive=(incoming as? ChatEvent.Done)?.nativeAction
                     val event:ChatEvent=if(directive!=null){
-                        val plan=if(nativeEligible&&!sawFirstDelta&&finishedEvent==null&&episode==null)
-                            SemanticNativeActions.plan(directive,question) else null
+                        val plan=if(nativeEligible&&!semanticResolved&&!sawFirstDelta&&finishedEvent==null&&episode==null)
+                            SemanticNativeActions.authorizedHandoff(directive,question) else null
                         if(plan==null)ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
                         else {
                             val tool=plan.requests.single().tool

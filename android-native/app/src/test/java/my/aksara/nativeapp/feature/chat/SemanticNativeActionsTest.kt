@@ -36,6 +36,17 @@ class SemanticNativeActionsTest {
         val plan=SemanticNativeActions.personalPlan(monitor.copy(action="deep_research",prompt="model supplied topic"),research)
         assertEquals(research,plan?.requests?.single()?.argument)
     }
+    @Test fun gatewayHandoffCannotGrantUnrequestedAccess(){
+        val monitor=NativeActionDirective("system.monitor","","gemini","model")
+        assertNull(SemanticNativeActions.authorizedHandoff(monitor,"Tulis puisi tentang hujan"))
+        assertNull(SemanticNativeActions.authorizedHandoff(monitor.copy(action="explorer.list"),"Boleh kau semak RAM yang tersedia"))
+        assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.authorizedHandoff(monitor,"Boleh kau semak RAM yang tersedia")?.requests?.single()?.tool)
+        val image=monitor.copy(action="studio.generate",prompt="taman")
+        assertNull(SemanticNativeActions.authorizedHandoff(image,"Apakah sejarah taman itu"))
+        assertNotNull(SemanticNativeActions.authorizedHandoff(image,"Aku nak kau gambarkan sebuah taman"))
+        val research=monitor.copy(action="deep_research",prompt="Model-generated query")
+        assertEquals("Kotlin API",SemanticNativeActions.authorizedHandoff(research,"Deep Research tentang Kotlin API")?.requests?.single()?.argument)
+    }
     @Test fun typedReadOnlyAndResearchPlans() {
         for((action,tool) in mapOf("system.monitor" to NativeToolRouter.Tool.MONITOR,"linux.inventory" to NativeToolRouter.Tool.LINUX,"explorer.list" to NativeToolRouter.Tool.EXPLORER,"studio.history" to NativeToolRouter.Tool.STUDIO,"provider.health" to NativeToolRouter.Tool.PROVIDER_HEALTH)){
             val plan=SemanticNativeActions.plan(NativeActionDirective(action,"","groq","model"),"semak keadaan")
