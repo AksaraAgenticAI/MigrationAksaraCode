@@ -91,7 +91,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
     PHOTO("Photo"), VIDEO("Video"), HIGH_SPEED("High Speed"), SLOW_MOTION("Slow Motion"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
     NIGHT("Night", ExtensionMode.NIGHT), HDR("HDR", ExtensionMode.HDR),
-    PRO("Pro"), RAW("RAW"), ULTRA_HDR("Ultra HDR"), FUSION("Fusion"), HDR_BRACKET("HDR Bracket"), ASTRO("Astro"), FOCUS_STACK("Focus Stack"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
+    PRO("Pro"), RAW("RAW"), RAW_BURST("RAW Burst"), ULTRA_HDR("Ultra HDR"), FUSION("Fusion"), HDR_BRACKET("HDR Bracket"), ASTRO("Astro"), FOCUS_STACK("Focus Stack"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
 
     val isVideo: Boolean get() = this == VIDEO || this == HIGH_SPEED || this == SLOW_MOTION
     val isHighSpeed: Boolean get() = this == HIGH_SPEED || this == SLOW_MOTION
@@ -162,6 +162,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var processedFile by remember { mutableStateOf<File?>(null) }
     var processing by remember { mutableStateOf(false) }
     var fusionFrames by remember { mutableIntStateOf(0) }
+    var rawBurstFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var rawSavedFiles by remember { mutableStateOf<Set<File>>(emptySet()) }
     var bracketAvailable by remember { mutableStateOf(false) }
     var astroAvailable by remember { mutableStateOf(false) }
     var focusStackAvailable by remember { mutableStateOf(false) }
@@ -238,6 +240,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         opened = false
         recording?.stop()
         if (!saving && !processing) {
+            rawBurstFiles.forEach { it.delete() }
+            rawBurstFiles = emptyList()
+            rawSavedFiles = emptySet()
             selectedOwnedFile?.delete()
             originalOwnedFile?.delete()
             processedFile?.delete()
@@ -282,6 +287,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     fun deliver(uri: Uri, prompt: String) {
         if (availableAttachmentSlots < 1) { error = "Maksimum 4 lampiran bagi satu mesej."; return }
         // Keep the selected cache file alive for the existing asynchronous attachment reader.
+        rawBurstFiles.filter { it != selectedOwnedFile }.forEach { it.delete() }
+        rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
         if (originalUri != uri) originalOwnedFile?.delete()
         if (selected != uri) processedFile?.delete()
         selectedOwnedFile = null
@@ -293,6 +300,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     fun deliverComparison(first: Uri, second: Uri) {
         if (first == second) return
         if (availableAttachmentSlots < 2) { error = "Dua slot lampiran diperlukan."; return }
+        rawBurstFiles.filter { it != selectedOwnedFile && it != originalOwnedFile }.forEach { it.delete() }
+        rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
         if (originalUri != first && originalUri != second) originalOwnedFile?.delete()
         if (selected != first && selected != second) processedFile?.delete()
         selectedOwnedFile = null
@@ -386,6 +395,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 outputFormats = baseInfo?.let { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }
                     ?: setOf(ImageCapture.OUTPUT_FORMAT_JPEG)
                 if ((mode == CameraUltimateMode.RAW && ImageCapture.OUTPUT_FORMAT_RAW !in outputFormats) ||
+                    (mode == CameraUltimateMode.RAW_BURST && ImageCapture.OUTPUT_FORMAT_RAW_JPEG !in outputFormats) ||
                     (mode == CameraUltimateMode.ULTRA_HDR && ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR !in outputFormats)) {
                     mode = CameraUltimateMode.PHOTO
                     return@repeatOnLifecycle
@@ -430,6 +440,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                         .setTargetRotation(rotation)
                     if (mode == CameraUltimateMode.RAW) photoBuilder.setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW)
+                    if (mode == CameraUltimateMode.RAW_BURST) photoBuilder.setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW_JPEG)
                     if (mode == CameraUltimateMode.ULTRA_HDR) photoBuilder.setOutputFormat(ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR)
                     val photo = photoBuilder.build()
                     owned.add(photo)
@@ -568,6 +579,41 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         } else if (cameraProvider?.isBound(boundUseCase) != true) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
+        if (mode == CameraUltimateMode.RAW_BURST) {
+            val photo = capture ?: return
+            busy = true
+            fusionFrames = 0
+            fusionJob = scope.launch {
+                val frames = mutableListOf<File>()
+                var retain = false
+                try {
+                    require(folder.usableSpace >= 512L*1024*1024) { "Storan tidak mencukupi." }
+                    val power = context.getSystemService(android.os.PowerManager::class.java)
+                    photo.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
+                    repeat(3) {
+                        check(opened && session === token && streaming) { "Sesi kamera tamat." }
+                        check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                        val id = UUID.randomUUID()
+                        val raw = File(folder,"raw-$id.dng")
+                        val jpeg = File(folder,"raw-$id.jpg")
+                        frames.add(raw); frames.add(jpeg)
+                        kotlinx.coroutines.withTimeout(30_000L) { photo.captureRawPair(raw,jpeg,executor) }
+                        fusionFrames++
+                    }
+                    check(opened && session === token)
+                    publish(frames.last(),false)
+                    rawBurstFiles = frames.toList()
+                    rawSavedFiles = emptySet()
+                    retain = true
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (failure: Exception) { if (session === token && opened) fail("RAW burst",failure) }
+                finally {
+                    if (!retain) frames.forEach { it.delete() }
+                    if (session === token) { fusionFrames = 0; busy = false }
+                }
+            }
+            return
+        }
         if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET, CameraUltimateMode.ASTRO, CameraUltimateMode.FOCUS_STACK)) {
             val photo = capture ?: return
             val bracket = mode == CameraUltimateMode.HDR_BRACKET
@@ -925,6 +971,22 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     }
                 }
+                if (rawBurstFiles.isNotEmpty()) {
+                    AksaraButton(if (rawSavedFiles.size == rawBurstFiles.size) "RAW Burst Saved" else "Save RAW Burst",{
+                        saving = true
+                        scope.launch {
+                            try {
+                                for (file in rawBurstFiles.filterNot { it in rawSavedFiles }) {
+                                    val item = FileProvider.getUriForFile(context,"${context.packageName}.autonomous.files",file)
+                                    saveCameraMedia(context,item,false,file.extension == "dng")
+                                    rawSavedFiles = rawSavedFiles + file
+                                }
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (failure: Exception) { fail("RAW burst save",failure) }
+                            finally { saving = false }
+                        }
+                    },Modifier.fillMaxWidth(),enabled = !saving && !processing && !referenceBusy && rawSavedFiles.size < rawBurstFiles.size)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!selectedRaw) AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     AksaraButton(if (saved) "Disimpan" else "Simpan", {
@@ -938,6 +1000,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                     }, Modifier.weight(1f), enabled = !saving && !saved && !processing && !ocrLoading && !inspecting)
                     AksaraButton("Semula", {
+                        rawBurstFiles.forEach { it.delete() }; rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
                         selectedOwnedFile?.delete(); originalOwnedFile?.delete(); processedFile?.delete()
                         selectedOwnedFile = null; originalOwnedFile = null; originalUri = null; processedFile = null
                         comparing = false; inspector = null; selected = null; error = null
@@ -981,7 +1044,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
                         }
                         if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
-                        if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET, CameraUltimateMode.ASTRO, CameraUltimateMode.FOCUS_STACK) && busy) Text("${mode.label} $fusionFrames/${if (mode == CameraUltimateMode.ASTRO) 5 else 3}", color = Color.White,
+                        if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET, CameraUltimateMode.ASTRO, CameraUltimateMode.FOCUS_STACK, CameraUltimateMode.RAW_BURST) && busy) Text("${mode.label} $fusionFrames/${if (mode == CameraUltimateMode.ASTRO) 5 else 3}", color = Color.White,
                             modifier = Modifier.align(Alignment.TopCenter).background(Color.Black, CircleShape).padding(8.dp))
                         if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
@@ -1073,6 +1136,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             (item != CameraUltimateMode.ASTRO || astroAvailable) &&
                             (item != CameraUltimateMode.FOCUS_STACK || focusStackAvailable) &&
                             (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
+                            (item != CameraUltimateMode.RAW_BURST || ImageCapture.OUTPUT_FORMAT_RAW_JPEG in outputFormats) &&
                             (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
                             (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
                     }.forEach { item ->
