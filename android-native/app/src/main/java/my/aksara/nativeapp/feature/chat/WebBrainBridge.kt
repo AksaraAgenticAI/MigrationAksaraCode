@@ -38,16 +38,17 @@ internal object WebBrainBridge {
         learningLedger: my.aksara.nativeapp.core.storage.LearningLedger? = null,
         semanticTopics:List<String> = emptyList(),
         historyAlreadySelected:Boolean = false,
-        skillContext:String = ""
+        skillContext:String = "",
+        personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null
     ): JSONObject {
         require(skillContext.toByteArray(Charsets.UTF_8).size <= OfficialSkillLibrary.MAX_CONTEXT_BYTES)
         // UnifiedContextEngine has already applied relevance, ordering and the
         // transport budget; never rerank its semantic/graph selections.
         val recent = if (historyAlreadySelected) {
-            require(completed.size <= 24 && completed.sumOf { it.text.length } <= 60_000)
+            require(completed.size <= (personalContextLimits?.turns ?: 24) && completed.sumOf { it.text.length } <= (personalContextLimits?.chars ?: 60_000))
             require(completed.all { !it.incomplete && it.role in setOf("user", "assistant") && it.text.isNotBlank() })
             completed
-        } else ContextPolicy.selectHistory(completed, question,NativeMemoryIntegrity.memoryBudget(question,completed.size))
+        } else ContextPolicy.selectHistory(completed, question,personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24)
         val notes = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question))
             ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
         val result = JSONObject()
