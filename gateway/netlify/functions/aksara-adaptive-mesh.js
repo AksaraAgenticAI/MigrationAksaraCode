@@ -17,8 +17,10 @@ function effort(q,n={},purpose="chat"){
  if(n.task==="research"||n.task==="technical"||n.task==="critical"||n.depth==="deep"||q.length>220||/\b(kenapa|mengapa|bagaimana|macam mana|bandingkan|jelaskan|explain|why|how)\b/i.test(q))return "medium";
  return "low";
 }
-function budget(level,format="default",requested){
- const cap=level==="high"?4400:level==="medium"?2500:1600;
+function budget(level,format="default",requested,depth="normal"){
+ // Existing free access ceilings remain intact; depth can request a longer
+ // visible response without artificially increasing reasoning effort.
+ const cap=level==="high"||depth==="deep"?4400:level==="medium"?2500:1600;
  const limit=["one_sentence","two_sentences","three_sentences","concise"].includes(format)?Math.min(1000,cap):cap;
  return Number.isInteger(requested)?Math.max(400,Math.min(limit,requested)):limit;
 }
