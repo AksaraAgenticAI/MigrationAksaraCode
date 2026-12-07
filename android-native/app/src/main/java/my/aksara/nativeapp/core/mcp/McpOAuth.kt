@@ -80,7 +80,7 @@ internal object McpOAuth {
                 val registrationUrl = validate(server.getString("registration_endpoint")).toASCIIString()
                 val body = JSONObject().put("client_name", "Aksara Android")
                     .put("redirect_uris", JSONArray().put(REDIRECT))
-                    .put("grant_types", JSONArray().put("authorization_code"))
+                    .put("grant_types", JSONArray().put("authorization_code").put("refresh_token"))
                     .put("response_types", JSONArray().put("code"))
                     .put("token_endpoint_auth_method", "none")
                 val registered = document(Request.Builder().url(registrationUrl)
@@ -136,14 +136,42 @@ internal object McpOAuth {
         require(token.optString("token_type").equals("Bearer", true)) { "Unsupported OAuth token type." }
         val access = token.getString("access_token")
         require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
+        val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null)
         val service = McpIntegrationService.get(context)
         val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
         val registration = service.registerServer(id = existing?.id, name = flow.name, endpoint = flow.resource,
-            bearerToken = access, allowedTools = flow.allowedTools)
+            bearerToken = access, allowedTools = flow.allowedTools, oauth = grant)
         try {
             service.connectServer(registration.id)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { return@withContext "OAuth authorized. MCP connection requires verification." }
         "OAuth connected"
     }
+
+    internal fun grantFrom(token: JSONObject, tokenEndpoint: String, clientId: String,
+                           previousRefresh: String?, now: Long = System.currentTimeMillis()): McpServerRegistry.OAuthGrant {
+        val refresh = token.optString("refresh_token").takeIf { it.isNotBlank() && it != "null" } ?: previousRefresh
+        require(refresh == null || refresh.length in 1..4096)
+        val expires = if (token.has("expires_in") && !token.isNull("expires_in")) {
+            val seconds = token.getLong("expires_in")
+            require(seconds in 0..31536000)
+            now + seconds * 1000L
+        } else null
+        return McpServerRegistry.OAuthGrant(tokenEndpoint, clientId, refresh, expires)
+    }
+
+    internal suspend fun refresh(row: McpServerRegistry.Registration): McpServerRegistry.Registration =
+        withContext(Dispatchers.IO) {
+            val grant = requireNotNull(row.oauth)
+            val refresh = grant.refreshToken ?: error("OAuth session expired. Authorize again.")
+            val form = FormBody.Builder().add("grant_type", "refresh_token")
+                .add("client_id", grant.clientId).add("refresh_token", refresh)
+                .add("resource", row.endpoint).build()
+            val response = document(Request.Builder().url(grant.tokenEndpoint).post(form).build())
+                ?: error("OAuth refresh failed. Authorize again.")
+            require(response.optString("token_type").equals("Bearer", true))
+            val access = response.getString("access_token")
+            require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
+            row.copy(bearerToken = access, oauth = grantFrom(response, grant.tokenEndpoint, grant.clientId, refresh))
+        }
 }
