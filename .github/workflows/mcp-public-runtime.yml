@@ -1,0 +1,21 @@
+name: MCP Public Runtime Verification
+on:
+  pull_request:
+    paths:
+      - 'android-native/app/src/main/java/my/aksara/nativeapp/core/mcp/**'
+      - 'android-native/ci/probe_mcp_catalog.py'
+      - '.github/workflows/mcp-public-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mcp-public-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify public discovery and read-only tool execution
+        run: python3 android-native/ci/probe_mcp_catalog.py
