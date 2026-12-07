@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.collect
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -40,7 +41,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
 object Ndjson {
@@ -77,6 +78,7 @@ object Ndjson {
                     outputFormat = item.optString("outputFormat").take(30),
                     nativeAudit = NativeResponseAudit.parse(item),
                     usage = ProviderUsage.parse(item.optJSONObject("providerUsage")),
+                    quota = ProviderQuota.parse(item.optJSONObject("providerQuota")),
                     nativeAction = NativeActionDirective.parse(item.optJSONObject("nativeAction")),
                     acceptedCoreSkills = item.optJSONArray("acceptedCoreSkills")?.let{a->(0 until minOf(a.length(),4)).mapNotNull{i->a.optString(i).takeIf{id->NativeSkillRegistryV9.catalogue.any{it.id==id}}}.distinct()},
                     evidenceLinks = NativeEvidenceLinks.parse(item),
@@ -205,7 +207,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     } ?: if(nativeCore)flow {
         NativeInferenceScheduler.run { emitAll(chatUnscheduled(payload)) }
     } else chatUnscheduled(payload)).onEach{event->
-        if(event is ChatEvent.Done)ProviderTelemetry.observe(event.provider,event.usage)
+        if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race

@@ -122,6 +122,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var storageReadable = true
     private var activeAttachment: ActiveAttachment? = null
     init {
+        runCatching{ProviderTelemetry.initialize(app)}
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
         viewModelScope.launch {
             try {

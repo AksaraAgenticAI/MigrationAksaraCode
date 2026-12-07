@@ -1,5 +1,8 @@
 package my.aksara.nativeapp.core.network
 
+import android.content.Context
+import android.content.SharedPreferences
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,23 +40,59 @@ data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val co
         }
     }
 }
+data class ProviderQuota(val remaining:Long?,val limit:Long?,val reset:String?){
+    companion object{
+        fun parse(row:JSONObject?):ProviderQuota?{
+            if(row==null)return null
+            fun count(k:String)=(row.opt(k) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it in 0.0..1e12&&it%1==0.0}?.toLong()
+            val remaining=count("remaining");val limit=count("limit")?.takeIf{it>0}
+            val reset=(row.opt("reset") as? String)?.takeIf{it.matches(Regex("[0-9a-zA-Z. :+-]{1,40}"))}
+            return if(remaining==null&&limit==null&&reset==null)null else ProviderQuota(remaining,limit,reset)
+        }
+    }
+}
 internal data class ProviderTelemetryRow(
     val usage:ProviderUsage?=null,val observedTokens:Long=0,val reportedReplies:Int=0,
     val http:Int?=null,val rateRemaining:Long?=null,val rateLimit:Long?=null,
-    val reset:String?=null,val quotaAt:Long?=null,val balance:String?=null,val balanceAt:Long?=null
+    val reset:String?=null,val quotaAt:Long?=null,val balance:String?=null,val balanceAt:Long?=null,
+    val day:String="",val month:String="",val dailyTokens:Long=0,val monthlyTokens:Long=0,val totalsObserved:Boolean=false
 )
 internal object ProviderTelemetry{
     private val mutable=MutableStateFlow<Map<String,ProviderTelemetryRow>>(emptyMap())
     val state=mutable.asStateFlow()
+    private val ids=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde","byok_openai","byok_anthropic","byok_gemini","byok_deepseek","byok_openrouter","byok_groq","byok_mistral")
+    private val lock=Any()
+    private var prefs:SharedPreferences?=null
+    fun initialize(context:Context)=synchronized(lock){
+        if(prefs!=null)return@synchronized
+        val p=context.applicationContext.getSharedPreferences("aksara_provider_usage_v1",Context.MODE_PRIVATE)
+        prefs=p
+        val restored=ids.mapNotNull{id->
+            if(!p.contains(id+".day"))null else id to ProviderTelemetryRow(day=p.getString(id+".day","").orEmpty(),month=p.getString(id+".month","").orEmpty(),dailyTokens=p.getLong(id+".daily",0).coerceAtLeast(0),monthlyTokens=p.getLong(id+".monthly",0).coerceAtLeast(0),totalsObserved=true)
+        }.toMap()
+        mutable.value=restored+mutable.value
+    }
     private val client=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS)
         .callTimeout(15,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
     private fun change(id:String,transform:(ProviderTelemetryRow)->ProviderTelemetryRow){
-        if(!id.matches(Regex("[a-z_]{2,40}"))||id=="aksara_local")return
-        mutable.update{old->old+(id to transform(old[id]?:ProviderTelemetryRow()))}
+        if(id !in ids)return
+        synchronized(lock){mutable.update{old->old+(id to transform(old[id]?:ProviderTelemetryRow()))}}
     }
-    fun observe(id:String,usage:ProviderUsage?){
+    fun observe(id:String,usage:ProviderUsage?,quota:ProviderQuota?=null){
+        if(id !in ids)return
         val total=usage?.total?:usage?.let{if(it.input!=null&&it.output!=null)it.input+it.output else null}
-        change(id){it.copy(http=200,usage=usage,observedTokens=it.observedTokens+(total?:0),reportedReplies=it.reportedReplies+if(total!=null)1 else 0)}
+        val day=LocalDate.now().toString();val month=day.take(7)
+        synchronized(lock){
+            change(id){old->
+                val next=old.copy(http=200,usage=usage,observedTokens=old.observedTokens+(total?:0),reportedReplies=old.reportedReplies+if(total!=null)1 else 0,
+                    day=day,month=month,dailyTokens=(if(old.day==day)old.dailyTokens else 0)+(total?:0),
+                    monthlyTokens=(if(old.month==month)old.monthlyTokens else 0)+(total?:0),totalsObserved=old.totalsObserved||total!=null)
+                if(quota==null)next else next.copy(rateRemaining=quota.remaining,rateLimit=quota.limit,reset=quota.reset,quotaAt=System.currentTimeMillis())
+            }
+            val row=mutable.value[id]?:return@synchronized
+            if(row.totalsObserved)runCatching{prefs?.edit()?.putString(id+".day",row.day)?.putString(id+".month",row.month)
+                ?.putLong(id+".daily",row.dailyTokens)?.putLong(id+".monthly",row.monthlyTokens)?.apply()}
+        }
     }
     fun http(id:String,response:Response){
         val remaining=response.header("x-ratelimit-remaining-tokens")?.toLongOrNull()?.takeIf{it>=0}
@@ -61,8 +100,11 @@ internal object ProviderTelemetry{
         val reset=response.header("x-ratelimit-reset-tokens")?.takeIf{it.matches(Regex("[0-9a-zA-Z. :+-]{1,40}"))}
         change(id){it.copy(http=response.code,rateRemaining=remaining,rateLimit=limit,reset=reset,quotaAt=System.currentTimeMillis())}
     }
-    fun clear(id:String){mutable.update{it-id}}
-    fun clearAll(){mutable.value=emptyMap()}
+    fun clear(id:String)=synchronized(lock){
+        mutable.update{it-id}
+        prefs?.edit()?.remove(id+".day")?.remove(id+".month")?.remove(id+".daily")?.remove(id+".monthly")?.apply()
+    }
+    fun clearAll()=synchronized(lock){mutable.value=emptyMap();prefs?.edit()?.clear()?.apply();Unit}
     fun balanceUnavailable(id:String){change(id){it.copy(balance=null,balanceAt=System.currentTimeMillis())}}
     suspend fun refreshBalance(provider:String,key:String)=withContext(Dispatchers.IO){
         require(PersonalProviderCatalog.validKey(key))
