@@ -179,6 +179,35 @@ val prepareCameraObjectModel = tasks.register("prepareCameraObjectModel") {
     }
 }
 
+val prepareCameraEsrgan = tasks.register("prepareCameraEsrgan") {
+    val revision = "fe119b62b7cb27c3fa5fd3d992122f8e5a3a52c4"
+    val expected = "bea98dff749104082449888501454b85a05ace135c89249599caec7ef2dace23"
+    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/Real-ESRGAN-General-x4v3.onnx")
+    inputs.property("revision", revision)
+    inputs.property("sha256", expected)
+    outputs.file(output)
+    doLast {
+        fun sha(file: IoFile) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+        output.parentFile.mkdirs()
+        if (!output.isFile || output.length() !in 1L..8_388_608L || sha(output) != expected) {
+            val tmp = IoFile(output.parentFile, output.name + ".partial")
+            try {
+                val conn = URL("https://huggingface.co/qualcomm/Real-ESRGAN-General-x4v3/resolve/$revision/Real-ESRGAN-General-x4v3.onnx").openConnection() as HttpURLConnection
+                conn.connectTimeout = 30_000
+                conn.readTimeout = 120_000
+                conn.instanceFollowRedirects = true
+                try {
+                    val data = conn.inputStream.use { it.readNBytes(8_388_609) }
+                    check(data.size in 1..8_388_608) { "ESRGAN model size mismatch" }
+                    tmp.writeBytes(data)
+                } finally { conn.disconnect() }
+                check(sha(tmp) == expected) { "ESRGAN model checksum mismatch" }
+                Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+    }
+}
+
 android {
     externalNativeBuild {
         ndkBuild {
@@ -274,7 +303,7 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel) }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan) }
 
 cargo {
     module = "src/main/rust"
