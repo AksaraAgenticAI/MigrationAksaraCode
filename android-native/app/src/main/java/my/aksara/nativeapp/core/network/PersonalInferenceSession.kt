@@ -44,9 +44,12 @@ internal class PersonalInferenceSession(
     }
     private suspend fun prepare(payload:JSONObject,stream:Boolean):Pair<Request,Boolean> {
         val prepared=NativeRequestPolicy.prepare(payload)
-        if(prepared.optJSONArray("media")?.length()?.let{it>0}==true||prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
-            throw ApiFailure(400,"Personal text adapter does not support these attachments yet. No data was sent.")
+        if(prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
+            throw ApiFailure(400,"Personal provider does not support gateway file receipts. No data was sent.")
+        if(prepared.optBoolean("cameraVisionSearch"))
+            throw ApiFailure(400,"Camera Vision Search memerlukan laluan carian awam Adaptive. Tiada imej dihantar.")
         val profile=credential.profile
+        val images=PersonalInferenceWire.images(profile.provider,prepared.optJSONArray("media"))
         val plan=prepared.getJSONObject("nativePlan")
         val maxOutput=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val concise=plan.optString("format") in setOf("concise","one_sentence","two_sentences","three_sentences")
@@ -89,7 +92,7 @@ internal class PersonalInferenceSession(
         val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+turns.toString().toByteArray(Charsets.UTF_8).size
         profile.contextTokens?.let{if(bytes+limit+256L>it.toLong())
             throw ApiFailure(413,"Selected context and output allowance exceed the model window. Reduce the request or choose a larger model.")}
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream)}
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
         return request to researchRequested
@@ -116,9 +119,41 @@ internal object PersonalInferenceWire{
     private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(165,TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false):Request{
+    class ImageInput(val mime:String,val data:String){
+        override fun toString()="[Selected image redacted]"
+    }
+    fun images(provider:String,media:JSONArray?):List<ImageInput>{
+        if(media==null||media.length()==0)return emptyList()
+        if(provider !in setOf("openai","anthropic","gemini","openrouter")||media.length()>3)
+            throw ApiFailure(400,"Selected provider does not have an available image-input adapter. No data was sent.")
+        var total=0L
+        return (0 until media.length()).map{i->
+            val row=media.optJSONObject(i)?:throw ApiFailure(400,"Invalid selected image")
+            val mime=row.optString("mimeType")
+            val data=row.optString("data")
+            total+=data.length
+            if(mime !in setOf("image/jpeg","image/png","image/webp")||
+                data.length !in 4..4_800_000||total>4_800_000||
+                data.length%4!=0||!data.all{it in 'A'..'Z'||it in 'a'..'z'||it in '0'..'9'||it=='+'||it=='/'||it=='='})
+                throw ApiFailure(400,"Invalid or unsupported selected image. No data was sent.")
+            val decoded=try{java.util.Base64.getDecoder().decode(data)}catch(_:IllegalArgumentException){
+                throw ApiFailure(400,"Invalid selected image encoding. No data was sent.")
+            }
+            // Check container signature rather than trusting an attachment's claimed MIME type.
+            val valid=when(mime){
+                "image/jpeg"->decoded.size>=3&&decoded[0]==0xff.toByte()&&decoded[1]==0xd8.toByte()&&decoded[2]==0xff.toByte()
+                "image/png"->decoded.size>=8&&decoded.copyOfRange(0,8).contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+                else->decoded.size>=12&&String(decoded,0,4,Charsets.US_ASCII)=="RIFF"&&String(decoded,8,4,Charsets.US_ASCII)=="WEBP"
+            }
+            decoded.fill(0)
+            if(!valid)throw ApiFailure(400,"Selected image format does not match its MIME type.")
+            ImageInput(mime,data)
+        }
+    }
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList()):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
+        require(images.isEmpty()||(profile.provider in setOf("openai","anthropic","gemini","openrouter")&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
         val body=JSONObject()
         val url=when(profile.provider){
             "anthropic"->{
@@ -126,7 +161,15 @@ internal object PersonalInferenceWire{
                 val messages=JSONArray()
                 if(turns.optJSONObject(0)?.optString("role")=="assistant")
                     messages.put(JSONObject().put("role","user").put("content","Previous conversation context follows."))
-                for(i in 0 until turns.length())messages.put(turns.getJSONObject(i))
+                for(i in 0 until turns.length()){
+                    val row=turns.getJSONObject(i)
+                    if(i==turns.length()-1&&images.isNotEmpty()){
+                        val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
+                        images.forEach{image->parts.put(JSONObject().put("type","image").put("source",
+                            JSONObject().put("type","base64").put("media_type",image.mime).put("data",image.data)))}
+                        messages.put(JSONObject().put("role","user").put("content",parts))
+                    }else messages.put(row)
+                }
                 body.put("model",profile.model).put("system",system).put("messages",messages).put("max_tokens",limit).put("stream",stream)
                 "https://api.anthropic.com/v1/messages"
             }
@@ -137,8 +180,9 @@ internal object PersonalInferenceWire{
                     contents.put(JSONObject().put("role","user").put("parts",JSONArray().put(JSONObject().put("text","Previous conversation context follows."))))
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
-                    contents.put(JSONObject().put("role",if(row.getString("role")=="assistant")"model"else"user")
-                        .put("parts",JSONArray().put(JSONObject().put("text",row.getString("content")))))
+                    val parts=JSONArray().put(JSONObject().put("text",row.getString("content")))
+                    if(i==turns.length()-1)images.forEach{image->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",image.mime).put("data",image.data)))}
+                    contents.put(JSONObject().put("role",if(row.getString("role")=="assistant")"model"else"user").put("parts",parts))
                 }
                 body.put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",system))))
                     .put("contents",contents).put("generationConfig",JSONObject().put("maxOutputTokens",limit))
@@ -146,7 +190,15 @@ internal object PersonalInferenceWire{
             }
             else->{
                 val messages=JSONArray().put(JSONObject().put("role","system").put("content",system))
-                for(i in 0 until turns.length())messages.put(turns.getJSONObject(i))
+                for(i in 0 until turns.length()){
+                    val row=turns.getJSONObject(i)
+                    if(i==turns.length()-1&&images.isNotEmpty()){
+                        val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
+                        images.forEach{image->parts.put(JSONObject().put("type","image_url").put("image_url",
+                            JSONObject().put("url","data:"+image.mime+";base64,"+image.data)))}
+                        messages.put(JSONObject().put("role","user").put("content",parts))
+                    }else messages.put(row)
+                }
                 body.put("model",profile.model).put("messages",messages)
                     .put(if(profile.provider in setOf("openai","groq"))"max_completion_tokens"else"max_tokens",limit).put("stream",stream)
                 provider.modelsUrl.removeSuffix("/models")+"/chat/completions"
