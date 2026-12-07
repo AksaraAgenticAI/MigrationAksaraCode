@@ -108,10 +108,13 @@ internal fun McpAdaptiveContent() {
                                 status = "Connected"
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (failure: Exception) {
-                                if (failure is McpHttpFailure && failure.status in setOf(401,403)) {
+                                if (failure is McpHttpFailure && (failure.status == 401 || (failure.status == 403 && entry.id == "public-exa"))) {
                                     authRequired = authRequired + entry.id
                                     status = "Access denied. Authorization available if supported."
+                                } else if (failure is McpHttpFailure && failure.status == 403) {
+                                    status = "Provider access denied (403). Retry on an allowed connection."
                                 } else status = failure.message?.take(180) ?: "Connection failed"
+                                if (entry.id in authRequired && failure !is McpHttpFailure) authRequired = authRequired - entry.id
                             }
                             finally { busy = false }
                         }
