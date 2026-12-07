@@ -66,6 +66,7 @@ internal object AutonomousRuntimeCatalog {
     /** Read-only preflight. Benchmark requires full Agentic setup by product policy,
      * even though the remote provider probes do not technically depend on Linux. */
     fun setupWarning(task:AutonomousCore.Task,linux:Boolean,hermes:Boolean,opencode:Boolean,python:Boolean,ffmpeg:Boolean):String? {
+        if(task.personalMedia!=null)return null // Cloud media does not require a Linux/FFmpeg installation.
         val needs=when(task.agent){
             AutonomousCore.Agent.BENCHMARK,AutonomousCore.Agent.PROJECT_TEAM->!linux||!hermes||!opencode
             AutonomousCore.Agent.HERMES->!linux||!hermes
