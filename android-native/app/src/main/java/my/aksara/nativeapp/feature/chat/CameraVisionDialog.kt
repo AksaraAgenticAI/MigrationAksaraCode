@@ -91,7 +91,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 internal enum class CameraUltimateMode(val label: String, val extension: Int? = null) {
     PHOTO("Photo"), VIDEO("Video"), HIGH_SPEED("High Speed"), SLOW_MOTION("Slow Motion"), PORTRAIT("Portrait", ExtensionMode.BOKEH),
     NIGHT("Night", ExtensionMode.NIGHT), HDR("HDR", ExtensionMode.HDR),
-    PRO("Pro"), RAW("RAW"), ULTRA_HDR("Ultra HDR"), FUSION("Fusion"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
+    PRO("Pro"), RAW("RAW"), ULTRA_HDR("Ultra HDR"), FUSION("Fusion"), HDR_BRACKET("HDR Bracket"), VISION("Vision"), TEXT("Text"), SCAN("Scan"), SEARCH("Search");
 
     val isVideo: Boolean get() = this == VIDEO || this == HIGH_SPEED || this == SLOW_MOTION
     val isHighSpeed: Boolean get() = this == HIGH_SPEED || this == SLOW_MOTION
@@ -159,6 +159,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var processedFile by remember { mutableStateOf<File?>(null) }
     var processing by remember { mutableStateOf(false) }
     var fusionFrames by remember { mutableIntStateOf(0) }
+    var bracketAvailable by remember { mutableStateOf(false) }
     var fusionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var comparing by remember { mutableStateOf(false) }
     var inspector by remember { mutableStateOf<CameraImageMetrics?>(null) }
@@ -290,6 +291,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             actualFps = 0
             manualUpdating = false
             sensorProfile = null
+            bracketAvailable = false
             error = null
             var provider: ProcessCameraProvider? = null
             val owned = mutableListOf<UseCase>()
@@ -328,6 +330,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 val highSpeedCaps = baseInfo?.let { Recorder.getHighSpeedVideoCapabilities(it) }
                 highSpeedAvailable = highSpeedCaps != null
                 if (mode.isHighSpeed && highSpeedCaps == null) { mode = CameraUltimateMode.VIDEO; return@repeatOnLifecycle }
+                bracketAvailable = baseInfo?.exposureState?.let { e -> CameraBracketMath.indices(e.exposureCompensationRange.lower, e.exposureCompensationRange.upper, e.exposureCompensationStep.toDouble()) != null } == true
+                if (mode == CameraUltimateMode.HDR_BRACKET && !bracketAvailable) { mode = CameraUltimateMode.PHOTO; return@repeatOnLifecycle }
                 outputFormats = baseInfo?.let { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }
                     ?: setOf(ImageCapture.OUTPUT_FORMAT_JPEG)
                 if ((mode == CameraUltimateMode.RAW && ImageCapture.OUTPUT_FORMAT_RAW !in outputFormats) ||
@@ -500,8 +504,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         } else if (cameraProvider?.isBound(boundUseCase) != true) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
-        if (mode == CameraUltimateMode.FUSION) {
+        if (mode == CameraUltimateMode.FUSION || mode == CameraUltimateMode.HDR_BRACKET) {
             val photo = capture ?: return
+            val bracket = mode == CameraUltimateMode.HDR_BRACKET
+            val boundCamera = camera ?: return
+            val exposureState = boundCamera.cameraInfo.exposureState
+            val indices = if (bracket) CameraBracketMath.indices(exposureState.exposureCompensationRange.lower,
+                exposureState.exposureCompensationRange.upper, exposureState.exposureCompensationStep.toDouble()) ?: return else null
             busy = true
             fusionFrames = 0
             fusionJob = scope.launch {
@@ -512,15 +521,20 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 try {
                     val power = context.getSystemService(android.os.PowerManager::class.java)
                     photo.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
-                    repeat(3) {
+                    repeat(3) { index ->
                         check(opened && session === token && streaming) { "Sesi kamera tamat." }
                         check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                        if (indices != null) {
+                            boundCamera.cameraControl.setExposureCompensationIndex(indices[index]).awaitCamera(context)
+                            delay(350)
+                        }
                         val frame = File(folder, "burst-${UUID.randomUUID()}.jpg")
                         frames.add(frame)
                         photo.captureFusionFrame(frame, executor)
                         fusionFrames = frames.size
                     }
-                    val result = CameraBurstFusion.merge(context, frames, fused)
+                    val result = if (bracket) CameraExposureFusion.merge(context, frames, fused)
+                        else CameraBurstFusion.merge(context, frames, fused)
                     check(opened && session === token) { "Sesi kamera tamat." }
                     // Publish the full-resolution reference first; retain it for comparison.
                     publish(result.reference, false)
@@ -535,6 +549,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (failure: Exception) { if (session === token && opened) fail("Computational fusion", failure) }
                 finally {
+                    if (bracket && session === token) boundCamera.cameraControl.setExposureCompensationIndex(0)
                     frames.filter { it != retained }.forEach { it.delete() }
                     if (!retainFusion) fused.delete()
                     if (session === token) { fusionFrames = 0; busy = false }
@@ -806,7 +821,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                                 modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
                         }
                         if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
-                        if (mode == CameraUltimateMode.FUSION && busy) Text("Fusion $fusionFrames/3", color = Color.White,
+                        if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET) && busy) Text("${mode.label} $fusionFrames/3", color = Color.White,
                             modifier = Modifier.align(Alignment.TopCenter).background(Color.Black, CircleShape).padding(8.dp))
                         if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
@@ -889,6 +904,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     CameraUltimateMode.entries.filter { item ->
                         (item.extension == null || item.extension in extensionAvailable) &&
                             (!item.isHighSpeed || highSpeedAvailable) &&
+                            (item != CameraUltimateMode.HDR_BRACKET || bracketAvailable) &&
                             (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
                             (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
                             (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
