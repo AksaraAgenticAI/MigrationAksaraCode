@@ -15,7 +15,7 @@ import kotlin.math.*
 
 internal enum class CameraImageEffect(val label: String) {
     ENHANCE("Enhance"), DOCUMENT("Document"), MONO("Mono"),
-    RESTORE("Restore"), PERSPECTIVE("Perspective")
+    RESTORE("Restore"), PERSPECTIVE("Perspective"), NEURAL("Neural 3x")
 }
 
 internal data class CameraImageMetrics(
@@ -115,6 +115,10 @@ internal object CameraImagePipeline {
         val activity = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { activity.getMemoryInfo(it) }
         require(!memory.lowMemory && memory.availMem >= 192L * 1024 * 1024) { "Memori tersedia tidak mencukupi." }
+        if (effect == CameraImageEffect.NEURAL) {
+            CameraNeuralUpscale.process(context, uri, destination)
+            return@withContext
+        }
         if (effect == CameraImageEffect.RESTORE || effect == CameraImageEffect.PERSPECTIVE) {
             CameraAdvancedVision.process(context, uri, effect, destination)
             return@withContext

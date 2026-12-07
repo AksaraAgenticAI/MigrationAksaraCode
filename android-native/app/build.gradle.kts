@@ -117,6 +117,40 @@ val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
     }
 }
 
+// Small camera neural model: immutable upstream revision + mandatory content hash.
+// This is a separate generated asset; the E5 text embedding model is not changed.
+val cameraNeuralAssets = layout.buildDirectory.dir("generated/cameraNeural/assets")
+val prepareCameraNeuralAssets = tasks.register("prepareCameraNeuralAssets") {
+    val expected = "85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e"
+    val revision = "395472c4b6b92f788357237983d83fd913cfe7e3"
+    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/super-resolution-10.onnx")
+    inputs.property("revision", revision)
+    inputs.property("sha256", expected)
+    outputs.file(output)
+    doLast {
+        fun sha(file: IoFile) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        output.parentFile.mkdirs()
+        if (!output.isFile || output.length() !in 1L..1_048_576L || sha(output) != expected) {
+            val tmp = IoFile(output.parentFile, output.name + ".partial")
+            try {
+                val conn = URL("https://huggingface.co/onnxmodelzoo/super-resolution-10/resolve/$revision/super-resolution-10.onnx").openConnection() as HttpURLConnection
+                conn.connectTimeout = 30_000
+                conn.readTimeout = 60_000
+                conn.instanceFollowRedirects = true
+                try {
+                    conn.inputStream.use { input ->
+                        val data = input.readNBytes(1_048_577)
+                        check(data.size in 1..1_048_576) { "Unexpected camera model size" }
+                        tmp.writeBytes(data)
+                    }
+                } finally { conn.disconnect() }
+                check(sha(tmp) == expected) { "Camera neural model checksum mismatch" }
+                java.nio.file.Files.move(tmp.toPath(), output.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+    }
+}
+
 android {
     externalNativeBuild {
         ndkBuild {
@@ -179,6 +213,7 @@ android {
     }
     sourceSets.getByName("main").res.srcDir(providerFaviconsOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
+    sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
     sourceSets.getByName("main").apply {
         assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
@@ -211,7 +246,7 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets) }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets) }
 
 cargo {
     module = "src/main/rust"
