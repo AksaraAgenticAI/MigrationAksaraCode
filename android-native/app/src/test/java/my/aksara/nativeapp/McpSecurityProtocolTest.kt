@@ -21,6 +21,24 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun oauthPkceMatchesRfc7636AndDiscoveryUsesResourcePath() {
+        val oauth = my.aksara.nativeapp.core.mcp.McpOAuth
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            oauth.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        assertTrue(oauth.verifier().matches(Regex("[A-Za-z0-9_-]{43}")))
+        assertFalse(oauth.verifier() == oauth.verifier())
+        assertEquals(listOf("https://example.com/.well-known/oauth-protected-resource/mcp",
+            "https://example.com/.well-known/oauth-protected-resource"),
+            oauth.wellKnown(java.net.URI("https://example.com/mcp"), "oauth-protected-resource"))
+    }
+
+    @Test fun schemaSupportsNonExecutableAnnotationsAndStillChecksValues() {
+        val schema = JSONObject("""{"type":"object","properties":{"limit":{"type":"integer","default":5,"minimum":1}}}""")
+        McpArgumentSchema.validateSchema(schema)
+        McpArgumentSchema.validate(JSONObject().put("limit", 2),schema)
+        assertThrows(IllegalArgumentException::class.java) { McpArgumentSchema.validate(JSONObject().put("limit",0),schema) }
+    }
+
     @Test fun rejectsPrivateAndReservedDnsTargets() {
         listOf("10.1.2.3", "172.20.1.2", "192.168.1.1", "100.64.0.1", "169.254.1.1", "127.0.0.1")
             .forEach { assertFalse("$it must not be a remote MCP target",
@@ -175,7 +193,7 @@ data: "id":2,"result":{"tools":[{"name":"search","description":"Search","inputSc
                 assertFalse(result.isError)
                 assertEquals("ok", result.content.getJSONObject(0).getString("text"))
                 val initialization = server.takeRequest(1, TimeUnit.SECONDS)!!
-                assertEquals("2025-06-18", JSONObject(initialization.body.readUtf8()).getJSONObject("params").getString("protocolVersion"))
+                assertEquals("2025-11-25", JSONObject(initialization.body.readUtf8()).getJSONObject("params").getString("protocolVersion"))
                 repeat(3) {
                     assertEquals("2025-03-26", server.takeRequest(1, TimeUnit.SECONDS)!!.getHeader("MCP-Protocol-Version"))
                 }
