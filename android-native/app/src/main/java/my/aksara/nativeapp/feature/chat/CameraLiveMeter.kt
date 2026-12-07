@@ -53,6 +53,7 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
     private var detector: ObjectDetector? = null
     private var objectFailed = false
     private var lastObjectSample = 0L
+    private val tracks = CameraRegionTracker()
     @Volatile private var stopped = false
     fun stop() { stopped = true }
     override fun close() { stopped = true; detector?.close(); detector = null }
@@ -79,9 +80,13 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                         try {
                             val input = BitmapImageBuilder(upright).build()
                             try {
-                                val labels = active.detect(input).detections().mapNotNull { d ->
-                                    d.categories().maxByOrNull { it.score() }?.let { it.categoryName() }
-                                }.distinct().take(5)
+                                val detections = active.detect(input).detections().mapNotNull { d ->
+                                    val cat = d.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
+                                    val b = d.boundingBox()
+                                    val box = CameraTrackBox(b.left/upright.width,b.top/upright.height,b.right/upright.width,b.bottom/upright.height)
+                                    if (!box.valid) null else CameraTrackDetection(cat.categoryName(),box,cat.score())
+                                }
+                                val labels = tracks.update(detections).take(5).map { it.label + " #" + it.id }
                                 if (!stopped) onObjects.invoke(labels)
                             } finally { input.close() }
                         } finally { if (upright !== source) upright.recycle() }
