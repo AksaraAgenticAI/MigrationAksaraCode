@@ -114,10 +114,15 @@ internal object McpChatTools {
         var failure = ""
         for (round in 0..MAX_CALLS) {
             val boundedObservations = JSONArray()
-            for (i in 0 until observations.length()) {
+            // Prioritize the latest observation so the next tool can consume a fresh result.
+            val latest = mutableListOf<JSONObject>()
+            var remaining = 10000
+            for (i in observations.length() - 1 downTo 0) {
                 val row = observations.getJSONObject(i)
-                if (boundedObservations.toString().length + row.toString().length <= 10000) boundedObservations.put(row)
+                val cost = row.toString().length + 1
+                if (cost <= remaining) { latest.add(row); remaining -= cost }
             }
+            latest.asReversed().forEach { boundedObservations.put(it) }
             val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", boundedObservations)
             val instructions = if (round == MAX_CALLS)
                 "Return JSON only: {\"answer\":\"answer based only on supplied observations; cite actual source URLs when present\"}. No more tools."
@@ -162,9 +167,12 @@ internal object McpChatTools {
             }
             progress(toolId, "running")
             try {
-                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true)
+                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server)
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
                 val text = result.content.toString().take(4000)
+                if (result.content.length() == 0) {
+                    progress(toolId, "unavailable"); failure = "Server MCP tidak memulangkan kandungan."; break
+                }
                 observations.put(JSONObject().put("server", candidate.server.name).put("tool", candidate.tool.name).put("data", text))
                 used.add(toolId)
                 progress(toolId, "returned")
