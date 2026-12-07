@@ -282,11 +282,12 @@ internal fun McpAdaptiveContent() {
                     val approvedServer = serverId
                     val approvedTool = selectedTool
                     val approvedArguments = arguments
+                    val approvedRegistration = savedServers.firstOrNull { it.id == approvedServer } ?: return@AksaraButton
                     busy = true
                     scope.launch {
                         try {
                             val parsed = JSONObject(approvedArguments)
-                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true)
+                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration)
                             output = result.content.toString().take(5000)
                             status = if (result.isError) "Tool returned an error" else "Tool completed"
                         } catch (cancelled: CancellationException) { throw cancelled }
