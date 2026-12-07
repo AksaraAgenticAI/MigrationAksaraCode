@@ -18,6 +18,8 @@ fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\"
 val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
 val jamendoClientId = providers.gradleProperty("jamendoClientId").orElse(providers.environmentVariable("JAMENDO_CLIENT_ID")).getOrElse("")
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
+val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull == "true"
+require(!cortexBasic || enableCortexPreview) { "Basic distribution requires Cortex" }
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
 // Compatibility research only; Android target 36 enforces W^X app-data execution.
 // This probe is NOT a supported Linux delivery until on-device PRoot exec is solved.
@@ -180,7 +182,11 @@ android {
         sourceSets.getByName("debug").manifest.srcFile("src/cortex/AndroidManifest.xml")
         sourceSets.getByName("main").assets.srcDir("src/cortex/assets")
         sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
-        require(file("build/generated/cortex/assets/bootstrap-arm64.tar.zst").isFile) { "Run scripts/prepare-cortex-preview.sh before building Cortex" }
+        val bootstrap = file("build/generated/cortex/assets/bootstrap-arm64.tar.zst")
+        val download = file("build/generated/cortex/assets/workstation-download.json")
+        require(if (cortexBasic) !bootstrap.exists() && download.isFile else bootstrap.isFile && !download.exists()) {
+            "Prepare the correct Cortex distribution payload before building"
+        }
         androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -352,7 +358,11 @@ android {
         sourceSets.getByName("debug").manifest.srcFile("src/cortex/AndroidManifest.xml")
         sourceSets.getByName("main").assets.srcDir("src/cortex/assets")
         sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
-        require(file("build/generated/cortex/assets/bootstrap-arm64.tar.zst").isFile) { "Run scripts/prepare-cortex-preview.sh before building Cortex" }
+        val bootstrap = file("build/generated/cortex/assets/bootstrap-arm64.tar.zst")
+        val download = file("build/generated/cortex/assets/workstation-download.json")
+        require(if (cortexBasic) !bootstrap.exists() && download.isFile else bootstrap.isFile && !download.exists()) {
+            "Prepare the correct Cortex distribution payload before building"
+        }
         androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     }
     buildFeatures { compose = true; buildConfig = true }

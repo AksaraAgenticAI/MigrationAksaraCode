@@ -405,7 +405,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             detail = "Cortex Initialization · Installing"
             runtimeJob = viewModelScope.launch {
                 try {
-                    val developerReady = withContext(Dispatchers.IO) {
+                    val developerReady = runInterruptible(Dispatchers.IO) {
                         CortexPreviewRuntime.install(getApplication(), stage = { stage ->
                             viewModelScope.launch { if (status == "Installing") initializationStage = stage }
                         }) { percent ->
@@ -442,7 +442,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         readySince = android.os.SystemClock.elapsedRealtime()
         refreshAgents()
         publishSessions()
-        detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode dan Hermes built-in; setup provider jika diperlukan." else if (developerReady) "Ubuntu siap digunakan. OpenCode dan Hermes memasang tool yang belum ada secara automatik." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
+        detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode dan Hermes tersedia; setup provider jika diperlukan." else if (developerReady) "Ubuntu siap digunakan. OpenCode dan Hermes memasang tool yang belum ada secara automatik." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
         CortexPreviewRuntime.workstationWarning?.let { warning ->
             detail = "Ubuntu sedia · Full Workstation Degraded. " + warning
         }
@@ -1602,7 +1602,10 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
             Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
         }
         HorizontalDivider(color=glassEdge)
-        CortexStatusLine("Base RootFS","Bundled")
+        val context=LocalContext.current
+        val basic=remember(context){CortexPreviewRuntime.isBasic(context)}
+        val notice=remember(context){CortexPreviewRuntime.installationNotice(context)}
+        CortexStatusLine("Base RootFS",if(basic) "Download" else "Bundled")
         if(installing) {
             val steps=listOf("Ubuntu RootFS","Filesystem Configuration","Runtime Integrity Verification")
             steps.forEachIndexed { i,label ->
@@ -1611,9 +1614,10 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
             }
             if(stage==1) {
                 LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent())
-                CortexStatusLine("RootFS Extraction","$progress%")
+                CortexStatusLine(if(basic) "Download / RootFS Extraction" else "RootFS Extraction","$progress%")
             } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
         } else {
+            Text(notice,color=uiTextColor(pale),fontSize=12.sp)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("Taip SETUJU untuk mula.",color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
                 Text("Awaiting Consent",color=gold,fontSize=12.sp,maxLines=1)
