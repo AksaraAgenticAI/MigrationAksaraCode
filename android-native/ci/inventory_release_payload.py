@@ -183,6 +183,33 @@ def verify_package_manifest(packages, manifest):
             'reproducibility':'PACKAGE_VERSION_MATCH_ONLY; byte reproducibility not asserted',
             'license_clearance':'NOT_ASSERTED'}
 
+
+def verify_workstation_overrides(apk_rows, rootfs_rows, manifest, archive_input):
+    """Bind overridden/extra payloads to the actual Full APK manifest, not dpkg labels."""
+    if (manifest.get('payloadBytes') != archive_input['bytes']
+            or manifest.get('payloadSha256') != archive_input['sha256']):
+        raise SystemExit('Workstation manifest/archive mismatch')
+    apk_by_path={row['path']:row for row in apk_rows}
+    root_by_path={row['path']:row for row in rootfs_rows}
+    overrides=[]
+    for name,field,apk_path,root_path,source in (
+        ('gh','ghSha256','assets/gh-linux-arm64','usr/bin/gh',
+         'https://github.com/cli/cli; Aksara Cortex safeexec replacement'),
+        ('pnpm','pnpmSha256','assets/pnpm-10.34.7.tgz','opt/aksara/pnpm-10.34.7.tgz',
+         'https://registry.npmjs.org/pnpm; upstream npm archive'),
+    ):
+        expected=manifest.get(field,'')
+        a=apk_by_path.get(apk_path)
+        r=root_by_path.get(root_path)
+        if not isinstance(expected,str) or not re.fullmatch(r'[0-9a-f]{64}',expected) or not a or not r or a['sha256']!=expected or r['sha256']!=expected:
+            raise SystemExit('Workstation override mismatch: '+name)
+        for row in (a,r):
+            row['origin']=source+'; matched APK and rootfs manifest SHA-256'
+            row['license_evidence']='exact upstream and transitive license review required; dpkg copyright alone is insufficient'
+        overrides.append({'component':name,'apk_path':apk_path,'rootfs_path':root_path,
+                          'sha256':expected,'source':source,'license_clearance':'NOT_ASSERTED'})
+    return overrides
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--apk',type=pathlib.Path,required=True)
@@ -193,12 +220,19 @@ def main():
     a=ap.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}',a.source_commit): raise SystemExit('source commit must be a full lowercase SHA')
     if not a.apk.is_file() or a.apk.stat().st_size==0: raise SystemExit('APK missing or empty')
-    rows=apk_inventory(a.apk); packages=[]; docs={}
+    rows=apk_inventory(a.apk); packages=[]; docs={}; overrides=[]
     inputs=[{'kind':'apk','file':a.apk.name,'bytes':a.apk.stat().st_size,'sha256':file_hash(a.apk)}]
     if a.archive:
         if not a.archive.is_file(): raise SystemExit('rootfs archive missing')
-        more,packages,docs=tar_inventory(a.archive); rows.extend(more)
+        more,packages,docs=tar_inventory(a.archive)
         inputs.append({'kind':'rootfs_archive','file':a.archive.name,'bytes':a.archive.stat().st_size,'sha256':file_hash(a.archive)})
+        with zipfile.ZipFile(a.apk) as z:
+            if 'assets/workstation-manifest.json' in z.namelist():
+                info=z.getinfo('assets/workstation-manifest.json')
+                if info.file_size>64*1024: raise SystemExit('Oversized workstation manifest')
+                manifest=json.loads(z.read(info))
+                overrides=verify_workstation_overrides(rows,more,manifest,inputs[-1])
+        rows.extend(more)
     categories={}
     for row in rows: categories[row['category']]=categories.get(row['category'],0)+1
     result={'schema':'aksara.release-payload-inventory.v1','generated_at':datetime.now(timezone.utc).isoformat(),
@@ -206,6 +240,7 @@ def main():
       'summary':{'files':len(rows),'categories':categories,'rootfs_packages':len(packages),
         'copyright_documents':len(docs),'license_clearance':'NOT_ASSERTED; unmapped entries require manual provenance/license review'},
       'rootfs_packages':packages,
+      'workstation_overrides':overrides,
       'rootfs_copyright_documents':[{'path':k,'sha256':v} for k,v in sorted(docs.items())],
       'files':rows}
     a.output.mkdir(parents=True,exist_ok=True)
