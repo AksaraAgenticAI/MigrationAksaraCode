@@ -96,6 +96,7 @@ const val WelcomeText = "Good to see you, curious mind."
 }
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.loaded,state.busy){
         if(state.loaded)NativeRuntimeBus.publish("chat.lifecycle",if(state.busy)"running" else "idle")
@@ -461,6 +462,30 @@ const val WelcomeText = "Good to see you, curious mind."
     }
 
     }
+    }
+
+    pendingMcp?.let { proposal ->
+        Dialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
+            val localBackdrop = remember { HazeState() }
+            CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
+                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 22.dp, blur = 18.dp) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AksaraText("MCP Approval", size = 16f, weight = 650)
+                        AksaraText(proposal.server, size = 13f, weight = 600)
+                        AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
+                        AksaraText(proposal.tool, size = 12f)
+                        Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                            AksaraText(proposal.arguments, size = 11f, line = 16f)
+                        }
+                        AksaraText("Parameter dihantar ke server ini. Hasil awam dikongsi dengan provider AI aktif.", size = 11f, color = AksaraUnifiedGlass.secondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AksaraButton("Deny", { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton("Approve", { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // A document-picker selection is not consent for uploading multi-megabyte
