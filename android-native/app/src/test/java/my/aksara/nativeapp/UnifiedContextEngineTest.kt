@@ -126,6 +126,32 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun newLocalProviderModelCannotEnterCloudHistoryOrDerivedIndex() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val rows = listOf(
+            Message("local-request","user","lihat fail projek"),
+            Message("local-result","assistant","private workspace list",provider="aksara_local",model="future-autonomous-model"),
+            Message("normal-request","user","alpha target"),
+            Message("normal-result","assistant","normal response",provider="gemini"))
+        val filtered = my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(rows)
+        assertEquals(listOf("normal-request","normal-result"),filtered.map{it.id})
+        assertEquals(1,engine.rebuildIndex(rows,true))
+        assertFalse(hash("local-request") in index.sourceHashes)
+        assertFalse(engine.indexCompletedTurn(rows[0],rows[1],true))
+        engine.close()
+    }
+
+    @Test fun incompleteAssistantCannotPairWithLaterOrphanAnswer() = runBlocking {
+        val index=FakeIndex()
+        val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
+        val rows=listOf(Message("u","user","alpha target"),
+            Message("partial","assistant","incomplete",incomplete=true),
+            Message("orphan","assistant","unrelated answer"))
+        assertEquals(0,engine.rebuildIndex(rows,true))
+        engine.close()
+    }
+
     private fun eligibleAndExcludedRows(): List<Message> {
         val rows = mutableListOf(
             Message("eligible-user", "user", "alpha target: keputusan tentang reka bentuk"),

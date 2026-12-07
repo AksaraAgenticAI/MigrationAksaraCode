@@ -58,9 +58,10 @@ internal class UnifiedContextEngine(
                     previousUser = row
                     continue
                 }
-                if (row.role != "assistant" || row.incomplete || row.text.isBlank()) continue
+                if (row.role != "assistant") continue
                 val user = previousUser ?: continue
                 previousUser = null
+                if (row.incomplete || row.text.isBlank()) continue
                 if (user.incomplete || user.text.isBlank() ||
                     NativeSemanticRetrieval.isPrivate(user.text) ||
                     NativeSemanticRetrieval.isPrivate(row.text) ||
@@ -131,8 +132,9 @@ internal class UnifiedContextEngine(
             val assistant = eligibleMessages.getOrNull(index + 1)?.takeIf {
                 it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
             }
-            val pair = listOfNotNull(user, assistant)
-            pair.takeIf { it.isNotEmpty() && it.none { row -> NativeSemanticRetrieval.isPrivate(row.text) } }
+            if(assistant==null)return@mapNotNull null
+            val pair = listOf(user, assistant)
+            pair.takeIf { it.none { row -> NativeSemanticRetrieval.isPrivate(row.text) } }
         }
         val semantic = semanticPairs.flatten().distinctBy { it.id }
         val graphPairs = retrieveGraphPairs(question, eligibleMessages)
@@ -275,8 +277,9 @@ internal class UnifiedContextEngine(
                 val assistant = messages.getOrNull(index + 1)?.takeIf {
                     it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
                 }
-                val pair = listOfNotNull(user, assistant)
-                if (pair.isNotEmpty() && pair.none { NativeSemanticRetrieval.isPrivate(it.text) }) {
+                if(assistant==null)continue
+                val pair = listOf(user, assistant)
+                if (pair.none { NativeSemanticRetrieval.isPrivate(it.text) }) {
                     found.putIfAbsent(user.id, pair)
                 }
             }
