@@ -89,9 +89,8 @@ internal class StreamableMcpClient(
                     val row = listed.optJSONObject(i) ?: continue
                     val name = row.optString("name")
                     if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
-                    val schema = row.optJSONObject("inputSchema")
-                        ?: error("MCP tool '$name' has no valid input schema.")
                     if (name !in allowedTools) continue
+                    val schema = row.optJSONObject("inputSchema") ?: continue
                     // Unsupported schemas fail closed per tool, not for the entire server.
                     if (runCatching { McpArgumentSchema.validateSchema(schema) }.isFailure) continue
                     require(name !in parsed) { "MCP server returned a duplicate tool name." }
@@ -218,6 +217,7 @@ internal class StreamableMcpClient(
 
     private fun buildClient(injected: OkHttpClient?, allowLocalDevelopment: Boolean): OkHttpClient {
         val builder = (injected ?: OkHttpClient()).newBuilder()
+            .retryOnConnectionFailure(false)
             .followRedirects(false)
             .followSslRedirects(false)
             .dns(McpEndpointPolicy.dns(allowLocalDevelopment))
