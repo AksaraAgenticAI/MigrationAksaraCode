@@ -91,6 +91,7 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
     var visibleCount by remember{mutableStateOf(30)}
     var budget by remember{mutableStateOf(access.outputBudget.toString())}
     var calls by remember{mutableStateOf(access.maxCalls.toString())}
+    var publicResearch by remember{mutableStateOf(access.publicResearch)}
     var confirm by remember{mutableStateOf(false)}
     val busy=chatBusy||working
     LaunchedEffect(vault){
@@ -189,15 +190,19 @@ import my.aksara.nativeapp.core.network.PersonalProviderVault
             if(saved!=null&&secret.isBlank()&&!checkedKey){
                 PersonalProviderField("Output token allowance",budget,{budget=it.filter(Char::isDigit).take(6);confirm=false},enabled=!busy)
                 PersonalProviderField("Maximum model calls per task",calls,{calls=it.filter(Char::isDigit).take(2);confirm=false},enabled=!busy)
+                AksaraButton("Public Research: "+if(publicResearch)"On" else "Off",{
+                    publicResearch=!publicResearch;confirm=false
+                },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
                 val allowedBudget=budget.toIntOrNull()?.takeIf{it in 1..131072}
                 val allowedCalls=calls.toIntOrNull()?.takeIf{it in 1..20}
                 if(confirm){
                     AksaraText("Selected context is sent directly to "+provider.name+". Provider charges may apply. Set a spending limit with the provider. Selected image attachments may be sent to a supported provider adapter. Other media and live tools depend on Aksara modules.",size=10f,color=AksaraColors.muted)
+                    if(publicResearch)AksaraText("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. Do not include confidential information.",size=10f,color=AksaraColors.muted)
                     if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.",size=10f,color=AksaraColors.muted)
                 }
                 AksaraButton(if(confirm)"Confirm "+tab else "Use "+tab,{
                     if(!confirm){confirm=true;return@AksaraButton}
-                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls))
+                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch)
                     working=true
                     scope.launch{
                         try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode}
