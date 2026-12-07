@@ -89,7 +89,9 @@ internal class StreamableMcpClient(
                     if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
                     val schema = row.optJSONObject("inputSchema")
                         ?: error("MCP tool '$name' has no valid input schema.")
-                    McpArgumentSchema.validateSchema(schema)
+                    if (name !in allowedTools) continue
+                    // Unsupported schemas fail closed per tool, not for the entire server.
+                    if (runCatching { McpArgumentSchema.validateSchema(schema) }.isFailure) continue
                     require(name !in parsed) { "MCP server returned a duplicate tool name." }
                     parsed[name] = Tool(name, row.optString("description").take(1000), schema)
                 }
@@ -99,6 +101,7 @@ internal class StreamableMcpClient(
                     "MCP server repeated a pagination cursor."
                 }
             } while (cursor != null)
+            require(parsed.isNotEmpty() || allowedTools.isEmpty()) { "No compatible allowed MCP tools found." }
             discoveredTools = parsed
             parsed.values.toList()
         }
