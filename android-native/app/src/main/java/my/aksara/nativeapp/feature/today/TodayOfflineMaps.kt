@@ -69,15 +69,20 @@ internal object TodayOfflineMaps {
             .digest(listOf(TodayMapConfig.style,south,west,north,east,9.0,14.0).joinToString("|").toByteArray())
             .joinToString(""){"%02x".format(it)}
         fun activate(region:OfflineRegion) {
-            if(!valid()){region.setDownloadState(OfflineRegion.STATE_INACTIVE);fail("Izin lokasi tidak tersedia.");return}
+            // A stale callback must not stop a region now owned by a newer request.
+            if(!valid()){fail("Izin lokasi tidak tersedia.");return}
             preparing=false
             currentRegion=region
             fun finish(message:String){
+                if(request!=generation||currentRegion!==region)return
                 region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                if(request==generation){currentRegion=null;report(message)}
+                region.setObserver(null)
+                currentRegion=null
+                report(message)
             }
             region.setObserver(object:OfflineRegion.OfflineRegionObserver {
                 override fun onStatusChanged(status:OfflineRegionStatus) {
+                    if(request!=generation||currentRegion!==region)return
                     if(!valid()){finish("Muat turun peta dihentikan.");return}
                     if(status.completedTileCount>MAX_TILES||status.completedResourceSize>MAX_BYTES){
                         finish("Had pek peta dicapai. Muat turun dihentikan.");return
@@ -122,7 +127,10 @@ internal object TodayOfflineMaps {
     fun pause() {
         generation++
         preparing=false
-        currentRegion?.setDownloadState(OfflineRegion.STATE_INACTIVE)
+        currentRegion?.let{region->
+            region.setDownloadState(OfflineRegion.STATE_INACTIVE)
+            region.setObserver(null)
+        }
         currentRegion=null
     }
 }

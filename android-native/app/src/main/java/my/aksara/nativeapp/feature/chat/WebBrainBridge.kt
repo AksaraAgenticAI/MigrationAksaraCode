@@ -48,7 +48,8 @@ internal object WebBrainBridge {
             require(completed.all { !it.incomplete && it.role in setOf("user", "assistant") && it.text.isNotBlank() })
             completed
         } else ContextPolicy.selectHistory(completed, question,NativeMemoryIntegrity.memoryBudget(question,completed.size))
-        val notes = if (memoryEnabled) ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
+        val notes = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question))
+            ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))

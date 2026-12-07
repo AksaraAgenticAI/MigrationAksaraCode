@@ -45,6 +45,12 @@ class WebBrainBridgeTest {
         assertFalse(enabled.toString().contains("Separuh"))
     }
 
+    @Test fun privateQuestionNeverAddsCrossSessionLearnedNotes() {
+        val payload=WebBrainBridge.chatPayload("kata laluan peribadi",emptyList(),"cahaya","",
+            true,"Nota pengguna yang tidak berkaitan",emptyList())
+        assertEquals("",payload.getString("memoryNotes"))
+    }
+
     @Test fun imagesAndFileReceiptsKeepBackendMediaContract() {
         val images = JSONArray().put(JSONObject().put("mimeType", "image/png").put("data", "AQID"))
         val uploads = JSONArray().put("signed-receipt")

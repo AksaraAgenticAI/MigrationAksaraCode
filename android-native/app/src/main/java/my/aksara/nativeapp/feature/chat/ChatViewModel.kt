@@ -134,6 +134,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext=SavedConversationContext(memoryEnabled=false)
                     mutable.update { it.copy(error = "Tetapan konteks tersulit tidak dapat dibaca. Fail asal dikekalkan.") }
                 }
+                // Retry derived-index erasure after an interrupted opt-out. Do
+                // not touch unreadable canonical encrypted memory on startup.
+                if(contextReadable && !savedContext.memoryEnabled) {
+                    try { clearDerivedContext() }
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){mutable.update{it.copy(error="Indeks memori belum dapat dipadam. Cuba lagi.")}}
+                }
                 val drafts=try { withContext(Dispatchers.IO) { pendingStore.load() } } catch(e:CancellationException){throw e} catch(_:Exception) {
                     pendingReadable=false
                     mutable.update{it.copy(error="Draf tersulit tidak dapat dibaca. Fail asal dikekalkan.")}

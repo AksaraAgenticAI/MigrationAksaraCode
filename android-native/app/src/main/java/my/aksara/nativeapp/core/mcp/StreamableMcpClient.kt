@@ -67,7 +67,9 @@ internal class StreamableMcpClient(
             val parsed = linkedMapOf<String, Tool>()
             var cursor: String? = null
             val seenCursors = mutableSetOf<String>()
+            var pages = 0
             do {
+                require(++pages <= MAX_TOOL_PAGES) { "MCP tool pagination limit reached." }
                 val params = JSONObject()
                 cursor?.let { params.put("cursor", it) }
                 val page = rpc("tools/list", params).optJSONObject("result")
@@ -119,9 +121,10 @@ internal class StreamableMcpClient(
         val response = post(JSONObject().put("jsonrpc", "2.0").put("id", id)
             .put("method", method).put("params", params), id)
         require(response.optString("jsonrpc") == "2.0") { "MCP response is not JSON-RPC 2.0." }
-        val rpcError = response.optJSONObject("error")
-        if (rpcError != null) error("MCP $method failed: ${rpcError.optString("message").take(300)}")
         require(response.opt("id")?.toString() == id.toString()) { "MCP response ID mismatch." }
+        val rpcError = response.optJSONObject("error")
+        // Do not echo server-controlled errors that may include credential data.
+        if (rpcError != null) error("MCP $method failed (JSON-RPC ${rpcError.optInt("code")}).")
         return response
     }
 
@@ -229,6 +232,7 @@ internal class StreamableMcpClient(
     companion object {
         private const val PROTOCOL_VERSION = "2025-03-26"
         private const val MAX_TOOLS = 128
+        private const val MAX_TOOL_PAGES = 16
         private const val MAX_RESPONSE_BYTES = 1_000_000
     }
 }
