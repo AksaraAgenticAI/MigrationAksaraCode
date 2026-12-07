@@ -75,6 +75,7 @@ internal class StreamableMcpClient(
             var cursor: String? = null
             val seenCursors = mutableSetOf<String>()
             var pages = 0
+            var totalListed = 0
             do {
                 require(++pages <= MAX_TOOL_PAGES) { "MCP tool pagination limit reached." }
                 val params = JSONObject()
@@ -82,7 +83,8 @@ internal class StreamableMcpClient(
                 val page = rpc("tools/list", params).optJSONObject("result")
                     ?: error("MCP tools/list response is invalid.")
                 val listed = page.optJSONArray("tools") ?: JSONArray()
-                require(parsed.size + listed.length() <= MAX_TOOLS) {
+                totalListed += listed.length()
+                require(totalListed <= MAX_TOOLS) {
                     "MCP server returned too many tools."
                 }
                 for (i in 0 until listed.length()) {
@@ -240,8 +242,8 @@ internal class StreamableMcpClient(
     }
 
     companion object {
-        private const val PREFERRED_PROTOCOL_VERSION = "2025-06-18"
-        private val SUPPORTED_PROTOCOL_VERSIONS = setOf("2025-03-26", "2025-06-18")
+        private const val PREFERRED_PROTOCOL_VERSION = "2025-11-25"
+        private val SUPPORTED_PROTOCOL_VERSIONS = setOf("2025-03-26", "2025-06-18", "2025-11-25")
         private const val MAX_TOOLS = 128
         private const val MAX_TOOL_PAGES = 16
         private const val MAX_RESPONSE_BYTES = 1_000_000
