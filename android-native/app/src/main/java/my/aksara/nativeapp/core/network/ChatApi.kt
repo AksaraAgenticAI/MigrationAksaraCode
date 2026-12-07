@@ -131,6 +131,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         return ChatApi(origin,client,nativeCore,nativeOrigin)
     }
     internal fun usesPersonalInference()=personalSession!=null
+    internal suspend fun generatePersonalMedia(task:PersonalMediaRequest):ByteArray{
+        val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
+        return NativeInferenceScheduler.run{personal.generateMedia(task)}
+    }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM)) nativeOrigin else origin
     private fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
