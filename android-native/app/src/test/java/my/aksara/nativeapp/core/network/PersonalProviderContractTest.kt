@@ -136,6 +136,12 @@ class PersonalProviderContractTest {
         assertFalse(publicEvidenceEligible("Cari web tentang kata laluan private"))
         assertFalse(publicEvidenceEligible("Cari web tentang alice@example.com"))
         assertFalse(publicEvidenceEligible("Tulis puisi tentang hujan"))
+        val isolated=publicEvidencePayload("Cari web tentang sejarah fizik.")
+        assertEquals(setOf("question","thoughtMode","contextFallback","mediaFallback"),isolated.keys().asSequence().toSet())
+        assertFalse(isolated.getBoolean("contextFallback"))
+        assertFalse(isolated.getBoolean("mediaFallback"))
+        assertThrows(IllegalArgumentException::class.java){publicEvidencePayload("Cari web tentang alice@example.com")}
+
     }
     @Test fun premiumMediaExplicitParametersAndFixedOrigins(){
         val image=PersonalMediaRequest.parse("premiumimage","gpt-image-1.5 1024x1024 low: a garden")
