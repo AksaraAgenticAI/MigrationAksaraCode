@@ -152,7 +152,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         })
     }
     fun chat(payload: JSONObject): Flow<ChatEvent> = personalSession?.takeIf{nativeCore}?.let{personal->
-        flow<ChatEvent>{emit(NativeInferenceScheduler.run{personal.complete(payload)})}
+        flow<ChatEvent>{NativeInferenceScheduler.run{emitAll(personal.stream(payload))}}
     } ?: if(nativeCore)flow {
         NativeInferenceScheduler.run { emitAll(chatUnscheduled(payload)) }
     } else chatUnscheduled(payload)
