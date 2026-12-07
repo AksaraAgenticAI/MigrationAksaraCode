@@ -1540,6 +1540,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         eraseEpoch++
         try {
             remoteEpoch++;remoteJob?.cancelAndJoin();linkJob?.cancelAndJoin();deviceLink.clearLocal()
+            withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).clearRegistrations() }
             workspaceCheckpointJob?.cancelAndJoin()
             workspaceCheckpointMutex.withLock { store.clearWorkspaceCheckpoint() }
             indexClearJob?.join()
