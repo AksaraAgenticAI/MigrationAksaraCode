@@ -126,6 +126,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
     var diagnostic by remember { mutableStateOf(CameraVisionDiagnostics.read(context)) }
     var view by remember { mutableStateOf<PreviewView?>(null) }
     var camera by remember { mutableStateOf<Camera?>(null) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
     var video by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var session by remember { mutableStateOf<Any?>(null) }
@@ -364,6 +365,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     analysis = null
                     p.bindToLifecycle(owner, selector, *owned.toTypedArray())
                 }
+                cameraProvider = p
                 camera = bound
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     sensorProfile = runCatching { CameraSensorControl.profile(bound.cameraInfo) }.getOrNull()
@@ -394,6 +396,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
                     recording?.stop()
                     recording = null
                     stopping = false
+                    cameraProvider = null
                     camera = null
                     capture = null
                     video = null
@@ -423,6 +426,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
         val token = session ?: return
         if (!streaming || busy || manualUpdating || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
             view?.previewStreamState?.value != PreviewView.StreamState.STREAMING) return
+        val boundUseCase = if (mode == CameraUltimateMode.VIDEO) video else capture
+        if (boundUseCase == null || cameraProvider?.isBound(boundUseCase) != true) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
         if (mode == CameraUltimateMode.FUSION) {
@@ -852,7 +857,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (Uri, String) -
             error?.let {
                 Text(it, color = Color.White, fontSize = 12.sp)
                 if (selected == null && permitted && !busy) AksaraButton("Cuba lagi", { retry++ })
-                if (diagnostic != null) AksaraButton("Salin log", {
+                if (diagnostic != null) AksaraButton("Salin log diagnostik kamera", {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                         .setPrimaryClip(ClipData.newPlainText("Aksara Camera Vision diagnostic", diagnostic))
                     Toast.makeText(context, "Log disalin", Toast.LENGTH_SHORT).show()

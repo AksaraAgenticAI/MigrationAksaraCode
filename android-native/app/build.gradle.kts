@@ -2,6 +2,8 @@ import java.io.File as IoFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 plugins {
     id("com.android.application")
@@ -145,7 +147,7 @@ val prepareCameraNeuralAssets = tasks.register("prepareCameraNeuralAssets") {
                     }
                 } finally { conn.disconnect() }
                 check(sha(tmp) == expected) { "Camera neural model checksum mismatch" }
-                java.nio.file.Files.move(tmp.toPath(), output.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
             } finally { tmp.delete() }
         }
     }
