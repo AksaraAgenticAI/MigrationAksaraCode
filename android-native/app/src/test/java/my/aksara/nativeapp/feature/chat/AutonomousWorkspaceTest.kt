@@ -92,6 +92,13 @@ class AutonomousWorkspaceTest {
             val outside=File(parent,"outside.txt").apply{writeText("outside")}
             val good=File(root,"good.txt").apply{writeText("inside")}
             assertEquals(good.canonicalFile,AutonomousAgentBundle.checkedSource(root,good))
+            val alias=File(parent,"storage-alias")
+            java.nio.file.Files.createSymbolicLink(alias.toPath(),parent.toPath())
+            val aliasedRoot=File(alias,"deliverables")
+            assertEquals(good.canonicalFile,AutonomousAgentBundle.checkedSource(aliasedRoot,File(aliasedRoot,"good.txt")))
+            val nested=File(root,"nested")
+            java.nio.file.Files.createSymbolicLink(nested.toPath(),parent.toPath())
+            assertTrue(runCatching{AutonomousAgentBundle.checkedSource(root,File(nested,"outside.txt"))}.isFailure)
             val link=File(root,"linked.txt")
             java.nio.file.Files.createSymbolicLink(link.toPath(),outside.toPath())
             assertTrue(runCatching{AutonomousAgentBundle.checkedSource(root,link)}.isFailure)

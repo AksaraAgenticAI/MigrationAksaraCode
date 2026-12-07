@@ -79,10 +79,14 @@ internal object AutonomousAgentBundle {
     internal fun checkedSource(root:File,source:File):File {
         val boundary=root.canonicalFile
         require(!Files.isSymbolicLink(root.toPath())&&root.isDirectory)
-        val relative=source.toPath().toAbsolutePath().normalize()
-        require(relative.startsWith(boundary.toPath())&&relative!=boundary.toPath())
+        // Android app storage can have a legitimate alias above the workspace
+        // (for example /data/user/0 versus /data/data). Resolve only that
+        // trusted root, never a symlink within the deliverables directory.
+        val lexicalRoot=root.toPath().toAbsolutePath().normalize()
+        val lexicalSource=source.toPath().toAbsolutePath().normalize()
+        require(lexicalSource.startsWith(lexicalRoot)&&lexicalSource!=lexicalRoot)
         var current=boundary.toPath()
-        for(part in boundary.toPath().relativize(relative)){
+        for(part in lexicalRoot.relativize(lexicalSource)){
             current=current.resolve(part)
             require(!Files.isSymbolicLink(current)){"Deliverable symlink ditolak."}
         }

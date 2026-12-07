@@ -450,3 +450,15 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
+
+// Standalone contracts must not silently become app dependencies through an engine.
+test("standalone local inference and speech modules remain outside app runtime dependency graph",()=>{
+  const modules=["runtime","voice","knowledge-graph","avatar","chess"];
+  const gradle=read("android-native/app/build.gradle.kts");
+  for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
+  for(const file of ["android-native/app/build.gradle.kts",...modules.map(m=>"android-native/engine/"+m+"/build.gradle.kts")]){
+    assert.doesNotMatch(read(file),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
+  }
+  const settings=read("android-native/settings.gradle.kts");
+  for(const m of ["local-inference","speech-local"])assert.ok(settings.includes('include(":engine:'+m+'")'),m);
+});
