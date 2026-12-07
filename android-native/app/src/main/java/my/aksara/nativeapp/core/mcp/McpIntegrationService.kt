@@ -124,8 +124,10 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     suspend fun ensureConnected(id: String): List<StreamableMcpClient.Tool> {
         val current = connectedTools(id)
-        val row = registry.list().firstOrNull { it.id == id }
-        if (row != null && !expired(row) && isConnected(id) && current.isNotEmpty()) return current
+        if (isConnected(id) && current.isNotEmpty()) {
+            val row = registry.list().firstOrNull { it.id == id }
+            if (row != null && !expired(row)) return current
+        }
         return connectServer(id)
     }
 
