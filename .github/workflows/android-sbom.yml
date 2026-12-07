@@ -46,6 +46,9 @@ jobs:
       - name: Render Rust crate license metadata index
         working-directory: android-native
         run: python3 ci/render_sbom_license_index.py build/reports/cyclonedx/rust-bom.json build/reports/RUST-THIRD-PARTY-LICENSE-INDEX.md
+      - name: Prepare verified OpenCV artifact and normalized upstream metadata for SBOM
+        working-directory: android-native
+        run: python3 ci/prepare_opencv_sbom_metadata.py
       - name: Resolve Android runtime dependencies and generate CycloneDX SBOM
         working-directory: android-native
         run: ./gradlew --no-daemon -PaksaraSbomMetadataRepair=true --init-script ci/sbom.init.gradle cyclonedxBom

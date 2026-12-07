@@ -18,7 +18,6 @@ dependencyResolutionManagement {
                     maven {
                         name = "OpenCvSbomMetadataRepair"
                         url = uri(rootDir.resolve("ci/sbom-metadata"))
-                        artifactUrls("https://maven-central.storage-download.googleapis.com/maven2", "https://repo.maven.apache.org/maven2")
                         metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }
                     }
                 }

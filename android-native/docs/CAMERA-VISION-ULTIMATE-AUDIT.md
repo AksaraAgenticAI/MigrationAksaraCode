@@ -22,6 +22,6 @@ This is a source-level audit record, not device QA or release approval.
 Use the same physical phone, scene, lens/framing, exposure target and comparable output resolution. Capture at least five repeats under daylight, backlight, low light, moving subject, fine texture and macro. Use tripod for static tests. Record ISO/shutter, resolution, file size, capture latency, processing latency, device temperature, battery delta. Compare clipped highlights, shadow detail, noise, color target error and motion artifacts; blind review at matched resolution. The Camera review's Benchmark action compares descriptive brightness/contrast/clipping/detail and inspection time for two chosen images. It is not capture latency, calibrated SNR, or a quality ranking. No GCam performance conclusion before device data.
 
 ## Deferred or not equivalent
-NCNN Vulkan requires a verified compatible .param/.bin model and ABI-pinned native package. Existing ONNX NNAPI/XNNPACK is not NCNN or proof of Vulkan.
-Halide requires host generator toolchain, target-specific AOT code and measured speedup. OpenCV CPU/GL code is not Halide.
-Cinematic Focus uses tracked elliptical focus region, not dense depth or real-time capture. True depth video remains open.
+NCNN 20260526 Android Vulkan and Real-ESRGAN x4plus model have a pinned build/JNI path. Require actual SDK build, APK packaging, model inference and GPU-device execution proof.
+Halide 21.0.0 now has a pinned host SDK and vectorized Android AOT detail pipeline. Require actual generated archive, JNI link, numerical test and measured speedup.
+Cinematic Focus uses tracked elliptical focus region. Depth Focus and Depth Map now use sampled dense relative depth from Depth Anything V2 Small and temporal interpolation; not metric depth, real-time capture or a dedicated temporal depth model. Validate orientation, frame alignment, flicker and memory.
