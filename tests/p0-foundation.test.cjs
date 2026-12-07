@@ -15,11 +15,18 @@ test('Workstation cache is tied to all relevant source inputs and unique per run
     'android-native/tools/cortex-gh-safeexec/**',
     'android-native/app/src/cortex/assets/cortex-foundation/**',
     'android-native/tools/official-skills-sources.json',
-    '.github/workflows/aksara-cortex-preview.yml',
+    'android-native/ci/workstation_cache_recipe.py',
   ]) {
     assert.ok(workflow.includes(input), `missing cache input: ${input}`);
   }
   assert.match(workflow, /restore-keys:\s*\|\s*cortex-workstation-arm64-v2-\$\{\{ hashFiles\(/);
+  const recipe = read('android-native/ci/workstation_cache_recipe.py');
+  assert.match(workflow, /steps\.workstation-recipe\.outputs\.recipe/);
+  assert.match(workflow, /steps\.workstation-recipe\.outputs\.legacy_key/);
+  assert.match(recipe, /git", "diff", "--quiet", BASE, "HEAD"/);
+  assert.match(recipe, /same_inputs and recipe/);
+  assert.match(recipe, /Prepare ARM64 host tooling on cache miss/);
+  assert.match(recipe, /Save verified workstation immediately/);
 });
 
 test('a restored Workstation cache is verified before reuse', () => {
