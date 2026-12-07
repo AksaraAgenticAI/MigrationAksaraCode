@@ -18,11 +18,20 @@ test("native streaming catalog has Audius, Jamendo and Radio Browser adapters",(
  assert.match(source,/resolveRadioBrowserPlayback/);
  assert.match(source,/all\.api\.radio-browser\.info/);
  assert.match(source,/Dispatchers\.IO/);
+ assert.ok(source.includes('DEFAULT_RADIO_COUNTRY = "Malaysia"'));
+ assert.ok(source.includes('.addQueryParameter("country", country.trim().ifBlank { DEFAULT_RADIO_COUNTRY })'));
+ assert.ok(source.includes('if (query.isNotBlank()) urlBuilder.addQueryParameter("name", query)'));
+ assert.ok(source.includes('searchRadioBrowser(cleanQuery, radioCountry)'));
+ assert.ok(source.includes('AKSARA_MUSIC_PREFERENCES'));
 });
 
 test("Music Player searches providers and sends real stream URLs to Media3",()=>{
  const source=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
  assert.match(source,/AksaraStreamingCatalog\.search/);
+ assert.ok(source.includes('getString(RADIO_COUNTRY_PREFERENCE_KEY, DEFAULT_RADIO_COUNTRY)'));
+ assert.ok(source.includes('putString(RADIO_COUNTRY_PREFERENCE_KEY'));
+ assert.ok(source.includes('Find radio stations'));
+ assert.ok(source.includes('Tiada stesen radio ditemui di'));
  assert.match(source,/track\.toMediaItem\(\)/);
  assert.match(source,/Add to queue/);
  assert.match(source,/MediaModuleFrame\("Music Player",onBack\)/);

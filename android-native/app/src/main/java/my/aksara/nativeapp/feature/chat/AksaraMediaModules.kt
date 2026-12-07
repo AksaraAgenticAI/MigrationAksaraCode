@@ -115,10 +115,23 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     var repeat by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var provider by remember { mutableStateOf(AksaraStreamProvider.AUDIUS) }
     var musicWorkspace by remember { mutableStateOf("Now Playing") }
+    var radioCountry by remember {
+        mutableStateOf(
+            context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES, Context.MODE_PRIVATE)
+                .getString(RADIO_COUNTRY_PREFERENCE_KEY, DEFAULT_RADIO_COUNTRY)
+                ?: DEFAULT_RADIO_COUNTRY
+        )
+    }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<AksaraStreamTrack>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(radioCountry) {
+        context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES, Context.MODE_PRIVATE)
+            .edit()
+            .putString(RADIO_COUNTRY_PREFERENCE_KEY, radioCountry.trim().ifBlank { DEFAULT_RADIO_COUNTRY })
+            .apply()
+    }
     val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if(uris.isNotEmpty()) {
             uris.forEach { uri -> runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
@@ -217,6 +230,22 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                if (provider == AksaraStreamProvider.RADIO_BROWSER) {
+                    AksaraText("RADIO COUNTRY",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
+                    AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=13.dp,blur=5.dp,border=AksaraModalStyle.border) {
+                        Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
+                            if (radioCountry.isBlank()) AksaraText("Malaysia",size=12f,color=AksaraUnifiedGlass.secondary)
+                            BasicTextField(
+                                value=radioCountry,
+                                onValueChange={ radioCountry=it },
+                                singleLine=true,
+                                textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp),
+                                modifier=Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
                 AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=14.dp,blur=5.dp,border=AksaraModalStyle.border) {
                     Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
                         if(query.isBlank()) AksaraText("Search tracks, artists or stations",size=12f,color=AksaraUnifiedGlass.secondary)
@@ -224,12 +253,32 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     }
                 }
                 Spacer(Modifier.height(7.dp))
-                MediaAction(if(searching)"Searching…" else "Search",{if(query.isNotBlank()&&!searching)scope.launch{
-                    searching=true;searchError=null;results=emptyList()
-                    try { results=AksaraStreamingCatalog.search(provider,query);if(results.isEmpty())searchError="No results" }
-                    catch(error:Exception){searchError=error.message?: "Provider unavailable"}
-                    finally{searching=false}
-                }},Modifier.fillMaxWidth(),enabled=!searching&&query.isNotBlank())
+                MediaAction(
+                    if(searching) "Searching…" else if(provider==AksaraStreamProvider.RADIO_BROWSER) "Find radio stations" else "Search",
+                    {
+                        if((query.isNotBlank()||provider==AksaraStreamProvider.RADIO_BROWSER)&&!searching) scope.launch {
+                            searching=true
+                            searchError=null
+                            results=emptyList()
+                            try {
+                                results=AksaraStreamingCatalog.search(provider,query,radioCountry)
+                                if(results.isEmpty()) {
+                                    searchError=if(provider==AksaraStreamProvider.RADIO_BROWSER)
+                                        "Tiada stesen radio ditemui di ${radioCountry.trim().ifBlank { DEFAULT_RADIO_COUNTRY }}. Cuba negara lain atau semak sambungan."
+                                    else "Tiada hasil ditemui daripada ${provider.label}."
+                                }
+                            } catch(error:Exception) {
+                                searchError=if(provider==AksaraStreamProvider.RADIO_BROWSER)
+                                    "Stesen radio ${radioCountry.trim().ifBlank { DEFAULT_RADIO_COUNTRY }} tak dapat dimuatkan. Semak sambungan atau cuba negara lain."
+                                else error.message ?: "Provider tidak dapat dicapai."
+                            } finally {
+                                searching=false
+                            }
+                        }
+                    },
+                    Modifier.fillMaxWidth(),
+                    enabled=!searching&&(query.isNotBlank()||provider==AksaraStreamProvider.RADIO_BROWSER)
+                )
                 searchError?.let{AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary)}
                 results.forEach { track ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border) {

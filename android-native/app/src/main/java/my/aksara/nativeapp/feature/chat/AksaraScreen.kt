@@ -440,10 +440,17 @@ const val WelcomeText = "Good to see you, curious mind."
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
-        if(cameraVisionOpen) CameraVisionDialog(
-            onClose={ cameraVisionOpen=false },
-            onCaptured={ uri, prompt -> cameraVisionOpen=false; cameraVisionPrompt=prompt.takeIf { it.isNotBlank() }; beginAttachmentRead(listOf(uri)) }
-        )
+        if(cameraVisionOpen) {
+            // CameraVisionDialog is a sibling of AksaraScreen, so it does not
+            // inherit the chat screen's LocalBackdrop. Reuse the workspace
+            // wallpaper source explicitly before rendering its Liquid Glass.
+            CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
+                CameraVisionDialog(
+                    onClose={ cameraVisionOpen=false },
+                    onCaptured={ uri, prompt -> cameraVisionOpen=false; cameraVisionPrompt=prompt.takeIf { it.isNotBlank() }; beginAttachmentRead(listOf(uri)) }
+                )
+            }
+        }
       }
       }
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
