@@ -275,6 +275,12 @@ PY
  export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0
  [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
  export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
+ # Experiment: canonicalize observed native sdist debug paths at compile time.
+ # Do not rewrite ELF bytes, wheel RECORDs, or UV repair cache after staging.
+ mkdir -m 700 "$work/repro-compiler"
+ install -m 755 "$OLDPWD/ci/forge-hermes-repro-compiler.sh" "$work/repro-compiler/gcc"
+ install -m 755 "$OLDPWD/ci/forge-hermes-repro-compiler.sh" "$work/repro-compiler/g++"
+ export CC="$work/repro-compiler/gcc" CXX="$work/repro-compiler/g++"
  python3 -B - "$work/hermes" "$pin" <<'PY'
 import sys
 from argparse import Namespace

@@ -2,7 +2,7 @@ name: Workstation independent cold-build audit
 on:
   workflow_dispatch:
   push:
-    branches: [audit/forge-cold-forensic-136]
+    branches: [audit/forge-cold-prefix-map-136]
     paths:
       - '.github/workflows/workstation-reproducibility.yml'
       - 'android-native/scripts/build-cortex-workstation.sh'
@@ -25,8 +25,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-      - name: Validate forensic parser before expensive cold build
-        run: python3 -m py_compile android-native/ci/forge_compare_cold_elf.py
+      - name: Validate compiler adapter and forensic parser before cold build
+        run: |
+          bash -n android-native/scripts/build-cortex-workstation.sh
+          bash android-native/ci/test-forge-hermes-repro-compiler.sh
+          python3 -m py_compile android-native/ci/forge_compare_cold_elf.py
       - name: Install cold-build tools
         run: |
           command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
@@ -89,6 +92,13 @@ jobs:
             tar --zstd -xOf "$archive" "$base/$package/RECORD" > "evidence/elf/$package.RECORD"
           done
           sha256sum evidence/elf/*.so > evidence/elf/binary-sha256.txt
+          python3 - <<'PY'
+          import pathlib, re
+          for p in pathlib.Path("evidence/elf").glob("*.so"):
+              b=p.read_bytes()
+              assert not re.search(rb"/sdists-v10/pypi/(?:pilk|python-olm)/[0-9.]+/[A-Za-z0-9_-]{16}/src",b), f"Unmapped UV source path in {p}"
+              assert b"/usr/src/aksara-hermes/" in b, f"Compiler mapping not observed in {p}"
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: cold-workstation-${{ matrix.leg }}
