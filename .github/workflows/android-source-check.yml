@@ -31,7 +31,8 @@ jobs:
         run: |
           node --test forge/*.test.cjs
           node forge/forge.cjs validate
-          bash -n forge/visual-offline.sh forge/kotlin-ir/build.sh
+          bash -n forge/visual-offline.sh
+          bash -n forge/kotlin-ir/build.sh
           python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py forge/ir-summary.py forge/visual-evidence.py
           python3 forge/test_evidence_parsers.py
       - name: Forge full repository report (Forge changes only)
