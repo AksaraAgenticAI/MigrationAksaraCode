@@ -805,8 +805,9 @@ const val WelcomeText = "Good to see you, curious mind."
         // Only the actual content (and open overlays) follows the keyboard inset.
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
+            val modalFocus by aksaraModalFocusProgress(overlay!=null)
             // Capture the full foreground only while a modal actually samples it.
-            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(overlay!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
@@ -959,7 +960,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
-                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
+                                if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
                             }
                         },
                         editor={
@@ -992,6 +993,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
             }
             }
+            AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
             if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
