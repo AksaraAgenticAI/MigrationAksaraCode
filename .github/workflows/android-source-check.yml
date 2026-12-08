@@ -31,8 +31,8 @@ jobs:
         run: |
           node --test forge/*.test.cjs
           node forge/forge.cjs validate
-          bash -n forge/visual-offline.sh
-          python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py
+          bash -n forge/visual-offline.sh forge/kotlin-ir/build.sh
+          python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py forge/ir-summary.py forge/visual-evidence.py
           python3 forge/test_evidence_parsers.py
       - name: Forge full repository report (Forge changes only)
         id: forge-report
@@ -51,6 +51,7 @@ jobs:
           node forge/forge.cjs history > "$RUNNER_TEMP/forge-report/history.json"
           node forge/forge.cjs observatory > "$RUNNER_TEMP/forge-report/observatory.json"
           node forge/forge.cjs model-check > "$RUNNER_TEMP/forge-report/model-check.json"
+          node forge/durable-model.cjs > "$RUNNER_TEMP/forge-report/durable-model.json"
           {
             echo '### Aksara Forge repository evidence'
             echo 'Inventory and candidate counts only; not runtime or quality certification.'
@@ -72,7 +73,7 @@ jobs:
       - name: Run targeted real Kotlin mutations
         if: steps.forge-report.outputs.generated == 'true'
         run: |
-          ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath bytecodeGraphSelfTest
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath bytecodeGraphSelfTest typeGraphSelfTest
           python3 forge/provider-mutation.py forge/kotlin-ast/build/compiler-classpath.txt "$RUNNER_TEMP/forge-mutation-evidence/mutation.json"
       - name: Upload Forge mutation evidence
         if: steps.forge-report.outputs.generated == 'true'
@@ -158,9 +159,44 @@ jobs:
         working-directory: android-native/app/src/main/rust
         run: |
           cargo metadata --locked --format-version 1 --no-deps
+      - name: Prepare pinned Forge compiler IR plugin
+        id: forge-ir
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- forge/; then
+            echo "No Forge changes; skipping compiler IR capture."
+            exit 0
+          fi
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath
+          bash forge/kotlin-ir/build.sh forge/kotlin-ast/build/compiler-classpath.txt "$RUNNER_TEMP/forge-ir-build"
+          mkdir -p "$RUNNER_TEMP/forge-ir-evidence"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
-        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug
+        env:
+          FORGE_IR_ENABLED: ${{ steps.forge-ir.outputs.enabled }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$FORGE_IR_ENABLED" == true ]]; then
+            args+=(-I "$GITHUB_WORKSPACE/forge/kotlin-ir/capture.init.gradle")
+            args+=("-PforgeIrPlugin=$RUNNER_TEMP/forge-ir-build/forge-ir.jar")
+            args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
+            args+=(-Pkotlin.incremental=false)
+          fi
+          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug
+      - name: Validate actual Android compiler IR evidence
+        if: steps.forge-ir.outputs.enabled == 'true'
+        run: |
+          python3 forge/ir-summary.py "$RUNNER_TEMP/forge-ir-evidence/ir.jsonl" "$RUNNER_TEMP/forge-ir-evidence/summary.json"
+      - name: Upload compiler IR evidence
+        if: steps.forge-ir.outputs.enabled == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-ir-evidence
+          path: ${{ runner.temp }}/forge-ir-evidence/
+          retention-days: 7
+          if-no-files-found: error
       - name: Index actual compiled Android JVM invocation edges
         id: forge-bytecode
         run: |
@@ -172,6 +208,7 @@ jobs:
           root="$GITHUB_WORKSPACE/android-native/app/build/tmp/kotlin-classes/debug"
           test -d "$root"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast bytecodeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeBytecodeReport="$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl"
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast typeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeTypeReport="$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
           python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json"
           echo "generated=true" >> "$GITHUB_OUTPUT"
       - name: Upload compiled Forge bytecode evidence
