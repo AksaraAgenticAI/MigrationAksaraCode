@@ -69,7 +69,8 @@ function check(mutant="none"){
 }
 if(require.main===module){
   const result=check(),mutants=["stale-owner","after-cancel","duplicate-final"].map(check);
-  console.log(JSON.stringify({...result,mutants},null,2));
+  const commit=require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{cwd:require("node:path").resolve(__dirname,".."),encoding:"utf8"}).trim();
+  console.log(JSON.stringify({commit,...result,mutants},null,2));
   if(!result.passed||mutants.some(x=>x.passed))process.exitCode=1;
 }
 module.exports={initial,transition,invariant,check};
