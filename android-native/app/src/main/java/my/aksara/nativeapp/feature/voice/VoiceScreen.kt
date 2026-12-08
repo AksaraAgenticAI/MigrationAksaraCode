@@ -32,7 +32,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     val latestVolume by rememberUpdatedState(onVolume)
     val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
-    val voiceScene=remember{HazeState()}
+    val voiceScene=voiceBackdrop
     // UI only: a single exclusive Voice picker, without changing audio/session behavior.
     var voiceDialog by remember{mutableStateOf<String?>(if(initialRoutePicker)"route" else null)}
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
@@ -70,7 +70,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
         val compact=maxWidth<=360.dp
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
-        Box(Modifier.fillMaxSize().then(if(voiceDialog!=null || voiceFocus>.001f)Modifier.hazeSource(voiceScene) else Modifier)) {
+        Box(Modifier.fillMaxSize().aksaraModalForeground(voiceDialog!=null || voiceFocus>.001f)) {
          Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top,bottom=margins.bottom)){
             AksaraGlassSurface(Modifier.padding(horizontal=margins.horizontal).fillMaxWidth().height(68.dp),radius=21.dp,blur=13.dp,brush=GlassGradient,border=AksaraColors.border){
                 Row(Modifier.fillMaxSize().padding(start=10.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically){
