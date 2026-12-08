@@ -53,7 +53,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     }
     if(ocean) {
         // Built-in wallpaper assets are local Android resources; display names live in Customize.
-        val wallpaperId=LocalAksaraAppearance.current?.state?.wallpaper ?: "veil_of_clouds"
+        val wallpaperId=LocalAksaraAppearance.current?.state?.wallpaper ?: "behind_the_rose_wall"
         val resource=when(wallpaperId) {
             "ocean" -> R.drawable.aksara_ocean
             "behind_the_rose_wall" -> R.drawable.behind_the_rose_wall
@@ -63,7 +63,8 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             "the_creation_of_cat" -> R.drawable.the_creation_of_cat
             "the_opened_heavens" -> R.drawable.the_opened_heavens
             "where_shadow_meets_light" -> R.drawable.where_shadow_meets_light
-            else -> R.drawable.veil_of_clouds
+            "veil_of_clouds" -> R.drawable.veil_of_clouds
+            else -> R.drawable.behind_the_rose_wall
         }
         Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         return

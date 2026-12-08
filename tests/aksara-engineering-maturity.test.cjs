@@ -114,8 +114,8 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.doesNotMatch(s,/var showLocationDialog/);
   assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
   assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
-  assert.match(s,/val scene=wallpaperBackdrop/);
-  assert.match(s,/aksaraModalForeground\(active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
+  assert.match(s,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
+  assert.match(s,/aksaraModalForeground\(!flatTheme && active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
   assert.doesNotMatch(s,/hazeSource\(scene\)/);
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
@@ -149,7 +149,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(a,/language:String="en"/);
   assert.match(a,/iconHex:String="F4F7FB"/);
   assert.match(a,/accentHex:String="F4F7FB"/);
-  assert.match(a,/wallpaper:String="moonlight_farewell"/);
+  assert.match(a,/wallpaper:String="behind_the_rose_wall"/);
   assert.doesNotMatch(a,/twilight_butterfly_meadow/);
   assert.doesNotMatch(u,/twilight_butterfly_meadow|Twilight Butterfly Meadow/);
   assert.match(a,/builtInWallpaperIds/);

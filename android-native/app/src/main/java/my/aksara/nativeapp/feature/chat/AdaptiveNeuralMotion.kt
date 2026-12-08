@@ -209,6 +209,6 @@ internal fun AdaptiveProviderGlyph(id: String, status: String, refreshing: Boole
                 if(refreshing) drawArc(color.copy(alpha=.8f),p*360f,105f,false,style=Stroke(width=size.minDimension*.055f))
             }
         }
-        ProviderBrandIcon(id,Modifier.align(Alignment.Center).size(13.dp),AksaraColors.gold)
+        ProviderBrandIcon(id,Modifier.align(Alignment.Center).size(ProviderListIconSize),AksaraUnifiedGlass.primary)
     }
 }

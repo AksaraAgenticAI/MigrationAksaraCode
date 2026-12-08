@@ -200,7 +200,7 @@ internal fun AksaraSettings(
                                     AksaraMemoryContent(state,onMemory)
                                     Spacer(Modifier.height(8.dp))
                                     AksaraButton(uiLabel("Session","Sesi"),onSessions,
-                                        Modifier.fillMaxWidth(),icon="chat",height=38.dp,size=11f,enabled=canEdit)
+                                        Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
                                     SettingsGroup(uiLabel("Privacy & Data","Privasi & Data"),"","book",false,{privacyPage=true}) {}
                                     SettingsLabel(uiLabel("Access lock","Kunci akses"))
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

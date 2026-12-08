@@ -256,6 +256,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             CameraVideoFocusMode.DEPTH_MAP->effects.add(depthMapEffect)
             else->if(liveCinematic&&!cinematicFailed)effects.add(liveFocusEffect) else Unit
         }
+        // Media3 receives a valid pass-through chain even before a filter is selected.
+        if(effects.isEmpty()) effects.add(CameraLiveFilter.ORIGINAL.videoEffect())
         try{effect.setEffects(effects)}catch(failure:Exception){
             CameraVisionDiagnostics.recordHandled(context,"Live effect selection",failure)
             if(recording!=null){stopping=true;recording?.stop()}else liveVideoEnabled=false
@@ -532,6 +534,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (session === token && it.error != null) {
                     streaming = false
                     fail("CameraX state", IllegalStateException("CameraX ${it.error?.code}"))
+                    if (liveRequested && recording == null) liveVideoEnabled = false
                 }
             }
             try {
@@ -629,6 +632,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             if(recording!=null){stopping=true;recording?.stop()}else liveVideoEnabled=false
                         }
                     }
+                    // Configure a neutral RGB matrix before CameraX requests the processor surfaces.
+                    ownedEffect.setEffects(listOf(liveVideoFilter.videoEffect()))
                 }
                 if (liveRequested || directorRequested || mode in setOf(CameraUltimateMode.VISION, CameraUltimateMode.TEXT, CameraUltimateMode.SCAN)) {
                     val worker = Executors.newSingleThreadExecutor()
@@ -710,8 +715,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 state.observe(owner, stateObserver)
                 previewView.previewStreamState.observe(owner, streamObserver)
                 delay(8000)
-                if (session === token && !streaming && error == null)
-                    fail("CameraX stream timeout", IllegalStateException("Pratonton belum aktif."))
+                if (session === token && !streaming) {
+                    if (error == null) fail("CameraX stream timeout", IllegalStateException("Pratonton belum aktif."))
+                    if (liveRequested && recording == null) liveVideoEnabled = false
+                }
                 awaitCancellation()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
@@ -1052,7 +1059,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     }
     // Heavy capture, depth processing and high-speed video take priority over optional UI optics.
     val glassEnabled=opened && permitted && selected==null && streaming && !stopping && countdown==0 &&
-        !mode.isHighSpeed && (!busy || (recording!=null && !liveVideoEnabled)) && android.os.Build.VERSION.SDK_INT>=31
+        !mode.isHighSpeed && !liveVideoEnabled && (!busy || recording!=null) && android.os.Build.VERSION.SDK_INT>=31
     val cameraGlassFrame=rememberCameraGlassFrame(context,owner,view,session,glassEnabled,recording!=null)
     val cameraBackdrop=remember { HazeState() }
     val glassReady by remember(cameraGlassFrame) { derivedStateOf { cameraGlassFrame.value!=null } }

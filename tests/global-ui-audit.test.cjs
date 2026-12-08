@@ -61,21 +61,21 @@ test("Global UI audit runs inside existing source-check and is documented",()=>{
   assert.match(read("AGENTS.md"),/Global UI Compliance Audit/);
 });
 
-test("In-app modal optics sample wallpaper without capturing foreground UI",()=>{
+test("In-app modal optics preserve wallpaper-only focus and restore flat theme scenes",()=>{
   const chat=read(main+"feature/chat/AksaraScreen.kt");
   const dashboard=read(main+"feature/today/TodayScreen.kt");
   const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   const voice=read(main+"feature/voice/VoiceScreen.kt");
-  assert.match(chat,/val todayBackdrop=workspaceBackdrop/);
-  assert.match(chat,/val scene = backdrop/);
-  assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible\)/);
-  assert.match(chat,/aksaraModalForeground\(focusVisible\)/);
-  assert.match(dashboard,/val scene=wallpaperBackdrop/);
-  assert.match(cortex,/val scene = backdrop/);
-  assert.match(voice,/val voiceScene=voiceBackdrop/);
+  assert.match(chat,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
+  assert.match(chat,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
+  assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible && !flatTheme\)/);
+  assert.match(chat,/aksaraModalForeground\(focusVisible && !flatTheme\)/);
+  assert.match(dashboard,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
+  assert.match(cortex,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
+  assert.match(voice,/val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   for(const code of [chat,dashboard,cortex,voice]){
     assert.match(code,/aksaraModalForeground\(/);
-    assert.doesNotMatch(code,/hazeSource\((?:scene|workspaceScene|todayBackdrop|voiceScene)\b/);
+    assert.match(code,/flatTheme && [^\n]*hazeSource\((?:scene|workspaceScene|todayBackdrop|voiceScene)\b/);
   }
 });
 test("Camera mode rail preserves capabilities and centers the selected page",()=>{

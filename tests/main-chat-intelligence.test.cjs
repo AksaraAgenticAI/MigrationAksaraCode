@@ -157,12 +157,12 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("Moonlight Farewell is the default and Twilight Butterfly Meadow is retired",()=>{
+test("Behind The Rose Wall is the default and Twilight Butterfly Meadow is retired",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="moonlight_farewell"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","moonlight_farewell"\)/);
- assert.match(appearance,/\?:"moonlight_farewell"/);
+ assert.match(appearance,/wallpaper:String="behind_the_rose_wall"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","behind_the_rose_wall"\)/);
+ assert.match(appearance,/\?:"behind_the_rose_wall"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
  assert.match(customize,/private val builtInWallpaperOptions=listOf\([\s\S]*?"behind_the_rose_wall" to "Behind The Rose Wall"/);
  assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow/);
