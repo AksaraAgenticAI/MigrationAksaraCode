@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -1088,6 +1089,7 @@ const val WelcomeText = "Good to see you, curious mind."
 private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
 private val ChatDateFormatter = DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
 private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
@@ -1161,21 +1163,14 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     }
                     if(message.text.isNotEmpty()) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment=Alignment.CenterVertically
-                        ) {
+                        Layout(modifier=Modifier.fillMaxWidth(),content={
                             AksaraText(
                                 (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
                                 size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
                                 tracking=.1f,readable=true
                             )
-                            Spacer(Modifier.weight(1f))
                             if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
-                                Row(
-                                    verticalAlignment=Alignment.CenterVertically,
-                                    horizontalArrangement=Arrangement.spacedBy(1.dp)
-                                ) {
+                                FlowRow(horizontalArrangement=Arrangement.spacedBy(1.dp,Alignment.End)) {
                                     if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
                                     if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
                                     if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)},showLabel=true)
@@ -1183,6 +1178,20 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                                     if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
                                     if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
                                 }
+                            }
+                        }) { measurables,constraints ->
+                            // Measure the action cluster at the full bubble width. Never
+                            // squeeze its labels into whatever remains after the timestamp.
+                            val childConstraints=constraints.copy(minWidth=0,minHeight=0)
+                            val metadata=measurables.first().measure(childConstraints)
+                            val actions=measurables.getOrNull(1)?.measure(childConstraints)
+                            val width=constraints.maxWidth
+                            val gap=4.dp.roundToPx()
+                            val inline=actions!=null && metadata.width+gap+actions.width<=width
+                            val height=if(actions==null)metadata.height else if(inline)maxOf(metadata.height,actions.height) else metadata.height+gap+actions.height
+                            layout(width,constraints.constrainHeight(height)) {
+                                metadata.placeRelative(0,if(inline)(height-metadata.height)/2 else 0)
+                                actions?.placeRelative(width-actions.width,if(inline)(height-actions.height)/2 else metadata.height+gap)
                             }
                         }
                     }
@@ -1209,7 +1218,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         horizontalArrangement=if(showLabel)Arrangement.spacedBy(5.dp) else Arrangement.Center
     ) {
         AksaraIcon(icon,Modifier.size(15.dp),AksaraUnifiedGlass.secondary)
-        if(showLabel) AksaraText(label,size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true)
+        if(showLabel) AksaraText(label,size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true,maxLines=1,softWrap=false)
     }
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */

@@ -9,11 +9,24 @@ fi
 serial=$1; app=$2; test=$3; out=$4
 [[ "$serial" =~ ^emulator-[0-9]+$ && -f "$app" && -f "$test" && ! -e "$out" ]] || exit 2
 a() { adb -s "$serial" "$@"; }
-[[ "$(a get-state)" == device && "$(a shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 2
 # Host isolation is a prerequisite; these guest checks are additional safeguards.
-[[ "$(a shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]] || exit 2
-[[ "$(a shell settings get global wifi_on | tr -d '\r')" == 0 ]] || exit 2
-[[ "$(a shell settings get global mobile_data | tr -d '\r')" == 0 ]] || exit 2
+# Android settings and radio services can settle asynchronously immediately after boot.
+# Wait for the exact same fail-closed predicates, never relax them or run tests online.
+ready=false
+for ((attempt=1;attempt<=30;attempt++)); do
+  state="$(a get-state 2>/dev/null || true)"
+  qemu="$(a shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r' || true)"
+  airplane="$(a shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' || true)"
+  wifi="$(a shell settings get global wifi_on 2>/dev/null | tr -d '\r' || true)"
+  mobile="$(a shell settings get global mobile_data 2>/dev/null | tr -d '\r' || true)"
+  printf 'Offline preflight attempt=%s state=%q qemu=%q airplane=%q wifi=%q mobile=%q\n' "$attempt" "$state" "$qemu" "$airplane" "$wifi" "$mobile"
+  if [[ "$state" == device && "$qemu" == 1 && "$airplane" == 1 && "$wifi" == 0 && "$mobile" == 0 ]]; then
+    ready=true
+    break
+  fi
+  sleep 2
+done
+[[ "$ready" == true ]] || { echo "Offline emulator preflight failed; refusing instrumentation" >&2; exit 2; }
 mkdir -p "$out"
 git rev-parse HEAD > "$out/source-commit.txt"
 sha256sum "$app" "$test" > "$out/apk-sha256.txt"

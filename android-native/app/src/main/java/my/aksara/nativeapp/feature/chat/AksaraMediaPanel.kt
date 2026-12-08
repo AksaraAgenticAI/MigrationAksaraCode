@@ -44,7 +44,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
             val started=android.os.SystemClock.elapsedRealtime()
             NativeRuntimeBus.publish("media.process","running")
             status="FFmpeg sedang berjalan…"
-            try{result=AksaraMediaEngine.process(context.applicationContext,uri,mode,duration);status="Selesai. Output di /workspace/"+result?.folder?.name;NativeRuntimeBus.publish("media.process","ok",android.os.SystemClock.elapsedRealtime()-started,true)}
+            try{result=AksaraMediaEngine.process(context.applicationContext,uri,mode,duration);status="Selesai. Output: "+result?.folder?.name;NativeRuntimeBus.publish("media.process","ok",android.os.SystemClock.elapsedRealtime()-started,true)}
             catch(e:CancellationException){status="Dibatalkan.";NativeRuntimeBus.publish("media.process","cancelled");throw e}
             catch(e:Exception){status=e.message?.take(180)?:"FFmpeg gagal.";NativeRuntimeBus.publish("media.process","unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
             finally{job=null}

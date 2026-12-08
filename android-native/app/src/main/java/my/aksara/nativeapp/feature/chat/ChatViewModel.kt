@@ -156,6 +156,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext=SavedConversationContext(memoryEnabled=false)
                     mutable.update { it.copy(error = "Tetapan konteks tersulit tidak dapat dibaca. Fail asal dikekalkan.") }
                 }
+                // Repair a stale session summary left by an older interrupted deletion.
+                if(contextReadable && savedContext.sessionFirstId.isNotBlank() && archive.none { it.id == savedContext.sessionFirstId }) {
+                    savedContext=savedContext.withoutRemovedSession(setOf(savedContext.sessionFirstId))
+                    try { persistContext() }
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){mutable.update{it.copy(error="Ringkasan sesi lama belum dapat dipadam daripada storan.")}}
+                }
                 // Retry derived-index erasure after an interrupted opt-out. Do
                 // not touch unreadable canonical encrypted memory on startup.
                 if(contextReadable && !savedContext.memoryEnabled) {
@@ -1460,37 +1467,40 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     ?: return@withLock false
                 // Clear derived records before committing deletion. On a failure the
                 // canonical archive is still intact and can rebuild the index.
+                check(contextReadable) { "Konteks tersulit belum dapat dibaca." }
                 indexClearJob?.join()
                 clearDerivedContext()
-                store.save(plan.archive, plan.starts)
+                // The derived summary must be durable BEFORE deleting its canonical owner.
+                // If archive save fails afterwards, the original messages still exist and
+                // can rebuild the summary. Never leave a deleted owner's summary on disk.
                 val activeRemoved = current.messages.any { it.id in plan.removedIds }
-                if (activeRemoved) {
-                    activeAttachment = null
-                    savedContext = savedContext.copy(
-                        sessionFirstId = "", summary = "", summarizedThrough = 0,
-                        thoughtLedger = emptyList()
-                    )
-                }
-                mutable.update { value ->
-                    val updated = value.copy(
-                        archive = plan.archive,
-                        sessionStarts = plan.starts,
-                        messages = if (activeRemoved) emptyList() else value.messages,
-                        resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
-                        nextJourney = if (activeRemoved) null else value.nextJourney,
-                        summaryStatus = if (activeRemoved) "not_requested" else value.summaryStatus,
-                        error = null
-                    )
-                    if (activeRemoved) clearAnswerDiagnostics(updated) else updated
-                }
-                if (activeRemoved) {
-                    runCatching { persistContext() }.onFailure {
-                        mutable.update { it.copy(error = "Sesi dipadam tetapi ringkasan konteks belum dapat disimpan.") }
+                val contextRemoved = savedContext.sessionFirstId.isNotBlank() && savedContext.sessionFirstId in plan.removedIds
+                withContext(NonCancellable) {
+                    if(contextRemoved) contextMutex.withLock {
+                        val cleared=savedContext.withoutRemovedSession(plan.removedIds.toSet())
+                        contextStore.save(cleared)
+                        savedContext=cleared
+                        mutable.update { it.copy(summaryStatus="not_requested") }
+                    }
+                    store.save(plan.archive, plan.starts)
+                    if(activeRemoved) activeAttachment=null
+                    mutable.update { value ->
+                        val updated = value.copy(
+                            archive = plan.archive,
+                            sessionStarts = plan.starts,
+                            messages = if (activeRemoved) emptyList() else value.messages,
+                            resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
+                            nextJourney = if (activeRemoved) null else value.nextJourney,
+                            summaryStatus = if (activeRemoved || contextRemoved) "not_requested" else value.summaryStatus,
+                            error = null
+                        )
+                        if (activeRemoved) clearAnswerDiagnostics(updated) else updated
                     }
                 }
                 true
             }
-        } catch (e: Exception) {
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
             mutable.update {
                 it.copy(error = "Sesi tidak dipadam. Arkib asal dikekalkan: " +
                     (e.message ?: "ralat storan").take(100))

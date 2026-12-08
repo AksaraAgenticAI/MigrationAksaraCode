@@ -7,6 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ContextParityTest {
+    @Test fun removingNonDisplayedSummaryOwnerClearsOnlyItsDerivedContext() {
+        val saved=my.aksara.nativeapp.core.storage.SavedConversationContext(sessionFirstId="session-A",summary="A summary",summarizedThrough=5,thoughtLedger=listOf(ThoughtEntry("A idea","premis")),memoryNotes="owner note")
+        val unrelated=saved.withoutRemovedSession(setOf("session-B"))
+        assertEquals(saved,unrelated)
+        val cleared=saved.withoutRemovedSession(setOf("session-A","answer-A"))
+        assertEquals("",cleared.sessionFirstId);assertEquals("",cleared.summary);assertEquals(0,cleared.summarizedThrough);assertTrue(cleared.thoughtLedger.isEmpty())
+        assertEquals(saved.memoryNotes,cleared.memoryNotes);assertEquals(saved.learning,cleared.learning);assertEquals(saved.memoryEnabled,cleared.memoryEnabled)
+    }
     @Test fun ownerMemoryDefaultOnPreservesExplicitOptOut() {
         val defaults=my.aksara.nativeapp.core.storage.NativeMemoryDefaults
         assertTrue(my.aksara.nativeapp.core.storage.SavedConversationContext().memoryEnabled)

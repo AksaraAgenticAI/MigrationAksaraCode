@@ -43,6 +43,8 @@ function validate(p){
  if(!PURPOSES.has(n.purpose)||!TASKS.has(n.task)||!EFFORT.has(n.effort))throw fail(400,"Native plan tidak sah.");
  const purpose=p.nativeBenchmark===true?"benchmark":typeof p.semanticQuery==="string"?"semantic":p.providerStatus===true||p.probe===true?"health":p.summarize===true?"summary":n.purpose==="reflection"?"reflection":"chat";
  if(n.purpose!==purpose||purpose!=="chat"&&n.task!==purpose)throw fail(400,"Native purpose tidak sepadan.");
+ const benchmarkProvider=purpose==="benchmark"?(p.benchmarkProvider===undefined?"gemini":p.benchmarkProvider):null;
+ if(purpose==="benchmark"&&!Mesh.CHAT_PROVIDERS.includes(benchmarkProvider))throw fail(400,"Provider benchmark teks tidak disokong.");
  const rawQ=typeof p.question==="string"?p.question.trim():"";
  const visionSearchRequested=p.cameraVisionSearch===true||rawQ.startsWith("CAMERA_VISION_SEARCH:");
  const q=rawQ.replace(/^CAMERA_VISION_SEARCH:\s*/i,"").trim();
@@ -99,7 +101,7 @@ function validate(p){
  const parity=Parity.plan(skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
  const coreSkills=CoreSkills.select(n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
  const outputBudget=Mesh.budget(effort,format,n.outputBudget,n.depth);
- return {q,purpose,task:n.task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,contextFallback,safeContextFallback,imageFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify:n.verify===true&&!privateContext&&purpose==="chat"&&["technical","critical"].includes(n.task)};
+ return {q,purpose,benchmarkProvider,task:n.task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,contextFallback,safeContextFallback,imageFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify:n.verify===true&&!privateContext&&purpose==="chat"&&["technical","critical"].includes(n.task)};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -315,7 +317,10 @@ async function nativeResearch(r,signal,deadline){
  if(key&&result.sources.length){if(publicResearchCache.size>=32)publicResearchCache.delete(publicResearchCache.keys().next().value);publicResearchCache.set(key,{at:now,result});}
  return result;
 }
-async function modelBenchmark(r,signal,deadline){
+async function modelBenchmark(r,signal,deadline,ai,{geminiCall=gemini,routerCall=Router.complete}={}){
+ const provider=r.benchmarkProvider;
+ if(!Mesh.CHAT_PROVIDERS.includes(provider))throw fail(400,"Provider benchmark teks tidak disokong.");
+ const system="Ikut format jawapan secara tepat; tiada penerangan.";
  const cases=[
   {name:"Arithmetic exact",question:"Balas hanya nombor: 37 darab 24.",check:x=>x.trim()==="888"},
   {name:"Structured JSON",question:"Balas objek JSON sahaja dengan medan ok bernilai true dan count bernilai 3.",check:x=>{try{const v=JSON.parse(x.trim());return v.ok===true&&v.count===3&&Object.keys(v).length===2;}catch(_){return false;}}}
@@ -323,10 +328,13 @@ async function modelBenchmark(r,signal,deadline){
  const checks=[];let model="";
  for(const c of cases){
   if(signal.aborted||deadline-Date.now()<3000)break;
-  const result=await gemini({...r,history:[],files:[],media:[],effort:"low"},"Ikut format jawapan secara tepat; tiada penerangan.",c.question,[],{signal,deadline});
+  const result=provider==="gemini"
+   ?await geminiCall({purpose:"benchmark",history:[],files:[],media:[],effort:"low",format:"default",outputBudget:512},system,c.question,[],{signal,deadline})
+   :await routerCall({system,history:[],question:c.question,maxTokens:512,only:[provider],nativeTransport:true,cloudflareAI:ai,deadline,timeoutMs:Math.min(10000,Math.max(1,deadline-Date.now())),signal,reasoningLevel:"low",synthetic:true});
+  if(result?.provider!==provider||typeof result.model!=="string"||!result.model.trim()||typeof result.reply!=="string"||!result.reply.trim()||(model&&model!==result.model))break;
   model=result.model;checks.push({name:c.name,pass:c.check(result.reply)});
  }
- return {model,checks,passed:checks.filter(c=>c.pass).length,total:cases.length,completed:checks.length===cases.length,scope:"live_exact_contract_not_general_intelligence"};
+ return {provider,model,checks,passed:checks.filter(c=>c.pass).length,total:cases.length,completed:checks.length===cases.length,scope:"live_exact_contract_not_general_intelligence"};
 }
 function response(status,data){return {statusCode:status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":process.env.ALLOWED_ORIGIN||ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"},body:status===204?"":JSON.stringify({...data,nativeProtocol:1})};}
 function throttle(ip,purpose="chat",now=Date.now(),buckets=rate){
@@ -532,7 +540,7 @@ async function handler(event){
  if(/^izin transkripsi groq\b/i.test(r.q)){
   try{const request=Potential.audioRequest({...r,synthesis:p.nativeSynthesis===true});if(!request)throw fail(400,"Lampirkan satu fail audio yang disokong dan taip izin transkripsi groq.");return response(200,await Potential.transcribe(request,{signal:control.signal}));}catch(e){return response(e.status||502,{error:e.status?e.message:"Transkripsi tidak berjaya. Tiada provider lain dipanggil."});}finally{control.close();}
  }
- if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline));}catch(e){return response(e.status||503,{error:"Benchmark tidak tersedia."});}finally{control.close();}}
+ if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline,ai));}catch(e){return response(e.status||503,{error:"Benchmark tidak tersedia."});}finally{control.close();}}
  if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,"Semantik dimatikan oleh pemilik.");return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:"Semantik native tidak tersedia."});}finally{control.close();}}
  if(r.visionSearch){
   try{
@@ -689,5 +697,5 @@ async function handler(event){
  }catch(e){return response(event.signal?.aborted?499:emitted?502:503,{code:emitted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:emitted?"Aliran native terputus. Teks separa dikekalkan.":"Native Gateway belum berjaya menjawab."});}
  finally{control.close();}
 }
-module.exports={handler,validate,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={handler,validate,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

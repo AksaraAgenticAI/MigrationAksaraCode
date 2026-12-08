@@ -147,6 +147,7 @@ internal object AutonomousRuntimeCatalog {
         for(id in ProviderConnectionStatus.expected){
             currentCoroutineContext().ensureActive()
             val row=rows[id]?:continue
+            if(id=="ai_horde"){unavailable++;measured+=id+" · image-only · text benchmark skipped";continue}
             if(row.status in setOf("off","offline","unconfigured","misconfigured","auth error","rate limited","cooldown","unavailable","timeout")||(row.retryAfterSeconds?:0)>0){unavailable++;measured+=id+" · "+row.status+" · benchmark skipped";continue}
             val key="autonomous.provider.benchmark."+id
             emit(key,"running")

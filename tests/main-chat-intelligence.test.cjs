@@ -281,3 +281,13 @@ test("MCP approval is bound to the selected registration and cancellable transpo
  assert.match(client,/McpSseParser\.readResponse/);
  assert.match(oauth,/expectedAuthorizationEpoch = flow\.authorizationEpoch/);
 });
+
+
+test("media engine uses the selected existing runtime and retains bounded fixed FFmpeg arguments",()=>{
+ const e=read("core/linux/AksaraMediaEngine.kt");
+ assert.match(e,/val cortex=BuildConfig\.CORTEX_PREVIEW/);
+ assert.match(e,/if\(cortex\) CortexAgentRuntime\.installed\(context\) else AksaraLinuxRuntime\.installed\(context\)/);
+ assert.match(e,/if\(cortex\) CortexAgentRuntime\.builder\(context,folder,arguments\) else/);
+ assert.match(e,/"-protocol_whitelist","file,pipe"/);assert.match(e,/"-format_whitelist"/);
+ assert.match(e,/WorkspaceOperations\.copyBounded/);assert.match(e,/waitFor\(120,TimeUnit\.SECONDS\)/);assert.match(e,/destroyForcibly\(\)/);
+});
