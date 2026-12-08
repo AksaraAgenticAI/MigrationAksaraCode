@@ -76,7 +76,20 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
             question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
         // Ordinary replies may refer to the just-shown message, but private or command text must not carry it.
         if(NativeSemanticRetrieval.isPrivate(question))return ""
-        return visible.joinToString("\n"){it.text}.take(1200)
+        val latestQuestion=visible.lastOrNull{it.text.contains('?')}
+        val normalized=question.trim().lowercase(Locale.ROOT)
+        val shortReply=Regex("""^(?:ya|ye|yep|yes|no|tak|tidak|belum|dah|sudah|ok|okay|baik|boleh|sure|not yet|already|maybe|mungkin|nanti|never|betul|setuju|nak|mahu|teruskan|sambung|continue|go ahead)(?:\b|[,.!?])""").containsMatchIn(normalized)
+        val refersToOpening=Regex("""\b(?:tadi|greeting|sambutan|mesej awal|soalan tadi|first message|what you said|your question|you asked)\b""").containsMatchIn(normalized)
+        val words=ContextPolicy.conceptTokens(normalized)
+        val matching=visible.filter{bubble->ContextPolicy.conceptTokens(bubble.text).intersect(words).size>=2}
+        val relevant=when {
+            refersToOpening -> visible
+            shortReply && latestQuestion!=null -> listOf(latestQuestion)
+            matching.isNotEmpty() -> matching
+            shortReply -> visible.takeLast(1)
+            else -> emptyList()
+        }
+        return relevant.joinToString("\n"){it.text}.take(1200)
     }
 }
 
@@ -193,9 +206,13 @@ internal class AmbientController(private val app:Application) {
     val state=mutable.asStateFlow()
     private val libraries=mutableMapOf<String,List<AmbientSentence>>()
     private var latestEpoch=0L
+    private var invalidation=0L
+    // Only in-memory, bounded by size and lifetime. Never stored in preferences or transcript.
+    private val replyContexts=linkedMapOf<String,Pair<Long,String>>()
     private val prefs=app.getSharedPreferences("aksara_ambient_ids",Context.MODE_PRIVATE)
     suspend fun prepare(epoch:Long,anchor:String?,memoryAllowed:Boolean,hasHistory:Boolean,profile:AmbientProfile=AmbientProfile()) {
         if(epoch<=latestEpoch)return
+        val generation=invalidation
         val language=if(profile.language=="en")"en"else "ms"
         val cached=libraries[language]
         val (rows,bubbles)=withContext(Dispatchers.IO){
@@ -208,7 +225,7 @@ internal class AmbientController(private val app:Application) {
             catalog to AmbientSelection.select(catalog,snapshot,recent).map{AmbientBubble(it.id,AmbientSelection.render(it,snapshot))}
                 .ifEmpty{listOf(AmbientBubble("fallback",if(language=="en")"Welcome back. What would you like to explore?"else "Selamat datang. Apa yang mahu kau terokai hari ini?"))}
         }
-        if(epoch<=latestEpoch)return
+        if(epoch<=latestEpoch||generation!=invalidation)return
         libraries[language]=rows
         latestEpoch=epoch
         mutable.value=AmbientOpening(epoch,anchor,System.currentTimeMillis(),bubbles)
@@ -227,11 +244,30 @@ internal class AmbientController(private val app:Application) {
         val current=mutable.value?:return
         if(current.epoch==epoch)mutable.value=current.copy(consumed=true)
     }
+    fun rememberReply(userId:String,context:String) {
+        if(context.isBlank())return
+        val now=android.os.SystemClock.elapsedRealtime()
+        replyContexts.entries.removeAll{now-it.value.first>30L*60_000L}
+        replyContexts[userId]=now to context.take(1200)
+        while(replyContexts.size>12)replyContexts.remove(replyContexts.keys.first())
+    }
+    fun replyForRetry(userId:String):String {
+        val entry=replyContexts[userId]?:return ""
+        if(android.os.SystemClock.elapsedRealtime()-entry.first>30L*60_000L){
+            replyContexts.remove(userId);return ""
+        }
+        return entry.second
+    }
     fun hide(epoch:Long) {
+        invalidation++
+        latestEpoch=maxOf(latestEpoch,epoch)
         if(mutable.value?.epoch==epoch)mutable.value=null
     }
     fun clearLocal() {
+        invalidation++
+        latestEpoch=maxOf(latestEpoch,AmbientAppEntry.epoch.value)
         mutable.value=null
+        replyContexts.clear()
         prefs.edit().clear().apply()
     }
 }
