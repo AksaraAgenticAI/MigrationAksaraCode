@@ -20,3 +20,18 @@ tasks.register("writeCompilerClasspath") {
         output.writeText(configurations.runtimeClasspath.get().asPath)
     }
 }
+
+tasks.register<JavaExec>("bytecodeGraphSelfTest") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("forge.BytecodeGraph")
+    args("--self-test")
+}
+tasks.register<JavaExec>("bytecodeGraph") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("forge.BytecodeGraph")
+    doFirst {
+        args(providers.gradleProperty("forgeCommit").get(),
+             providers.gradleProperty("forgeBytecodeReport").get(),
+             providers.gradleProperty("forgeClassRoot").get())
+    }
+}
