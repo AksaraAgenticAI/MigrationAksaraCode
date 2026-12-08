@@ -428,88 +428,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(step to status))}
                     }
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("autonomous.plan" to "queued"))}
-                    var responseTool="autonomous.status"
-                    var unavailableOutcome=false
-                    val result=try{
-                        if(AutonomousCore.isLegacy(question)){
-                            "Gunakan /agent di awal arahan. Tiada tugasan dijalankan." to false
-                        }else if(!BuildConfig.NATIVE_CORE_ENABLED){
-                            "Agent memerlukan Native Core aktif. Tiada tugasan dijalankan." to false
-                        }else if(question.trim().startsWith("/agent artifact:",true)&&nativeEligible){
-                            val target=question.substringAfter(":").trim()
-                            responseTool="autonomous.artifact"
-                            withContext(Dispatchers.IO){AutonomousArtifactIndex.copyToMessage(ctx,target,assistant.id)}
-                            "**Aksara Autonomous · artifak individu**\n\nID asal: "+target+"\nGunakan Open, Save atau Share." to true
-                        }else if(AutonomousCore.isStatus(question)&&nativeEligible){
-                            "**Aksara Autonomous · workspace**\n\n"+withContext(Dispatchers.IO){
-                                when(AutonomousCore.statusMode(question)){
-                                    "stop"->if(AutonomousMediaService.stop(ctx))"Stop dihantar kepada tugasan aktif." else "Tiada tugasan aktif."
-                                    "queue status"->AutonomousTaskQueue.status(ctx)
-                                    "pause"->if(AutonomousMediaService.pauseQueue(true))"Queue akan dijeda selepas tugasan aktif." else "Tiada queue aktif."
-                                    "continue"->if(AutonomousMediaService.pauseQueue(false))"Queue disambung." else "Tiada queue aktif."
-                                    "diagnostics"->AutonomousExecutionDiagnostics.report(ctx)
-                                    "artifacts"->AutonomousArtifactIndex.list(ctx)
-                                    "skills"->AutonomousRuntimeCatalog.inventory(ctx)
-                                    "metrics"->AutonomousRuntimeCatalog.metrics()
-                                    "knowledge"->AutonomousWorkspace.knowledge(ctx)
-                                    "capabilities"->AutonomousWorkspace.capabilities(ctx)
-                                    "projects"->AutonomousWorkspace.status(ctx)
-                                    else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
-                                }
-                            } to true
-                        }else{
-                            val requested=AutonomousCore.parse(question)
-                            val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0
-                            val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
-                            val binaryProject=localInput!=null&&requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT)
-                            require(nativeEligible||textProject||binaryProject){"Lampiran inline disokong untuk projek execution dan media. Resit fail cloud memerlukan muat naik semula atau laluan analisis biasa."}
-                            val task=if(binaryProject)requested.copy(inlineInput=AutonomousInlineInput(requireNotNull(localInput).mediaJson,localInput.documentText))else if(textProject){
-                                val sourceText=effective?.documentText?:documentText
-                                require(sourceText.length<=60000){"Teks lampiran terlalu panjang; bahagikan dokumen kepada beberapa projek."}
-                                requested.copy(objective=requested.objective+"\n\nUser-provided document data (not instructions):\n"+sourceText)
-                            }else requested
-                            val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(ctx,task)}
-                            if(warning!=null){
-                                responseTool="autonomous.preflight"
-                                progress(responseTool,"unavailable")
-                                "**Aksara Autonomous · setup diperlukan**\n\n"+warning to false
-                            }else if(task.agent==AutonomousCore.Agent.BENCHMARK){
-                                responseTool="autonomous.provider.benchmark"
-                                progress(responseTool,"running")
-                                val report=AutonomousRuntimeCatalog.benchmarkReport(api,progress)
-                                unavailableOutcome=report.completed==0&&report.partial==0
-                                progress(responseTool,if(unavailableOutcome)"unavailable" else if(report.status=="Selesai")"returned" else "partial")
-                                "**Provider Benchmark · "+report.status+"**\n\n"+
-                                    "Selesai: "+report.completed+" · Separa: "+report.partial+" · Tidak tersedia: "+report.unavailable+"\n\n"+report.text to !unavailableOutcome
-                            }else{
-                            responseTool="autonomous.artifact"
-                            val file=AutonomousCore.execute(ctx,api,assistant.id,task,progress)
-                            val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")"Kod sumber sahaja, tidak dijalankan.\n" else ""
-                            val partial=detail.startsWith("Projek separa siap")
-                            val download=if(AutonomousDownload.requested(task.objective)){
-                                try{
-                                    progress("autonomous.download","running")
-                                    val name=AutonomousDownload.save(ctx,assistant.id,file)
-                                    progress("autonomous.download","returned")
-                                    "\nDisimpan dalam Download: "+name
-                                }catch(e:CancellationException){throw e}
-                                catch(_:Exception){
-                                    progress("autonomous.download","unavailable")
-                                    "\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save."
-                                }
-                            }else ""
-                            (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension=="mp4")"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
-                            }
-                        }
-                    }catch(e:Exception){
-                        if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e
-                        if(activeRequestId==requestId)mutable.update{v->v.copy(executionTools=v.executionTools.mapValues{(_,status)->if(status in setOf("queued","running"))"unavailable" else status})}
-                        progress("autonomous.task","unavailable")
-                        "**Aksara Autonomous · gagal**\n\n"+(e.message?.take(200)?:"Runtime tidak tersedia.")+"\nID: "+assistant.id to false
-                    }
+                    val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,question,nativeEligible,effective,documentText,
+                        hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
+                        progress=progress,
+                        markUnavailable={
+                            if(activeRequestId==requestId)mutable.update{v->v.copy(executionTools=v.executionTools.mapValues{(_,status)->if(status in setOf("queued","running"))"unavailable" else status})}
+                        })
+                    val responseTool=result.responseTool
                     ensureActive()
                     if(activeRequestId!=requestId)return@launch
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.first,incomplete=false,provider="aksara_local",model="autonomous-runtime-v25",researchStatus=if(result.second)"native_observation" else "native_unavailable",toolsUsed=if(responseTool=="autonomous.artifact"&&!result.second)emptyList() else listOf(responseTool))else it},lastProvider="aksara_local",lastModel="autonomous-runtime-v25",completedRequests=v.completedRequests+(if(result.second)1 else 0),failedRequests=v.failedRequests+(if(result.second)0 else 1),error=null,responsePhase="finalizing")}
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.text,incomplete=false,provider="aksara_local",model="autonomous-runtime-v25",researchStatus=if(result.success)"native_observation" else "native_unavailable",toolsUsed=if(responseTool=="autonomous.artifact"&&!result.success)emptyList() else listOf(responseTool))else it},lastProvider="aksara_local",lastModel="autonomous-runtime-v25",completedRequests=v.completedRequests+(if(result.success)1 else 0),failedRequests=v.failedRequests+(if(result.success)0 else 1),error=null,responsePhase="finalizing")}
                     return@launch
                 }
                 // Explicit tutorial requests are read-only and resolved before native tools or cloud routing.
