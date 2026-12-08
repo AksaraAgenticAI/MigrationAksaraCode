@@ -1323,11 +1323,11 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
 }
 
 
-private data class CortexTutorialStep(val title:String,val explanation:String,val command:String="",val expected:String="")
-private data class CortexTutorial(val category:String,val title:String,val level:String,val introduction:String,val steps:List<CortexTutorialStep>)
+internal data class CortexTutorialStep(val title:String,val explanation:String,val command:String="",val expected:String="")
+internal data class CortexTutorial(val category:String,val title:String,val level:String,val introduction:String,val steps:List<CortexTutorialStep>)
 private val cortexTutorials=listOf(
     CortexTutorial("Git & GitHub","Connect GitHub","Beginner → Advanced","Sambungkan Ubuntu kepada GitHub menggunakan SSH. Jangan kongsi private key atau access token.",listOf(
-        CortexTutorialStep("1 · Install Git","Pasang Git dan kemas kini package index.","sudo apt update && sudo apt install -y git","Semak pemasangan dengan git --version."),
+        CortexTutorialStep("1 · Install Git","Semak Git dahulu. Jika tiada, gunakan package manager Cortex yang disokong.","git --version","Versi Git dipaparkan. Jika tiada, buka Packages dan semak Git."),
         CortexTutorialStep("2 · Set identity","Nama dan e-mel ini akan dipaparkan pada commit.","git config --global user.name \"Your Name\"\ngit config --global user.email \"you@example.com\"","Semak dengan git config --global --list."),
         CortexTutorialStep("3 · Create SSH key","Bina key pair. Tetapkan passphrase jika boleh.","ssh-keygen -t ed25519 -C \"you@example.com\"","Private key kekal dalam id_ed25519; public key berakhir dengan .pub."),
         CortexTutorialStep("4 · Add public key","Salin public key sahaja dan tambah di GitHub → Settings → SSH and GPG keys.","cat ~/.ssh/id_ed25519.pub","Jangan upload private key."),
@@ -1340,7 +1340,7 @@ private val cortexTutorials=listOf(
         CortexTutorialStep("Navigate folders","Lihat lokasi dan kandungan folder.","pwd && ls -lah","Path dan hidden files dipaparkan."),
         CortexTutorialStep("Create and move","Cipta folder projek dan masuk ke dalamnya.","mkdir -p ~/projects/demo && cd ~/projects/demo","Folder demo tersedia."),
         CortexTutorialStep("Inspect permissions","Lihat permission dan owner fail.","ls -l","Permission dipaparkan dalam bentuk rwx."),
-        CortexTutorialStep("Update packages","Refresh package metadata sebelum install.","sudo apt update","Package index dikemas kini.")
+        CortexTutorialStep("Preview package changes","Simulasikan pemasangan sebelum membuat perubahan pakej.","apt-get -s install git","Cadangan operasi dipaparkan; tiada perubahan pakej.")
     )),
     CortexTutorial("Python Development","Build with Python","Beginner → Advanced","Sediakan virtual environment supaya dependency projek tidak bercampur dengan sistem.",listOf(
         CortexTutorialStep("Check Python","Semak Python 3 dan pip.","python3 --version && python3 -m pip --version","Versi dipaparkan."),
@@ -1373,7 +1373,7 @@ private val cortexTutorials=listOf(
         CortexTutorialStep("Verify result","Semak diff dan ujian.","git diff --check && git status --short","Perubahan dapat diaudit.")
     )),
     CortexTutorial("AI & API Integration","Connect an AI API","Beginner → Advanced","Simpan API key dalam environment atau secret store. Jangan letak credential dalam source code atau log.",listOf(
-        CortexTutorialStep("Prepare environment","Tetapkan variable untuk sesi semasa.","export AI_API_KEY='YOUR_KEY'","Jangan paparkan nilai key."),
+        CortexTutorialStep("Prepare environment","Masukkan key melalui input shell yang tidak menulis nilai ke history.","read -rs AI_API_KEY; export AI_API_KEY","Input tidak dipaparkan. Jangan salin nilai sebenar ke clipboard."),
         CortexTutorialStep("Verify presence","Semak variable tanpa mencetak kandungannya.","test -n \"\$AI_API_KEY\" && echo 'API key configured'","Hanya status konfigurasi dipaparkan."),
         CortexTutorialStep("Provider request","Gunakan endpoint dan model rasmi provider.","","Rujuk dokumentasi provider untuk URL, headers dan schema."),
         CortexTutorialStep("Rotate exposed keys","Jika key terdedah, revoke dan cipta key baharu.","unset AI_API_KEY","Variable dibuang daripada shell semasa.")
@@ -1382,22 +1382,23 @@ private val cortexTutorials=listOf(
         CortexTutorialStep("Inspect interfaces","Lihat interface dan alamat IP.","ip addr","Interface aktif dipaparkan."),
         CortexTutorialStep("Check DNS","Semak resolusi domain.","getent hosts github.com","Alamat hasil resolusi dipaparkan."),
         CortexTutorialStep("Inspect ports","Semak servis yang sedang listen.","ss -tulpn","Port dan proses berkaitan dipaparkan."),
-        CortexTutorialStep("Check services","Periksa servis sebelum ubah konfigurasi.","systemctl --no-pager --type=service --state=running","Senarai servis aktif dipaparkan.")
+        CortexTutorialStep("Check services","Periksa proses tanpa mengandaikan systemd tersedia.","ps -eo pid,ppid,comm","Senarai proses yang boleh dilihat dipaparkan.")
     ))
 )
 
 @Composable
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
+    val tutorials=remember(context){cortexTutorials+CortexAdvancedTutorials.load(context)}
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }
-    val matches=remember(query){cortexTutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.introduction.contains(query,true)}}
+    val matches=remember(query,tutorials){tutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.level.contains(query,true) || it.introduction.contains(query,true) || it.steps.any{step->step.command.contains(query,true)}}}
     if(selected==null) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             CortexSearchField(query,{query=it})
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                items(matches,key={it.title}) { tutorial ->
+                items(matches,key={it.category+":"+it.title}) { tutorial ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { selected=tutorial },radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(tutorial.category,color=uiAccent(),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
