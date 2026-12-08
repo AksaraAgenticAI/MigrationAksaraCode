@@ -120,7 +120,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
         }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Preview unavailable"}}
         finally{loading=false}
     }
-    AlertDialog(onDismissRequest=onClose,title={Text(name,maxLines=2,color=gold)},containerColor=Color(0xFF182027),
+    AlertDialog(onDismissRequest=onClose,title={my.aksara.nativeapp.core.design.AksaraNativeWindowFocus();Text(name,maxLines=2,color=gold)},containerColor=Color(0xFF182027),
         text={Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
             if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
             if(error.isNotBlank())Text(error,color=Color(0xFFE07A88),fontSize=12.sp)

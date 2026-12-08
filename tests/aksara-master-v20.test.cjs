@@ -93,7 +93,7 @@ test("All nine source marks are built in and catalogue rows contain no decorativ
    assert.ok(library.includes('"'+name+'"'),name);
    assert.ok(marks.includes('"'+name+'" to listOf('),name);
  }
- assert.ok(dialog.includes("OfficialOrganizationMark(name,Modifier.size(23.dp))"));
+ assert.ok(dialog.includes("OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))"));
  assert.ok(dialog.includes("OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))"));
  for(const glyph of ['">"','"›"','"»"','"‹"','"1/1"']) assert.ok(!dialog.includes(glyph),glyph);
  for(const file of ["README.txt","LOBEHUB-LICENSE.txt","SIMPLE-ICONS-LICENSE.txt","SIMPLE-ICONS-DISCLAIMER.txt"])assert.ok(read("main/assets/brand-notices/"+file).length>100,file);
