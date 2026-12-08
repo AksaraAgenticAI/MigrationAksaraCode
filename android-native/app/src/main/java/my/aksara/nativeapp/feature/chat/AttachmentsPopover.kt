@@ -20,9 +20,8 @@ internal data class AttachmentMenuItem(val label:String,val category:String,val 
 internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Camera Vision","CameraVision","camera"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
-    AttachmentMenuItem("Videos","Video","attachment-film"),
-    AttachmentMenuItem("Audio","Audio","attachment-waveform"),
-    AttachmentMenuItem("Document","Dokumen","document-intelligence"),
+
+    AttachmentMenuItem("Documents","Dokumen","document-intelligence"),
     AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
     AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )
@@ -46,7 +45,7 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
     }}
     Popup(popupPositionProvider=position,onDismissRequest=onDismiss,
         properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
-        AksaraGlassSurface(Modifier.width(220.dp),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.width(220.dp).aksaraModalEntrance(),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 attachmentMenuItems.forEach { item ->
                     Row(Modifier.fillMaxWidth().height(45.dp)
