@@ -1021,6 +1021,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
         }
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+            val cameraViewportHeight=maxHeight
             if(selected==null) {
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
                     if (permitted) {
@@ -1171,7 +1172,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             comparing=false;inspector=null;saved=false;adjust=CameraPhotoAdjustments();editRotation=0;editMirror=false;editRatio=null
                         }.padding(8.dp))
                     }
-                    Column(Modifier.fillMaxWidth().heightIn(max=maxHeight*.38f).verticalScroll(rememberScrollState()).padding(horizontal=10.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(max=cameraViewportHeight*.38f).verticalScroll(rememberScrollState()).padding(horizontal=10.dp)) {
                     if(studioTab==CameraStudioTab.ADJUST){
                         CameraStudioSlider("Exposure",adjust.exposure,-1f..1f,editable){adjust=adjust.copy(exposure=it)}
                         CameraStudioSlider("Contrast",adjust.contrast,-.6f.. .6f,editable){adjust=adjust.copy(contrast=it)}
@@ -1440,7 +1441,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             } else {
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha=.40f)).padding(bottom=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Column(Modifier.fillMaxWidth().heightIn(max=maxHeight*.40f).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().heightIn(max=cameraViewportHeight*.40f).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                 if (settingsOpen) {
                     Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
