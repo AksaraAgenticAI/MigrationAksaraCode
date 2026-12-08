@@ -1,0 +1,209 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.aksaraMotionEntrance
+import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.feature.today.TodayParsers
+import my.aksara.nativeapp.feature.today.TodayRefreshCoordinator
+import my.aksara.nativeapp.feature.today.hasTodayLocationPermission
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.random.Random
+
+/** One foreground generation per process entry, not per recomposition or Activity change. */
+internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
+    private val mutable=MutableStateFlow(0L)
+    val epoch=mutable.asStateFlow()
+    private val active=mutableSetOf<Activity>()
+    private val handler=Handler(Looper.getMainLooper())
+    private var installed=false
+    private var foreground=false
+    private val background=Runnable{if(active.isEmpty())foreground=false}
+    fun install(app:Application) {
+        if(installed)return
+        installed=true
+        app.registerActivityLifecycleCallbacks(this)
+    }
+    override fun onActivityStarted(activity:Activity) {
+        handler.removeCallbacks(background)
+        active.add(activity)
+        if(!foreground){foreground=true;mutable.value++}
+    }
+    override fun onActivityStopped(activity:Activity) {
+        active.remove(activity)
+        if(active.isEmpty()&&!activity.isChangingConfigurations)handler.postDelayed(background,500L)
+    }
+    override fun onActivityCreated(activity:Activity,savedInstanceState:Bundle?){}
+    override fun onActivityResumed(activity:Activity){}
+    override fun onActivityPaused(activity:Activity){}
+    override fun onActivitySaveInstanceState(activity:Activity,outState:Bundle){}
+    override fun onActivityDestroyed(activity:Activity){active.remove(activity)}
+}
+
+internal data class AmbientSentence(val id:String,val category:String,val gate:String,val topic:String,val question:Boolean,val text:String)
+internal data class AmbientSnapshot(val now:ZonedDateTime,val weather:String?,val prayer:String?,val battery:Int?,
+    val memoryAllowed:Boolean,val hasHistory:Boolean) {
+    val dayPart:String get()=when(now.hour){in 0..4->"late";in 5..11->"morning";in 12..13->"noon";in 14..18->"afternoon";in 19..21->"evening";else->"night"}
+    val timeLabel:String get()=when(dayPart){"late"->"pukul "+now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm"))+" pagi";"morning"->"pagi";"noon"->"tengah hari";"afternoon"->"petang";"evening"->"malam";else->"lewat malam"}
+    val dayLabel:String get()=listOf("Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad")[now.dayOfWeek.value-1]
+}
+internal data class AmbientBubble(val id:String,val text:String)
+internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long,val bubbles:List<AmbientBubble>,
+    val revealed:Int=0,val consumed:Boolean=false) {
+    val visible:List<AmbientBubble> get()=bubbles.take(revealed)
+    val typing:Boolean get()=!consumed&&revealed<bubbles.size
+    fun replyContext(anchorId:String?,question:String):String {
+        if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/")||
+            question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
+        return visible.joinToString("\n"){it.text}.take(1200)
+    }
+}
+
+internal object AmbientSelection {
+    fun parse(line:String):AmbientSentence? {
+        val fields=line.split('\t',limit=6)
+        if(fields.size!=6||fields[0].isBlank()||fields[5].isBlank()||fields[4] !in setOf("Q","S"))return null
+        return AmbientSentence(fields[0],fields[1],fields[2],fields[3],fields[4]=="Q",fields[5])
+    }
+    fun eligible(row:AmbientSentence,s:AmbientSnapshot):Boolean=when(row.category){
+        "temporal"->row.gate==s.dayPart
+        "weather"->s.weather!=null
+        "prayer"->s.prayer!=null
+        "device"->s.battery!=null&&s.battery in 0..20
+        "memory","continuity"->s.memoryAllowed&&s.hasHistory
+        else->true
+    }
+    fun render(row:AmbientSentence,s:AmbientSnapshot):String=row.text.replace("{time}",s.timeLabel)
+        .replace("{day}",s.dayLabel).replace("{weather}",s.weather.orEmpty()).replace("{prayer}",s.prayer.orEmpty())
+        .replace("{battery}",s.battery?.toString().orEmpty())
+    private fun weight(row:AmbientSentence):Int=when(row.category){"prayer"->12;"device"->10;"temporal"->8;"weather"->6;"continuity"->4;"session"->4;else->2}
+
+    fun select(rows:List<AmbientSentence>,snapshot:AmbientSnapshot,recent:List<String>,random:Random=Random.Default):List<AmbientSentence> {
+        val pool=rows.filter{eligible(it,snapshot)}
+        val selected=mutableListOf<AmbientSentence>()
+        val recentIds=recent.toSet()
+        val recentTopics=recent.takeLast(36).map{it.substringBeforeLast('-')}.toSet()
+        repeat(3) {
+            val used=selected.map{it.category}.toSet()
+            val candidates=pool.filter{it.category !in used&&selected.none{old->old.topic==it.topic}&&(!it.question||selected.none{old->old.question})}
+            val fresh=candidates.filter{it.id !in recentIds && it.id.substringBeforeLast('-') !in recentTopics}
+                .ifEmpty{candidates.filter{it.id !in recentIds}}.ifEmpty{candidates}
+            if(fresh.isEmpty())return@repeat
+            val grouped=fresh.groupBy{it.category}.values.toList()
+            val total=grouped.sumOf{weight(it.first())}
+            var draw=random.nextInt(total)
+            val chosen=grouped.firstOrNull{group->draw-=weight(group.first());draw<0}?:grouped.last()
+            selected.add(chosen.random(random))
+        }
+        // Place the only explicit question last, so a short reply has an obvious target.
+        return selected.sortedBy{it.question}
+    }
+}
+
+/** No location request or network I/O: use only fresh existing Dashboard data and authorized context. */
+internal object AmbientContextReader {
+    fun read(context:Context,memory:Boolean,hasHistory:Boolean):AmbientSnapshot {
+        val now=ZonedDateTime.now()
+        val clock=System.currentTimeMillis()
+        val cache=context.getSharedPreferences("aksara_today_v1",Context.MODE_PRIVATE)
+        val location=context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE)
+        val permitted=hasTodayLocationPermission(context)
+        val locationFresh=permitted && clock-location.getLong("at",0L) in 0L..TodayRefreshCoordinator.LOCATION_TTL_MS
+        fun fresh(key:String,ttl:Long):String? {
+            val at=cache.getLong(key+":at",0L)
+            return if(at>0&&clock-at in 0L..ttl)cache.getString(key,null)else null
+        }
+        val lat=location.getString("latitude",null)
+        val lon=location.getString("longitude",null)
+        val weather=if(locationFresh&&lat!=null&&lon!=null)runCatching {
+            fresh("weather:$lat:$lon",TodayRefreshCoordinator.WEATHER_TTL_MS)?.let(TodayParsers::weather)
+                ?.takeIf{it.celsius.isFinite()&&it.celsius in -90.0..65.0}
+                ?.let{String.format(Locale.US,"%.0f°C",it.celsius)+(if(it.code in 51..99)" dengan hujan yang dilaporkan" else "")}
+        }.getOrNull()else null
+        val manual=context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE).getString("manual_zone",null)
+        val zone=manual?.takeIf{it.matches(Regex("[A-Z]{3}0[1-9]"))}
+        // Automatic location zones use greater precision than the coarse location cache.
+        // Do not guess a zone from another location; automatic prayer context can be wired to a verified active feed later.
+        val kl=now.withZoneSameInstant(ZoneId.of("Asia/Kuala_Lumpur"))
+        val prayer=zone?.let{z->runCatching{
+            fresh("prayer-v3:manual:$z:${kl.toLocalDate()}",TodayRefreshCoordinator.PRAYER_TTL_MS)
+                ?.let{TodayParsers.prayer(it,z,kl.toLocalDate())}
+                ?.times?.mapNotNull{(name,time)->val minutes=ChronoUnit.MINUTES.between(kl.toLocalTime(),LocalTime.parse(time))
+                    name.takeIf{minutes in 1..30}}?.firstOrNull()
+        }.getOrNull()}
+        val battery=NativeResourceGovernor.batteryPercent(context)
+        return AmbientSnapshot(now,weather,prayer,battery,memory,hasHistory)
+    }
+}
+
+/** Process-owned transient state; the only persisted information is recent sentence IDs. */
+internal class AmbientController(private val app:Application) {
+    private val mutable=MutableStateFlow<AmbientOpening?>(null)
+    val state=mutable.asStateFlow()
+    private var library:List<AmbientSentence>?=null
+    private var latestEpoch=0L
+    private val prefs=app.getSharedPreferences("aksara_ambient_ids",Context.MODE_PRIVATE)
+    suspend fun prepare(epoch:Long,anchor:String?,memoryAllowed:Boolean,hasHistory:Boolean) {
+        if(epoch<=latestEpoch)return
+        val (rows,snapshot,recent)=withContext(Dispatchers.IO){
+            val catalog=library?:runCatching{app.assets.open("ambient/sentences-ms.tsv").bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}}.getOrDefault(emptyList())
+            Triple(catalog,AmbientContextReader.read(app,memoryAllowed,hasHistory),prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()})
+        }
+        if(epoch<=latestEpoch)return
+        library=rows
+        val selected=AmbientSelection.select(rows,snapshot,recent)
+        val bubbles=selected.map{AmbientBubble(it.id,AmbientSelection.render(it,snapshot))}
+            .ifEmpty{listOf(AmbientBubble("fallback","Selamat datang. Apa yang mahu kau terokai hari ini?"))}
+        latestEpoch=epoch
+        mutable.value=AmbientOpening(epoch,anchor,System.currentTimeMillis(),bubbles)
+    }
+    fun reveal(epoch:Long) {
+        val current=mutable.value?:return
+        if(current.epoch!=epoch||!current.typing)return
+        val next=current.copy(revealed=current.revealed+1)
+        mutable.value=next
+        val id=next.visible.last().id
+        val ids=prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()}
+        prefs.edit().putString("recent",(ids.filterNot{it==id}+id).takeLast(180).joinToString(",")).apply()
+    }
+    fun consume(epoch:Long) {
+        val current=mutable.value?:return
+        if(current.epoch==epoch)mutable.value=current.copy(consumed=true)
+    }
+    fun hide(epoch:Long) {
+        if(mutable.value?.epoch==epoch)mutable.value=null
+    }
+}
+
+/** Render in the existing list slot; never add an indexed transcript row. */
+@Composable internal fun AmbientBubbles(opening:AmbientOpening,fixedTimestamp:Long?) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        opening.visible.forEach { bubble ->
+            androidx.compose.runtime.key(bubble.id) {
+                Column(Modifier.fillMaxWidth().aksaraMotionEntrance(bubble.id)) {
+                    AksaraChatBubble(Message("welcome-ambient-"+bubble.id,"assistant",bubble.text,opening.at),
+                        fixedTimestamp=fixedTimestamp,initial=true)
+                }
+            }
+        }
+        if(opening.typing) AksaraChatBubble(Message("welcome-ambient-typing","assistant","",opening.at),fixedTimestamp=fixedTimestamp,initial=true)
+    }
+}
