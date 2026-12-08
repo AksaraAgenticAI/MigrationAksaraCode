@@ -297,6 +297,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if(!enabled){
+            ambient.clearLocal()
             deviceLink.stopShared()
             NativeThinkingBenchmark(getApplication<Application>()).clear()
             NativeRuntimeBus.clearSkillMetrics()
@@ -346,6 +347,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun clearScreen():Boolean {
         if (!state.value.loaded || state.value.busy || archiveMutation) return false
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         activeAttachment=null
         journeyGeneration++
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
@@ -1555,6 +1557,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 contextMutex.withLock {
                     pendingMutex.withLock {
                         store.save(emptyList(),emptyList())
+                        ambient.clearLocal()
                         // Reflect each committed deletion immediately. A later storage failure
                         // must not leave deleted conversations available to a subsequent save.
                         activeAttachment=null
