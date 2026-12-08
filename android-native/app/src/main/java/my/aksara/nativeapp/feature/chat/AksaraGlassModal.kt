@@ -61,7 +61,7 @@ internal fun AksaraGlassModal(
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
                     .heightIn(max = usableHeight)
-                    .height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp)))
+                    .then(if(preferredHeight==Dp.Unspecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
                     .aksaraModalEntrance()
                     .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()
