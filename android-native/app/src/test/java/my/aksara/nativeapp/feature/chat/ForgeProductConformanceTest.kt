@@ -121,6 +121,42 @@ class ForgeProductConformanceTest {
         assertNull(ContextPolicy.sessionRecall(turns, "Terangkan Kotlin"))
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"approved":true}"""))
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"endpoint":"https://other.test"}"""))
+
+        // Labeled local retrieval fixtures; older than both previous scan cutoffs.
+        val ancient=listOf(
+            Message("old","user","Kotlin coroutine cancellation contract",10L),
+            Message("old-answer","assistant","Structured cancellation test",11L)
+        )+(1..60).flatMap{n->listOf(
+            Message("older-u$n","user","Gardening flowers",20L+n*2),
+            Message("older-a$n","assistant","Plant care",21L+n*2)
+        )}
+        val newer=(1..45).flatMap{n->listOf(
+            Message("new-u$n","user","Travel destination",1000L+n*2),
+            Message("new-a$n","assistant","Train schedule",1001L+n*2)
+        )}
+        val archive=ancient+newer
+        val starts=listOf("old")+(1..45).map{"new-u$it"}
+        val hits=NativeEpisodicMemory.retrieve(archive,starts,emptySet(),"Kotlin coroutine")
+        assertEquals("Expected one relevant retained historical exchange",1,hits.size)
+        assertEquals("Kotlin coroutine cancellation contract",hits.single().user)
+        assertTrue(NativeEpisodicMemory.retrieve(archive,starts,setOf("old"),"Kotlin coroutine").isEmpty())
+        assertTrue(NativeEpisodicMemory.retrieve(archive,starts,emptySet(),"astronomy telescope").isEmpty())
+        val exact=NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku dalam semua sesi")!!
+        assertTrue(NativeEpisodicMemory.recallArchiveBoundary(archive,emptyList(),emptySet(),exact)
+            .endsWith("Kotlin coroutine cancellation contract"))
+        var checks=0
+        assertThrows(kotlinx.coroutines.CancellationException::class.java){
+            NativeEpisodicMemory.retrieve(archive,starts,emptySet(),"Kotlin",checkCancelled={
+                if(++checks==4)throw kotlinx.coroutines.CancellationException("fixture")
+            })
+        }
+        val privateRows=listOf(
+            Message("private-u","user","Kotlin token rahsia",100L),
+            Message("private-a","assistant","private reply",101L)
+        )
+        assertEquals(1,NativeEpisodicMemory.retrieve(privateRows,listOf("private-u"),emptySet(),"Kotlin").size)
+        assertTrue(NativeEpisodicMemory.retrieve(privateRows,listOf("private-u"),emptySet(),"Kotlin",cloud=true).isEmpty())
+
     }
 
     @Test fun durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts() {

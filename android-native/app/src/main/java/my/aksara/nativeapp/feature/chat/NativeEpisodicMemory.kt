@@ -81,18 +81,40 @@ internal object NativeEpisodicMemory {
             }else false
         }
     }
-    fun retrieve(archive:List<Message>,starts:List<String>,exclude:Set<String>,topic:String,cloud:Boolean=false):List<Hit>{
+    /**
+     * Search retained sessions, not only the latest 40 sessions/100 messages.
+     * Keep just three unique best hits in memory; no extra persistent index or network.
+     * The caller checks cancellation between candidates during long local scans.
+     */
+    fun retrieve(archive:List<Message>,starts:List<String>,exclude:Set<String>,topic:String,
+                 cloud:Boolean=false,checkCancelled:()->Unit={}):List<Hit>{
         val target=ContextPolicy.conceptTokens(topic)
         if(target.isEmpty())return emptyList()
-        return groupSessions(archive,starts).takeLast(40).filter{session->session.messages.none{it.id in exclude}}
-            .flatMap{session->
-                completeRecallPairs(session.messages.takeLast(100)).mapNotNull{(row,next)->
-                    if(cloud && (NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))return@mapNotNull null
-                    val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
-                    if(overlap==0)return@mapNotNull null
-                    Hit(row.at,row.text.take(500),next.text.take(900),overlap*4+ContextPolicy.conceptTokens(next.text).count{it in target})
+        val rank=compareByDescending<Hit>{it.score}.thenByDescending{it.at}
+        val best=mutableListOf<Hit>()
+        for(session in groupSessions(archive,starts)){
+            checkCancelled()
+            if(session.messages.any{it.id in exclude})continue
+            for((row,next) in session.messages.asSequence().zipWithNext()){
+                checkCancelled()
+                if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
+                    row.text.isBlank()||next.text.isBlank()||cloudHistory(listOf(row,next)).size!=2)continue
+                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
+                val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
+                if(overlap==0)continue
+                val hit=Hit(row.at,row.text.take(500),next.text.take(900),
+                    overlap*4+ContextPolicy.conceptTokens(next.text).count{it in target})
+                val duplicate=best.indexOfFirst{it.user==hit.user}
+                if(duplicate>=0){
+                    if(rank.compare(hit,best[duplicate])>=0)continue
+                    best.removeAt(duplicate)
                 }
-            }.sortedWith(compareByDescending<Hit>{it.score}.thenByDescending{it.at}).distinctBy{it.user}.take(3)
+                best.add(hit)
+                best.sortWith(rank)
+                if(best.size>3)best.removeAt(best.lastIndex)
+            }
+        }
+        return best
     }
     private fun stamp(at:Long):String=runCatching{
         Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
