@@ -1,0 +1,89 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.app.Application
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import my.aksara.nativeapp.core.storage.*
+import my.aksara.nativeapp.core.network.*
+
+/** Explicit local erase transaction. Shares canonical stores, locks and state with chat. */
+internal class ChatLocalEraseCoordinator(
+    private val app: Application,
+    private val mutable: MutableStateFlow<ChatState>,
+    private val store: SessionStore,
+    private val contextStore: SessionContextStore,
+    private val pendingStore: PendingDraftStore,
+    private val archiveMutex: Mutex,
+    private val contextMutex: Mutex,
+    private val pendingMutex: Mutex,
+    private val storageReadable: () -> Boolean,
+    private val contextReadable: () -> Boolean,
+    private val pendingReadable: () -> Boolean,
+    private val archiveMutation: () -> Boolean,
+    private val setArchiveMutation: (Boolean) -> Unit,
+    private val incrementEraseEpoch: () -> Unit,
+    private val readContext: () -> SavedConversationContext,
+    private val writeContext: (SavedConversationContext) -> Unit,
+    private val deviceLink: ChatDeviceLinkController,
+    private val workspaceCheckpoint: ChatWorkspaceCheckpointCoordinator,
+    private val derivedContext: ChatDerivedContextCoordinator,
+    private val ambient: AmbientController,
+    private val clearAttachment: () -> Unit,
+    private val clearAnswerDiagnostics: (ChatState) -> ChatState
+) {
+    private var savedContext: SavedConversationContext
+        get() = readContext()
+        set(value) = writeContext(value)
+
+    /** User-confirmed deletion on this device, not a guarantee of remote erasure. */
+    suspend fun eraseLocalData():Boolean = withContext(Dispatchers.Main.immediate) {
+        if(!mutable.value.loaded || mutable.value.busy || archiveMutation() || !storageReadable() ||
+            !contextReadable() || !pendingReadable())return@withContext false
+        setArchiveMutation(true)
+        incrementEraseEpoch()
+        try {
+            deviceLink.clearLocal()
+            withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(app).clearRegistrations() }
+            workspaceCheckpoint.erase()
+            derivedContext.awaitPendingClear()
+            derivedContext.clearDerivedContext()
+            archiveMutex.withLock {
+                contextMutex.withLock {
+                    pendingMutex.withLock {
+                        store.save(emptyList(),emptyList())
+                        ambient.clearLocal()
+                        // Reflect each committed deletion immediately. A later storage failure
+                        // must not leave deleted conversations available to a subsequent save.
+                        clearAttachment()
+                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),resumedFromHistory=false,summaryStatus="not_requested",nextJourney=null))}
+                        savedContext=SavedConversationContext(memoryEnabled=false)
+                        mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot())}
+                        contextStore.save(savedContext)
+                        pendingStore.save(emptyList())
+                        mutable.update{it.copy(pendingDrafts=emptyList())}
+                        PersonalProviderVault(app).clear()
+                        NativeQualityFeedback(app).clear()
+                        NativeThinkingBenchmark(app).clear()
+                        NativeEcosystemBridge.reset()
+                        savedContext=SavedConversationContext(memoryEnabled=false)
+                        clearAttachment()
+                        mutable.update { current ->
+                            clearAnswerDiagnostics(current.copy(messages=emptyList(),archive=emptyList(),
+                                sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),
+                                pendingDrafts=emptyList(),restoredWorkspace=null,resumedFromHistory=false,
+                                summaryStatus="not_requested",nextJourney=null,error=null))
+                        }
+                    }
+                }
+            }
+            true
+        } catch(e:Exception) {
+            mutable.update { it.copy(error="Padam data tidak lengkap: "+(e.message?:"periksa storan").take(120)+
+                ". Semak arkib dan cuba lagi.") }
+            false
+        } finally { setArchiveMutation(false) }
+    }
+}

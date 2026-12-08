@@ -7,7 +7,9 @@ const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/na
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Resumed Main Chat remains one indexed session",()=>{
  const vm=read("feature/chat/ChatViewModel.kt"), merge=read("feature/chat/SessionMerge.kt");
- assert.ok(vm.includes("mergeActiveSessionArchive(snapshot.archive"));
+ const persistence=read("feature/chat/ChatSessionPersistence.kt");
+ assert.ok(vm.includes("persistence.persistArchive()"));
+ assert.ok(persistence.includes("mergeActiveSessionArchive(snapshot.archive"));
  assert.ok(!vm.includes("|| it.resumedFromHistory"));
  assert.ok(merge.includes("return updated.take(insertAt)+additions+updated.drop(insertAt)"));
 });
@@ -239,11 +241,14 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
  assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
  assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(if\(publicOnly\)publicQuestion else question\)/);
- assert.match(vm,/publicOnly&&personalSession!=null&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
- assert.match(vm,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
+ const transport=read("feature/chat/ChatInferenceTransport.kt");
+ assert.match(vm,/publicOnly, personalSession != null, effective/);
+ assert.match(transport,/publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
+ assert.match(transport,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
  assert.match(vm,/SemanticNativeActions.personalCandidate\(question\)!=null/);
  assert.match(vm,/SemanticNativeActions.personalPlan\(it,question\)/);
- assert.match(vm,/personalSession==null&&AksaraReflection.eligible/);
+ assert.match(vm,/hasPersonalSession = personalSession != null/);
+ assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&AksaraReflection.eligible/);
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
 });

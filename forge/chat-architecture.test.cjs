@@ -1,0 +1,56 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const names=["ChatAutonomousRecovery","ChatAutonomousTurnRunner","ChatContextFingerprint","ChatContextMaintenance","ChatDerivedContextCoordinator","ChatDeviceLinkController","ChatInferencePayloadBuilder","ChatInferenceReducer","ChatInferenceTransport","ChatLocalEraseCoordinator","ChatMcpApprovalCoordinator","ChatProviderRefreshCoordinator","ChatSessionMutationCoordinator","ChatSessionPersistence","ChatState","ChatStreamCoordinator","ChatWorkspaceCheckpointCoordinator","ChatViewModel"];
+const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat");
+const sources=()=>Object.fromEntries(names.map(name=>[name,fs.readFileSync(path.join(root,name+".kt"),"utf8")]));
+function ownershipErrors(sources) {
+  const errors=[];
+  const owners={
+    SessionStore:"ChatViewModel",SessionContextStore:"ChatViewModel",PendingDraftStore:"ChatViewModel",
+    VectorIndexStore:"ChatDerivedContextCoordinator",SqliteKnowledgeGraphStore:"ChatDerivedContextCoordinator",
+    UnifiedContextEngine:"ChatDerivedContextCoordinator",DeviceLinkSession:"ChatDeviceLinkController"
+  };
+  for(const [constructor,owner] of Object.entries(owners)) {
+    const pattern=new RegExp("\\b"+constructor+"\\s*\\(","g");
+    const sites=Object.entries(sources).flatMap(([name,source])=>Array.from(source.matchAll(pattern),()=>name));
+    if(sites.length!==1||sites[0]!==owner)errors.push(constructor+" must have one owner: "+owner);
+  }
+  for(const [name,source] of Object.entries(sources)) {
+    if(/\b(?:CoroutineScope|MainScope|SupervisorJob|Job)\s*\(|\bGlobalScope\s*\./.test(source))
+      errors.push(name+" must use the existing lifecycle scope");
+  }
+  const vm=sources.ChatViewModel;
+  for(const lock of ["archiveMutex","contextMutex","pendingMutex"]) {
+    const pattern=new RegExp("\\b"+lock+"\\s*=\\s*Mutex\\s*\\(","g");
+    const sites=Object.entries(sources).flatMap(([name,source])=>Array.from(source.matchAll(pattern),()=>name));
+    if(sites.length!==1||sites[0]!=="ChatViewModel")errors.push("Duplicate or missing shared lock: "+lock);
+  }
+  if(!/requestJob = viewModelScope\.launch\(start = CoroutineStart\.UNDISPATCHED\)/.test(vm))
+    errors.push("Main request must remain lifecycle-owned");
+  if(!/pending\.flush\(\)[\s\S]*?withContext\(NonCancellable\)[\s\S]*?persistArchive\(\)[\s\S]*?persistContext\(\)/.test(vm))
+    errors.push("Final streamed text must be flushed before durable save");
+  if(!/archiveMutex\.withLock\s*\{\s*contextMutex\.withLock\s*\{\s*pendingMutex\.withLock/.test(sources.ChatLocalEraseCoordinator))
+    errors.push("Erase lock order changed");
+  if(!/derivedContext\.clearDerivedContext\(\)[\s\S]*?contextStore\.save\(cleared\)[\s\S]*?store\.save\(plan\.archive, plan\.starts\)/.test(sources.ChatSessionMutationCoordinator))
+    errors.push("Session deletion must clear derived context before canonical archive");
+  if(!/withTimeout\(ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*handoffEvent\?\.let\{consumeEvent\(it\)\}/.test(sources.ChatInferenceTransport))
+    errors.push("Typed handoff must execute after transport collection releases scheduler");
+  return errors;
+}
+test("Chat refactoring preserves single runtime and canonical persistence ownership",()=>{
+  assert.deepEqual(ownershipErrors(sources()),[]);
+});
+test("Chat architecture guard rejects duplicate engine, detached scope and lock inversion",()=>{
+  const duplicate=sources();
+  duplicate.ChatInferenceTransport+="\nprivate val duplicate=UnifiedContextEngine(";
+  assert.ok(ownershipErrors(duplicate).some(e=>e.includes("UnifiedContextEngine")));
+  const detached=sources();
+  detached.ChatInferenceTransport+="\nprivate val scope=CoroutineScope(";
+  assert.ok(ownershipErrors(detached).some(e=>e.includes("existing lifecycle scope")));
+  const inverted=sources();
+  inverted.ChatLocalEraseCoordinator=inverted.ChatLocalEraseCoordinator.replace("archiveMutex.withLock","pendingMutex.withLock");
+  assert.ok(ownershipErrors(inverted).some(e=>e.includes("lock order")));
+});

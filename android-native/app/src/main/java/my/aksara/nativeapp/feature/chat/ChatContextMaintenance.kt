@@ -1,0 +1,95 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.app.Application
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.core.network.*
+import my.aksara.nativeapp.core.storage.*
+import org.json.JSONObject
+
+/** Summary and learning maintenance for the canonical chat context. No duplicate memory. */
+internal class ChatContextMaintenance(
+    private val app: Application,
+    private val mutable: MutableStateFlow<ChatState>,
+    private val readContext: () -> SavedConversationContext,
+    private val writeContext: (SavedConversationContext) -> Unit,
+    private val persistContext: suspend () -> Unit
+) {
+    private var savedContext: SavedConversationContext
+        get() = readContext()
+        set(value) = writeContext(value)
+
+    suspend fun summarizeLegacy(api: ChatApi, completed: List<Message>, window: IntRange) {
+        val segment = completed.slice(window)
+        if (segment.size >= 4) {
+            try {
+                val body = WebBrainBridge.summaryPayload(segment, savedContext.summary)
+                val response = withTimeout(28_000) { api.post(BackendRoutes.CHAT, body) }
+                val next = response.optString("summary").trim().take(4000)
+                if (next.isNotBlank()) {
+                    val beforeSummary=savedContext
+                    savedContext = savedContext.copy(summary = next, summarizedThrough = window.last + 1)
+                    try { persistContext() } catch(e:Exception) { savedContext=beforeSummary;throw e }
+                    mutable.update { it.copy(summaryStatus = "saved") }
+                } else mutable.update { it.copy(summaryStatus = "unavailable") }
+            } catch (_: TimeoutCancellationException) {
+                mutable.update { it.copy(summaryStatus = "unavailable") }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { mutable.update { it.copy(summaryStatus = "unavailable") } }
+        }
+    }
+
+    suspend fun summarizeNative(api: ChatApi, completed: List<Message>, window: IntRange, isCurrentRequest: () -> Boolean) {
+        val segment=completed.slice(window)
+        if(segment.size>=4) {
+            try {
+                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary)).optString("summary").trim().take(4000)}
+                if(!next.isNullOrBlank() && isCurrentRequest()){
+                    val before=savedContext
+                    savedContext=savedContext.copy(summary=next,summarizedThrough=window.last+1)
+                    try{persistContext();mutable.update{it.copy(summaryStatus="saved")}}catch(e:Exception){savedContext=before;throw e}
+                }else mutable.update{it.copy(summaryStatus="unavailable")}
+            }catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(summaryStatus="unavailable")}}
+        }
+    }
+
+    suspend fun review(
+        api: ChatApi, question: String, finished: ChatEvent.Done,
+        previous: List<Message>, user: Message, assistant: Message,
+        payload: JSONObject, hasPersonalSession: Boolean,
+        isCurrentRequest: () -> Boolean
+    ) {
+        // Review is separate from the answer: no replacement of a successful reply.
+        val audit=AksaraReflection.audit(question,finished)
+        var updated=AksaraReflection.record(savedContext,audit)
+        if(BuildConfig.NATIVE_CORE_ENABLED){
+            val experience=(mutable.value.archive.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
+            updated=NativeEvolution.cultivate(updated,question,experience,finished)
+        }
+        var proposed=false
+        if(!hasPersonalSession&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
+            updated=AksaraContinuousLearning.attempted(updated)
+            mutable.update{it.copy(responsePhase="reflecting")}
+            try {
+                val proposal=withTimeoutOrNull(8_000L){
+                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply))
+                    AksaraReflection.parseProposal(result.optString("reply"))
+                }
+                if(proposal!=null){
+                    val before=updated.adaptiveDrafts
+                    updated=AksaraReflection.record(updated,AksaraReflection.Audit(audit.summary+" · Draf model dijana",proposal))
+                    proposed=updated.adaptiveDrafts!=before
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){ /* Review failure never changes the original answer. */ }
+        }
+        if(savedContext.memoryEnabled && isCurrentRequest()){
+            val old=savedContext
+            savedContext=AksaraContinuousLearning.reviewed(updated,payload.optString("memoryNotes"),proposed,audit.draft!=null||finished.nativeAudit["Format audit"]?.let{it!="No detected issue"}==true,
+                mutable.value.lastRequestMs?:0L,payload.optJSONArray("history")?.let{rows->(0 until rows.length()).sumOf{rows.optJSONObject(it)?.optString("content")?.length?:0}}?:0,finished.reviewApplied==true,
+                if(payload.optString("memoryNotes").isBlank()&&payload.optJSONArray("history")?.length()==0&&!NativeSemanticRetrieval.isPrivate(question))finished.sources else emptyList(),finished.evidenceLevel)
+            try{persistContext();mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}}catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
+        }
+    }
+}
