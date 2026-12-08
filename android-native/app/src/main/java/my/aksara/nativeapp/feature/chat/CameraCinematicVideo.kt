@@ -49,7 +49,7 @@ internal object CameraCinematicMath {
     }
 }
 
-/** Offline post-capture subject-centered focus effect, not a metric depth map or real-time recording. */
+/** Subject-centered focus for live CameraX/Media3 and optional post-capture export; not metric depth. */
 internal object CameraCinematicVideo {
     suspend fun export(context: Context,uri: Uri,output: File,mode: CameraVideoFocusMode = CameraVideoFocusMode.TRACKED) {
         try {
@@ -138,13 +138,20 @@ internal object CameraCinematicVideo {
         } finally { retriever.release() }
     }
 
+    /** Uses the same shader as offline cinematic, with a live tracker snapshot. */
+    fun liveFocus(key:()->CameraFocusKey?):GlEffect=object:GlEffect{
+        override fun toGlShaderProgram(context:Context,useHdr:Boolean):GlShaderProgram {
+            require(!useHdr)
+            return FocusShader(emptyList(),context,key)
+        }
+    }
     private class FocusEffect(private val keys:List<CameraFocusKey>):GlEffect {
         override fun toGlShaderProgram(context:Context,useHdr:Boolean):GlShaderProgram {
             require(!useHdr) { "Cinematic Focus requires SDR." }
             return FocusShader(keys,context)
         }
     }
-    private class FocusShader(private val keys:List<CameraFocusKey>,context:Context):BaseGlShaderProgram(false,1) {
+    private class FocusShader(private val keys:List<CameraFocusKey>,context:Context,private val live:(()->CameraFocusKey?)?=null):BaseGlShaderProgram(false,1) {
         private val power=context.getSystemService(PowerManager::class.java)
         private val program=GlProgram(VERTEX,FRAGMENT)
         private var width=1
@@ -156,7 +163,7 @@ internal object CameraCinematicVideo {
         override fun drawFrame(inputTexId:Int,presentationTimeUs:Long) {
             try {
                 check(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
-                val k=CameraCinematicMath.at(keys,presentationTimeUs)
+                val k=if(live!=null)live.invoke() else CameraCinematicMath.at(keys,presentationTimeUs)
                 program.use()
                 program.setBufferAttribute("aPosition",floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f),2)
                 program.setSamplerTexIdUniform("uTexture",inputTexId,0)
