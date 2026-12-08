@@ -752,9 +752,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update { it.copy(responsePhase = "recall") }
                         val engine = ensureUnifiedContextEngine()
                         if (engine != null) {
-                            val fingerprint = contextFingerprint(completed)
+                            val fingerprint = contextFingerprint(previous)
                             val retrievalStarted = android.os.SystemClock.elapsedRealtime()
-                            val retrieval = derivedContext.retrieve(engine, completed, question, fingerprint,
+                            val retrieval = derivedContext.retrieve(engine, previous, question, fingerprint,
                                 maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
                                 maxHistoryTurns = personalContextLimits?.turns ?: 24)
                             mutable.update { it.copy(
@@ -833,7 +833,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             text = finished.reply, incomplete = false,
                             provider = finished.provider, model = finished.model
                         )
-                        derivedContext.indexCompletedTurn(semanticContextEngine, completed, user, completedAssistant)
+                        derivedContext.indexCompletedTurn(semanticContextEngine, previous, user, completedAssistant)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {

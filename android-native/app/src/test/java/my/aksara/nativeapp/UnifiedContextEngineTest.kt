@@ -154,6 +154,46 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+
+    @Test fun staleVectorAndGraphCannotReattachAnOrphanAfterIncompleteAnswer() = runBlocking {
+        val index=FakeIndex()
+        val graph=InMemoryKnowledgeGraphStore()
+        val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1",graph)
+        val user=Message("old-user","user","alpha target")
+        val valid=Message("old-answer","assistant","alpha result")
+        engine.rebuildIndex(listOf(user,valid),true)
+        val changed=listOf(user,valid.copy(incomplete=true),Message("orphan","assistant","unrelated answer"))
+        val result=engine.retrieve(changed,"alpha needle", "",true)
+        assertTrue(result.semanticMatches.isEmpty())
+        assertTrue(result.graphMatches.isEmpty())
+        engine.close()
+    }
+
+    @Test fun graphConceptsIgnoreCapitalizationAndRankMultipleMatchesFirst() = runBlocking {
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1",InMemoryKnowledgeGraphStore())
+        val rows=listOf(
+            Message("single","user","ARCHITECTURE notes",at=200),
+            Message("single-answer","assistant","ordinary explanation"),
+            Message("double","user","Architecture RETRIEVAL decision",at=100),
+            Message("double-answer","assistant","specific design")
+        )
+        engine.rebuildIndex(rows,true)
+        val result=engine.retrieve(rows,"ARCHITECTURE Retrieval","",true)
+        assertEquals(listOf("double","double-answer","single","single-answer"),result.graphMatches.map{it.id})
+        engine.close()
+    }
+
+    @Test fun semanticBudgetRemainsBoundedAndNeverDuplicatesRecallRows() = runBlocking {
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1",InMemoryKnowledgeGraphStore())
+        val rows=eligibleAndExcludedRows()
+        engine.rebuildIndex(rows,true)
+        val result=engine.retrieve(rows,"alpha target","",true,maxHistoryChars=1000,maxHistoryTurns=8)
+        assertTrue(result.history.size<=8)
+        assertTrue(result.history.sumOf{it.text.length}<=1000)
+        assertEquals(result.history.size,result.history.map{it.id}.distinct().size)
+        engine.close()
+    }
+
     private fun eligibleAndExcludedRows(): List<Message> {
         val rows = mutableListOf(
             Message("eligible-user", "user", "alpha target: keputusan tentang reka bentuk"),
