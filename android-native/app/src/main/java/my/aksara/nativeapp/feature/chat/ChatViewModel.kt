@@ -82,6 +82,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         linkNotice = ::linkNotice
     )
     private val inferencePayload = ChatInferencePayloadBuilder(app, mutable, deviceLink) { savedContext }
+    private val localErase = ChatLocalEraseCoordinator(
+        app, mutable, store, contextStore, pendingStore, archiveMutex, contextMutex, pendingMutex,
+        storageReadable = { storageReadable }, contextReadable = { contextReadable },
+        pendingReadable = { pendingReadable }, archiveMutation = { archiveMutation },
+        setArchiveMutation = { archiveMutation = it }, incrementEraseEpoch = { eraseEpoch++ },
+        readContext = { savedContext }, writeContext = { savedContext = it },
+        deviceLink = deviceLink, workspaceCheckpoint = workspaceCheckpoint, derivedContext = derivedContext,
+        ambient = ambient, clearAttachment = { activeAttachment = null },
+        clearAnswerDiagnostics = ::clearAnswerDiagnostics
+    )
     init {
         runCatching{ProviderTelemetry.initialize(app)}
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
@@ -1059,54 +1069,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** User-confirmed deletion on this device, not a guarantee of remote erasure. */
-    suspend fun eraseLocalData():Boolean = withContext(Dispatchers.Main.immediate) {
-        if(!state.value.loaded || state.value.busy || archiveMutation || !storageReadable ||
-            !contextReadable || !pendingReadable)return@withContext false
-        archiveMutation=true
-        eraseEpoch++
-        try {
-            deviceLink.clearLocal()
-            withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).clearRegistrations() }
-            workspaceCheckpoint.erase()
-            derivedContext.awaitPendingClear()
-            clearDerivedContext()
-            archiveMutex.withLock {
-                contextMutex.withLock {
-                    pendingMutex.withLock {
-                        store.save(emptyList(),emptyList())
-                        ambient.clearLocal()
-                        // Reflect each committed deletion immediately. A later storage failure
-                        // must not leave deleted conversations available to a subsequent save.
-                        activeAttachment=null
-                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),resumedFromHistory=false,summaryStatus="not_requested",nextJourney=null))}
-                        savedContext=SavedConversationContext(memoryEnabled=false)
-                        mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot())}
-                        contextStore.save(savedContext)
-                        pendingStore.save(emptyList())
-                        mutable.update{it.copy(pendingDrafts=emptyList())}
-                        PersonalProviderVault(getApplication<Application>()).clear()
-                        NativeQualityFeedback(getApplication<Application>()).clear()
-                        NativeThinkingBenchmark(getApplication<Application>()).clear()
-                        NativeEcosystemBridge.reset()
-                        savedContext=SavedConversationContext(memoryEnabled=false)
-                        activeAttachment=null
-                        mutable.update { current ->
-                            clearAnswerDiagnostics(current.copy(messages=emptyList(),archive=emptyList(),
-                                sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),
-                                pendingDrafts=emptyList(),restoredWorkspace=null,resumedFromHistory=false,
-                                summaryStatus="not_requested",nextJourney=null,error=null))
-                        }
-                    }
-                }
-            }
-            true
-        } catch(e:Exception) {
-            mutable.update { it.copy(error="Padam data tidak lengkap: "+(e.message?:"periksa storan").take(120)+
-                ". Semak arkib dan cuba lagi.") }
-            false
-        } finally { archiveMutation=false }
-    }
+    suspend fun eraseLocalData():Boolean = localErase.eraseLocalData()
 
     private fun linkNotice(text:String){
         // The command itself (including pairing secrets) never enters the conversation archive.
