@@ -7,7 +7,9 @@ const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/na
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Resumed Main Chat remains one indexed session",()=>{
  const vm=read("feature/chat/ChatViewModel.kt"), merge=read("feature/chat/SessionMerge.kt");
- assert.ok(vm.includes("mergeActiveSessionArchive(snapshot.archive"));
+ const persistence=read("feature/chat/ChatSessionPersistence.kt");
+ assert.ok(vm.includes("persistence.persistArchive()"));
+ assert.ok(persistence.includes("mergeActiveSessionArchive(snapshot.archive"));
  assert.ok(!vm.includes("|| it.resumedFromHistory"));
  assert.ok(merge.includes("return updated.take(insertAt)+additions+updated.drop(insertAt)"));
 });

@@ -37,22 +37,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingReadable = true
     private val contextMutex = Mutex()
     private val archiveMutex = Mutex()
-    private val workspaceCheckpointMutex=Mutex()
-    private var workspaceCheckpointJob:Job?=null
-    private var workspaceCheckpointReadable=true
     internal fun checkpointWorkspace(draft:String,index:Int,offset:Int,follow:Boolean,flush:Boolean=false) {
         val current=state.value
-        if(!current.loaded||!storageReadable||!workspaceCheckpointReadable||archiveMutation)return
-        val justSent=current.busy && current.messages.lastOrNull{it.role=="user"}?.text?.substringBefore("\n\n[Lampiran: ")==draft
-        val checkpoint=my.aksara.nativeapp.core.storage.WorkspaceCheckpoint.capture(current.messages,if(justSent)"" else draft,index,offset,follow)
-        workspaceCheckpointJob?.cancel()
-        workspaceCheckpointJob=viewModelScope.launch {
-            try {
-                if(!flush)delay(220)
-                workspaceCheckpointMutex.withLock { withContext(NonCancellable){store.writeWorkspaceCheckpoint(checkpoint)} }
-            } catch(e:CancellationException){throw e}
-            catch(_:Exception){workspaceCheckpointReadable=false;mutable.update{it.copy(error="Workspace checkpoint could not be saved")}}
-        }
+        if(!current.loaded||!storageReadable||archiveMutation)return
+        workspaceCheckpoint.checkpointWorkspace(current,draft,index,offset,follow,flush)
     }
     private var savedContext = SavedConversationContext()
     private var contextReadable = true
@@ -65,11 +53,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var eraseEpoch = 0L
     private var activeRequestId: String? = null
     private var observedAutonomousId:String?=null
-    private val providerRefreshGate = LatestRefreshGate()
-    private var providerRefreshJob: Job? = null
-    private var providerRefreshIsProbe = false
     private var storageReadable = true
     private var activeAttachment: ActiveAttachment? = null
+    private val providerRefresh = ChatProviderRefreshCoordinator(viewModelScope, mutable,
+        fetchHealth = { probe -> api.post(BackendRoutes.CHAT, JSONObject().put("providerStatus", true).put("probe",probe)) })
+    private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
+        mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
+    }
+    private val persistence = ChatSessionPersistence(store, contextStore, archiveMutex, contextMutex, mutable,
+        storageReadable = { storageReadable }, contextReadable = { contextReadable }, savedContext = { savedContext })
     private val derivedContext = ChatDerivedContextCoordinator(
         app, viewModelScope,
         onEmbeddingPrepare = { mutable.update { it.copy(responsePhase = "embedding_prepare") } },
@@ -116,9 +108,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{it.copy(error="Draf tersulit tidak dapat dibaca. Fail asal dikekalkan.")}
                     emptyList()
                 }
-                val workspace=try { store.readWorkspaceCheckpoint() }
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){workspaceCheckpointReadable=false;null}
+                val workspace=workspaceCheckpoint.restore()
                 val restored=workspace?.let{saved->groupSessions(archive,snapshot.sessionStarts).firstOrNull{it.startId==saved.sessionId}?.messages}.orEmpty()
                 val acceptedWorkspace=workspace?.takeIf{it.matches(restored,archive)}
                 mutable.update { it.copy(archive = archive, sessionStarts = snapshot.sessionStarts, loaded = true,
@@ -166,21 +156,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun contextFingerprint(messages: List<Message>): String = ChatContextFingerprint.compute(messages)
 
-    private suspend fun persistContext() {
-        if (contextReadable) contextMutex.withLock { contextStore.save(savedContext) }
-    }
-    private suspend fun persistArchive() = archiveMutex.withLock {
-        check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
-        val snapshot = state.value
-        val combined = mergeActiveSessionArchive(snapshot.archive, snapshot.messages, snapshot.sessionStarts)
-        val prior = snapshot.archive.associateBy { it.id }
-        store.save(combined, snapshot.sessionStarts)
-        mutable.update { current ->
-            // Preserve any autonomous receipt that arrived while disk IO was suspended.
-            val newer = current.archive.filter { prior[it.id] != it }
-            current.copy(archive = mergeSessionArchive(combined, newer))
-        }
-    }
+    private suspend fun persistContext() = persistence.persistContext()
+    private suspend fun persistArchive() = persistence.persistArchive()
     fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
         // Gemini callbacks arrive off the main thread. Never store raw audio or
         // unfinished fragments; completed transcript turns are ordinary session history.
@@ -265,60 +242,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { runCatching { persistContext() } }
         return true
     }
-    fun refreshProviders(probe:Boolean=false): Job {
-        // Only the latest health refresh may publish status; a late older request
-        // must never undo a newer verified result or outage report.
-        providerRefreshJob?.takeIf { it.isActive && (providerRefreshIsProbe || !probe) }?.let { return it }
-        providerRefreshIsProbe = probe
-        val requestId = providerRefreshGate.begin()
-        val completedAtStart=state.value.completedRequests
-        providerRefreshJob?.cancel()
-        mutable.update { it.copy(providerRefreshing=true) }
-        return viewModelScope.launch {
-        try {
-            val started=android.os.SystemClock.elapsedRealtime()
-            val response = withTimeout(if(probe) 26_000L else 20_000L){api.post(BackendRoutes.CHAT, JSONObject().put("providerStatus", true).put("probe",probe))}
-            val healthMs=android.os.SystemClock.elapsedRealtime()-started
-            val capabilities = P3Intelligence.inventory(response)
-            val modelRegistry = P3Intelligence.models(response)
-            val providerHealth = ProviderHealthParser.parse(response)
-            val rows = response.optJSONArray("providers")
-                ?: throw java.io.IOException("Provider health returned invalid JSON.")
-            val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                .filter { it.optString("id") in ProviderConnectionStatus.expected }.distinctBy { it.optString("id") }
-            val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
-                it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
-            val details = entries.associate { provider ->
-                val reason = provider.optString("reason").takeIf { it.isNotBlank() && it != "null" }
-                val pool = provider.optJSONArray("pool")
-                val poolSummary = if (pool != null) {
-                    val online = (0 until pool.length()).count { pool.optJSONObject(it)?.optString("status") == "online" }
-                    val ready = (0 until pool.length()).count { pool.optJSONObject(it)?.optString("status") == "ready" }
-                    "Gemini slots: " + online + " online, " + ready + " ready, " + pool.length() + " configured"
-                } else null
-                provider.optString("id") to listOfNotNull(reason, poolSummary).joinToString(" · ")
-            }
-            if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
-                val recentId=current.lastProvider.takeIf { current.completedRequests>completedAtStart && it in ProviderConnectionStatus.expected }
-                val resolvedStatuses=statuses.map{(id,status)->id to if(id==recentId && status=="ready")"online" else status}
-                val resolvedHealth=providerHealth.copy(providers=providerHealth.providers.map{row->if(row.id==recentId&&row.status=="ready")row.copy(status="online",http=200,latencyMs=current.lastRequestMs,model=current.lastModel.ifBlank{row.model},reason="Inferens berjaya pada sesi ini",lastInference=current.providerHealth?.providers?.firstOrNull{it.id==row.id}?.lastInference ?: row.lastInference)else row})
-                current.copy(
-                providers = resolvedStatuses, providerDetails = details,
-                capabilities = capabilities, modelRegistry = modelRegistry,
-                providerHealth = resolvedHealth, healthRoundTripMs=healthMs) }
-        } catch (e: Exception) {
-            if ((e !is CancellationException || e is TimeoutCancellationException) && providerRefreshGate.isCurrent(requestId)) mutable.update {
-                val reason = if(e is TimeoutCancellationException) "Backend error: health timeout" else if (e.message?.startsWith("Backend unreachable") == true) "Backend unreachable"
-                    else "Backend error: " + (e.message ?: "unavailable").take(90)
-                // Do not retain old model/capability metadata beside an unreachable backend.
-                it.copy(providers = listOf("backend" to reason), providerDetails = mapOf("backend" to reason),
-                    capabilities = emptyList(), modelRegistry = emptyList(), providerHealth = null, healthRoundTripMs=null)
-            }
-        } finally {
-            if(providerRefreshGate.isCurrent(requestId)) mutable.update { it.copy(providerRefreshing=false) }
-        }
-        }.also { providerRefreshJob = it }
-    }
+    fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
     fun journey(question: String) {
         if(state.value.busy || !state.value.loaded||archiveMutation)return
         val original=state.value.messages.map{it.id}
@@ -1456,8 +1380,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         try {
             deviceLink.clearLocal()
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).clearRegistrations() }
-            workspaceCheckpointJob?.cancelAndJoin()
-            workspaceCheckpointMutex.withLock { store.clearWorkspaceCheckpoint() }
+            workspaceCheckpoint.erase()
             derivedContext.awaitPendingClear()
             clearDerivedContext()
             archiveMutex.withLock {
