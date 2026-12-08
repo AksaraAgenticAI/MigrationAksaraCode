@@ -7,16 +7,15 @@ permissions:
   contents: read
 jobs:
   evaluate:
-    if: github.run_attempt == 1 && github.event.before == '08dca734e8a02bcd42193c014adf228466e2580e'
+    if: github.run_attempt == 1 && github.event.before == '586eb483b3e381015f1eded175a342c3cc6e7dca'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea528caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
+      - name: Verify runner Node runtime
+        run: node -e 'if(Number(process.versions.node.split(".")[0])<20)process.exit(1)'
       - name: Evaluate only public anonymous-free models
         shell: bash
         run: |
