@@ -1,0 +1,156 @@
+name: Forge offline emulator performance and native inventory 136
+on:
+  push:
+    branches: [audit/forge-perf-136]
+    paths: ['.github/workflows/forge-offline-perf-136.yml']
+permissions:
+  contents: read
+jobs:
+  performance:
+    if: github.run_attempt == 1 && github.event.before == '08dca734e8a02bcd42193c014adf228466e2580e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;29.0.13113456 cmake;3.22.1"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable Rust with Android ARM64 target
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: true
+      - name: Build unchanged debug APK
+        working-directory: android-native
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Inventory actual packaged ELF libraries and bridge symbols
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/forge-perf"
+          python3 - "$RUNNER_TEMP/forge-perf/native-inventory.json" <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess,sys,tempfile,zipfile
+          apk=pathlib.Path("android-native/app/build/outputs/apk/debug/app-debug.apk")
+          report={"schema":1,"commit":os.environ["GITHUB_SHA"],"apkSha256":hashlib.file_digest(apk.open("rb"),"sha256").hexdigest(),"libraries":[]}
+          with zipfile.ZipFile(apk) as z,tempfile.TemporaryDirectory() as d:
+              for item in sorted(z.infolist(),key=lambda x:x.filename):
+                  if not re.fullmatch(r"lib/[A-Za-z0-9_-]+/[^/]+\.so",item.filename):continue
+                  dest=pathlib.Path(d)/"library.so"
+                  h=hashlib.sha256()
+                  with z.open(item) as source,dest.open("wb") as output:
+                      while chunk:=source.read(1024*1024):
+                          h.update(chunk);output.write(chunk)
+                  elf=subprocess.check_output(["readelf","-h",str(dest)],text=True)
+                  machine=re.search(r"^\s*Machine:\s*(.+)$",elf,re.M)
+                  symbols=subprocess.check_output(["readelf","--dyn-syms","--wide",str(dest)],text=True)
+                  exports=sorted({line.split()[-1] for line in symbols.splitlines() if "Java_my_aksara_" in line and " UND " not in line})
+                  report["libraries"].append({"path":item.filename,"bytes":item.file_size,"sha256":h.hexdigest(),"machine":machine.group(1) if machine else None,"aksaraJniExports":exports})
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(report,indent=2)+"\n")
+          PY
+      - name: Prepare disposable Forge API 35 x86_64 emulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          # QEMU links PulseAudio even with -no-audio. Install host dependencies before isolation.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxkbcommon0 libxcb-cursor0 libgl1 libegl1
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          # Use the SDK launcher: it supplies its bundled Qt, WebRTC and QEMU library paths.
+          # Bare ldd on the inner QEMU executable reports false missing dependencies.
+          launcher="$ANDROID_HOME/emulator/emulator"
+          test -x "$launcher"
+          timeout 60 "$launcher" -version 2>&1 | tee "$RUNNER_TEMP/forge-emulator-version.txt"
+          timeout 60 "$launcher" -accel-check 2>&1 | tee "$RUNNER_TEMP/forge-emulator-accel.txt"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
+      - name: Collect bounded offline startup and memory measurements
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reuse the existing Forge boot, isolation, emulator cleanup and diagnostics.
+          script="$RUNNER_TEMP/forge-perf-run.sh"
+          awk '/^FORGE_DISPOSABLE_OFFLINE_EMULATOR=/{exit} {print}' forge/visual-ci.sh > "$script"
+          cat >> "$script" <<'SH'
+          pkg=my.aksara.nativeapp
+          [[ "$(a shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+          [[ "$(a shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+          [[ "$(a shell settings get global wifi_on | tr -d '\r')" == 0 ]]
+          [[ "$(a shell settings get global mobile_data | tr -d '\r')" == 0 ]]
+          a shell wm density 160
+          a shell wm size 393x852
+          a shell settings put system font_scale 1.0
+          a shell settings put global window_animation_scale 1
+          a shell settings put global transition_animation_scale 1
+          a shell settings put global animator_duration_scale 1
+          git rev-parse HEAD > "$out/source-commit.txt"
+          sha256sum "$app" > "$out/apk-sha256.txt"
+          a shell getprop ro.build.version.sdk > "$out/api.txt"
+          a install -g "$app"
+          launch() {
+            local name="$1"
+            timeout 50 adb -s emulator-5554 shell am start -W -n "$pkg/.MainActivity" > "$out/$name-start.txt"
+            grep -q 'Status: ok' "$out/$name-start.txt"
+            sleep 4
+            a shell pidof "$pkg" > "$out/$name-pid.txt"
+            a shell dumpsys meminfo "$pkg" > "$out/$name-memory.txt"
+            a shell dumpsys gfxinfo "$pkg" > "$out/$name-gfx.txt"
+          }
+          launch first-install
+          for i in 1 2 3 4 5; do
+            a shell am force-stop "$pkg"
+            if a shell pidof "$pkg" >/dev/null 2>&1; then echo "Process did not stop" >&2; exit 1; fi
+            a shell dumpsys gfxinfo "$pkg" reset >/dev/null || true
+            launch "cold-$i"
+            a shell input keyevent KEYCODE_HOME
+            sleep 2
+            a shell dumpsys gfxinfo "$pkg" reset >/dev/null || true
+            launch "resume-$i"
+          done
+          python3 - "$out" <<'PY'
+          import json,pathlib,re,statistics,sys
+          p=pathlib.Path(sys.argv[1])
+          report={"schema":1,"commit":(p/"source-commit.txt").read_text().strip(),"deviceFingerprint":(p/"fingerprint.txt").read_text().strip(),"abi":(p/"abi.txt").read_text().strip(),"api":(p/"api.txt").read_text().strip(),"apkSha256":(p/"apk-sha256.txt").read_text().split()[0],"samples":[],"limitations":["Debug x86_64 emulator; force-stopped process is not OS/cache-cold physical benchmark.","Fresh synthetic install, granted runtime permissions; am start -W reports activity launch, not fully drawn readiness.","PSS sampled four seconds after launch; gfxinfo only covers the captured launch window. No model inference, battery, thermal or hardware performance claims."]}
+          def number(s,pattern):
+              m=re.search(pattern,s,re.M);return int(m.group(1).replace(",","")) if m else None
+          for name in ["first-install"]+[f"{mode}-{i}" for i in range(1,6) for mode in ("cold","resume")]:
+              start=(p/f"{name}-start.txt").read_text();memory=(p/f"{name}-memory.txt").read_text();gfx=(p/f"{name}-gfx.txt").read_text()
+              state=re.search(r"^LaunchState:\s*(\w+)",start,re.M)
+              row={"name":name,"launchState":state.group(1) if state else None,"totalMs":number(start,r"^TotalTime:\s*(\d+)"),"waitMs":number(start,r"^WaitTime:\s*(\d+)"),"pssKiB":number(memory,r"TOTAL PSS:\s*([\d,]+)"),"frames":number(gfx,r"Total frames rendered:\s*(\d+)"),"jankyFrames":number(gfx,r"Janky frames:\s*(\d+)")}
+              report["samples"].append(row)
+          for mode in ("cold","resume"):
+              rows=[x for x in report["samples"] if x["name"].startswith(mode)]
+              report[mode]={}
+              for key in ("totalMs","waitMs","pssKiB"):
+                  data=[x[key] for x in rows if x[key] is not None]
+                  report[mode][key]={"n":len(data),"median":statistics.median(data) if data else None,"min":min(data) if data else None,"max":max(data) if data else None}
+          (p/"performance.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
+          SH
+          app="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/debug/app-debug.apk"
+          sdk="$ANDROID_HOME"
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" bash "$6" forge-api35 "$7" "$7" "$8"
+          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$script" "$app" "$RUNNER_TEMP/forge-perf/emulator"
+      - name: Publish performance and native evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: forge-offline-perf-136
+          path: ${{ runner.temp }}/forge-perf/
+          if-no-files-found: error
+          retention-days: 7
