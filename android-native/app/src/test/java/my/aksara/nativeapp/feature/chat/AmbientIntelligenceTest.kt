@@ -71,9 +71,23 @@ class AmbientIntelligenceTest {
         val opening=AmbientOpening(1,"assistant-1",0,listOf(AmbientBubble("a","Dah makan?"),AmbientBubble("b","Belum dipaparkan")),revealed=1)
         assertEquals("Dah makan?",opening.replyContext("assistant-1","Belum"))
         assertEquals("",opening.replyContext("other","Belum"))
+        assertEquals("Dah makan?",opening.replyContext("assistant-1","nasi lemak"))
+        assertEquals("",opening.replyContext("assistant-1","Bagaimana nak bina aplikasi Android?"))
         assertEquals("",opening.replyContext("assistant-1","/umum berita"))
         assertEquals("",opening.replyContext("assistant-1","kata laluan rahsia"))
         assertEquals("",opening.copy(consumed=true).replyContext("assistant-1","Belum"))
         assertEquals("",opening.copy(revealed=0).replyContext("assistant-1","Belum"))
+    }
+    @Test fun requestOnlyHistoryPreservesOriginalAndBudget() {
+        val original=listOf(my.aksara.nativeapp.core.storage.Message("a","assistant","Jawapan asal"))
+        val result=WebBrainBridge.ambientHistory(original,"Dah makan?",1000,24)
+        assertEquals(1,result.size)
+        assertTrue(result.single().text.endsWith("Dah makan?"))
+        assertEquals("Jawapan asal",original.single().text)
+        assertEquals(original,WebBrainBridge.ambientHistory(original,"Dah makan?",10,24))
+        val fresh=WebBrainBridge.ambientHistory(emptyList(),"Dah makan?",1000,24)
+        assertEquals("assistant",fresh.single().role)
+        assertEquals("ambient-request-only",fresh.single().id)
+        assertEquals(emptyList<my.aksara.nativeapp.core.storage.Message>(),WebBrainBridge.ambientHistory(emptyList(),"",1000,24))
     }
 }
