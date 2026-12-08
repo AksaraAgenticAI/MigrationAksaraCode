@@ -177,15 +177,44 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var videoEffect by remember { mutableStateOf<Media3Effect?>(null) }
     var trackingAvailable by remember { mutableStateOf(false) }
     var trackingSubject by remember { mutableStateOf(false) }
+    var liveDepthMode by remember { mutableStateOf<CameraVideoFocusMode?>(null) }
+    var liveDepthFrames by remember { mutableStateOf<kotlinx.coroutines.channels.Channel<android.graphics.Bitmap>?>(null) }
+    var liveDepthStatus by remember { mutableStateOf("Off") }
+    val depthDemand=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
+    val liveDepthKey=remember{java.util.concurrent.atomic.AtomicReference<CameraDepthKey?>(null)}
+    val depthSnapshot:()->CameraDepthKey?=remember{{liveDepthKey.get()?.takeIf{android.os.SystemClock.elapsedRealtime()*1000L-it.timeUs in 0L..6_000_000L}}}
+    val depthFocusEffect=remember{CameraDenseDepthVideo.liveEffect(false,depthSnapshot)}
+    val depthMapEffect=remember{CameraDenseDepthVideo.liveEffect(true,depthSnapshot)}
+    LaunchedEffect(liveDepthFrames,liveDepthMode!=null,trackingAvailable){
+        val frames=liveDepthFrames
+        if(frames==null||liveDepthMode==null||!trackingAvailable){liveDepthStatus="Off";return@LaunchedEffect}
+        depthDemand.set(true);liveDepthStatus="Preparing"
+        try{
+            CameraDenseDepthVideo.live(context,frames){key->
+                liveDepthKey.set(key)
+                executor.execute{if(depthDemand.get())liveDepthStatus="Ready"}
+            }
+        }catch(cancelled:CancellationException){throw cancelled}
+        catch(failure:Exception){liveDepthStatus="Unavailable";CameraVisionDiagnostics.recordHandled(context,"Live depth",failure)}
+        catch(failure:LinkageError){liveDepthStatus="Unavailable";CameraVisionDiagnostics.recordHandled(context,"Live depth",failure)}
+        finally{
+            depthDemand.set(false);liveDepthKey.set(null)
+            while(true){val frame=frames.tryReceive().getOrNull()?:break;frame.recycle()}
+        }
+    }
     val liveFocusKey=remember{java.util.concurrent.atomic.AtomicReference<CameraFocusKey?>(null)}
     val liveFocusEffect=remember{CameraCinematicVideo.liveFocus{
         liveFocusKey.get()?.takeIf{android.os.SystemClock.elapsedRealtime()*1000L-it.timeUs in 0L..3_000_000L}
     }}
-    LaunchedEffect(videoEffect,liveVideoFilter,liveCinematic,trackingAvailable){
+    LaunchedEffect(videoEffect,liveVideoFilter,liveCinematic,trackingAvailable,liveDepthMode){
         val effect=videoEffect ?: return@LaunchedEffect
         val effects=mutableListOf<Effect>()
         if(liveVideoFilter!=CameraLiveFilter.ORIGINAL)effects.add(liveVideoFilter.videoEffect())
-        if(liveCinematic&&trackingAvailable)effects.add(liveFocusEffect)
+        if(trackingAvailable)when(liveDepthMode){
+            CameraVideoFocusMode.DEPTH_FOCUS->effects.add(depthFocusEffect)
+            CameraVideoFocusMode.DEPTH_MAP->effects.add(depthMapEffect)
+            else->if(liveCinematic)effects.add(liveFocusEffect) else Unit
+        }
         effect.setEffects(effects)
     }
     val supportsFilters = android.os.Build.VERSION.SDK_INT >= 31
@@ -447,6 +476,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             var analysisExecutor: java.util.concurrent.ExecutorService? = null
             var liveMeter: CameraLiveMeter? = null
             var ownedEffect: Media3Effect? = null
+            var ownedDepthFrames:kotlinx.coroutines.channels.Channel<android.graphics.Bitmap>?=null
             val liveRequested=mode==CameraUltimateMode.VIDEO && liveVideoEnabled
             var state: androidx.lifecycle.LiveData<CameraState>? = null
             val streamObserver = Observer<PreviewView.StreamState> {
@@ -545,6 +575,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     capture = photo
                 }
                 if(liveRequested){
+                    ownedDepthFrames=kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED,onUndeliveredElement={it.recycle()})
                     ownedEffect=Media3Effect(context,CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,executor){failure->
                         if(session===token){
                             fail("Live video effect",failure)
@@ -569,6 +600,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         onFocus=if(liveRequested){key:CameraFocusKey?->
                             liveFocusKey.set(key)
                             executor.execute{if(session===token)trackingSubject=key!=null}
+                        }else null,
+                        depthActive={depthDemand.get()},onDepthFrame=if(liveRequested){frame:android.graphics.Bitmap->
+                            if(ownedDepthFrames?.trySend(frame)?.isSuccess!=true)frame.recycle()
                         }else null)
                     liveMeter = meter
                     val analyzer = ImageAnalysis.Builder()
@@ -604,6 +638,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     bindOwned()
                 }
                 videoEffect=ownedEffect
+                liveDepthFrames=ownedDepthFrames
                 trackingAvailable=liveRequested&&analysis!=null
                 cameraProvider = p
                 highSpeedSession = ownedHighSpeed
@@ -646,7 +681,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     camera = null
                     capture = null
                     video = null
-                    videoEffect=null;trackingAvailable=false;trackingSubject=false;liveFocusKey.set(null)
+                    videoEffect=null;liveDepthFrames=null;trackingAvailable=false;trackingSubject=false;liveFocusKey.set(null);liveDepthKey.set(null);depthDemand.set(false)
                     streaming = false
                     busy = false
                 }
@@ -658,6 +693,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (special != null) provider?.unbind(special)
                 else if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
                 owned.filterIsInstance<Preview>().forEach { it.setSurfaceProvider(null) }
+                ownedDepthFrames?.cancel()
                 ownedEffect?.close()
             }
         }
@@ -1485,9 +1521,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 }
                             }
                             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                                Text(if(liveCinematic&&!trackingSubject)"Cinematic Focus - searching" else "Cinematic Focus",color=Color.White)
-                                androidx.compose.material3.Switch(checked=liveCinematic,onCheckedChange={liveCinematic=it},enabled=trackingAvailable&&!stopping)
+                                Text(if(liveCinematic&&liveDepthMode==null&&!trackingSubject)"Cinematic Focus - searching" else "Cinematic Focus",color=Color.White)
+                                androidx.compose.material3.Switch(checked=liveCinematic&&liveDepthMode==null,onCheckedChange={liveCinematic=it;if(it)liveDepthMode=null},enabled=trackingAvailable&&!stopping)
                             }
+                            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+                                listOf(null,CameraVideoFocusMode.DEPTH_FOCUS,CameraVideoFocusMode.DEPTH_MAP).forEach{item->
+                                    Text(item?.label?:"Depth Off",color=if(liveDepthMode==item)Color.White else Color.Gray,
+                                        modifier=Modifier.clickable(enabled=trackingAvailable&&!stopping){liveDepthMode=item;if(item!=null)liveCinematic=false}.padding(8.dp))
+                                }
+                            }
+                            if(liveDepthMode!=null)Text("Depth: $liveDepthStatus",color=Color.LightGray,fontSize=11.sp)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
