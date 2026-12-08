@@ -165,7 +165,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
-                ime -> 2.dp
+        ime -> 2.dp
         !useShader && optical -> 6.dp
         else -> 1.dp
     }
@@ -185,7 +185,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else accent ?: border.takeIf { it.alpha >= .8f }
     // Default Liquid Glass stays borderless at the optical rim; a white hairline
     // reads as a hard outline and breaks the continuous frosted-glass material.
-    // Explicit local accents remain available, and Light/Dark retain a restrained edge.
+    // Explicit local accents remain available across all themes.
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
         else Modifier
