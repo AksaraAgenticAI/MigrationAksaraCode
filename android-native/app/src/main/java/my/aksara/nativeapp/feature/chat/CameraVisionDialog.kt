@@ -153,12 +153,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
     var focusResult by remember { mutableStateOf<Boolean?>(null) }
     var focusSequence by remember { mutableIntStateOf(0) }
+    var focusLocked by remember{mutableStateOf(false)}
     var focusJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     LaunchedEffect(focusSequence) {
-        if (focusPoint != null) { delay(1800); focusPoint = null }
+        if (focusPoint != null && !focusLocked) { delay(1800); focusPoint = null }
     }
     LaunchedEffect(camera, mode, front) {
-        focusJob?.cancel(); focusPoint = null; focusResult = null
+        focusJob?.cancel(); focusPoint = null; focusResult = null;focusLocked=false
     }
     var busy by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf<Recording?>(null) }
@@ -175,6 +176,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var liveVideoFilter by remember { mutableStateOf(CameraLiveFilter.ORIGINAL) }
     var liveCinematic by remember { mutableStateOf(false) }
     var directorEnabled by remember { mutableStateOf(false) }
+    var smartSelfie by remember { mutableStateOf(false) }
+    var directorSample by remember { mutableIntStateOf(0) }
+    var stableSelfieSamples by remember { mutableIntStateOf(0) }
     var directorAvailable by remember { mutableStateOf(false) }
     var directorFace by remember { mutableStateOf<CameraFaceRegion?>(null) }
     var liveBeautySmooth by remember { mutableFloatStateOf(0f) }
@@ -612,7 +616,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     analysisExecutor = worker
                     val enabledObjects = mode == CameraUltimateMode.VISION && liveObjectEnabled
                     val meter = CameraLiveMeter(context,
-                        onSample = { sample -> executor.execute { if (session === token) liveQuality = sample } },
+                        onSample = { sample -> executor.execute { if (session === token) {liveQuality = sample;directorSample++} } },
                         onObjects = if (enabledObjects) { labels: List<String> ->
                             executor.execute { if (session === token) liveObjectLabels = labels }
                         } else null,
@@ -962,6 +966,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var timerJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun triggerShutter() {
         if (countdown > 0) { timerJob?.cancel(); countdown = 0; return }
+        if(recording==null&&mode==CameraUltimateMode.VIDEO&&liveVideoEnabled&&liveDepthMode!=null&&depthSnapshot()==null){error="Depth is not ready";return}
+        smartSelfie=false
         if (timer == 0 || mode.isVideo) { shutter(); return }
         val token = session ?: return
         countdown = timer
@@ -976,6 +982,36 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         }
     }
 
+    LaunchedEffect(front,mode,directorEnabled,session){
+        stableSelfieSamples=0
+        if(!front||mode!=CameraUltimateMode.PHOTO||!directorEnabled)smartSelfie=false
+    }
+    LaunchedEffect(directorSample,smartSelfie){
+        if(!smartSelfie||!front||mode!=CameraUltimateMode.PHOTO||!directorAvailable||!streaming||busy||countdown>0||selected!=null){stableSelfieSamples=0;return@LaunchedEffect}
+        val sample=liveQuality?:return@LaunchedEffect
+        val face=directorFace?.takeIf{android.os.SystemClock.elapsedRealtime()*1000L-it.timeUs in 0L..2_500_000L}
+        if(CameraDirector.guidance(sample,face,true)=="Ready")stableSelfieSamples++ else stableSelfieSamples=0
+        if(stableSelfieSamples>=3){smartSelfie=false;stableSelfieSamples=0;triggerShutter()}
+    }
+    fun focusAt(pos:Offset,lock:Boolean){
+        val point=view?.meteringPointFactory?.createPoint(pos.x,pos.y)?:return
+        val active=camera?:return
+        focusJob?.cancel()
+        focusLocked=lock;focusPoint=pos;focusResult=null;focusSequence++
+        val sequence=focusSequence
+        focusJob=scope.launch{
+            try{
+                if(!lock)active.cameraControl.cancelFocusAndMetering().awaitCamera(context)
+                val builder=FocusMeteringAction.Builder(point)
+                if(lock)builder.disableAutoCancel()
+                val action=builder.build()
+                if(!active.cameraInfo.isFocusMeteringSupported(action)){focusLocked=false;focusResult=false;return@launch}
+                val result=active.cameraControl.startFocusAndMetering(action).awaitCamera(context)
+                if(focusSequence==sequence)focusResult=result.isFocusSuccessful
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(_:Exception){if(focusSequence==sequence){focusResult=false;focusLocked=false}}
+        }
+    }
     Dialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         DisposableEffect(dialogWindow) {
@@ -996,25 +1032,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             onRelease = { if (view === it) view = null })
                         Box(Modifier.fillMaxSize()
                             .pointerInput(camera, view) {
-                                detectTapGestures { pos ->
-                                    val point = view?.meteringPointFactory?.createPoint(pos.x, pos.y)
-                                    val activeCamera = camera
-                                    if (point != null && activeCamera != null) {
-                                        focusJob?.cancel()
-                                        focusPoint = pos
-                                        focusResult = null
-                                        focusSequence++
-                                        val sequence = focusSequence
-                                        focusJob = scope.launch {
-                                            try {
-                                                val action = FocusMeteringAction.Builder(point).build()
-                                                val result = activeCamera.cameraControl.startFocusAndMetering(action).awaitCamera(context)
-                                                if (focusSequence == sequence) focusResult = result.isFocusSuccessful
-                                            } catch (cancelled: CancellationException) { throw cancelled }
-                                            catch (_: Exception) { if (focusSequence == sequence) focusResult = false }
-                                        }
-                                    }
-                                }
+                                detectTapGestures(onTap={focusAt(it,false)},onLongPress={focusAt(it,true)})
                             }.pointerInput(camera) {
                                 detectTransformGestures { _, _, factor, _ -> setZoom(zoom * factor) }
                             })
@@ -1040,8 +1058,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             Text(if (liveObjectUnavailable) "Objects unavailable" else labels.ifBlank { "Objects" }, color = Color.White,
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color.Black.copy(alpha = 0.65f),CircleShape).padding(8.dp))
                         }
-                        if (streaming) liveQuality?.let { sample ->
-                            Text(if(directorEnabled)CameraDirector.guidance(sample,directorFace,front) else "Light ${sample.light}%   Detail ${sample.detail}%",
+                        if(focusLocked)Text("Focus lock",color=Color.White,modifier=Modifier.align(Alignment.TopCenter).padding(top=108.dp).background(Color.Black.copy(alpha=.6f),CircleShape).padding(8.dp))
+                         if (streaming) liveQuality?.let { sample ->
+                            Text(if(smartSelfie)"Auto Selfie: "+CameraDirector.guidance(sample,directorFace,true) else if(directorEnabled)CameraDirector.guidance(sample,directorFace,front) else "Light ${sample.light}%   Detail ${sample.detail}%",
                                 color = Color.White, fontSize = 12.sp,
                                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom=180.dp).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
                         }
@@ -1438,6 +1457,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                         if(directorEnabled&&!directorAvailable)Text("Director unavailable",color=Color.LightGray,fontSize=11.sp)
                         if(front&&filterMode)CameraStudioSlider("Selfie beauty",selfieBeauty,0f..1f,!busy){selfieBeauty=it}
+                        if(front&&mode==CameraUltimateMode.PHOTO&&directorEnabled&&directorAvailable)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                            Text("Auto Selfie",color=Color.White)
+                            androidx.compose.material3.Switch(checked=smartSelfie,onCheckedChange={smartSelfie=it;stableSelfieSamples=0;if(it)settingsOpen=false},enabled=!busy&&streaming&&countdown==0)
+                        }
                         if (mode.isVideo && stabilizationAvailable) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Text("Stabilization",color=Color.White)
                             androidx.compose.material3.Switch(checked=stabilization,onCheckedChange={stabilization=it},enabled=!busy)
@@ -1636,7 +1659,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     CameraControl(R.drawable.ic_camera_ultimate_gallery, "Gallery", !busy && countdown == 0, ::pick)
                     Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
                         .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
-                            onClickLabel = if (mode.isVideo) "Rakaman" else "Ambil gambar", onClick = ::triggerShutter),
+                            onClickLabel = if (mode.isVideo) "Record" else "Capture", onClick = ::triggerShutter),
                         contentAlignment = Alignment.Center) {
                         val red = mode.isVideo
                         Box(Modifier.size(if (recording != null) 34.dp else 60.dp)
