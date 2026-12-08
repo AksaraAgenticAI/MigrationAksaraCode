@@ -47,7 +47,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 listOf("Adaptive","BYOK","Hybrid").forEach{label->
                     AksaraGlassSurface(Modifier.weight(1f).height(36.dp).clickable(enabled=!state.busy){tab=label},
                         radius=12.dp,role=LiquidGlassRole.Row,
-                        border=if(tab==label)AksaraUnifiedGlass.primary else androidx.compose.ui.graphics.Color.Transparent){
+                        border=androidx.compose.ui.graphics.Color.Transparent, surfaceTint=if(tab==label)AksaraUnifiedGlass.primary.copy(alpha=.14f) else androidx.compose.ui.graphics.Color.Transparent){
                         AksaraText(label,Modifier.align(Alignment.Center),size=11f,weight=if(tab==label)700 else 500)
                     }
                 }
@@ -116,7 +116,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         },radius=12.dp,role=LiquidGlassRole.Row){
                             Column(Modifier.fillMaxWidth().padding(7.dp)){
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                    ProviderBrandIcon(p.id,Modifier.size(18.dp),AksaraColors.muted)
+                                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                                     AksaraText(p.name,Modifier.weight(1f),size=11f,weight=650)
                                 }
                                 if(saved!=null)AksaraText("Saved",size=9f,color=AksaraColors.muted)
@@ -140,7 +140,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             val provider=PersonalProviderCatalog.provider(selected)
             val saved=profiles.firstOrNull{it.provider==selected}
             Row(verticalAlignment=Alignment.CenterVertically){
-                ProviderBrandIcon(provider.id,Modifier.size(20.dp),AksaraColors.muted)
+                ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
                 AksaraButton("Back",{reset()},height=30.dp,enabled=!busy)
