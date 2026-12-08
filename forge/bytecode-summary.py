@@ -60,16 +60,68 @@ def summarize(lines, commit):
                             "Outside-scope targets may be valid library or engine methods.",
                             "No dead-code or source-level Kotlin reachability claims."]}
 
+
+TYPE_KINDS = {"extends", "interface", "field-type", "method-type", "throws",
+              "type-instruction", "field-owner", "field-access-type", "invoke-owner",
+              "invoke-type", "bootstrap-owner", "dynamic-type", "array-type", "class-literal", "catch-type"}
+
+def summarize_types(lines, commit, expected_classes):
+    rows = iter(lines)
+    header = json.loads(next(rows))
+    if (header.get("schema") != 1 or header.get("commit") != commit or
+            header.get("scope") != "compiled JVM erased types" or
+            type(header.get("classes")) is not int or header["classes"] != expected_classes):
+        raise ValueError("Type graph schema, commit or class inventory mismatch")
+    owners, edges, counts = set(), [], Counter()
+    end = None
+    for raw in rows:
+        row = json.loads(raw)
+        if end is not None:
+            raise ValueError("Trailing type graph records")
+        if row.get("end") is True:
+            end = row
+            continue
+        owner = row.get("owner")
+        if not isinstance(owner, str) or not owner or owner in owners:
+            raise ValueError("Invalid or duplicate type graph owner")
+        owners.add(owner)
+        if not isinstance(row.get("dependencies"), list):
+            raise ValueError("Missing type dependencies")
+        seen = set()
+        for edge in row["dependencies"]:
+            target, kind, scanned = edge.get("target"), edge.get("kind"), edge.get("targetScanned")
+            if (not isinstance(target, str) or not target or target == owner or
+                    kind not in TYPE_KINDS or type(scanned) is not bool or (target, kind) in seen):
+                raise ValueError("Invalid or duplicate type dependency")
+            seen.add((target, kind))
+            edges.append((target, scanned))
+            counts[kind] += 1
+    internal = sum(scanned for _, scanned in edges)
+    if (len(owners) != expected_classes or not edges or not end or
+            end.get("edges") != len(edges) or end.get("internalEdges") != internal):
+        raise ValueError("Type graph footer or inventory mismatch")
+    if any(scanned != (target in owners) for target, scanned in edges):
+        raise ValueError("Type dependency target scope mismatch")
+    return {"classes": len(owners), "edges": len(edges), "internalEdges": internal,
+            "externalEdges": len(edges) - internal, "kinds": dict(sorted(counts.items())),
+            "limitations": ["Erased JVM types and direct references only; not full generic Kotlin types or runtime reachability."]}
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("report", type=Path)
     p.add_argument("summary", type=Path)
+    p.add_argument("--type-graph", type=Path)
     args = p.parse_args()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     with args.report.open(encoding="utf-8") as stream:
         report = summarize(stream, commit)
     with args.report.open("rb") as stream:
         report["reportSha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    if args.type_graph:
+        with args.type_graph.open(encoding="utf-8") as stream:
+            report["typeGraph"] = summarize_types(stream, commit, report["classes"])
+        with args.type_graph.open("rb") as stream:
+            report["typeGraph"]["reportSha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     args.summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 if __name__ == "__main__":
