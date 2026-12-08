@@ -45,12 +45,16 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
             }
             if(failure!=null) AksaraText(failure.orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
             else if(org==null&&query.isBlank()){
-                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                    items(OfficialSkillLibrary.organizations){ name ->
-                        Row(Modifier.fillMaxWidth().height(40.dp).aksaraBouncyClick{org=name;query=""}.padding(horizontal=6.dp),
-                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))
-                            AksaraText(name,size=13f,weight=500,color=AksaraUnifiedGlass.primary)
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
+                    val organizations=OfficialSkillLibrary.organizations
+                    val rowHeight=((maxHeight-2.dp*(organizations.size-1).coerceAtLeast(0))/organizations.size.coerceAtLeast(1)).coerceIn(32.dp,40.dp)
+                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                        OfficialSkillLibrary.organizations.forEach{ name ->
+                            Row(Modifier.fillMaxWidth().height(rowHeight).aksaraBouncyClick{org=name;query=""}.padding(horizontal=6.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))
+                                AksaraText(name,size=13f,weight=500,color=AksaraUnifiedGlass.primary)
+                            }
                         }
                     }
                 }

@@ -116,7 +116,7 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
   assert.match(s,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
   assert.match(s,/aksaraModalForeground\(!flatTheme && active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
-  assert.doesNotMatch(s,/hazeSource\(scene\)/);
+  assert.match(s,/if\(flatTheme && [^\n]*hazeSource\(scene\)/);
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);

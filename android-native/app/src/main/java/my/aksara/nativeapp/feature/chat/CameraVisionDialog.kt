@@ -633,7 +633,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                     }
                     // Configure a neutral RGB matrix before CameraX requests the processor surfaces.
-                    ownedEffect.setEffects(listOf(liveVideoFilter.videoEffect()))
+                    ownedEffect?.setEffects(listOf(liveVideoFilter.videoEffect()))
                 }
                 if (liveRequested || directorRequested || mode in setOf(CameraUltimateMode.VISION, CameraUltimateMode.TEXT, CameraUltimateMode.SCAN)) {
                     val worker = Executors.newSingleThreadExecutor()
