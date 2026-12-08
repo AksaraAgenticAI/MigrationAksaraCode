@@ -69,6 +69,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         onClearFailure = { mutable.update { it.copy(error = "Indeks memori belum dapat dipadam. Cuba matikan memori semula.") } }
     )
     private suspend fun clearDerivedContext() = derivedContext.clearDerivedContext()
+    private val sessionMutations = ChatSessionMutationCoordinator(
+        store, contextStore, archiveMutex, contextMutex, mutable,
+        storageReadable = { storageReadable }, contextReadable = { contextReadable },
+        archiveMutation = { archiveMutation }, setArchiveMutation = { archiveMutation = it },
+        readContext = { savedContext }, writeContext = { savedContext = it },
+        derivedContext = derivedContext, clearAttachment = { activeAttachment = null },
+        clearAnswerDiagnostics = ::clearAnswerDiagnostics
+    )
     private val deviceLink = ChatDeviceLinkController(
         app, viewModelScope, nativeBridge,
         canPoll = { !state.value.busy && !archiveMutation },
@@ -1099,97 +1107,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The user explicitly exports plain JSON; never include encrypted memory or tokens. */
-    fun exportSessions(startId: String? = null): String {
-        check(state.value.loaded && !state.value.busy && !archiveMutation && storageReadable) { "Arkib belum tersedia." }
-        val current = state.value
-        val combined = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
-        if (startId == null) return SessionTransferCodec.encode(combined, current.sessionStarts)
-        val selected = groupSessions(combined, current.sessionStarts)
-            .firstOrNull { it.startId == startId }
-            ?: throw IllegalArgumentException("Sesi dipilih tidak lagi wujud.")
-        return SessionTransferCodec.encode(selected.messages, listOf(selected.startId))
-    }
-
-    /**
-     * Delete one chosen conversation only after a successful encrypted disk write.
-     * The active chat clears only when it belongs to the deleted conversation.
-     * Persistent learning and all remaining conversations are left untouched.
-     */
-    suspend fun deleteSession(startId: String): Boolean = withContext(Dispatchers.Main.immediate) {
-        if (!state.value.loaded || state.value.busy || archiveMutation || !storageReadable || startId.isBlank()) {
-            return@withContext false
-        }
-        archiveMutation=true
-        try {
-            archiveMutex.withLock {
-                val current = state.value
-                check(!current.busy && storageReadable) { "Sesi sedang digunakan." }
-                val merged = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
-                val plan = planSessionRemoval(merged, current.sessionStarts, startId)
-                    ?: return@withLock false
-                // Clear derived records before committing deletion. On a failure the
-                // canonical archive is still intact and can rebuild the index.
-                check(contextReadable) { "Konteks tersulit belum dapat dibaca." }
-                derivedContext.awaitPendingClear()
-                clearDerivedContext()
-                // The derived summary must be durable BEFORE deleting its canonical owner.
-                // If archive save fails afterwards, the original messages still exist and
-                // can rebuild the summary. Never leave a deleted owner's summary on disk.
-                val activeRemoved = current.messages.any { it.id in plan.removedIds }
-                val contextRemoved = savedContext.sessionFirstId.isNotBlank() && savedContext.sessionFirstId in plan.removedIds
-                withContext(NonCancellable) {
-                    if(contextRemoved) contextMutex.withLock {
-                        val cleared=savedContext.withoutRemovedSession(plan.removedIds.toSet())
-                        contextStore.save(cleared)
-                        savedContext=cleared
-                        mutable.update { it.copy(summaryStatus="not_requested") }
-                    }
-                    store.save(plan.archive, plan.starts)
-                    if(activeRemoved) activeAttachment=null
-                    mutable.update { value ->
-                        val updated = value.copy(
-                            archive = plan.archive,
-                            sessionStarts = plan.starts,
-                            messages = if (activeRemoved) emptyList() else value.messages,
-                            resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
-                            nextJourney = if (activeRemoved) null else value.nextJourney,
-                            summaryStatus = if (activeRemoved || contextRemoved) "not_requested" else value.summaryStatus,
-                            error = null
-                        )
-                        if (activeRemoved) clearAnswerDiagnostics(updated) else updated
-                    }
-                }
-                true
-            }
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) {
-            mutable.update {
-                it.copy(error = "Sesi tidak dipadam. Arkib asal dikekalkan: " +
-                    (e.message ?: "ralat storan").take(100))
-            }
-            false
-        } finally { archiveMutation=false }
-    }
-
-    /** Validate before modifying any encrypted file; preserve original archive on failure. */
-    suspend fun importSessions(content: String): Int = withContext(Dispatchers.Main.immediate) {
-        check(state.value.loaded && !state.value.busy && !archiveMutation && storageReadable) { "Arkib belum tersedia." }
-        archiveMutation=true
-        try {
-        val incoming=withContext(Dispatchers.Default) { SessionTransferCodec.decode(content) }
-        archiveMutex.withLock {
-            val current=state.value
-            check(!current.busy && storageReadable) { "Tunggu sehingga respons tamat." }
-            val combined=mergeActiveSessionArchive(current.archive,current.messages,current.sessionStarts)+incoming.messages
-            val starts=(current.sessionStarts+incoming.sessionStarts).distinct()
-            store.save(combined,starts)
-            mutable.update { it.copy(archive=combined,sessionStarts=starts,error=null) }
-        }
-        incoming.sessionStarts.size
-        } finally { archiveMutation=false }
-    }
-
+    fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
+    suspend fun deleteSession(startId: String): Boolean = sessionMutations.deleteSession(startId)
+    suspend fun importSessions(content: String): Int = sessionMutations.importSessions(content)
 
     suspend fun saveOfflineDraft(text:String):Boolean = withContext(Dispatchers.Main.immediate) {
         if(!pendingReadable || !state.value.loaded || state.value.busy || archiveMutation)return@withContext false
