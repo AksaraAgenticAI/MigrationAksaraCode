@@ -29,11 +29,21 @@ internal enum class CameraLiveFilter(val label:String,val saturation:Float,val r
     NOIR("Noir",0f,1.12f,1.12f,1.12f,-12f),
     DREAMY("Dreamy",.72f,.9f,.94f,1.04f,20f);
 
-    fun colorFilter():ColorMatrixColorFilter {
+    private fun colorMatrix():ColorMatrix {
         val matrix=ColorMatrix().apply { setSaturation(saturation) }
         matrix.postConcat(ColorMatrix(floatArrayOf(
             red,0f,0f,0f,lift, 0f,green,0f,0f,lift, 0f,0f,blue,0f,lift, 0f,0f,0f,1f,0f)))
-        return ColorMatrixColorFilter(matrix)
+        return matrix
+    }
+    fun colorFilter():ColorMatrixColorFilter=ColorMatrixColorFilter(colorMatrix())
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun videoEffect():androidx.media3.effect.RgbMatrix {
+        val a=colorMatrix().array
+        val matrix=floatArrayOf(a[0],a[5],a[10],0f,a[1],a[6],a[11],0f,a[2],a[7],a[12],0f,a[4]/255f,a[9]/255f,a[14]/255f,1f)
+        return object:androidx.media3.effect.RgbMatrix {
+            override fun getMatrix(presentationTimeUs:Long,useHdr:Boolean):FloatArray=matrix
+        }
     }
 
     fun applyPreview(view:View) {
