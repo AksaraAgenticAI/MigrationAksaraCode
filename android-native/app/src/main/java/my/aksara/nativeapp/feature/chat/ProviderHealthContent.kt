@@ -93,36 +93,15 @@ import my.aksara.nativeapp.core.design.*
                 val kilo=indexOf("kilo")
                 if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
             }.filterNot{it=="ai_horde"}
-            providerDisplayOrder.chunked(2).forEach{pair->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    pair.forEach{id->
-                        ProviderOverviewCard(
-                            id=id,label=label(id),normalized=normalizedStatus(id),state=state,
-                            modifier=Modifier.weight(1f),onClick={onExpandedChange(id)}
-                        )
-                    }
-                    if(pair.size==1)Spacer(Modifier.weight(1f))
-                }
+            (providerDisplayOrder + "ai_horde").forEach { id ->
+                ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                ProviderOverviewCard(
-                    id="ai_horde",label=label("ai_horde"),normalized=normalizedStatus("ai_horde"),
-                    state=state,modifier=Modifier.weight(1f),onClick={onExpandedChange("ai_horde")}
-                )
-                AksaraGlassSurface(Modifier.weight(1f).height(47.dp).aksaraBouncyClick{onExpandedChange("opencode")},radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-                    Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        androidx.compose.foundation.Image(
-                            painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
-                            contentDescription="Nous Research Hermes Agent",
-                            modifier=Modifier.size(ProviderListIconSize),
-                            contentScale=androidx.compose.ui.layout.ContentScale.Fit
-                        )
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
-                            AksaraText("Agentic AI",size=10.5f,line=13f,weight=650)
-                            AksaraText(agenticStatus,size=9f,line=12f,color=aksaraMotionColor(agenticStatusColor))
-                        }
-                    }
-                }
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
+                    contentDescription="Agentic AI",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                AksaraText("Agentic AI",Modifier.weight(1f),size=13f,weight=550)
+                AksaraText(agenticStatus,size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor))
             }
         }else if(expandedId=="opencode"){
             agentNames.forEach { name ->
@@ -226,14 +205,11 @@ private fun ProviderOverviewCard(
     modifier:Modifier=Modifier,
     onClick:()->Unit
 ){
-    AksaraGlassSurface(modifier.height(47.dp).aksaraBouncyClick(onClick=onClick),radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-        Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(ProviderListIconSize))
-            Column(Modifier.weight(1f)){
-                AksaraText(label,size=10.5f,line=13f,weight=650)
-                AksaraText(providerHealthLabel(id,normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
-            }
-        }
+    Row(modifier.heightIn(min=44.dp).aksaraBouncyClick(onClick=onClick).padding(horizontal=4.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(ProviderListIconSize))
+        AksaraText(label,Modifier.weight(1f),size=13f,line=16f,weight=550)
+        AksaraText(providerHealthLabel(id,normalized),size=10f,line=13f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
     }
 }
 
