@@ -96,3 +96,20 @@ test("Dashboard detail sections and tiles use borderless non-optical rows",()=>{
   assert.doesNotMatch(detail,/AksaraModalStyle\.border|border=if\(date==selected\)/);
   assert.match(screen,/AksaraText\(commit\.displayMessage,Modifier\.fillMaxWidth\(\),\s*size=10\.8f,line=14f,weight=600,maxLines=1,softWrap=false,\s*overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
 });
+
+test("Camera live optical source is isolated from capture, bounded and uses shared glass",()=>{
+  const camera=read(main+"feature/chat/CameraVisionDialog.kt");
+  const glass=read(main+"feature/chat/CameraLiveGlass.kt");
+  assert.match(camera,/CameraLiveGlassSource\(cameraGlassFrame,cameraBackdrop,Modifier\.matchParentSize\(\)\)/);
+  assert.match(camera,/LocalBackdrop provides cameraBackdrop/);
+  assert.match(camera,/LocalWorkspaceOpticsReady provides \(glassEnabled && glassReady && recording==null\)/);
+  assert.match(camera,/!mode\.isHighSpeed && \(!busy \|\| \(recording!=null && !liveVideoEnabled\)\)/);
+  assert.match(glass,/source\.bitmap/);
+  assert.match(glass,/repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
+  assert.match(glass,/NativeResourceGovernor\.allowExtraWork\(context\)/);
+  assert.match(glass,/MAX_COPY_EDGE=480/);
+  assert.match(glass,/Image\(sample\.image,contentDescription=null,modifier=modifier\.hazeSource\(backdrop\)/);
+  assert.match(glass,/AksaraGlassSurface\(modifier/);
+  assert.match(glass,/role=if\(ready\)LiquidGlassRole\.Floating else LiquidGlassRole\.Row/);
+  assert.doesNotMatch(glass,/PixelCopy|ImageAnalysis\.Builder|ImageCapture\.Builder|VideoCapture\.withOutput|RuntimeShader/);
+});
