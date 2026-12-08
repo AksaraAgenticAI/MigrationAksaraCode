@@ -1,0 +1,17 @@
+// Opt-in development-only compiler instrumentation. Never included in Android runtime.
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    def plugin = project.findProperty('forgeIrPlugin')
+    def report = project.findProperty('forgeIrOutput')
+    if (plugin == null && report == null) return
+    if (plugin == null || report == null) throw new GradleException('Both Forge IR properties are required')
+    if (!new File(plugin.toString()).isFile()) throw new GradleException('Forge IR plugin jar missing')
+    project.tasks.configureEach { task ->
+        if (task.name == 'compileDebugKotlin') {
+            task.compilerOptions.freeCompilerArgs.addAll(
+                "-Xplugin=${plugin}", '-P', "plugin:forge-ir:output=${report}")
+            task.outputs.upToDateWhen { false }
+            task.outputs.doNotCacheIf('Forge IR evidence is captured on this checkout') { true }
+        }
+    }
+}
