@@ -1,12 +1,9 @@
 name: Workstation independent cold-build audit
 on:
-  workflow_dispatch:
   push:
-    branches: [audit/master-root-integration]
+    branches: [audit/forge-cold-build-136]
     paths:
       - '.github/workflows/workstation-reproducibility.yml'
-      - 'android-native/scripts/build-cortex-workstation.sh'
-      - 'android-native/ci/inventory_release_payload.py'
 permissions:
   contents: read
   attestations: read
@@ -15,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cold-build:
+    if: github.run_attempt == 1 && github.event.before == '08dca734e8a02bcd42193c014adf228466e2580e'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     strategy:
