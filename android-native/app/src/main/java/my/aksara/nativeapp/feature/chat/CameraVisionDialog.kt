@@ -51,6 +51,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -137,6 +146,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var video by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var session by remember { mutableStateOf<Any?>(null) }
     var streaming by remember { mutableStateOf(false) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
+    var focusResult by remember { mutableStateOf<Boolean?>(null) }
+    var focusSequence by remember { mutableIntStateOf(0) }
+    var focusJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    LaunchedEffect(focusSequence) {
+        if (focusPoint != null) { delay(1800); focusPoint = null }
+    }
+    LaunchedEffect(camera, mode, front) {
+        focusJob?.cancel(); focusPoint = null; focusResult = null
+    }
     var busy by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf<Recording?>(null) }
     var stopping by remember { mutableStateOf(false) }
@@ -272,6 +291,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         onDispose {
             opened = false
             videoEditJob?.cancel()
+            focusJob?.cancel()
             fusionJob?.cancel()
             recording?.stop()
             if (!saving && !processing && !referenceBusy) {
@@ -779,8 +799,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         }
     }
 
-    Dialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(12.dp),
+    Dialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        DisposableEffect(dialogWindow) {
+            val controller = dialogWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+        }
+        Column(Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving && !processing && !referenceBusy, ::close)
@@ -824,7 +851,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     else Text("Pratonton imej", color = Color.White)
                 }
                 if (selectedVideo) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                     if (processing) {
+                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                             Text("Processing video", color = Color.White, modifier = Modifier.weight(1f))
+                             AksaraButton("Cancel", { videoEditJob?.cancel() })
+                         }
+                     }
+                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         CameraVideoFocusMode.entries.forEach { focusMode ->
                         AksaraButton(focusMode.label,{
                             processing=true
@@ -833,6 +866,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 val file=File(File(context.cacheDir,"camera-vision").apply { mkdirs() },"cinematic-${UUID.randomUUID()}.mp4")
                                 try {
                                     CameraCinematicVideo.export(context,source,file,focusMode)
+                                    coroutineContext.ensureActive()
                                     val output=FileProvider.getUriForFile(context,"${context.packageName}.autonomous.files",file)
                                     processedFile?.delete()
                                     processedFile=file
@@ -846,8 +880,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             }
                         },enabled=!processing && !saving)
                         }
-                        if (processing) AksaraButton("Cancel",{videoEditJob?.cancel()})
-                        else if(processedFile!=null) AksaraButton("Reset",{
+                        if (!processing && processedFile!=null) AksaraButton("Reset",{
                             selected=originalUri; selectedOwnedFile=originalOwnedFile
                             processedFile?.delete(); processedFile=null; saved=false
                         },enabled=!saving)
@@ -1116,12 +1149,35 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             .pointerInput(camera, view) {
                                 detectTapGestures { pos ->
                                     val point = view?.meteringPointFactory?.createPoint(pos.x, pos.y)
-                                    if (point != null) camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                                    val activeCamera = camera
+                                    if (point != null && activeCamera != null) {
+                                        focusJob?.cancel()
+                                        focusPoint = pos
+                                        focusResult = null
+                                        focusSequence++
+                                        val sequence = focusSequence
+                                        focusJob = scope.launch {
+                                            try {
+                                                val action = FocusMeteringAction.Builder(point).build()
+                                                val result = activeCamera.cameraControl.startFocusAndMetering(action).awaitCamera(context)
+                                                if (focusSequence == sequence) focusResult = result.isFocusSuccessful
+                                            } catch (cancelled: CancellationException) { throw cancelled }
+                                            catch (_: Exception) { if (focusSequence == sequence) focusResult = false }
+                                        }
+                                    }
                                 }
                             }.pointerInput(camera) {
                                 detectTransformGestures { _, _, factor, _ -> setZoom(zoom * factor) }
                             })
-                        if (grid) Canvas(Modifier.fillMaxSize()) {
+                        focusPoint?.let { point ->
+                             Canvas(Modifier.fillMaxSize()) {
+                                 val radius = 28.dp.toPx()
+                                 val tint = if (focusResult == false) Color.LightGray else Color.White
+                                 drawRect(tint, topLeft = Offset(point.x - radius, point.y - radius), size = Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx()))
+                                 if (focusResult == true) drawCircle(tint, radius = 2.dp.toPx(), center = point)
+                             }
+                         }
+                         if (grid) Canvas(Modifier.fillMaxSize()) {
                             val line = Color.White.copy(alpha = 0.35f)
                             for (i in 1..2) {
                                 val x = size.width * i / 3
