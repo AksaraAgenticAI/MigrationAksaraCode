@@ -16,7 +16,12 @@ test("Resumed Main Chat remains one indexed session",()=>{
 test("Context compaction retains capacity for recent turns",()=>{
  const c=read("feature/chat/ContextPolicy.kt");
  assert.ok(c.includes("val available=minOf(remaining,cap)"));
- assert.ok(c.includes("budget/2"));
+ // The latest exchange can consume at most two thirds of the total budget.
+ // Reserve the remaining capacity for anchors and relevant earlier corrections.
+ assert.match(c,/for\(i in rows\.lastIndex downTo \(rows\.size-2\)\.coerceAtLeast\(0\)\)include\(i, budget\/3\)/);
+ assert.ok(c.indexOf("for((i,_) in candidates.take")<c.indexOf("for(i in rows.size-3 downTo recentStart)"));
+ assert.match(c,/val available=minOf\(remaining,cap\)/);
+ assert.match(c,/remaining -= \(compressed\[i\]\?:original\)\.text\.length/);
 });
 test("Provider status normalizes contradictory evidence",()=>{
  const p=read("feature/chat/ProviderConnectionStatus.kt"),h=read("feature/chat/ProviderHealthSnapshot.kt");
