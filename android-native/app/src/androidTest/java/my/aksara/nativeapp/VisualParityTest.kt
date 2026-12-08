@@ -63,6 +63,17 @@ class VisualParityTest {
                 assertTrue("LIVE capsule overlaps End Session",capsule.right<=end.left)
                 compose.onNodeWithText("00:00").assertExists()
             }
+            if(name=="chat") {
+                for(label in listOf("Branch","Regenerate")) {
+                    val nodes=compose.onAllNodesWithText(label,useUnmergedTree=true)
+                    val count=nodes.fetchSemanticsNodes().size
+                    assertTrue("Missing action label: $label",count>0)
+                    for(i in 0 until count) {
+                        val bounds=nodes[i].getUnclippedBoundsInRoot()
+                        assertTrue("Action label wraps vertically: $label $bounds",bounds.height<=24.dp)
+                    }
+                }
+            }
             if(name=="composer-focused") {
                 compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").performTextInput("Terangkan relativiti.")
                 compose.runOnIdle {androidx.core.view.WindowCompat.getInsetsController(compose.activity.window,compose.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())}

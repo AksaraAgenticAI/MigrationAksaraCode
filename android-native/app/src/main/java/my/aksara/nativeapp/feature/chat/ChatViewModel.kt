@@ -1467,12 +1467,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     ?: return@withLock false
                 // Clear derived records before committing deletion. On a failure the
                 // canonical archive is still intact and can rebuild the index.
+                check(contextReadable) { "Konteks tersulit belum dapat dibaca." }
                 indexClearJob?.join()
                 clearDerivedContext()
                 // The derived summary must be durable BEFORE deleting its canonical owner.
                 // If archive save fails afterwards, the original messages still exist and
                 // can rebuild the summary. Never leave a deleted owner's summary on disk.
-                check(contextReadable) { "Konteks tersulit belum dapat dibaca." }
                 val activeRemoved = current.messages.any { it.id in plan.removedIds }
                 val contextRemoved = savedContext.sessionFirstId.isNotBlank() && savedContext.sessionFirstId in plan.removedIds
                 withContext(NonCancellable) {
@@ -1485,17 +1485,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     store.save(plan.archive, plan.starts)
                     if(activeRemoved) activeAttachment=null
                     mutable.update { value ->
-                    val updated = value.copy(
-                        archive = plan.archive,
-                        sessionStarts = plan.starts,
-                        messages = if (activeRemoved) emptyList() else value.messages,
-                        resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
-                        nextJourney = if (activeRemoved) null else value.nextJourney,
-                        summaryStatus = if (activeRemoved || contextRemoved) "not_requested" else value.summaryStatus,
-                        error = null
-                    )
-                    if (activeRemoved) clearAnswerDiagnostics(updated) else updated
-                }
+                        val updated = value.copy(
+                            archive = plan.archive,
+                            sessionStarts = plan.starts,
+                            messages = if (activeRemoved) emptyList() else value.messages,
+                            resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
+                            nextJourney = if (activeRemoved) null else value.nextJourney,
+                            summaryStatus = if (activeRemoved || contextRemoved) "not_requested" else value.summaryStatus,
+                            error = null
+                        )
+                        if (activeRemoved) clearAnswerDiagnostics(updated) else updated
+                    }
                 }
                 true
             }

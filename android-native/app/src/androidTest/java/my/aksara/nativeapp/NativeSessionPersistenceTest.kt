@@ -2,6 +2,8 @@ package my.aksara.nativeapp
 
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import android.app.Application
@@ -85,6 +87,29 @@ class NativeSessionPersistenceTest {
             store.save(original.messages,original.sessionStarts)
             assertFalse(SessionStore(context).load().any{it.id==id})
         }finally{store.save(original.messages,original.sessionStarts)}
+    }
+
+    @Test fun deletingNonDisplayedSessionClearsItsEncryptedSummaryAndPreservesDisplayedSession()=runBlocking {
+        val store=SessionStore(context)
+        val summaries=SessionContextStore(context)
+        val original=store.loadSnapshot()
+        val originalContext=summaries.load()
+        val a="delete-summary-A-"+UUID.randomUUID()
+        val b="keep-session-B-"+UUID.randomUUID()
+        try {
+            val rows=listOf(Message(a,"user","session A"),Message(a+"-reply","assistant","answer A"),Message(b,"user","session B"),Message(b+"-reply","assistant","answer B"))
+            store.save(rows,listOf(a,b))
+            summaries.save(SavedConversationContext(sessionFirstId=a,summary="private summary A",summarizedThrough=2,thoughtLedger=listOf(ThoughtEntry("private idea A","premis"))))
+            val vm=ChatViewModel(context.applicationContext as Application)
+            withTimeout(10_000){vm.state.first{it.loaded}}
+            withContext(Dispatchers.Main.immediate){vm.restoreSession(b)}
+            assertEquals(listOf(b,b+"-reply"),vm.state.value.messages.map{it.id})
+            assertTrue(vm.deleteSession(a))
+            assertEquals(listOf(b,b+"-reply"),vm.state.value.messages.map{it.id})
+            assertEquals(listOf(b,b+"-reply"),SessionStore(context).load().map{it.id})
+            val reopened=SessionContextStore(context).load()
+            assertEquals("",reopened.sessionFirstId);assertEquals("",reopened.summary);assertEquals(0,reopened.summarizedThrough);assertTrue(reopened.thoughtLedger.isEmpty())
+        } finally { store.save(original.messages,original.sessionStarts);summaries.save(originalContext) }
     }
 
     @Test fun memoryIsOffUntilExplicitlyEnabledAndEncryptedAtRest()=runBlocking{
