@@ -45,9 +45,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         if(expandedId.isBlank()){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 listOf("Adaptive","BYOK","Hybrid").forEach{label->
-                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).clickable(enabled=!state.busy){tab=label},
+                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick(enabled=!state.busy){tab=label},
                         radius=12.dp,role=LiquidGlassRole.Row,
-                        border=androidx.compose.ui.graphics.Color.Transparent, surfaceTint=if(tab==label)AksaraUnifiedGlass.primary.copy(alpha=.14f) else androidx.compose.ui.graphics.Color.Transparent){
+                        border=androidx.compose.ui.graphics.Color.Transparent, surfaceTint=aksaraMotionColor(if(tab==label)AksaraUnifiedGlass.primary.copy(alpha=.14f) else androidx.compose.ui.graphics.Color.Transparent,springSelection=true)){
                         AksaraText(label,Modifier.align(Alignment.Center),size=11f,weight=if(tab==label)700 else 500)
                     }
                 }
@@ -65,7 +65,17 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             },Modifier.fillMaxWidth(),height=34.dp,enabled=!state.busy&&!changing&&accessReadable)
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
-        if(tab=="Hybrid"&&expandedId.isBlank())AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
+        if(tab=="Hybrid"&&expandedId.isBlank()){
+            Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically){
+                AksaraText("Deep requests",Modifier.weight(1f),size=12f)
+                AksaraText("Personal provider",size=12f,weight=550)
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min=40.dp).aksaraBouncyClick{showBuiltIn=!showBuiltIn},verticalAlignment=Alignment.CenterVertically){
+                AksaraText("Other requests",Modifier.weight(1f),size=12f)
+                AksaraText("Adaptive AI",size=12f,weight=550)
+            }
+            AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
+        }
         if(tab=="Adaptive"||expandedId.isNotBlank()||tab=="Hybrid"&&showBuiltIn){
             ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedId,
                 onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
@@ -107,23 +117,14 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     fun reset(){selected="";secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(selected.isBlank()){
-            PersonalProviderCatalog.providers.chunked(2).forEach{pair->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    pair.forEach{p->
-                        val saved=profiles.firstOrNull{it.provider==p.id}
-                        AksaraGlassSurface(Modifier.weight(1f).heightIn(min=44.dp).clickable(enabled=!busy&&readable){
-                            reset();selected=p.id;model=saved?.model.orEmpty()
-                        },radius=12.dp,role=LiquidGlassRole.Row){
-                            Column(Modifier.fillMaxWidth().padding(7.dp)){
-                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
-                                    AksaraText(p.name,Modifier.weight(1f),size=11f,weight=650)
-                                }
-                                if(saved!=null)AksaraText("Saved",size=9f,color=AksaraColors.muted)
-                            }
-                        }
-                    }
-                    if(pair.size==1)Spacer(Modifier.weight(1f))
+            PersonalProviderCatalog.providers.forEach { p ->
+                val saved=profiles.firstOrNull{it.provider==p.id}
+                Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!busy&&readable){
+                    reset();selected=p.id;model=saved?.model.orEmpty()
+                }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
+                    AksaraText(p.name,Modifier.weight(1f),size=13f,weight=550)
+                    AksaraText(if(saved!=null) "Saved" else "Configure",size=10f,color=AksaraUnifiedGlass.secondary)
                 }
             }
             AksaraButton("Refresh",{
