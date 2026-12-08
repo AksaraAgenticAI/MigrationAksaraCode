@@ -81,7 +81,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/R\.drawable\.opencode_official_mark/);
  assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
  assert.match(provider,/R\.drawable\.nous_research_mark/);
- assert.match(provider,/contentDescription="Agentic AI",modifier=Modifier\.size\(ProviderListIconSize\)/);
+ assert.match(provider,/contentDescription="Nous Research Hermes Agent",modifier=Modifier\.size\(ProviderListIconSize\)/);
  assert.match(provider,/agenticStatus/);
  assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");

@@ -99,7 +99,7 @@ import my.aksara.nativeapp.core.design.*
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
-                    contentDescription="Agentic AI",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                    contentDescription="Nous Research Hermes Agent",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                 AksaraText("Agentic AI",Modifier.weight(1f),size=13f,weight=550)
                 AksaraText(agenticStatus,size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor))
             }
