@@ -201,8 +201,8 @@ internal fun AksaraSettings(
                                     Spacer(Modifier.height(8.dp))
                                     AksaraButton(uiLabel("Session","Sesi"),onSessions,
                                         Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
-                                    SettingsGroup(uiLabel("Privacy & Data","Privasi & Data"),"","book",false,{privacyPage=true}) {}
-                                    SettingsLabel(uiLabel("Access lock","Kunci akses"))
+                                    AksaraButton(uiLabel("Privacy & Data","Privasi & Data"),{privacyPage=true},Modifier.fillMaxWidth(),height=38.dp,size=11f)
+                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Access lock","Kunci akses"))}
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                         AksaraButton(uiLabel("Lock settings","Tetapan kunci"),{activity?.toggleVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
                                         AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)

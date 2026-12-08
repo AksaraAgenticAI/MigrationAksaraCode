@@ -36,6 +36,7 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
     private val handler=Handler(Looper.getMainLooper())
     private var installed=false
     private var foreground=false
+    // Allow a slow in-app Activity handoff without treating it as an app relaunch.
     private val background=Runnable{if(active.isEmpty())foreground=false}
     fun install(app:Application) {
         if(installed)return
@@ -45,11 +46,17 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
     override fun onActivityStarted(activity:Activity) {
         handler.removeCallbacks(background)
         active.add(activity)
-        if(!foreground){foreground=true;mutable.value++}
+        if(!foreground){
+            foreground=true
+            // Browser and other owned Activities are navigation, not a new Main Chat entry.
+            if(activity is my.aksara.nativeapp.MainActivity)mutable.value++
+        }
     }
     override fun onActivityStopped(activity:Activity) {
         active.remove(activity)
-        if(active.isEmpty()&&!activity.isChangingConfigurations)handler.postDelayed(background,500L)
+        if(active.isEmpty()&&!activity.isChangingConfigurations){
+            if(!(activity.isFinishing&&!activity.isTaskRoot))handler.postDelayed(background,1500L)
+        }
     }
     override fun onActivityCreated(activity:Activity,savedInstanceState:Bundle?){}
     override fun onActivityResumed(activity:Activity){}
@@ -71,6 +78,7 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
     val revealed:Int=0,val consumed:Boolean=false) {
     val visible:List<AmbientBubble> get()=bubbles.take(revealed)
     val typing:Boolean get()=!consumed&&revealed<bubbles.size
+    fun freezeRevealed():AmbientOpening = if(typing&&revealed>0)copy(bubbles=visible)else this
     fun replyContext(anchorId:String?,question:String):String {
         if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/")||
             question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
@@ -241,6 +249,13 @@ internal class AmbientController(private val app:Application) {
         if(id=="fallback")return
         val ids=prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()}
         prefs.edit().putString("recent",(ids.filterNot{it==id}+id).takeLast(180).joinToString(",")).apply()
+    }
+    /** A menu visit must not resume an unseen tail of the same opening. Keep the visible reply context. */
+    fun freezeVisible(epoch:Long) {
+        val current=mutable.value?:return
+        if(current.epoch==epoch&&current.typing&&current.revealed>0){
+            mutable.value=current.freezeRevealed()
+        }
     }
     fun consume(epoch:Long) {
         val current=mutable.value?:return
