@@ -33,6 +33,7 @@ jobs:
           node forge/forge.cjs validate
           bash -n forge/visual-offline.sh
           python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py
+          python3 forge/test_evidence_parsers.py
       - name: Forge full repository report (Forge changes only)
         id: forge-report
         if: github.event_name == 'pull_request'
