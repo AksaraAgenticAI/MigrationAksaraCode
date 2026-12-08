@@ -15,6 +15,19 @@ internal object WebBrainBridge {
         rows.forEach { put(JSONObject().put("role", it.role).put("content", it.text)) }
     }
 
+    internal fun ambientHistory(recent:List<Message>,opening:String,maxChars:Int,maxTurns:Int):List<Message> {
+        val text=opening.trim().take(1200)
+        if(text.isBlank())return recent
+        val note="[Aksara opening visible before this reply; context only]\n"+text
+        val last=recent.lastOrNull()
+        val used=recent.sumOf{it.text.length}
+        // Do not evict selected history or exceed the existing BYOK transport budget.
+        if(used+note.length+2>maxChars)return recent
+        if(last?.role=="assistant")return recent.dropLast(1)+last.copy(text=last.text+"\n\n"+note)
+        if(recent.size>=maxTurns)return recent
+        return recent+Message("ambient-request-only","assistant",note)
+    }
+
     fun summaryPayload(completed: List<Message>, summary: String): JSONObject =
         JSONObject().put("summarize", true)
             .put("summary", summary.take(4000))
@@ -39,7 +52,8 @@ internal object WebBrainBridge {
         semanticTopics:List<String> = emptyList(),
         historyAlreadySelected:Boolean = false,
         skillContext:String = "",
-        personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null
+        personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null,
+        ambientReply:String=""
     ): JSONObject {
         require(skillContext.toByteArray(Charsets.UTF_8).size <= OfficialSkillLibrary.MAX_CONTEXT_BYTES)
         // UnifiedContextEngine has already applied relevance, ordering and the
@@ -49,12 +63,16 @@ internal object WebBrainBridge {
             require(completed.all { !it.incomplete && it.role in setOf("user", "assistant") && it.text.isNotBlank() })
             completed
         } else ContextPolicy.selectHistory(completed, question,personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24)
+        // The original question remains authoritative for intent, search and memory selection.
+        // Attach only the visible greeting as request-local assistant context, never to ChatState.
+        val transportHistory = ambientHistory(recent,ambientReply,
+            personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
         val notes = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question))
             ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))
-            .put("history", safeHistory(recent))
+            .put("history", safeHistory(transportHistory))
             .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,safeHistory(recent)))
             .put("contextFallback", false)
             .put("mediaFallback", false)
