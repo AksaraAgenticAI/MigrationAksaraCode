@@ -275,6 +275,9 @@ PY
  export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0
  [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
  export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
+ # UV 0.13.5 native preview: archive IDs derived from wheel contents by UV itself.
+ # Experimental branch only; keep UV-owned pointers, metadata and validation intact.
+ export UV_PREVIEW_FEATURES=content-addressed-cache
  # Experiment: canonicalize observed native sdist debug paths at compile time.
  # Do not rewrite ELF bytes, wheel RECORDs, or UV repair cache after staging.
  mkdir -m 700 "$work/repro-compiler"

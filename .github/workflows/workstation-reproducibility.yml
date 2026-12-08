@@ -2,7 +2,7 @@ name: Workstation independent cold-build audit
 on:
   workflow_dispatch:
   push:
-    branches: [audit/forge-cold-prefix-map-136]
+    branches: [audit/forge-cold-uv-native-cas-136]
     paths:
       - '.github/workflows/workstation-reproducibility.yml'
       - 'android-native/scripts/build-cortex-workstation.sh'
