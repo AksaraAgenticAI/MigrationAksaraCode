@@ -445,6 +445,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val prior=state.value.messages
             val user=Message(UUID.randomUUID().toString(),"user",row?.question ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
+            ambient.state.value?.let{ambient.consume(it.epoch)}
             mutable.update {it.copy(messages=messages,
                 sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
                 resumedFromHistory=false,
@@ -524,6 +525,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val user = Message(UUID.randomUUID().toString(), "user", question+note)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true)
+        val acceptedAmbient=if(!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
+            !question.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
+        ambient.rememberReply(user.id,acceptedAmbient)
+        ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId = UUID.randomUUID().toString()
         activeRequestId = requestId
         if (newAttachment) activeAttachment=effective
@@ -1046,8 +1051,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
                 // Do not add it to persisted history, recall, summary or derived indexes.
-                val ambientReply=if(!publicOnly&&!isolatedContext&&effective==null&&!hasPlugin&&documentText.isBlank()&&
-                    !question.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
+                val ambientReply=if(!isolatedContext)acceptedAmbient else ""
                 val payload = WebBrainBridge.chatPayload(
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
@@ -1377,8 +1381,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val question = revisedQuestion.trim()
         if (question.isBlank()) return false
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
+        val originalAmbient=ambient.replyForRetry(userId)
+        val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
         openBranch(prefix)
-        return send(question)
+        return send(question,ambientContext=replyContext)
     }
 
     /** Regeneration creates an independent answer to the original user question. */
