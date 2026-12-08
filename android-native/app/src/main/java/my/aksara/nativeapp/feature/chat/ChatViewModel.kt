@@ -908,38 +908,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
                         savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
                     }
-                    mutable.update { value -> value.copy(messages = value.messages.map { m ->
-                        if (m.id != assistant.id) m else when (event) {
-                            is ChatEvent.Delta -> m.copy(text = m.text + event.text)
-                            is ChatEvent.Done -> m.copy(text = (if(BuildConfig.NATIVE_CORE_ENABLED)event.reply else AksaraIntelligenceV8.repairLegacyGuard(event.reply,event.sources)) +
-                                my.aksara.nativeapp.core.network.EvidenceIntegrity.formatSources(
-                                    event.sources,event.evidenceLevel),
-                                incomplete = false, provider = ProviderIdentity.normalize(event.provider),
-                                model = event.model.takeIf { it.isNotBlank() },
-                                researchStatus = event.researchStatus.takeIf { it.isNotBlank() },
-                                toolsUsed = event.toolsUsed.take(12),
-                                studioImageId = event.studioImageId,
-                                evidenceLevel = event.evidenceLevel,
-                                reviewApplied = event.reviewApplied,
-                                routingMode=event.nativeAudit["Access mode"]?:value.nativeTrace?.mode?:value.mode,
-                                thinkingTarget=value.nativeTrace?.effort?.takeIf{it.isNotBlank()},
-                                firstTokenMs=value.lastFirstTokenMs,
-                                durationMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,
-                                fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull())
-                        }
-                    }, providers = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providers.map { (id,status) -> id to if(id==event.provider) "online" else status } else value.providers,
-                        providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted,model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini",lastInference=ProviderCheckEvidence(200,android.os.SystemClock.elapsedRealtime()-inferenceStarted,System.currentTimeMillis(),"session_inference")) else row }) } else value.providerHealth,
-                        nativeTrace = if(event is ChatEvent.Done) value.nativeTrace?.let{trace->trace.copy(outcome=if(event.researchStatus=="native_unavailable")"unavailable" else "done",provider=event.provider,model=event.model,audit=event.nativeAudit,acceptedCoreSkills=event.acceptedCoreSkills?.filter{it in trace.coreSkills},http=200,latencyMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)} else value.nativeTrace,
-                        lastProvider = if(event is ChatEvent.Done) event.provider else value.lastProvider,
-                        lastModel = if(event is ChatEvent.Done) event.model else value.lastModel,
-                        lastResearchStatus = if(event is ChatEvent.Done) event.researchStatus else value.lastResearchStatus,
-                        lastToolsUsed = if(event is ChatEvent.Done) event.toolsUsed else value.lastToolsUsed,
-                        lastEvidenceLevel = if(event is ChatEvent.Done) event.evidenceLevel else value.lastEvidenceLevel,
-                        lastReviewApplied = if(event is ChatEvent.Done) event.reviewApplied else value.lastReviewApplied,
-                        completedRequests = if(event is ChatEvent.Done && event.researchStatus!="native_unavailable") value.completedRequests+1 else value.completedRequests,
-                         failedRequests = if(event is ChatEvent.Done && event.researchStatus=="native_unavailable") value.failedRequests+1 else value.failedRequests,
-                        lastRequestMs = if(event is ChatEvent.Done) android.os.SystemClock.elapsedRealtime()-inferenceStarted else value.lastRequestMs,
-                        responsePhase = if(event is ChatEvent.Done) "finalizing" else value.responsePhase) }
+                    mutable.update { value ->
+                        ChatInferenceReducer.apply(value, assistant.id, event, BuildConfig.NATIVE_CORE_ENABLED,
+                            elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
+                            wallMs = { System.currentTimeMillis() })
+                    }
                 }
                 // Release the shared inference scheduler before the native bridge makes any further network calls.
                 var handoffEvent:ChatEvent.Done?=null
