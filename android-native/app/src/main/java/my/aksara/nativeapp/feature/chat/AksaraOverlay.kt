@@ -123,7 +123,7 @@ import my.aksara.nativeapp.feature.tools.*
         fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
         val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
-        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
+        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio","game-hub")||compactConnection
         val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 460.dp else if(expandedProviderId=="opencode") 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
@@ -272,8 +272,6 @@ import my.aksara.nativeapp.feature.tools.*
                             FeatureRow("Chess","Catur dengan enjin Stockfish","chess-knight",height=64.dp){onNavigate("chess")}
                             Spacer(Modifier.height(8.dp))
                             FeatureRow("Cahaya vs Gelap","Arena aksi 2D · Cahaya dan Gelap","crossed-swords",height=64.dp){onNavigate("game")}
-                            Spacer(Modifier.height(8.dp))
-                            AksaraButton("Kembali ke Hub",{onNavigate("portal")},Modifier.fillMaxWidth(),height=38.dp)
                         }
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
