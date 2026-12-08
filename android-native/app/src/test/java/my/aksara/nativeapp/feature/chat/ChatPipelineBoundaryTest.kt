@@ -1,0 +1,73 @@
+package my.aksara.nativeapp.feature.chat
+
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.*
+import my.aksara.nativeapp.core.storage.Message
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatPipelineBoundaryTest {
+    @Test fun streamFlushAndCheckpointKeepIdentityAndNeverLoseDelta() = runTest {
+        val state = MutableStateFlow(ChatState(messages=listOf(
+            Message("user", "user", "q"), Message("answer","assistant","",incomplete=true))))
+        val saved = mutableListOf<Message>()
+        var current = true
+        val stream = ChatStreamCoordinator(state, "answer", { 20L }, { current }, { saved.add(it) })
+        val renderer = stream.startRenderer(this)
+        val checkpoint = stream.startCheckpoint(this)
+        stream.append("a")
+        stream.append("b")
+        advanceTimeBy(21)
+        assertEquals("ab",state.value.messages.last().text)
+        stream.append("c")
+        advanceTimeBy(5000)
+        assertEquals("abc", saved.last().text)
+        assertEquals("answer",saved.last().id)
+        assertEquals("q",state.value.messages.first().text)
+        current = false
+        advanceTimeBy(5000)
+        assertTrue(checkpoint.isCompleted)
+        renderer.cancelAndJoin()
+        stream.append("d")
+        stream.flush()
+        assertEquals("abcd",state.value.messages.last().text)
+        assertEquals(1,saved.size)
+    }
+
+    @Test fun providerProbeSupersedesMetadataRefreshAndDeduplicatesActiveProbe() = runTest {
+        val state = MutableStateFlow(ChatState())
+        val old = CompletableDeferred<JSONObject>()
+        val fresh = CompletableDeferred<JSONObject>()
+        val calls = mutableListOf<Boolean>()
+        val owner = ChatProviderRefreshCoordinator(this,state,{ probe ->
+            calls.add(probe)
+            if(probe) fresh.await() else old.await()
+        }, { testScheduler.currentTime })
+        val first = owner.refreshProviders()
+        runCurrent()
+        assertSame(first,owner.refreshProviders())
+        val probe = owner.refreshProviders(true)
+        runCurrent()
+        assertSame(probe,owner.refreshProviders())
+        assertEquals(listOf(false,true),calls)
+        assertTrue(first.isCancelled)
+        fresh.complete(JSONObject().put("providers",JSONArray().put(JSONObject().put("id","gemini").put("status","online").put("http",200))))
+        probe.join()
+        assertEquals(listOf("gemini" to "online"),state.value.providers)
+        assertFalse(state.value.providerRefreshing)
+        assertNotNull(state.value.providerHealth)
+    }
+
+    @Test fun failedProviderRefreshClearsStaleEvidence() = runTest {
+        val state = MutableStateFlow(ChatState(providers=listOf("gemini" to "online")))
+        val owner = ChatProviderRefreshCoordinator(this,state,{ throw java.io.IOException("Backend unreachable") }, { testScheduler.currentTime })
+        owner.refreshProviders().join()
+        assertEquals(listOf("backend" to "Backend unreachable"),state.value.providers)
+        assertNull(state.value.providerHealth)
+        assertFalse(state.value.providerRefreshing)
+    }
+}

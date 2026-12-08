@@ -371,16 +371,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(backgroundChat)ChatForegroundService.start(getApplication<Application>(),requestId)
         requestJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             // Every delta remains recoverable; only UI publishes are batched to frames.
-            val pending = StreamDeltaBuffer { slice ->
-                mutable.update { value ->
-                    val index = value.messages.indexOfLast { it.id == assistant.id }
-                    if (index < 0) value else {
-                        val updated = value.messages.toMutableList()
-                        updated[index] = updated[index].copy(text = updated[index].text + slice)
-                        value.copy(messages = updated)
-                    }
-                }
-            }
+            val pending = ChatStreamCoordinator(mutable, assistant.id,
+                streamInterval = { NativeResourceGovernor.streamInterval(getApplication<Application>()) },
+                isCurrentRequest = { activeRequestId == requestId },
+                saveCheckpoint = { current -> archiveMutex.withLock { check(storageReadable); store.saveStreamingCheckpoint(current) } })
             var renderer: Job? = null
             var checkpoint: Job? = null
             var inferenceStarted = android.os.SystemClock.elapsedRealtime()
@@ -859,28 +853,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             .put("longitude", round(loc.longitude * 100.0) / 100.0))
                     }
                 }
-                renderer = launch {
-                    while (isActive) {
-                        delay(NativeResourceGovernor.streamInterval(getApplication<Application>()))
-                        pending.flush()
-                    }
-                }
+                renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "connecting") }
                 inferenceStarted = android.os.SystemClock.elapsedRealtime()
-                checkpoint=launch {
-                    var savedChars=0
-                    while(isActive){
-                        delay(5000)
-                        if(activeRequestId!=requestId)break
-                        pending.flush() // Include all received text in the durable checkpoint.
-                        val current=state.value.messages.lastOrNull{it.id==assistant.id}
-                        if(current!=null&&current.incomplete&&current.text.length>savedChars){
-                            try{archiveMutex.withLock{check(storageReadable);store.saveStreamingCheckpoint(current)};savedChars=current.text.length}
-                            catch(e:CancellationException){throw e}catch(_:Exception){} // final save retains visible text
-                        }
-                    }
-                }
+                checkpoint = pending.startCheckpoint(this)
                 var sawFirstDelta = false
                 var finishedEvent:ChatEvent.Done?=null
                 val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
