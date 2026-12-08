@@ -60,6 +60,7 @@ import my.aksara.nativeapp.feature.chat.AdaptiveComposerLayout
 import my.aksara.nativeapp.feature.chat.AksaraComposerPlaceholder
 import my.aksara.nativeapp.feature.chat.AksaraSendGlyph
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
+import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
@@ -657,7 +658,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); vm.mainDraft = value; dialog="" }
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
-    val scene = backdrop
+    val flatTheme=aksaraFlatTheme()
+    val rootScene=LocalWorkspaceSceneBackdrop.current
+    val localScene=remember { HazeState() }
+    val scene = if(flatTheme) rootScene ?: localScene else backdrop
     val margins = aksaraDeviceMargins()
     val stateColor by animateColorAsState(when(vm.status) {
         "Ready" -> green; "Error" -> Color(0xFFE07A88); "Stopped" -> muted; else -> gold
@@ -670,7 +674,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
     if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
-    Column(Modifier.fillMaxSize().aksaraModalForeground(focusVisible).imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
+    Column(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier).aksaraModalForeground(focusVisible && !flatTheme).imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Spacer(Modifier.height(5.dp))
@@ -1295,7 +1299,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
-                "Settings" -> Modifier.weight(1f,fill=false)
+                "Settings","Cortex Hub" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())

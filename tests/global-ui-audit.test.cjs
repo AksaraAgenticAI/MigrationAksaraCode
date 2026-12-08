@@ -61,21 +61,21 @@ test("Global UI audit runs inside existing source-check and is documented",()=>{
   assert.match(read("AGENTS.md"),/Global UI Compliance Audit/);
 });
 
-test("In-app modal optics sample wallpaper without capturing foreground UI",()=>{
+test("In-app modal optics preserve wallpaper-only focus and restore flat theme scenes",()=>{
   const chat=read(main+"feature/chat/AksaraScreen.kt");
   const dashboard=read(main+"feature/today/TodayScreen.kt");
   const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   const voice=read(main+"feature/voice/VoiceScreen.kt");
-  assert.match(chat,/val todayBackdrop=workspaceBackdrop/);
-  assert.match(chat,/val scene = backdrop/);
-  assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible\)/);
-  assert.match(chat,/aksaraModalForeground\(focusVisible\)/);
-  assert.match(dashboard,/val scene=wallpaperBackdrop/);
-  assert.match(cortex,/val scene = backdrop/);
-  assert.match(voice,/val voiceScene=voiceBackdrop/);
+  assert.match(chat,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
+  assert.match(chat,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
+  assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible && !flatTheme\)/);
+  assert.match(chat,/aksaraModalForeground\(focusVisible && !flatTheme\)/);
+  assert.match(dashboard,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
+  assert.match(cortex,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
+  assert.match(voice,/val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   for(const code of [chat,dashboard,cortex,voice]){
     assert.match(code,/aksaraModalForeground\(/);
-    assert.doesNotMatch(code,/hazeSource\((?:scene|workspaceScene|todayBackdrop|voiceScene)\b/);
+    assert.match(code,/flatTheme && [^\n]*hazeSource\((?:scene|workspaceScene|todayBackdrop|voiceScene)\b/);
   }
 });
 test("Camera mode rail preserves capabilities and centers the selected page",()=>{
@@ -103,7 +103,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(camera,/CameraLiveGlassSource\(cameraGlassFrame,cameraBackdrop,Modifier\.matchParentSize\(\)\)/);
   assert.match(camera,/LocalBackdrop provides cameraBackdrop/);
   assert.match(camera,/LocalWorkspaceOpticsReady provides \(glassEnabled && glassReady && recording==null\)/);
-  assert.match(camera,/!mode\.isHighSpeed && \(!busy \|\| \(recording!=null && !liveVideoEnabled\)\)/);
+  assert.match(camera,/!mode\.isHighSpeed && !liveVideoEnabled && \(!busy \|\| recording!=null\)/);
   assert.match(glass,/source\.bitmap/);
   assert.match(glass,/repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
   assert.match(glass,/NativeResourceGovernor\.allowExtraWork\(context\)/);
@@ -112,4 +112,24 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(glass,/AksaraGlassSurface\(modifier/);
   assert.match(glass,/role=if\(ready\)LiquidGlassRole\.Floating else LiquidGlassRole\.Row/);
   assert.doesNotMatch(glass,/PixelCopy|ImageAnalysis\.Builder|ImageCapture\.Builder|VideoCapture\.withOutput|RuntimeShader/);
+});
+
+test("Post-release refinement keeps fixed directories, direct setup and shared provider icons",()=>{
+  const mcp=read(main+"feature/chat/McpAdaptiveContent.kt");
+  const settings=read(main+"feature/chat/AksaraSettings.kt");
+  const glyph=read(main+"feature/chat/AdaptiveNeuralMotion.kt");
+  const hub=read(main+"feature/chat/AksaraHub.kt");
+  const camera=read(main+"feature/chat/CameraVisionDialog.kt");
+  const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
+  assert.ok(mcp.includes('if (customOpen) "Custom MCP" else "MCP Plugins"'));
+  assert.ok(mcp.includes('if (customOpen) Modifier.verticalScroll(rememberScrollState()) else Modifier'));
+  assert.ok(mcp.includes('filterNot { it.id == "public-huggingface" }'));
+  assert.ok(mcp.includes('status != "Connected"'));
+  assert.ok(settings.includes('Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)'));
+  assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
+  assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
+  assert.ok(skills.includes('OfficialSkillLibrary.organizations.forEach'));
+  assert.ok(camera.includes('if(effects.isEmpty()) effects.add(CameraLiveFilter.ORIGINAL.videoEffect())'));
+  assert.ok(camera.includes('ownedEffect?.setEffects(listOf(liveVideoFilter.videoEffect()))'));
+  assert.ok(camera.includes('if (liveRequested && recording == null) liveVideoEnabled = false'));
 });

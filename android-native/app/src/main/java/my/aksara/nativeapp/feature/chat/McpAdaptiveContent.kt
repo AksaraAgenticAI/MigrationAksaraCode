@@ -29,18 +29,24 @@ import org.json.JSONObject
 /** Attachment entry point; MCP execution retains explicit per-call approval. */
 @Composable
 internal fun McpPluginsDialog(onClose: () -> Unit) {
+    var customOpen by remember { mutableStateOf(false) }
+    val back: () -> Unit = { if (customOpen) customOpen = false else onClose() }
+    androidx.activity.compose.BackHandler(enabled = customOpen) { customOpen = false }
     AksaraGlassModal(onClose = onClose, preferredHeight = 520.dp) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AksaraDialogHeader("MCP Plugins", onBack = onClose)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                McpAdaptiveContent()
+        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AksaraDialogHeader(if (customOpen) "Custom MCP" else "MCP Plugins", onBack = back)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val rowHeight = ((maxHeight - 36.dp - 28.dp) / 7).coerceIn(34.dp, 44.dp)
+                Column(Modifier.fillMaxSize().then(if (customOpen) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+                    McpAdaptiveContent(customOpen, { customOpen = true }, rowHeight)
+                }
             }
         }
     }
 }
 
 @Composable
-internal fun McpAdaptiveContent() {
+internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, rowHeight: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
     val service = remember(context) { McpIntegrationService.get(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -69,14 +75,14 @@ internal fun McpAdaptiveContent() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    var customOpen by remember { mutableStateOf(false) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
 
-    // Parent Adaptive modal owns the vertical scroll.
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        McpPublicCatalog.entries.forEach { entry ->
+    // The fixed directory and scrollable setup are exclusive pages.
+    Column(Modifier.fillMaxWidth().aksaraMotionEntrance(customOpen, enabled = !busy), verticalArrangement = Arrangement.spacedBy(if (customOpen) 8.dp else 4.dp)) {
+        if (!customOpen) {
+        McpPublicCatalog.entries.filterNot { it.id == "public-huggingface" }.forEach { entry ->
             val saved = savedServers.any { it.id == entry.id }
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp),
+            Row(Modifier.fillMaxWidth().height(rowHeight).padding(horizontal = 6.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 McpProviderMark(entry, Modifier.size(ProviderListIconSize))
@@ -123,8 +129,8 @@ internal fun McpAdaptiveContent() {
                 }
             }
         }
-        AksaraButton("Custom MCP", { customOpen = !customOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
-        if (customOpen) {
+        AksaraButton("Custom MCP", { status = ""; output = ""; onCustomOpen() }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+        } else {
         McpInput("Server name", name, { name = it })
         McpInput("HTTPS endpoint", endpoint, { endpoint = it })
         McpInput("Bearer token · optional", token, { token = it }, secret = true)
@@ -309,7 +315,10 @@ internal fun McpAdaptiveContent() {
             }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
         }
         }
-        if (status.isNotBlank()) AksaraText(status, size = 10f, color = AksaraUnifiedGlass.primary)
+        if (status.isNotBlank() && status != "Connected") {
+            if (customOpen) AksaraText(status, size = 10f, color = AksaraUnifiedGlass.primary)
+            else LaunchedEffect(status) { android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_SHORT).show() }
+        }
         if (output.isNotBlank()) {
             AksaraText("Tool result", size = 10.5f, weight = 650)
             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
