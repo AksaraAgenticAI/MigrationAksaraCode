@@ -49,13 +49,13 @@ internal object CameraPhotoStudio {
         val transformed=if(rotation!=0||mirror) Bitmap.createBitmap(input,0,0,input.width,input.height,
             Matrix().apply{if(mirror)postScale(-1f,1f);postRotate(rotation.toFloat())},true) else input
         try{
-            if(ratio==null)transformed.copy(Bitmap.Config.ARGB_8888,false)
+            if(ratio==null)requireNotNull(transformed.copy(Bitmap.Config.ARGB_8888,false))
             else {
                 require(ratio>0f)
                 val w=min(transformed.width,(transformed.height*ratio).roundToInt()).coerceAtLeast(1)
                 val h=min(transformed.height,(transformed.width/ratio).roundToInt()).coerceAtLeast(1)
                 val crop=Bitmap.createBitmap(transformed,(transformed.width-w)/2,(transformed.height-h)/2,w,h)
-                if(crop===transformed)crop.copy(Bitmap.Config.ARGB_8888,false) else crop
+                if(crop===transformed)requireNotNull(crop.copy(Bitmap.Config.ARGB_8888,false)) else crop
             }
         }finally{if(transformed!==input)transformed.recycle()}
     }
@@ -66,7 +66,7 @@ internal object CameraPhotoStudio {
         val w=((input.width*scale).roundToInt().coerceAtLeast(2)/2)*2
         val h=(input.height*scale).roundToInt().coerceAtLeast(2)
         val scaled=Bitmap.createScaledBitmap(input,w,h,true)
-        val detectorInput=scaled.copy(Bitmap.Config.RGB_565,false)
+        val detectorInput=requireNotNull(scaled.copy(Bitmap.Config.RGB_565,false))
         if(scaled!==input)scaled.recycle()
         val faces=arrayOfNulls<FaceDetector.Face>(8)
         val count=try{FaceDetector(w,h,faces.size).findFaces(detectorInput,faces)}finally{detectorInput.recycle()}
@@ -82,7 +82,7 @@ internal object CameraPhotoStudio {
         val lift=light.coerceIn(0f,1f)*12f
         val width=input.width;val height=input.height
         val pixels=IntArray(width*height);input.getPixels(pixels,0,width,0,0,width,height)
-        val result=input.copy(Bitmap.Config.ARGB_8888,true)
+        val result=requireNotNull(input.copy(Bitmap.Config.ARGB_8888,true))
         val row=IntArray(width)
         try{
             for(y in 0 until height){
