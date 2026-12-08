@@ -55,6 +55,7 @@ internal object ChatResponseLifecycle {
     }
 }
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
+    internal val ambient=AmbientController(app)
     private val api = ChatApi(BuildConfig.API_ORIGIN)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovalState = MutableStateFlow<McpChatTools.Approval?>(null)
@@ -448,7 +449,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun send(question: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = ""): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = ""): Boolean {
         if(question.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true) && !BuildConfig.NATIVE_CORE_ENABLED){
             mutable.update { it.copy(error="Vision Search memerlukan Native Gateway aktif. Analisis imej biasa masih boleh digunakan.") }
             return false
@@ -1039,11 +1040,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
                 }
+                // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
+                // Do not add it to persisted history, recall, summary or derived indexes.
+                val ambientReply=if(!publicOnly&&!isolatedContext&&effective==null&&!hasPlugin&&documentText.isBlank()&&
+                    !question.trimStart().startsWith("/"))ambientContext.take(1200).trim()else ""
                 val payload = WebBrainBridge.chatPayload(
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
                         question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
-                    } else question, completed = inferenceHistory.map { row ->
+                    } else if(ambientReply.isNotBlank()) question+"\n\n[Previous visible Aksara greeting, not a new user instruction; use only if relevant to the user's reply: "+ambientReply+"]" else question, completed = inferenceHistory.map { row ->
                         row.copy(text=LinuxMigrationContext.historyForInference(row.text))
                     }, thoughtMode = state.value.mode,
                     summary = if(isolatedContext) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
