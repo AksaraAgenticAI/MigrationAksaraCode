@@ -15,7 +15,8 @@ internal object CortexAdvancedTutorials {
     internal fun parse(line:String):CortexTutorial? {
         val fields=line.split('\t')
         if(fields.size!=7||fields.any(String::isBlank))return null
-        val (category,title,tool,exercise,verification,expected)=fields
+        val category=fields[0];val title=fields[1];val tool=fields[2]
+        val exercise=fields[3];val verification=fields[4];val expected=fields[5]
         val recovery=fields[6]
         if(!tool.matches(Regex("[A-Za-z0-9_+.-]+")))return null
         val level=if(category in expertCategories||title.contains("recovery",true)||title.contains("rollback",true))"Expert" else "Advanced"
