@@ -96,6 +96,8 @@ const val WelcomeText = "Good to see you, curious mind."
 }
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val ambientOpening by vm.ambient.state.collectAsStateWithLifecycle()
+    val ambientEpoch by AmbientAppEntry.epoch.collectAsStateWithLifecycle()
     val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.loaded,state.busy){
@@ -336,6 +338,19 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlayVisible by remember { mutableStateOf(false) }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
+    val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val ambientAnchor=state.messages.lastOrNull()?.id
+    var ambientReplyVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(ambientEpoch,state.loaded,state.busy,ambientAnchor,state.memoryEnabled,currentPage,todayOpen,overlayVisible,cameraVisionOpen,pendingMcp,pendingRemoteSelection.isNotEmpty(),attachmentLoading) {
+        if(ambientEpoch<=0L||!state.loaded||state.busy||currentPage!=chatPage||todayOpen||overlayVisible||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading)return@LaunchedEffect
+        ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            vm.ambient.prepare(ambientEpoch,ambientAnchor,state.memoryEnabled,state.messages.isNotEmpty()||state.archive.isNotEmpty())
+            while(vm.ambient.state.value?.let{it.epoch==ambientEpoch&&it.anchor==ambientAnchor&&it.typing}==true) {
+                kotlinx.coroutines.delay(420L)
+                vm.ambient.reveal(ambientEpoch)
+            }
+        }
+    }
     val dashboardFocus by aksaraModalFocusProgress(todayOpen)
     val dashboardFocusVisible=todayOpen || dashboardFocus>.001f
     // Do not recompose the whole pager for each IME animation pixel.
@@ -398,8 +413,11 @@ const val WelcomeText = "Good to see you, curious mind."
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide)
+        val opening=vm.ambient.state.value
+        val ambientReply=if(ambientReplyVisible&&!overlayVisible&&attachments.isEmpty()&&guide.isBlank())opening?.replyContext(vm.state.value.messages.lastOrNull()?.id,q).orEmpty()else ""
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,ambientContext=ambientReply)
         if (accepted) {
+            opening?.let{vm.ambient.consume(it.epoch)}
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
             attachments = emptyList()
@@ -442,7 +460,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onRestore = {clearPlugins();vm.restore()}, onRestoreSession = {id->clearPlugins();vm.restoreSession(id)}, onClear = {if(vm.clearScreen())clearPlugins()},
         onNewSession={
             if(attachments.isNotEmpty() || attachmentLoading || pendingRemoteSelection.isNotEmpty() || pluginLoading)false
-            else if(vm.clearScreen()){clearPlugins();true}else false
+            else if(vm.clearScreen()){vm.ambient.hide(ambientEpoch);clearPlugins();true}else false
         },
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
         attachmentLoading = attachmentLoading,
@@ -459,6 +477,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onOpenLinux={navigation.linux()},
         onOpenToday={navigateDashboard(todayPage)},
         screenActive=currentPage==chatPage && !todayOpen,
+        ambientEnabled=true,ambientOpening=ambientOpening?.takeIf{it.epoch==ambientEpoch},onAmbientReplyVisible={ambientReplyVisible=it},
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
@@ -578,7 +597,8 @@ const val WelcomeText = "Good to see you, curious mind."
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
-    onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
+    onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
+     ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={}) {
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val rootScene=LocalWorkspaceSceneBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -630,6 +650,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val list = rememberLazyListState()
     var autoFollow by rememberSaveable { mutableStateOf(true) }
     var checkpointRestored by rememberSaveable { mutableStateOf(false) }
+    val ambientVisible=ambientOpening?.let{it.visible.isNotEmpty()&&!it.consumed&&it.anchor==state.messages.lastOrNull()?.id}==true
+    LaunchedEffect(ambientVisible,autoFollow,screenActive,overlay) { onAmbientReplyVisible(ambientVisible&&autoFollow&&screenActive&&overlay==null) }
+    DisposableEffect(Unit){onDispose{onAmbientReplyVisible(false)}}
     LaunchedEffect(state.loaded) {
         if(!state.loaded || checkpointRestored)return@LaunchedEffect
         state.restoredWorkspace?.let{saved->
@@ -700,7 +723,7 @@ const val WelcomeText = "Good to see you, curious mind."
             }
     }
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length,
-        state.busy, state.responsePhase, state.executionTools, autoFollow,checkpointRestored) {
+        state.busy, state.responsePhase, state.executionTools, autoFollow,checkpointRestored,ambientOpening?.epoch,ambientOpening?.revealed,ambientOpening?.typing) {
         if (checkpointRestored && autoFollow && state.messages.isNotEmpty()) {
             withFrameNanos { }
             val last = list.layoutInfo.totalItemsCount - 1
@@ -830,8 +853,14 @@ const val WelcomeText = "Good to see you, curious mind."
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                             LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                                if(state.messages.isEmpty()) item { AksaraChatBubble(Message("welcome","assistant",WelcomeText,fixedTimestamp?:System.currentTimeMillis()),fixedTimestamp=fixedTimestamp,initial=true) }
-                                if(state.messages.isNotEmpty()) item { AksaraChatBubble(Message("welcome-expanded","assistant",WelcomeText,fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp) }
+                                // Keep the historical leading slot so saved scroll and jump indexes remain valid.
+                                item(key="welcome-slot") {
+                                    if(ambientEnabled) {
+                                        if(ambientOpening?.anchor==null&&ambientOpening!=null) AmbientBubbles(ambientOpening,fixedTimestamp)
+                                        else Spacer(Modifier.height(0.dp))
+                                    } else if(state.messages.isEmpty()) AksaraChatBubble(Message("welcome","assistant",WelcomeText,fixedTimestamp?:System.currentTimeMillis()),fixedTimestamp=fixedTimestamp,initial=true)
+                                    else AksaraChatBubble(Message("welcome-expanded","assistant",WelcomeText,fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp)
+                                }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     if(state.busy && message.role=="assistant" && message.id==state.messages.lastOrNull()?.id) LiveExecutionCard(state)
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
@@ -861,6 +890,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
+                                    if(ambientEnabled&&ambientOpening?.anchor==message.id) AmbientBubbles(ambientOpening,fixedTimestamp)
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
