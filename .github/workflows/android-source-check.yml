@@ -143,6 +143,18 @@ jobs:
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
         run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug
+      - name: Record actual Forge JVM conformance evidence
+        if: ${{ !cancelled() }}
+        run: |
+          python3 forge/product-evidence.py android-native/app/build/test-results/testDebugUnitTest/TEST-my.aksara.nativeapp.feature.chat.ForgeProductConformanceTest.xml "$RUNNER_TEMP/forge-product-evidence/product.json"
+      - name: Upload Forge product evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-product-evidence
+          path: ${{ runner.temp }}/forge-product-evidence/product.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify real E5 ONNX CPU inference
         run: |
           set -euo pipefail
