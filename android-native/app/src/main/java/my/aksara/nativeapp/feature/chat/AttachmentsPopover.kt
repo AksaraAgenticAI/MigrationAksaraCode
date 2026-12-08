@@ -2,8 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,9 +19,8 @@ internal data class AttachmentMenuItem(val label:String,val category:String,val 
 internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Camera Vision","CameraVision","camera"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
-    AttachmentMenuItem("Videos","Video","attachment-film"),
-    AttachmentMenuItem("Audio","Audio","attachment-waveform"),
-    AttachmentMenuItem("Document","Dokumen","document-intelligence"),
+
+    AttachmentMenuItem("Documents","Dokumen","document-intelligence"),
     AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
     AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )
@@ -38,20 +36,27 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 
 @Composable
 internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit) {
+    var closing by remember { mutableStateOf(false) }
+    val motion=aksaraMotionAllowed()
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    fun dismiss() { if(motion) closing=true else onDismiss() }
+    LaunchedEffect(closing) {
+        if(closing) { kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong()); latestDismiss() }
+    }
     val density=androidx.compose.ui.platform.LocalDensity.current
     val gap=with(density){8.dp.roundToPx()}
     val position=remember(gap){object:PopupPositionProvider {
         override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset =
             attachmentPopupPosition(anchorBounds,windowSize,popupContentSize,gap)
     }}
-    Popup(popupPositionProvider=position,onDismissRequest=onDismiss,
+    Popup(popupPositionProvider=position,onDismissRequest={dismiss()},
         properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
-        AksaraGlassSurface(Modifier.width(220.dp),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.width(220.dp).aksaraAttachmentEntrance(closing),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 attachmentMenuItems.forEach { item ->
                     Row(Modifier.fillMaxWidth().height(45.dp)
                         .semantics { role=Role.Button }
-                        .aksaraBouncyClick { when(item.category) { "Plugins" -> onPlugins(); "McpPlugins" -> onMcpPlugins(); "CameraVision" -> { onDismiss(); onCameraVision() }; else -> { onDismiss(); onPick(item.category) } } },
+                        .aksaraBouncyClick(enabled=!closing) { when(item.category) { "Plugins" -> onPlugins(); "McpPlugins" -> onMcpPlugins(); "CameraVision" -> { onDismiss(); onCameraVision() }; else -> { onDismiss(); onPick(item.category) } } },
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent) {
                             AksaraIcon(item.icon,Modifier.align(Alignment.Center).size(20.dp),AksaraUnifiedGlass.primary)

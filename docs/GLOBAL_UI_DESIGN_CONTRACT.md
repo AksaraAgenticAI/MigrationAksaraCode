@@ -1,0 +1,34 @@
+# Aksara Global UI Design Contract
+
+Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Dashboard, plugins, Studio, settings, media and consent windows. This is a merge requirement, not a suggestion.
+
+## Locked design system
+
+- Reuse Attachment-style Liquid Glass: shared Floating/Modal optical material, light tint, transparency, minimal nested glass and no hard white outline.
+- Reuse Liquid Glass Focus and AksaraMotion/Spring Motion. Keep the active modal sharp, defocus the underlying scene, preserve focus across nested routes, and reverse on dismissal. Respect reduced motion, resource budget and platform blur limitations.
+- Use neutral white/black foreground/accent according to Light/Dark; never gold. Preserve official brand colours and meaningful semantic status colours. Do not alter wallpaper when changing theme.
+- Use bundled native vector icons and existing AksaraIcon registry, with meaningful accessibility descriptions. No emoji, Unicode glyphs, chevrons or remote URL-based icons as substitutes. Official provider marks share ProviderListIconSize (23dp), retain aspect ratio and native branding.
+- Reuse global typography, header, back navigation, spacing, radius, scroll and sizing. No redundant back buttons or unnecessary explanations. English default; retain necessary permission, safety and data-disclosure text.
+- No second design, blur, or motion engine. Preserve existing functionality, accessibility, consent, input trapping, navigation and lifecycle.
+- Fullscreen camera/media surfaces and Android system pickers may have distinct functional presentation; their in-app controls still follow the icon, theme and motion contract. Native windows use the shared platform-focus helper where supported; never fake successful blur.
+- Existing protected literary layouts are not silently redesigned.
+
+## Mandatory merge gate
+
+1. Inspect the changed UI and its integration against every item above.
+2. Run the Global UI Compliance Audit inside Android Source Checks: the architecture tests plus changed-source lint against the PR base. A detected new violation fails source-check. Do not suppress or weaken the check to get green.
+3. Record manual review evidence in the PR: impacted routes, Light/Dark, layout on compact/large screens, modal opening/closing and nesting, focus/scroll/input, accessibility and performance. Record any untested items honestly. Physical-device checks are separate; a reviewer may explicitly defer device checks to the Basic APK QA without claiming visual verification.
+4. Obtain review of the evidence before merge. CI green is necessary, not sufficient for aesthetic or runtime correctness.
+5. Any exception requires explicit owner approval with exact file, reason and scope; update the contract/test only when approved.
+
+## Automation coverage and limitations
+
+The source gate detects specific new Kotlin patterns (legacy gold tokens, hard white outlines, obvious glyph/emoji icons, literal remote icon URLs, raw dialogs without the shared focus hook) and checks key shared components/integration. It does not parse every Kotlin expression or measure actual appearance. Legacy code is not silently rewritten by the gate; new or modified UI must still undergo manual review. No automatic check can prove visual consistency, icon alignment or real frame rate.
+
+Local verification:
+```sh
+node --test tests/global-ui-audit.test.cjs
+UI_AUDIT_BASE=$(git merge-base HEAD main) node scripts/global-ui-audit.cjs
+```
+
+The existing Android Source Checks workflow runs both commands. No additional APK build, Workstation cache change, or release workflow is introduced.

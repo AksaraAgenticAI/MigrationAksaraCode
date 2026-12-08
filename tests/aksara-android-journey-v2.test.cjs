@@ -131,10 +131,11 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
   assert.doesNotMatch(overview,/AdaptiveNeuralOverview\(state,/);
   assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
-  assert.match(overview,/providerDisplayOrder\.chunked\(2\)/);
+  assert.match(overview,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
+   assert.doesNotMatch(overview,/providerDisplayOrder\.chunked\(2\)/);
   assert.match(provider,/val crow=indexOf\("crowllm"\)[\s\S]*?val kilo=indexOf\("kilo"\)[\s\S]*?this\[crow\]=this\[kilo\][\s\S]*?this\[kilo\]=current/);
   const brandIcons=readUi(chat+"ProviderBrandIcon.kt");
-  assert.match(provider,/ProviderBrandIcon\(expandedId,Modifier\.size\(19\.dp\)/);
+  assert.match(provider,/ProviderBrandIcon\(expandedId,Modifier\.size\(ProviderListIconSize\)/);
   assert.match(readUi(chat+"AdaptiveNeuralMotion.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(13\.dp\)/);
   const faviconBundler=fs.readFileSync(path.join(__dirname,"../android-native/tools/bundle_provider_favicons.py"),"utf8");
   const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
@@ -189,7 +190,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"),"utf8");
  assert.match(design,/val samplesBackdrop = optical \|\| material == LiquidGlassRole\.Bubble/);
  assert.match(design,/val bubbleBlur = 3\.dp/);
- assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?material == LiquidGlassRole\.Modal/);
+ assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?ime -> 2\.dp[\s\S]*?!useShader && optical -> 6\.dp/);
  assert.doesNotMatch(design,/material == LiquidGlassRole\.Bubble -> 3\.dp/);
  assert.doesNotMatch(cortex,/blur=3\.dp/);
  assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeEffect\(haze,effectStyle\)/);

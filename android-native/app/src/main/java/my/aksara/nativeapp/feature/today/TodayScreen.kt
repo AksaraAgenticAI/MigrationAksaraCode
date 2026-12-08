@@ -318,6 +318,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val fallbackBackdrop=remember { HazeState() }
     val wallpaperBackdrop=modalBackdrop ?: fallbackBackdrop
     val scene=remember { HazeState() }
+    val detailFocus by aksaraModalFocusProgress(active && detailWindow!=null)
     val imeInsets=WindowInsets.ime
     val density=LocalDensity.current
     val imeOpen by remember(imeInsets,density){derivedStateOf{imeInsets.getBottom(density)>0}}
@@ -325,7 +326,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
         Box(Modifier.fillMaxSize()) {
             // Capture the dashboard only when a modal needs it; never capture its own overlay.
-            Box(Modifier.fillMaxSize().then(if(active && detailWindow!=null)Modifier.hazeSource(scene) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(active && (detailWindow!=null || detailFocus>.001f))Modifier.hazeSource(scene) else Modifier)) {
             if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
             val refreshModifier=Modifier.pointerInput(active,detailWindow) {
                 if(active && detailWindow==null) {
@@ -490,6 +491,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 }
             }
             } // Dashboard scene ends before the overlay.
+            AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
             if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
             if(!showLocationDialog) {
                 TodayDetailWindow(

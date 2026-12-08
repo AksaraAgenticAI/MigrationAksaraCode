@@ -165,7 +165,6 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
-        material == LiquidGlassRole.Modal -> if(useShader) 10.dp else 14.dp
         ime -> 2.dp
         !useShader && optical -> 6.dp
         else -> 1.dp
@@ -173,8 +172,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val tone = surfaceTint ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.background
-        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)Color(0x650B1722) else AksaraThemeState.background.copy(alpha=.97f)
-        LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.background.copy(alpha=.94f)
+        LiquidGlassRole.Modal, LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.background.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else if(AksaraThemeState.isLight)Color(0xFFF5F5F5) else Color(0xFF101010)
         LiquidGlassRole.Bubble -> bubbleTint ?: if(AksaraThemeState.isDefault)Color(0x65091320) else AksaraUnifiedGlass.assistantBubble
         else -> Color.Transparent
@@ -183,14 +181,13 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     // Default-theme modal shells stay borderless like Floating attachment surfaces.
     // Explicit composition-local accents remain available for intentionally outlined controls.
     val selected = if(material == LiquidGlassRole.Content && border == Color.Transparent) null
-        else if(material == LiquidGlassRole.Modal && AksaraThemeState.isDefault && accent == null) null
+        else if(optical && accent == null) null
         else accent ?: border.takeIf { it.alpha >= .8f }
     // Default Liquid Glass stays borderless at the optical rim; a white hairline
     // reads as a hard outline and breaks the continuous frosted-glass material.
-    // Explicit local accents remain available, and Light/Dark retain a restrained edge.
+    // Explicit local accents remain available across all themes.
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
-        else if(optical && !AksaraThemeState.isDefault) Modifier.border(.5.dp,AksaraUnifiedGlass.edge.copy(alpha=if(useShader).17f else .25f),shape)
         else Modifier
     val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
     Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
@@ -340,4 +337,12 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
         else->color
     }
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
+}
+
+/** A sibling of the source and modal, never part of either optical layer. */
+@Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
+    if(progress<=.001f)return
+    val strength=progress.coerceIn(0f,1f)
+    val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=(20f*strength).dp,noiseFactor=0f)}
+    Box(modifier.then(Modifier.hazeEffect(scene,style)).background(Color.Black.copy(alpha=.04f*strength)))
 }

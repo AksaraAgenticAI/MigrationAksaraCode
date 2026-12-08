@@ -109,7 +109,7 @@ import my.aksara.nativeapp.core.design.*
                 }
             }catch(e:CancellationException){throw e}catch(_:Exception){failure=true}finally{loading=false}
         }
-        AlertDialog(onDismissRequest={preview=false},title={Text(filename)},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        AlertDialog(onDismissRequest={preview=false},title={AksaraNativeWindowFocus();Text(filename)},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             if(loading)Text("Loading…")
             if(failure)Text("Preview tidak tersedia. Gunakan Open With.")
             bitmap?.let{Image(it.asImageBitmap(),contentDescription=filename,modifier=Modifier.fillMaxWidth().heightIn(max=340.dp))}
@@ -133,7 +133,7 @@ import my.aksara.nativeapp.core.design.*
                 else if(mime.startsWith("image/")&&!member.name.endsWith(".gif",true))bitmap=withContext(Dispatchers.IO){ArtifactReadPreview.image(member)}
             }catch(e:CancellationException){throw e}catch(_:Exception){failure=true}
         }
-        AlertDialog(onDismissRequest={memberPreview=null},title={Text(member.name)},text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+        AlertDialog(onDismissRequest={memberPreview=null},title={AksaraNativeWindowFocus();Text(member.name)},text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
             if(failure)Text("Preview tidak tersedia.")
             if(playMember)AndroidView(factory={ctx->VideoView(ctx).apply{setVideoPath(member.absolutePath);setMediaController(MediaController(ctx).also{it.setAnchorView(this)});setOnPreparedListener{start()};setOnErrorListener{_,_,_->failure=true;true}}},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
             else if(mime.startsWith("video/")||mime.startsWith("audio/"))TextButton(onClick={playMember=true}){Text("Play")}

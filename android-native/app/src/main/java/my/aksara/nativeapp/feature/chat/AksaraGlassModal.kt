@@ -22,9 +22,11 @@ internal object AksaraModalStyle {
     val radius = 27.dp
     val blur = 4.dp
     val border get()=AksaraThemeState.edge.copy(alpha=.9f)
-    val scrim get()=if(AksaraThemeState.isLight)Color.Black.copy(alpha=.18f) else Color.White.copy(alpha=.12f)
+    val scrim get()=Color.Black.copy(alpha=.025f)
     val side = 21.dp
 }
+
+private val LocalModalDismiss=staticCompositionLocalOf<((()->Unit)->Unit)?>{null}
 
 /** Shared, centered Liquid Glass shell for Search Hub and Settings. */
 @Composable
@@ -36,6 +38,13 @@ internal fun AksaraGlassModal(
 ) {
     val margins = aksaraDeviceMargins()
     val haze = LocalBackdrop.current
+    var closing by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val latestClose by rememberUpdatedState(onClose)
+    val motion=aksaraMotionAllowed()
+    val dismiss:((()->Unit)->Unit)={action->if(!closing){if(motion){pending=action;closing=true}else action()}}
+    val requestClose:()->Unit={dismiss{latestClose()}}
+    LaunchedEffect(closing){if(closing){kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -43,9 +52,9 @@ internal fun AksaraGlassModal(
         Box(
             Modifier.fillMaxSize()
                 .background(AksaraModalStyle.scrim)
-                .clickable(onClick = onClose)
+                .clickable(onClick = requestClose)
         )
-        CompositionLocalProvider(LocalBackdrop provides haze) {
+        CompositionLocalProvider(LocalBackdrop provides haze, LocalModalDismiss provides dismiss) {
             AksaraGlassSurface(
                 Modifier.align(Alignment.Center)
                     .padding(horizontal = AksaraModalStyle.side)
@@ -54,6 +63,7 @@ internal fun AksaraGlassModal(
                     .heightIn(max = usableHeight)
                     .height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp)))
                     .aksaraModalEntrance()
+                    .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
                     .clickable(enabled = false) {},
@@ -71,13 +81,14 @@ internal fun AksaraGlassModal(
 /** Center the title independently of the back control; no redundant close X. */
 @Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f) {
     val backDescription=uiLabel("Back","Kembali")
+    val dismiss=LocalModalDismiss.current
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraText(title,size=size,line=size*1.3f,weight=600,
                 color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
                 family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }
-        AksaraButton("",onBack,Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
+        AksaraButton("",{if(dismiss==null)onBack() else dismiss(onBack)},Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
             contentDescription=backDescription
         },icon="arrow-left",height=44.dp,iconSize=19.dp)
     }

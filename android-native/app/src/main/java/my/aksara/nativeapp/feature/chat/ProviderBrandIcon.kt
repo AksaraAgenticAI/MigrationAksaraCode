@@ -6,8 +6,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.AksaraIcon
+
+/** Standard optical size shared with MCP and Skill organization rows. */
+internal val ProviderListIconSize = 23.dp
 
 /**
  * Provider favicon assets are bundled into the APK by the Gradle build task.

@@ -81,12 +81,12 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(provider,/R\.drawable\.opencode_official_mark/);
  assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
  assert.match(provider,/R\.drawable\.nous_research_mark/);
- assert.match(provider,/contentDescription="Nous Research Hermes Agent"/);
+ assert.match(provider,/contentDescription="Nous Research Hermes Agent",modifier=Modifier\.size\(ProviderListIconSize\)/);
  assert.match(provider,/agenticStatus/);
  assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
- assert.match(provider,/modifier=Modifier\.size\(15\.dp\)/);
+ assert.match(provider,/modifier=Modifier\.size\(ProviderListIconSize\)/);
  assert.match(provider,/Modifier\.size\(24\.dp\)/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
 
@@ -144,7 +144,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  const chatBubble=read("feature/chat/AksaraScreen.kt");
  assert.match(chatBubble,/if\(showActions\)if\(ai\)220\.dp else 340\.dp/);
  assert.match(chatBubble,/"Reuse","Branch"->56\.dp/);
- assert.match(providers,/id="ai_horde"/);
+ assert.match(providers,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
  assert.match(providers,/AksaraText\("Agentic AI"/);
 
  const chat=read("feature/chat/AksaraScreen.kt");

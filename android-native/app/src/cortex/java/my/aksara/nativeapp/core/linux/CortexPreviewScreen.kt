@@ -53,6 +53,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AdaptiveComposerLayout
@@ -645,10 +646,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
+    val modalFocus by aksaraModalFocusProgress(dialog.isNotEmpty() || browserRequest!=null)
+    val focusVisible=dialog.isNotEmpty() || browserRequest!=null || modalFocus>.001f
+    LaunchedEffect(focusVisible){onDialogVisibilityChange(focusVisible)}
     LaunchedEffect(dialog,browserRequest) {
         val open = dialog.isNotEmpty() || browserRequest != null
         if (open) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
-        onDialogVisibilityChange(open)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
@@ -666,7 +669,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides null,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
     ProvideTextStyle(AksaraTypography.style(size=13f,line=18f,color=pale).copy(fontFamily=FluidityTypography.body)) {
     Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+    Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
     if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
@@ -747,6 +750,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         )
     }
     }
+    AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
     CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
     browserRequest?.let { url ->
         CortexModal("Open Cortex Browser",onClose={browserRequest=null}) {
@@ -771,11 +775,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             when(dialog.removePrefix("Settings:")) {
                 "Cortex Hub" -> AksaraSettingsCluster {
                     AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Browser","globe",{
-                        vm.selectSlot(CortexSlot.MAIN)
-                        vm.submit("aksara-browser")
-                        dialog=""
-                    },iconColor=AksaraUnifiedGlass.primary)
+
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
@@ -1284,7 +1284,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     val preferred = when(title) {
         "Settings" -> 530.dp
         "Tutorial Library" -> 620.dp
-        "Cortex Hub" -> 315.dp
+        "Cortex Hub" -> 260.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp

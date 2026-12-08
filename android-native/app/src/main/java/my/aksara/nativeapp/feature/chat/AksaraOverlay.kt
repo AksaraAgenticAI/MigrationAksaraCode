@@ -100,7 +100,7 @@ import my.aksara.nativeapp.feature.tools.*
     val haze=LocalBackdrop.current
     // Modal lens samples the original scene.
     var notice by remember(kind) {mutableStateOf<String?>(null)}
-    val passiveDialog=kind in setOf("thinking","attachments","plugins","connection")
+    val passiveDialog=kind !in setOf("voice","voice-audio")
     val animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy
     var closing by remember(kind){mutableStateOf(false)}
     var expandedProviderId by remember(kind){mutableStateOf("")}
@@ -123,8 +123,8 @@ import my.aksara.nativeapp.feature.tools.*
         fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
         val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId=="opencode"
         val compactConnection=kind=="connection"
-        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
-        val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 460.dp else if(expandedProviderId=="opencode") 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
+        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio","game-hub")||compactConnection
+        val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 650.dp else if(expandedProviderId=="opencode") 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
         AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection)Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
@@ -165,7 +165,7 @@ import my.aksara.nativeapp.feature.tools.*
                             "metrics"->uiLabel("AI Performance","Prestasi A.I.")
                             else->title
                         }
-                        AksaraDialogHeader(if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind=="connection" && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
+                        AksaraDialogHeader(if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
                     }
                     when(kind) {
                         "external-home" -> {
@@ -272,8 +272,6 @@ import my.aksara.nativeapp.feature.tools.*
                             FeatureRow("Chess","Catur dengan enjin Stockfish","chess-knight",height=64.dp){onNavigate("chess")}
                             Spacer(Modifier.height(8.dp))
                             FeatureRow("Cahaya vs Gelap","Arena aksi 2D · Cahaya dan Gelap","crossed-swords",height=64.dp){onNavigate("game")}
-                            Spacer(Modifier.height(8.dp))
-                            AksaraButton("Kembali ke Hub",{onNavigate("portal")},Modifier.fillMaxWidth(),height=38.dp)
                         }
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
@@ -285,8 +283,9 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
-                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
-                            FeatureRow("Plugins","","plugin",height=52.dp,motionIndex=4,animateMotion=!state.busy){onNavigate("plugins")}
+                            listOf(Triple("Photos","Foto","attachment-gallery"),Triple("Documents","Dokumen","document-intelligence")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
+                            FeatureRow("Skill Plugins","","plugin",height=52.dp,motionIndex=2,animateMotion=!state.busy){onNavigate("plugins")}
+                            FeatureRow("MCP Plugins","","attachment-mcp-nodes",height=52.dp,motionIndex=3,animateMotion=!state.busy){onNavigate("mcp-plugins")}
                         }
                         "plugins" -> {
                             Spacer(Modifier.height(112.dp).aksaraMotionEntrance("plugins",enabled=!state.busy))

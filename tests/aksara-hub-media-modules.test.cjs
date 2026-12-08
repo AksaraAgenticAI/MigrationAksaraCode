@@ -8,13 +8,14 @@ const read=(p)=>fs.readFileSync(path.join(root,p),"utf8");
 
 test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
- const labels=["Main Website","Browser","Sastera","Play Station","Image Generation","Music Player","Video Editor"];
- const routes=["external-home","browser","literary-notice","game-hub","studio","music-player","video-editor"];
+ const labels=["Browser","Sastera","Play Station","Image Generation","Music Player","Video Editor"];
+ const routes=["browser","literary-notice","game-hub","studio","music-player","video-editor"];
  const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
- for(const label of labels.slice(5)) assert.ok(hub.includes('HubDestination("'+label+'"'));
- assert.match(hub,/preferredHeight=445\.dp/);
+ for(const label of labels.slice(4)) assert.ok(hub.includes('HubDestination("'+label+'"'));
+ assert.match(hub,/preferredHeight=390\.dp/);
+ assert.doesNotMatch(destinations,/"external-home"/);
  assert.ok(hub.includes('HubDestination("Video Editor","","video","video-editor")'));
  assert.ok(hub.includes('HubDestination("Music Player","","audio","music-player")'));
  assert.doesNotMatch(hub,/Video Player/);

@@ -77,13 +77,13 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
-  assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\)/);
+  assert.match(design, /LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\)/);
   assert.match(voice, /remember\(AksaraThemeState\.theme\)/);
 });
 
 test("Default optical glass removes hard white rim while preserving optional edges", () => {
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(design, /optical && !AksaraThemeState\.isDefault/);
+  assert.match(design, /else if\(optical && accent == null\) null/);
   assert.match(design, /if\(selected != null\) Modifier\.border/);
   assert.match(design, /Default Liquid Glass stays borderless at the optical rim/);
 });
@@ -91,11 +91,43 @@ test("Attachment actions launch the matching Android media picker", () => {
   const screen = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
   const policy = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentSendPolicy.kt");
   assert.match(screen, /PickMultipleVisualMedia\(\)/);
-  assert.match(screen, /PickVisualMedia\.ImageOnly/);
+  assert.match(screen, /PickVisualMedia\.ImageAndVideo/);
   assert.match(screen, /PickVisualMedia\.VideoOnly/);
   assert.match(screen, /GetMultipleContents\(\)/);
   assert.match(screen, /audioPicker\.launch\("audio\/\*"\)/);
   assert.match(screen, /OpenMultipleDocuments\(\)/);
   assert.match(screen, /onPickAttachment = ::launchAttachmentPicker/);
+  assert.match(policy, /"Dokumen" -> arrayOf\(\s*"audio\/\*"/);
   assert.match(policy, /enum class PickerRoute \{ Photos, Videos, Audio, Documents \}/);
+});
+
+
+test("Modal Focus covers workspace, Dashboard, Voice and native approval windows",()=>{
+  const base="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const screen=read(base+"feature/chat/AksaraScreen.kt");
+  const voice=read(base+"feature/voice/VoiceScreen.kt");
+  const focus=read(base+"core/design/AksaraNativeGlassDialog.kt");
+  const overlay=read(base+"feature/chat/AksaraOverlay.kt");
+  const report=read(base+"feature/chat/AksaraReportIssue.kt");
+  const studio=read(base+"feature/studio/StudioWorkspace.kt");
+  const provider=read(base+"feature/chat/ProviderBrandIcon.kt");
+  const skill=read(base+"feature/chat/OfficialPluginsDialog.kt");
+  const mcp=read(base+"feature/chat/McpAdaptiveContent.kt");
+  assert.match(screen,/AksaraModalFocusLayer\(todayBackdrop,dashboardFocus/);
+  assert.match(screen,/hazeSource\(todayBackdrop,zIndex=1f\)/);
+  assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest = \{ vm.resolveMcpApproval\(proposal.id, false\)/);
+  assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest=\{cancelPendingAttachments\(\)\}/);
+  assert.match(screen,/remoteApproved=true/);
+  assert.match(voice,/hazeSource\(voiceScene\)/);
+  assert.match(voice,/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
+  assert.match(focus,/FLAG_BLUR_BEHIND/);
+  assert.match(focus,/isCrossWindowBlurEnabled/);
+  assert.match(focus,/removeCrossWindowBlurEnabledListener/);
+  assert.match(focus,/LocalBackdrop provides backdrop/);
+  assert.match(report,/AksaraNativeGlassDialog\(onDismissRequest/);
+  assert.match(studio,/AksaraNativeGlassDialog\(onDismissRequest/);
+  assert.doesNotMatch(overlay,/Triple\("Video","Video"|Triple\("Audio","Audio"/);
+  assert.match(provider,/ProviderListIconSize = 23\.dp/);
+  assert.match(skill,/OfficialOrganizationMark\(name,Modifier.size\(ProviderListIconSize\)/);
+  assert.match(mcp,/McpProviderMark\(entry, Modifier.size\(ProviderListIconSize\)/);
 });

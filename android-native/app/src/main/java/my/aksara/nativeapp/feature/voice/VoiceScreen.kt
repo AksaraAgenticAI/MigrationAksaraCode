@@ -32,8 +32,10 @@ import my.aksara.engine.avatar.VoiceAvatarView
     val latestVolume by rememberUpdatedState(onVolume)
     val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
+    val voiceScene=remember{HazeState()}
     // UI only: a single exclusive Voice picker, without changing audio/session behavior.
     var voiceDialog by remember{mutableStateOf<String?>(if(initialRoutePicker)"route" else null)}
+    val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
     val modePicker=voiceDialog=="mode"
     val stylePicker=voiceDialog=="style"
     val routePicker=voiceDialog=="route"
@@ -68,7 +70,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
         val compact=maxWidth<=360.dp
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top,bottom=margins.bottom)){
+        Box(Modifier.fillMaxSize().then(if(voiceDialog!=null || voiceFocus>.001f)Modifier.hazeSource(voiceScene) else Modifier)) {
+         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top,bottom=margins.bottom)){
             AksaraGlassSurface(Modifier.padding(horizontal=margins.horizontal).fillMaxWidth().height(68.dp),radius=21.dp,blur=13.dp,brush=GlassGradient,border=AksaraColors.border){
                 Row(Modifier.fillMaxSize().padding(start=10.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically){
                     AksaraGlassSurface(Modifier.width(73.dp).height(AksaraGlassTokens.capsuleHeight),radius=AksaraGlassTokens.controlRadius,blur=AksaraGlassTokens.capsuleBlur,brush=GlassGradient,border=AksaraColors.border,saturation=1.16f){Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){AksaraText("AKSARA",size=13f,line=14.95f,weight=650,tracking=1.17f,family=AksaraTypography.heading);AksaraText("VOICE CHAT",size=7f,line=10.5f,tracking=1f,color=AksaraUnifiedGlass.secondary)}}
@@ -225,10 +228,12 @@ import my.aksara.engine.avatar.VoiceAvatarView
             }
             Spacer(Modifier.height(9.dp))
         }
-        if(voiceDialog!=null)CompositionLocalProvider(LocalFluidityBackProgress provides pickerBack){
-        Box(Modifier.fillMaxSize().background(if(AksaraThemeState.isLight)Color.Black.copy(alpha=.18f) else Color.White.copy(alpha=.12f)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
-            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=24.dp,blur=29.dp,brush=DialogGradient,border=AksaraColors.border,saturation=1.14f){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=routePicker || captionEditor){
+        } // Voice scene ends before the picker.
+        AksaraModalFocusLayer(voiceScene,voiceFocus,Modifier.fillMaxSize())
+        if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFluidityBackProgress provides pickerBack){
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.025f)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
+            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
                         if(modePicker)"Thinking Mode" else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Language Style","Gaya bahasa"),
                         onBack={voiceDialog=null},size=17f

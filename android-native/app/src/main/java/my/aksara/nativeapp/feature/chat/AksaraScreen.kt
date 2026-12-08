@@ -281,7 +281,7 @@ const val WelcomeText = "Good to see you, curious mind."
     fun launchAttachmentPicker(category:String) {
         when(AttachmentSendPolicy.pickerRoute(category)) {
             AttachmentSendPolicy.PickerRoute.Photos ->
-                photosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                photosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             AttachmentSendPolicy.PickerRoute.Videos ->
                 videosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             AttachmentSendPolicy.PickerRoute.Audio -> audioPicker.launch("audio/*")
@@ -336,6 +336,8 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlayVisible by remember { mutableStateOf(false) }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
+    val dashboardFocus by aksaraModalFocusProgress(todayOpen)
+    val dashboardFocusVisible=todayOpen || dashboardFocus>.001f
     // Do not recompose the whole pager for each IME animation pixel.
     val imeDensity=LocalDensity.current
     // WindowInsets.ime is composable: resolve it before entering derivedStateOf.
@@ -364,7 +366,7 @@ const val WelcomeText = "Good to see you, curious mind."
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Modal sources sample this same layer plus their foreground, not another image.
-        Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if(dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(overlayVisible || linuxDialogVisible) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
@@ -383,7 +385,7 @@ const val WelcomeText = "Good to see you, curious mind."
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().then(if(dashboardFocusVisible)Modifier.hazeSource(todayBackdrop,zIndex=1f) else Modifier)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
@@ -490,6 +492,7 @@ const val WelcomeText = "Good to see you, curious mind."
         }
       }
       }
+      AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
           onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
       }
@@ -501,10 +504,10 @@ const val WelcomeText = "Good to see you, curious mind."
     }
 
     pendingMcp?.let { proposal ->
-        Dialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
+        AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
             val localBackdrop = remember { HazeState() }
             CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
-                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 22.dp, blur = 18.dp) {
+                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AksaraText("MCP Approval", size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
@@ -527,10 +530,10 @@ const val WelcomeText = "Good to see you, curious mind."
     // A document-picker selection is not consent for uploading multi-megabyte
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
-        Dialog(onDismissRequest={cancelPendingAttachments()}) {
+        AksaraNativeGlassDialog(onDismissRequest={cancelPendingAttachments()}) {
             val localBackdrop=remember{HazeState()}
             CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
-                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=18.dp) {
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         AksaraText(uiLabel("Review attachments","Semak lampiran"),size=17f,weight=650)
                         Spacer(Modifier.height(8.dp))
@@ -584,7 +587,9 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
-    LaunchedEffect(overlay) { onOverlayVisibilityChange(overlay!=null) }
+    val modalFocus by aksaraModalFocusProgress(overlay!=null)
+    val focusVisible=overlay!=null || modalFocus>.001f
+    LaunchedEffect(focusVisible) { onOverlayVisibilityChange(focusVisible) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -806,7 +811,7 @@ const val WelcomeText = "Good to see you, curious mind."
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
             // Capture the full foreground only while a modal actually samples it.
-            Box(Modifier.fillMaxSize().then(if(overlay!=null && overlay!="attachments") Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(overlay!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
@@ -959,7 +964,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
-                                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
+                                if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
                             }
                         },
                         editor={
@@ -992,6 +997,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
             }
             }
+            AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
             if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier

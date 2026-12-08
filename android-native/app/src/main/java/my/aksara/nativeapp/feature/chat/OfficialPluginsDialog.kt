@@ -49,7 +49,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
                     items(OfficialSkillLibrary.organizations){ name ->
                         Row(Modifier.fillMaxWidth().height(40.dp).aksaraBouncyClick{org=name;query=""}.padding(horizontal=6.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            OfficialOrganizationMark(name,Modifier.size(23.dp))
+                            OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))
                             AksaraText(name,size=13f,weight=500,color=AksaraUnifiedGlass.primary)
                         }
                     }

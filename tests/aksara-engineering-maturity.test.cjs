@@ -89,7 +89,7 @@ test("Header lens is scoped and content backing is transparent with theme-aware 
   for(const source of [s,c]){
     assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   }
-  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\) else AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\) else AksaraThemeState\.background\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
@@ -114,7 +114,7 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.doesNotMatch(s,/var showLocationDialog/);
   assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
   assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
-  assert.match(s,/if\(active && detailWindow!=null\)Modifier.hazeSource\(scene\)/);
+  assert.match(s,/if\(active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)Modifier.hazeSource\(scene\)/);
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);
@@ -172,7 +172,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/"Veil of Clouds"/);
   assert.doesNotMatch(u,/"Deep Ocean"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
-  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)Color\(0x650B1722\) else AksaraThemeState\.background\.copy\(alpha=\.97f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\) else AksaraThemeState\.background\.copy\(alpha=\.94f\)/);
 });
 test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
@@ -387,7 +387,7 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
- assert.match(p,/providerDisplayOrder\.chunked\(2\)/);
+ assert.match(p,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
  const action=s.slice(s.indexOf('if(ai && onListen!=null)'),s.indexOf('if(ai && onRetry!=null)')+30);
  assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
