@@ -43,8 +43,8 @@ import java.io.File
         }
     }
     DisposableEffect(Unit){onDispose{job?.cancel();stop()}}
-    Dialog(onDismissRequest=onClose){
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,brush=DialogGradient){
+    AksaraNativeGlassDialog(onDismissRequest=onClose){
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=androidx.compose.ui.graphics.Color.Transparent){
             Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Studio Audio",onClose)
                 AksaraText("Text-to-Speech · WAV · 200 aksara",size=11f,color=AksaraColors.muted)

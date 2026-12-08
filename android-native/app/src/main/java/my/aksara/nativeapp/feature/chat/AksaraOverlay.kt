@@ -100,7 +100,7 @@ import my.aksara.nativeapp.feature.tools.*
     val haze=LocalBackdrop.current
     // Modal lens samples the original scene.
     var notice by remember(kind) {mutableStateOf<String?>(null)}
-    val passiveDialog=kind in setOf("thinking","attachments","plugins","connection")
+    val passiveDialog=kind !in setOf("voice","voice-audio")
     val animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy
     var closing by remember(kind){mutableStateOf(false)}
     var expandedProviderId by remember(kind){mutableStateOf("")}
@@ -165,7 +165,7 @@ import my.aksara.nativeapp.feature.tools.*
                             "metrics"->uiLabel("AI Performance","Prestasi A.I.")
                             else->title
                         }
-                        AksaraDialogHeader(if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind=="connection" && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
+                        AksaraDialogHeader(if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
                     }
                     when(kind) {
                         "external-home" -> {
@@ -283,8 +283,9 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
-                            listOf(Triple("Photo","Foto","image"),Triple("Video","Video","video"),Triple("Document","Dokumen","file-text"),Triple("Audio","Audio","audio")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
-                            FeatureRow("Plugins","","plugin",height=52.dp,motionIndex=4,animateMotion=!state.busy){onNavigate("plugins")}
+                            listOf(Triple("Photos","Foto","attachment-gallery"),Triple("Documents","Dokumen","document-intelligence")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
+                            FeatureRow("Skill Plugins","","plugin",height=52.dp,motionIndex=2,animateMotion=!state.busy){onNavigate("plugins")}
+                            FeatureRow("MCP Plugins","","attachment-mcp-nodes",height=52.dp,motionIndex=3,animateMotion=!state.busy){onNavigate("mcp-plugins")}
                         }
                         "plugins" -> {
                             Spacer(Modifier.height(112.dp).aksaraMotionEntrance("plugins",enabled=!state.busy))

@@ -336,6 +336,8 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlayVisible by remember { mutableStateOf(false) }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
+    val dashboardFocus by aksaraModalFocusProgress(todayOpen)
+    val dashboardFocusVisible=todayOpen || dashboardFocus>.001f
     // Do not recompose the whole pager for each IME animation pixel.
     val imeDensity=LocalDensity.current
     // WindowInsets.ime is composable: resolve it before entering derivedStateOf.
@@ -364,7 +366,7 @@ const val WelcomeText = "Good to see you, curious mind."
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Modal sources sample this same layer plus their foreground, not another image.
-        Box(Modifier.fillMaxSize().then(if(todayOpen) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if(dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(overlayVisible || linuxDialogVisible) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
@@ -383,7 +385,7 @@ const val WelcomeText = "Good to see you, curious mind."
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().then(if(dashboardFocusVisible)Modifier.hazeSource(todayBackdrop,zIndex=1f) else Modifier)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
@@ -490,6 +492,7 @@ const val WelcomeText = "Good to see you, curious mind."
         }
       }
       }
+      AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
           onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
       }
@@ -501,10 +504,10 @@ const val WelcomeText = "Good to see you, curious mind."
     }
 
     pendingMcp?.let { proposal ->
-        Dialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
+        AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
             val localBackdrop = remember { HazeState() }
             CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
-                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 22.dp, blur = 18.dp) {
+                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AksaraText("MCP Approval", size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
@@ -527,10 +530,10 @@ const val WelcomeText = "Good to see you, curious mind."
     // A document-picker selection is not consent for uploading multi-megabyte
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
-        Dialog(onDismissRequest={cancelPendingAttachments()}) {
+        AksaraNativeGlassDialog(onDismissRequest={cancelPendingAttachments()}) {
             val localBackdrop=remember{HazeState()}
             CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
-                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=18.dp) {
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         AksaraText(uiLabel("Review attachments","Semak lampiran"),size=17f,weight=650)
                         Spacer(Modifier.height(8.dp))

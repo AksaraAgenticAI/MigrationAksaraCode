@@ -91,7 +91,7 @@ private fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: St
 
 @Composable
 private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
-    Dialog(onDismissRequest=onClose, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    AksaraNativeGlassDialog(onDismissRequest=onClose, properties=DialogProperties(usePlatformDefaultWidth=false)) {
         var zoom by remember { mutableFloatStateOf(1f) }
         var shift by remember { mutableStateOf(Offset.Zero) }
         Column(Modifier.fillMaxSize().background(Color(0xF60B101C)).padding(15.dp)) {
@@ -114,7 +114,7 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
 
 @Composable
 private fun StudioConfirm(title: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    Dialog(onDismissRequest=onCancel) {
+    AksaraNativeGlassDialog(onDismissRequest=onCancel) {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=24.dp,blur=14.dp,
             border=Color(218,192,149,95),brush=DialogGradient) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -156,7 +156,7 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
     val filtered=StudioPromptIdeas.all.filter{category=="Semua"||it.category==category}
     val start=if(filtered.isEmpty())0 else round*4%filtered.size
     val visible=(filtered.drop(start)+filtered.take(start)).take(4)
-    Dialog(onDismissRequest=onClose) {
+    AksaraNativeGlassDialog(onDismissRequest=onClose) {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=15.dp,brush=DialogGradient,border=Color(218,192,149,95)){
             Column(Modifier.fillMaxWidth().heightIn(max=580.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Prompt Ideas","Idea Prompt"),onClose,size=17f)
@@ -405,7 +405,7 @@ fun StudioContent() {
     }
     when(studioDialog) {
         "speech"->StudioSpeechDialog{studioDialog=null}
-        "templates"->Dialog(onDismissRequest={studioDialog=null}){
+        "templates"->AksaraNativeGlassDialog(onDismissRequest={studioDialog=null}){
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,brush=DialogGradient){
                 Column(Modifier.heightIn(max=580.dp).padding(12.dp)) {
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Image Templates","Templat Imej"),{studioDialog=null})

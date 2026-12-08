@@ -95,9 +95,8 @@ internal fun AksaraReportIssuePage(){
         }
     }
     if(warning){
-        Dialog(onDismissRequest={if(!submitting)warning=false}) {
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,blur=14.dp,
-                border=Color(218,192,149,95),brush=DialogGradient) {
+        AksaraNativeGlassDialog(onDismissRequest={if(!submitting)warning=false}) {
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                 Column(Modifier.fillMaxWidth().padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                     AksaraText("Laporan awam",size=15f,weight=700,color=AksaraColors.gold)
                     AksaraText("Laporan ini akan diterbitkan secara umum. Teruskan?",size=12f,line=18f)

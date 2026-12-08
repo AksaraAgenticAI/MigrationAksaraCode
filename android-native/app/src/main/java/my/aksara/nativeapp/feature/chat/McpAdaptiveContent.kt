@@ -79,7 +79,7 @@ internal fun McpAdaptiveContent() {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                McpProviderMark(entry, Modifier.size(23.dp))
+                McpProviderMark(entry, Modifier.size(ProviderListIconSize))
                 Column(Modifier.weight(1f)) {
                     AksaraText(entry.name, size = 13f, weight = 500, color = AksaraUnifiedGlass.primary)
                     if (saved) AksaraText(if (service.isConnected(entry.id)) "Connected" else "Enabled", size = 10f, color = AksaraUnifiedGlass.secondary)
