@@ -329,6 +329,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         journeyGeneration++
         activeAttachment=null
         mutable.update { current ->
@@ -342,6 +343,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         activeAttachment=null
         val selected = groupSessions(state.value.archive, state.value.sessionStarts)
             .firstOrNull { it.startId == startId } ?: return
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         mutable.update { clearAnswerDiagnostics(it.copy(messages = selected.messages,
             nextJourney = null, error = null, resumedFromHistory = true)) }
     }
@@ -1045,7 +1047,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
                 // Do not add it to persisted history, recall, summary or derived indexes.
                 val ambientReply=if(!publicOnly&&!isolatedContext&&effective==null&&!hasPlugin&&documentText.isBlank()&&
-                    !question.trimStart().startsWith("/"))ambientContext.take(1200).trim()else ""
+                    !question.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
                 val payload = WebBrainBridge.chatPayload(
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
@@ -1408,6 +1410,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun openBranch(copied: List<Message>) {
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         activeAttachment = null
         savedContext = savedContext.copy(sessionFirstId = "", summary = "",
             summarizedThrough = 0, thoughtLedger = emptyList())
