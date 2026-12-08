@@ -114,11 +114,15 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   const skill=read(base+"feature/chat/OfficialPluginsDialog.kt");
   const mcp=read(base+"feature/chat/McpAdaptiveContent.kt");
   assert.match(screen,/AksaraModalFocusLayer\(todayBackdrop,dashboardFocus/);
-  assert.match(screen,/hazeSource\(todayBackdrop,zIndex=1f\)/);
+  assert.match(screen,/val todayBackdrop=workspaceBackdrop/);
+  assert.match(screen,/aksaraModalForeground\(dashboardFocusVisible\)/);
+  assert.doesNotMatch(screen,/hazeSource\(todayBackdrop/);
   assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest = \{ vm.resolveMcpApproval\(proposal.id, false\)/);
   assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest=\{cancelPendingAttachments\(\)\}/);
   assert.match(screen,/remoteApproved=true/);
-  assert.match(voice,/hazeSource\(voiceScene\)/);
+  assert.match(voice,/val voiceScene=voiceBackdrop/);
+  assert.match(voice,/aksaraModalForeground\(/);
+  assert.doesNotMatch(voice,/hazeSource\(voiceScene\)/);
   assert.match(voice,/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(focus,/FLAG_BLUR_BEHIND/);
   assert.match(focus,/isCrossWindowBlurEnabled/);
