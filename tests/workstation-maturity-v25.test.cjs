@@ -18,7 +18,8 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
- assert.ok(c.includes('"Settings","Cortex Hub" -> Modifier.weight(1f,fill=false)'));
+ assert.ok(c.includes('"System Monitor","Settings" -> Modifier.fillMaxWidth()'));
+ assert.ok(c.includes('"Cortex Hub" -> Modifier.weight(1f,fill=false)'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
  assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
  assert.ok(c.includes('clipboardItems.forEachIndexed { index,item ->'));
