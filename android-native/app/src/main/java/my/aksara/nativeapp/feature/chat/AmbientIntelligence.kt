@@ -74,6 +74,8 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
     fun replyContext(anchorId:String?,question:String):String {
         if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/")||
             question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
+        // Ordinary replies may refer to the just-shown message, but private or command text must not carry it.
+        if(NativeSemanticRetrieval.isPrivate(question))return ""
         return visible.joinToString("\n"){it.text}.take(1200)
     }
 }
@@ -217,6 +219,7 @@ internal class AmbientController(private val app:Application) {
         val next=current.copy(revealed=current.revealed+1)
         mutable.value=next
         val id=next.visible.last().id
+        if(id=="fallback")return
         val ids=prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()}
         prefs.edit().putString("recent",(ids.filterNot{it==id}+id).takeLast(180).joinToString(",")).apply()
     }
