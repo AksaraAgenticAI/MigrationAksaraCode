@@ -23,7 +23,7 @@ private val tools=listOf(
 /** Hub is a launcher only; technical tools live in Settings. */
 internal data class HubDestination(val title:String,val description:String,val icon:String,val route:String)
 internal val AksaraHubDestinations=listOf(
-    HubDestination("Laman Utama","Laman web rasmi Shaiful Ridhwan","home","external-home"),
+
     HubDestination("Browser","Shared web browser","globe","browser"),
     HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
     HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub"),
@@ -34,7 +34,7 @@ internal val AksaraHubDestinations=listOf(
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
 @Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
-    AksaraGlassModal(onClose=onClose,preferredHeight=445.dp){
+    AksaraGlassModal(onClose=onClose,preferredHeight=390.dp){
         BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)){
             AksaraModalPages(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 AksaraDialogHeader("Aksara Hub",onClose)
