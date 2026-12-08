@@ -468,11 +468,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     fun clipboard(): List<String> {
         val app=getApplication<Application>()
         val manager=app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val current=manager.primaryClip?.let { clip ->
-            (0 until clip.itemCount).mapNotNull { index ->
-                clip.getItemAt(index).coerceToText(app)?.toString()?.takeIf { it.isNotBlank() }
+        val current=runCatching { manager.primaryClip?.let { clip ->
+            if(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true) emptyList()
+            else (0 until clip.itemCount).mapNotNull { index ->
+                clip.getItemAt(index).text?.toString()?.takeIf { it.isNotBlank() }
             }
-        }.orEmpty()
+        }.orEmpty() }.getOrDefault(emptyList())
         val history=runCatching {
             val raw=app.getSharedPreferences("cortex_input",Context.MODE_PRIVATE).getString("clipboard_history","[]") ?: "[]"
             val json=org.json.JSONArray(raw)
