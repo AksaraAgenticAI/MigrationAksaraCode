@@ -60,10 +60,11 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
 
 internal data class AmbientSentence(val id:String,val category:String,val gate:String,val topic:String,val question:Boolean,val text:String)
 internal data class AmbientSnapshot(val now:ZonedDateTime,val weather:String?,val prayer:String?,val battery:Int?,
-    val memoryAllowed:Boolean,val hasHistory:Boolean) {
+    val memoryAllowed:Boolean,val hasHistory:Boolean,val profile:AmbientProfile=AmbientProfile()) {
     val dayPart:String get()=when(now.hour){in 0..4->"late";in 5..11->"morning";in 12..13->"noon";in 14..18->"afternoon";in 19..21->"evening";else->"night"}
-    val timeLabel:String get()=when(dayPart){"late"->"pukul "+now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm"))+" pagi";"morning"->"pagi";"noon"->"tengah hari";"afternoon"->"petang";"evening"->"malam";else->"lewat malam"}
-    val dayLabel:String get()=listOf("Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad")[now.dayOfWeek.value-1]
+    val timeLabel:String get()=if(profile.language=="en") now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",Locale.US)) else
+        "pukul "+now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm",Locale.US))+" "+when(dayPart){"late","morning"->"pagi";"noon"->"tengah hari";"afternoon"->"petang";else->"malam"}
+    val dayLabel:String get()=(if(profile.language=="en")listOf("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday")else listOf("Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad"))[now.dayOfWeek.value-1]
 }
 internal data class AmbientBubble(val id:String,val text:String)
 internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long,val bubbles:List<AmbientBubble>,
@@ -94,24 +95,40 @@ internal object AmbientSelection {
     fun render(row:AmbientSentence,s:AmbientSnapshot):String=row.text.replace("{time}",s.timeLabel)
         .replace("{day}",s.dayLabel).replace("{weather}",s.weather.orEmpty()).replace("{prayer}",s.prayer.orEmpty())
         .replace("{battery}",s.battery?.toString().orEmpty())
-    private fun weight(row:AmbientSentence):Int=when(row.category){"prayer"->12;"device"->10;"temporal"->8;"weather"->6;"continuity"->4;"session"->4;else->2}
+    private fun weight(row:AmbientSentence,snapshot:AmbientSnapshot):Int=
+        (when(row.category){"prayer"->12;"device"->9;"temporal"->8;"weather"->6;"continuity"->4;"session"->4;else->2})+
+        (if(row.category in snapshot.profile.preferredCategories)6 else 0)
+    internal fun similar(first:String,second:String):Boolean {
+        val a=ContextPolicy.conceptTokens(first)
+        val b=ContextPolicy.conceptTokens(second)
+        return a.size>=4&&b.size>=4&&a.intersect(b).size.toDouble()/minOf(a.size,b.size)>=.80
+    }
 
     fun select(rows:List<AmbientSentence>,snapshot:AmbientSnapshot,recent:List<String>,random:Random=Random.Default):List<AmbientSentence> {
         val pool=rows.filter{eligible(it,snapshot)}
         val selected=mutableListOf<AmbientSentence>()
         val recentIds=recent.toSet()
         val recentTopics=recent.takeLast(36).map{it.substringBeforeLast('-')}.toSet()
-        repeat(3) {
+        val recentlyShown=recent.takeLast(6).map{it.removePrefix("en-").substringBefore('-')}.toSet()
+        // Anchor the opening in actual time, then rotate contextual and conversational categories.
+        val temporal=pool.filter{it.category=="temporal"}
+        val first=temporal.filter{it.id !in recentIds&&it.id.substringBeforeLast('-') !in recentTopics}
+            .ifEmpty{temporal.filter{it.id !in recentIds}}.ifEmpty{temporal}
+        if(first.isNotEmpty())selected.add(first.random(random))
+        repeat(3-selected.size) {
             val used=selected.map{it.category}.toSet()
-            val candidates=pool.filter{it.category !in used&&selected.none{old->old.topic==it.topic}&&(!it.question||selected.none{old->old.question})}
-            val fresh=candidates.filter{it.id !in recentIds && it.id.substringBeforeLast('-') !in recentTopics}
+            val candidates=pool.filter{it.category !in used&&selected.none{old->old.topic==it.topic}&&(!it.question||selected.none{old->old.question})&&
+                (it.category !in setOf("prayer","device","health")||it.category !in recentlyShown)}
+            val fresh=candidates.filter{it.id !in recentIds && it.id.substringBeforeLast('-') !in recentTopics && it.category !in recentlyShown}
+                .ifEmpty{candidates.filter{it.id !in recentIds && it.id.substringBeforeLast('-') !in recentTopics}}
                 .ifEmpty{candidates.filter{it.id !in recentIds}}.ifEmpty{candidates}
             if(fresh.isEmpty())return@repeat
             val grouped=fresh.groupBy{it.category}.values.toList()
-            val total=grouped.sumOf{weight(it.first())}
+            val total=grouped.sumOf{weight(it.first(),snapshot)}
             var draw=random.nextInt(total)
-            val chosen=grouped.firstOrNull{group->draw-=weight(group.first());draw<0}?:grouped.last()
-            selected.add(chosen.random(random))
+            val chosen=grouped.firstOrNull{group->draw-=weight(group.first(),snapshot);draw<0}?:grouped.last()
+            val candidate=chosen.shuffled(random).take(16).firstOrNull{row->selected.none{similar(render(it,snapshot),render(row,snapshot))}}
+            if(candidate!=null)selected.add(candidate)
         }
         // Place the only explicit question last, so a short reply has an obvious target.
         return selected.sortedBy{it.question}
@@ -120,7 +137,7 @@ internal object AmbientSelection {
 
 /** No location request or network I/O: use only fresh existing Dashboard data and authorized context. */
 internal object AmbientContextReader {
-    fun read(context:Context,memory:Boolean,hasHistory:Boolean):AmbientSnapshot {
+    fun read(context:Context,memory:Boolean,hasHistory:Boolean,profile:AmbientProfile=AmbientProfile()):AmbientSnapshot {
         val now=ZonedDateTime.now()
         val clock=System.currentTimeMillis()
         val cache=context.getSharedPreferences("aksara_today_v1",Context.MODE_PRIVATE)
@@ -136,7 +153,7 @@ internal object AmbientContextReader {
         val weather=if(locationFresh&&lat!=null&&lon!=null)runCatching {
             fresh("weather:$lat:$lon",TodayRefreshCoordinator.WEATHER_TTL_MS)?.let(TodayParsers::weather)
                 ?.takeIf{it.celsius.isFinite()&&it.celsius in -90.0..65.0}
-                ?.let{String.format(Locale.US,"%.0f°C",it.celsius)+(if(it.code in 51..99)" dengan hujan yang dilaporkan" else "")}
+                ?.let{String.format(Locale.US,"%.0f°C",it.celsius)+(if(it.code in 51..67||it.code in 80..82||it.code in 95..99) if(profile.language=="en")" with reported rain" else " dengan hujan yang dilaporkan" else "")}
         }.getOrNull()else null
         val manual=context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE).getString("manual_zone",null)
         val automaticZone=if(locationFresh)runCatching {
@@ -164,7 +181,7 @@ internal object AmbientContextReader {
                     name.takeIf{minutes in 1..30}}?.firstOrNull()
         }.getOrNull()}
         val battery=NativeResourceGovernor.batteryPercent(context)
-        return AmbientSnapshot(now,weather,prayer,battery,memory,hasHistory)
+        return AmbientSnapshot(now,weather,prayer,battery,memory,hasHistory,profile)
     }
 }
 
@@ -172,20 +189,25 @@ internal object AmbientContextReader {
 internal class AmbientController(private val app:Application) {
     private val mutable=MutableStateFlow<AmbientOpening?>(null)
     val state=mutable.asStateFlow()
-    private var library:List<AmbientSentence>?=null
+    private val libraries=mutableMapOf<String,List<AmbientSentence>>()
     private var latestEpoch=0L
     private val prefs=app.getSharedPreferences("aksara_ambient_ids",Context.MODE_PRIVATE)
-    suspend fun prepare(epoch:Long,anchor:String?,memoryAllowed:Boolean,hasHistory:Boolean) {
+    suspend fun prepare(epoch:Long,anchor:String?,memoryAllowed:Boolean,hasHistory:Boolean,profile:AmbientProfile=AmbientProfile()) {
         if(epoch<=latestEpoch)return
-        val (rows,snapshot,recent)=withContext(Dispatchers.IO){
-            val catalog=library?:runCatching{app.assets.open("ambient/sentences-ms.tsv").bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}}.getOrDefault(emptyList())
-            Triple(catalog,AmbientContextReader.read(app,memoryAllowed,hasHistory),prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()})
+        val language=if(profile.language=="en")"en"else "ms"
+        val cached=libraries[language]
+        val (rows,bubbles)=withContext(Dispatchers.IO){
+            val catalog=cached?:runCatching{
+                val path=if(language=="en")"ambient/sentences-en.tsv"else "ambient/sentences-ms.tsv"
+                app.assets.open(path).bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}
+            }.getOrDefault(emptyList())
+            val snapshot=AmbientContextReader.read(app,memoryAllowed,hasHistory,profile)
+            val recent=prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()}
+            catalog to AmbientSelection.select(catalog,snapshot,recent).map{AmbientBubble(it.id,AmbientSelection.render(it,snapshot))}
+                .ifEmpty{listOf(AmbientBubble("fallback",if(language=="en")"Welcome back. What would you like to explore?"else "Selamat datang. Apa yang mahu kau terokai hari ini?"))}
         }
         if(epoch<=latestEpoch)return
-        library=rows
-        val selected=AmbientSelection.select(rows,snapshot,recent)
-        val bubbles=selected.map{AmbientBubble(it.id,AmbientSelection.render(it,snapshot))}
-            .ifEmpty{listOf(AmbientBubble("fallback","Selamat datang. Apa yang mahu kau terokai hari ini?"))}
+        libraries[language]=rows
         latestEpoch=epoch
         mutable.value=AmbientOpening(epoch,anchor,System.currentTimeMillis(),bubbles)
     }
