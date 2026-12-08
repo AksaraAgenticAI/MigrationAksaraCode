@@ -28,7 +28,6 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
-import my.aksara.nativeapp.feature.chat.AksaraModalStyle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -55,8 +54,8 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
     AksaraText(message,size=10.5f,line=16f,color=muted)
 }
 @Composable private fun GlassSection(title:String,content:@Composable ColumnScope.()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp,
-        border=AksaraModalStyle.border) {
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,
+        border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(12.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraText(title,size=12.5f,weight=600,color=AksaraUnifiedGlass.primary)
@@ -218,7 +217,8 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                     val holiday=date?.let { d -> holidays?.entries?.any {it.date==d} }==true
                     AksaraGlassSurface(Modifier.weight(1f).height(37.dp)
                         .aksaraBouncyClick(enabled=date!=null) { if(date!=null)selected=date },
-                        radius=10.dp,border=if(date==selected)gold else AksaraColors.border) {
+                        radius=10.dp,role=LiquidGlassRole.Row,border=Color.Transparent,
+                        surfaceTint=if(date==selected)AksaraUnifiedGlass.primary.copy(alpha=.20f) else null) {
                         if(day>0)AksaraText(day.toString(),Modifier.align(Alignment.Center),
                             size=11f,color=if(date==selected || holiday)gold
                                 else AksaraColors.text)
@@ -229,7 +229,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         DetailNote("Dipilih: "+selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy",ms)))
     }
     GlassSection("Cuti umum Malaysia • negeri") {
-        DetailNote("Emas = cuti umum. Tarikh cuti boleh berubah mengikut pengumuman kerajaan.")
+        DetailNote("Tarikh cuti boleh berubah mengikut pengumuman kerajaan.")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             MalaysiaHolidayStates.all.forEach { (code,name) ->
@@ -536,7 +536,8 @@ private val reminders=listOf(
     GlassSection("Commit Android terbaru") {
         if(current?.value==null)DetailNote("Belum dapat mengesahkan commit terkini.")
         else {
-            AksaraText(current.value.message,size=12f,weight=650)
+            AksaraText(current.value.displayMessage,size=12f,weight=650)
+            if(current.value.displayMessage!=current.value.message)DetailNote(current.value.message)
             WindowLine("SHA",current.value.sha.take(10))
             WindowLine("CI (SHA sama)",current.value.ci)
             DetailNote("Penulis: "+(current.value.author ?: "Tidak tersedia"))
