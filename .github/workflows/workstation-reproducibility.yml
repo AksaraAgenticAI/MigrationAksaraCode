@@ -160,5 +160,7 @@ jobs:
           python3 - <<'PY'
           import json
           with open('workstation-reproducibility.json') as f: r=json.load(f)
+          with open('elf-forensics.json') as f: elf=json.load(f)
+          assert all(row['byte_equal'] for row in elf['binaries'].values()), 'Native extension bytes still differ; inspect section evidence'
           assert r['pinned_inputs_match'] and r['installed_package_versions_match'] and r['rootfs_bytes_match'], 'Independent cold builds differ; inspect uploaded report'
           PY
