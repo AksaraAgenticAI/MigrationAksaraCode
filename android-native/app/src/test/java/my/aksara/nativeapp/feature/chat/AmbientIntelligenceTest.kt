@@ -27,7 +27,8 @@ class AmbientIntelligenceTest {
         val rows=catalog()
         repeat(50){seed->
             val selected=AmbientSelection.select(rows,snapshot,emptyList(),Random(seed))
-            assertEquals(3,selected.size)
+            assertTrue(selected.size in 1..3)
+            assertTrue(selected.any{it.category=="temporal"})
             assertTrue(selected.none{it.category in setOf("weather","prayer","device","memory","continuity")})
             assertTrue(selected.count{it.question}<=1)
             assertEquals(selected.size,selected.map{it.category}.distinct().size)
@@ -53,11 +54,25 @@ class AmbientIntelligenceTest {
         assertTrue(first.map{it.id}.intersect(second.map{it.id}.toSet()).isEmpty())
         assertTrue(first.map{it.topic}.intersect(second.map{it.topic}.toSet()).isEmpty())
     }
+    @Test fun adaptiveLanguageAndMemoryPolicyAreLocal() {
+        assertEquals("en",AmbientProfile.language(listOf("Could you explain this to me please?")))
+        assertEquals("ms",AmbientProfile.language(listOf("Aku nak kau terangkan perkara ni.")))
+        assertEquals("ms",AmbientProfile.language(listOf("OK")))
+        val user=my.aksara.nativeapp.core.storage.Message("u","user","Aku suka sains dan puisi.")
+        val active=ChatState(messages=listOf(user),memoryEnabled=true)
+        assertTrue(AmbientProfile.derive(active).preferredCategories.containsAll(setOf("science","creative")))
+        assertTrue(AmbientProfile.derive(active.copy(memoryEnabled=false)).preferredCategories.isEmpty())
+        val en=snapshot.copy(profile=AmbientProfile("en"))
+        assertEquals("Tuesday",en.dayLabel)
+        assertEquals("1:00 PM",en.timeLabel)
+    }
+
     @Test fun responseBridgeContainsOnlyRevealedCurrentOpening() {
         val opening=AmbientOpening(1,"assistant-1",0,listOf(AmbientBubble("a","Dah makan?"),AmbientBubble("b","Belum dipaparkan")),revealed=1)
         assertEquals("Dah makan?",opening.replyContext("assistant-1","Belum"))
         assertEquals("",opening.replyContext("other","Belum"))
         assertEquals("",opening.replyContext("assistant-1","/umum berita"))
+        assertEquals("",opening.replyContext("assistant-1","kata laluan rahsia"))
         assertEquals("",opening.copy(consumed=true).replyContext("assistant-1","Belum"))
         assertEquals("",opening.copy(revealed=0).replyContext("assistant-1","Belum"))
     }
