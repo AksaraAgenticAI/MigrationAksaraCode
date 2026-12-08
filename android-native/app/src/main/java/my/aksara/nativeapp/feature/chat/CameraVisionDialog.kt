@@ -162,6 +162,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var seconds by remember { mutableLongStateOf(0L) }
     var paused by remember { mutableStateOf(false) }
     var grid by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var moreModes by remember { mutableStateOf(false) }
+    var filtersOpen by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(CameraLiveFilter.ORIGINAL) }
+    var filterJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val supportsFilters = android.os.Build.VERSION.SDK_INT >= 31
+    val filterMode = mode in setOf(CameraUltimateMode.PHOTO, CameraUltimateMode.PORTRAIT, CameraUltimateMode.NIGHT, CameraUltimateMode.HDR)
+    LaunchedEffect(view, filter, filterMode) {
+        view?.let { (if(filterMode) filter else CameraLiveFilter.ORIGINAL).applyPreview(it) }
+    }
     var timer by remember { mutableIntStateOf(0) }
     var countdown by remember { mutableIntStateOf(0) }
     var liveQuality by remember { mutableStateOf<CameraLiveQuality?>(null) }
@@ -291,6 +301,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         onDispose {
             opened = false
             videoEditJob?.cancel()
+            filterJob?.cancel()
             focusJob?.cancel()
             fusionJob?.cancel()
             recording?.stop()
@@ -770,7 +781,28 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                             if (session !== token || !opened) { file.delete(); return }
                             busy = false
-                            runCatching { publish(file, false) }.onFailure { file.delete(); fail("CameraX photo URI", it) }
+                            runCatching {
+                                publish(file, false)
+                                val chosenFilter = filter
+                                val source = originalUri
+                                if (supportsFilters && filterMode && chosenFilter != CameraLiveFilter.ORIGINAL && source != null) {
+                                    processing = true
+                                    filterJob = scope.launch {
+                                        val output = File(folder, "filter-${UUID.randomUUID()}.jpg")
+                                        try {
+                                            chosenFilter.save(context, source, output)
+                                            coroutineContext.ensureActive()
+                                            if (!opened || originalUri != source) { output.delete(); return@launch }
+                                            val resultUri = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", output)
+                                            processedFile = output
+                                            selectedOwnedFile = output
+                                            selected = resultUri
+                                        } catch (cancelled: CancellationException) { output.delete(); throw cancelled }
+                                        catch (failure: Exception) { output.delete(); fail("Photo filter", failure) }
+                                        finally { processing = false }
+                                    }
+                                }
+                            }.onFailure { file.delete(); fail("CameraX photo URI", it) }
                         }
                         override fun onError(exception: ImageCaptureException) {
                             file.delete()
@@ -814,7 +846,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 Text("Camera Vision", color = Color.White, fontSize = 16.sp)
                 if (selected == null)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CameraControl(R.drawable.ic_camera_ultimate_grid, "Grid", !busy) { grid = !grid }
+                        CameraControl(R.drawable.ic_camera_ultimate_settings, "Settings", !busy) { settingsOpen = !settingsOpen; filtersOpen = false; moreModes = false }
                         if (!mode.isVideo) {
                             Box(contentAlignment = Alignment.Center) {
                                 CameraControl(R.drawable.ic_camera_ultimate_timer, "Timer", !busy && countdown == 0) {
@@ -835,6 +867,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             }
             val uri = selected
             if (uri != null) {
+                if(processing && !selectedVideo && filterJob?.isActive==true) AksaraButton("Cancel",{filterJob?.cancel()})
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     if (selectedVideo) {
                         AndroidView(factory = { ctx -> VideoView(ctx).apply {
@@ -1118,8 +1151,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     },Modifier.fillMaxWidth(),enabled = !saving && !processing && !referenceBusy && rawSavedFiles.size < rawBurstFiles.size)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!selectedRaw) AksaraButton("Lampirkan", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
-                    AksaraButton(if (saved) "Disimpan" else "Simpan", {
+                    if (!selectedRaw) AksaraButton("Attach", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                    AksaraButton(if (saved) "Saved" else "Save", {
                         saving = true
                         val isVideo = selectedVideo
                         scope.launch {
@@ -1129,7 +1162,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             finally { saving = false }
                         }
                     }, Modifier.weight(1f), enabled = !saving && !saved && !processing && !ocrLoading && !inspecting)
-                    AksaraButton("Semula", {
+                    AksaraButton("Retake", {
                         rawBurstFiles.forEach { it.delete() }; rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
                         selectedOwnedFile?.delete(); originalOwnedFile?.delete(); processedFile?.delete()
                         selectedOwnedFile = null; originalOwnedFile = null; originalUri = null; processedFile = null
@@ -1203,6 +1236,48 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
                             color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xFFB00020), CircleShape).padding(8.dp))
                     } else AksaraButton("Benarkan kamera", { permission.launch(Manifest.permission.CAMERA) })
+                }
+                if (settingsOpen) {
+                    Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                            Text("Camera Settings",color=Color.White,fontSize=16.sp)
+                            Text("Done",color=Color.White,modifier=Modifier.clickable { settingsOpen=false }.padding(10.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            Text("Grid",color=Color.White)
+                            androidx.compose.material3.Switch(checked=grid,onCheckedChange={grid=it},enabled=!busy)
+                        }
+                        if (mode.isVideo && stabilizationAvailable) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            Text("Stabilization",color=Color.White)
+                            androidx.compose.material3.Switch(checked=stabilization,onCheckedChange={stabilization=it},enabled=!busy)
+                        }
+                        if (!mode.isVideo) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            Text("Timer",color=Color.White)
+                            listOf(0,3,10).forEach { value ->
+                                Text(if(value==0)"Off" else "${value}s",color=if(timer==value)Color.White else Color.Gray,
+                                    modifier=Modifier.clickable(enabled=!busy&&countdown==0){timer=value}.padding(8.dp))
+                            }
+                        }
+                        val range=camera?.cameraInfo?.exposureState?.exposureCompensationRange
+                        if(!manualExposure && range!=null && range.upper>range.lower) {
+                            Text("Exposure  $exposure",color=Color.White)
+                            Slider(value=exposure.toFloat(),onValueChange={ value ->
+                                val next=value.toInt().coerceIn(range.lower,range.upper)
+                                exposure=next
+                                camera?.cameraControl?.setExposureCompensationIndex(next)
+                            },valueRange=range.lower.toFloat()..range.upper.toFloat(),enabled=streaming&&!busy)
+                        }
+                    }
+                }
+                if (supportsFilters && filterMode && !settingsOpen) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
+                        Text("Filters",color=Color.White,modifier=Modifier.clickable(enabled=!busy){filtersOpen=!filtersOpen}.padding(8.dp))
+                    }
+                    if(filtersOpen) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        CameraLiveFilter.entries.forEach { item ->
+                            Text(item.label,color=if(filter==item)Color.White else Color.Gray,modifier=Modifier.clickable(enabled=!busy){filter=item}.padding(8.dp))
+                        }
+                    }
                 }
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     val range = camera?.cameraInfo?.exposureState?.exposureCompensationRange
@@ -1286,7 +1361,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CameraUltimateMode.entries.filter { item ->
+                    val supportedModes = CameraUltimateMode.entries.filter { item ->
                         (item.extension == null || item.extension in extensionAvailable) &&
                             (!item.isHighSpeed || highSpeedAvailable) &&
                             (item != CameraUltimateMode.HDR_BRACKET || bracketAvailable) &&
@@ -1296,10 +1371,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             (item != CameraUltimateMode.RAW_BURST || ImageCapture.OUTPUT_FORMAT_RAW_JPEG in outputFormats) &&
                             (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
                             (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
-                    }.forEach { item ->
-                        Text(item.label, color = if (item == mode) Color.White else Color.Gray,
-                            modifier = Modifier.clickable(enabled = !busy && countdown == 0) { mode = item }.padding(vertical = 10.dp))
                     }
+                    val mainModes = listOf(CameraUltimateMode.VIDEO,CameraUltimateMode.PHOTO,CameraUltimateMode.PORTRAIT,CameraUltimateMode.NIGHT,CameraUltimateMode.PRO)
+                    val shown = if(moreModes) supportedModes.filterNot{it in mainModes} else mainModes.filter{it in supportedModes}
+                    shown.forEach { item ->
+                        Text(item.label, color = if (item == mode) Color.White else Color.Gray,
+                            modifier = Modifier.clickable(enabled = !busy && countdown == 0) { mode = item; filtersOpen=false }.padding(vertical = 10.dp))
+                    }
+                    Text(if(moreModes)"Main" else "More",color=Color.White,modifier=Modifier.clickable(enabled=!busy&&countdown==0){moreModes=!moreModes}.padding(10.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     CameraControl(R.drawable.ic_camera_ultimate_gallery, "Galeri", !busy && countdown == 0, ::pick)
