@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
@@ -14,8 +15,10 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     var editing by remember{mutableStateOf(false)}
     var draft by remember(state.memoryNotes){mutableStateOf(state.memoryNotes)}
     val editable=state.loaded&&!state.busy&&state.memoryEnabled
-    AksaraText("Ringkasan Memori",size=17f,weight=700,family=AksaraTypography.heading)
-    AksaraText(if(!state.loaded)"Memuatkan memori" else if(state.memoryEnabled)"Memori aktif · "+sections.sumOf{it.entries.size}+" entri tersimpan" else "Memori tidak aktif",size=11f,color=AksaraColors.gold)
+    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
+        AksaraText("Ringkasan Memori",size=17f,weight=700,family=AksaraTypography.heading)
+        AksaraText(if(!state.loaded)"Memuatkan memori" else if(state.memoryEnabled)"Memori aktif · "+sections.sumOf{it.entries.size}+" entri tersimpan" else "Memori tidak aktif",size=11f,color=AksaraColors.gold)
+    }
     sections.forEach{section->
         Spacer(Modifier.height(8.dp))
         AksaraText(section.title,size=15f,weight=700,family=AksaraTypography.heading)
