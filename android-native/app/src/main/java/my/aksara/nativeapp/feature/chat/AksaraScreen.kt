@@ -344,7 +344,7 @@ const val WelcomeText = "Good to see you, curious mind."
     LaunchedEffect(ambientEpoch,state.loaded,state.busy,ambientAnchor,state.memoryEnabled,currentPage,todayOpen,overlayVisible,cameraVisionOpen,pendingMcp,pendingRemoteSelection.isNotEmpty(),attachmentLoading) {
         if(ambientEpoch<=0L||!state.loaded||state.busy||currentPage!=chatPage||todayOpen||overlayVisible||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading)return@LaunchedEffect
         ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            vm.ambient.prepare(ambientEpoch,ambientAnchor,state.memoryEnabled,state.messages.isNotEmpty()||state.archive.isNotEmpty())
+            vm.ambient.prepare(ambientEpoch,ambientAnchor,state.memoryEnabled,state.messages.isNotEmpty()||state.archive.isNotEmpty(),AmbientProfile.derive(state))
             while(vm.ambient.state.value?.let{it.epoch==ambientEpoch&&it.anchor==ambientAnchor&&it.typing}==true) {
                 kotlinx.coroutines.delay(420L)
                 vm.ambient.reveal(ambientEpoch)
@@ -414,7 +414,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
         val opening=vm.ambient.state.value
-        val ambientReply=if(ambientReplyVisible&&!overlayVisible&&attachments.isEmpty()&&guide.isBlank())opening?.replyContext(vm.state.value.messages.lastOrNull()?.id,q).orEmpty()else ""
+        val ambientReply=if(ambientReplyVisible&&!overlayVisible&&opening?.epoch==ambientEpoch&&attachments.isEmpty()&&guide.isBlank())opening?.replyContext(vm.state.value.messages.lastOrNull()?.id,q).orEmpty()else ""
         val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,ambientContext=ambientReply)
         if (accepted) {
             opening?.let{vm.ambient.consume(it.epoch)}
@@ -724,7 +724,7 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length,
         state.busy, state.responsePhase, state.executionTools, autoFollow,checkpointRestored,ambientOpening?.epoch,ambientOpening?.revealed,ambientOpening?.typing) {
-        if (checkpointRestored && autoFollow && state.messages.isNotEmpty()) {
+        if (checkpointRestored && autoFollow && (state.messages.isNotEmpty()||ambientOpening!=null)) {
             withFrameNanos { }
             val last = list.layoutInfo.totalItemsCount - 1
             if (last >= 0) {
