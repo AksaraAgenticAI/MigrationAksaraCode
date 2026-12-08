@@ -74,10 +74,9 @@ internal fun AksaraReportIssuePage(){
     var result by remember{mutableStateOf<AksaraReportResponse?>(null)}
 
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)){
-        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf("bug" to "Bug","feature" to "Feature","ui" to "UI","other" to "Other").forEach{(key,label)->
-                AksaraButton(if(category==key)"✓ $label" else label,{category=key},Modifier.weight(1f),height=32.dp,size=9f)
-            }
+        val categories=listOf("bug" to "Bug","feature" to "Feature","ui" to "UI","other" to "Other")
+        AksaraModeSegments(categories.map{it.second},categories.first{it.first==category}.second,!submitting){label->
+            category=categories.first{it.second==label}.first
         }
         ReportInput(title,{title=it},"Tajuk ringkas",singleLine=true)
         ReportInput(description,{description=it},"Terangkan masalah atau cadangan",singleLine=false)
