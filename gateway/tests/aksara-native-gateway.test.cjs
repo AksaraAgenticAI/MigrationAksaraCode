@@ -54,6 +54,20 @@ test("benchmark and semantic purposes cannot access arbitrary provider routing",
  const x=G.validate(req({nativeBenchmark:true,nativePlan:plan,question:""}));
  assert.deepEqual(x.providers,["gemini"]);
  assert.equal(x.purpose,"benchmark");
+ assert.equal(x.benchmarkProvider,"gemini");
+ assert.equal(G.validate(req({nativeBenchmark:true,nativePlan:plan,benchmarkProvider:"groq",question:""})).benchmarkProvider,"groq");
+ for(const id of ["ai_horde","unknown",null,{}])assert.throws(()=>G.validate(req({nativeBenchmark:true,nativePlan:plan,benchmarkProvider:id,question:""})),/tidak disokong/);
+});
+test("benchmark routes only synthetic cases to the selected provider and rejects mismatched receipts",async()=>{
+ const signal=new AbortController().signal, deadline=Date.now()+24000;
+ const calls=[];const answer=q=>q.includes("37 darab")?"888":'{"ok":true,"count":3}';
+ const geminiCall=async(r,system,q)=>{calls.push("gemini");assert.deepEqual(r.history,[]);assert.deepEqual(r.media,[]);return {provider:"gemini",model:"g",reply:answer(q)}};
+ const routerCall=async(r)=>{calls.push(r.only[0]);assert.deepEqual(r.history,[]);assert.equal(r.synthetic,true);assert.equal(r.only.length,1);return {provider:r.only[0],model:"r",reply:answer(r.question)}};
+ for(const id of ["gemini","groq","kilo"]){const out=await G.modelBenchmark({benchmarkProvider:id,history:[{content:"private"}]},signal,deadline,null,{geminiCall,routerCall});assert.equal(out.provider,id);assert.equal(out.passed,2);assert.equal(out.completed,true);}
+ assert.deepEqual(calls,["gemini","gemini","groq","groq","kilo","kilo"]);
+ const mismatch=await G.modelBenchmark({benchmarkProvider:"groq"},signal,deadline,null,{geminiCall,routerCall:async()=>({provider:"gemini",model:"g",reply:"888"})});assert.equal(mismatch.completed,false);assert.equal(mismatch.model,"");assert.equal(mismatch.checks.length,0);
+ let count=0;const mixed=await G.modelBenchmark({benchmarkProvider:"groq"},signal,deadline,null,{geminiCall,routerCall:async(r)=>({provider:"groq",model:String(++count),reply:answer(r.question)})});assert.equal(mixed.completed,false);assert.equal(mixed.checks.length,1);
+ await assert.rejects(G.modelBenchmark({benchmarkProvider:"ai_horde"},signal,deadline,null,{geminiCall,routerCall}),/tidak disokong/);
 });
 
 test("V5 explicit public query does not forward private history to research",()=>{

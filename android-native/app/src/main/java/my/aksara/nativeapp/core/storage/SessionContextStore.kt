@@ -34,7 +34,12 @@ data class SavedConversationContext(
     val learning:LearningLedger = LearningLedger(),
     // 0 = legacy editable notes; 1 = structured ledger is authoritative on load.
     val skillLedgerRevision:Int = 0
-)
+) {
+    /** Only remove session-owned derived state, never the owner's learning or notes. */
+    internal fun withoutRemovedSession(removedIds:Set<String>):SavedConversationContext =
+        if(sessionFirstId.isNotBlank() && sessionFirstId in removedIds)
+            copy(sessionFirstId="",summary="",summarizedThrough=0,thoughtLedger=emptyList()) else this
+}
 class SessionContextStore(context:Context) {
     private val file=AtomicFile(File(context.noBackupFilesDir,"context-v1.enc"))
     private fun key():SecretKey {
