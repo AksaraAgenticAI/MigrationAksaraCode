@@ -139,9 +139,23 @@ internal object AmbientContextReader {
                 ?.let{String.format(Locale.US,"%.0f°C",it.celsius)+(if(it.code in 51..99)" dengan hujan yang dilaporkan" else "")}
         }.getOrNull()else null
         val manual=context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE).getString("manual_zone",null)
-        val zone=manual?.takeIf{it.matches(Regex("[A-Z]{3}0[1-9]"))}
-        // Automatic location zones use greater precision than the coarse location cache.
-        // Do not guess a zone from another location; automatic prayer context can be wired to a verified active feed later.
+        val automaticZone=if(locationFresh)runCatching {
+            val manager=context.getSystemService(android.location.LocationManager::class.java)
+            val provider=when {
+                manager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)==true -> android.location.LocationManager.NETWORK_PROVIDER
+                manager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)==true -> android.location.LocationManager.GPS_PROVIDER
+                else -> null
+            }
+            val last=provider?.let{manager?.getLastKnownLocation(it)}
+            if(last==null||clock-last.time !in 0L..TodayRefreshCoordinator.LOCATION_TTL_MS) null
+            else {
+                val preciseLat=String.format(Locale.US,"%.4f",last.latitude)
+                val preciseLon=String.format(Locale.US,"%.4f",last.longitude)
+                fresh("prayer-zone:$preciseLat:$preciseLon",24L*60L*60_000L)?.let(TodayParsers::zone)
+            }
+        }.getOrNull()else null
+        val zone=manual?.takeIf{it.matches(Regex("[A-Z]{3}0[1-9]"))} ?: automaticZone
+        // No active GPS request: only a fresh, exact cache-key match may supply an automatic zone.
         val kl=now.withZoneSameInstant(ZoneId.of("Asia/Kuala_Lumpur"))
         val prayer=zone?.let{z->runCatching{
             fresh("prayer-v3:manual:$z:${kl.toLocalDate()}",TodayRefreshCoordinator.PRAYER_TTL_MS)
@@ -190,6 +204,10 @@ internal class AmbientController(private val app:Application) {
     }
     fun hide(epoch:Long) {
         if(mutable.value?.epoch==epoch)mutable.value=null
+    }
+    fun clearLocal() {
+        mutable.value=null
+        prefs.edit().clear().apply()
     }
 }
 
