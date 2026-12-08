@@ -210,7 +210,7 @@ jobs:
           test -d "$root"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast bytecodeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeBytecodeReport="$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast typeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeTypeReport="$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
-          python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json"
+          python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json" --type-graph "$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
           echo "generated=true" >> "$GITHUB_OUTPUT"
       - name: Upload compiled Forge bytecode evidence
         if: steps.forge-bytecode.outputs.generated == 'true'
