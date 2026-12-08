@@ -36,6 +36,7 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
     private val handler=Handler(Looper.getMainLooper())
     private var installed=false
     private var foreground=false
+    // Allow a slow in-app Activity handoff without treating it as an app relaunch.
     private val background=Runnable{if(active.isEmpty())foreground=false}
     fun install(app:Application) {
         if(installed)return
@@ -45,11 +46,17 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
     override fun onActivityStarted(activity:Activity) {
         handler.removeCallbacks(background)
         active.add(activity)
-        if(!foreground){foreground=true;mutable.value++}
+        if(!foreground){
+            foreground=true
+            // Browser and other owned Activities are navigation, not a new Main Chat entry.
+            if(activity is my.aksara.nativeapp.MainActivity)mutable.value++
+        }
     }
     override fun onActivityStopped(activity:Activity) {
         active.remove(activity)
-        if(active.isEmpty()&&!activity.isChangingConfigurations)handler.postDelayed(background,500L)
+        if(active.isEmpty()&&!activity.isChangingConfigurations){
+            if(!(activity.isFinishing&&!activity.isTaskRoot))handler.postDelayed(background,1500L)
+        }
     }
     override fun onActivityCreated(activity:Activity,savedInstanceState:Bundle?){}
     override fun onActivityResumed(activity:Activity){}
