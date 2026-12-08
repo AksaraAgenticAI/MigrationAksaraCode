@@ -45,7 +45,7 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
     }}
     Popup(popupPositionProvider=position,onDismissRequest=onDismiss,
         properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
-        AksaraGlassSurface(Modifier.width(220.dp).aksaraModalEntrance(),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.width(220.dp).aksaraAttachmentEntrance(),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 attachmentMenuItems.forEach { item ->
                     Row(Modifier.fillMaxWidth().height(45.dp)
