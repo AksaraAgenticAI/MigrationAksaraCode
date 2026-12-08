@@ -12,11 +12,11 @@ object AttachmentSendPolicy {
     }
 
     fun mimeTypes(category: String): Array<String> = when (category) {
-        "Foto" -> arrayOf("image/*")
+        "Foto" -> arrayOf("image/*", "video/*")
         "Video" -> arrayOf("video/*")
         "Audio" -> arrayOf("audio/*")
         "Dokumen" -> arrayOf(
-            "text/*", "application/pdf", "application/json",
+            "audio/*", "text/*", "application/pdf", "application/json",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/octet-stream"
         )
