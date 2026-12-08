@@ -60,3 +60,30 @@ test("Global UI audit runs inside existing source-check and is documented",()=>{
   assert.match(read(".github/PULL_REQUEST_TEMPLATE.md"),/Global UI Compliance Audit/);
   assert.match(read("AGENTS.md"),/Global UI Compliance Audit/);
 });
+
+test("In-app modal optics sample wallpaper without capturing foreground UI",()=>{
+  const chat=read(main+"feature/chat/AksaraScreen.kt");
+  const dashboard=read(main+"feature/today/TodayScreen.kt");
+  const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  const voice=read(main+"feature/voice/VoiceScreen.kt");
+  assert.match(chat,/val todayBackdrop=workspaceBackdrop/);
+  assert.match(chat,/val scene = backdrop/);
+  assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible\)/);
+  assert.match(chat,/aksaraModalForeground\(focusVisible\)/);
+  assert.match(dashboard,/val scene=wallpaperBackdrop/);
+  assert.match(cortex,/val scene = backdrop/);
+  assert.match(voice,/val voiceScene=voiceBackdrop/);
+  for(const code of [chat,dashboard,cortex,voice]){
+    assert.match(code,/aksaraModalForeground\(/);
+    assert.doesNotMatch(code,/hazeSource\((?:scene|workspaceScene|todayBackdrop|voiceScene)\b/);
+  }
+});
+test("Camera mode rail preserves capabilities and centers the selected page",()=>{
+  const camera=read(main+"feature/chat/CameraVisionDialog.kt");
+  assert.match(camera,/HorizontalPager\(state=pager/);
+  assert.match(camera,/contentPadding=PaddingValues\(horizontal=\(maxWidth-pageWidth\)\/2\)/);
+  assert.match(camera,/pager\.settledPage/);
+  assert.match(camera,/CameraMoreGrid\(extras,mode/);
+  assert.match(camera,/item\.extension in extensionAvailable/);
+  assert.match(camera,/lastSavedMedia=saveCameraMedia/);
+});
