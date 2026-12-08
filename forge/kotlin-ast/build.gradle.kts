@@ -35,3 +35,18 @@ tasks.register<JavaExec>("bytecodeGraph") {
              providers.gradleProperty("forgeClassRoot").get())
     }
 }
+
+tasks.register<JavaExec>("typeGraphSelfTest") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("forge.TypeGraph")
+    args("--self-test")
+}
+tasks.register<JavaExec>("typeGraph") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("forge.TypeGraph")
+    doFirst {
+        args(providers.gradleProperty("forgeCommit").get(),
+             providers.gradleProperty("forgeTypeReport").get(),
+             providers.gradleProperty("forgeClassRoot").get())
+    }
+}
