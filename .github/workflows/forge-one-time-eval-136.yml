@@ -1,0 +1,92 @@
+name: Forge one-time anonymous provider evaluation 136
+on:
+  push:
+    branches: [audit/forge-provider-eval-136]
+    paths: ['.github/workflows/forge-one-time-eval-136.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    if: github.run_attempt == 1 && github.event.before == '08dca734e8a02bcd42193c014adf228466e2580e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea528caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Evaluate only public anonymous-free models
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/forge-provider-eval"
+          mkdir -p "$out"
+          adapter="$RUNNER_TEMP/forge-anonymous-adapter.cjs"
+          cat > "$adapter" <<'JS'
+          #!/usr/bin/env node
+          "use strict";
+          const fs=require("node:fs");
+          const specs=Object.freeze({
+            apisfreellm:{url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
+            kilo:{url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"kilo-auto/free"}
+          });
+          const record={http:null,status:"not-sent"};
+          async function main(){
+            const input=JSON.parse(fs.readFileSync(0,"utf8"));
+            const spec=specs[input.provider];
+            if(!spec||input.model!==spec.model||typeof input.prompt!=="string"||input.prompt.length>8000)throw Error("invalid scope");
+            record.id=input.id;record.provider=input.provider;record.requestedModel=spec.model;
+            record.status="transport-error";
+            const start=performance.now();
+            try{
+              const response=await fetch(spec.url,{method:"POST",redirect:"error",
+                signal:AbortSignal.timeout(18000),
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({model:spec.model,messages:[{role:"user",content:input.prompt}],max_tokens:128,stream:false})});
+              record.http=response.status;
+              if(!response.ok){record.status="http-error";await response.body?.cancel();throw Error("http");}
+              let n=0;const chunks=[];
+              for await(const chunk of response.body){n+=chunk.length;if(n>262144)throw Error("body limit");chunks.push(Buffer.from(chunk));}
+              const data=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+              if(typeof data.model==="string"&&/^[A-Za-z0-9._:/-]{1,160}$/.test(data.model))record.reportedModel=data.model;
+              if(Number.isSafeInteger(data.usage?.total_tokens)&&data.usage.total_tokens>=0)record.reportedTotalTokens=data.usage.total_tokens;
+              const raw=data.choices?.[0]?.message?.content;
+              if(typeof raw!=="string"||!raw.trim()) {record.status="empty-response";throw Error("empty");}
+              let actual=raw.trim();
+              try{actual=JSON.parse(actual);}catch{}
+              if(actual!==null&&typeof actual==="object"&&!Array.isArray(actual)){record.status="invalid-format";throw Error("format");}
+              record.status="response";
+              process.stdout.write(JSON.stringify({actual}));
+            } finally {record.elapsedMs=Math.round(performance.now()-start);}
+          }
+          main().catch(()=>{process.exitCode=1;}).finally(()=>{
+            fs.appendFileSync(process.env.FORGE_RECEIPTS,JSON.stringify(record)+"\n",{mode:0o600});
+          });
+          JS
+          chmod 700 "$adapter"
+          for provider in apisfreellm kilo; do
+            case "$provider" in
+              apisfreellm) model=free-ai ;;
+              kilo) model=kilo-auto/free ;;
+            esac
+            config="$out/$provider-config.json"
+            printf '{"split":"holdout","maxCalls":4,"timeoutMs":22000,"provider":"%s","model":"%s"}\n' "$provider" "$model" > "$config"
+            # No API keys, GitHub token, private history, retries, or paid fallback.
+            # Nonzero scorer exit means missing/failed cases; preserve the evidence.
+            env -i HOME="$HOME" PATH="$PATH" FORGE_ALLOW_EVAL_ADAPTER=yes FORGE_RECEIPTS="$out/$provider-receipts.jsonl" \
+              node forge/eval-runner.cjs forge/evaluation-cases.json "$config" "$adapter" "$out/$provider-report.json" || true
+            test -s "$out/$provider-report.json"
+            test "$(wc -l < "$out/$provider-receipts.jsonl")" -eq 4
+          done
+          cp "$adapter" "$out/adapter.cjs"
+          sha256sum forge/evaluation-cases.json forge/eval-runner.cjs forge/verification.cjs > "$out/source-sha256.txt"
+      - name: Publish redacted evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: forge-anonymous-provider-eval-136
+          path: ${{ runner.temp }}/forge-provider-eval/
+          if-no-files-found: error
+          retention-days: 7
