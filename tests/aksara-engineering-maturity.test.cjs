@@ -114,7 +114,9 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.doesNotMatch(s,/var showLocationDialog/);
   assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
   assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
-  assert.match(s,/if\(active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)Modifier.hazeSource\(scene\)/);
+  assert.match(s,/val scene=wallpaperBackdrop/);
+  assert.match(s,/aksaraModalForeground\(active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
+  assert.doesNotMatch(s,/hazeSource\(scene\)/);
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);
