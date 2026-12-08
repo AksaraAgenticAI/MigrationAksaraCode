@@ -41,21 +41,6 @@ for spec in '360 800' '390 844' '393 852' '412 915'; do
     [[ -s "$out/$width/$width-$screen.png" && -s "$out/$width/$width-$screen.capture.json" ]] || exit 1
   done
 done
-# Validate capture dimensions and obstruction metadata before handing evidence to the existing comparator.
-python3 - "$out" <<'PY'
-import json, pathlib, struct, sys
-root = pathlib.Path(sys.argv[1])
-for width, height in [(360,800),(390,844),(393,852),(412,915)]:
-    for screen in ("welcome","connection","portal","thinking","attachments","streaming","chat"):
-        base = root / str(width) / f"{width}-{screen}"
-        with base.with_suffix(".png").open("rb") as stream:
-            header = stream.read(24)
-        if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
-            raise SystemExit(f"Invalid PNG: {base}")
-        if struct.unpack(">II", header[16:24]) != (width, height):
-            raise SystemExit(f"Capture dimensions mismatch: {base}")
-        meta = json.loads(base.with_suffix(".capture.json").read_text())
-        if meta.get("systemEducationVisible") is not False or (meta.get("width"), meta.get("height")) != (width,height):
-            raise SystemExit(f"Capture metadata mismatch: {base}")
-PY
-echo "Offline visual capture complete. Compare using existing visual lab with approved matching baseline; capture alone is not visual acceptance."
+# Validate all existing instrumentation screenshots and semantics without inventing evidence.
+python3 "$(dirname "${BASH_SOURCE[0]}")/visual-evidence.py" "$out" "$out/visual-manifest.json"
+echo "Offline visual capture complete. Compare with an independently approved matching baseline; capture alone is not visual acceptance."
