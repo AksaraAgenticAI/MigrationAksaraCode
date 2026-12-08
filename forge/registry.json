@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "root-audit",
+      "path": "forge/skills/root-audit/SKILL.md",
+      "domains": [
+        "repository",
+        "architecture",
+        "code",
+        "historical-debt",
+        "integration",
+        "entropy",
+        "formal"
+      ],
+      "refs": [
+        "AGENTS.md",
+        "android-native/settings.gradle.kts",
+        "docs/android-rebuild/master-root-repair.md"
+      ]
+    },
+    {
+      "id": "ui-device",
+      "path": "forge/skills/ui-device/SKILL.md",
+      "domains": [
+        "design",
+        "visual",
+        "device",
+        "accessibility"
+      ],
+      "refs": [
+        "docs/GLOBAL_UI_DESIGN_CONTRACT.md",
+        "scripts/global-ui-audit.cjs",
+        "tests/global-ui-audit.test.cjs"
+      ]
+    },
+    {
+      "id": "intelligence",
+      "path": "forge/skills/intelligence/SKILL.md",
+      "domains": [
+        "intelligence",
+        "memory",
+        "agent-intelligence",
+        "agent-workflow"
+      ],
+      "refs": [
+        "docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md",
+        "docs/android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md",
+        "tests/main-chat-intelligence.test.cjs"
+      ]
+    },
+    {
+      "id": "runtime-security",
+      "path": "forge/skills/runtime-security/SKILL.md",
+      "domains": [
+        "cortex",
+        "gateway",
+        "security",
+        "reliability",
+        "supply-chain"
+      ],
+      "refs": [
+        "docs/CI-PIPELINE-AUDIT.md",
+        "docs/P0-FOUNDATION-AUDIT.md",
+        "docs/android-rebuild/cortex-runtime-continuity.md",
+        ".github/workflows/android-sbom.yml"
+      ]
+    },
+    {
+      "id": "validation",
+      "path": "forge/skills/validation/SKILL.md",
+      "domains": [
+        "testing",
+        "performance",
+        "ci",
+        "observatory",
+        "immune-system"
+      ],
+      "refs": [
+        ".github/workflows/android-source-check.yml",
+        "android-native/ci/performance-contracts.py",
+        "docs/android-rebuild/TESTING.md"
+      ]
+    },
+    {
+      "id": "research-product",
+      "path": "forge/skills/research-product/SKILL.md",
+      "domains": [
+        "research",
+        "knowledge",
+        "documentation",
+        "product",
+        "business",
+        "evolution"
+      ],
+      "refs": [
+        "docs/video-editor/OPEN_SOURCE_EVALUATION.md",
+        "docs/CI-PIPELINE-AUDIT.md"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "prefix": "android-native/app/src/main/java/",
+      "skills": [
+        "root-audit",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/main/java/my/aksara/nativeapp/core/design/",
+      "skills": [
+        "ui-device"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/main/java/my/aksara/nativeapp/feature/",
+      "skills": [
+        "ui-device"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/",
+      "skills": [
+        "intelligence",
+        "runtime-security"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/main/java/my/aksara/nativeapp/core/",
+      "skills": [
+        "intelligence",
+        "runtime-security"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/",
+      "skills": [
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/engine/",
+      "skills": [
+        "root-audit",
+        "intelligence",
+        "runtime-security",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/ci/",
+      "skills": [
+        "runtime-security",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/",
+      "skills": [
+        "validation",
+        "root-audit"
+      ]
+    },
+    {
+      "prefix": "gateway/",
+      "skills": [
+        "runtime-security",
+        "intelligence",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "contracts/",
+      "skills": [
+        "intelligence",
+        "runtime-security",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".github/",
+      "skills": [
+        "validation",
+        "runtime-security"
+      ]
+    },
+    {
+      "prefix": "scripts/",
+      "skills": [
+        "validation",
+        "root-audit"
+      ]
+    },
+    {
+      "prefix": "tests/",
+      "skills": [
+        "validation"
+      ]
+    },
+    {
+      "prefix": "docs/",
+      "skills": [
+        "research-product"
+      ]
+    },
+    {
+      "prefix": "forge/",
+      "skills": [
+        "root-audit",
+        "validation",
+        "research-product"
+      ]
+    },
+    {
+      "prefix": "AGENTS.md",
+      "skills": [
+        "root-audit",
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/cortex/",
+      "skills": [
+        "root-audit",
+        "ui-device",
+        "runtime-security",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/noCortex/",
+      "skills": [
+        "root-audit",
+        "ui-device",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/cortexTest/",
+      "skills": [
+        "runtime-security",
+        "validation"
+      ]
+    }
+  ]
+}

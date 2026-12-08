@@ -81,7 +81,9 @@ class VisualParityTest {
                 nodes.put(JSONObject().put("tag",node.config.getOrNull(SemanticsProperties.TestTag).orEmpty()).put("text",node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" "){it.text}.orEmpty()).put("description",node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ").orEmpty()).put("rect",JSONObject().put("x",r.left).put("y",r.top).put("width",r.width).put("height",r.height)))
                 node.children.forEach(::visit)
             }
-            visit(compose.onRoot(useUnmergedTree=true).fetchSemanticsNode())
+            val roots = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+            assertTrue("No semantics roots for $name", roots.isNotEmpty())
+            roots.forEach(::visit)
             File(out,"$width-$name.json").writeText(nodes.toString(2))
             if(name=="composer-focused") {
                 compose.runOnIdle {androidx.core.view.WindowCompat.getInsetsController(compose.activity.window,compose.activity.window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.ime())}

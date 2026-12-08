@@ -27,6 +27,84 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - name: Aksara Forge foundation validation
+        run: |
+          node --test forge/*.test.cjs
+          node forge/forge.cjs validate
+          bash -n forge/visual-offline.sh
+          bash -n forge/visual-ci.sh
+          bash -n forge/kotlin-ir/build.sh
+          python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py forge/ir-summary.py forge/visual-evidence.py
+          python3 forge/test_evidence_parsers.py
+      - name: Forge full repository report (Forge changes only)
+        id: forge-report
+        if: github.event_name == 'pull_request'
+        env:
+          FORGE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$FORGE_BASE" HEAD -- forge/; then
+            echo "No Forge changes; skipping heavy report."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/forge-report"
+          node forge/forge.cjs audit > "$RUNNER_TEMP/forge-report/audit.json"
+          node forge/forge.cjs graph > "$RUNNER_TEMP/forge-report/graph.json"
+          node forge/forge.cjs history > "$RUNNER_TEMP/forge-report/history.json"
+          node forge/forge.cjs observatory > "$RUNNER_TEMP/forge-report/observatory.json"
+          node forge/forge.cjs model-check > "$RUNNER_TEMP/forge-report/model-check.json"
+          node forge/durable-model.cjs > "$RUNNER_TEMP/forge-report/durable-model.json"
+          {
+            echo '### Aksara Forge repository evidence'
+            echo 'Inventory and candidate counts only; not runtime or quality certification.'
+            echo '```json'
+            cat "$RUNNER_TEMP/forge-report/observatory.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "generated=true" >> "$GITHUB_OUTPUT"
+      - name: Set up Java for Forge Kotlin PSI
+        if: steps.forge-report.outputs.generated == 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Parse Kotlin syntax trees with Forge
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast run -PforgeRoot="$GITHUB_WORKSPACE" -PforgeReport="$RUNNER_TEMP/forge-report/kotlin-ast.jsonl"
+      - name: Run targeted real Kotlin mutations
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath bytecodeGraphSelfTest typeGraphSelfTest
+          python3 forge/provider-mutation.py forge/kotlin-ast/build/compiler-classpath.txt "$RUNNER_TEMP/forge-mutation-evidence/mutation.json"
+      - name: Upload Forge mutation evidence
+        if: steps.forge-report.outputs.generated == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-mutation-evidence
+          path: ${{ runner.temp }}/forge-mutation-evidence/mutation.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Index Forge syntax symbols and function hotspots
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          node forge/forge.cjs symbol-index "$RUNNER_TEMP/forge-report/kotlin-ast.jsonl" > "$RUNNER_TEMP/forge-report/symbol-index.json"
+      - name: Map existing tests and verify Forge evidence integrity
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          node forge/forge.cjs test-map "$RUNNER_TEMP/forge-report/kotlin-ast.jsonl" > "$RUNNER_TEMP/forge-report/test-map.json"
+          node forge/forge.cjs evidence-manifest "$RUNNER_TEMP/forge-report" > "$RUNNER_TEMP/forge-report/manifest.json"
+          node forge/forge.cjs verify-evidence "$RUNNER_TEMP/forge-report"
+      - name: Upload Forge evidence
+        if: steps.forge-report.outputs.generated == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-evidence
+          path: |
+            ${{ runner.temp }}/forge-report/*.json
+            ${{ runner.temp }}/forge-report/*.jsonl
+          retention-days: 7
+          if-no-files-found: error
       - name: Global UI Compliance Audit
         env:
           UI_AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
@@ -65,6 +143,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          fetch-depth: 2
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -81,9 +161,80 @@ jobs:
         working-directory: android-native/app/src/main/rust
         run: |
           cargo metadata --locked --format-version 1 --no-deps
+      - name: Prepare pinned Forge compiler IR plugin
+        id: forge-ir
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- forge/; then
+            echo "No Forge changes; skipping compiler IR capture."
+            exit 0
+          fi
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath
+          bash forge/kotlin-ir/build.sh forge/kotlin-ast/build/compiler-classpath.txt "$RUNNER_TEMP/forge-ir-build"
+          mkdir -p "$RUNNER_TEMP/forge-ir-evidence"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
       - name: Compile Android app and run JVM unit tests
         working-directory: android-native
-        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug
+        env:
+          FORGE_IR_ENABLED: ${{ steps.forge-ir.outputs.enabled }}
+        run: |
+          set -euo pipefail
+          args=()
+          extra_tasks=()
+          if [[ "$FORGE_IR_ENABLED" == true ]]; then
+            extra_tasks+=(:app:assembleDebugAndroidTest)
+            args+=(-I "$GITHUB_WORKSPACE/forge/kotlin-ir/capture.init.gradle")
+            args+=("-PforgeIrPlugin=$RUNNER_TEMP/forge-ir-build/forge-ir.jar")
+            args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
+            args+=(-Pkotlin.incremental=false)
+          fi
+          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug "${extra_tasks[@]}"
+      - name: Validate actual Android compiler IR evidence
+        if: steps.forge-ir.outputs.enabled == 'true'
+        run: |
+          python3 forge/ir-summary.py "$RUNNER_TEMP/forge-ir-evidence/ir.jsonl" "$RUNNER_TEMP/forge-ir-evidence/summary.json"
+      - name: Upload compiler IR evidence
+        if: steps.forge-ir.outputs.enabled == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-ir-evidence
+          path: ${{ runner.temp }}/forge-ir-evidence/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Index actual compiled Android JVM invocation edges
+        id: forge-bytecode
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- forge/; then
+            echo "No Forge changes; skipping compiled bytecode report."
+            exit 0
+          fi
+          root="$GITHUB_WORKSPACE/android-native/app/build/tmp/kotlin-classes/debug"
+          test -d "$root"
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast bytecodeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeBytecodeReport="$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl"
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast typeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeTypeReport="$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
+          python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json" --type-graph "$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
+          echo "generated=true" >> "$GITHUB_OUTPUT"
+      - name: Upload compiled Forge bytecode evidence
+        if: steps.forge-bytecode.outputs.generated == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-bytecode-evidence
+          path: ${{ runner.temp }}/forge-bytecode-evidence/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Record actual Forge JVM conformance evidence
+        if: ${{ !cancelled() }}
+        run: |
+          python3 forge/product-evidence.py android-native/app/build/test-results/testDebugUnitTest/TEST-my.aksara.nativeapp.feature.chat.ForgeProductConformanceTest.xml "$RUNNER_TEMP/forge-product-evidence/product.json"
+      - name: Upload Forge product evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-product-evidence
+          path: ${{ runner.temp }}/forge-product-evidence/product.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify real E5 ONNX CPU inference
         run: |
           set -euo pipefail
@@ -111,4 +262,48 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
+      - name: Prepare disposable Forge API 35 x86_64 emulator
+        if: steps.forge-ir.outputs.enabled == 'true'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          # QEMU links PulseAudio even with -no-audio. Install host dependencies before isolation.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxkbcommon0 libxcb-cursor0 libgl1 libegl1
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          # Use the SDK launcher: it supplies its bundled Qt, WebRTC and QEMU library paths.
+          # Bare ldd on the inner QEMU executable reports false missing dependencies.
+          launcher="$ANDROID_HOME/emulator/emulator"
+          test -x "$launcher"
+          timeout 60 "$launcher" -version 2>&1 | tee "$RUNNER_TEMP/forge-emulator-version.txt"
+          timeout 60 "$launcher" -accel-check 2>&1 | tee "$RUNNER_TEMP/forge-emulator-accel.txt"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
+      - name: Run isolated Forge visual and device verification
+        id: forge-visual
+        if: steps.forge-ir.outputs.enabled == 'true'
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          app="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/debug/app-debug.apk"
+          test_apk="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          sdk="$ANDROID_HOME"
+          # No inherited runner secrets, no interfaces or routes outside this namespace.
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" bash forge/visual-ci.sh forge-api35 "$6" "$7" "$8"
+          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$app" "$test_apk" "$RUNNER_TEMP/forge-visual-evidence"
+      - name: Upload Forge visual evidence and failure diagnostics
+        if: ${{ !cancelled() && (steps.forge-visual.outcome == 'success' || steps.forge-visual.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-visual-device-evidence
+          path: ${{ runner.temp }}/forge-visual-evidence/
+          retention-days: 7
+          if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.

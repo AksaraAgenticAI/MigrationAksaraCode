@@ -1,0 +1,14 @@
+# Institutional memory
+This is a curated index, not a replacement for source or domain contracts. Owner decisions are distinguished from technical candidates.
+
+| ID | Decision | Authority / boundary |
+|---|---|---|
+| D01 | Forge name, maximum engineering capability, deep root audit and zero UI footprint | Owner-approved 2026-12-08; development only |
+| D02 | Global Liquid Glass, neutral palette (no gold), no hard white outline, native icons, global motion and spacing | docs/GLOBAL_UI_DESIGN_CONTRACT.md is canonical; follow its scoped exceptions |
+| D03 | One unified intelligence, avoid duplicating memory, routing or runtime | Owner direction; verify actual boundaries in source |
+| D04 | Preserve Workstation → Cortex → APK ownership and cache behavior | Existing CI, docs/CI-PIPELINE-AUDIT.md; historical details require current verification |
+| D05 | No false completion, audit before implementation, reuse existing capabilities | Forge Constitution |
+| D06 | Do not infer camera functionality, thermal or device results from compile | Forge evidence policy |
+| D07 | Historical repair findings are not all confirmed bugs | docs/android-rebuild/master-root-repair.md; revalidate against head |
+
+Use a PR-linked entry for a new decision: date, owner/authority, context, alternatives, chosen option, constraints, evidence and superseded IDs. Rejected technology must have a reason and reconsideration condition; never resurrect it silently. No blanket cleanup of legacy paths before reachability and packaging proof.
