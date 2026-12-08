@@ -2,7 +2,7 @@ name: Workstation independent cold-build audit
 on:
   workflow_dispatch:
   push:
-    branches: [audit/forge-cold-prefix-map-136]
+    branches: [audit/forge-cold-cache-graph-136]
     paths:
       - '.github/workflows/workstation-reproducibility.yml'
       - 'android-native/scripts/build-cortex-workstation.sh'
@@ -30,6 +30,7 @@ jobs:
           bash -n android-native/scripts/build-cortex-workstation.sh
           bash android-native/ci/test-forge-hermes-repro-compiler.sh
           python3 -m py_compile android-native/ci/forge_compare_cold_elf.py
+          python3 android-native/ci/test_forge_normalize_uv_archive.py
       - name: Install cold-build tools
         run: |
           command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
@@ -75,7 +76,7 @@ jobs:
           pathlib.Path('evidence/file-hashes.json').write_text(json.dumps(
               {r['path']:r['sha256'] for r in rows},sort_keys=True))
           PY
-          cp "$RUNNER_TEMP/workstation/"{apt-index-sha256.txt,apt-index-uris.txt,ubuntu-packages.tsv,final-archive-smoke.txt,offline-repair-smoke.txt} evidence/
+          cp "$RUNNER_TEMP/workstation/"{apt-index-sha256.txt,apt-index-uris.txt,ubuntu-packages.tsv,final-archive-smoke.txt,offline-repair-smoke.txt,uv-archive-graph.json,hermes-offline-rebuild.txt} evidence/
       - name: Capture exact drifting installed ELF binaries and metadata
         run: |
           set -euo pipefail

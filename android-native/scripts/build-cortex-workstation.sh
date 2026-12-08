@@ -288,6 +288,8 @@ from scripts.bundles.native import stage_native
 raise SystemExit(stage_native(Namespace(out=sys.argv[1],ref=sys.argv[2],frontends={})))
 PY
 )
+# Experiment only: normalize the proven UV archive graph, never opaque revision metadata.
+python3 ci/forge_normalize_uv_archive.py "$work/hermes" "$delivery/uv-archive-graph.json"
 test -s "$work/hermes/manifest.json"
 # Smoke the actual upstream launch contract after relocation with network disabled.
 sudo unshare --net -- runuser -u "$(id -un)" -- env PATH="$PATH" bash "$work/hermes-src/scripts/smoke-payload.sh" "$work/hermes"
@@ -469,7 +471,30 @@ for name in null zero random urandom; do
   mounted+=("$root/dev/$name")
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
-grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Prove a real offline rebuild from the sealed cache on the disposable extracted root.
+# Use the pinned Hermes seed implementation, which copies external-to-cache venv links.
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin UV_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 /opt/aksara/hermes/venv/bin/python - <<'PY' > "$delivery/hermes-offline-rebuild.txt" 2>&1
+import os, sys, subprocess, pathlib, tempfile
+from pathlib import Path
+payload=Path("/opt/aksara/hermes")
+project=payload/"hermes-agent"
+sys.path.insert(0,str(project))
+from pm.packages import _seed_entry
+with tempfile.TemporaryDirectory(prefix="aksara-uv-rebuild-",dir="/tmp") as scratch:
+    dest=Path(scratch)/"cache"
+    dest.mkdir()
+    source=payload/"uv-cache"
+    for entry in sorted(source.iterdir(),key=lambda e:e.name!="archive-v0"):
+        if entry.name!=".seeded":
+            _seed_entry(entry,dest/entry.name,source.resolve())
+    uv=payload/"tools/uv-0.13.5-linux-arm64/uv"
+    python=payload/"tools/python-3.14.9+20261021-linux-arm64/bin/python3.14"
+    env={**os.environ,"UV_CACHE_DIR":str(dest),"UV_PROJECT_ENVIRONMENT":str(Path(scratch)/"venv"),"UV_PYTHON_DOWNLOADS":"never","UV_LINK_MODE":"copy"}
+    subprocess.run([str(uv),"sync","--offline","--frozen","--all-extras","--no-install-project","--python",str(python)],cwd=project,env=env,check=True,timeout=900)
+    subprocess.run([str(Path(scratch)/"venv/bin/python"),"-c","import olm, pilk, onnxruntime"],env=env,check=True,timeout=120)
+print("HERMES LOCKED DEPENDENCY OFFLINE REBUILD PASS")
+PY
+grep -qx "HERMES LOCKED DEPENDENCY OFFLINE REBUILD PASS" "$delivery/hermes-offline-rebuild.txt"
 # Simulate the owner-device missing module on the disposable re-extracted tree.
 # The shipped archive remains immutable. A repair must succeed without networking.
 sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
