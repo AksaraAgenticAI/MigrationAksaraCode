@@ -646,10 +646,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
+    val modalFocus by aksaraModalFocusProgress(dialog.isNotEmpty() || browserRequest!=null)
+    val focusVisible=dialog.isNotEmpty() || browserRequest!=null || modalFocus>.001f
+    LaunchedEffect(focusVisible){onDialogVisibilityChange(focusVisible)}
     LaunchedEffect(dialog,browserRequest) {
         val open = dialog.isNotEmpty() || browserRequest != null
         if (open) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
-        onDialogVisibilityChange(open)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
@@ -667,7 +669,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides null,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
     ProvideTextStyle(AksaraTypography.style(size=13f,line=18f,color=pale).copy(fontFamily=FluidityTypography.body)) {
     Box(Modifier.fillMaxSize()) {
-    val modalFocus by aksaraModalFocusProgress(dialog.isNotEmpty() || browserRequest!=null)
     Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
     if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
     Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
