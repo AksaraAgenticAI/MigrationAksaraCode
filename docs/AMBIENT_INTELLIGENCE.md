@@ -19,3 +19,7 @@ The 350 temporal entries have been individually rewritten in natural Malay and t
 ## Verification
 
 Existing source CI tests check count, unique IDs/text, metadata, absence of persistence/index/network paths in Ambient and the reply bridge. JVM tests cover selection eligibility, repeat avoidance, distinct categories, response relevance, request-only history budget and immutability, local language and consent-gated profile. Physical QA still required: cold launch, foreground re-entry, rotation, internal navigation, active streaming, existing-session scrolling, memory OFF/erase, permission changes, fresh/stale Dashboard data, and reply continuity across Basic/Cortex. No new dependency or release workflow.
+
+## Integration baseline
+
+PR #130 (Visual Experience V2) is included in the branch ancestry. The combined source and Android compilation checks and dependency SBOM passed for integration head `17c5ff9bbfc7aaf2f5da682c39d9fb0cadb0d8ac`. Device and provider-response verification remain pending; the combined CI results do not establish physical-device behavior.
