@@ -70,7 +70,7 @@ class VisualParityTest {
                     assertTrue("Missing action label: $label",count>0)
                     for(i in 0 until count) {
                         val bounds=nodes[i].getUnclippedBoundsInRoot()
-                        assertTrue("Action label wraps vertically: $label $bounds",bounds.height<=24.dp)
+                        assertTrue("Action label wraps vertically: $label $bounds",(bounds.bottom.value-bounds.top.value)<=24f)
                     }
                 }
             }
