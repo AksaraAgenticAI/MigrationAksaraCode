@@ -92,6 +92,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         ambient = ambient, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
+    private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders)
     init {
         runCatching{ProviderTelemetry.initialize(app)}
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
@@ -804,79 +805,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update { it.copy(responsePhase = "connecting") }
                 inferenceStarted = android.os.SystemClock.elapsedRealtime()
                 checkpoint = pending.startCheckpoint(this)
-                var sawFirstDelta = false
-                var finishedEvent:ChatEvent.Done?=null
-                val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
-                val news=if(newsFallbackEligible)AksaraPublicNews.fetch()else null
-                // Explicit standalone public query plus the saved public-research grant.
-                // Use only the original query, never the assembled context payload.
-                val collaborate=publicOnly&&personalSession!=null&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
-                val events=when{
-                    news!=null->kotlinx.coroutines.flow.flowOf<ChatEvent>(news)
-                    collaborate->kotlinx.coroutines.flow.flow<ChatEvent>{
-                        emit(DeepResearchEngine.collaboratePublic(api,publicQuestion){tool,status->
-                            if(activeRequestId==requestId)mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}
-                        })
-                    }
-                    else->api.chat(payload)
-                }
-                suspend fun consumeEvent(incoming:ChatEvent){
-                    if (activeRequestId != requestId) return
-                    // The gateway returns a typed handoff before streaming text; execute once in this turn.
-                    val directive=(incoming as? ChatEvent.Done)?.nativeAction
-                    val event:ChatEvent=if(directive!=null){
-                        val plan=if(nativeEligible&&!semanticResolved&&!sawFirstDelta&&finishedEvent==null&&episode==null)
-                            SemanticNativeActions.authorizedHandoff(directive,question) else null
-                        if(plan==null)ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
-                        else {
-                            val tool=plan.requests.single().tool
-                            mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf(tool.id to "queued"))}
-                            val progress:(String,String)->Unit={id,status->
-                                if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(id to status))}
-                            }
-                            val actual=if(tool==NativeToolRouter.Tool.PROVIDER_HEALTH){
-                                progress(tool.id,"running")
-                                refreshProviders(false).join()
-                                val snapshot=state.value.providerHealth
-                                progress(tool.id,if(snapshot==null)"unavailable" else "returned")
-                                ChatEvent.Done(if(snapshot==null)"Diagnostik provider belum tersedia." else "**Diagnostik Adaptive AI**\n\n"+state.value.providers.joinToString("\n"){(id,status)->"$id · $status"},
-                                    "aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(snapshot==null)"native_unavailable" else "native_observation",toolsUsed=listOf(tool.id),evidenceLevel=if(snapshot==null)"no_external_evidence" else "native_observation")
-                            }else nativeBridge.executePlan(plan,progress)
-                            ensureActive()
-                            if(activeRequestId!=requestId)return
-                            actual.copy(nativeAudit=actual.nativeAudit+mapOf("Semantic route" to directive.action,"Intent model" to (directive.provider+" · "+directive.model)))
-                        }
-                    }else incoming
-                    if (event is ChatEvent.Delta) {
-                        if (!sawFirstDelta) {
-                            sawFirstDelta = true
-                            mutable.update { it.copy(responsePhase = "streaming",lastFirstTokenMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted) }
-                        }
-                        pending.append(event.text)
-                        return
-                    }
-                    pending.flush()
-
-                    if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
-                    if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
-                        savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
-                    }
-                    mutable.update { value ->
-                        ChatInferenceReducer.apply(value, assistant.id, event, BuildConfig.NATIVE_CORE_ENABLED,
-                            elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
-                            wallMs = { System.currentTimeMillis() })
-                    }
-                }
-                // Release the shared inference scheduler before the native bridge makes any further network calls.
-                var handoffEvent:ChatEvent.Done?=null
-                withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
-                    events.collect { incoming ->
-                        if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
-                        else consumeEvent(incoming)
-                    }
-                }
-                handoffEvent?.let{consumeEvent(it)}
-                val finished=finishedEvent
+                val transportOutcome = inferenceTransport.collect(api, nativeBridge, payload, question, publicQuestion,
+                    publicOnly, personalSession != null, effective, documentText, hasPlugin, nativeEligible,
+                    semanticResolved, episode != null, assistant.id, pending,
+                    isCurrentRequest = { activeRequestId == requestId },
+                    elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted })
+                val finished=transportOutcome.finished
                 if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
                     contextReadable && !publicOnly && effective == null && documentText.isBlank() &&
                     !hasPlugin && episode == null && activeRequestId == requestId) {
@@ -897,7 +831,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(personalSession==null && BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
                     contextMaintenance.summarizeNative(api, completed, window) { activeRequestId == requestId }
                 }
-                if(!isolatedContext && finished!=null && episode==null && savedContext.memoryEnabled && contextReadable && effective==null && documentText.isBlank() && !hasPlugin && news==null && activeRequestId==requestId){
+                if(!isolatedContext && finished!=null && episode==null && savedContext.memoryEnabled && contextReadable && effective==null && documentText.isBlank() && !hasPlugin && !transportOutcome.usedNewsFallback && activeRequestId==requestId){
                     contextMaintenance.review(api, question, finished, previous, user, assistant, payload,
                         hasPersonalSession = personalSession != null, isCurrentRequest = { activeRequestId == requestId })
                 }

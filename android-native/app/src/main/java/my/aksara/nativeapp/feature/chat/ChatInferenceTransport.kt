@@ -1,0 +1,108 @@
+package my.aksara.nativeapp.feature.chat
+
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.core.network.*
+import my.aksara.nativeapp.core.storage.*
+import org.json.JSONObject
+
+/** Request-scoped event collection and typed tool handoff.
+ * Caller owns the transport, cancellation, persistence and finalization. */
+internal class ChatInferenceTransport(
+    private val mutable: MutableStateFlow<ChatState>,
+    private val readContext: () -> SavedConversationContext,
+    private val writeContext: (SavedConversationContext) -> Unit,
+    private val refreshProviders: (Boolean) -> Job
+) {
+    private var savedContext: SavedConversationContext
+        get() = readContext()
+        set(value) = writeContext(value)
+
+    data class Outcome(val finished: ChatEvent.Done?, val usedNewsFallback: Boolean)
+
+    suspend fun collect(
+        api: ChatApi, nativeBridge: AksaraNativeSystemBridge, payload: JSONObject,
+        question: String, publicQuestion: String, publicOnly: Boolean,
+        hasPersonalSession: Boolean, effective: ActiveAttachment?, documentText: String,
+        hasPlugin: Boolean, nativeEligible: Boolean, semanticResolved: Boolean,
+        hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
+        isCurrentRequest: () -> Boolean, elapsedMs: () -> Long
+    ): Outcome {
+        var sawFirstDelta = false
+        var finishedEvent:ChatEvent.Done?=null
+        val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
+        val news=if(newsFallbackEligible)AksaraPublicNews.fetch()else null
+        // Explicit standalone public query plus the saved public-research grant.
+        // Use only the original query, never the assembled context payload.
+        val collaborate=publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
+        val events=when{
+            news!=null->kotlinx.coroutines.flow.flowOf<ChatEvent>(news)
+            collaborate->kotlinx.coroutines.flow.flow<ChatEvent>{
+                emit(DeepResearchEngine.collaboratePublic(api,publicQuestion){tool,status->
+                    if(isCurrentRequest())mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}
+                })
+            }
+            else->api.chat(payload)
+        }
+        suspend fun consumeEvent(incoming:ChatEvent){
+            if (!isCurrentRequest()) return
+            // The gateway returns a typed handoff before streaming text; execute once in this turn.
+            val directive=(incoming as? ChatEvent.Done)?.nativeAction
+            val event:ChatEvent=if(directive!=null){
+                val plan=if(nativeEligible&&!semanticResolved&&!sawFirstDelta&&finishedEvent==null&&!hasEpisode)
+                    SemanticNativeActions.authorizedHandoff(directive,question) else null
+                if(plan==null)ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
+                else {
+                    val tool=plan.requests.single().tool
+                    mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf(tool.id to "queued"))}
+                    val progress:(String,String)->Unit={id,status->
+                        if(isCurrentRequest())mutable.update{it.copy(executionTools=it.executionTools+(id to status))}
+                    }
+                    val actual=if(tool==NativeToolRouter.Tool.PROVIDER_HEALTH){
+                        progress(tool.id,"running")
+                        refreshProviders(false).join()
+                        val snapshot=mutable.value.providerHealth
+                        progress(tool.id,if(snapshot==null)"unavailable" else "returned")
+                        ChatEvent.Done(if(snapshot==null)"Diagnostik provider belum tersedia." else "**Diagnostik Adaptive AI**\n\n"+mutable.value.providers.joinToString("\n"){(id,status)->"$id · $status"},
+                            "aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(snapshot==null)"native_unavailable" else "native_observation",toolsUsed=listOf(tool.id),evidenceLevel=if(snapshot==null)"no_external_evidence" else "native_observation")
+                    }else nativeBridge.executePlan(plan,progress)
+                    currentCoroutineContext().ensureActive()
+                    if(!isCurrentRequest())return
+                    actual.copy(nativeAudit=actual.nativeAudit+mapOf("Semantic route" to directive.action,"Intent model" to (directive.provider+" · "+directive.model)))
+                }
+            }else incoming
+            if (event is ChatEvent.Delta) {
+                if (!sawFirstDelta) {
+                    sawFirstDelta = true
+                    mutable.update { it.copy(responsePhase = "streaming",lastFirstTokenMs=elapsedMs()) }
+                }
+                pending.append(event.text)
+                return
+            }
+            pending.flush()
+
+            if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
+            if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
+                savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
+            }
+            mutable.update { value ->
+                ChatInferenceReducer.apply(value, assistantId, event, BuildConfig.NATIVE_CORE_ENABLED,
+                    elapsedMs = { elapsedMs() },
+                    wallMs = { System.currentTimeMillis() })
+            }
+        }
+        // Release the shared inference scheduler before the native bridge makes any further network calls.
+        var handoffEvent:ChatEvent.Done?=null
+        withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+            events.collect { incoming ->
+                if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
+                else consumeEvent(incoming)
+            }
+        }
+        handoffEvent?.let{consumeEvent(it)}
+        return Outcome(finishedEvent, news != null)
+    }
+}
