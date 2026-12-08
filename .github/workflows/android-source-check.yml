@@ -32,6 +32,7 @@ jobs:
           node --test forge/*.test.cjs
           node forge/forge.cjs validate
           bash -n forge/visual-offline.sh
+          bash -n forge/visual-ci.sh
           bash -n forge/kotlin-ir/build.sh
           python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py forge/ir-summary.py forge/visual-evidence.py
           python3 forge/test_evidence_parsers.py
@@ -179,13 +180,15 @@ jobs:
         run: |
           set -euo pipefail
           args=()
+          extra_tasks=()
           if [[ "$FORGE_IR_ENABLED" == true ]]; then
+            extra_tasks+=(:app:assembleDebugAndroidTest)
             args+=(-I "$GITHUB_WORKSPACE/forge/kotlin-ir/capture.init.gradle")
             args+=("-PforgeIrPlugin=$RUNNER_TEMP/forge-ir-build/forge-ir.jar")
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
             args+=(-Pkotlin.incremental=false)
           fi
-          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug
+          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug "${extra_tasks[@]}"
       - name: Validate actual Android compiler IR evidence
         if: steps.forge-ir.outputs.enabled == 'true'
         run: |
@@ -259,4 +262,39 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
+      - name: Prepare disposable Forge API 35 x86_64 emulator
+        if: steps.forge-ir.outputs.enabled == 'true'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
+      - name: Run isolated Forge visual and device verification
+        id: forge-visual
+        if: steps.forge-ir.outputs.enabled == 'true'
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          app="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/debug/app-debug.apk"
+          test_apk="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          sdk="$ANDROID_HOME"
+          # No inherited runner secrets, no interfaces or routes outside this namespace.
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" bash forge/visual-ci.sh forge-api35 "$6" "$7" "$8"
+          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$app" "$test_apk" "$RUNNER_TEMP/forge-visual-evidence"
+      - name: Upload Forge visual evidence and failure diagnostics
+        if: ${{ !cancelled() && (steps.forge-visual.outcome == 'success' || steps.forge-visual.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-visual-device-evidence
+          path: ${{ runner.temp }}/forge-visual-evidence/
+          retention-days: 7
+          if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
