@@ -30,7 +30,24 @@ public final class BytecodeGraph {
             default -> throw new IllegalArgumentException("Unexpected invocation opcode");
         };
     }
-    static List<String> edges(byte[] bytes,Set<String> scannedOwners) {
+    record MethodKey(String owner,String name,String descriptor) {}
+    static Set<MethodKey> declarations(byte[] bytes) {
+        Set<MethodKey> found=new HashSet<>();
+        ClassReader reader=new ClassReader(bytes);
+        String owner=reader.getClassName();
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override public MethodVisitor visitMethod(int access,String name,String descriptor,String sig,String[] exceptions) {
+                found.add(new MethodKey(owner,name,descriptor));
+                return null;
+            }
+        },ClassReader.SKIP_CODE|ClassReader.SKIP_DEBUG|ClassReader.SKIP_FRAMES);
+        return found;
+    }
+    static String resolution(String owner,String name,String descriptor,Set<String> owners,Set<MethodKey> methods) {
+        if(methods.contains(new MethodKey(owner,name,descriptor)))return "exact-declaration";
+        return owners.contains(owner)?"owner-scanned-declaration-unresolved":"owner-outside-scope";
+    }
+    static List<String> edges(byte[] bytes,Set<String> scannedOwners,Set<MethodKey> methods) {
         List<String> rows=new ArrayList<>();
         ClassReader reader=new ClassReader(bytes);
         String owner=reader.getClassName();
@@ -40,7 +57,7 @@ public final class BytecodeGraph {
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override public void visitMethodInsn(int opcode,String target,String targetName,String targetDescriptor,boolean isInterface) {
                         rows.add("{\"from\":"+from+",\"target\":"+method(target,targetName,targetDescriptor)
-                            +",\"kind\":"+quote(kind(opcode))+",\"targetOwnerScanned\":"+scannedOwners.contains(target)+"}");
+                            +",\"kind\":"+quote(kind(opcode))+",\"targetOwnerScanned\":"+scannedOwners.contains(target)+",\"resolution\":"+quote(resolution(target,targetName,targetDescriptor,scannedOwners,methods))+"}");
                     }
                     @Override public void visitInvokeDynamicInsn(String name,String descriptor,Handle bootstrap,Object... args) {
                         rows.add("{\"from\":"+from+",\"kind\":\"dynamic-unresolved\",\"name\":"+quote(name)
@@ -58,9 +75,16 @@ public final class BytecodeGraph {
         mv.visitCode();
         mv.visitMethodInsn(Opcodes.INVOKESTATIC,"fixture/Target","call","()V",false);
         mv.visitInsn(Opcodes.RETURN);mv.visitMaxs(0,0);mv.visitEnd();writer.visitEnd();
-        List<String> rows=edges(writer.toByteArray(),Set.of("fixture/Caller","fixture/Target"));
+        byte[] fixture=writer.toByteArray();
+        Set<String> owners=Set.of("fixture/Caller","fixture/Target");
+        Set<MethodKey> methods=declarations(fixture);
+        if(!methods.contains(new MethodKey("fixture/Caller","probe","()V")))throw new IllegalStateException("Missing declaration");
+        methods.add(new MethodKey("fixture/Target","call","()V"));
+        if(!resolution("fixture/Target","call","(I)V",owners,methods).equals("owner-scanned-declaration-unresolved")
+            ||!resolution("external/Owner","call","()V",owners,methods).equals("owner-outside-scope"))throw new IllegalStateException("Resolution classification failed");
+        List<String> rows=edges(fixture,owners,methods);
         if(rows.size()!=1||!rows.get(0).contains("\"kind\":\"static\"")||!rows.get(0).contains("\"targetOwnerScanned\":true")
-            ||!rows.get(0).contains("\"descriptor\":\"()V\""))throw new IllegalStateException("Bytecode graph fixture failed");
+            ||!rows.get(0).contains("\"descriptor\":\"()V\"")||!rows.get(0).contains("\"resolution\":\"exact-declaration\""))throw new IllegalStateException("Bytecode graph fixture failed");
     }
     public static void main(String[] args) throws Exception {
         selfTest();
@@ -80,12 +104,14 @@ public final class BytecodeGraph {
         if(classes.isEmpty())throw new IOException("No compiled classes found");
         Path out=Path.of(args[1]).toAbsolutePath();
         Files.createDirectories(out.getParent());
+        Set<MethodKey> methods=new HashSet<>();
+        for(Path file:classes.values())methods.addAll(declarations(Files.readAllBytes(file)));
         long count=0;
         try(BufferedWriter w=Files.newBufferedWriter(out,StandardCharsets.UTF_8)) {
-            w.write("{\"schema\":1,\"commit\":"+quote(args[0])+",\"classes\":"+classes.size()+",\"scope\":\"supplied compiled JVM class directories\",\"limitations\":[\"Symbolic owner/name/descriptor from JVM invocation instructions, not proof of virtual dispatch or reachability.\",\"Generated, synthetic and inlined code differ from source; reflection, JNI and dynamic bootstrap targets are unresolved.\"]}");
+            w.write("{\"schema\":2,\"commit\":"+quote(args[0])+",\"classes\":"+classes.size()+",\"declaredMethods\":"+methods.size()+",\"scope\":\"supplied compiled JVM class directories\",\"limitations\":[\"Symbolic owner/name/descriptor from JVM invocation instructions, not proof of virtual dispatch or reachability.\",\"Generated, synthetic and inlined code differ from source; reflection, JNI and dynamic bootstrap targets are unresolved.\"]}");
             w.newLine();
             for(var item:classes.entrySet()) {
-                for(String row:edges(Files.readAllBytes(item.getValue()),classes.keySet())) {
+                for(String row:edges(Files.readAllBytes(item.getValue()),classes.keySet(),methods)) {
                     w.write(row);w.newLine();count++;
                 }
             }
