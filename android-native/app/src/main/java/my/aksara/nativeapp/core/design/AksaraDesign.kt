@@ -339,7 +339,11 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
 }
 
-/** A sibling of the source and modal, never part of either optical layer. */
+/** Suppress only foreground drawing, keeping composition, layout, popup anchors and state alive. */
+fun Modifier.aksaraModalForeground(hidden:Boolean):Modifier =
+    this.then(Modifier.drawWithContent { if(!hidden) drawContent() })
+
+/** A sibling of the wallpaper source and modal, never part of either optical layer. */
 @Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
