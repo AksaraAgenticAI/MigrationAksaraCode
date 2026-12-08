@@ -18,12 +18,12 @@ internal object WebBrainBridge {
     internal fun ambientHistory(recent:List<Message>,opening:String,maxChars:Int,maxTurns:Int):List<Message> {
         val text=opening.trim().take(1200)
         if(text.isBlank())return recent
-        val note="[Aksara opening visible before this reply; context only]\\n"+text
+        val note="[Aksara opening visible before this reply; context only]\n"+text
         val last=recent.lastOrNull()
         val used=recent.sumOf{it.text.length}
         // Do not evict selected history or exceed the existing BYOK transport budget.
         if(used+note.length+2>maxChars)return recent
-        if(last?.role=="assistant")return recent.dropLast(1)+last.copy(text=last.text+"\\n\\n"+note)
+        if(last?.role=="assistant")return recent.dropLast(1)+last.copy(text=last.text+"\n\n"+note)
         if(recent.size>=maxTurns)return recent
         return recent+Message("ambient-request-only","assistant",note)
     }
