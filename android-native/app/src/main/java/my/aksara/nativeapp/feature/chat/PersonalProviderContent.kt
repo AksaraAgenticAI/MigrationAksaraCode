@@ -46,24 +46,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(expandedId.isBlank()){
             val modes=listOf("Adaptive","BYOK","Hybrid")
-            val animated=aksaraMotionAllowed()
-            BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)){
-                val slot=maxWidth/3
-                val position by androidx.compose.animation.core.animateDpAsState(
-                    slot*modes.indexOf(tab).coerceAtLeast(0),
-                    animationSpec=if(animated) androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=600f) else androidx.compose.animation.core.snap(),
-                    label="provider access selection")
-                Box(Modifier.offset(x=position).width(slot).fillMaxHeight().padding(2.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                    .background(AksaraUnifiedGlass.primary.copy(alpha=.14f)))
-                Row(Modifier.fillMaxSize()){
-                    modes.forEach{label->
-                        Box(Modifier.weight(1f).fillMaxHeight().aksaraMotionClick(enabled=!state.busy,selected=tab==label){tab=label},contentAlignment=Alignment.Center){
-                            AksaraText(label,size=12f,weight=if(tab==label)700 else 500)
-                        }
-                    }
-                }
-            }
+            AksaraModeSegments(modes,tab,!state.busy){tab=it}
         }
         if(expandedId.isBlank()&&tab=="Adaptive"&&access.mode!="Adaptive"){
             AksaraButton("Use Adaptive",{
