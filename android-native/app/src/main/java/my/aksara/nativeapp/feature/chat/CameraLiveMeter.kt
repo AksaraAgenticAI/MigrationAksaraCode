@@ -48,12 +48,14 @@ internal object CameraLiveMath {
 /** Meter at 2 Hz; optional object inference at most every 1.5 seconds. No retained frames or upload. */
 internal class CameraLiveMeter(context: Context, private val onSample: (CameraLiveQuality) -> Unit,
     private val onObjects: ((List<String>) -> Unit)? = null, private val onVisionError: ((Throwable) -> Unit)? = null,
-    private val onFocus: ((CameraFocusKey?) -> Unit)? = null
+    private val onFocus: ((CameraFocusKey?) -> Unit)? = null,
+    private val depthActive: () -> Boolean = { false }, private val onDepthFrame: ((Bitmap) -> Unit)? = null
 ) : ImageAnalysis.Analyzer, AutoCloseable {
     private val app = context.applicationContext
     private var detector: ObjectDetector? = null
     private var objectFailed = false
     private var lastObjectSample = 0L
+    private var lastDepthSample=0L
     private val tracks = CameraRegionTracker()
     private var targetId:Int?=null
     @Volatile private var stopped = false
@@ -70,7 +72,23 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
             val rect = image.cropRect
             CameraLiveMath.sample(plane.buffer, plane.rowStride, plane.pixelStride,
                 rect.left, rect.top, rect.width(), rect.height())?.let(onSample)
-            if ((onObjects != null || onFocus!=null) && !objectFailed && !stopped && now-lastObjectSample >= if(onFocus!=null)750L else 1500L) {
+            val depth=depthActive()
+            if(depth && onDepthFrame!=null && !stopped && now-lastDepthSample>=750L){
+                lastDepthSample=now
+                try{
+                    val frame=image.toBitmap()
+                    var upright:Bitmap?=null
+                    try{
+                        val rotation=image.imageInfo.rotationDegrees
+                        upright=if(rotation==0)frame else Bitmap.createBitmap(frame,0,0,frame.width,frame.height,Matrix().apply{postRotate(rotation.toFloat())},true)
+                        val source=requireNotNull(upright)
+                        val sample=Bitmap.createScaledBitmap(source,518,518,true)
+                        val owned=if(sample===source)sample.copy(Bitmap.Config.ARGB_8888,false) else sample
+                        if(stopped || !depthActive())owned.recycle() else onDepthFrame.invoke(owned)
+                    }finally{if(upright!=null&&upright!==frame)upright.recycle();frame.recycle()}
+                }catch(failure:Exception){onVisionError?.invoke(failure)}
+            }
+            if ((onObjects != null || onFocus!=null && !depth) && !objectFailed && !stopped && now-lastObjectSample >= (if(onFocus!=null)750L else 1500L)) {
                 lastObjectSample = now
                 try {
                     val active = detector ?: CameraObjectVision.open(app).also { detector = it }
