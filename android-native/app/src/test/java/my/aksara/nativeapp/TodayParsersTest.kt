@@ -9,6 +9,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TodayParsersTest {
+
+    @Test fun mergedPullRequestUsesVerifiedActorsAndNeverInventsApproval() {
+        val root=org.json.JSONObject("""{
+          "commits":[{"sha":"abcdef123456789","commit":{"message":"Merge pull request #129 from example/feature"}}],
+          "pull_request":{"number":129,"merged":true,"merge_commit_sha":"abcdef123456789",
+            "user":{"login":"AksaraAgenticAI"},"merged_by":{"login":"ShaifulRidhwan-PenulisPuisiGayaBebas"}},
+          "pull_request_reviews":[{"user":{"login":"ShaifulRidhwan-PenulisPuisiGayaBebas"},"state":"APPROVED"}]
+        }""")
+        assertEquals("PR #129 · Aksara Agent · Approved & merged by Shaiful Ridhwan",TodayParsers.commit(root.toString()).displayMessage)
+        root.remove("pull_request_reviews")
+        assertEquals("PR #129 · Aksara Agent · Merged by Shaiful Ridhwan",TodayParsers.commit(root.toString()).displayMessage)
+        root.getJSONObject("pull_request").put("merge_commit_sha","unrelated")
+        assertEquals("Merge pull request #129 from example/feature",TodayParsers.commit(root.toString()).displayMessage)
+    }
+
+    @Test fun laterChangesRequestedDoesNotCountAsApproval() {
+        val result=TodayParsers.commit("""{
+          "commits":[{"sha":"abcdef123456789","commit":{"message":"Merge pull request #42 from example/feature"}}],
+          "pull_request":{"number":42,"merged":true,"merge_commit_sha":"abcdef123456789",
+            "user":{"login":"other"},"merged_by":{"login":"maintainer"}},
+          "pull_request_reviews":[{"user":{"login":"reviewer"},"state":"APPROVED"},{"user":{"login":"reviewer"},"state":"CHANGES_REQUESTED"}]
+        }""")
+        assertEquals("PR #42 · other · Merged by maintainer",result.displayMessage)
+    }
+
     @Test fun weatherUsesActualForecastFields() {
         val result=TodayParsers.weather("""{
             "current":{"temperature_2m":30.6,"weather_code":61,"wind_speed_10m":13},

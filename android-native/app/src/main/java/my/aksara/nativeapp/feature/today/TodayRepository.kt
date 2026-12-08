@@ -50,8 +50,36 @@ internal data class TodayPrayer(val zone:String,val hijri:String,val times:List<
 internal data class TodayCoin(val symbol:String,val usd:Double,val change24h:Double,val updatedAt:String)
 internal data class TodayCommit(
     val sha:String,val message:String,val date:String,val url:String,val ci:String,val ciUrl:String?,
-    val author:String?,val pushedBy:String?,val pushCount:Int?,val pushedAt:String?
-)
+    val author:String?,val pushedBy:String?,val pushCount:Int?,val pushedAt:String?,
+    val pullRequest:TodayPullRequest?=null
+) {
+    val displayMessage:String get()=pullRequest?.displayMessage ?: message
+}
+
+internal data class TodayPullRequest(val number:Int,val author:String?,val merger:String?,val approvers:List<String>) {
+    val displayMessage:String get()=buildString {
+        append("PR #").append(number)
+        author?.let { append(" · ").append(todayGitHubDisplayName(it)) }
+        val names=approvers.map(::todayGitHubDisplayName).distinct()
+        val mergedBy=merger?.let(::todayGitHubDisplayName)
+        if(mergedBy!=null && names==listOf(mergedBy)) append(" · Approved & merged by ").append(mergedBy)
+        else {
+            if(names.isNotEmpty())append(" · Approved by ").append(names.joinToString(", "))
+            append(" · Merged")
+            mergedBy?.let { append(" by ").append(it) }
+        }
+    }
+}
+
+private fun todayGitHubDisplayName(login:String):String=when(login.lowercase(Locale.ROOT)) {
+    "aksaraagenticai", "shaifulridhwan-aksara-ai.dev" -> "Aksara Agent"
+    "shaifulridhwan-penulispuisigayabebas" -> "Shaiful Ridhwan"
+    else -> login
+}
+
+private fun todayPullRequestNumber(message:String):Int?=Regex("^Merge pull request #([0-9]+)(?:\\s|$)")
+    .find(message)?.groupValues?.get(1)?.toIntOrNull()?.takeIf{it>0}
+
 
 internal object TodayParsers {
     fun weather(text:String):TodayWeather {
@@ -220,7 +248,23 @@ internal object TodayParsers {
             pushedAt=eventAt
         }
         return TodayCommit(sha,message,date,commit.optString("html_url"),ci,ciUrl,
-            author,pushedBy,pushCount,pushedAt)
+            author,pushedBy,pushCount,pushedAt,parsePullRequest(root,sha,message))
+    }
+
+    private fun parsePullRequest(root:JSONObject,sha:String,message:String):TodayPullRequest? {
+        val pr=root.optJSONObject("pull_request") ?: return null
+        val number=todayPullRequestNumber(message) ?: return null
+        if(pr.optInt("number")!=number || !pr.optBoolean("merged") || pr.optString("merge_commit_sha")!=sha)return null
+        fun login(obj:JSONObject?,key:String)=obj?.optJSONObject(key)?.optString("login")?.takeIf{it.isNotBlank()}
+        val latest=linkedMapOf<String,String>()
+        val reviews=root.optJSONArray("pull_request_reviews")
+        if(reviews!=null && reviews.length()<100)for(i in 0 until reviews.length()) {
+            val review=reviews.optJSONObject(i) ?: continue
+            val reviewer=login(review,"user") ?: continue
+            val state=review.optString("state")
+            if(state in setOf("APPROVED","CHANGES_REQUESTED","DISMISSED")) latest[reviewer]=state
+        }
+        return TodayPullRequest(number,login(pr,"user"),login(pr,"merged_by"),latest.filterValues{it=="APPROVED"}.keys.toList())
     }
 }
 
@@ -442,8 +486,22 @@ internal class TodayRepository(context:Context) {
             val events=runCatching {
                 JSONArray(request(base+"/events?per_page=30"))
             }.getOrDefault(JSONArray())
-            JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs)
-                .put("events",events).toString()
+            val payload=JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs).put("events",events)
+            val head=commits.getJSONObject(0)
+            val message=head.optJSONObject("commit")?.optString("message").orEmpty().lineSequence().firstOrNull().orEmpty()
+            todayPullRequestNumber(message)?.let { number ->
+                val pr=try { JSONObject(request(base+"/pulls/"+number)) }
+                    catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+                    catch(_:Exception){null}
+                if(pr!=null && pr.optBoolean("merged") && pr.optString("merge_commit_sha")==head.optString("sha")) {
+                    payload.put("pull_request",pr)
+                    val reviews=try { JSONArray(request(base+"/pulls/"+number+"/reviews?per_page=100")) }
+                        catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+                        catch(_:Exception){null}
+                    if(reviews!=null)payload.put("pull_request_reviews",reviews)
+                }
+            }
+            payload.toString()
         }
     }
 }

@@ -110,11 +110,13 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
   assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,5);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
-  assert.match(s,/role=LiquidGlassRole.Floating,border=Color.Transparent,content=content/);
+  assert.match(s,/role=LiquidGlassRole\.Row,border=Color\.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
   assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
   assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
-  assert.match(s,/if\(active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)Modifier.hazeSource\(scene\)/);
+  assert.match(s,/val scene=wallpaperBackdrop/);
+  assert.match(s,/aksaraModalForeground\(active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
+  assert.doesNotMatch(s,/hazeSource\(scene\)/);
   assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);

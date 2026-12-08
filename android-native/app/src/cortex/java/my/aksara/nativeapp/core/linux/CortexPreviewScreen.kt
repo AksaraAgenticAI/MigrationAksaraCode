@@ -60,7 +60,6 @@ import my.aksara.nativeapp.feature.chat.AdaptiveComposerLayout
 import my.aksara.nativeapp.feature.chat.AksaraComposerPlaceholder
 import my.aksara.nativeapp.feature.chat.AksaraSendGlyph
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
-import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
@@ -658,7 +657,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     fun command(value: String) { vm.selectSlot(CortexSlot.MAIN); vm.mainDraft = value; dialog="" }
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
-    val scene = LocalWorkspaceSceneBackdrop.current ?: remember { HazeState() }
+    val scene = backdrop
     val margins = aksaraDeviceMargins()
     val stateColor by animateColorAsState(when(vm.status) {
         "Ready" -> green; "Error" -> Color(0xFFE07A88); "Stopped" -> muted; else -> gold
@@ -669,9 +668,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalGlassOutlineAccent provides null,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
     ProvideTextStyle(AksaraTypography.style(size=13f,line=18f,color=pale).copy(fontFamily=FluidityTypography.body)) {
     Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().then(if(dialog.isNotEmpty() || browserRequest!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+    Box(Modifier.fillMaxSize()) {
     if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
-    Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
+    Column(Modifier.fillMaxSize().aksaraModalForeground(focusVisible).imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Spacer(Modifier.height(5.dp))
