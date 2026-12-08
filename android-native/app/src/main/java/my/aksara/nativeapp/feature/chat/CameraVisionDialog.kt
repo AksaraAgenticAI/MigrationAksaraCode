@@ -25,6 +25,10 @@ import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.CameraEffect
+import androidx.camera.media3.effect.Media3Effect
+import androidx.media3.common.Effect
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -167,6 +171,23 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var filtersOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(CameraLiveFilter.ORIGINAL) }
     var filterJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var liveVideoEnabled by remember { mutableStateOf(false) }
+    var liveVideoFilter by remember { mutableStateOf(CameraLiveFilter.ORIGINAL) }
+    var liveCinematic by remember { mutableStateOf(false) }
+    var videoEffect by remember { mutableStateOf<Media3Effect?>(null) }
+    var trackingAvailable by remember { mutableStateOf(false) }
+    var trackingSubject by remember { mutableStateOf(false) }
+    val liveFocusKey=remember{java.util.concurrent.atomic.AtomicReference<CameraFocusKey?>(null)}
+    val liveFocusEffect=remember{CameraCinematicVideo.liveFocus{
+        liveFocusKey.get()?.takeIf{android.os.SystemClock.elapsedRealtime()*1000L-it.timeUs in 0L..3_000_000L}
+    }}
+    LaunchedEffect(videoEffect,liveVideoFilter,liveCinematic,trackingAvailable){
+        val effect=videoEffect ?: return@LaunchedEffect
+        val effects=mutableListOf<Effect>()
+        if(liveVideoFilter!=CameraLiveFilter.ORIGINAL)effects.add(liveVideoFilter.videoEffect())
+        if(liveCinematic&&trackingAvailable)effects.add(liveFocusEffect)
+        effect.setEffects(effects)
+    }
     val supportsFilters = android.os.Build.VERSION.SDK_INT >= 31
     val filterMode = mode in setOf(CameraUltimateMode.PHOTO, CameraUltimateMode.PORTRAIT, CameraUltimateMode.NIGHT, CameraUltimateMode.HDR)
     LaunchedEffect(view, filter, filterMode) {
@@ -189,7 +210,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var originalUri by remember { mutableStateOf<Uri?>(null) }
     var originalOwnedFile by remember { mutableStateOf<File?>(null) }
     var processedFile by remember { mutableStateOf<File?>(null) }
-    var studioTab by remember(originalUri) { mutableStateOf(CameraStudioTab.ENHANCE) }
+    var studioTab by remember(originalUri) { mutableStateOf(if(mode in setOf(CameraUltimateMode.TEXT,CameraUltimateMode.SCAN,CameraUltimateMode.VISION,CameraUltimateMode.SEARCH))CameraStudioTab.ANALYZE else CameraStudioTab.ENHANCE) }
     var adjust by remember(originalUri) { mutableStateOf(CameraPhotoAdjustments()) }
     var beautySmooth by remember(originalUri) { mutableFloatStateOf(0f) }
     var beautyLight by remember(originalUri) { mutableFloatStateOf(0f) }
@@ -390,7 +411,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     }
 
     // Only bind use cases owned by this screen; never unbind other camera clients.
-    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization, requestedFps, liveObjectEnabled) {
+    LaunchedEffect(permitted, selected, view, owner, retry, front, mode, quality, stabilization, requestedFps, liveObjectEnabled,liveVideoEnabled) {
         val previewView = view
         if (!permitted || selected != null || previewView == null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -425,6 +446,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             var analysis: ImageAnalysis? = null
             var analysisExecutor: java.util.concurrent.ExecutorService? = null
             var liveMeter: CameraLiveMeter? = null
+            var ownedEffect: Media3Effect? = null
+            val liveRequested=mode==CameraUltimateMode.VIDEO && liveVideoEnabled
             var state: androidx.lifecycle.LiveData<CameraState>? = null
             val streamObserver = Observer<PreviewView.StreamState> {
                 if (session === token) streaming = it == PreviewView.StreamState.STREAMING
@@ -521,7 +544,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     owned.add(photo)
                     capture = photo
                 }
-                if (mode in setOf(CameraUltimateMode.VISION, CameraUltimateMode.TEXT, CameraUltimateMode.SCAN)) {
+                if(liveRequested){
+                    ownedEffect=Media3Effect(context,CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,executor){failure->
+                        if(session===token){
+                            fail("Live video effect",failure)
+                            trackingAvailable=false;trackingSubject=false;liveFocusKey.set(null)
+                            if(recording!=null){stopping=true;recording?.stop()}else liveVideoEnabled=false
+                        }
+                    }
+                }
+                if (liveRequested || mode in setOf(CameraUltimateMode.VISION, CameraUltimateMode.TEXT, CameraUltimateMode.SCAN)) {
                     val worker = Executors.newSingleThreadExecutor()
                     analysisExecutor = worker
                     val enabledObjects = mode == CameraUltimateMode.VISION && liveObjectEnabled
@@ -530,10 +562,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         onObjects = if (enabledObjects) { labels: List<String> ->
                             executor.execute { if (session === token) liveObjectLabels = labels }
                         } else null,
-                        onVisionError = if (enabledObjects) { failure: Throwable ->
+                        onVisionError = if (enabledObjects || liveRequested) { failure: Throwable ->
                             CameraVisionDiagnostics.recordHandled(context,"Live objects",failure)
-                            executor.execute { if (session === token) { liveObjectUnavailable = true; liveObjectLabels = emptyList() } }
-                        } else null)
+                            executor.execute { if (session === token) { liveObjectUnavailable = true; liveObjectLabels = emptyList();trackingAvailable=false;trackingSubject=false;liveFocusKey.set(null) } }
+                        } else null,
+                        onFocus=if(liveRequested){key:CameraFocusKey?->
+                            liveFocusKey.set(key)
+                            executor.execute{if(session===token)trackingSubject=key!=null}
+                        }else null)
                     liveMeter = meter
                     val analyzer = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -542,10 +578,17 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     analyzer.setAnalyzer(worker, meter)
                     owned.add(analyzer)
                 }
+                fun bindOwned():Camera {
+                    val special=ownedHighSpeed
+                    val effect=ownedEffect
+                    return when{
+                        special!=null->p.bindToLifecycle(owner,selector,special)
+                        effect!=null->{val group=UseCaseGroup.Builder();owned.forEach{group.addUseCase(it)};group.addEffect(effect);p.bindToLifecycle(owner,selector,group.build())}
+                        else->p.bindToLifecycle(owner,selector,*owned.toTypedArray())
+                    }
+                }
                 val bound = try {
-                    val special = ownedHighSpeed
-                    if (special != null) p.bindToLifecycle(owner, selector, special)
-                    else p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                    bindOwned()
                 } catch (failure: Exception) {
                     // Some devices cannot bind preview, JPEG and analysis simultaneously.
                     val analyzer = analysis ?: throw failure
@@ -558,8 +601,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     analysisExecutor = null
                     liveObjectUnavailable = liveObjectEnabled
                     analysis = null
-                    p.bindToLifecycle(owner, selector, *owned.toTypedArray())
+                    bindOwned()
                 }
+                videoEffect=ownedEffect
+                trackingAvailable=liveRequested&&analysis!=null
                 cameraProvider = p
                 highSpeedSession = ownedHighSpeed
                 camera = bound
@@ -582,6 +627,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             catch (failure: Exception) {
                 fail("CameraX session", failure)
                 if (mode.isHighSpeed) mode=CameraUltimateMode.VIDEO
+                if(liveRequested)liveVideoEnabled=false
             }
             finally {
                 previewView.previewStreamState.removeObserver(streamObserver)
@@ -600,6 +646,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     camera = null
                     capture = null
                     video = null
+                    videoEffect=null;trackingAvailable=false;trackingSubject=false;liveFocusKey.set(null)
                     streaming = false
                     busy = false
                 }
@@ -611,6 +658,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (special != null) provider?.unbind(special)
                 else if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
                 owned.filterIsInstance<Preview>().forEach { it.setSurfaceProvider(null) }
+                ownedEffect?.close()
             }
         }
     }
@@ -1424,6 +1472,24 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (mode.isVideo) {
+                    if(mode==CameraUltimateMode.VIDEO){
+                        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                            Text("Live Effects",color=Color.White)
+                            androidx.compose.material3.Switch(checked=liveVideoEnabled,onCheckedChange={liveVideoEnabled=it},enabled=!busy)
+                        }
+                        if(liveVideoEnabled&&videoEffect!=null){
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                CameraLiveFilter.entries.forEach{item->
+                                    Text(item.label,color=if(liveVideoFilter==item)Color.White else Color.Gray,
+                                        modifier=Modifier.clickable(enabled=!stopping){liveVideoFilter=item}.padding(8.dp))
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                                Text(if(liveCinematic&&!trackingSubject)"Cinematic Focus - searching" else "Cinematic Focus",color=Color.White)
+                                androidx.compose.material3.Switch(checked=liveCinematic,onCheckedChange={liveCinematic=it},enabled=trackingAvailable&&!stopping)
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         availableQualities.forEach { option ->
                             val label = when (option) {
