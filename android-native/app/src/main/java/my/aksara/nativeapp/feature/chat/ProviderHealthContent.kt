@@ -114,7 +114,7 @@ import my.aksara.nativeapp.core.design.*
                         androidx.compose.foundation.Image(
                             painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
                             contentDescription="Nous Research Hermes Agent",
-                            modifier=Modifier.size(15.dp),
+                            modifier=Modifier.size(ProviderListIconSize),
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
@@ -164,7 +164,7 @@ import my.aksara.nativeapp.core.design.*
             val detail=snapshot?.providers?.firstOrNull{it.id==expandedId}
             val normalized=normalizedStatus(expandedId)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                ProviderBrandIcon(expandedId,Modifier.size(19.dp),AksaraColors.gold)
+                ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraColors.gold)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
                 AksaraText(providerHealthLabel(expandedId,normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }
@@ -228,7 +228,7 @@ private fun ProviderOverviewCard(
 ){
     AksaraGlassSurface(modifier.height(47.dp).aksaraBouncyClick(onClick=onClick),radius=16.dp,blur=0.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(15.dp))
+            AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(ProviderListIconSize))
             Column(Modifier.weight(1f)){
                 AksaraText(label,size=10.5f,line=13f,weight=650)
                 AksaraText(providerHealthLabel(id,normalized),size=9f,line=12f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
