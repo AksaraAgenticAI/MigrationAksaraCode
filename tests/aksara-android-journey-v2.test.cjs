@@ -117,7 +117,9 @@ test("Main Chat restore keeps inference scoped to one session and watchdog cover
  const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");
  assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
- assert.match(vm,/withTimeout\(ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)/);
+ const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
+ assert.match(vm,/inferenceTransport\.collect\(api, nativeBridge, payload/);
+ assert.match(transport,/withTimeout\(ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect/);
  assert.match(api,/callTimeout\(ChatTransportBudget\.CALL_TIMEOUT_SECONDS, TimeUnit\.SECONDS\)/);
  assert.match(api,/COLLECTION_TIMEOUT_MS = \(CALL_TIMEOUT_SECONDS \+ 20L\) \* 1000L/);
 });
@@ -261,7 +263,10 @@ test("Ambient opens on application foreground and never enters the persisted tra
   assert.match(ambient,/if\(epoch<=latestEpoch\)return/);
   assert.match(screen,/opening\?\.replyContext\(/);
   assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note\)/);
-  assert.match(vm,/ambientReply=ambientReply/);
+  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
+  assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
+  assert.match(payload,/val ambientReply=if\(!isolatedContext\)acceptedAmbient else ""/);
+  assert.match(payload,/ambientReply=ambientReply/);
   assert.match(vm,/ambient\.rememberReply\(user\.id,acceptedAmbient\)/);
   assert.match(vm,/ambient\.replyForRetry\(userId\)/);
   const bridge=fs.readFileSync(path.join(src,"WebBrainBridge.kt"),"utf8");
