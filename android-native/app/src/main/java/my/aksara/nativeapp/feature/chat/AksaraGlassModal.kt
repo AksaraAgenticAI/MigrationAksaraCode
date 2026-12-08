@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
@@ -61,7 +62,7 @@ internal fun AksaraGlassModal(
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
                     .heightIn(max = usableHeight)
-                    .then(if(preferredHeight==Dp.Unspecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
+                    .then(if(!preferredHeight.isSpecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
                     .aksaraModalEntrance()
                     .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()
