@@ -839,10 +839,80 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             controller?.hide(WindowInsetsCompat.Type.systemBars())
             onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
         }
-        Column(Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding(),
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+            if(selected==null) {
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                    if (permitted) {
+                        AndroidView(factory = { ctx -> PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            view = this
+                        } }, modifier = Modifier.fillMaxSize(), update = { if (view !== it) view = it },
+                            onRelease = { if (view === it) view = null })
+                        Box(Modifier.fillMaxSize()
+                            .pointerInput(camera, view) {
+                                detectTapGestures { pos ->
+                                    val point = view?.meteringPointFactory?.createPoint(pos.x, pos.y)
+                                    val activeCamera = camera
+                                    if (point != null && activeCamera != null) {
+                                        focusJob?.cancel()
+                                        focusPoint = pos
+                                        focusResult = null
+                                        focusSequence++
+                                        val sequence = focusSequence
+                                        focusJob = scope.launch {
+                                            try {
+                                                val action = FocusMeteringAction.Builder(point).build()
+                                                val result = activeCamera.cameraControl.startFocusAndMetering(action).awaitCamera(context)
+                                                if (focusSequence == sequence) focusResult = result.isFocusSuccessful
+                                            } catch (cancelled: CancellationException) { throw cancelled }
+                                            catch (_: Exception) { if (focusSequence == sequence) focusResult = false }
+                                        }
+                                    }
+                                }
+                            }.pointerInput(camera) {
+                                detectTransformGestures { _, _, factor, _ -> setZoom(zoom * factor) }
+                            })
+                        focusPoint?.let { point ->
+                             Canvas(Modifier.fillMaxSize()) {
+                                 val radius = 28.dp.toPx()
+                                 val tint = if (focusResult == false) Color.LightGray else Color.White
+                                 drawRect(tint, topLeft = Offset(point.x - radius, point.y - radius), size = Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx()))
+                                 if (focusResult == true) drawCircle(tint, radius = 2.dp.toPx(), center = point)
+                             }
+                         }
+                         if (grid) Canvas(Modifier.fillMaxSize()) {
+                            val line = Color.White.copy(alpha = 0.35f)
+                            for (i in 1..2) {
+                                val x = size.width * i / 3
+                                val y = size.height * i / 3
+                                drawLine(line, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height))
+                                drawLine(line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y))
+                            }
+                        }
+                        if (streaming && mode == CameraUltimateMode.VISION && liveObjectEnabled) {
+                            val labels = liveObjectLabels.joinToString("   ")
+                            Text(if (liveObjectUnavailable) "Objects unavailable" else labels.ifBlank { "Objects" }, color = Color.White,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color.Black.copy(alpha = 0.65f),CircleShape).padding(8.dp))
+                        }
+                        if (streaming) liveQuality?.let { sample ->
+                            Text("Light ${sample.light}%   Detail ${sample.detail}%",
+                                color = Color.White, fontSize = 12.sp,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom=180.dp).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
+                        }
+                        if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
+                        if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET, CameraUltimateMode.ASTRO, CameraUltimateMode.FOCUS_STACK, CameraUltimateMode.RAW_BURST) && busy) Text("${mode.label} $fusionFrames/${if (mode == CameraUltimateMode.ASTRO) 5 else 3}", color = Color.White,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color.Black, CircleShape).padding(8.dp))
+                        if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
+                        if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
+                            color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color(0xFFB00020), CircleShape).padding(8.dp))
+                    } else AksaraButton("Benarkan kamera", { permission.launch(Manifest.permission.CAMERA) })
+                }
+            }
+        Column(Modifier.fillMaxSize().displayCutoutPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CameraControl(R.drawable.ic_camera_ultimate_close, "Tutup", !saving && !processing && !referenceBusy, ::close)
+            Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha=.34f)).padding(horizontal=8.dp,vertical=4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CameraControl(R.drawable.ic_camera_ultimate_close, "Close", !saving && !processing && !referenceBusy, ::close)
                 Text("Camera Vision", color = Color.White, fontSize = 16.sp)
                 if (selected == null)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -856,7 +926,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                     modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black, CircleShape).padding(2.dp))
                             }
                         }
-                        CameraControl(R.drawable.ic_camera_ultimate_flash, "Lampu", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
+                        CameraControl(R.drawable.ic_camera_ultimate_flash, "Flash", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
                         val target = !torch
                         camera?.cameraControl?.enableTorch(target)?.addListener({
                             torch = camera?.cameraInfo?.torchState?.value == androidx.camera.core.TorchState.ON
@@ -1170,73 +1240,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                 }
             } else {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    if (permitted) {
-                        AndroidView(factory = { ctx -> PreviewView(ctx).apply {
-                            scaleType = PreviewView.ScaleType.FILL_CENTER
-                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                            view = this
-                        } }, modifier = Modifier.fillMaxSize(), update = { if (view !== it) view = it },
-                            onRelease = { if (view === it) view = null })
-                        Box(Modifier.fillMaxSize()
-                            .pointerInput(camera, view) {
-                                detectTapGestures { pos ->
-                                    val point = view?.meteringPointFactory?.createPoint(pos.x, pos.y)
-                                    val activeCamera = camera
-                                    if (point != null && activeCamera != null) {
-                                        focusJob?.cancel()
-                                        focusPoint = pos
-                                        focusResult = null
-                                        focusSequence++
-                                        val sequence = focusSequence
-                                        focusJob = scope.launch {
-                                            try {
-                                                val action = FocusMeteringAction.Builder(point).build()
-                                                val result = activeCamera.cameraControl.startFocusAndMetering(action).awaitCamera(context)
-                                                if (focusSequence == sequence) focusResult = result.isFocusSuccessful
-                                            } catch (cancelled: CancellationException) { throw cancelled }
-                                            catch (_: Exception) { if (focusSequence == sequence) focusResult = false }
-                                        }
-                                    }
-                                }
-                            }.pointerInput(camera) {
-                                detectTransformGestures { _, _, factor, _ -> setZoom(zoom * factor) }
-                            })
-                        focusPoint?.let { point ->
-                             Canvas(Modifier.fillMaxSize()) {
-                                 val radius = 28.dp.toPx()
-                                 val tint = if (focusResult == false) Color.LightGray else Color.White
-                                 drawRect(tint, topLeft = Offset(point.x - radius, point.y - radius), size = Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx()))
-                                 if (focusResult == true) drawCircle(tint, radius = 2.dp.toPx(), center = point)
-                             }
-                         }
-                         if (grid) Canvas(Modifier.fillMaxSize()) {
-                            val line = Color.White.copy(alpha = 0.35f)
-                            for (i in 1..2) {
-                                val x = size.width * i / 3
-                                val y = size.height * i / 3
-                                drawLine(line, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height))
-                                drawLine(line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y))
-                            }
-                        }
-                        if (streaming && mode == CameraUltimateMode.VISION && liveObjectEnabled) {
-                            val labels = liveObjectLabels.joinToString("   ")
-                            Text(if (liveObjectUnavailable) "Objects unavailable" else labels.ifBlank { "Objects" }, color = Color.White,
-                                modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.65f),CircleShape).padding(8.dp))
-                        }
-                        if (streaming) liveQuality?.let { sample ->
-                            Text("Light ${sample.light}%   Detail ${sample.detail}%",
-                                color = Color.White, fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.65f), CircleShape).padding(8.dp))
-                        }
-                        if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
-                        if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET, CameraUltimateMode.ASTRO, CameraUltimateMode.FOCUS_STACK, CameraUltimateMode.RAW_BURST) && busy) Text("${mode.label} $fusionFrames/${if (mode == CameraUltimateMode.ASTRO) 5 else 3}", color = Color.White,
-                            modifier = Modifier.align(Alignment.TopCenter).background(Color.Black, CircleShape).padding(8.dp))
-                        if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
-                        if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
-                            color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xFFB00020), CircleShape).padding(8.dp))
-                    } else AksaraButton("Benarkan kamera", { permission.launch(Manifest.permission.CAMERA) })
-                }
+                Spacer(Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha=.40f)).padding(bottom=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().heightIn(max=maxHeight*.40f).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                 if (settingsOpen) {
                     Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -1360,39 +1366,6 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val supportedModes = CameraUltimateMode.entries.filter { item ->
-                        (item.extension == null || item.extension in extensionAvailable) &&
-                            (!item.isHighSpeed || highSpeedAvailable) &&
-                            (item != CameraUltimateMode.HDR_BRACKET || bracketAvailable) &&
-                            (item != CameraUltimateMode.ASTRO || astroAvailable) &&
-                            (item != CameraUltimateMode.FOCUS_STACK || focusStackAvailable) &&
-                            (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
-                            (item != CameraUltimateMode.RAW_BURST || ImageCapture.OUTPUT_FORMAT_RAW_JPEG in outputFormats) &&
-                            (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
-                            (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
-                    }
-                    val mainModes = listOf(CameraUltimateMode.VIDEO,CameraUltimateMode.PHOTO,CameraUltimateMode.PORTRAIT,CameraUltimateMode.NIGHT,CameraUltimateMode.PRO)
-                    val shown = if(moreModes) supportedModes.filterNot{it in mainModes} else mainModes.filter{it in supportedModes}
-                    shown.forEach { item ->
-                        Text(item.label, color = if (item == mode) Color.White else Color.Gray,
-                            modifier = Modifier.clickable(enabled = !busy && countdown == 0) { mode = item; filtersOpen=false }.padding(vertical = 10.dp))
-                    }
-                    Text(if(moreModes)"Main" else "More",color=Color.White,modifier=Modifier.clickable(enabled=!busy&&countdown==0){moreModes=!moreModes}.padding(10.dp))
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    CameraControl(R.drawable.ic_camera_ultimate_gallery, "Galeri", !busy && countdown == 0, ::pick)
-                    Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
-                        .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
-                            onClickLabel = if (mode.isVideo) "Rakaman" else "Ambil gambar", onClick = ::triggerShutter),
-                        contentAlignment = Alignment.Center) {
-                        val red = mode.isVideo
-                        Box(Modifier.size(if (recording != null) 34.dp else 60.dp)
-                            .background(if (red) Color(0xFFE43D45) else Color.White,
-                                if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
-                    }
-                    CameraControl(R.drawable.ic_camera_ultimate_switch, "Tukar kamera", canSwitch && !busy && countdown == 0) { front = !front }
-                }
                 if (mode.isVideo) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         availableQualities.forEach { option ->
@@ -1424,6 +1397,42 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     } else Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
                         modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
                 }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val supportedModes = CameraUltimateMode.entries.filter { item ->
+                        (item.extension == null || item.extension in extensionAvailable) &&
+                            (!item.isHighSpeed || highSpeedAvailable) &&
+                            (item != CameraUltimateMode.HDR_BRACKET || bracketAvailable) &&
+                            (item != CameraUltimateMode.ASTRO || astroAvailable) &&
+                            (item != CameraUltimateMode.FOCUS_STACK || focusStackAvailable) &&
+                            (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
+                            (item != CameraUltimateMode.RAW_BURST || ImageCapture.OUTPUT_FORMAT_RAW_JPEG in outputFormats) &&
+                            (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
+                            (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
+                    }
+                    val mainModes = listOf(CameraUltimateMode.VIDEO,CameraUltimateMode.PHOTO,CameraUltimateMode.PORTRAIT,CameraUltimateMode.NIGHT,CameraUltimateMode.PRO)
+                    val shown = if(moreModes) supportedModes.filterNot{it in mainModes} else mainModes.filter{it in supportedModes}
+                    shown.forEach { item ->
+                        Text(item.label, color = if (item == mode) Color.White else Color.Gray,
+                            modifier = Modifier.clickable(enabled = !busy && countdown == 0) { mode = item; filtersOpen=false }.padding(vertical = 10.dp))
+                    }
+                    Text(if(moreModes)"Main" else "More",color=Color.White,modifier=Modifier.clickable(enabled=!busy&&countdown==0){moreModes=!moreModes}.padding(10.dp))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    CameraControl(R.drawable.ic_camera_ultimate_gallery, "Gallery", !busy && countdown == 0, ::pick)
+                    Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
+                        .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
+                            onClickLabel = if (mode.isVideo) "Rakaman" else "Ambil gambar", onClick = ::triggerShutter),
+                        contentAlignment = Alignment.Center) {
+                        val red = mode.isVideo
+                        Box(Modifier.size(if (recording != null) 34.dp else 60.dp)
+                            .background(if (red) Color(0xFFE43D45) else Color.White,
+                                if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
+                    }
+                    CameraControl(R.drawable.ic_camera_ultimate_switch, "Switch camera", canSwitch && !busy && countdown == 0) { front = !front }
+                }
+                }
+
             }
             error?.let {
                 Text(it, color = Color.White, fontSize = 12.sp)
@@ -1435,12 +1444,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 })
             }
         }
+        }
     }
 }
 
 @Composable
 private fun CameraControl(icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF252525))
+    Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha=.32f))
         .clickable(enabled = enabled, role = Role.Button, onClick = action), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = label, tint = if (enabled) Color.White else Color.Gray,
             modifier = Modifier.size(24.dp))
