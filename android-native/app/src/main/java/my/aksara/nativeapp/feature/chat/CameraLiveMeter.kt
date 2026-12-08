@@ -49,13 +49,15 @@ internal object CameraLiveMath {
 internal class CameraLiveMeter(context: Context, private val onSample: (CameraLiveQuality) -> Unit,
     private val onObjects: ((List<String>) -> Unit)? = null, private val onVisionError: ((Throwable) -> Unit)? = null,
     private val onFocus: ((CameraFocusKey?) -> Unit)? = null,
-    private val depthActive: () -> Boolean = { false }, private val onDepthFrame: ((Bitmap) -> Unit)? = null
+    private val depthActive: () -> Boolean = { false }, private val onDepthFrame: ((Bitmap) -> Unit)? = null,
+    private val faceActive:()->Boolean={false},private val onFace:((CameraFaceRegion?)->Unit)?=null
 ) : ImageAnalysis.Analyzer, AutoCloseable {
     private val app = context.applicationContext
     private var detector: ObjectDetector? = null
     private var objectFailed = false
     private var lastObjectSample = 0L
     private var lastDepthSample=0L
+    private var lastFaceSample=0L
     private val tracks = CameraRegionTracker()
     private var targetId:Int?=null
     @Volatile private var stopped = false
@@ -72,6 +74,17 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
             val rect = image.cropRect
             CameraLiveMath.sample(plane.buffer, plane.rowStride, plane.pixelStride,
                 rect.left, rect.top, rect.width(), rect.height())?.let(onSample)
+            if(faceActive()&&onFace!=null&&!stopped&&now-lastFaceSample>=750L){
+                lastFaceSample=now
+                try{
+                    val frame=image.toBitmap()
+                    try{
+                        val rotation=image.imageInfo.rotationDegrees
+                        val upright=if(rotation==0)frame else Bitmap.createBitmap(frame,0,0,frame.width,frame.height,Matrix().apply{postRotate(rotation.toFloat())},true)
+                        try{if(!stopped)onFace.invoke(CameraDirector.detect(upright,now*1000L))}finally{if(upright!==frame)upright.recycle()}
+                    }finally{frame.recycle()}
+                }catch(_:Exception){if(!stopped)onFace.invoke(null)}
+            }
             val depth=depthActive()
             if(depth && onDepthFrame!=null && !stopped && now-lastDepthSample>=750L){
                 lastDepthSample=now
