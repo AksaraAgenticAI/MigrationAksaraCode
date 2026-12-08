@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+import tempfile
+import struct
 
 def load(name):
     spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + ".py"))
@@ -12,6 +14,8 @@ def load(name):
 
 bytecode = load("bytecode-summary")
 product = load("product-evidence")
+ir = load("ir-summary")
+visual = load("visual-evidence")
 
 class EvidenceTests(unittest.TestCase):
     def fixture(self):
@@ -55,6 +59,41 @@ class EvidenceTests(unittest.TestCase):
         first = next(iter(product.CASES))
         skipped = f'<testsuite><testcase classname="{product.CLASS}" name="{first}"><skipped/></testcase></testsuite>'
         self.assertEqual(product.collect(skipped)[0]["status"], "skipped")
+
+
+    def test_ir_symbol_and_footer(self):
+        header={"schema":1,"scope":"compiler IR resolved call symbols before JVM lowering"}
+        row={"kind":"call","symbolBound":True,"source":"Fixture.kt","offset":5,
+             "target":"fixture.target","targetName":"target","parameterClassifiers":["kotlin.Int"],
+             "returnClassifier":"kotlin.String"}
+        end={"end":True,"calls":1,"boundSymbols":1}
+        self.assertEqual(ir.summarize(map(json.dumps,[header,row,end]),"a"*40)["classifiableSignatures"],1)
+        with self.assertRaises(ValueError):
+            ir.summarize(map(json.dumps,[header,row]),"a"*40)
+        with self.assertRaises(ValueError):
+            ir.summarize(map(json.dumps,[header,row,{**end,"calls":2}]),"a"*40)
+
+    def test_visual_parser_rejects_obstruction_and_clipping(self):
+        # Deliberate synthetic header-only parser fixture, never device evidence.
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/"360"
+            folder.mkdir()
+            base=folder/"360-welcome"
+            base.with_suffix(".png").write_bytes(b"\x89PNG\r\n\x1a\n"+struct.pack(">I",13)+b"IHDR"+struct.pack(">II",360,800))
+            meta={"width":360,"height":800,"density":1.0,"systemEducationVisible":False}
+            base.with_suffix(".capture.json").write_text(json.dumps(meta))
+            nodes=[{"tag":t,"rect":{"x":8,"y":10,"width":344,"height":60}} for t in visual.CRITICAL]
+            base.with_suffix(".json").write_text(json.dumps(nodes))
+            self.assertEqual(visual.capture(root,360,800,"welcome")["semanticsNodes"],3)
+            base.with_suffix(".capture.json").write_text(json.dumps({**meta,"systemEducationVisible":True}))
+            with self.assertRaises(ValueError):
+                visual.capture(root,360,800,"welcome")
+            base.with_suffix(".capture.json").write_text(json.dumps(meta))
+            nodes[0]["rect"]["x"]=0
+            base.with_suffix(".json").write_text(json.dumps(nodes))
+            with self.assertRaises(ValueError):
+                visual.capture(root,360,800,"welcome")
 
 if __name__ == "__main__":
     unittest.main()
