@@ -13,11 +13,11 @@ Aksara AI brings conversational AI, local intelligence, developer tooling and mu
 | Aksara Intelligence | Multi-provider chat, streaming, context management, deep research, local knowledge, history and privacy controls. |
 | Local intelligence | Bundled multilingual E5-Small ONNX embeddings, semantic retrieval and separate local inference, speech and knowledge-graph modules. Local generative and speech runtime availability depends on supported integration, models and verification. |
 | Tools and extensions | Skill Plugins, MCP integration and native Android capabilities, subject to permissions and runtime availability. |
-| Voice and vision | Voice interaction, multimodal attachments and Camera Vision. Camera capture still requires physical-device acceptance. |
+| Voice and vision | Voice interaction, Camera Vision, Photos (images/video), Documents (documents/audio), Skill Plugins and MCP Plugins. Camera capture still requires physical-device acceptance. |
 | Cortex Workstation | ARM64 Ubuntu workstation delivery with OpenCode and Hermes; separate in-app Kali Linux runtime. |
-| Aksara Hub | Shared browser, cloud image generation, literary content, games, music player, video player and video editor. Online media depends on provider capabilities, availability and playback rights. |
+| Aksara Hub | Shared browser, literary content, games, cloud image generation, music player and video editor. Online media depends on provider capabilities, availability and playback rights. |
 | Aksara Today | Dashboard and system utilities. |
-| Android experience | Native Kotlin and Jetpack Compose interface with the Aksara design system. |
+| Android experience | Native Kotlin and Jetpack Compose interface with shared Liquid Glass, modal backdrop focus, and spring motion; native-window blur depends on Android support. |
 
 This is an inventory of the merged source and documented integration boundaries, not a guarantee that every feature is operational on every device. The master integration and runtime integrity audit is tracked separately in [PR #119](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/119).
 
