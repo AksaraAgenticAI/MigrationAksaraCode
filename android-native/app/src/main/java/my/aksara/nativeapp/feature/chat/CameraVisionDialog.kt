@@ -215,7 +215,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             CameraVideoFocusMode.DEPTH_MAP->effects.add(depthMapEffect)
             else->if(liveCinematic)effects.add(liveFocusEffect) else Unit
         }
-        effect.setEffects(effects)
+        try{effect.setEffects(effects)}catch(failure:Exception){
+            CameraVisionDiagnostics.recordHandled(context,"Live effect selection",failure)
+            if(recording!=null){stopping=true;recording?.stop()}else liveVideoEnabled=false
+        }
     }
     val supportsFilters = android.os.Build.VERSION.SDK_INT >= 31
     val filterMode = mode in setOf(CameraUltimateMode.PHOTO, CameraUltimateMode.PORTRAIT, CameraUltimateMode.NIGHT, CameraUltimateMode.HDR)
@@ -1047,7 +1050,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             }
             val uri = selected
             if (uri != null) {
-                if(processing && !selectedVideo && filterJob?.isActive==true) AksaraButton("Cancel",{filterJob?.cancel()})
+                if(processing && !selectedVideo && filterJob?.isActive==true) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text("Processing photo",color=Color.White,modifier=Modifier.weight(1f))
+                    AksaraButton("Cancel",{filterJob?.cancel()})
+                }
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     if (selectedVideo) {
                         AndroidView(factory = { ctx -> VideoView(ctx).apply {
