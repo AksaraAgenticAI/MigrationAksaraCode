@@ -478,7 +478,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             val json=org.json.JSONArray(raw)
             (0 until json.length()).mapNotNull { json.optString(it).takeIf(String::isNotBlank) }
         }.getOrDefault(emptyList())
-        return (current + history).distinct().take(20).map { it.take(12000) }
+        return CortexClipboardHistory.merge(current, history)
     }
     fun importDocument(uri: Uri) {
         viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
@@ -522,8 +522,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
-        (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText("Aksara Cortex", text))
+        CortexClipboardHistory.copy(getApplication<Application>(), "Aksara Cortex", text, persist=false)
     }
     override fun onPasteTextFromClipboard(session: TerminalSession?) {
         if (session != null && session === this.session && session.isRunning) {
@@ -850,6 +849,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                             TextButton(onClick={confirmClearClipboard=false}) { Text("Cancel",color=uiTextColor(muted)) }
                             TextButton(onClick={
+                                CortexClipboardHistory.clear()
                                 inputPreferences.edit().remove("clipboard_history").apply()
                                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", ""))
                                 clipboardItems=emptyList()
@@ -1285,7 +1285,7 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 @Composable
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
-        "Settings" -> 530.dp
+        "Settings","System Monitor" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
         "Cortex Hub" -> 260.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
@@ -1295,16 +1295,18 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
-        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
+        val compact=title in setOf("Settings","System Monitor")
+        Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
-                "Settings","Cortex Hub" -> Modifier.weight(1f,fill=false)
+                "System Monitor","Settings" -> Modifier.fillMaxWidth()
+                "Cortex Hub" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
             }
-            Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
+            Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(if(title=="System Monitor") 4.dp else 7.dp),content=content)
         }
     }
 }
@@ -1386,7 +1388,6 @@ private val cortexTutorials=listOf(
 @Composable
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
-    val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }
@@ -1421,7 +1422,7 @@ private fun CortexTutorialLibrary() {
                             Text(step.explanation,color=uiTextColor(muted),fontSize=10.sp,lineHeight=15.sp)
                             if(step.command.isNotBlank()) {
                                 Text(step.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,lineHeight=15.sp)
-                                TextButton(onClick={clipboard.setPrimaryClip(ClipData.newPlainText(step.title,step.command));copied=step.title}) {
+                                TextButton(onClick={CortexClipboardHistory.copy(context,step.title,step.command,persist=true);copied=step.title}) {
                                     Text(if(copied==step.title)"Copied" else "Copy command",color=uiAccent())
                                 }
                             }
@@ -1497,7 +1498,6 @@ internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
 @Composable
 private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,overlayReady:Boolean?,metrics:CortexMetrics?) {
     val context=LocalContext.current
-    Text("System Monitor · Live",color=uiAccent(),fontSize=13.sp)
     val m=metrics
     if(m==null) Text("Menunggu bacaan runtime…",color=uiTextColor(muted),fontSize=12.sp)
     else {
