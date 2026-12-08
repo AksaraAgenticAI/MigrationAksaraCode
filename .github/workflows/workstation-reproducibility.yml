@@ -159,9 +159,14 @@ jobs:
       - name: Require actual equality before claiming byte reproducibility
         run: |
           python3 - <<'PY'
-          import json
+          import json,pathlib
           with open('workstation-reproducibility.json') as f: r=json.load(f)
           with open('elf-forensics.json') as f: elf=json.load(f)
+          for leg in ('a','b'):
+              evidence=pathlib.Path('evidence')/f'cold-workstation-{leg}'
+              graph=json.loads((evidence/'uv-archive-graph.json').read_text())
+              assert graph['buckets']==271 and graph['opaque_metadata_rewritten'] is False
+              assert 'HERMES LOCKED DEPENDENCY OFFLINE REBUILD PASS' in (evidence/'hermes-offline-rebuild.txt').read_text()
           assert all(row['byte_equal'] for row in elf['binaries'].values()), 'Native extension bytes still differ; inspect section evidence'
           assert r['pinned_inputs_match'] and r['installed_package_versions_match'] and r['rootfs_bytes_match'], 'Independent cold builds differ; inspect uploaded report'
           PY
