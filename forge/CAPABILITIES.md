@@ -21,3 +21,5 @@ Candidate tools after audit: Kotlin Analysis API, Tree-sitter, Android Lint, Det
 
 ## Source intelligence extension
 Implemented executable lexical Kotlin import graph, literal Gradle project graph, SCC cycle candidates, reverse import impact candidates, bounded first-parent history hotspot report and observatory inventory metrics. These are deliberately not compiler AST, semantic call graph, full knowledge graph or validated causal analysis. Test fixtures cover alias/ambiguity, cycles, reachability, Gradle references and history parsing. Execution in repository CI pending at commit time. Advanced formal, visual and model evaluation remain open.
+
+Report execution integrated into existing CI for Forge-changing PRs: audit, graph, history, observatory, job summary, short-retention JSON artifact. This does not add an Android build or change required check names. Execution on latest commit remains pending until CI confirms it.

@@ -20,3 +20,5 @@ Level 7 is a target, not a certified achieved maturity. Add capabilities only wi
 - `node forge/forge.cjs observatory`: machine-readable measured inventory counts; missing runtime metrics are explicitly unmeasured.
 - `node --test forge/*.test.cjs`: complete Forge fixture suite.
 Run on a complete checkout at the reviewed commit. Graph analysis can take longer than the fast CI registry gate; no external services or tokens are needed. Exact imports cannot prove reachability or safety.
+
+Forge-changing PRs run the full read-only reports in the existing source-check job and publish seven-day JSON evidence plus a GitHub job summary. Unrelated PRs skip the heavy report; existing required checks are never skipped by Forge. Reports contain source paths, symbols, hashes/counts and candidate metadata, not source bodies or credentials. CI checkout commit in each report is authoritative (PR merge ref may differ from branch head).

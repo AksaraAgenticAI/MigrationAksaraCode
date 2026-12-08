@@ -20,3 +20,5 @@ test("literal Gradle references are deduplicated",()=>{
 test("history counts are ordered and preserve internal spaces",()=>{
  a.deepEqual(historyCounts("\na file.kt\0b.kt\0\na file.kt\0"),[{path:"a file.kt",touches:2},{path:"b.kt",touches:1}]);
 });
+
+test("router rejects non-string paths predictably",()=>a.throws(()=>plan([null]),/invalid repository path/));

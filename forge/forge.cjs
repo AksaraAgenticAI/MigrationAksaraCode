@@ -31,7 +31,7 @@ function validate(r=registry,exists=p=>fs.existsSync(path.join(root,p))){
 function plan(paths,r=registry){
   const ids=new Set(["root-audit"]),unmatched=[];
   for(const p of paths){
-    if(!safePath(p.endsWith("/")?p.slice(0,-1):p))throw Error("invalid repository path: "+p);
+    if(typeof p!=="string"||!safePath(p.endsWith("/")?p.slice(0,-1):p))throw Error("invalid repository path: "+p);
     const matches=r.routes.filter(x=>x.prefix.endsWith("/")?p.startsWith(x.prefix):p===x.prefix);
     if(!matches.length){unmatched.push(p);ids.add("validation");}
     for(const m of matches)for(const id of m.skills)ids.add(id);

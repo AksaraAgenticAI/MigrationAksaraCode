@@ -79,14 +79,14 @@ function snapshot(){
 }
 function graph(snap){
   const read=e=>({path:e.path,content:git("cat-file","blob",e.sha)});
-  const kotlin=snap.entries.filter(e=>e.mode!=="120000"&&/^android-native\/(?:app|engine)\/.+\/src\/(?:main|cortex|noCortex)\/.*\.kt$/.test(e.path)||e.mode!=="120000"&&/^android-native\/app\/src\/(?:main|cortex|noCortex)\/.*\.kt$/.test(e.path)).map(read);
+  const kotlin=snap.entries.filter(e=>e.mode!=="120000"&&/^android-native\/(?:app|engine\/[^/]+)\/src\/(?:main|cortex|noCortex)\/.*\.kt$/.test(e.path)).map(read);
   const gradle=snap.entries.filter(e=>e.mode!=="120000"&&/^android-native\/(?:.*\/)?build\.gradle\.kts$/.test(e.path)).map(read);
   const k=graphFromSources(kotlin),g=projectGraph(gradle);
   return {commit:snap.commit,kotlin:{...k,cycleCandidates:components(k.nodes,k.edges)},gradle:{...g,cycleCandidates:components(g.nodes,g.edges)},limitations:["Lexical declarations and exact imports only, not AST or call graph.","Ambiguous imports excluded; source sets are combined and cycles are candidates.","Gradle references are literal only; not resolved configuration or external dependencies."]};
 }
 function history(snap){
-  const window=200,raw=git("log","--first-parent","--format=","--name-only","-z","--no-renames","-n",String(window),snap.commit,"--");
-  return {commit:snap.commit,window,shallow:git("rev-parse","--is-shallow-repository").trim()==="true",commits:git("rev-list","--first-parent","--count","--max-count="+window,snap.commit).trim(),hotspots:historyCounts(raw).slice(0,100),limitations:["First-parent path touch counts, not defect rates or causality. Merge diff behavior may omit merged changes; rename paths are not followed."]};
+  const window=200,raw=git("log","--first-parent","--diff-merges=first-parent","--format=","--name-only","-z","--no-renames","-n",String(window),snap.commit,"--");
+  return {commit:snap.commit,window,shallow:git("rev-parse","--is-shallow-repository").trim()==="true",commits:git("rev-list","--first-parent","--count","--max-count="+window,snap.commit).trim(),hotspots:historyCounts(raw).slice(0,100),limitations:["First-parent path touch counts, not defect rates or causality. Merge changes are counted against the first parent; rename paths are not followed."]};
 }
 function run(command,args){
   if(command==="impact"){if(!args.length)throw Error("impact requires a path");}
