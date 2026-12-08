@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
+      - name: Validate forensic parser before expensive cold build
+        run: python3 -m py_compile android-native/ci/forge_compare_cold_elf.py
       - name: Install cold-build tools
         run: |
           command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install --no-install-recommends -y zstd; }
