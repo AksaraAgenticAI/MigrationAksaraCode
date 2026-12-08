@@ -1534,8 +1534,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     val range = camera?.cameraInfo?.exposureState?.exposureCompensationRange
                     if (!manualExposure && range != null && range.upper > range.lower) {
-                        Text("EV ${exposure}", color = Color.White)
-                        Slider(value = exposure.toFloat(), onValueChange = {
+                        CameraProDial("EV",exposure.toString(),value = exposure.toFloat(), onValueChange = {
                             exposure = it.toInt().coerceIn(range.lower, range.upper)
                             camera?.cameraControl?.setExposureCompensationIndex(exposure)
                         }, valueRange = range.lower.toFloat()..range.upper.toFloat(), enabled = streaming && !busy)
@@ -1554,8 +1553,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
                             }
                             if (manualFocus) {
-                                Text("Focus ${"%.2f".format(focusDistance)} D", color = Color.White, fontSize = 11.sp)
-                                Slider(value = focusDistance, onValueChange = { focusDistance = it },
+                                CameraProDial("Focus","${"%.2f".format(focusDistance)} D",value = focusDistance, onValueChange = { focusDistance = it },
                                     valueRange = 0f..profile.focusMax, enabled = !busy && !manualUpdating)
                             }
                         }
@@ -1582,11 +1580,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 }, Modifier.weight(1f), enabled = !busy && !manualUpdating)
                             }
                             if (manualExposure) {
-                                Text("ISO $iso", color = Color.White, fontSize = 11.sp)
-                                Slider(value = iso.toFloat(), onValueChange = { iso = it.toInt() },
+                                CameraProDial("ISO",iso.toString(),value = iso.toFloat(), onValueChange = { iso = it.toInt() },
                                     valueRange = profile.isoMin.toFloat()..profile.isoMax.toFloat(), enabled = !busy && !manualUpdating)
-                                Text("Shutter ${"%.2f".format(shutterNs / 1_000_000.0)} ms", color = Color.White, fontSize = 11.sp)
-                                Slider(value = kotlin.math.ln(shutterNs.toDouble()).toFloat(),
+                                CameraProDial("Shutter","${"%.2f".format(shutterNs / 1_000_000.0)} ms",value = kotlin.math.ln(shutterNs.toDouble()).toFloat(),
                                     onValueChange = { shutterNs = kotlin.math.exp(it.toDouble()).toLong().coerceIn(profile.shutterMin, profile.shutterMax) },
                                     valueRange = kotlin.math.ln(profile.shutterMin.toDouble()).toFloat()..kotlin.math.ln(profile.shutterMax.toDouble()).toFloat(),
                                     enabled = !busy && !manualUpdating)
@@ -1741,6 +1737,33 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
 private fun CameraStudioSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,enabled:Boolean,onChange:(Float)->Unit){
     Text("$label ${"%.2f".format(value)}",color=Color.White,fontSize=12.sp)
     Slider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled)
+}
+
+/** Compact ruler dial; native Slider owns touch, keyboard and accessibility semantics. */
+@Composable
+private fun CameraProDial(label:String,reading:String,value:Float,valueRange:ClosedFloatingPointRange<Float>,enabled:Boolean,onValueChange:(Float)->Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp)
+        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+        .background(Color.Black.copy(alpha=.28f)).padding(horizontal=12.dp,vertical=4.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Text(label,color=Color.LightGray,fontSize=11.sp)
+            Text(reading,color=Color.White,fontSize=12.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold)
+        }
+        val span=valueRange.endInclusive-valueRange.start
+        val fraction=if(span>0f)((value-valueRange.start)/span).coerceIn(0f,1f) else 0f
+        Canvas(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(14.dp)) {
+            for(i in 0..24) {
+                val x=size.width*i/24f
+                val tall=i%4==0
+                drawLine(Color.White.copy(alpha=if(tall).55f else .25f),Offset(x,size.height),Offset(x,if(tall)0f else size.height*.55f),strokeWidth=1.dp.toPx())
+            }
+            val x=size.width*fraction
+            drawLine(Color.White,Offset(x,0f),Offset(x,size.height),strokeWidth=2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        Slider(value=value.coerceIn(valueRange.start,valueRange.endInclusive),onValueChange=onValueChange,
+            valueRange=valueRange,enabled=enabled,
+            colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=Color.White,activeTrackColor=Color.White.copy(alpha=.78f),inactiveTrackColor=Color.White.copy(alpha=.20f)))
+    }
 }
 
 /** Fixed-size pages keep the active mode on the optical centre of the shutter. */
