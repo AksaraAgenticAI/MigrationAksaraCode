@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,12 +45,22 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(expandedId.isBlank()){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                listOf("Adaptive","BYOK","Hybrid").forEach{label->
-                    AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick(enabled=!state.busy){tab=label},
-                        radius=12.dp,role=LiquidGlassRole.Row,
-                        border=androidx.compose.ui.graphics.Color.Transparent, surfaceTint=aksaraMotionColor(if(tab==label)AksaraUnifiedGlass.primary.copy(alpha=.14f) else androidx.compose.ui.graphics.Color.Transparent,springSelection=true)){
-                        AksaraText(label,Modifier.align(Alignment.Center),size=11f,weight=if(tab==label)700 else 500)
+            val modes=listOf("Adaptive","BYOK","Hybrid")
+            val animated=aksaraMotionAllowed()
+            BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)){
+                val slot=maxWidth/3
+                val position by androidx.compose.animation.core.animateDpAsState(
+                    slot*modes.indexOf(tab).coerceAtLeast(0),
+                    animationSpec=if(animated) androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=600f) else androidx.compose.animation.core.snap(),
+                    label="provider access selection")
+                Box(Modifier.offset(x=position).width(slot).fillMaxHeight().padding(2.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(AksaraUnifiedGlass.primary.copy(alpha=.14f)))
+                Row(Modifier.fillMaxSize()){
+                    modes.forEach{label->
+                        Box(Modifier.weight(1f).fillMaxHeight().aksaraMotionClick(enabled=!state.busy,selected=tab==label){tab=label},contentAlignment=Alignment.Center){
+                            AksaraText(label,size=12f,weight=if(tab==label)700 else 500)
+                        }
                     }
                 }
             }
