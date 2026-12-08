@@ -82,10 +82,12 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
         val refersToOpening=Regex("""\b(?:tadi|greeting|sambutan|mesej awal|soalan tadi|first message|what you said|your question|you asked)\b""").containsMatchIn(normalized)
         val words=ContextPolicy.conceptTokens(normalized)
         val matching=visible.filter{bubble->ContextPolicy.conceptTokens(bubble.text).intersect(words).size>=2}
+        val freeformReply=normalized.length<=100&&normalized.split(Regex("\\s+")).size<=6&&
+            !normalized.contains('?')&&!Regex("""^(?:apa|what|how|why|kenapa|mengapa|bagaimana|macam mana|tolong|please|buat|create|explain|terangkan|cari|search|siapa|who|where|bila|when|berapa|how much)\b""").containsMatchIn(normalized)
         val relevant=when {
             refersToOpening -> visible
-            shortReply && latestQuestion!=null -> listOf(latestQuestion)
             matching.isNotEmpty() -> matching
+            (shortReply||freeformReply) && latestQuestion!=null -> listOf(latestQuestion)
             shortReply -> visible.takeLast(1)
             else -> emptyList()
         }
