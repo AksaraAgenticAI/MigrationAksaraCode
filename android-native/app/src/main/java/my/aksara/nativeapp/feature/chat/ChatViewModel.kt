@@ -22,62 +22,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class ChatState(val messages: List<Message> = emptyList(), val archive: List<Message> = emptyList(), val busy: Boolean = false,
-    val error: String? = null, val providers: List<Pair<String, String>> = emptyList(), val providerDetails: Map<String, String> = emptyMap(), val providerHealth: ProviderHealthSnapshot? = null, val sessionStarts: List<String> = emptyList(), val mode: String = "adaptive", val loaded: Boolean = false, val nextJourney: String? = null,
-    val memoryEnabled: Boolean = true, val memoryNotes: String = "", val summaryStatus: String = "not_requested",
-    val learning:LearningSnapshot=LearningSnapshot(),
-    val resumedFromHistory: Boolean = false,
-    val lastProvider: String = "", val lastModel: String = "", val lastResearchStatus: String = "", val lastToolsUsed: List<String> = emptyList(),
-    val lastEvidenceLevel: String = "not_checked", val lastReviewApplied: Boolean? = null,
-    val capabilities: List<P3Intelligence.Capability> = emptyList(),
-    val modelRegistry: List<P3Intelligence.ModelInfo> = emptyList(),
-    val pendingDrafts: List<PendingDraft> = emptyList(),
-    val completedRequests: Int = 0, val failedRequests: Int = 0,
-    val executionTools:Map<String,String> = emptyMap(), val nativeTrace:NativeRequestTrace?=null, val responsePhase: String = "idle", val lastRequestMs:Long?=null, val lastFirstTokenMs:Long?=null, val healthRoundTripMs:Long?=null, val providerRefreshing:Boolean=false,
-    val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null,
-    val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0,
-    val lastDocumentRetrievalMs:Long?=null, val lastDocumentChunks:Int=0, val lastDocumentSelectedChunks:Int=0)
-
-/** Real request stages only; no simulated provider connection or fake progress %. */
-internal object ChatResponseLifecycle {
-    fun label(phase:String):String = when(phase) {
-        "saving" -> "Menyimpan mesej"
-        "context" -> "Menyediakan konteks"
-        "recall" -> "Mencari ingatan sesi setempat"
-        "embedding_install" -> "Memasang model semantik E5-Small"
-        "native_tool" -> "Menyemak modul native"
-        "semantic_intent" -> "Memahami niat · Semantic Routing"
-        "connecting" -> "Menghubungi backend"
-        "streaming" -> "Menjana respons"
-        "finalizing" -> "Menyimpan jawapan"
-        "reflecting" -> "Menilai pengalaman"
-        else -> ""
-    }
-}
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val ambient=AmbientController(app)
     private val api = ChatApi(BuildConfig.API_ORIGIN)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
-    private val mcpApprovalState = MutableStateFlow<McpChatTools.Approval?>(null)
-    internal val mcpApproval = mcpApprovalState.asStateFlow()
-    private var mcpApprovalDecision: CompletableDeferred<Boolean>? = null
-    internal fun resolveMcpApproval(id: String, approved: Boolean) {
-        if (mcpApprovalState.value?.id != id) return
-        mcpApprovalDecision?.complete(approved)
-        mcpApprovalState.value = null
-    }
-    private suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean {
-        val decision = CompletableDeferred<Boolean>()
-        mcpApprovalDecision = decision
-        mcpApprovalState.value = approval
-        return try { withTimeoutOrNull(120_000L) { decision.await() } ?: false }
-        finally {
-            if (mcpApprovalDecision === decision) {
-                mcpApprovalDecision = null
-                mcpApprovalState.value = null
-            }
-        }
-    }
+    private val mcpApprovals = ChatMcpApprovalCoordinator()
+    internal val mcpApproval = mcpApprovals.approval
+    internal fun resolveMcpApproval(id: String, approved: Boolean) = mcpApprovals.resolve(id, approved)
+    private suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
     private val deviceLink=DeviceLinkSession()
     private var remoteJob:Job?=null
     private var linkJob:Job?=null
@@ -246,18 +198,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             ).also { unifiedContextEngine = it }
         }
 
-    private fun contextFingerprint(messages: List<Message>): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        messages.forEach { row ->
-            digest.update(row.id.toByteArray(Charsets.UTF_8))
-            digest.update(0.toByte())
-            digest.update(row.role.toByteArray(Charsets.UTF_8))
-            digest.update(0.toByte())
-            digest.update(row.text.toByteArray(Charsets.UTF_8))
-            digest.update(if (row.incomplete) 1.toByte() else 0.toByte())
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun contextFingerprint(messages: List<Message>): String = ChatContextFingerprint.compute(messages)
 
     private suspend fun persistContext() {
         if (contextReadable) contextMutex.withLock { contextStore.save(savedContext) }
