@@ -271,7 +271,18 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
+          # QEMU links PulseAudio even with -no-audio. Install host dependencies before isolation.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxkbcommon0 libxcb-cursor0 libgl1 libegl1
           sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          test -x "$qemu"
+          ldd "$qemu" | tee "$RUNNER_TEMP/forge-qemu-linkage.txt"
+          if grep -Fq 'not found' "$RUNNER_TEMP/forge-qemu-linkage.txt"; then
+            echo "::error::Android emulator has missing shared libraries"
+            exit 1
+          fi
+          "$ANDROID_HOME/emulator/emulator" -version
           export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
