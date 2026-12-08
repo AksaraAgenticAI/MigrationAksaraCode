@@ -19,7 +19,7 @@ test("optical shader scoped with IME performance fallback",()=>{
   assert.match(f,/backdrop.eval\(samplePoint\)/);
   assert.match(d,/val useShader = optical && !ime/);
   assert.match(d,/ime -> 2.dp/);
-  assert.match(d,/LiquidGlassRole.Modal -> if\(useShader\) 10.dp else 14.dp/);
+  assert.match(d,/!useShader && optical -> 6\.dp/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
   assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
 });
@@ -86,6 +86,15 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);
  assert.match(m,/role = LiquidGlassRole.Modal/);
- assert.match(d,/material == LiquidGlassRole.Modal && AksaraThemeState.isDefault && accent == null/);
+ assert.match(d,/optical && accent == null/);
  assert.match(l,/role=LiquidGlassRole.Row,border=Color.Transparent/);
+});
+
+test("Modal focus is separate from the foreground source and survives dismissal",()=>{
+ const d=read(main+"core/design/AksaraDesign.kt"),m=read(main+"core/design/AksaraMotion.kt"),s=read(main+"feature/chat/AksaraScreen.kt");
+ assert.match(d,/fun AksaraModalFocusLayer\(/);
+ assert.match(m,/fun aksaraModalFocusProgress\(active:Boolean\)/);
+ assert.match(s,/val focusVisible=overlay!=null \|\| modalFocus>\.001f/);
+ assert.match(s,/AksaraModalFocusLayer\(scene,modalFocus,Modifier.fillMaxSize\(\)\)/);
+ assert.ok(s.indexOf('AksaraModalFocusLayer(scene,modalFocus')<s.indexOf('if(overlay!=null && overlay!="attachments") CompositionLocalProvider'));
 });
