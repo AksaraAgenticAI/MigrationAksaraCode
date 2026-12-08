@@ -25,3 +25,6 @@ Forge-changing PRs run the full read-only reports in the existing source-check j
 
 ## Verification tools
 See [evaluation](EVALUATION.md): `compare` compares audit candidates between commits; `evaluate` scores deterministic externally produced results with coverage and latency; `model-check` explores a bounded reference model. These do not certify the app or replace actual integration/device tests. The verification fixture suite includes deliberate mutant detection.
+
+## Compiler parser (development only)
+`./android-native/gradlew --no-daemon -p forge/kotlin-ast run` uses Kotlin compiler PSI 2.1.21 (matching Android's pinned compiler) in a standalone Java 17 Gradle project. Outputs commit-bound syntax declarations and unresolved call sites to forge/kotlin-ast/build/ast.jsonl; CI generates it only for Forge changes. This is a real syntax-tree parser, not resolved type or call-graph analysis. It is not included by android-native/settings.gradle.kts or packaged. Initial compilation/fixture/whole-tree run must pass before claiming E3.

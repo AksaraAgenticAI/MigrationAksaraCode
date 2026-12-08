@@ -26,3 +26,6 @@ Report execution integrated into existing CI for Forge-changing PRs: audit, grap
 
 ## Verification extension
 Executable evidence comparison, deterministic result scorer (exact/set/ordered, missing coverage, p95), bounded state-model exploration and deliberate mutant tests are implemented. These are initial verification tools; actual product evaluation, Kotlin model conformance, full application mutation testing, screenshot capture and independent agent execution remain unverified/open. CI run 48061317318 successfully executed prior inventory/graph/history/observatory reports and source/Android compilation; see ROOT_AUDIT.md. The new verification suite requires fresh CI.
+
+## Kotlin parser extension
+Standalone compiler-PSI analysis with declarations and named call sites, syntax error counts and exact commit input; developer-only Kotlin compiler artifact pinned to existing Android Kotlin version. CI execution and fixture pending. Compiler type resolution, overload/dynamic dispatch, reflection/JNI and complete semantic reachability remain separate; no claim of full call graph.

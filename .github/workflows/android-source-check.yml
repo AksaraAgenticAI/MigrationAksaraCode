@@ -56,12 +56,24 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "generated=true" >> "$GITHUB_OUTPUT"
+      - name: Set up Java for Forge Kotlin PSI
+        if: steps.forge-report.outputs.generated == 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Parse Kotlin syntax trees with Forge
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast run -PforgeRoot="$GITHUB_WORKSPACE" -PforgeReport="$RUNNER_TEMP/forge-report/kotlin-ast.jsonl"
       - name: Upload Forge evidence
         if: steps.forge-report.outputs.generated == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aksara-forge-evidence
-          path: ${{ runner.temp }}/forge-report/*.json
+          path: |
+            ${{ runner.temp }}/forge-report/*.json
+            ${{ runner.temp }}/forge-report/*.jsonl
           retention-days: 7
           if-no-files-found: error
       - name: Global UI Compliance Audit
