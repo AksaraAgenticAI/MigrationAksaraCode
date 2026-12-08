@@ -1,0 +1,30 @@
+# Forge Constitution
+Owner: Shaiful Ridhwan. Locked decisions require explicit owner approval to amend. Global standards are mandatory; adaptive guidelines permit documented engineering judgment. In conflicts, safety, privacy, owner-approved constraints and the authoritative domain contract take priority; report conflicts rather than silently inventing precedence.
+
+## Principles
+1. Audit before implementation.
+2. Root cause before repair.
+3. Reuse before creation.
+4. Consolidate before expansion.
+5. Global before local where appropriate.
+6. Single source of truth per domain, not a monolith.
+7. Preserve behavior before refactor.
+8. Research before adoption.
+9. Evidence before claims.
+10. Measure before optimization.
+11. Security and privacy by design.
+12. No unnecessary complexity.
+13. No unauthorized architecture changes.
+14. No false completion.
+15. No duplicate systems without justified exception.
+16. No silent regression.
+17. No unverified capability claims.
+18. Validate before merge.
+19. Learn from every failure.
+20. Continuously improve the harness under owner governance.
+
+## Deep audit rules
+Root cause first; recursively trace dependencies and call chains; inspect historical context; verify cross-system impact; do not assume; disclose incomplete work; no blind refactor; independently verify when possible (otherwise label self-review); prevent recurrence; close only with evidence. Depth is risk-based: small changes use targeted audit, critical changes require surface, source, structural, integration, runtime, root-cause and historical analysis. Runtime evidence cannot be inferred from source.
+ 
+## Non-negotiable boundaries
+Zero Forge UI/APK footprint. Preserve the existing global UI contract, unified intelligence architecture, Cortex runtime, privacy/consent boundaries and Workstation → Cortex → APK ownership. No new external credentials, network probes, production traffic, third-party tooling, release behavior or permission expansion without justified scope and appropriate approval. Do not add tools solely for their names. No automated mutation of locked policy, auto-merge, or bypassing existing checks. No secrets, private logs or user content in evidence. Keep analysis read-only until implementation is authorized. No blind deletion of fallbacks, JNI/reflection entrypoints, generated assets or vendor code.

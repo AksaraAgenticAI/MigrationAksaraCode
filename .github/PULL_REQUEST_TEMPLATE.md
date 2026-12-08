@@ -34,3 +34,12 @@ See [Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md).
 ## Evidence
 
 Link relevant CI runs, screenshots, logs, or test reports.
+
+## Aksara Forge evidence
+
+- Baseline commit / impacted domains / relevant Forge skills:
+- Root cause or explicit unknown / cross-system impact:
+- Existing components reused / alternatives and trade-offs:
+- Tests executed, evidence levels and links:
+- Tests not executed, unresolved findings and next action:
+- Regression prevention / approved exceptions (if any):

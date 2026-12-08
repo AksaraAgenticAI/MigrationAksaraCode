@@ -1,0 +1,20 @@
+# Capability and frontier ledger
+Status is deliberately conservative: foundation = executable routing/inventory/validation or documented procedures, existing = referenced repository capability, proposed = not implemented by this PR. No claim of frontier completion.
+
+| Domain | Status / mechanism |
+|---|---|
+| Constitution, global governance, engineering memory, skills | Foundation: constitution, decision index, router, six reusable playbooks |
+| Deep root audit, code intelligence, entropy | Foundation: Git inventory, exact-blob duplicates, size and UI-pattern candidate report; AST/call graph, reachability and historical analytics proposed |
+| Advanced testing, visual/device, performance | Existing tests, visual parity, macrobenchmark and performance contracts; mutation, property, screenshot automation and device matrix proposed |
+| Intelligence evaluation | Existing intelligence tests and neural benchmark evidence; unified holdout evaluation, provider budget and statistical metrics proposed |
+| Formal engineering | Proposed: model checking and invariants, starting from real session and approval contracts |
+| Security / supply chain | Existing SBOM, MCP tests, security contracts; further threat model and provenance checks proposed |
+| Immune system | Foundation: evidence and regression policy; automated recurrence trend analysis proposed |
+| Research, documentation, product, business | Foundation: research playbook and institutional memory; actual research, user studies and cost models task-dependent |
+| Observatory | Foundation: JSON inventory; no aggregate score without validated metrics |
+| Intelligent CI/CD | Foundation: reuse source-check gate, route recommendations only; no change to required checks or Workstation |
+| Agent workflow and continuous evolution | Foundation: AGENTS entry, checkpoint/evidence and owner control; no autonomous agent service |
+
+Frontier extensions (all proposed beyond procedure): meta-engineering via measured review outcomes; causal intelligence via controlled hypotheses; adversarial independent review when available; engineering digital twin via source-derived dependency/state model; automated hypothesis testing; counterfactual comparisons; sandbox algorithm evolution; epistemic evidence levels (foundation); capability discovery; institutional memory (foundation); agent performance evaluation; human authority governance (foundation).
+
+Candidate tools after audit: Kotlin Analysis API, Tree-sitter, Android Lint, Detekt, Konsist, Semgrep, PMD CPD, Kotest, mutation tooling, Roborazzi/Compose screenshot, Perfetto, Macrobenchmark, LeakCanary, Promptfoo/Inspect AI, TLA+/Alloy/Z3, OSV-Scanner, CodeQL, Sigstore. None installed here. Check compatibility, licenses, cost and actual capability before adoption. Do not add parallel engines or ship Forge to Android.
