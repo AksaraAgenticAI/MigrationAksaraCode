@@ -66,4 +66,60 @@ class ForgeProductConformanceTest {
         assertEquals("updated", actual.first().text)
         assertEquals(actual, mergeActiveSessionArchive(actual, current, listOf("a", "c")))
     }
+
+    @Test(timeout = 20000) fun concurrentRefreshOwnershipRejectsAllStaleIds() {
+        val workers = 8
+        val perWorker = 128
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(workers)
+        try {
+            repeat(4) {
+                val gate = LatestRefreshGate()
+                val start = java.util.concurrent.CyclicBarrier(workers)
+                val futures = (0 until workers).map {
+                    pool.submit<List<Long>> {
+                        start.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        val ids = java.util.ArrayList<Long>()
+                        repeat(perWorker) { ids.add(gate.begin()) }
+                        ids
+                    }
+                }
+                val ids = futures.flatMap { it.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+                assertEquals((1L..(workers * perWorker).toLong()).toList(), ids.sorted())
+                val latest = ids.maxOrNull()!!
+                assertEquals(listOf(latest), ids.filter(gate::isCurrent))
+                val successor = gate.begin()
+                assertFalse(gate.isCurrent(latest))
+                assertTrue(gate.isCurrent(successor))
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test fun intelligenceRoutingAndRecallOfflineCases() {
+        val enabled = setOf("public-context7", "public-deepwiki", "public-exa")
+        val routing = listOf(
+            Triple("Guna Context7 untuk Kotlin Compose", enabled, listOf("public-context7")),
+            Triple("Guna DeepWiki untuk Kotlin", enabled, listOf("public-deepwiki")),
+            Triple("Guna Context7 tetapi jangan cari", enabled, emptyList<String>()),
+            Triple("Guna Context7 untuk token rahsia", enabled, emptyList<String>()),
+            Triple("Terangkan fungsi MCP", enabled, emptyList<String>()),
+            Triple("Guna Context7 untuk Compose", emptySet<String>(), emptyList<String>())
+        )
+        routing.forEachIndexed { index, (question, ids, expected) ->
+            assertEquals("routing case $index", expected, McpChatTools.targets(question, ids))
+        }
+        val turns = listOf(
+            Message("u1", "user", "Topik pertama", 1L),
+            Message("a1", "assistant", "Jawapan", 2L),
+            Message("u2", "user", "Topik kedua", 3L)
+        )
+        val first = ContextPolicy.sessionRecall(turns, "Apa mesej pertama aku?")
+        val last = ContextPolicy.sessionRecall(turns, "Apa mesej terakhir aku?")
+        assertTrue(first.orEmpty().endsWith("Topik pertama"))
+        assertTrue(last.orEmpty().endsWith("Topik kedua"))
+        assertNull(ContextPolicy.sessionRecall(turns, "Terangkan Kotlin"))
+        assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"approved":true}"""))
+        assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"endpoint":"https://other.test"}"""))
+    }
 }
