@@ -14,6 +14,7 @@ CASES = {
     "resumedArchiveInsertsNewTurnsBeforeNextSession": "session-continuity",
     "concurrentRefreshOwnershipRejectsAllStaleIds": "concurrent-refresh",
     "intelligenceRoutingAndRecallOfflineCases": "offline-intelligence",
+    "durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts": "durable-recovery",
 }
 
 def collect(raw):
