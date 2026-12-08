@@ -22,7 +22,7 @@ internal object AksaraModalStyle {
     val radius = 27.dp
     val blur = 4.dp
     val border get()=AksaraThemeState.edge.copy(alpha=.9f)
-    val scrim get()=if(AksaraThemeState.isLight)Color.Black.copy(alpha=.18f) else Color.White.copy(alpha=.12f)
+    val scrim get()=Color.Black.copy(alpha=.025f)
     val side = 21.dp
 }
 
@@ -36,6 +36,11 @@ internal fun AksaraGlassModal(
 ) {
     val margins = aksaraDeviceMargins()
     val haze = LocalBackdrop.current
+    var closing by remember { mutableStateOf(false) }
+    val latestClose by rememberUpdatedState(onClose)
+    val motion=aksaraMotionAllowed()
+    val requestClose:()->Unit={ if(!closing){if(motion)closing=true else latestClose()} }
+    LaunchedEffect(closing){if(closing){kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());closing=false;latestClose()}}
     // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -43,7 +48,7 @@ internal fun AksaraGlassModal(
         Box(
             Modifier.fillMaxSize()
                 .background(AksaraModalStyle.scrim)
-                .clickable(onClick = onClose)
+                .clickable(onClick = requestClose)
         )
         CompositionLocalProvider(LocalBackdrop provides haze) {
             AksaraGlassSurface(
@@ -54,6 +59,7 @@ internal fun AksaraGlassModal(
                     .heightIn(max = usableHeight)
                     .height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp)))
                     .aksaraModalEntrance()
+                    .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
                     .clickable(enabled = false) {},
