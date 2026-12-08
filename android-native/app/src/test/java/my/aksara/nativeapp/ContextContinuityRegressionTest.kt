@@ -57,4 +57,43 @@ class ContextContinuityRegressionTest {
         assertTrue(selected.any{it.id=="u1"})
         assertTrue(selected.any{it.id=="a2"})
     }
+
+    @Test fun explicitArchiveBoundaryReturnsExactRetainedTextAcrossSessions() {
+        val old=user(1,"First saved message").copy(at=100L)
+        val newest=user(2,"Most recent saved message").copy(at=300L)
+        val pending=user(3,"apa mesej terakhir aku dalam semua sesi").copy(at=400L)
+        val rows=listOf(newest,assistant(2,"reply"),old,assistant(1,"reply"),pending)
+        val first=NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku dalam semua sesi")!!
+        val last=NativeEpisodicMemory.archiveBoundary("what was my last message across all chats?")!!
+        assertNull(NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku"))
+        assertNull(NativeEpisodicMemory.archiveBoundary("write a story about my first message across all chats"))
+        assertTrue(NativeEpisodicMemory.recallArchiveBoundary(rows,listOf(newest),setOf(pending.id),first).endsWith(old.text))
+        assertTrue(NativeEpisodicMemory.recallArchiveBoundary(rows,listOf(newest),setOf(pending.id),last).endsWith(newest.text))
+        assertTrue(NativeEpisodicMemory.recallArchiveBoundary(rows.filterNot{it.id==old.id},emptyList(),setOf(pending.id),first).endsWith(newest.text))
+        assertTrue(NativeEpisodicMemory.recallArchiveBoundary(emptyList(),emptyList(),emptySet(),first).startsWith("Tiada"))
+    }
+
+    @Test fun archiveBoundaryRequestAndResultNeverEnterCloudHistory() {
+        val recall=user(1,"apa mesej pertama aku merentas sesi")
+        val answer=Message("r","assistant","local excerpt",provider="aksara_local",model="native-archive-boundary-v1")
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(recall,answer)).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(recall)).isEmpty())
+    }
+
+    @Test fun episodicRecallNeverPairsIncompleteOrLocalOnlyRowsWithOrphanAnswers() {
+        val rows=listOf(user(1,"alpha project"),assistant(1,"partial").copy(incomplete=true),
+            assistant(9,"unrelated orphan"),user(2,"alpha project actual"),assistant(2,"actual answer"))
+        val result=NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha")
+        assertEquals(1,result.size)
+        assertEquals("actual answer",result.single().answer)
+    }
+
+    @Test fun explicitCloudArchiveRecallDoesNotSharePrivatePairs() {
+        val rows=listOf(user(1,"alpha project token"),assistant(1,"private value"),
+            user(2,"alpha design"),assistant(2,"public design discussion"))
+        assertEquals(2,NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha").size)
+        val cloud=NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha",cloud=true)
+        assertEquals(1,cloud.size)
+        assertEquals("alpha design",cloud.single().user)
+    }
 }
