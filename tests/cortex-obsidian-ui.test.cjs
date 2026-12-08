@@ -220,7 +220,12 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
 test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
  assert.match(s,/Text\(step\.command,color=uiTextColor\(pale\)/);
- assert.match(s,/TextButton\(onClick=\{clipboard\.setPrimaryClip\(ClipData\.newPlainText\(step\.title,step\.command\)\)/);
+ assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
+ const history=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
+ assert.match(history,/manager\.setPrimaryClip\(clip\)/);
+ assert.match(history,/ClipData\.newPlainText\(label,text\)/);
+ assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);
+ assert.match(history,/if\(persist&&eligible\(text\)\)/);
  assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.gold/);

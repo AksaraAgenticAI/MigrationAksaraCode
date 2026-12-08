@@ -468,17 +468,18 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     fun clipboard(): List<String> {
         val app=getApplication<Application>()
         val manager=app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val current=manager.primaryClip?.let { clip ->
-            (0 until clip.itemCount).mapNotNull { index ->
-                clip.getItemAt(index).coerceToText(app)?.toString()?.takeIf { it.isNotBlank() }
+        val current=runCatching { manager.primaryClip?.let { clip ->
+            if(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true) emptyList()
+            else (0 until clip.itemCount).mapNotNull { index ->
+                clip.getItemAt(index).text?.toString()?.takeIf { it.isNotBlank() }
             }
-        }.orEmpty()
+        }.orEmpty() }.getOrDefault(emptyList())
         val history=runCatching {
             val raw=app.getSharedPreferences("cortex_input",Context.MODE_PRIVATE).getString("clipboard_history","[]") ?: "[]"
             val json=org.json.JSONArray(raw)
             (0 until json.length()).mapNotNull { json.optString(it).takeIf(String::isNotBlank) }
         }.getOrDefault(emptyList())
-        return (current + history).distinct().take(20).map { it.take(12000) }
+        return CortexClipboardHistory.merge(current, history)
     }
     fun importDocument(uri: Uri) {
         viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
@@ -522,8 +523,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
-        (getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText("Aksara Cortex", text))
+        CortexClipboardHistory.copy(getApplication<Application>(), "Aksara Cortex", text, persist=false)
     }
     override fun onPasteTextFromClipboard(session: TerminalSession?) {
         if (session != null && session === this.session && session.isRunning) {
@@ -850,6 +850,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                             TextButton(onClick={confirmClearClipboard=false}) { Text("Cancel",color=uiTextColor(muted)) }
                             TextButton(onClick={
+                                CortexClipboardHistory.clear()
                                 inputPreferences.edit().remove("clipboard_history").apply()
                                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", ""))
                                 clipboardItems=emptyList()
@@ -1285,7 +1286,7 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 @Composable
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
-        "Settings" -> 530.dp
+        "Settings","System Monitor" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
         "Cortex Hub" -> 260.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
@@ -1295,16 +1296,18 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
-        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
+        val compact=title in setOf("Settings","System Monitor")
+        Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
-                "Settings","Cortex Hub" -> Modifier.weight(1f,fill=false)
+                "System Monitor","Settings" -> Modifier.fillMaxWidth()
+                "Cortex Hub" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
             }
-            Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
+            Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(if(title=="System Monitor") 4.dp else 7.dp),content=content)
         }
     }
 }
@@ -1320,11 +1323,11 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
 }
 
 
-private data class CortexTutorialStep(val title:String,val explanation:String,val command:String="",val expected:String="")
-private data class CortexTutorial(val category:String,val title:String,val level:String,val introduction:String,val steps:List<CortexTutorialStep>)
+internal data class CortexTutorialStep(val title:String,val explanation:String,val command:String="",val expected:String="")
+internal data class CortexTutorial(val category:String,val title:String,val level:String,val introduction:String,val steps:List<CortexTutorialStep>)
 private val cortexTutorials=listOf(
     CortexTutorial("Git & GitHub","Connect GitHub","Beginner → Advanced","Sambungkan Ubuntu kepada GitHub menggunakan SSH. Jangan kongsi private key atau access token.",listOf(
-        CortexTutorialStep("1 · Install Git","Pasang Git dan kemas kini package index.","sudo apt update && sudo apt install -y git","Semak pemasangan dengan git --version."),
+        CortexTutorialStep("1 · Install Git","Semak Git dahulu. Jika tiada, gunakan package manager Cortex yang disokong.","git --version","Versi Git dipaparkan. Jika tiada, buka Packages dan semak Git."),
         CortexTutorialStep("2 · Set identity","Nama dan e-mel ini akan dipaparkan pada commit.","git config --global user.name \"Your Name\"\ngit config --global user.email \"you@example.com\"","Semak dengan git config --global --list."),
         CortexTutorialStep("3 · Create SSH key","Bina key pair. Tetapkan passphrase jika boleh.","ssh-keygen -t ed25519 -C \"you@example.com\"","Private key kekal dalam id_ed25519; public key berakhir dengan .pub."),
         CortexTutorialStep("4 · Add public key","Salin public key sahaja dan tambah di GitHub → Settings → SSH and GPG keys.","cat ~/.ssh/id_ed25519.pub","Jangan upload private key."),
@@ -1337,7 +1340,7 @@ private val cortexTutorials=listOf(
         CortexTutorialStep("Navigate folders","Lihat lokasi dan kandungan folder.","pwd && ls -lah","Path dan hidden files dipaparkan."),
         CortexTutorialStep("Create and move","Cipta folder projek dan masuk ke dalamnya.","mkdir -p ~/projects/demo && cd ~/projects/demo","Folder demo tersedia."),
         CortexTutorialStep("Inspect permissions","Lihat permission dan owner fail.","ls -l","Permission dipaparkan dalam bentuk rwx."),
-        CortexTutorialStep("Update packages","Refresh package metadata sebelum install.","sudo apt update","Package index dikemas kini.")
+        CortexTutorialStep("Preview package changes","Simulasikan pemasangan sebelum membuat perubahan pakej.","apt-get -s install git","Cadangan operasi dipaparkan; tiada perubahan pakej.")
     )),
     CortexTutorial("Python Development","Build with Python","Beginner → Advanced","Sediakan virtual environment supaya dependency projek tidak bercampur dengan sistem.",listOf(
         CortexTutorialStep("Check Python","Semak Python 3 dan pip.","python3 --version && python3 -m pip --version","Versi dipaparkan."),
@@ -1370,7 +1373,7 @@ private val cortexTutorials=listOf(
         CortexTutorialStep("Verify result","Semak diff dan ujian.","git diff --check && git status --short","Perubahan dapat diaudit.")
     )),
     CortexTutorial("AI & API Integration","Connect an AI API","Beginner → Advanced","Simpan API key dalam environment atau secret store. Jangan letak credential dalam source code atau log.",listOf(
-        CortexTutorialStep("Prepare environment","Tetapkan variable untuk sesi semasa.","export AI_API_KEY='YOUR_KEY'","Jangan paparkan nilai key."),
+        CortexTutorialStep("Prepare environment","Masukkan key melalui input shell yang tidak menulis nilai ke history.","read -rs AI_API_KEY; export AI_API_KEY","Input tidak dipaparkan. Jangan salin nilai sebenar ke clipboard."),
         CortexTutorialStep("Verify presence","Semak variable tanpa mencetak kandungannya.","test -n \"\$AI_API_KEY\" && echo 'API key configured'","Hanya status konfigurasi dipaparkan."),
         CortexTutorialStep("Provider request","Gunakan endpoint dan model rasmi provider.","","Rujuk dokumentasi provider untuk URL, headers dan schema."),
         CortexTutorialStep("Rotate exposed keys","Jika key terdedah, revoke dan cipta key baharu.","unset AI_API_KEY","Variable dibuang daripada shell semasa.")
@@ -1379,23 +1382,23 @@ private val cortexTutorials=listOf(
         CortexTutorialStep("Inspect interfaces","Lihat interface dan alamat IP.","ip addr","Interface aktif dipaparkan."),
         CortexTutorialStep("Check DNS","Semak resolusi domain.","getent hosts github.com","Alamat hasil resolusi dipaparkan."),
         CortexTutorialStep("Inspect ports","Semak servis yang sedang listen.","ss -tulpn","Port dan proses berkaitan dipaparkan."),
-        CortexTutorialStep("Check services","Periksa servis sebelum ubah konfigurasi.","systemctl --no-pager --type=service --state=running","Senarai servis aktif dipaparkan.")
+        CortexTutorialStep("Check services","Periksa proses tanpa mengandaikan systemd tersedia.","ps -eo pid,ppid,comm","Senarai proses yang boleh dilihat dipaparkan.")
     ))
 )
 
 @Composable
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
-    val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val tutorials=remember(context){cortexTutorials+CortexAdvancedTutorials.load(context)}
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }
-    val matches=remember(query){cortexTutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.introduction.contains(query,true)}}
+    val matches=remember(query,tutorials){tutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.level.contains(query,true) || it.introduction.contains(query,true) || it.steps.any{step->step.command.contains(query,true)}}}
     if(selected==null) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             CortexSearchField(query,{query=it})
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                items(matches,key={it.title}) { tutorial ->
+                items(matches,key={it.category+":"+it.title}) { tutorial ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { selected=tutorial },radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(tutorial.category,color=uiAccent(),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
@@ -1421,7 +1424,7 @@ private fun CortexTutorialLibrary() {
                             Text(step.explanation,color=uiTextColor(muted),fontSize=10.sp,lineHeight=15.sp)
                             if(step.command.isNotBlank()) {
                                 Text(step.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,lineHeight=15.sp)
-                                TextButton(onClick={clipboard.setPrimaryClip(ClipData.newPlainText(step.title,step.command));copied=step.title}) {
+                                TextButton(onClick={CortexClipboardHistory.copy(context,step.title,step.command,persist=true);copied=step.title}) {
                                     Text(if(copied==step.title)"Copied" else "Copy command",color=uiAccent())
                                 }
                             }
@@ -1497,7 +1500,6 @@ internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
 @Composable
 private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,overlayReady:Boolean?,metrics:CortexMetrics?) {
     val context=LocalContext.current
-    Text("System Monitor · Live",color=uiAccent(),fontSize=13.sp)
     val m=metrics
     if(m==null) Text("Menunggu bacaan runtime…",color=uiTextColor(muted),fontSize=12.sp)
     else {

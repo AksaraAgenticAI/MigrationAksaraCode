@@ -219,6 +219,30 @@
         "research-product",
         "validation"
       ]
+    },
+    {
+      "prefix": "android-native/app/src/cortex/",
+      "skills": [
+        "root-audit",
+        "ui-device",
+        "runtime-security",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/noCortex/",
+      "skills": [
+        "root-audit",
+        "ui-device",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "android-native/app/src/cortexTest/",
+      "skills": [
+        "runtime-security",
+        "validation"
+      ]
     }
   ]
 }

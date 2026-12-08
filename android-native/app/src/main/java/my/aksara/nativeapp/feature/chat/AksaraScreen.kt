@@ -345,7 +345,11 @@ const val WelcomeText = "Good to see you, curious mind."
     val ambientAnchor=state.messages.lastOrNull()?.id
     var ambientReplyVisible by remember { mutableStateOf(false) }
     LaunchedEffect(ambientEpoch,state.loaded,state.busy,ambientAnchor,state.memoryEnabled,currentPage,todayOpen,overlayVisible,cameraVisionOpen,pendingMcp,pendingRemoteSelection.isNotEmpty(),attachmentLoading) {
-        if(ambientEpoch<=0L||!state.loaded||state.busy||currentPage!=chatPage||todayOpen||overlayVisible||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading)return@LaunchedEffect
+        if(currentPage!=chatPage||todayOpen||overlayVisible||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading){
+            vm.ambient.freezeVisible(ambientEpoch)
+            return@LaunchedEffect
+        }
+        if(ambientEpoch<=0L||!state.loaded||state.busy)return@LaunchedEffect
         ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             vm.ambient.prepare(ambientEpoch,ambientAnchor,state.memoryEnabled,state.messages.isNotEmpty()||state.archive.isNotEmpty(),AmbientProfile.derive(state))
             while(vm.ambient.state.value?.let{it.epoch==ambientEpoch&&it.anchor==ambientAnchor&&it.typing}==true) {

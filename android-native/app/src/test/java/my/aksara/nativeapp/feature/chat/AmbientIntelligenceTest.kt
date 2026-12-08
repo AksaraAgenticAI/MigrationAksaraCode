@@ -78,6 +78,19 @@ class AmbientIntelligenceTest {
         assertEquals("",opening.copy(consumed=true).replyContext("assistant-1","Belum"))
         assertEquals("",opening.copy(revealed=0).replyContext("assistant-1","Belum"))
     }
+    @Test fun internalNavigationFreezesVisibleOpeningAndKeepsReplyContext() {
+        val opening=AmbientOpening(7,"assistant-1",10,listOf(AmbientBubble("a","Dah makan?"),AmbientBubble("b","Belum dipaparkan")),revealed=1)
+        val frozen=opening.freezeRevealed()
+        assertEquals(7L,frozen.epoch)
+        assertEquals(opening.anchor,frozen.anchor)
+        assertEquals(opening.at,frozen.at)
+        assertEquals(opening.visible,frozen.visible)
+        assertFalse(frozen.typing)
+        assertFalse(frozen.consumed)
+        assertEquals("Dah makan?",frozen.replyContext("assistant-1","Belum"))
+        assertEquals(frozen,frozen.freezeRevealed())
+        assertEquals(opening.copy(revealed=0),opening.copy(revealed=0).freezeRevealed())
+    }
     @Test fun requestOnlyHistoryPreservesOriginalAndBudget() {
         val original=listOf(my.aksara.nativeapp.core.storage.Message("a","assistant","Jawapan asal"))
         val result=WebBrainBridge.ambientHistory(original,"Dah makan?",1000,24)
