@@ -49,6 +49,7 @@ internal object CameraLiveMath {
 internal class CameraLiveMeter(context: Context, private val onSample: (CameraLiveQuality) -> Unit,
     private val onObjects: ((List<String>) -> Unit)? = null, private val onVisionError: ((Throwable) -> Unit)? = null,
     private val onFocus: ((CameraFocusKey?) -> Unit)? = null,
+    private val focusActive:()->Boolean={true},private val onDepthError:((Throwable)->Unit)?=null,
     private val depthActive: () -> Boolean = { false }, private val onDepthFrame: ((Bitmap) -> Unit)? = null,
     private val faceActive:()->Boolean={false},private val onFace:((CameraFaceRegion?)->Unit)?=null
 ) : ImageAnalysis.Analyzer, AutoCloseable {
@@ -99,9 +100,10 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                         val owned=if(sample===source)requireNotNull(sample.copy(Bitmap.Config.ARGB_8888,false)) else sample
                         if(stopped || !depthActive())owned.recycle() else onDepthFrame.invoke(owned)
                     }finally{if(upright!=null&&upright!==frame)upright.recycle();frame.recycle()}
-                }catch(failure:Exception){onVisionError?.invoke(failure)}
+                }catch(failure:Exception){if(!stopped)onDepthError?.invoke(failure)}
+                catch(failure:LinkageError){if(!stopped)onDepthError?.invoke(failure)}
             }
-            if ((onObjects != null || onFocus!=null && !depth) && !objectFailed && !stopped && now-lastObjectSample >= (if(onFocus!=null)750L else 1500L)) {
+            if ((onObjects != null || onFocus!=null && focusActive() && !depth) && !objectFailed && !stopped && now-lastObjectSample >= (if(onFocus!=null)750L else 1500L)) {
                 lastObjectSample = now
                 try {
                     val active = detector ?: CameraObjectVision.open(app).also { detector = it }
@@ -123,7 +125,7 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                                 val labels = current.take(5).map { it.label + " #" + it.id }
                                 if (!stopped) {
                                     onObjects?.invoke(labels)
-                                    if(onFocus!=null){
+                                    if(onFocus!=null&&focusActive()){
                                         val target=current.firstOrNull{it.id==targetId}?:current.firstOrNull()
                                         targetId=target?.id
                                         onFocus.invoke(target?.box?.let{box->

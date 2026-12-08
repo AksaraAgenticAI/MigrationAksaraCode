@@ -49,7 +49,7 @@ internal object CameraCinematicMath {
     }
 }
 
-/** Offline post-capture subject-centered focus effect, not a metric depth map or real-time recording. */
+/** Subject-centered focus for live CameraX/Media3 and optional post-capture export; not metric depth. */
 internal object CameraCinematicVideo {
     suspend fun export(context: Context,uri: Uri,output: File,mode: CameraVideoFocusMode = CameraVideoFocusMode.TRACKED) {
         try {

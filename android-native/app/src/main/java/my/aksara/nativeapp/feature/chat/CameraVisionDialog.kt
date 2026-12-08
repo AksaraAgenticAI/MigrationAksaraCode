@@ -175,6 +175,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var liveVideoEnabled by remember { mutableStateOf(false) }
     var liveVideoFilter by remember { mutableStateOf(CameraLiveFilter.ORIGINAL) }
     var liveCinematic by remember { mutableStateOf(false) }
+    val focusDemand=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
+    SideEffect{focusDemand.set(liveCinematic)}
+    var cinematicFailed by remember { mutableStateOf(false) }
     var directorEnabled by remember { mutableStateOf(false) }
     var smartSelfie by remember { mutableStateOf(false) }
     var directorSample by remember { mutableIntStateOf(0) }
@@ -228,7 +231,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     val liveFocusEffect=remember{CameraCinematicVideo.liveFocus{
         liveFocusKey.get()?.takeIf{android.os.SystemClock.elapsedRealtime()*1000L-it.timeUs in 0L..3_000_000L}
     }}
-    LaunchedEffect(videoEffect,liveVideoFilter,liveCinematic,trackingAvailable,liveDepthMode,beautyRequested){
+    LaunchedEffect(videoEffect,liveVideoFilter,liveCinematic,trackingAvailable,liveDepthMode,beautyRequested,cinematicFailed){
         val effect=videoEffect ?: return@LaunchedEffect
         val effects=mutableListOf<Effect>()
         if(beautyRequested&&trackingAvailable)effects.add(beautyEffect)
@@ -236,7 +239,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         if(trackingAvailable)when(liveDepthMode){
             CameraVideoFocusMode.DEPTH_FOCUS->effects.add(depthFocusEffect)
             CameraVideoFocusMode.DEPTH_MAP->effects.add(depthMapEffect)
-            else->if(liveCinematic)effects.add(liveFocusEffect) else Unit
+            else->if(liveCinematic&&!cinematicFailed)effects.add(liveFocusEffect) else Unit
         }
         try{effect.setEffects(effects)}catch(failure:Exception){
             CameraVisionDiagnostics.recordHandled(context,"Live effect selection",failure)
@@ -503,6 +506,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             var liveMeter: CameraLiveMeter? = null
             var ownedEffect: Media3Effect? = null
             var ownedDepthFrames:kotlinx.coroutines.channels.Channel<android.graphics.Bitmap>?=null
+            cinematicFailed=false
             val liveRequested=mode==CameraUltimateMode.VIDEO && liveVideoEnabled
             val directorRequested=directorEnabled&&!mode.isHighSpeed&&mode.extension==null
             var state: androidx.lifecycle.LiveData<CameraState>? = null
@@ -622,12 +626,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         } else null,
                         onVisionError = if (enabledObjects || liveRequested) { failure: Throwable ->
                             CameraVisionDiagnostics.recordHandled(context,"Live objects",failure)
-                            executor.execute { if (session === token) { liveObjectUnavailable = true; liveObjectLabels = emptyList();trackingAvailable=false;trackingSubject=false;liveFocusKey.set(null) } }
+                            executor.execute { if (session === token) { liveObjectUnavailable = true; liveObjectLabels = emptyList();cinematicFailed=true;trackingSubject=false;liveFocusKey.set(null) } }
                         } else null,
                         onFocus=if(liveRequested){key:CameraFocusKey?->
                             liveFocusKey.set(key)
                             executor.execute{if(session===token)trackingSubject=key!=null}
                         }else null,
+                        focusActive={focusDemand.get()},onDepthError={failure->
+                            CameraVisionDiagnostics.recordHandled(context,"Live depth frame",failure)
+                            executor.execute{if(session===token){liveDepthStatus="Unavailable";liveDepthKey.set(null)}}
+                        },
                         depthActive={depthDemand.get()},onDepthFrame=if(liveRequested){frame:android.graphics.Bitmap->
                             if(ownedDepthFrames?.trySend(frame)?.isSuccess!=true)frame.recycle()
                         }else null,
@@ -985,6 +993,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     LaunchedEffect(front,mode,directorEnabled,session){
         stableSelfieSamples=0
         if(!front||mode!=CameraUltimateMode.PHOTO||!directorEnabled)smartSelfie=false
+    }
+    // Do not silently publish ordinary video if the explicitly selected depth effect loses its map.
+    LaunchedEffect(recording,liveDepthMode){
+        val activeRecording=recording ?: return@LaunchedEffect
+        if(liveDepthMode==null)return@LaunchedEffect
+        while(recording===activeRecording && !stopping && liveDepthMode!=null){
+            delay(500)
+            if(recording===activeRecording && liveDepthMode!=null && depthSnapshot()==null){
+                liveDepthStatus="Unavailable"
+                error="Live depth unavailable; recording stopped"
+                stopping=true
+                activeRecording.stop()
+                break
+            }
+        }
     }
     LaunchedEffect(directorSample,smartSelfie){
         if(!smartSelfie||!front||mode!=CameraUltimateMode.PHOTO||!directorAvailable||!streaming||busy||countdown>0||selected!=null){stableSelfieSamples=0;return@LaunchedEffect}
@@ -1589,8 +1612,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 }
                             }
                             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                                Text(if(liveCinematic&&liveDepthMode==null&&!trackingSubject)"Cinematic Focus - searching" else "Cinematic Focus",color=Color.White)
-                                androidx.compose.material3.Switch(checked=liveCinematic&&liveDepthMode==null,onCheckedChange={liveCinematic=it;if(it)liveDepthMode=null},enabled=trackingAvailable&&!stopping)
+                                Text(if(cinematicFailed)"Cinematic Focus unavailable" else if(liveCinematic&&liveDepthMode==null&&!trackingSubject)"Cinematic Focus - searching" else "Cinematic Focus",color=Color.White)
+                                androidx.compose.material3.Switch(checked=liveCinematic&&liveDepthMode==null,onCheckedChange={liveCinematic=it;if(it)liveDepthMode=null},enabled=trackingAvailable&&!cinematicFailed&&!stopping)
                             }
                             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
                                 listOf(null,CameraVideoFocusMode.DEPTH_FOCUS,CameraVideoFocusMode.DEPTH_MAP).forEach{item->
