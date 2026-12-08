@@ -189,6 +189,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var originalUri by remember { mutableStateOf<Uri?>(null) }
     var originalOwnedFile by remember { mutableStateOf<File?>(null) }
     var processedFile by remember { mutableStateOf<File?>(null) }
+    var studioTab by remember(originalUri) { mutableStateOf(CameraStudioTab.ENHANCE) }
+    var adjust by remember(originalUri) { mutableStateOf(CameraPhotoAdjustments()) }
+    var beautySmooth by remember(originalUri) { mutableFloatStateOf(0f) }
+    var beautyLight by remember(originalUri) { mutableFloatStateOf(0f) }
+    var editRotation by remember(originalUri) { mutableIntStateOf(0) }
+    var editMirror by remember(originalUri) { mutableStateOf(false) }
+    var editRatio by remember(originalUri) { mutableStateOf<Float?>(null) }
     var processing by remember { mutableStateOf(false) }
     var videoEditJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var fusionFrames by remember { mutableIntStateOf(0) }
@@ -295,6 +302,25 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         selected = uri
         saved = false
         error = null
+    }
+    fun studioEdit(source:Uri, action:suspend (File)->Unit) {
+        if(processing || saving || !opened)return
+        processing=true
+        filterJob=scope.launch {
+            val output=File(File(context.cacheDir,"camera-vision").apply{mkdirs()},"studio-${UUID.randomUUID()}.jpg")
+            try{
+                action(output)
+                coroutineContext.ensureActive()
+                if(!opened || selected!=source){output.delete();return@launch}
+                val result=FileProvider.getUriForFile(context,"${context.packageName}.autonomous.files",output)
+                processedFile?.delete()
+                processedFile=output;selectedOwnedFile=output;selected=result
+                comparing=false;inspector=null;saved=false;error=null
+            }catch(cancelled:CancellationException){output.delete();throw cancelled}
+            catch(failure:Exception){output.delete();fail("Photo Studio",failure)}
+            catch(failure:LinkageError){output.delete();fail("Photo Studio runtime",failure)}
+            finally{processing=false}
+        }
     }
     DisposableEffect(Unit) {
         CameraVisionDiagnostics.beginSession()
@@ -990,6 +1016,55 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (!selectedVideo && !selectedRaw) {
+                    val editable=!saving && !processing && !ocrLoading && !inspecting && !referenceBusy
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        CameraStudioTab.entries.forEach{tab->
+                            Text(tab.label,color=if(studioTab==tab)Color.White else Color.Gray,
+                                modifier=Modifier.clickable(enabled=editable){studioTab=tab}.padding(10.dp))
+                        }
+                    }
+                    if(processedFile!=null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){
+                        Text(if(comparing)"Edited" else "Original",color=Color.White,modifier=Modifier.clickable(enabled=editable){comparing=!comparing;inspector=null}.padding(8.dp))
+                        Text("Reset",color=Color.White,modifier=Modifier.clickable(enabled=editable){
+                            selected=originalUri;selectedOwnedFile=originalOwnedFile;processedFile?.delete();processedFile=null
+                            comparing=false;inspector=null;saved=false;adjust=CameraPhotoAdjustments();editRotation=0;editMirror=false;editRatio=null
+                        }.padding(8.dp))
+                    }
+                    Column(Modifier.fillMaxWidth().heightIn(max=maxHeight*.38f).verticalScroll(rememberScrollState()).padding(horizontal=10.dp)) {
+                    if(studioTab==CameraStudioTab.ADJUST){
+                        CameraStudioSlider("Exposure",adjust.exposure,-1f..1f,editable){adjust=adjust.copy(exposure=it)}
+                        CameraStudioSlider("Contrast",adjust.contrast,-.6f.. .6f,editable){adjust=adjust.copy(contrast=it)}
+                        CameraStudioSlider("Saturation",adjust.saturation,-1f..1f,editable){adjust=adjust.copy(saturation=it)}
+                        CameraStudioSlider("Warmth",adjust.warmth,-1f..1f,editable){adjust=adjust.copy(warmth=it)}
+                        AksaraButton("Apply",{val options=adjust;studioEdit(uri){CameraPhotoStudio.adjust(context,uri,it,options)}},Modifier.fillMaxWidth(),enabled=editable)
+                    }
+                    if(studioTab==CameraStudioTab.FILTERS){
+                        CameraLiveFilter.entries.forEach{item->
+                            Text(item.label,color=Color.White,modifier=Modifier.fillMaxWidth().clickable(enabled=editable){
+                                if(item==CameraLiveFilter.ORIGINAL){
+                                    selected=originalUri;selectedOwnedFile=originalOwnedFile;processedFile?.delete();processedFile=null;comparing=false;saved=false
+                                }else studioEdit(uri){item.save(context,uri,it)}
+                            }.padding(10.dp))
+                        }
+                    }
+                    if(studioTab==CameraStudioTab.BEAUTY){
+                        CameraStudioSlider("Skin smoothing",beautySmooth,0f..1f,editable){beautySmooth=it}
+                        CameraStudioSlider("Soft light",beautyLight,0f..1f,editable){beautyLight=it}
+                        AksaraButton("Apply",{val smooth=beautySmooth;val light=beautyLight;studioEdit(uri){CameraPhotoStudio.beauty(context,uri,it,smooth,light)}},Modifier.fillMaxWidth(),enabled=editable&&(beautySmooth>0f||beautyLight>0f))
+                    }
+                    if(studioTab==CameraStudioTab.CROP){
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
+                            listOf("Original" to null,"1:1" to 1f,"4:3" to 4f/3f,"16:9" to 16f/9f,"9:16" to 9f/16f).forEach{(label,ratio)->
+                                Text(label,color=if(editRatio==ratio)Color.White else Color.Gray,modifier=Modifier.clickable(enabled=editable){editRatio=ratio}.padding(8.dp))
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                            Text("Rotate ${editRotation}°",color=Color.White,modifier=Modifier.clickable(enabled=editable){editRotation=(editRotation+90)%360}.padding(10.dp))
+                            Text(if(editMirror)"Mirror On" else "Mirror Off",color=Color.White,modifier=Modifier.clickable(enabled=editable){editMirror=!editMirror}.padding(10.dp))
+                        }
+                        AksaraButton("Apply",{val ratio=editRatio;val rotation=editRotation;val mirror=editMirror;studioEdit(uri){CameraPhotoStudio.crop(context,uri,it,ratio,rotation,mirror)}},Modifier.fillMaxWidth(),enabled=editable)
+                    }
+                    if(studioTab==CameraStudioTab.AI){
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Compare", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
                             comparePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -1082,43 +1157,23 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             color = Color.White,fontSize = 12.sp,modifier = Modifier.fillMaxWidth().heightIn(max = 72.dp).verticalScroll(rememberScrollState()))
                     }
                     referenceMessage?.let { Text(it,color = Color.LightGray,fontSize = 11.sp) }
+                    }
+                    if(studioTab in setOf(CameraStudioTab.ENHANCE,CameraStudioTab.CROP,CameraStudioTab.AI)){
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CameraImageEffect.entries.forEach { effect ->
+                        val effects=when(studioTab){
+                            CameraStudioTab.CROP->listOf(CameraImageEffect.PERSPECTIVE,CameraImageEffect.DOCUMENT)
+                            CameraStudioTab.AI->listOf(CameraImageEffect.SUBJECT_BLUR,CameraImageEffect.SUBJECT_MONO,CameraImageEffect.NEURAL,CameraImageEffect.ESRGAN,CameraImageEffect.ESRGAN_UPSCALE,CameraImageEffect.VULKAN_SR,CameraImageEffect.HALIDE)
+                            else->listOf(CameraImageEffect.ENHANCE,CameraImageEffect.RESTORE,CameraImageEffect.MONO)
+                        }
+                        effects.forEach { effect ->
                             Text(effect.label, color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy) {
-                                processing = true
-                                val source = originalUri ?: uri
-                                scope.launch {
-                                    val file = File(File(context.cacheDir, "camera-vision").apply { mkdirs() }, "edit-${UUID.randomUUID()}.jpg")
-                                    try {
-                                        CameraImagePipeline.process(context, source, effect, file)
-                                        val outputUri = FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)
-                                        processedFile?.delete()
-                                        processedFile = file
-                                        selectedOwnedFile = file
-                                        selected = outputUri
-                                        comparing = false
-                                        inspector = null
-                                        saved = false
-                                    } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
-                                    catch (failure: Exception) { file.delete(); fail("Local image processing", failure) }
-                                    catch (failure: LinkageError) { file.delete(); fail("Local image runtime", failure) }
-                                    finally { processing = false }
-                                }
+                                studioEdit(uri){CameraImagePipeline.process(context,uri,effect,it)}
                             }.padding(8.dp))
                         }
-                        if (processedFile != null) {
-                            Text(if (comparing) "Edited" else "Original", color = Color.White,
-                                modifier = Modifier.clickable(enabled = !processing && !saving) { comparing = !comparing; inspector = null }.padding(8.dp))
-                            Text("Reset", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !ocrLoading && !inspecting) {
-                                selected = originalUri
-                                selectedOwnedFile = originalOwnedFile
-                                processedFile?.delete()
-                                processedFile = null
-                                comparing = false
-                                inspector = null
-                                saved = false
-                            }.padding(8.dp))
-                        }
+                    }
+                    }
+                    if(studioTab==CameraStudioTab.ANALYZE){
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
                         Text("QR / Barcode", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !inspecting && !ocrLoading) {
                             inspecting = true
                             scope.launch {
@@ -1152,8 +1207,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         Text("Light ${it.brightness}%   Contrast ${it.contrast}%   Clip ${it.clippedPercent}%   Detail ${it.detail}%",
                             color = Color.LightGray, fontSize = 11.sp)
                     }
+                    }
+                    }
                 }
-                if (!selectedVideo && !selectedRaw && (mode == CameraUltimateMode.TEXT || mode == CameraUltimateMode.SCAN)) {
+                if (!selectedVideo && !selectedRaw && studioTab==CameraStudioTab.ANALYZE) {
                     ocrResult?.let { result ->
                         Text(result, color = Color.White, fontSize = 13.sp,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(8.dp))
@@ -1174,10 +1231,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                     }, Modifier.fillMaxWidth(), enabled = !ocrLoading && !saving && !processing && !inspecting)
                 }
-                if (!selectedVideo && !selectedRaw) {
+                if (!selectedVideo && !selectedRaw && studioTab==CameraStudioTab.ANALYZE) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraButton("Fahami imej", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
-                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Cari maklumat", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                        AksaraButton("Analyze", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Search", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     }
                 }
                 val developSource = if (selectedRaw) selectedOwnedFile else rawBurstFiles.lastOrNull { it.extension == "dng" }
@@ -1446,6 +1503,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         }
         }
     }
+}
+
+@Composable
+private fun CameraStudioSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,enabled:Boolean,onChange:(Float)->Unit){
+    Text("$label ${"%.2f".format(value)}",color=Color.White,fontSize=12.sp)
+    Slider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled)
 }
 
 @Composable
