@@ -281,7 +281,7 @@ const val WelcomeText = "Good to see you, curious mind."
     fun launchAttachmentPicker(category:String) {
         when(AttachmentSendPolicy.pickerRoute(category)) {
             AttachmentSendPolicy.PickerRoute.Photos ->
-                photosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                photosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             AttachmentSendPolicy.PickerRoute.Videos ->
                 videosPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             AttachmentSendPolicy.PickerRoute.Audio -> audioPicker.launch("audio/*")
