@@ -12,6 +12,8 @@ CASES = {
     "latestRefreshGateMatchesSequentialOwnershipModel": "refresh-ownership",
     "archiveMergeRetainsStableIdsOrderAndLatestVersions": "session-archive",
     "resumedArchiveInsertsNewTurnsBeforeNextSession": "session-continuity",
+    "concurrentRefreshOwnershipRejectsAllStaleIds": "concurrent-refresh",
+    "intelligenceRoutingAndRecallOfflineCases": "offline-intelligence",
 }
 
 def collect(raw):
@@ -48,7 +50,7 @@ def main():
               "sourceSha256": hashlib.sha256(raw).hexdigest(),
               "cases": rows, "passed": all(r["status"] == "passed" for r in rows),
               "limitations": ["Actual JVM product contracts only, not LLM/provider inference.",
-                              "Sequential ownership model, not proof of concurrent behavior.",
+                              "Bounded sequential and concurrent ownership checks, not proof of every schedule.",
                               "Commit is the executing checkout; XML freshness requires a clean CI run."]}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
