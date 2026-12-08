@@ -28,3 +28,6 @@ See [evaluation](EVALUATION.md): `compare` compares audit candidates between com
 
 ## Compiler parser (development only)
 `./android-native/gradlew --no-daemon -p forge/kotlin-ast run` uses Kotlin compiler PSI 2.1.21 (matching Android's pinned compiler) in a standalone Java 17 Gradle project. Outputs commit-bound syntax declarations and unresolved call sites to forge/kotlin-ast/build/ast.jsonl; CI generates it only for Forge changes. This is a real syntax-tree parser, not resolved type or call-graph analysis. It is not included by android-native/settings.gradle.kts or packaged. Initial compilation/fixture/whole-tree run must pass before claiming E3.
+
+## Syntax symbol index
+`node forge/forge.cjs symbol-index <ast.jsonl>` builds a commit-bound candidate symbol graph, per-function span, named call-site and branch-site metrics, and hotspot lists from the enhanced PSI report. Distinct functions use source path plus offset; overloads are not silently merged. Name candidates are explicitly unresolved, not a semantic compiler call graph. Older AST artifacts without function spans/owner offsets must be regenerated. CI generates this report for Forge changes.

@@ -42,14 +42,24 @@ public final class KotlinAst {
             if(d.getName()==null) continue;
             if(!(d instanceof KtNamedFunction || d instanceof KtClassOrObject || d instanceof KtTypeAlias || d instanceof KtProperty)) continue;
             // Only names and offsets, never source text, literals or arguments.
-            declarations.add("{\"name\":"+quote(d.getName())+",\"kind\":"+quote(d.getClass().getSimpleName())+",\"offset\":"+d.getTextOffset()+"}");
+            String details="";
+            if(d instanceof KtNamedFunction) {
+                KtNamedFunction fn=(KtNamedFunction)d;
+                int branches=0;
+                for(KtExpression e:PsiTreeUtil.collectElementsOfType(fn,KtExpression.class)) {
+                    if(PsiTreeUtil.getParentOfType(e,KtNamedFunction.class,true)!=fn) continue;
+                    if(e instanceof KtIfExpression || e instanceof KtWhenExpression || e instanceof KtLoopExpression || e instanceof KtTryExpression) branches++;
+                }
+                details=",\"endOffset\":"+fn.getTextRange().getEndOffset()+",\"startOffset\":"+fn.getTextRange().getStartOffset()+",\"branchSites\":"+branches;
+            }
+            declarations.add("{\"name\":"+quote(d.getName())+",\"kind\":"+quote(d.getClass().getSimpleName())+",\"offset\":"+d.getTextOffset()+details+"}");
         }
         for(KtCallExpression c:PsiTreeUtil.collectElementsOfType(file,KtCallExpression.class)) {
             KtExpression callee=c.getCalleeExpression();
             if(!(callee instanceof KtNameReferenceExpression)) continue;
             KtNamedFunction owner=PsiTreeUtil.getParentOfType(c,KtNamedFunction.class,true);
             calls.add("{\"callee\":"+quote(((KtNameReferenceExpression)callee).getReferencedName())+
-                ",\"owner\":"+(owner==null||owner.getName()==null?"null":quote(owner.getName()))+",\"offset\":"+c.getTextOffset()+"}");
+                ",\"owner\":"+(owner==null||owner.getName()==null?"null":quote(owner.getName()))+",\"ownerOffset\":"+(owner==null||owner.getName()==null?"null":Integer.toString(owner.getTextOffset()))+",\"offset\":"+c.getTextOffset()+"}");
         }
         int syntaxErrors=PsiTreeUtil.collectElementsOfType(file,PsiErrorElement.class).size();
         return "{\"path\":"+quote(path)+",\"package\":"+quote(pkg)+",\"syntaxErrors\":"+syntaxErrors+

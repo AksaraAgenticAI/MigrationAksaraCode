@@ -66,6 +66,10 @@ jobs:
         if: steps.forge-report.outputs.generated == 'true'
         run: |
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast run -PforgeRoot="$GITHUB_WORKSPACE" -PforgeReport="$RUNNER_TEMP/forge-report/kotlin-ast.jsonl"
+      - name: Index Forge syntax symbols and function hotspots
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          node forge/forge.cjs symbol-index "$RUNNER_TEMP/forge-report/kotlin-ast.jsonl" > "$RUNNER_TEMP/forge-report/symbol-index.json"
       - name: Upload Forge evidence
         if: steps.forge-report.outputs.generated == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

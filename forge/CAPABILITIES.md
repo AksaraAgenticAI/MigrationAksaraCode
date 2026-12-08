@@ -29,3 +29,6 @@ Executable evidence comparison, deterministic result scorer (exact/set/ordered, 
 
 ## Kotlin parser extension
 Standalone compiler-PSI analysis with declarations and named call sites, syntax error counts and exact commit input; developer-only Kotlin compiler artifact pinned to existing Android Kotlin version. CI execution and fixture pending. Compiler type resolution, overload/dynamic dispatch, reflection/JNI and complete semantic reachability remain separate; no claim of full call graph.
+
+## Verified baseline and symbol index
+Actions run 48064047699 succeeded at branch head 4cb0e85d7e1414168896c6d81cd67287a287be2f (merge checkout 4093a45732f789748c92a267cfa43c1d8f6bacae). PSI parsed 317 Kotlin files, 12,093 declarations and 45,081 named call sites, zero reported syntax errors. Bounded reference model explored 14 states and 70 transitions. New symbol index, distinct function identities and measured syntax hotspots are implemented with fixtures; fresh CI pending. This is not compiler type resolution or proof of application behavior. Do not declare frontier completion on a successful source check alone.
