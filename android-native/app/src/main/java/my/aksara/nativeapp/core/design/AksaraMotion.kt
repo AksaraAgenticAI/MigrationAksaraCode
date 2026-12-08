@@ -196,3 +196,18 @@ internal fun aksaraMotionProgress(target:Float):Float {
     }
     return graphicsLayer { alpha=if(allowed).82f+.18f*progress.value else 1f }
 }
+
+/** Shared modal backdrop intensity; transitions between non-empty modal routes keep focus. */
+@Composable internal fun aksaraModalFocusProgress(active:Boolean):State<Float> {
+    val motion=aksaraMotionAllowed()
+    return animateFloatAsState(if(active)1f else 0f,animationSpec=if(motion) tween(if(active)300 else 220) else snap(),label="modal background focus")
+}
+
+@Composable internal fun Modifier.aksaraAttachmentEntrance():Modifier {
+    val allowed=aksaraMotionAllowed()
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit){entered=true}
+    val scale by animateFloatAsState(if(entered || !allowed)1f else .96f,animationSpec=if(allowed)spring(dampingRatio=.85f,stiffness=650f) else snap(),label="attachment spring")
+    val opacity by animateFloatAsState(if(entered || !allowed)1f else 0f,animationSpec=if(allowed)tween(220) else snap(),label="attachment opacity")
+    return graphicsLayer { transformOrigin=androidx.compose.ui.graphics.TransformOrigin(0f,1f); scaleX=scale; scaleY=scale; alpha=opacity }
+}
