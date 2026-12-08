@@ -317,7 +317,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     val fallbackBackdrop=remember { HazeState() }
     val wallpaperBackdrop=modalBackdrop ?: fallbackBackdrop
-    val scene=remember { HazeState() }
+    val scene=wallpaperBackdrop
     val detailFocus by aksaraModalFocusProgress(active && detailWindow!=null)
     val imeInsets=WindowInsets.ime
     val density=LocalDensity.current
@@ -325,9 +325,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 
     CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
         Box(Modifier.fillMaxSize()) {
-            // Capture the dashboard only when a modal needs it; never capture its own overlay.
-            Box(Modifier.fillMaxSize().then(if(active && (detailWindow!=null || detailFocus>.001f))Modifier.hazeSource(scene) else Modifier)) {
+            // The detail modal samples wallpaper, not dashboard cards.
             if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
+            Box(Modifier.fillMaxSize().aksaraModalForeground(active && (detailWindow!=null || detailFocus>.001f))) {
             val refreshModifier=Modifier.pointerInput(active,detailWindow) {
                 if(active && detailWindow==null) {
                     var dragDown=0f
