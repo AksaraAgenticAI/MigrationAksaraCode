@@ -35,3 +35,25 @@ Actions run 48064047699 succeeded at branch head 4cb0e85d7e1414168896c6d81cd6728
 
 ## Verified symbol index and evidence closure extension
 Run 48071943170 passed symbol index and both existing required jobs. Artifact 16172683419 inspected; counts and limitations in F23. Added executable candidate test map/impact routing, cross-report consistency checks and SHA-256 report manifest with negative fixtures. New CI results pending. Test references do not prove coverage or execution. Existing visual lab discovered at android-native/visual-tests (compare.py, compare-native-preservation.py and run-emulator.sh); reuse rather than build a competing image comparator. The old emulator script includes live backend instrumentation; do not run it wholesale under the no-production-probes constraint. Actual device capture, semantic compiler type resolution, application-level mutation/conformance and independent verification remain open.
+
+## Closure continuation: real product evidence (8 December)
+Run 48074166849 passed Android Source Checks at branch head 276486b3af0460eda76fb8ce062b86d36df7719b, including candidate test mapping and evidence validation. This does not establish completion of the whole product audit.
+
+| Requested component | Current mechanism and remaining acceptance |
+|---|---|
+| Constitution and Global Governance | Implemented constitution, global rules and owner-controlled merge; retain existing required checks |
+| Engineering Memory and Skills | Implemented decision ledger, evidence/checkpoint protocol and six routed skills |
+| Evidence Integrity | Eight-report SHA-256 manifest and consistency checks passed prior CI; new independent product/mutation/bytecode artifacts require fresh CI and artifact inspection; no signed attestation |
+| Test Impact Analysis | Candidate test map and route selector passed prior CI; not actual coverage or permission to skip tests |
+| Semantic Code Intelligence | PSI and symbol index passed prior CI; added ASM JVM invocation graph using compiler-emitted owner/name/descriptor for compiled app classes; fresh CI and inspection pending. Source-level Kotlin Analysis API, virtual dispatch, reflection and JNI remain unresolved |
+| Deep Root Audit | Inventory, dependency/history/entropy candidates and initial findings F09–F23 exist; full current product root audit follows Forge acceptance, no app refactor in this PR |
+| Advanced Testing | Added deterministic JVM property tests over real provider health, refresh ownership and session archive behavior; added isolated real Kotlin provider mutation runner with three explicitly selected mutants; fresh CI pending, not whole-app mutation coverage |
+| Formal Verification | Existing bounded reference model and new sequential implementation conformance tests; no proof of concurrent or full application correctness |
+| Intelligence Evaluation | Added commit-bound JUnit result collector for four actual product contracts; no live model/provider reasoning evaluation, holdout or budgeted benchmark executed |
+| Visual and Device Verification | Added opt-in offline emulator capture for four viewports via existing VisualParityTest, with PNG/obstruction metadata checks; actual device run and approved matching golden comparison remain external prerequisites |
+
+New evidence commands: `python3 forge/product-evidence.py <junit-xml> <report.json>`; `./android-native/gradlew -p forge/kotlin-ast writeCompilerClasspath bytecodeGraphSelfTest` followed by `python3 forge/provider-mutation.py forge/kotlin-ast/build/compiler-classpath.txt <report.json>`. After the real Android compile, `bytecodeGraph` takes explicit commit, class directory and output properties. CI publishes these three evidence artifacts separately from the eight-report manifest.
+
+Offline visual capture: use a fresh disposable emulator with host-enforced network isolation, airplane mode on, Wi-Fi and mobile data off; supply app/test APKs built from the recorded commit and a nonexistent output directory. Run `FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-PORT app.apk test.apk NEW_OUTPUT_DIR`. Capture does not certify pixel equivalence. Stage the resulting captures for the existing comparator only with an approved matching baseline and keep personal data out of evidence.
+
+No production network probes, provider spending, app runtime modifications, Workstation cache changes or merge. Fresh CI is required for every new check; a green earlier commit does not establish the new implementation.
