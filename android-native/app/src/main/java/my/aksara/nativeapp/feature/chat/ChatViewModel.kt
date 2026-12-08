@@ -60,6 +60,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
+    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext)
     private val persistence = ChatSessionPersistence(store, contextStore, archiveMutex, contextMutex, mutable,
         storageReadable = { storageReadable }, contextReadable = { contextReadable }, savedContext = { savedContext })
     private val derivedContext = ChatDerivedContextCoordinator(
@@ -703,23 +704,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val completed = if(isolatedContext) emptyList() else (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else previous).filterNot { it.incomplete }
                 val window = ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough)
                 if (!BuildConfig.NATIVE_CORE_ENABLED && !publicOnly && window != null && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
-                    val segment = completed.slice(window)
-                    if (segment.size >= 4) {
-                        try {
-                            val body = WebBrainBridge.summaryPayload(segment, savedContext.summary)
-                            val response = withTimeout(28_000) { api.post(BackendRoutes.CHAT, body) }
-                            val next = response.optString("summary").trim().take(4000)
-                            if (next.isNotBlank()) {
-                                val beforeSummary=savedContext
-                                savedContext = savedContext.copy(summary = next, summarizedThrough = window.last + 1)
-                                try { persistContext() } catch(e:Exception) { savedContext=beforeSummary;throw e }
-                                mutable.update { it.copy(summaryStatus = "saved") }
-                            } else mutable.update { it.copy(summaryStatus = "unavailable") }
-                        } catch (_: TimeoutCancellationException) {
-                            mutable.update { it.copy(summaryStatus = "unavailable") }
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { mutable.update { it.copy(summaryStatus = "unavailable") } }
-                    }
+                    contextMaintenance.summarizeLegacy(api, completed, window)
                 }
                 derivedContext.awaitPendingClear()
                 val personalContextLimits=personalRoute?.let{(access,credential)->
@@ -976,49 +961,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
                 if(personalSession==null && BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
-                    val segment=completed.slice(window)
-                    if(segment.size>=4) {
-                        try {
-                            val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary)).optString("summary").trim().take(4000)}
-                            if(!next.isNullOrBlank() && activeRequestId==requestId){
-                                val before=savedContext
-                                savedContext=savedContext.copy(summary=next,summarizedThrough=window.last+1)
-                                try{persistContext();mutable.update{it.copy(summaryStatus="saved")}}catch(e:Exception){savedContext=before;throw e}
-                            }else mutable.update{it.copy(summaryStatus="unavailable")}
-                        }catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(summaryStatus="unavailable")}}
-                    }
+                    contextMaintenance.summarizeNative(api, completed, window) { activeRequestId == requestId }
                 }
                 if(!isolatedContext && finished!=null && episode==null && savedContext.memoryEnabled && contextReadable && effective==null && documentText.isBlank() && !hasPlugin && news==null && activeRequestId==requestId){
-                    // Review is separate from the answer: no replacement of a successful reply.
-                    val audit=AksaraReflection.audit(question,finished)
-                    var updated=AksaraReflection.record(savedContext,audit)
-                    if(BuildConfig.NATIVE_CORE_ENABLED){
-                        val experience=(state.value.archive.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
-                        updated=NativeEvolution.cultivate(updated,question,experience,finished)
-                    }
-                    var proposed=false
-                    if(personalSession==null&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())){
-                        updated=AksaraContinuousLearning.attempted(updated)
-                        mutable.update{it.copy(responsePhase="reflecting")}
-                        try {
-                            val proposal=withTimeoutOrNull(8_000L){
-                                val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply))
-                                AksaraReflection.parseProposal(result.optString("reply"))
-                            }
-                            if(proposal!=null){
-                                val before=updated.adaptiveDrafts
-                                updated=AksaraReflection.record(updated,AksaraReflection.Audit(audit.summary+" · Draf model dijana",proposal))
-                                proposed=updated.adaptiveDrafts!=before
-                            }
-                        }catch(e:CancellationException){throw e}catch(_:Exception){ /* Review failure never changes the original answer. */ }
-                    }
-                    if(savedContext.memoryEnabled && activeRequestId==requestId){
-                        val old=savedContext
-                        savedContext=AksaraContinuousLearning.reviewed(updated,payload.optString("memoryNotes"),proposed,audit.draft!=null||finished.nativeAudit["Format audit"]?.let{it!="No detected issue"}==true,
-                            state.value.lastRequestMs?:0L,payload.optJSONArray("history")?.let{rows->(0 until rows.length()).sumOf{rows.optJSONObject(it)?.optString("content")?.length?:0}}?:0,finished.reviewApplied==true,
-                            if(payload.optString("memoryNotes").isBlank()&&payload.optJSONArray("history")?.length()==0&&!NativeSemanticRetrieval.isPrivate(question))finished.sources else emptyList(),finished.evidenceLevel)
-                        try{persistContext();mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}}catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
-                    }
+                    contextMaintenance.review(api, question, finished, previous, user, assistant, payload,
+                        hasPersonalSession = personalSession != null, isCurrentRequest = { activeRequestId == requestId })
                 }
             } catch (e: TimeoutCancellationException) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
