@@ -249,6 +249,13 @@ internal class AmbientController(private val app:Application) {
         val ids=prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()}
         prefs.edit().putString("recent",(ids.filterNot{it==id}+id).takeLast(180).joinToString(",")).apply()
     }
+    /** A menu visit must not resume an unseen tail of the same opening. Keep the visible reply context. */
+    fun freezeVisible(epoch:Long) {
+        val current=mutable.value?:return
+        if(current.epoch==epoch&&current.typing&&current.revealed>0){
+            mutable.value=current.copy(bubbles=current.visible)
+        }
+    }
     fun consume(epoch:Long) {
         val current=mutable.value?:return
         if(current.epoch==epoch)mutable.value=current.copy(consumed=true)
