@@ -32,4 +32,12 @@ class NativeLearningQualityTest {
         }
         assertTrue(NativeLearningQuality.safeLesson("Kotlin","uji coroutine secara terasing"))
     }
+
+    @Test fun reflectionRejectsSensitiveModelDraftAndInput(){
+        val draft=org.json.JSONObject().put("topic","contoh").put("lesson","simpan 4111 1111 1111 1111")
+        assertNull(AksaraReflection.parseProposal(draft.toString()))
+        val answer=my.aksara.nativeapp.core.network.ChatEvent.Done("Prosedur ujian ".repeat(12),"gemini",emptyList())
+        assertTrue(AksaraReflection.eligible("Cara menguji Kotlin secara terasing",answer))
+        assertFalse(AksaraReflection.eligible("Cara menguji 4111 1111 1111 1111",answer))
+    }
 }
