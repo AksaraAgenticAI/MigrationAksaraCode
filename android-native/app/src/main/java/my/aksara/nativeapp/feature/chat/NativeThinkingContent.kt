@@ -20,7 +20,7 @@ import my.aksara.nativeapp.core.design.*
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
 internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Light";"gelap"->"Dark";else->"Adaptive"}
 internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"moon";else->"person-outline"}
-private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intelligence","Depth & Reflection")
+
 
 @Composable internal fun NativeThinkingContent(state:ChatState,onMode:(String)->Unit){
     ThinkingModeSelector(state.mode,!state.busy,onMode)
@@ -44,7 +44,7 @@ private val thinkingModePhrases=listOf("Clarity & Precision","Intuitive Intellig
                         AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
                     }
                     Text(thinkingModeLabel(id),style=AksaraTypography.style(12f,16f,650,tint),textAlign=TextAlign.Center)
-                    Text(thinkingModePhrases[index],Modifier.fillMaxWidth(),style=AksaraTypography.style(9f,12f,400,tint),textAlign=TextAlign.Center)
+
                 }
             }
         }
