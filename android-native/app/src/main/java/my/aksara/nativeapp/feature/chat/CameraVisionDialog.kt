@@ -102,6 +102,7 @@ import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.platform.NativeLocalOcr
+import dev.chrisbanes.haze.HazeState
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -1049,6 +1050,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             catch(_:Exception){if(focusSequence==sequence){focusResult=false;focusLocked=false}}
         }
     }
+    // Heavy capture, depth processing and high-speed video take priority over optional UI optics.
+    val glassEnabled=opened && permitted && selected==null && streaming && !stopping && countdown==0 &&
+        !mode.isHighSpeed && (!busy || (recording!=null && !liveVideoEnabled)) && android.os.Build.VERSION.SDK_INT>=31
+    val cameraGlassFrame=rememberCameraGlassFrame(context,owner,view,session,glassEnabled,recording!=null)
+    val cameraBackdrop=remember { HazeState() }
+    val glassReady by remember(cameraGlassFrame) { derivedStateOf { cameraGlassFrame.value!=null } }
+    val glassTint by remember(cameraGlassFrame) { derivedStateOf {
+        cameraGlassFrame.value?.let{CameraGlassBudget.tint(it.lightBand)} ?: Color.Black.copy(alpha=.44f)
+    } }
     Dialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         DisposableEffect(dialogWindow) {
@@ -1057,8 +1067,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             controller?.hide(WindowInsetsCompat.Type.systemBars())
             onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
         }
+        CompositionLocalProvider(LocalBackdrop provides cameraBackdrop,
+            LocalCameraGlassReady provides (glassEnabled && glassReady),
+            LocalCameraGlassTint provides glassTint,
+            LocalWorkspaceOpticsReady provides (glassEnabled && glassReady && recording==null),
+            LocalGlassOutlineAccent provides null) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val cameraViewportHeight=maxHeight
+            if(glassEnabled) CameraLiveGlassSource(cameraGlassFrame,cameraBackdrop,Modifier.matchParentSize())
             if(selected==null) {
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
                     if (permitted) {
@@ -1525,9 +1541,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
                         Text("Filters",color=Color.White,modifier=Modifier.clickable(enabled=!busy){filtersOpen=!filtersOpen}.padding(8.dp))
                     }
-                    if(filtersOpen) Row(Modifier.padding(horizontal=12.dp).clip(CircleShape).background(Color.Black.copy(alpha=.36f)).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        CameraLiveFilter.entries.forEach { item ->
-                            Text(item.label,color=if(filter==item)Color.White else Color.Gray,modifier=Modifier.clickable(enabled=!busy){filter=item}.padding(8.dp))
+                    if(filtersOpen) CameraGlassChrome(Modifier.padding(horizontal=12.dp),radius=999.dp) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            CameraLiveFilter.entries.forEach { item ->
+                                Text(item.label,color=if(filter==item)Color.White else Color.LightGray,modifier=Modifier.clickable(enabled=!busy){filter=item}.padding(8.dp))
+                            }
                         }
                     }
                 }
@@ -1601,11 +1619,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 if (streaming) {
                     val zs = camera?.cameraInfo?.zoomState?.value
-                    Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha=.34f)).padding(horizontal=4.dp),horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CameraGlassChrome(radius=999.dp) {
+                    Row(Modifier.padding(horizontal=4.dp),horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(0.5f, 1f, 2f, 3f).filter { zs != null && it >= zs.minZoomRatio && it <= zs.maxZoomRatio }.forEach { ratio ->
                             Text("${ratio}x", color = if (kotlin.math.abs(zoom - ratio) < 0.05f) Color.White else Color.LightGray,
                                 modifier = Modifier.clip(CircleShape).background(if(kotlin.math.abs(zoom-ratio)<.05f) Color.White.copy(alpha=.22f) else Color.Transparent).clickable { setZoom(ratio) }.padding(horizontal=12.dp,vertical=9.dp))
                         }
+                    }
                     }
                 }
                 if (mode.isVideo) {
@@ -1730,6 +1750,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             }
         }
         }
+        }
     }
 }
 
@@ -1807,8 +1828,8 @@ private fun CameraModeRail(modes:List<CameraUltimateMode>,mode:CameraUltimateMod
 
 @Composable
 private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimateMode,enabled:Boolean,onSelect:(CameraUltimateMode)->Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-        .background(Color.Black.copy(alpha=.48f)).heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(8.dp),
+    CameraGlassChrome(Modifier.fillMaxWidth().padding(horizontal=12.dp),radius=20.dp) {
+    Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement=Arrangement.spacedBy(6.dp)) {
         modes.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -1832,14 +1853,15 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
             }
         }
     }
+    }
 }
 
 @Composable
 private fun CameraControl(icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha=.32f))
-        .clickable(enabled = enabled, role = Role.Button, onClick = action), contentAlignment = Alignment.Center) {
+    CameraGlassChrome(Modifier.size(48.dp).clip(CircleShape)
+        .clickable(enabled = enabled, role = Role.Button, onClick = action),radius=999.dp) {
         Icon(painterResource(icon), contentDescription = label, tint = if (enabled) Color.White else Color.Gray,
-            modifier = Modifier.size(24.dp))
+            modifier = Modifier.align(Alignment.Center).size(24.dp))
     }
 }
 
