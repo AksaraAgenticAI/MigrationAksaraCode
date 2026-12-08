@@ -22,3 +22,6 @@ Level 7 is a target, not a certified achieved maturity. Add capabilities only wi
 Run on a complete checkout at the reviewed commit. Graph analysis can take longer than the fast CI registry gate; no external services or tokens are needed. Exact imports cannot prove reachability or safety.
 
 Forge-changing PRs run the full read-only reports in the existing source-check job and publish seven-day JSON evidence plus a GitHub job summary. Unrelated PRs skip the heavy report; existing required checks are never skipped by Forge. Reports contain source paths, symbols, hashes/counts and candidate metadata, not source bodies or credentials. CI checkout commit in each report is authoritative (PR merge ref may differ from branch head).
+
+## Verification tools
+See [evaluation](EVALUATION.md): `compare` compares audit candidates between commits; `evaluate` scores deterministic externally produced results with coverage and latency; `model-check` explores a bounded reference model. These do not certify the app or replace actual integration/device tests. The verification fixture suite includes deliberate mutant detection.

@@ -47,6 +47,7 @@ jobs:
           node forge/forge.cjs graph > "$RUNNER_TEMP/forge-report/graph.json"
           node forge/forge.cjs history > "$RUNNER_TEMP/forge-report/history.json"
           node forge/forge.cjs observatory > "$RUNNER_TEMP/forge-report/observatory.json"
+          node forge/forge.cjs model-check > "$RUNNER_TEMP/forge-report/model-check.json"
           {
             echo '### Aksara Forge repository evidence'
             echo 'Inventory and candidate counts only; not runtime or quality certification.'
