@@ -231,6 +231,11 @@ test("Ambient library is local, exactly 3000 unique utterances in the locked cat
   assert.ok(rows.every(row=>row.length===6&&row[0]&&row[5]&&["Q","S"].includes(row[4])));
   assert.equal(new Set(rows.map(row=>row[0])).size,3000);
   assert.equal(new Set(rows.map(row=>row[5])).size,3000);
+  const canonical=s=>s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  assert.equal(new Set(rows.map(row=>canonical(row[5]))).size,3000);
+  const allowed={temporal:["time"],weather:["weather"],prayer:["prayer"],calendar:["day"],device:["battery"]};
+  assert.ok(rows.every(row=>[...row[5].matchAll(/\{([^}]+)\}/g)].every(m=>(allowed[row[1]]||[]).includes(m[1]))));
+  assert.ok(rows.every(row=>(row[5].includes("?")?"Q":"S")===row[4]));
   const counts=Object.fromEntries([...new Set(rows.map(row=>row[1]))].map(category=>[category,rows.filter(row=>row[1]===category).length]));
   assert.deepEqual(counts,{temporal:350,philosophy:300,emotional:300,health:250,creative:250,science:250,weather:200,prayer:200,humour:200,memory:150,continuity:150,calendar:150,session:100,device:100,reflection:50});
 });
@@ -252,7 +257,13 @@ test("Ambient opens on application foreground and never enters the persisted tra
   assert.match(screen,/state\.busy\|\|currentPage!=chatPage/);
   assert.match(screen,/opening\?\.replyContext\(/);
   assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note\)/);
-  assert.match(vm,/ambientReply\.isNotBlank\(\)\) question\+/);
+  assert.match(vm,/ambientReply=ambientReply/);
+  assert.match(vm,/ambient\.rememberReply\(user\.id,acceptedAmbient\)/);
+  assert.match(vm,/ambient\.replyForRetry\(userId\)/);
+  const bridge=fs.readFileSync(path.join(src,"WebBrainBridge.kt"),"utf8");
+  assert.match(bridge,/ambientHistory\(recent,ambientReply,/);
+  assert.match(bridge,/\.put\("history", safeHistory\(transportHistory\)\)/);
+  assert.match(bridge,/\.put\("question", WritingWorkflow\.forInference\(question\)\)/);
   assert.match(vm,/ambient\.clearLocal\(\)/);
 });
 
