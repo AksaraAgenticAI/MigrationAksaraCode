@@ -95,5 +95,20 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 visual.capture(root,360,800,"welcome")
 
+
+    def test_type_graph_inventory_and_scope(self):
+        commit = "a" * 40
+        header = {"schema": 1, "scope": "compiled JVM erased types", "commit": commit, "classes": 2}
+        a = {"owner": "A", "dependencies": [{"target": "B", "kind": "field-type", "targetScanned": True}]}
+        b = {"owner": "B", "dependencies": [{"target": "java/lang/Object", "kind": "extends", "targetScanned": False}]}
+        footer = {"end": True, "edges": 2, "internalEdges": 1}
+        rows = [header, a, b, footer]
+        self.assertEqual(bytecode.summarize_types(map(json.dumps, rows), commit, 2)["internalEdges"], 1)
+        with self.assertRaises(ValueError):
+            bytecode.summarize_types(map(json.dumps, rows), commit, 3)
+        a["dependencies"][0]["target"] = "Unknown"
+        with self.assertRaises(ValueError):
+            bytecode.summarize_types(map(json.dumps, rows), commit, 2)
+
 if __name__ == "__main__":
     unittest.main()
