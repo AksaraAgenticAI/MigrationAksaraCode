@@ -32,7 +32,7 @@ jobs:
           node --test forge/*.test.cjs
           node forge/forge.cjs validate
           bash -n forge/visual-offline.sh
-          python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py
+          python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py
       - name: Forge full repository report (Forge changes only)
         id: forge-report
         if: github.event_name == 'pull_request'
@@ -171,13 +171,14 @@ jobs:
           root="$GITHUB_WORKSPACE/android-native/app/build/tmp/kotlin-classes/debug"
           test -d "$root"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast bytecodeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeBytecodeReport="$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl"
+          python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json"
           echo "generated=true" >> "$GITHUB_OUTPUT"
       - name: Upload compiled Forge bytecode evidence
         if: steps.forge-bytecode.outputs.generated == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aksara-forge-bytecode-evidence
-          path: ${{ runner.temp }}/forge-bytecode-evidence/bytecode.jsonl
+          path: ${{ runner.temp }}/forge-bytecode-evidence/
           retention-days: 7
           if-no-files-found: error
       - name: Record actual Forge JVM conformance evidence
