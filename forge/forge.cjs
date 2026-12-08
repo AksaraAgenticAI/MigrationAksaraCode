@@ -31,7 +31,7 @@ function validate(r=registry,exists=p=>fs.existsSync(path.join(root,p))){
 function plan(paths,r=registry){
   const ids=new Set(["root-audit"]),unmatched=[];
   for(const p of paths){
-    if(!safePath(p))throw Error("invalid repository path: "+p);
+    if(!safePath(p.endsWith("/")?p.slice(0,-1):p))throw Error("invalid repository path: "+p);
     const matches=r.routes.filter(x=>x.prefix.endsWith("/")?p.startsWith(x.prefix):p===x.prefix);
     if(!matches.length){unmatched.push(p);ids.add("validation");}
     for(const m of matches)for(const id of m.skills)ids.add(id);
@@ -73,6 +73,7 @@ if(require.main===module){
     if(command==="validate"){const errors=validate();if(errors.length){console.error(errors.join("\n"));process.exitCode=1;}else console.log("Forge registry and referenced paths valid.");}
     else if(command==="plan")console.log(JSON.stringify(plan(args),null,2));
     else if(command==="audit"&&!args.length)console.log(JSON.stringify(audit(),null,2));
-    else throw Error("Usage: node forge/forge.cjs validate | plan [paths...] | audit");
+    else if(["graph","history","impact","observatory"].includes(command))console.log(JSON.stringify(require("./analysis.cjs").run(command,args),null,2));
+    else throw Error("Usage: node forge/forge.cjs validate | plan [paths...] | audit | graph | history | impact <path...> | observatory");
   }catch(e){console.error(e.message);process.exitCode=1;}
 }

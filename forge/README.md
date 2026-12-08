@@ -12,3 +12,11 @@ The machine-readable routing and canonical references are in [registry.json](reg
 
 ## Frontier target
 Level 7 is a target, not a certified achieved maturity. Add capabilities only with demonstrated value, compatibility, cost and evidence; use existing tools first. Runtime/device tests, independent review, external model benchmarks and continuous monitoring require real execution environments and explicit budgets. Never fabricate scores or silently close open findings.
+
+## Source intelligence and observatory
+- `node forge/forge.cjs graph`: lexical Kotlin exact-import graph and literal Gradle project references, cycle and ambiguity candidates.
+- `node forge/forge.cjs impact android-native/app/src/main/java/.../ActualFile.kt`: reverse import reachability, not a full call graph.
+- `node forge/forge.cjs history`: bounded first-parent Git hotspot candidates.
+- `node forge/forge.cjs observatory`: machine-readable measured inventory counts; missing runtime metrics are explicitly unmeasured.
+- `node --test forge/*.test.cjs`: complete Forge fixture suite.
+Run on a complete checkout at the reviewed commit. Graph analysis can take longer than the fast CI registry gate; no external services or tokens are needed. Exact imports cannot prove reachability or safety.
