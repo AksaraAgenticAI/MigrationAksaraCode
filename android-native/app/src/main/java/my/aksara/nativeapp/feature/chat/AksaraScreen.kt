@@ -294,9 +294,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val linuxPage = chatPage + 1
     var currentPage by rememberSaveable { mutableStateOf(chatPage) }
     var todayOpen by rememberSaveable { mutableStateOf(false) }
-    val todayBackdrop=remember { HazeState() }
     val workspaceBackdrop=remember { HazeState() }
-    val workspaceScene=remember { HazeState() }
+    val todayBackdrop=workspaceBackdrop
+    val workspaceScene=workspaceBackdrop
     val workspaceState=rememberSaveableStateHolder()
     var requestedPage by remember { mutableIntStateOf(currentPage) }
     val navigation=remember { WorkspaceNavigation { page -> requestedPage=page } }
@@ -365,9 +365,9 @@ const val WelcomeText = "Good to see you, curious mind."
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
-        // Modal sources sample this same layer plus their foreground, not another image.
-        Box(Modifier.fillMaxSize().then(if(dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
-            Box(Modifier.fillMaxSize().then(if(overlayVisible || linuxDialogVisible) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
+        // Only the stable wallpaper is a modal optical source.
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
                 }
@@ -385,7 +385,7 @@ const val WelcomeText = "Good to see you, curious mind."
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
-      Box(Modifier.fillMaxSize().then(if(dashboardFocusVisible)Modifier.hazeSource(todayBackdrop,zIndex=1f) else Modifier)) {
+      Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
@@ -580,9 +580,8 @@ const val WelcomeText = "Good to see you, curious mind."
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true}) {
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
-    val rootScene=LocalWorkspaceSceneBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
-    val scene = rootScene ?: remember { HazeState() }
+    val scene = backdrop
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
@@ -810,10 +809,10 @@ const val WelcomeText = "Good to see you, curious mind."
         // Only the actual content (and open overlays) follows the keyboard inset.
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
-            // Capture the full foreground only while a modal actually samples it.
-            Box(Modifier.fillMaxSize().then(if(overlay!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            // Keep the wallpaper visible and the previous UI out of the modal's optical source.
+            Box(Modifier.fillMaxSize()) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
-            Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
+            Column(Modifier.fillMaxSize().aksaraModalForeground(focusVisible).imePadding().safeDrawingPadding()
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
