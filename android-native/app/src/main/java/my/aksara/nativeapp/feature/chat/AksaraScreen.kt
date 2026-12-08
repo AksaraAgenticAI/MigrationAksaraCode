@@ -457,7 +457,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 scope.launch { uploader.delete(receipt) }
             }
         },
-        onRestore = {clearPlugins();vm.restore()}, onRestoreSession = {id->clearPlugins();vm.restoreSession(id)}, onClear = {if(vm.clearScreen())clearPlugins()},
+        onRestore = {vm.ambient.hide(ambientEpoch);clearPlugins();vm.restore()}, onRestoreSession = {id->vm.ambient.hide(ambientEpoch);clearPlugins();vm.restoreSession(id)}, onClear = {if(vm.clearScreen())clearPlugins()},
         onNewSession={
             if(attachments.isNotEmpty() || attachmentLoading || pendingRemoteSelection.isNotEmpty() || pluginLoading)false
             else if(vm.clearScreen()){vm.ambient.hide(ambientEpoch);clearPlugins();true}else false
@@ -890,7 +890,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
-                                    if(ambientEnabled&&ambientOpening?.anchor==message.id) AmbientBubbles(ambientOpening,fixedTimestamp)
+                                    if(ambientEnabled) ambientOpening?.takeIf{it.anchor==message.id}?.let{AmbientBubbles(it,fixedTimestamp)}
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
