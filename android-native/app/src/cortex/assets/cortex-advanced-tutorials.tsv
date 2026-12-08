@@ -1,0 +1,150 @@
+Git & GitHub	Patch review	git	git diff --check	git diff --stat	No whitespace errors; review changed paths.	Stage only reviewed files.
+Git & GitHub	Ancestry	git	git merge-base HEAD HEAD~1	git show --no-patch HEAD~1	Common ancestor SHA is reported.	If shallow, inspect history before fetching.
+Git & GitHub	Reflog recovery	git	git reflog -10	git log --all --oneline -10	Recent reference movements are visible.	Create a rescue branch at a verified SHA.
+Git & GitHub	Staged scope	git	git diff --cached --check	git diff --cached --name-only	Only staged files enter the next commit.	Unstage specific mistaken paths.
+Git & GitHub	Bisect diagnosis	git	git bisect log	git status --short	Active bisect reports its decisions.	Use a disposable clone and reset the bisect when done.
+Git & GitHub	GitHub CLI compatibility	gh	gh auth status	gh api user --jq .login	Authenticated login is reported, not token.	Use authorised Git or web if gh syscall fails.
+Linux Fundamentals	Inode pressure	df	df -i .	df -h .	Block and inode usage are distinct.	Inspect directories before deleting.
+Linux Fundamentals	Process ancestry	ps	ps -eo pid,ppid,stat,comm	ps -p 1 -o pid,comm	Process and parent IDs are visible.	Android may restrict process visibility.
+Linux Fundamentals	File descriptor limits	cat	cat /proc/self/limits	ls /proc/self/fd	Soft and hard process limits are shown.	Reduce concurrent open handles.
+Linux Fundamentals	Executable resolution	bash	type -a bash	command -V python3	Shell resolution order identifies executable.	Adjust PATH in current shell first.
+Linux Fundamentals	Filesystem type	df	df -T .	stat .	Filesystem and metadata are visible.	Mount metadata may be restricted.
+Linux Fundamentals	Bounded search	find	find . -maxdepth 3 -type f -name '*.kt' -print	pwd	Search stays within project scope.	Reduce depth in large workspaces.
+Python Development	Virtual environment	python3	python3 -c 'import sys; print(sys.prefix,sys.base_prefix)'	python3 -m pip --version	Prefixes show environment isolation.	Use dedicated project venv.
+Python Development	Dependency consistency	python3	python3 -m pip check	python3 -m pip list --format=columns	Broken requirements are reported if present.	Resolve in separate venv.
+Python Development	Traceback diagnosis	python3	python3 -c 'raise ValueError("example")'	python3 -c 'print("healthy")'	First deliberately fails; second succeeds.	Read last exception and relevant frame.
+Python Development	CPU profiling	python3	python3 -c 'import cProfile; cProfile.run("sum(range(100000))")'	python3 -c 'print(sum(range(100000)))'	Timing and deterministic result are shown.	Use small repeatable workloads.
+Python Development	Subprocess evidence	python3	python3 -c 'import subprocess; p=subprocess.run(["git","--version"],capture_output=True,text=True); print(p.returncode,p.stdout.strip())'	git --version	Exit code and Git version are visible.	Use argument arrays and inspect stderr.
+Python Development	JSON validation	python3	python3 -c 'import json; print(json.loads("{\"ok\":true}"))'	python3 -c 'import json; print(json.dumps({"ok":True}))'	Synthetic JSON round trips.	Never evaluate JSON as code.
+Node.js Development	Module resolution	node	node -p 'JSON.stringify({arch:process.arch,paths:module.paths})'	node -p 'process.execPath'	Runtime and lookup paths are reported.	Do not reuse x86 native modules.
+Node.js Development	Dependency inventory	npm	npm pkg get dependencies devDependencies	npm ls --depth=0	Declared and installed dependencies can be compared.	Use reviewed lockfiles.
+Node.js Development	Assertion testing	node	node -e 'require("node:assert/strict").equal(2+2,4)'	node --test --help	Assertion exits successfully.	Use supported test tools.
+Node.js Development	Event loop timing	node	node -e 'const t=Date.now(); setTimeout(()=>console.log(Date.now()-t),20)'	node -p 'process.versions.node'	Observed delay is measured.	Repeat under comparable load.
+Node.js Development	JSON parsing	node	node -e 'console.log(JSON.parse("{\"enabled\":true}").enabled)'	node -e 'try{JSON.parse("{")}catch(e){console.log(e.name)}'	Valid JSON works; invalid reports SyntaxError.	Never use eval.
+Node.js Development	ESM and CommonJS	node	node --input-type=module -e 'console.log(typeof import.meta.url)'	node -e 'console.log(typeof require)'	Module globals differ.	Check file extension and package type.
+Android Development	Gradle tasks	java	./gradlew tasks --all	./gradlew projects	Actual tasks and modules are listed.	Use CI if desktop SDK tools fail on ARM64.
+Android Development	Dependency graph	java	./gradlew dependencies	./gradlew help	Dependency configurations are listed.	Scope to the intended module.
+Android Development	Manifest audit	find	find . -maxdepth 5 -name AndroidManifest.xml -print	find . -maxdepth 3 -name 'build.gradle*' -print	Source manifests are identified.	Review merged manifest in CI.
+Android Development	Unit test targeting	java	./gradlew help --task test	./gradlew tasks --all	Test task details are available.	Choose actual variant task.
+Android Development	APK inspection	unzip	find . -maxdepth 4 -name '*.apk' -print	unzip -l example.apk	Selected archive entries are shown.	Replace example.apk with verified path.
+Android Development	Native ABI audit	find	find . -maxdepth 6 -name '*.so' -print	uname -m	Native paths and architecture are visible.	Inspect each ELF before packaging.
+OpenCode	Repository baseline	git	git status --short	git branch --show-current	Dirty paths and branch are explicit.	Use dedicated feature branch.
+OpenCode	CLI discovery	opencode	opencode --version	opencode --help	Installed CLI reports supported options.	Use Cortex setup if unavailable.
+OpenCode	Plan mode	opencode	opencode --help	git status --short	Available CLI options and baseline are visible.	Use established Build/Plan policy.
+OpenCode	Patch audit	git	git diff --check	git diff --stat	Actual changes and whitespace errors are visible.	Run project tests before accepting.
+OpenCode	Context scoping	git	git ls-files '*.kt'	git status --short	Tracked Kotlin files and edits are known.	Provide relevant paths only.
+OpenCode	Recovery checkpoint	git	git log --oneline -5	git diff --name-only	Baseline and dirty paths are known.	Create rescue branch rather than discarding edits.
+Hermes Agent	Readiness audit	aksara-agents	aksara-agents doctor	aksara-agents status	Actual installation and diagnostics are available.	Repair first concrete failure.
+Hermes Agent	Task scope	git	git rev-parse --show-toplevel	git status --short	Root and current edits are explicit.	Declare permitted paths and acceptance tests.
+Hermes Agent	Result evidence	git	git diff --check	git diff --name-only	Observed changed files are known.	Do not accept verbal success alone.
+Hermes Agent	Interpreter evidence	python3	aksara-agents doctor	python3 -c 'import sys; print(sys.executable)'	Agent and selected interpreter evidence are distinct.	Avoid global interpreter changes.
+Hermes Agent	Cancellation planning	aksara-agents	ps -eo pid,ppid,comm	aksara-agents status	Visible process and agent states are reported.	Use selected task Stop control.
+Hermes Agent	Handoff checklist	git	git diff --check && git diff --stat	git branch --show-current	Patch checks and branch are explicit.	Record unverified assumptions.
+AI & API Integration	Connectivity boundary	curl	curl -I --max-time 10 https://api.github.com	date -u	HTTP connectivity is not inference capability.	Report transport failures separately.
+AI & API Integration	Dummy request	python3	python3 -c 'import json; print(json.dumps({"model":"example","messages":[{"role":"user","content":"hello"}]}))'	python3 -c 'import json; print(json.loads("{\"ok\":true}")["ok"])'	Dummy JSON is valid without credentials.	Consult actual provider schema.
+AI & API Integration	Token estimation	python3	python3 -c 's="Aksara Cortex"; print(len(s),len(s.encode()))'	python3 -c 'print(len("你好".encode()))'	Bytes and characters differ; neither is token count.	Use actual tokenizer.
+AI & API Integration	HTTP error taxonomy	curl	curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 https://api.github.com	date -u	Actual HTTP status is printed.	Do not blindly retry 429.
+AI & API Integration	Cosine similarity	python3	python3 -c 'import math; print(1/math.sqrt(2))'	python3 -c 'print(len([1,0])==len([1,1]))'	Synthetic cosine for [1,0] and [1,1] is about 0.7071.	Validate dimensions and normalization.
+AI & API Integration	SSE parsing	python3	python3 -c 'import json; print(json.loads("data: {\"text\":\"hi\"}"[6:]))'	python3 -c 'print("data: [DONE]".startswith("data: "))'	Synthetic data and marker prefix are recognized.	Actual provider completion rules differ.
+Server & Networking	DNS diagnosis	getent	getent ahosts github.com	curl -I --max-time 10 https://github.com	DNS and HTTP are separate measurements.	Check network and DNS settings.
+Server & Networking	Socket inventory	ss	ss -ltn	ss -lun	TCP and UDP listeners are listed where permitted.	Process metadata may be restricted.
+Server & Networking	Loopback planning	python3	python3 -m http.server --help	ss -ltn	Bind options and current listeners are visible.	Bind to loopback for private development.
+Server & Networking	TLS verification	curl	curl -I --max-time 10 https://github.com	date -u	Verified HTTPS response and clock are observed.	Never disable TLS verification.
+Server & Networking	Latency sample	curl	curl -sS -o /dev/null --max-time 10 -w 'dns=%{time_namelookup} tcp=%{time_connect} total=%{time_total}\n' https://github.com	date -u	Observed durations are printed.	Repeat under comparable load.
+Server & Networking	Service lifecycle	ps	ps -p 1 -o pid,comm	ss -ltn	PID 1 and listener state are visible.	Do not assume systemd is running.
+Shell Scripting	Strict mode	bash	bash -n -c 'set -euo pipefail; echo ok'	bash -c 'set -e; false; echo unreachable'	Syntax passes; deliberate failure exits.	Handle expected nonzero results explicitly.
+Shell Scripting	Pipeline failure	bash	bash -c 'set -o pipefail; false | true; echo "$?"'	bash -c 'true | true; echo "$?"'	Failed pipeline reports nonzero.	Use pipefail where upstream failure matters.
+Shell Scripting	Argument quoting	bash	bash -c 'printf "[%s]\n" "one two" "three"'	bash -c 'printf "%s\n" "one two"'	Quoted spaces are preserved.	Never evaluate untrusted input.
+Shell Scripting	Temporary directory	mktemp	printf '%s\n' "$TMPDIR"	test -w /tmp && echo writable	Temp configuration and writability are visible.	Use unique temp directory and scoped cleanup.
+Shell Scripting	Shell tracing	bash	bash -x -c 'n=3; printf "%s\n" "$n"'	bash -c 'printf "%s\n" ok'	Only dummy value appears in trace.	Disable tracing before handling secrets.
+Shell Scripting	EXIT trap	bash	bash -c 'trap "echo cleanup" EXIT; echo work'	bash -c 'trap "echo cleanup" EXIT; exit 2'	Cleanup runs on both exit paths.	Clean only resources created by script.
+Native ELF & ARM64	ELF architecture	readelf	readelf -h "$(command -v bash)"	uname -m	Machine and runtime architecture can be compared.	Never use incompatible desktop binaries.
+Native ELF & ARM64	Loader metadata	readelf	readelf -l "$(command -v bash)"	readelf -h "$(command -v bash)"	Program headers expose interpreter.	Use verified Cortex loader.
+Native ELF & ARM64	Dynamic dependencies	readelf	readelf -d "$(command -v bash)"	readelf -h "$(command -v bash)"	NEEDED entries expose requirements.	Use matching userland libraries.
+Native ELF & ARM64	Symbol inventory	readelf	readelf -Ws "$(command -v bash)"	readelf -S "$(command -v bash)"	Symbol and section metadata are visible.	Stripped binaries need debug artifacts.
+Native ELF & ARM64	Kernel versus userland	uname	uname -a	cat /etc/os-release	Kernel and distribution versions differ.	Ubuntu version does not imply root.
+Native ELF & ARM64	Libc compatibility	getconf	getconf GNU_LIBC_VERSION	getconf LONG_BIT	Libc and word size are shown.	Capture exact failing executable error.
+Package Management	Package ownership	dpkg-query	dpkg-query -S "$(command -v bash)"	dpkg-query -W bash	Owner and installed version are reported.	Use resolved userland path.
+Package Management	APT simulation	apt-get	apt-get -s install git	dpkg-query -W git	Proposed operations without installation.	Review removals first.
+Package Management	Package integrity	dpkg	dpkg -V bash	dpkg-query -W bash	Unexpected recorded checksum differences are reported.	Investigate before reinstalling.
+Package Management	Package architecture	dpkg	dpkg --print-architecture	uname -m	Package ABI and kernel architecture are visible.	Do not blindly enable foreign architecture.
+Package Management	APT candidate	apt-cache	apt-cache policy git	apt-cache show git	Cached candidate and installed versions are visible.	Use supported package flow to refresh.
+Package Management	Dependency planning	apt-cache	apt-cache depends python3	apt-get -s install python3	Dependencies and proposed changes are visible.	Avoid blanket runtime upgrades.
+C/C++ Development	Compiler target	cc	cc -dumpmachine	uname -m	Compiler target can be compared with runtime.	Use compatible compiler or CI.
+C/C++ Development	C syntax check	cc	cc -x c -fsyntax-only /dev/null	cc -print-search-dirs	Harmless syntax check succeeds if compiler is available.	Inspect first compiler error.
+C/C++ Development	C++ standard	c++	c++ -std=c++17 -x c++ -fsyntax-only /dev/null	c++ -dumpmachine	Compiler accepts standard or reports unsupported option.	Use matching standard library.
+C/C++ Development	Preprocessor metadata	cc	cc -dM -E -x c /dev/null	cc -print-search-dirs	Compiler macros and search paths are shown.	Do not inject desktop include paths.
+C/C++ Development	Linker configuration	cc	cc -print-prog-name=ld	cc -print-search-dirs	Linker and search directories are visible.	Capture exact undefined symbols.
+C/C++ Development	Build system detection	find	find . -maxdepth 3 -name CMakeLists.txt -o -name Makefile	command -v cmake	Project build files are identified.	Use documented isolated build directory.
+Rust Development	Rust target	rustc	rustc -vV	uname -m	Host triple and ABI are visible.	Use supported ARM64 toolchain.
+Rust Development	Cargo workspace	cargo	cargo locate-project	cargo metadata --offline --no-deps --format-version 1	Manifest and workspace metadata are reported.	Enter intended repository root.
+Rust Development	Dependency tree	cargo	cargo tree --locked --offline	cargo metadata --locked --offline --no-deps --format-version 1	Cached dependency graph is visible.	Network fetch requires approval.
+Rust Development	Feature inspection	cargo	cargo tree --locked --offline -e features	cargo tree --locked --offline -d	Feature relationships and duplicates are listed.	Review lockfile before changing.
+Rust Development	Formatting review	cargo	cargo fmt -- --check	git diff --stat	Formatting deviations are reported.	Use project formatter version.
+Rust Development	Test planning	cargo	cargo test --help	cargo metadata --offline --no-deps --format-version 1	Test flags and workspace scope are visible.	Use targeted tests or CI.
+Go Development	Go target	go	go env GOOS GOARCH	uname -m	Go target and device architecture are visible.	Use CI if syscalls are unsupported.
+Go Development	Module discovery	go	go env GOMOD GOWORK	go env GOPATH	Module and workspace paths are reported.	Run in intended module.
+Go Development	Cache inventory	go	go env GOMODCACHE	go list -mod=readonly -m	Cache location and module are reported.	Avoid unapproved dependency downloads.
+Go Development	Test flags	go	go help testflag	go help test	Supported test options are documented locally.	Choose narrow package and timeout.
+Go Development	Binary metadata	go	go version -m "$(command -v go)"	go env GOARCH	Embedded binary metadata is visible if present.	Stripped binaries may be incomplete.
+Go Development	Formatting scope	gofmt	git ls-files '*.go'	git status --short	Candidate files and dirty paths are visible.	Use gofmt -l on reviewed paths.
+Java & Kotlin	JDK inspection	java	java -XshowSettings:vm -version	command -v javac	JVM settings and compiler availability are visible.	Match project toolchain.
+Java & Kotlin	Compiler options	javac	javac --help	java -version	Compiler options and JVM version are reported.	Use required Gradle JDK.
+Java & Kotlin	JAR inspection planning	jar	jar --help	find . -maxdepth 3 -name '*.jar' -print	JAR tools and candidates are identified.	Do not execute unknown archives.
+Java & Kotlin	Kotlin readiness	kotlinc	kotlinc -version	java -version	Compiler and JVM version are shown.	Gradle plugin may work without standalone compiler.
+Java & Kotlin	Wrapper audit	git	git ls-files '*gradle-wrapper*'	git log -1 --oneline -- gradle/wrapper/gradle-wrapper.properties	Wrapper paths and recent changes are visible.	Verify distribution URL and checksum.
+Java & Kotlin	JVM memory budget	java	java -XshowSettings:vm -version	free -h	JVM heap estimate and RAM are distinct.	Keep mobile heap conservative.
+CI/CD	Workflow inventory	find	find .github/workflows -maxdepth 1 -type f -print	git diff -- .github/workflows	Workflow files and local edits are visible.	Review triggers before changing.
+CI/CD	Run evidence	gh	gh run list --limit 5	git rev-parse --short HEAD	Run status and local SHA are separate evidence.	Use authorised web if CLI fails.
+CI/CD	Artifact discovery	find	find . -maxdepth 5 -type f -name '*.apk' -print	git status --short	Candidate APKs are identified.	Verify artifact SHA and CI run.
+CI/CD	Cache inputs	git	git diff -- .github/workflows	git log -3 --oneline -- .github/workflows	Workflow changes and history are visible.	Distinguish restored cache and immutable artifact.
+CI/CD	Failed build triage	gh	gh run list --limit 10	gh run view --help	Run IDs and supported inspection options are visible.	Inspect first failing job error.
+CI/CD	Release provenance	git	git log -1 --format='%H %s'	git tag --points-at HEAD	Exact SHA and matching local tags are visible.	Local tag alone does not prove release.
+DevOps & Deployment	Environment contract	bash	command -v git node python3 curl	uname -m	Tool paths and architecture are visible.	Avoid printing environment values.
+DevOps & Deployment	Service health	curl	curl -I --max-time 10 https://github.com	date -u	Observed status and time are available.	Use authorised actual health endpoint.
+DevOps & Deployment	Deployment diff	git	git diff --stat	git log -1 --oneline	Source scope and commit are explicit.	Do not deploy unreviewed changes.
+DevOps & Deployment	Reproducibility inputs	git	git ls-files '*lock*' '*wrapper.properties' 'package.json'	git rev-parse HEAD	Build inputs and exact commit are visible.	Pin versions and compare artifact digests.
+DevOps & Deployment	Artifact checksum	sha256sum	find . -maxdepth 2 -type f -name '*.zip' -print	sha256sum example.zip	Selected file yields digest.	Replace example.zip and compare trusted digest.
+DevOps & Deployment	Rollback readiness	git	git log --oneline -8	git tag --list	Candidate revisions are listed.	Use authorised revert or redeploy.
+Storage & Files	Disk inventory	du	du -h -d 1 .	df -i .	Directory size and inode pressure are visible.	Narrow scope if large.
+Storage & Files	Symlink audit	find	find . -maxdepth 3 -type l -print	ls -ld .	Links are listed without following them.	Resolve each target explicitly.
+Storage & Files	Archive inspection	tar	find . -maxdepth 2 -name '*.tar*' -print	tar -tf example.tar	Selected archive lists members without extracting.	Replace path and reject traversal.
+Storage & Files	Metadata comparison	stat	stat .	ls -ld .	Timestamp and permissions are visible.	Android ownership can differ.
+Storage & Files	Checksum manifest planning	sha256sum	find . -maxdepth 1 -type f -print	git status --short	Candidate paths and baseline are known.	Hash approved project files only.
+Storage & Files	Sparse size	du	du -sh .	du --apparent-size -sh .	Allocated and apparent sizes may differ.	Check destination capacity.
+Security & Secrets	Credential filename audit	git	git ls-files '.env*' '*.pem' '*.key'	git diff --name-only	Only filenames are shown.	Review ignore rules; rotate actual exposed credentials.
+Security & Secrets	SSH public fingerprint	ssh-keygen	find ~/.ssh -maxdepth 1 -name '*.pub' -print	ssh-keygen -lf ~/.ssh/id_ed25519.pub	Selected public key yields fingerprint.	Never copy a private key.
+Security & Secrets	SSH config	ssh	ssh -G github.com	ssh -V	Effective SSH configuration is visible.	Review locally and verify host keys.
+Security & Secrets	Permissions audit	find	find . -maxdepth 3 -type f -perm -0002 -print	ls -ld .	World-writable paths are identified.	Review ownership before changes.
+Security & Secrets	Dependency review	git	git diff --stat	git diff --name-only	Changed dependency files can be identified.	Run ecosystem audit and verify findings.
+Security & Secrets	TLS trust	openssl	openssl version -d	date -u	Trust directory and clock are visible.	Never disable certificate verification.
+Diagnostics & Performance	CPU evidence	ps	ps -eo pid,comm,%cpu --sort=-%cpu	uptime	Visible process CPU and uptime are reported.	Android visibility may be limited.
+Diagnostics & Performance	Memory pressure	free	ps -eo pid,comm,rss --sort=-rss	free -h	Visible RSS and RAM are distinct.	Reduce concurrency before increasing context.
+Diagnostics & Performance	Timing sample	bash	time bash -c 'echo ok'	bash -c 'echo ok'	Wall/user/system timing is observed.	Repeat comparable tests.
+Diagnostics & Performance	Log triage	find	find . -maxdepth 3 -name '*.log' -type f -print	git status --short	Candidate log paths are visible.	Inspect relevant redacted lines only.
+Diagnostics & Performance	Doctor triage	aksara-agents	aksara-agents doctor	uname -m	Actual diagnostic and architecture evidence is visible.	Address first failure.
+Diagnostics & Performance	Filesystem benchmark planning	df	df -h .	df -i .	Block and inode headroom are visible.	Use small isolated tests only.
+Databases	SQLite availability	python3	python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'	python3 -c 'import sqlite3; print(sqlite3.connect(":memory:").execute("select 1").fetchone())'	SQLite version and dummy query are shown.	Use project database API if CLI missing.
+Databases	Transaction rollback	python3	python3 -c 'import sqlite3; c=sqlite3.connect(":memory:"); c.execute("create table t(n)"); c.commit(); c.execute("insert into t values(1)"); c.rollback(); print(c.execute("select count(*) from t").fetchone())'	python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'	Dummy count is zero after rollback.	Never experiment on production data.
+Databases	Query plan	python3	python3 -c 'import sqlite3; c=sqlite3.connect(":memory:"); c.execute("create table t(n)"); print(c.execute("explain query plan select * from t where n=1").fetchall())'	python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'	Plan identifies scan or strategy.	Test indexes in isolated fixture.
+Databases	Parameterized SQL	python3	python3 -c 'import sqlite3; c=sqlite3.connect(":memory:"); print(c.execute("select ?",("example",)).fetchone())'	python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'	Dummy string returns as bound data.	Never interpolate untrusted input.
+Databases	Database inventory	find	find . -maxdepth 3 -type f -name '*.db' -print	df -h .	Candidate paths and storage are visible.	Inspect consistent backups.
+Databases	Integrity check	python3	python3 -c 'import sqlite3; c=sqlite3.connect(":memory:"); print(c.execute("pragma integrity_check").fetchone())'	python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'	Synthetic integrity check returns ok.	Never copy live WAL database blindly.
+HTTP & Web	HTTP headers	curl	curl -I --max-time 10 https://github.com	date -u	Read-only HTTP status is observed.	HTTP 200 alone is not feature evidence.
+HTTP & Web	Content negotiation	curl	curl -sS --max-time 10 -H 'Accept: application/json' https://api.github.com/rate_limit	date -u	Public API JSON or actual error is shown.	Do not loop rate-limited requests.
+HTTP & Web	URL encoding	python3	python3 -c 'from urllib.parse import urlencode; print(urlencode({"q":"Aksara Cortex"}))'	python3 -c 'from urllib.parse import quote; print(quote("a/b",safe=""))'	Spaces and slash are encoded in context.	Encode data components separately.
+HTTP & Web	Redirect boundary	curl	curl -I --max-time 10 http://github.com	curl --version	Redirect or network policy failure is shown.	Validate destination and use HTTPS.
+HTTP & Web	Response parsing	python3	python3 -c 'import json; print(len(json.loads("{\"items\":[]}").get("items",[])))'	python3 -c 'import json; print(json.loads("{}").get("items",[]))'	Missing and empty items are handled.	Validate types as well as presence.
+HTTP & Web	Not-found response	curl	curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 https://api.github.com/repos/example-invalid-owner-aksara/example-invalid-repo	date -u	Actual status is observed without mutation.	Distinguish auth, rate limit and not found.
+Media Engineering	FFmpeg capability	ffmpeg	ffmpeg -hide_banner -encoders	ffmpeg -hide_banner -formats	Actual codecs and formats are listed.	Hardware acceleration is not guaranteed.
+Media Engineering	Media metadata	ffprobe	find . -maxdepth 2 -name '*.mp4' -print	ffprobe -v error -show_streams -show_format example.mp4	Selected file metadata is reported.	Replace example.mp4 and check permissions.
+Media Engineering	Synthetic video	ffmpeg	ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=10 -t 1 -f null -	ffmpeg -hide_banner -h filter=testsrc2	Small test video processes without output file.	Check filter support.
+Media Engineering	Synthetic audio	ffmpeg	ffmpeg -v error -f lavfi -i sine=frequency=440 -t 1 -f null -	ffmpeg -hide_banner -h filter=sine	Short test tone processes without output file.	Verify actual build support.
+Media Engineering	Filter planning	ffmpeg	ffmpeg -hide_banner -h filter=scale	ffmpeg -hide_banner -h filter=crop	Scale and crop options are visible.	Never overwrite source media.
+Media Engineering	Media memory budget	ffmpeg	ffmpeg -hide_banner -h filter=scale	free -h	Filter options and available memory are visible.	Use small clips and conservative threads.
+MCP & Agent Workflows	JSON-RPC envelope	python3	python3 -c 'import json; print(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}))'	python3 -c 'import json; print(json.loads("{\"id\":1}")["id"])'	Dummy request includes version ID and method.	Use actual negotiated transport.
+MCP & Agent Workflows	Tool schema	python3	python3 -c 'import json; print(json.dumps({"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}))'	python3 -c 'print(isinstance("example",str))'	Dummy schema and value are shown.	Validate actual schema and approval policy.
+MCP & Agent Workflows	Tool result evidence	git	git diff --name-only	git diff --check	Observed changed paths and checks are explicit.	Separate tool evidence from narrative.
+MCP & Agent Workflows	Stdio readiness	node	node -p 'process.arch'	command -v npm	Runtime architecture and npm availability are visible.	Review server origin and permissions.
+MCP & Agent Workflows	Agent capability boundary	aksara-agents	aksara-agents doctor	git status --short	Runtime readiness differs from repository state.	Do not infer cloud model health.
+MCP & Agent Workflows	Execution consent	git	git rev-parse --show-toplevel	git status --short	Target and baseline are explicit.	Approve only the specific action.
