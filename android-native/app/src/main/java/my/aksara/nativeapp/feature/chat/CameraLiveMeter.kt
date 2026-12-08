@@ -47,13 +47,15 @@ internal object CameraLiveMath {
 
 /** Meter at 2 Hz; optional object inference at most every 1.5 seconds. No retained frames or upload. */
 internal class CameraLiveMeter(context: Context, private val onSample: (CameraLiveQuality) -> Unit,
-    private val onObjects: ((List<String>) -> Unit)? = null, private val onVisionError: ((Throwable) -> Unit)? = null
+    private val onObjects: ((List<String>) -> Unit)? = null, private val onVisionError: ((Throwable) -> Unit)? = null,
+    private val onFocus: ((CameraFocusKey?) -> Unit)? = null
 ) : ImageAnalysis.Analyzer, AutoCloseable {
     private val app = context.applicationContext
     private var detector: ObjectDetector? = null
     private var objectFailed = false
     private var lastObjectSample = 0L
     private val tracks = CameraRegionTracker()
+    private var targetId:Int?=null
     @Volatile private var stopped = false
     fun stop() { stopped = true }
     override fun close() { stopped = true; detector?.close(); detector = null }
@@ -68,7 +70,7 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
             val rect = image.cropRect
             CameraLiveMath.sample(plane.buffer, plane.rowStride, plane.pixelStride,
                 rect.left, rect.top, rect.width(), rect.height())?.let(onSample)
-            if (onObjects != null && !objectFailed && !stopped && now-lastObjectSample >= 1500) {
+            if ((onObjects != null || onFocus!=null) && !objectFailed && !stopped && now-lastObjectSample >= if(onFocus!=null)750L else 1500L) {
                 lastObjectSample = now
                 try {
                     val active = detector ?: CameraObjectVision.open(app).also { detector = it }
@@ -86,8 +88,19 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                                     val box = CameraTrackBox(b.left/upright.width,b.top/upright.height,b.right/upright.width,b.bottom/upright.height)
                                     if (!box.valid) null else CameraTrackDetection(cat.categoryName(),box,cat.score())
                                 }
-                                val labels = tracks.update(detections).take(5).map { it.label + " #" + it.id }
-                                if (!stopped) onObjects.invoke(labels)
+                                val current=tracks.update(detections)
+                                val labels = current.take(5).map { it.label + " #" + it.id }
+                                if (!stopped) {
+                                    onObjects?.invoke(labels)
+                                    if(onFocus!=null){
+                                        val target=current.firstOrNull{it.id==targetId}?:current.firstOrNull()
+                                        targetId=target?.id
+                                        onFocus.invoke(target?.box?.let{box->
+                                            CameraFocusKey(now*1000L,((box.left+box.right)/2).coerceIn(0f,1f),(1f-(box.top+box.bottom)/2).coerceIn(0f,1f),
+                                                ((box.right-box.left)*.7f).coerceIn(.06f,.9f),((box.bottom-box.top)*.7f).coerceIn(.06f,.9f))
+                                        })
+                                    }
+                                }
                             } finally { input.close() }
                         } finally { if (upright !== source) upright.recycle() }
                     } finally { source.recycle() }
