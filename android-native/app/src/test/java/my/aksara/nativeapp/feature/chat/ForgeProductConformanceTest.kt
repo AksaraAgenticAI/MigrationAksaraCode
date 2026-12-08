@@ -122,4 +122,26 @@ class ForgeProductConformanceTest {
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"approved":true}"""))
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"endpoint":"https://other.test"}"""))
     }
+
+    @Test fun durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts() {
+        val states = listOf("queued","running","recoverable","interrupted","complete","partial","failed")
+        for (state in states) for (artifact in listOf(false,true)) for (checkpoint in listOf(false,true)) {
+            val entry = AutonomousTaskQueue.Entry("fixture", "/agent local: fixture", 1, state)
+            val actual = AutonomousTaskQueue.recoveryState(entry, artifact, checkpoint)
+            if (state != "queued") assertNotEquals("queued", actual)
+            if (!artifact && state in listOf("complete","partial")) assertEquals("interrupted", actual)
+            if (!artifact && state in listOf("running","interrupted","recoverable"))
+                assertEquals(if (checkpoint) "recoverable" else "interrupted", actual)
+            if (state in listOf("queued","failed")) assertEquals(state, actual)
+            if (artifact && state in listOf("running","interrupted","recoverable")) assertEquals("complete", actual)
+        }
+        val entries = listOf(
+            AutonomousTaskQueue.Entry("a","/agent local: a",0),
+            AutonomousTaskQueue.Entry("b","/agent local: b",2,"running"),
+            AutonomousTaskQueue.Entry("c","/agent local: c",2),
+            AutonomousTaskQueue.Entry("d","/agent local: d",2),
+            AutonomousTaskQueue.Entry("e","/agent local: e",1,"complete")
+        )
+        assertEquals(listOf("c","d","a"), AutonomousTaskQueue.ordered(entries).map { it.id })
+    }
 }
