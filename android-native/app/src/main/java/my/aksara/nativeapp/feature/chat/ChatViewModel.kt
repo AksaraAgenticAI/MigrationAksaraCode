@@ -55,6 +55,7 @@ internal object ChatResponseLifecycle {
     }
 }
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
+    internal val ambient=AmbientController(app)
     private val api = ChatApi(BuildConfig.API_ORIGIN)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovalState = MutableStateFlow<McpChatTools.Approval?>(null)
@@ -296,6 +297,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if(!enabled){
+            ambient.clearLocal()
             deviceLink.stopShared()
             NativeThinkingBenchmark(getApplication<Application>()).clear()
             NativeRuntimeBus.clearSkillMetrics()
@@ -327,6 +329,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         journeyGeneration++
         activeAttachment=null
         mutable.update { current ->
@@ -340,11 +343,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         activeAttachment=null
         val selected = groupSessions(state.value.archive, state.value.sessionStarts)
             .firstOrNull { it.startId == startId } ?: return
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         mutable.update { clearAnswerDiagnostics(it.copy(messages = selected.messages,
             nextJourney = null, error = null, resumedFromHistory = true)) }
     }
     fun clearScreen():Boolean {
         if (!state.value.loaded || state.value.busy || archiveMutation) return false
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         activeAttachment=null
         journeyGeneration++
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
@@ -440,6 +445,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val prior=state.value.messages
             val user=Message(UUID.randomUUID().toString(),"user",row?.question ?: question)
             val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
+            ambient.state.value?.let{ambient.consume(it.epoch)}
             mutable.update {it.copy(messages=messages,
                 sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
                 resumedFromHistory=false,
@@ -448,7 +454,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun send(question: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = ""): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = ""): Boolean {
         if(question.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true) && !BuildConfig.NATIVE_CORE_ENABLED){
             mutable.update { it.copy(error="Vision Search memerlukan Native Gateway aktif. Analisis imej biasa masih boleh digunakan.") }
             return false
@@ -519,6 +525,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val user = Message(UUID.randomUUID().toString(), "user", question+note)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true)
+        val acceptedAmbient=if(!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
+            !question.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
+        ambient.rememberReply(user.id,acceptedAmbient)
+        ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId = UUID.randomUUID().toString()
         activeRequestId = requestId
         if (newAttachment) activeAttachment=effective
@@ -1039,6 +1049,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
                 }
+                // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
+                // Do not add it to persisted history, recall, summary or derived indexes.
+                val ambientReply=if(!isolatedContext)acceptedAmbient else ""
                 val payload = WebBrainBridge.chatPayload(
                     question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                         val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(getApplication<Application>()) }
@@ -1055,7 +1068,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     learningLedger=savedContext.learning,semanticTopics=semanticTopics,
                     historyAlreadySelected=semanticContextEngine != null,
                     skillContext=if(BuildConfig.NATIVE_CORE_ENABLED)pluginContext else "",
-                    personalContextLimits=personalContextLimits
+                    personalContextLimits=personalContextLimits,
+                    ambientReply=ambientReply
                 )
                 if(BuildConfig.NATIVE_CORE_ENABLED){
                     if(nativeEligible&&episode==null){
@@ -1368,8 +1382,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val question = revisedQuestion.trim()
         if (question.isBlank()) return false
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
+        val originalAmbient=ambient.replyForRetry(userId)
+        val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
         openBranch(prefix)
-        return send(question)
+        return send(question,ambientContext=replyContext)
     }
 
     /** Regeneration creates an independent answer to the original user question. */
@@ -1401,6 +1417,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun openBranch(copied: List<Message>) {
+        ambient.state.value?.let{ambient.hide(it.epoch)}
         activeAttachment = null
         savedContext = savedContext.copy(sessionFirstId = "", summary = "",
             summarizedThrough = 0, thoughtLedger = emptyList())
@@ -1550,6 +1567,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 contextMutex.withLock {
                     pendingMutex.withLock {
                         store.save(emptyList(),emptyList())
+                        ambient.clearLocal()
                         // Reflect each committed deletion immediately. A later storage failure
                         // must not leave deleted conversations available to a subsequent save.
                         activeAttachment=null

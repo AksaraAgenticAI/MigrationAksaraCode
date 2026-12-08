@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
     private var startupPulse: AnimatorSet? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)
         my.aksara.nativeapp.feature.chat.CameraVisionDiagnostics.install(this)
         permissionAttempted.addAll(savedInstanceState?.getStringArrayList("aksara_permission_attempted").orEmpty())
         currentPermissionGroup=savedInstanceState?.getStringArrayList("aksara_permission_current").orEmpty()

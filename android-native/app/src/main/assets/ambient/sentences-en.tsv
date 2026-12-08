@@ -1,0 +1,100 @@
+en-temporal-late-1	temporal	late	en-temporal-late-1	Q	It's {time}. Still awake?
+en-temporal-late-2	temporal	late	en-temporal-late-2	S	If you're working the night shift, I hope it goes smoothly.
+en-temporal-late-3	temporal	late	en-temporal-late-3	S	The world can wait if you need some rest.
+en-temporal-late-4	temporal	late	en-temporal-late-4	Q	Is there an idea keeping you up tonight?
+en-temporal-late-5	temporal	late	en-temporal-late-5	S	You don't have to finish everything before sunrise.
+en-temporal-morning-1	temporal	morning	en-temporal-morning-1	Q	Good morning! Have you had breakfast?
+en-temporal-morning-2	temporal	morning	en-temporal-morning-2	Q	What's the first thing you'd like to tackle today?
+en-temporal-morning-3	temporal	morning	en-temporal-morning-3	S	A new morning doesn't need a perfect plan.
+en-temporal-morning-4	temporal	morning	en-temporal-morning-4	S	Hope you have a little time for yourself today.
+en-temporal-morning-5	temporal	morning	en-temporal-morning-5	Q	Is there anything you're looking forward to?
+en-temporal-noon-1	temporal	noon	en-temporal-noon-1	Q	It's lunchtime. Have you eaten yet?
+en-temporal-noon-2	temporal	noon	en-temporal-noon-2	S	A short break can fit into a busy afternoon.
+en-temporal-noon-3	temporal	noon	en-temporal-noon-3	Q	What sounds good for lunch today?
+en-temporal-noon-4	temporal	noon	en-temporal-noon-4	S	If you've been working all morning, give yourself a moment to rest.
+en-temporal-noon-5	temporal	noon	en-temporal-noon-5	Q	How has your day been so far?
+en-temporal-afternoon-1	temporal	afternoon	en-temporal-afternoon-1	Q	Good afternoon. How's your day going?
+en-temporal-afternoon-2	temporal	afternoon	en-temporal-afternoon-2	Q	What would you like to finish before evening?
+en-temporal-afternoon-3	temporal	afternoon	en-temporal-afternoon-3	S	If you're heading home later, have a safe journey.
+en-temporal-afternoon-4	temporal	afternoon	en-temporal-afternoon-4	S	There's still room for one interesting idea today.
+en-temporal-afternoon-5	temporal	afternoon	en-temporal-afternoon-5	Q	Have you had a chance to take a break?
+en-temporal-evening-1	temporal	evening	en-temporal-evening-1	Q	Good evening. Have you had dinner?
+en-temporal-evening-2	temporal	evening	en-temporal-evening-2	Q	What are your plans for tonight?
+en-temporal-evening-3	temporal	evening	en-temporal-evening-3	S	If you're just getting home, I hope you can unwind.
+en-temporal-evening-4	temporal	evening	en-temporal-evening-4	S	The evening doesn't have to belong entirely to work.
+en-temporal-evening-5	temporal	evening	en-temporal-evening-5	Q	What's one thing worth remembering about today?
+en-temporal-night-1	temporal	night	en-temporal-night-1	Q	It's getting late. Ready to call it a day?
+en-temporal-night-2	temporal	night	en-temporal-night-2	S	If tomorrow starts early, leave some room for sleep.
+en-temporal-night-3	temporal	night	en-temporal-night-3	Q	Anything you'd like to jot down before bed?
+en-temporal-night-4	temporal	night	en-temporal-night-4	S	We can continue another day if you need rest.
+en-temporal-night-5	temporal	night	en-temporal-night-5	S	Hope tonight gives you a quiet moment.
+en-philosophy-philosophy-1	philosophy	philosophy	en-philosophy-philosophy-1	Q	Is freedom meaningful without responsibility?
+en-philosophy-philosophy-2	philosophy	philosophy	en-philosophy-philosophy-2	Q	What makes a choice truly yours?
+en-philosophy-philosophy-3	philosophy	philosophy	en-philosophy-philosophy-3	S	Some questions become more interesting when we stop looking for a simple answer.
+en-philosophy-philosophy-4	philosophy	philosophy	en-philosophy-philosophy-4	Q	Can two contradictory perspectives both teach us something?
+en-philosophy-philosophy-5	philosophy	philosophy	en-philosophy-philosophy-5	Q	What would change your mind about a deeply held belief?
+en-emotional-emotional-1	emotional	emotional	en-emotional-emotional-1	S	You can choose how much you want to share today.
+en-emotional-emotional-2	emotional	emotional	en-emotional-emotional-2	S	Not every conversation needs an immediate solution.
+en-emotional-emotional-3	emotional	emotional	en-emotional-emotional-3	Q	Would you prefer to talk something through or explore a different subject?
+en-emotional-emotional-4	emotional	emotional	en-emotional-emotional-4	S	There's room here for thoughts that are still taking shape.
+en-emotional-emotional-5	emotional	emotional	en-emotional-emotional-5	S	We can keep things light if that's what suits you.
+en-health-health-1	health	health	en-health-health-1	Q	Have you had some water recently?
+en-health-health-2	health	health	en-health-health-2	S	If you've been sitting for a while, a comfortable stretch might be welcome.
+en-health-health-3	health	health	en-health-health-3	S	Taking a break doesn't have to be earned.
+en-health-health-4	health	health	en-health-health-4	Q	What's a small habit that makes your day easier?
+en-health-health-5	health	health	en-health-health-5	S	A few minutes away from the screen can be a pleasant change.
+en-creative-creative-1	creative	creative	en-creative-creative-1	Q	Imagine a story beginning with an unopened letter. What happens next?
+en-creative-creative-2	creative	creative	en-creative-creative-2	S	An ordinary street can hide a hundred different stories.
+en-creative-creative-3	creative	creative	en-creative-creative-3	Q	What image would you turn into a poem today?
+en-creative-creative-4	creative	creative	en-creative-creative-4	S	Try describing silence without using the word quiet.
+en-creative-creative-5	creative	creative	en-creative-creative-5	Q	What would a painting of your favorite season look like?
+en-science-science-1	science	science	en-science-science-1	Q	What would happen to time near a black hole?
+en-science-science-2	science	science	en-science-science-2	S	Nature often solves problems in surprisingly elegant ways.
+en-science-science-3	science	science	en-science-science-3	Q	Which scientific mystery would you most like to understand?
+en-science-science-4	science	science	en-science-science-4	S	A good explanation makes room for what we don't yet know.
+en-science-science-5	science	science	en-science-science-5	Q	What experiment would you design if resources weren't a limitation?
+en-weather-weather-1	weather	weather	en-weather-weather-1	Q	The latest available weather reading is {weather}. Any plans to go outside?
+en-weather-weather-2	weather	weather	en-weather-weather-2	S	The cached weather report says {weather}; check local conditions before setting out.
+en-weather-weather-3	weather	weather	en-weather-weather-3	S	The latest available reading is {weather}. A little flexibility might help with outdoor plans.
+en-weather-weather-4	weather	weather	en-weather-weather-4	S	Weather information currently available: {weather}.
+en-weather-weather-5	weather	weather	en-weather-weather-5	Q	The recent reported conditions are {weather}. How does that fit your plans?
+en-prayer-prayer-1	prayer	prayer	en-prayer-prayer-1	S	For Muslim users, the cached local timetable indicates that {prayer} is approaching.
+en-prayer-prayer-2	prayer	prayer	en-prayer-prayer-2	S	If you observe Muslim prayers, {prayer} is coming up according to the available schedule.
+en-prayer-prayer-3	prayer	prayer	en-prayer-prayer-3	S	A reminder for those who pray: the verified timetable has {prayer} approaching.
+en-prayer-prayer-4	prayer	prayer	en-prayer-prayer-4	S	For those observing Muslim prayers, you may want to make time for {prayer} soon.
+en-prayer-prayer-5	prayer	prayer	en-prayer-prayer-5	S	The local timetable indicates {prayer} is near. A gentle reminder for Muslim users.
+en-humour-humour-1	humour	humour	en-humour-humour-1	Q	If a cat ran a company, what would its first policy be?
+en-humour-humour-2	humour	humour	en-humour-humour-2	S	A to-do list is remarkably good at becoming another task.
+en-humour-humour-3	humour	humour	en-humour-humour-3	Q	What invention would make absolutely no sense but still be fun?
+en-humour-humour-4	humour	humour	en-humour-humour-4	S	Imagine an alarm clock applying for annual leave.
+en-humour-humour-5	humour	humour	en-humour-humour-5	Q	What would your coffee complain about if it could speak?
+en-memory-memory-1	memory	memory	en-memory-memory-1	Q	Would you like to revisit an earlier idea or start somewhere new?
+en-memory-memory-2	memory	memory	en-memory-memory-2	S	We can return to something you've explored before, if you choose.
+en-memory-memory-3	memory	memory	en-memory-memory-3	S	Earlier ideas don't have to dictate today's conversation.
+en-memory-memory-4	memory	memory	en-memory-memory-4	Q	Is there a subject you'd like to look at from a different angle?
+en-memory-memory-5	memory	memory	en-memory-memory-5	S	You decide whether an old topic is still worth exploring.
+en-continuity-continuity-1	continuity	continuity	en-continuity-continuity-1	Q	Want to pick up where we left off?
+en-continuity-continuity-2	continuity	continuity	en-continuity-continuity-2	S	We can continue the earlier discussion or change direction entirely.
+en-continuity-continuity-3	continuity	continuity	en-continuity-continuity-3	S	No need to repeat the whole story if you want to continue.
+en-continuity-continuity-4	continuity	continuity	en-continuity-continuity-4	Q	Which part of the earlier conversation would you like to explore?
+en-continuity-continuity-5	continuity	continuity	en-continuity-continuity-5	S	There's always room to reconsider a previous idea.
+en-calendar-calendar-1	calendar	calendar	en-calendar-calendar-1	Q	Happy {day}. What's on your mind today?
+en-calendar-calendar-2	calendar	calendar	en-calendar-calendar-2	S	It's {day}; no need to solve the entire week at once.
+en-calendar-calendar-3	calendar	calendar	en-calendar-calendar-3	Q	What would make this {day} a satisfying day?
+en-calendar-calendar-4	calendar	calendar	en-calendar-calendar-4	S	There's room for a small change this {day}.
+en-calendar-calendar-5	calendar	calendar	en-calendar-calendar-5	S	Hope your {day} leaves space for something you enjoy.
+en-session-session-1	session	session	en-session-session-1	Q	Welcome back. What's on your mind?
+en-session-session-2	session	session	en-session-session-2	S	We can start with a question, a story or a small idea.
+en-session-session-3	session	session	en-session-session-3	Q	What would you like to explore today?
+en-session-session-4	session	session	en-session-session-4	S	Good to have you here. No formal agenda required.
+en-session-session-5	session	session	en-session-session-5	S	We can take the conversation wherever you choose.
+en-device-device-1	device	device	en-device-device-1	S	Your device reports {battery}% battery. You may want to save important work.
+en-device-device-2	device	device	en-device-device-2	Q	Battery is at {battery}%. Is a charger nearby?
+en-device-device-3	device	device	en-device-device-3	S	The system reports {battery}% remaining; consider charging when convenient.
+en-device-device-4	device	device	en-device-device-4	S	At {battery}% battery, a short conversation may be more practical.
+en-device-device-5	device	device	en-device-device-5	S	Your battery reading is {battery}%. No need to rush if a charger is available.
+en-reflection-reflection-1	reflection	reflection	en-reflection-reflection-1	Q	What ordinary thing deserves more attention?
+en-reflection-reflection-2	reflection	reflection	en-reflection-reflection-2	S	Sometimes a better question is more useful than a quick answer.
+en-reflection-reflection-3	reflection	reflection	en-reflection-reflection-3	Q	What would you notice if you looked at today from another perspective?
+en-reflection-reflection-4	reflection	reflection	en-reflection-reflection-4	S	Curiosity doesn't require a grand purpose.
+en-reflection-reflection-5	reflection	reflection	en-reflection-reflection-5	Q	Which small discovery has surprised you recently?
