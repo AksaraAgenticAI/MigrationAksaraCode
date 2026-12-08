@@ -584,7 +584,9 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
-    LaunchedEffect(overlay) { onOverlayVisibilityChange(overlay!=null) }
+    val modalFocus by aksaraModalFocusProgress(overlay!=null)
+    val focusVisible=overlay!=null || modalFocus>.001f
+    LaunchedEffect(focusVisible) { onOverlayVisibilityChange(focusVisible) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -805,7 +807,6 @@ const val WelcomeText = "Good to see you, curious mind."
         // Only the actual content (and open overlays) follows the keyboard inset.
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
-            val modalFocus by aksaraModalFocusProgress(overlay!=null)
             // Capture the full foreground only while a modal actually samples it.
             Box(Modifier.fillMaxSize().then(if(overlay!=null || modalFocus>.001f) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
