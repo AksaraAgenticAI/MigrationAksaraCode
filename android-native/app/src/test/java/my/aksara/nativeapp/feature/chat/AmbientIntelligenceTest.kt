@@ -1,0 +1,64 @@
+package my.aksara.nativeapp.feature.chat
+
+import java.io.File
+import java.time.ZonedDateTime
+import kotlin.random.Random
+import org.junit.Assert.*
+import org.junit.Test
+
+class AmbientIntelligenceTest {
+    private val snapshot=AmbientSnapshot(ZonedDateTime.parse("2026-12-08T13:00:00+08:00[Asia/Kuala_Lumpur]"),null,null,null,false,false)
+
+    private fun catalog():List<AmbientSentence> {
+        val file=listOf(File("src/main/assets/ambient/sentences-ms.tsv"),File("app/src/main/assets/ambient/sentences-ms.tsv"),File("android-native/app/src/main/assets/ambient/sentences-ms.tsv")).first{it.isFile}
+        return file.readLines().map{requireNotNull(AmbientSelection.parse(it))}
+    }
+    @Test fun catalogHasExactCountsAndUniqueIdsAndText() {
+        val rows=catalog()
+        assertEquals(3000,rows.size)
+        assertEquals(3000,rows.map{it.id}.toSet().size)
+        assertEquals(3000,rows.map{it.text}.toSet().size)
+        assertEquals(mapOf("temporal" to 350,"philosophy" to 300,"emotional" to 300,"health" to 250,
+            "creative" to 250,"science" to 250,"weather" to 200,"prayer" to 200,"humour" to 200,"memory" to 150,
+            "continuity" to 150,"calendar" to 150,"session" to 100,"device" to 100,"reflection" to 50),
+            rows.groupingBy{it.category}.eachCount())
+    }
+    @Test fun offlineOpeningDoesNotInventWeatherPrayerOrPersonalMemory() {
+        val rows=catalog()
+        repeat(50){seed->
+            val selected=AmbientSelection.select(rows,snapshot,emptyList(),Random(seed))
+            assertEquals(3,selected.size)
+            assertTrue(selected.none{it.category in setOf("weather","prayer","device","memory","continuity")})
+            assertTrue(selected.count{it.question}<=1)
+            assertEquals(selected.size,selected.map{it.category}.distinct().size)
+            assertTrue(selected.all{!AmbientSelection.render(it,snapshot).contains("{")})
+            assertTrue(selected.filter{it.category=="temporal"}.all{it.gate=="noon"})
+        }
+    }
+    @Test fun contextEligibilityRequiresActualEvidenceAndMemoryConsent() {
+        val rows=catalog()
+        val available=snapshot.copy(weather="27°C",prayer="Asar",battery=12,memoryAllowed=true,hasHistory=true)
+        for(category in listOf("weather","prayer","device","memory","continuity")){
+            val row=rows.first{it.category==category}
+            assertFalse(AmbientSelection.eligible(row,snapshot))
+            assertTrue(AmbientSelection.eligible(row,available))
+            assertFalse(AmbientSelection.render(row,available).contains("{"))
+        }
+        assertFalse(AmbientSelection.eligible(rows.first{it.category=="memory"},available.copy(memoryAllowed=false)))
+    }
+    @Test fun recentSentencesAreNotImmediatelyRepeated() {
+        val rows=catalog()
+        val first=AmbientSelection.select(rows,snapshot,emptyList(),Random(1))
+        val second=AmbientSelection.select(rows,snapshot,first.map{it.id},Random(1))
+        assertTrue(first.map{it.id}.intersect(second.map{it.id}.toSet()).isEmpty())
+        assertTrue(first.map{it.topic}.intersect(second.map{it.topic}.toSet()).isEmpty())
+    }
+    @Test fun responseBridgeContainsOnlyRevealedCurrentOpening() {
+        val opening=AmbientOpening(1,"assistant-1",0,listOf(AmbientBubble("a","Dah makan?"),AmbientBubble("b","Belum dipaparkan")),revealed=1)
+        assertEquals("Dah makan?",opening.replyContext("assistant-1","Belum"))
+        assertEquals("",opening.replyContext("other","Belum"))
+        assertEquals("",opening.replyContext("assistant-1","/umum berita"))
+        assertEquals("",opening.copy(consumed=true).replyContext("assistant-1","Belum"))
+        assertEquals("",opening.copy(revealed=0).replyContext("assistant-1","Belum"))
+    }
+}
