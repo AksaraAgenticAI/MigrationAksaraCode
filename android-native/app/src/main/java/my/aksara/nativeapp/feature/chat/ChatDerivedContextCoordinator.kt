@@ -1,0 +1,111 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.app.Application
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import my.aksara.nativeapp.core.storage.Message
+
+/** Owns optional local embedding runtime and derived indexes.
+ * Encrypted canonical memory remains in SessionContextStore/SessionStore.
+ * Erasure uses the existing ViewModel coroutine scope. */
+internal class ChatDerivedContextCoordinator(
+    private val app: Application,
+    private val scope: CoroutineScope,
+    private val onEmbeddingPrepare: () -> Unit,
+    private val onClearFailure: () -> Unit
+) {
+    private val semanticVectorIndex = my.aksara.nativeapp.core.storage.VectorIndexStore(app)
+    private val knowledgeGraphStore = my.aksara.engine.knowledgegraph.SqliteKnowledgeGraphStore(app)
+    private val embeddingInstallMutex = Mutex()
+    private var unifiedContextEngine: UnifiedContextEngine? = null
+    private var indexedContextFingerprint: String? = null
+    private var indexClearJob: Job? = null
+    private val derivedIndexMutex = Mutex()
+
+    /** Canonical sessions are authoritative; derived recall can always be rebuilt. */
+    suspend fun clearDerivedContext() {
+        indexedContextFingerprint = null
+        derivedIndexMutex.withLock {
+            withContext(Dispatchers.IO + NonCancellable) {
+                val vector = runCatching { semanticVectorIndex.clear() }
+                val graph = runCatching { knowledgeGraphStore.clear() }
+                vector.getOrThrow()
+                graph.getOrThrow()
+            }
+        }
+    }
+
+    suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? =
+        embeddingInstallMutex.withLock {
+            unifiedContextEngine?.let { return@withLock it }
+            if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
+            if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
+            var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
+                .createIfInstalled(app)
+            if (runtime == null) {
+                // Assets are already packaged in the APK; this only copies them locally.
+                onEmbeddingPrepare()
+                my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
+                if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
+                runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
+                    .createIfInstalled(app)
+            }
+            val ready = runtime ?: return@withLock null
+            UnifiedContextEngine(
+                semanticVectorIndex,
+                ready,
+                my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION,
+                knowledgeGraphStore
+            ).also { unifiedContextEngine = it }
+        }
+
+    fun scheduleClear() {
+        indexedContextFingerprint = null
+        val previousClear = indexClearJob
+        indexClearJob = scope.launch {
+            previousClear?.join()
+            try { clearDerivedContext() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { onClearFailure() }
+        }
+    }
+
+    suspend fun awaitPendingClear() { indexClearJob?.join() }
+
+    suspend fun retrieve(
+        engine: UnifiedContextEngine,
+        completed: List<Message>,
+        question: String,
+        fingerprint: String,
+        maxHistoryChars: Int,
+        maxHistoryTurns: Int
+    ): UnifiedContextEngine.RetrievedContext = derivedIndexMutex.withLock {
+        if (indexedContextFingerprint != fingerprint) {
+            engine.rebuildIndex(completed, memoryEnabled = true)
+            indexedContextFingerprint = fingerprint
+        }
+        engine.retrieve(completed, question, "", memoryEnabled = true,
+            maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns)
+    }
+
+    suspend fun indexCompletedTurn(
+        engine: UnifiedContextEngine?,
+        completed: List<Message>,
+        user: Message,
+        assistant: Message
+    ) {
+        derivedIndexMutex.withLock {
+            val indexed = engine?.indexCompletedTurn(user, assistant, memoryEnabled = true) == true
+            indexedContextFingerprint = if (indexed) ChatContextFingerprint.compute(completed + user + assistant) else null
+        }
+    }
+
+    fun invalidateFingerprint() { indexedContextFingerprint = null }
+
+    fun resetEngine() {
+        runCatching { unifiedContextEngine?.close() }
+        unifiedContextEngine = null
+        indexedContextFingerprint = null
+    }
+}

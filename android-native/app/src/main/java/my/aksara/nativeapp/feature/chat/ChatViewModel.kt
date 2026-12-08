@@ -32,26 +32,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
-    private val semanticVectorIndex = my.aksara.nativeapp.core.storage.VectorIndexStore(app)
-    private val knowledgeGraphStore = my.aksara.engine.knowledgegraph.SqliteKnowledgeGraphStore(app)
-    private val embeddingInstallMutex = Mutex()
-    private var unifiedContextEngine: UnifiedContextEngine? = null
-    private var indexedContextFingerprint: String? = null
-    private var indexClearJob: Job? = null
-    private val derivedIndexMutex = Mutex()
-
-    /** Canonical sessions are authoritative; derived recall can always be rebuilt. */
-    private suspend fun clearDerivedContext() {
-        indexedContextFingerprint = null
-        derivedIndexMutex.withLock {
-            withContext(Dispatchers.IO + NonCancellable) {
-                val vector = runCatching { semanticVectorIndex.clear() }
-                val graph = runCatching { knowledgeGraphStore.clear() }
-                vector.getOrThrow()
-                graph.getOrThrow()
-            }
-        }
-    }
     private val pendingStore = PendingDraftStore(app)
     private val pendingMutex = Mutex()
     private var pendingReadable = true
@@ -90,6 +70,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var providerRefreshIsProbe = false
     private var storageReadable = true
     private var activeAttachment: ActiveAttachment? = null
+    private val derivedContext = ChatDerivedContextCoordinator(
+        app, viewModelScope,
+        onEmbeddingPrepare = { mutable.update { it.copy(responsePhase = "embedding_prepare") } },
+        onClearFailure = { mutable.update { it.copy(error = "Indeks memori belum dapat dipadam. Cuba matikan memori semula.") } }
+    )
+    private suspend fun clearDerivedContext() = derivedContext.clearDerivedContext()
     private val deviceLink = ChatDeviceLinkController(
         app, viewModelScope, nativeBridge,
         canPoll = { !state.value.busy && !archiveMutation },
@@ -176,30 +162,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         refreshProviders()
     }
     fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
-    private suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? =
-        embeddingInstallMutex.withLock {
-            unifiedContextEngine?.let { return@withLock it }
-            val app = getApplication<Application>()
-            if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
-            if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
-            var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
-                .createIfInstalled(getApplication<Application>())
-            if (runtime == null) {
-                // Assets are already packaged in the APK; this only copies them locally.
-                mutable.update { it.copy(responsePhase = "embedding_prepare") }
-                my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
-                if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
-                runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
-                    .createIfInstalled(app)
-            }
-            val ready = runtime ?: return@withLock null
-            UnifiedContextEngine(
-                semanticVectorIndex,
-                ready,
-                my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION,
-                knowledgeGraphStore
-            ).also { unifiedContextEngine = it }
-        }
+    private suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? = derivedContext.ensureUnifiedContextEngine()
 
     private fun contextFingerprint(messages: List<Message>): String = ChatContextFingerprint.compute(messages)
 
@@ -252,14 +215,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             deviceLink.stopShared()
             NativeThinkingBenchmark(getApplication<Application>()).clear()
             NativeRuntimeBus.clearSkillMetrics()
-            indexedContextFingerprint = null
-            val previousClear = indexClearJob
-            indexClearJob = viewModelScope.launch {
-                previousClear?.join()
-                try { clearDerivedContext() }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { mutable.update { it.copy(error = "Indeks memori belum dapat dipadam. Cuba matikan memori semula.") } }
-            }
+            derivedContext.scheduleClear()
         }
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(8000),
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
@@ -919,7 +875,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch (_: Exception) { mutable.update { it.copy(summaryStatus = "unavailable") } }
                     }
                 }
-                indexClearJob?.join()
+                derivedContext.awaitPendingClear()
                 val personalContextLimits=personalRoute?.let{(access,credential)->
                     PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length)
                 }
@@ -936,15 +892,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         if (engine != null) {
                             val fingerprint = contextFingerprint(completed)
                             val retrievalStarted = android.os.SystemClock.elapsedRealtime()
-                            val retrieval = derivedIndexMutex.withLock {
-                                if (indexedContextFingerprint != fingerprint) {
-                                    engine.rebuildIndex(completed, memoryEnabled = true)
-                                    indexedContextFingerprint = fingerprint
-                                }
-                                engine.retrieve(completed, question, "", memoryEnabled = true,
-                                    maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
-                                    maxHistoryTurns = personalContextLimits?.turns ?: 24)
-                            }
+                            val retrieval = derivedContext.retrieve(engine, completed, question, fingerprint,
+                                maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
+                                maxHistoryTurns = personalContextLimits?.turns ?: 24)
                             mutable.update { it.copy(
                                 lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
                                 lastSemanticMatches = retrieval.semanticMatches.size,
@@ -958,16 +908,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (_: Exception) {
                         // E5 is an optional local enhancement. Existing bounded context remains authoritative.
                         semanticContextEngine = null
-                        runCatching { unifiedContextEngine?.close() }
-                        unifiedContextEngine = null
-                        indexedContextFingerprint = null
+                        derivedContext.resetEngine()
                         inferenceHistory = completed
                     } catch (_: LinkageError) {
                         // Unsupported/missing native ABI must fall back instead of breaking chat.
                         semanticContextEngine = null
-                        runCatching { unifiedContextEngine?.close() }
-                        unifiedContextEngine = null
-                        indexedContextFingerprint = null
+                        derivedContext.resetEngine()
                         inferenceHistory = completed
                     }
                 }
@@ -1191,15 +1137,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             text = finished.reply, incomplete = false,
                             provider = finished.provider, model = finished.model
                         )
-                        derivedIndexMutex.withLock {
-                            val indexed = semanticContextEngine?.indexCompletedTurn(user, completedAssistant, memoryEnabled = true) == true
-                            indexedContextFingerprint = if (indexed) contextFingerprint(completed + user + completedAssistant) else null
-                        }
+                        derivedContext.indexCompletedTurn(semanticContextEngine, completed, user, completedAssistant)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         // Index failure never invalidates the completed canonical chat turn.
-                        indexedContextFingerprint = null
+                        derivedContext.invalidateFingerprint()
                     }
                 }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
@@ -1412,7 +1355,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Clear derived records before committing deletion. On a failure the
                 // canonical archive is still intact and can rebuild the index.
                 check(contextReadable) { "Konteks tersulit belum dapat dibaca." }
-                indexClearJob?.join()
+                derivedContext.awaitPendingClear()
                 clearDerivedContext()
                 // The derived summary must be durable BEFORE deleting its canonical owner.
                 // If archive save fails afterwards, the original messages still exist and
@@ -1515,7 +1458,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).clearRegistrations() }
             workspaceCheckpointJob?.cancelAndJoin()
             workspaceCheckpointMutex.withLock { store.clearWorkspaceCheckpoint() }
-            indexClearJob?.join()
+            derivedContext.awaitPendingClear()
             clearDerivedContext()
             archiveMutex.withLock {
                 contextMutex.withLock {
