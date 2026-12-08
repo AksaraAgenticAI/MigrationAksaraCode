@@ -78,6 +78,7 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
     val revealed:Int=0,val consumed:Boolean=false) {
     val visible:List<AmbientBubble> get()=bubbles.take(revealed)
     val typing:Boolean get()=!consumed&&revealed<bubbles.size
+    fun freezeRevealed():AmbientOpening = if(typing&&revealed>0)copy(bubbles=visible)else this
     fun replyContext(anchorId:String?,question:String):String {
         if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/")||
             question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
@@ -253,7 +254,7 @@ internal class AmbientController(private val app:Application) {
     fun freezeVisible(epoch:Long) {
         val current=mutable.value?:return
         if(current.epoch==epoch&&current.typing&&current.revealed>0){
-            mutable.value=current.copy(bubbles=current.visible)
+            mutable.value=current.freezeRevealed()
         }
     }
     fun consume(epoch:Long) {
