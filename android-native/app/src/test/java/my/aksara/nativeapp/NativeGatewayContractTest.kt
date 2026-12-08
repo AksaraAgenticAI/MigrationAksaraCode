@@ -190,4 +190,15 @@ class NativeGatewayContractTest {
         }
         assertEquals("search_excerpt",EvidenceIntegrity.normalizeLevel("search_excerpt",listOf("brave_search"),1))
     }
+
+    @Test fun detectedSensitiveCurrentInputNeverWidensRoutingOrPublicQuery(){
+        for(question in listOf("cari di web 4111 1111 1111 1111","cari sumber tarikh lahir","semak iban","cari sumber kad kredit")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question).put("contextFallback",true)).getJSONObject("nativePlan")
+            assertTrue(question,plan.getBoolean("private"))
+            assertFalse(question,plan.getBoolean("search"))
+            assertFalse(question,plan.getBoolean("contextFallback"))
+            assertTrue(question,plan.isNull("publicQuery"))
+            assertEquals(question,1,plan.getJSONArray("providers").length())
+        }
+    }
 }

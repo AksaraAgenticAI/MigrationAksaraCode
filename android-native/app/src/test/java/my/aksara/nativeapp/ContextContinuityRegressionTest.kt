@@ -96,4 +96,17 @@ class ContextContinuityRegressionTest {
         assertEquals(1,cloud.size)
         assertEquals("alpha design",cloud.single().user)
     }
+
+    @Test fun longRecentExchangeCannotCrowdOutRelevantEarlierCorrection(){
+        val rows=listOf(user(1,"Opening"),assistant(1,"Introduction"),
+            user(2,"Kotlin correction: kekalkan coroutine scope asal"),assistant(2,"Scope asal dikekalkan"))+
+            (3..8).flatMap{listOf(user(it,"Unrelated topic $it"),assistant(it,"Unrelated response $it"))}+
+            listOf(user(9,"x".repeat(30000)),assistant(9,"y".repeat(30000)))
+        val selected=ContextPolicy.selectHistory(rows,"Kotlin coroutine",6000,24)
+        assertTrue(selected.any{it.id=="u2"&&it.text.contains("scope asal")})
+        assertTrue(selected.any{it.id=="a2"})
+        assertTrue(selected.any{it.id=="u9"})
+        assertTrue(selected.any{it.id=="a9"})
+        assertTrue(selected.sumOf{it.text.length}<=6000)
+    }
 }

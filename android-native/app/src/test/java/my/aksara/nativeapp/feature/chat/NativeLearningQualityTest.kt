@@ -24,4 +24,12 @@ class NativeLearningQualityTest {
         repeat(110){s=AksaraContinuousLearning.reviewed(s,"",false,false,100,300)}
         assertEquals(96,s.learning.samples.size)
     }
+
+    @Test fun detectedSensitiveValuesCannotBecomeLessonsOrPreferences(){
+        for(value in listOf("4111 1111 1111 1111","alamat rumah pengguna","tarikh lahir pengguna","123456789")){
+            assertFalse(value,NativeLearningQuality.safeLesson("contoh",value))
+            assertNull(NativeLearningQuality.preference("pilihan kekal: format => "+value,SavedConversationContext())!!.updated)
+        }
+        assertTrue(NativeLearningQuality.safeLesson("Kotlin","uji coroutine secara terasing"))
+    }
 }
