@@ -31,6 +31,8 @@ jobs:
         run: |
           node --test forge/*.test.cjs
           node forge/forge.cjs validate
+          bash -n forge/visual-offline.sh
+          python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py
       - name: Forge full repository report (Forge changes only)
         id: forge-report
         if: github.event_name == 'pull_request'
@@ -66,6 +68,19 @@ jobs:
         if: steps.forge-report.outputs.generated == 'true'
         run: |
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast run -PforgeRoot="$GITHUB_WORKSPACE" -PforgeReport="$RUNNER_TEMP/forge-report/kotlin-ast.jsonl"
+      - name: Run targeted real Kotlin mutations
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath
+          python3 forge/provider-mutation.py forge/kotlin-ast/build/compiler-classpath.txt "$RUNNER_TEMP/forge-mutation-evidence/mutation.json"
+      - name: Upload Forge mutation evidence
+        if: steps.forge-report.outputs.generated == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-forge-mutation-evidence
+          path: ${{ runner.temp }}/forge-mutation-evidence/mutation.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Index Forge syntax symbols and function hotspots
         if: steps.forge-report.outputs.generated == 'true'
         run: |
