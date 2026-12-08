@@ -242,7 +242,10 @@ test("Ambient opens on application foreground and never enters the persisted tra
   assert.match(ambient,/Application\.ActivityLifecycleCallbacks/);
   assert.match(ambient,/!activity\.isChangingConfigurations/);
   assert.match(ambient,/AmbientController/);
-  assert.match(ambient,/app\.assets\.open\("ambient\/sentences-ms\.tsv"\)/);
+  assert.match(ambient,/"ambient\/sentences-ms\.tsv"/);
+  assert.match(ambient,/"ambient\/sentences-en\.tsv"/);
+  assert.match(ambient,/app\.assets\.open\(path\)/);
+  assert.match(screen,/AmbientProfile\.derive\(state\)/);
   assert.match(ambient,/AksaraChatBubble\(Message\("welcome-ambient-/);
   assert.doesNotMatch(ambient,/ChatApi|api\.post|SessionStore|indexCompletedTurn|rebuildIndex/);
   assert.match(screen,/ambientEnabled=true,ambientOpening=/);
@@ -251,4 +254,17 @@ test("Ambient opens on application foreground and never enters the persisted tra
   assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note\)/);
   assert.match(vm,/ambientReply\.isNotBlank\(\)\) question\+/);
   assert.match(vm,/ambient\.clearLocal\(\)/);
+});
+
+test("Ambient English is a separate catalog and profile never echoes memory text",()=>{
+  const file=path.join(__dirname,"../android-native/app/src/main/assets/ambient/sentences-en.tsv");
+  const rows=fs.readFileSync(file,"utf8").trimEnd().split("\n").map(line=>line.split("\t"));
+  assert.equal(rows.length,100);
+  assert.equal(new Set(rows.map(row=>row[5])).size,100);
+  assert.equal(new Set(rows.map(row=>row[1])).size,15);
+  const profile=fs.readFileSync(path.join(path.dirname(vmPath),"AmbientProfile.kt"),"utf8");
+  assert.match(profile,/ContextPolicy\.conceptTokens/);
+  assert.match(profile,/if\(!state\.memoryEnabled\)return AmbientProfile\(lang\)/);
+  assert.match(profile,/NativeSemanticRetrieval\.isPrivate/);
+  assert.doesNotMatch(profile,/ChatApi|api\.post|embed\(/);
 });
