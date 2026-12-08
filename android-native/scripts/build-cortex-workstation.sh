@@ -473,6 +473,33 @@ for name in null zero random urandom; do
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Test the real sealed cache after re-extraction, with no network and no ambient home.
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin UV_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 /opt/aksara/hermes/venv/bin/python - <<'PY' > "$delivery/hermes-offline-rebuild.txt" 2>&1
+import os, sys, json, subprocess, tempfile
+from pathlib import Path
+payload=Path("/opt/aksara/hermes")
+project=payload/"hermes-agent"
+sys.path.insert(0,str(project))
+from pm.packages import _seed_entry
+manifest=json.loads((payload/"manifest.json").read_text())
+python=(payload/manifest["runtime"]["storePython"]).resolve(strict=True)
+uvs=[p for p in (payload/"tools").glob("uv-*/**/uv") if p.is_file() and os.access(p,os.X_OK)]
+assert len(uvs)==1, f"Unexpected pinned UV executable count: {len(uvs)}"
+uv=uvs[0]
+subprocess.run([str(uv),"--version"],check=True)
+with tempfile.TemporaryDirectory(prefix="aksara-uv-rebuild-",dir="/tmp") as scratch:
+    dest=Path(scratch)/"cache"
+    dest.mkdir()
+    source=payload/"uv-cache"
+    for entry in sorted(source.iterdir(),key=lambda e:e.name!="archive-v0"):
+        if entry.name!=".seeded":
+            _seed_entry(entry,dest/entry.name,source.resolve())
+    env={**os.environ,"HOME":scratch,"UV_CACHE_DIR":str(dest),"UV_PROJECT_ENVIRONMENT":str(Path(scratch)/"venv"),"UV_PYTHON_DOWNLOADS":"never","UV_LINK_MODE":"copy"}
+    subprocess.run([str(uv),"sync","--offline","--frozen","--all-extras","--no-install-project","--python",str(python)],cwd=project,env=env,check=True,timeout=900)
+    subprocess.run([str(Path(scratch)/"venv/bin/python"),"-c","import olm, pilk, onnxruntime"],env=env,check=True,timeout=120)
+print("HERMES LOCKED DEPENDENCY OFFLINE REBUILD PASS")
+PY
+grep -qx "HERMES LOCKED DEPENDENCY OFFLINE REBUILD PASS" "$delivery/hermes-offline-rebuild.txt"
 # Simulate the owner-device missing module on the disposable re-extracted tree.
 # The shipped archive remains immutable. A repair must succeed without networking.
 sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
