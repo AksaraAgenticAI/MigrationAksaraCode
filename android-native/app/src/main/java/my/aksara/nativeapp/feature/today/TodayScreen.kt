@@ -135,7 +135,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     modifier:Modifier,label:String,onClick:()->Unit,content:@Composable BoxScope.()->Unit
 ) {
     AksaraGlassSurface(modifier.aksaraBouncyClick(onClick=onClick).semantics { contentDescription=label },
-        radius=19.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,content=content)
+        radius=19.dp,role=LiquidGlassRole.Row,border=Color.Transparent,content=content)
 }
 
 @Composable private fun TodayPending(message:String) {
@@ -467,8 +467,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
-                            AksaraText(commit.message.take(90),
-                                size=10.8f,line=14f,weight=600)
+                            AksaraText(commit.displayMessage,Modifier.fillMaxWidth(),
+                                 size=10.8f,line=14f,weight=600,maxLines=1,softWrap=false,
+                                 overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             val ciColor=when(commit.ci) {
                                 "Lulus" -> Color(0xFF87D6AD)
                                 "Gagal" -> Color(0xFFF1A5A1)
