@@ -18,9 +18,10 @@ class AttachmentSendPolicyTest {
         assertEquals(AttachmentSendPolicy.PickerRoute.Documents,AttachmentSendPolicy.pickerRoute("Dokumen"))
     }
     @Test fun pickerDoesNotOfferCodeAndEachCategoryUsesCorrectMime() {
-        assertArrayEquals(arrayOf("image/*"),AttachmentSendPolicy.mimeTypes("Foto"))
+        assertArrayEquals(arrayOf("image/*", "video/*"),AttachmentSendPolicy.mimeTypes("Foto"))
         assertArrayEquals(arrayOf("video/*"),AttachmentSendPolicy.mimeTypes("Video"))
         assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes("Audio"))
         assertTrue(AttachmentSendPolicy.mimeTypes("Dokumen").contains("application/pdf"))
+        assertTrue(AttachmentSendPolicy.mimeTypes("Dokumen").contains("audio/*"))
     }
 }
