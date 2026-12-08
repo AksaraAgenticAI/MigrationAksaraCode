@@ -228,7 +228,7 @@ internal fun McpAdaptiveContent() {
             }
         }, Modifier.fillMaxWidth(), height = 36.dp, size = 10.5f, enabled = !busy && name.isNotBlank() && endpoint.isNotBlank() && allowlist.isNotBlank())
         }
-        AksaraButton("Advanced MCP Diagnostics", { diagnosticsOpen = !diagnosticsOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+
         if (diagnosticsOpen) {
         savedServers.forEach { row ->
             AksaraButton(row.name, {
