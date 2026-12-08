@@ -812,7 +812,7 @@ const val WelcomeText = "Good to see you, curious mind."
             // Keep the wallpaper visible and the previous UI out of the modal's optical source.
             Box(Modifier.fillMaxSize()) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
-            Column(Modifier.fillMaxSize().aksaraModalForeground(focusVisible).imePadding().safeDrawingPadding()
+            Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground(focusVisible)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 Spacer(Modifier.height(5.dp))
