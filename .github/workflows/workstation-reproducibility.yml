@@ -2,7 +2,7 @@ name: Workstation independent cold-build audit
 on:
   workflow_dispatch:
   push:
-    branches: [audit/master-root-integration]
+    branches: [audit/forge-cold-forensic-136]
     paths:
       - '.github/workflows/workstation-reproducibility.yml'
       - 'android-native/scripts/build-cortex-workstation.sh'
@@ -71,6 +71,22 @@ jobs:
               {r['path']:r['sha256'] for r in rows},sort_keys=True))
           PY
           cp "$RUNNER_TEMP/workstation/"{apt-index-sha256.txt,apt-index-uris.txt,ubuntu-packages.tsv,final-archive-smoke.txt,offline-repair-smoke.txt} evidence/
+      - name: Capture exact drifting installed ELF binaries and metadata
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/workstation/bootstrap-arm64.tar.zst"
+          mkdir -p evidence/elf
+          base=./opt/aksara/hermes/venv/lib/python3.14/site-packages
+          for rel in _libolm.abi3.so pilk/_pilk.cpython-314-aarch64-linux-gnu.so; do
+            name="${rel##*/}"
+            tar --zstd -xOf "$archive" "$base/$rel" > "evidence/elf/$name"
+            test -s "evidence/elf/$name"
+            readelf -W -h -n -S "evidence/elf/$name" > "evidence/elf/$name.readelf.txt"
+          done
+          for package in hermes_agent-0.0.0.dist-info pilk-0.2.4.dist-info python_olm-3.2.16.dist-info; do
+            tar --zstd -xOf "$archive" "$base/$package/RECORD" > "evidence/elf/$package.RECORD"
+          done
+          sha256sum evidence/elf/*.so > evidence/elf/binary-sha256.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: cold-workstation-${{ matrix.leg }}
@@ -117,10 +133,15 @@ jobs:
           pathlib.Path('workstation-reproducibility.json').write_text(json.dumps(report,indent=2,sort_keys=True))
           print(json.dumps({k:v for k,v in report.items() if k not in {'changed_regular_files','changed_content_paths','changed_member_metadata_paths'}},indent=2))
           PY
+      - name: Compare ELF section bytes and embedded build paths
+        run: |
+          python3 android-native/ci/forge_compare_cold_elf.py evidence elf-forensics.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: workstation-reproducibility-report
-          path: workstation-reproducibility.json
+          path: |
+            workstation-reproducibility.json
+            elf-forensics.json
           if-no-files-found: error
       - name: Require actual equality before claiming byte reproducibility
         run: |
