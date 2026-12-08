@@ -73,9 +73,11 @@ if(require.main===module){
     if(command==="validate"){const errors=validate();if(errors.length){console.error(errors.join("\n"));process.exitCode=1;}else console.log("Forge registry and referenced paths valid.");}
     else if(command==="plan")console.log(JSON.stringify(plan(args),null,2));
     else if(command==="audit"&&!args.length)console.log(JSON.stringify(audit(),null,2));
+    else if(["test-map","test-impact"].includes(command))console.log(JSON.stringify(require("./test-map.cjs").run(command,args),null,2));
+    else if(["evidence-manifest","verify-evidence"].includes(command))console.log(JSON.stringify(require("./evidence-manifest.cjs").run(command,args),null,2));
     else if(command==="symbol-index")console.log(JSON.stringify(require("./symbol-index.cjs").run(args),null,2));
     else if(["compare","evaluate","model-check"].includes(command))console.log(JSON.stringify(require("./verification.cjs").run(command,args),null,2));
     else if(["graph","history","impact","observatory"].includes(command))console.log(JSON.stringify(require("./analysis.cjs").run(command,args),null,2));
-    else throw Error("Usage: node forge/forge.cjs validate | plan [paths...] | audit | graph | history | impact <path...> | observatory | compare <before.json> <after.json> | evaluate <cases.json> <results.json> | model-check | symbol-index <ast.jsonl>");
+    else throw Error("Usage: node forge/forge.cjs validate | plan [paths...] | audit | graph | history | impact <path...> | observatory | compare <before.json> <after.json> | evaluate <cases.json> <results.json> | model-check | symbol-index <ast.jsonl> | test-map <ast.jsonl> | test-impact <map.json> <path...> | evidence-manifest <dir> | verify-evidence <dir>");
   }catch(e){console.error(e.message);process.exitCode=1;}
 }

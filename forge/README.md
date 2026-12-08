@@ -31,3 +31,6 @@ See [evaluation](EVALUATION.md): `compare` compares audit candidates between com
 
 ## Syntax symbol index
 `node forge/forge.cjs symbol-index <ast.jsonl>` builds a commit-bound candidate symbol graph, per-function span, named call-site and branch-site metrics, and hotspot lists from the enhanced PSI report. Distinct functions use source path plus offset; overloads are not silently merged. Name candidates are explicitly unresolved, not a semantic compiler call graph. Older AST artifacts without function spans/owner offsets must be regenerated. CI generates this report for Forge changes.
+
+## Test impact and evidence integrity
+`test-map <ast.jsonl>` maps existing JVM, instrumentation, Node and Python test files to candidate Kotlin references. `test-impact <map.json> <path...>` selects candidate tests and the existing skill plan; it never skips required checks. `evidence-manifest <dir>` checks the eight reports against the exact checkout and writes a SHA-256 manifest (redirect to manifest.json); `verify-evidence <dir>` checks archived bytes and consistency. These run in existing CI. Candidate test links are not measured coverage, and a manifest is not a signed attestation.

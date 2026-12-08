@@ -70,6 +70,12 @@ jobs:
         if: steps.forge-report.outputs.generated == 'true'
         run: |
           node forge/forge.cjs symbol-index "$RUNNER_TEMP/forge-report/kotlin-ast.jsonl" > "$RUNNER_TEMP/forge-report/symbol-index.json"
+      - name: Map existing tests and verify Forge evidence integrity
+        if: steps.forge-report.outputs.generated == 'true'
+        run: |
+          node forge/forge.cjs test-map "$RUNNER_TEMP/forge-report/kotlin-ast.jsonl" > "$RUNNER_TEMP/forge-report/test-map.json"
+          node forge/forge.cjs evidence-manifest "$RUNNER_TEMP/forge-report" > "$RUNNER_TEMP/forge-report/manifest.json"
+          node forge/forge.cjs verify-evidence "$RUNNER_TEMP/forge-report"
       - name: Upload Forge evidence
         if: steps.forge-report.outputs.generated == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
