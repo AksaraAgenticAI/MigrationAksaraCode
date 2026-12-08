@@ -95,7 +95,8 @@ object AksaraTypography {
 }
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 4.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
-    weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false) {
+    weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
+    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip) {
     val fluid=LocalFluidityEnabled.current
     val locked=LocalAksaraMotionLocked.current
     val selectedFamily=if(fluid && family==AksaraTypography.heading) {
@@ -111,7 +112,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val contrastShadow=if(readable) androidx.compose.ui.graphics.Shadow(
         color=if(resolved.luminance()<.32f) Color.White.copy(alpha=.70f) else Color.Black.copy(alpha=.72f),
         offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=2.5f) else null
-    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow))
+    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.
