@@ -437,6 +437,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.5.3")
     implementation("androidx.camera:camera-video:1.5.3")
     implementation("androidx.camera:camera-extensions:1.5.3")
+    implementation("androidx.camera.media3:media3-effect:1.0.0-alpha04")
     // Built-in offline computer vision; lazily initialize native OpenCV only on explicit processing.
     implementation("org.opencv:opencv:4.12.0")
     implementation("com.google.mediapipe:tasks-vision:0.10.32")
