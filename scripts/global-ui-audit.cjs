@@ -1,0 +1,63 @@
+"use strict";
+const {execFileSync}=require("node:child_process");
+const path=require("node:path");
+const root=path.resolve(__dirname,"..");
+const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer:32*1024*1024});
+const androidUi=/^android-native\/app\/src\/(?:main|cortex|noCortex)\/java\/.*\.kt$/;
+const rules=[
+  ["gold-accent",/\b(?:AksaraColors\.gold|AksaraUnifiedGlass\.accent|Color\(0x(?:FF)?E6C58B\b|Color\.Yellow\b)/i],
+  ["symbol-icon",/\b(?:AksaraIcon|IconButton|AksaraButton|AksaraText|Text)\s*\(\s*"(?:[✓✔✕✖×✦★☆⚙☰➕➖▶◀►❯›→←↑↓]|\\u(?:2713|2714|00[dD]7|2605|2699|25[bB]6|219[0-3]))(?:\s*"|(?=\s))/u],
+  ["emoji-icon",/\b(?:AksaraIcon|IconButton|AksaraButton|AksaraText|Text)\s*\(\s*"\p{Extended_Pictographic}(?:\ufe0f)?(?:\s*"|(?=\s))/u],
+  ["remote-icon",/\b(?:iconUrl|logoUrl|faviconUrl|iconUri|logoUri)\s*=\s*"https?:\/\//i],
+  ["white-outline",/\b(?:border\s*=\s*Color\.White\b|Modifier\.border\s*\([^,\n]+,\s*Color\.White\b)/],
+  ["raw-dialog",/(?:^|[^\w.])(?:Dialog|AlertDialog)\s*\(/]
+];
+function violations(file,line){
+  if(!androidUi.test(file))return [];
+  const trimmed=line.trim();
+  if(trimmed.startsWith("//")||trimmed.startsWith("*")||trimmed.startsWith("import "))return [];
+  return rules.filter(([id,re])=>{
+    if(!re.test(line))return false;
+    if(id==="raw-dialog"){
+      if(file.endsWith("/core/design/AksaraNativeGlassDialog.kt"))return false;
+      // Fullscreen camera is a capture surface, not a translucent modal.
+      if(file.endsWith("/feature/chat/CameraVisionDialog.kt")&&line.includes("usePlatformDefaultWidth = false"))return false;
+      // Existing Material dialogs may explicitly use the shared native focus hook.
+      if(line.includes("AksaraNativeWindowFocus()"))return false;
+    }
+    return true;
+  }).map(([id])=>id);
+}
+function audit(base){
+  const files=git("diff","--name-only","-z","--diff-filter=ACMR",base,"HEAD").split("\0").filter(Boolean);
+  let failures=[];let checked=0;
+  for(const file of files){
+    if(!androidUi.test(file))continue;
+    checked++;
+    const diff=git("diff","--no-ext-diff","--unified=0",base,"HEAD","--",file);
+    let current=0;
+    for(const line of diff.split("\n")){
+      const hunk=/^@@ .* \+(\d+)(?:,\d+)? @@/.exec(line);
+      if(hunk){current=Number(hunk[1]);continue;}
+      if(line.startsWith("+++")||line.startsWith("---"))continue;
+      if(line.startsWith("+")){
+        for(const rule of violations(file,line.slice(1)))failures.push({file,line:current,rule});
+        current++;
+      }else if(line.startsWith(" "))current++;
+    }
+  }
+  return {checked,failures};
+}
+module.exports={violations,audit};
+if(require.main===module){
+  const base=process.env.UI_AUDIT_BASE;
+  if(!base||/^0+$/.test(base)){
+    if(process.env.GITHUB_EVENT_NAME==="pull_request")throw Error("UI audit requires the PR base SHA");
+    console.log("No diff base supplied; architecture tests still run separately.");
+  }else{
+    const result=audit(base);
+    for(const f of result.failures)console.error(f.file+":"+f.line+" ["+f.rule+"]");
+    console.log("Global UI changed-source audit: "+result.checked+" Kotlin files, "+result.failures.length+" violations.");
+    if(result.failures.length)process.exitCode=1;
+  }
+}

@@ -11,6 +11,19 @@ Describe the change and why it is needed.
 - [ ] Physical-device testing is recorded when UI, lifecycle, permissions, or runtime behavior changes.
 - [ ] APK/artifact claims are tied to the exact source commit and verified checksums.
 
+## Global UI Compliance Audit (mandatory for UI changes)
+
+- [ ] Shared Attachment glass, focus, Spring Motion, neutral theme, typography, native icons and provider logo sizing follow the design contract.
+- [ ] No new gold accent, hard white outline, symbol/emoji or remote icons, redundant navigation/text or duplicate visual engine.
+- [ ] All impacted routes reviewed for compact/large layout, Light/Dark, modal nesting/dismissal, input, accessibility and performance.
+- [ ] Automated Global UI Compliance Audit passed; manual evidence or explicitly deferred device checks are listed below.
+
+UI impact / routes:
+Manual review evidence and untested items:
+Non-UI changes: state why this section does not apply.
+
+See [Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md).
+
 ## Release and scope
 
 - [ ] No secrets, credentials, user data, or generated signing material are committed.

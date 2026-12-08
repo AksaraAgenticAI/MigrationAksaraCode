@@ -143,7 +143,7 @@ import my.aksara.nativeapp.core.design.*
             val detail=snapshot?.providers?.firstOrNull{it.id==expandedId}
             val normalized=normalizedStatus(expandedId)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraColors.gold)
+                ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
                 AksaraText(providerHealthLabel(expandedId,normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }

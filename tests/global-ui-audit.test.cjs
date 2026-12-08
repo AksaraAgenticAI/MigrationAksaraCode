@@ -1,0 +1,62 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {violations}=require("../scripts/global-ui-audit.cjs");
+const root=path.resolve(__dirname,"..");
+const main="android-native/app/src/main/java/my/aksara/nativeapp/";
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const ui=main+"feature/chat/NewFeature.kt";
+test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote icons and unshared dialogs",()=>{
+  for(const [line,rule] of [
+    ['AksaraText("Title",color=AksaraColors.gold)',"gold-accent"],
+    ['AksaraGlassSurface(border=Color.White)',"white-outline"],
+    ['Text("⚙")',"symbol-icon"],
+    ['AksaraButton("✓ Settings",onClick)',"symbol-icon"],
+    ['Text("🚀")',"emoji-icon"],
+    ['val iconUrl="https://example.org/icon.png"',"remote-icon"],
+    ['Dialog(onDismissRequest=onClose) {',"raw-dialog"],
+    ['AlertDialog(onDismissRequest=onClose)',"raw-dialog"]
+  ])assert.ok(violations(ui,line).includes(rule),line);
+  assert.deepEqual(violations(ui,'AksaraIcon("settings",color=AksaraUnifiedGlass.primary)'),[]);
+  assert.deepEqual(violations(ui,'AksaraNativeGlassDialog(onDismissRequest=onClose)'),[]);
+  assert.deepEqual(violations(ui,'Text("Open https://example.org")'),[]);
+  assert.deepEqual(violations(ui,'AlertDialog(title={AksaraNativeWindowFocus();Text("Approval")})'),[]);
+  assert.deepEqual(violations(main+"core/design/AksaraNativeGlassDialog.kt",'Dialog(onDismissRequest=onDismissRequest)'),[]);
+});
+test("Attachment and modal surfaces share optical material and borderless policy",()=>{
+  const d=read(main+"core/design/AksaraDesign.kt");
+  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating ->/);
+  assert.match(d,/else if\(optical && accent == null\) null/);
+  assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/role=LiquidGlassRole\.Floating,border=Color\.Transparent/);
+  assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/role = LiquidGlassRole\.Modal/);
+});
+test("Focus and spring motion remain global across Chat, Dashboard, Voice, Cortex and native windows",()=>{
+  const motion=read(main+"core/design/AksaraMotion.kt");
+  assert.match(motion,/fun aksaraModalFocusProgress/);
+  assert.match(motion,/fun Modifier\.aksaraAttachmentEntrance/);
+  assert.match(motion,/ValueAnimator\.areAnimatorsEnabled/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(todayBackdrop,dashboardFocus/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
+  assert.match(read(main+"feature/today/TodayScreen.kt"),/AksaraModalFocusLayer\(scene,detailFocus/);
+  assert.match(read(main+"feature/voice/VoiceScreen.kt"),/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
+  assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
+  assert.match(read(main+"core/design/AksaraNativeGlassDialog.kt"),/FLAG_BLUR_BEHIND/);
+  assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/LocalModalDismiss/);
+});
+test("Official provider icons use one shared optical size and local assets",()=>{
+  const icon=read(main+"feature/chat/ProviderBrandIcon.kt");
+  assert.match(icon,/ProviderListIconSize = 23\.dp/);
+  assert.doesNotMatch(icon,/HttpURLConnection|https?:\/\//);
+  for(const file of ["ProviderHealthContent.kt","PersonalProviderContent.kt","OfficialPluginsDialog.kt","McpAdaptiveContent.kt"]){
+    assert.match(read(main+"feature/chat/"+file),/Modifier\.size\(ProviderListIconSize\)/);
+  }
+});
+test("Global UI audit runs inside existing source-check and is documented",()=>{
+  const wf=read(".github/workflows/android-source-check.yml");
+  assert.match(wf,/node scripts\/global-ui-audit\.cjs/);
+  assert.match(wf,/node --test tests\/global-ui-audit\.test\.cjs/);
+  assert.match(read(".github/PULL_REQUEST_TEMPLATE.md"),/Global UI Compliance Audit/);
+  assert.match(read("AGENTS.md"),/Global UI Compliance Audit/);
+});
