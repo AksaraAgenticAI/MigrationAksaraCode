@@ -94,7 +94,7 @@ internal class ChatContextMaintenance(
                 }
             }catch(e:CancellationException){throw e}catch(_:Exception){ /* Review failure never changes the original answer. */ }
         }
-        if(savedContext.memoryEnabled && isCurrentRequest()){
+        if(savedContext.memoryEnabled && isCurrentRequest() && savedContext == contextAtStart){
             val old=savedContext
             savedContext=AksaraContinuousLearning.reviewed(updated,payload.optString("memoryNotes"),proposed,audit.draft!=null||finished.nativeAudit["Format audit"]?.let{it!="No detected issue"}==true,
                 mutable.value.lastRequestMs?:0L,payload.optJSONArray("history")?.let{rows->(0 until rows.length()).sumOf{rows.optJSONObject(it)?.optString("content")?.length?:0}}?:0,finished.reviewApplied==true,
