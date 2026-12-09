@@ -27,21 +27,23 @@ object P3Intelligence {
         return if(clauses.size>=2)clauses.map(::PlanStep) else emptyList()
     }
 
+    private val topicPatterns=listOf(
+        "Android" to Regex("""\bandroid\b|\bapk\b""",RegexOption.IGNORE_CASE),
+        "Chatbox" to Regex("""\bchat\b|\bchatbox\b|\bmesej\b""",RegexOption.IGNORE_CASE),
+        "Voice" to Regex("""\bvoice\b|\bmikrofon\b|\baudio\b""",RegexOption.IGNORE_CASE),
+        "Studio" to Regex("""\bstudio\b|\bflux\b|\bimej\b""",RegexOption.IGNORE_CASE),
+        "Netlify" to Regex("""\bnetlify\b|\bbackend\b""",RegexOption.IGNORE_CASE),
+        "Memori" to Regex("""\bmemori\b|\bsesi\b|\bkonteks\b""",RegexOption.IGNORE_CASE),
+        "Keselamatan" to Regex("""\bprivasi\b|\bsecurity\b|\bpermission\b""",RegexOption.IGNORE_CASE)
+    )
+
     /** Only counts explicit co-mentions in locally saved user turns. */
     fun topicLinks(messages:List<Message>):List<TopicEdge> {
-        val patterns=listOf(
-            "Android" to Regex("""\bandroid\b|\bapk\b""",RegexOption.IGNORE_CASE),
-            "Chatbox" to Regex("""\bchat\b|\bchatbox\b|\bmesej\b""",RegexOption.IGNORE_CASE),
-            "Voice" to Regex("""\bvoice\b|\bmikrofon\b|\baudio\b""",RegexOption.IGNORE_CASE),
-            "Studio" to Regex("""\bstudio\b|\bflux\b|\bimej\b""",RegexOption.IGNORE_CASE),
-            "Netlify" to Regex("""\bnetlify\b|\bbackend\b""",RegexOption.IGNORE_CASE),
-            "Memori" to Regex("""\bmemori\b|\bsesi\b|\bkonteks\b""",RegexOption.IGNORE_CASE),
-            "Keselamatan" to Regex("""\bprivasi\b|\bsecurity\b|\bpermission\b""",RegexOption.IGNORE_CASE)
-        )
         val counts=linkedMapOf<Pair<String,String>,Int>()
         messages.distinctBy { it.id }.takeLast(300).asSequence()
             .filter{it.role=="user"&&!it.incomplete}.forEach{turn->
-            val detected=patterns.filter{it.second.containsMatchIn(turn.text.take(2200))}.map{it.first}
+            val boundedText=turn.text.take(2200)
+            val detected=topicPatterns.filter{it.second.containsMatchIn(boundedText)}.map{it.first}
             for(i in 0 until detected.size)for(j in i+1 until detected.size){
                 val key=detected[i] to detected[j]
                 counts[key]=(counts[key]?:0)+1

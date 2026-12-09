@@ -26,4 +26,18 @@ class OnnxOutputShapeTest {
             }
         }
     }
+
+    @Test fun directPoolingPreservesMaskArithmeticAndBufferPosition() {
+        val values = java.nio.FloatBuffer.wrap(floatArrayOf(99f, 1f, 3f, Float.NaN, Float.NaN, 5f, 7f))
+        values.position(1)
+        val pooled = my.aksara.nativeapp.core.embedding.OnnxMeanPooling.pool(values, longArrayOf(1, 0, 1), 2)
+        org.junit.Assert.assertArrayEquals(floatArrayOf(3f, 5f), pooled, 0f)
+        assertEquals(1, values.position())
+        assertThrows(IllegalArgumentException::class.java) {
+            my.aksara.nativeapp.core.embedding.OnnxMeanPooling.pool(values, longArrayOf(1, 1, 1), 2)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            my.aksara.nativeapp.core.embedding.OnnxMeanPooling.pool(values, longArrayOf(0, 0, 0), 2)
+        }
+    }
 }

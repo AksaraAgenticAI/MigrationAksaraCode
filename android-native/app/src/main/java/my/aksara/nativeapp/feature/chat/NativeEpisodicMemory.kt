@@ -21,14 +21,18 @@ internal object NativeEpisodicMemory {
 
     enum class ArchiveBoundary { FIRST, LAST }
 
+    private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
+    private val archiveBoundaryEn = Regex("""^what (?:was|is) my (first|earliest|last|latest) (?:message|question) (?:across (?:all )?(?:sessions|chats|conversations)|in (?:my )?(?:entire|full) (?:chat )?history)$""", RegexOption.IGNORE_CASE)
+    private val firstBoundaryTerms = setOf("pertama", "terawal", "first", "earliest")
+    private val localStatusQuestions = setOf("status linux", "status peranti", "status workspace")
+    private val publicOnlyPrefix = Regex("^/umum(?:\\s+|$)", RegexOption.IGNORE_CASE)
+
     /** Explicit whole-history scope only. Unqualified first/last remains session-local. */
     fun archiveBoundary(question: String): ArchiveBoundary? {
         val q = question.trim().trimEnd('?', '.', '!').trim()
-        val ms = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
-        val en = Regex("""^what (?:was|is) my (first|earliest|last|latest) (?:message|question) (?:across (?:all )?(?:sessions|chats|conversations)|in (?:my )?(?:entire|full) (?:chat )?history)$""", RegexOption.IGNORE_CASE)
-        val term = (ms.matchEntire(q) ?: en.matchEntire(q))?.groupValues?.get(1)
+        val term = (archiveBoundaryMs.matchEntire(q) ?: archiveBoundaryEn.matchEntire(q))?.groupValues?.get(1)
             ?.lowercase(java.util.Locale.ROOT) ?: return null
-        return if (term in setOf("pertama", "terawal", "first", "earliest")) ArchiveBoundary.FIRST else ArchiveBoundary.LAST
+        return if (term in firstBoundaryTerms) ArchiveBoundary.FIRST else ArchiveBoundary.LAST
     }
 
     /** Exact text from the retained canonical archive, never model-generated or uploaded. */
@@ -74,7 +78,7 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||q.startsWith("diagnostik linux:")||q in localStatusQuestions
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")
@@ -98,10 +102,13 @@ internal object NativeEpisodicMemory {
             for((row,next) in session.messages.asSequence().zipWithNext()){
                 checkCancelled()
                 if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
-                    row.text.isBlank()||next.text.isBlank()||cloudHistory(listOf(row,next)).size!=2)continue
-                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
+                    row.text.isBlank()||next.text.isBlank())continue
+                // Reject irrelevant candidates before allocating filtered history or scanning
+                // private answer text. Every retained candidate still passes the same guards.
                 val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
                 if(overlap==0)continue
+                if(cloudHistory(listOf(row,next)).size!=2)continue
+                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
                 val hit=Hit(row.at,row.text.take(500),next.text.take(900),
                     overlap*4+ContextPolicy.conceptTokens(next.text).count{it in target})
                 val duplicate=best.indexOfFirst{it.user==hit.user}

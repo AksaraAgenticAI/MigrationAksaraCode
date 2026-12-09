@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.core.storage.Message
@@ -24,13 +25,25 @@ internal class ChatStreamCoordinator(
         }
     }
 
-    fun append(text: String) = pending.append(text)
-    fun flush() = pending.flush()
+    // A conflated signal schedules rendering, not token storage. All text stays in
+    // the lossless buffer on the existing owning request coroutine.
+    private val renderSignal = Channel<Unit>(Channel.CONFLATED)
+
+    fun append(text: String) {
+        if (text.isEmpty()) return
+        pending.append(text)
+        renderSignal.trySend(Unit)
+    }
+
+    fun flush() {
+        renderSignal.tryReceive()
+        pending.flush()
+    }
 
     fun startRenderer(scope: CoroutineScope): Job = scope.launch {
-        while (isActive) {
+        for (signal in renderSignal) {
             delay(streamInterval())
-            pending.flush()
+            flush()
         }
     }
 
@@ -39,7 +52,7 @@ internal class ChatStreamCoordinator(
         while(isActive){
             delay(5000)
             if(!isCurrentRequest())break
-            pending.flush() // Include all received text in the durable checkpoint.
+            flush() // Include all received text in the durable checkpoint.
             val current=mutable.value.messages.lastOrNull{it.id==assistantId}
             if(current!=null&&current.incomplete&&current.text.length>savedChars){
                 try{saveCheckpoint(current);savedChars=current.text.length}

@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# This harness uninstalls the target and its test APK repeatedly. Never run on
+# a physical device or an emulator whose data must be preserved.
+if [ "${AKSARA_DISPOSABLE_EMULATOR:-}" != "1" ] || [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != "1" ]; then
+  echo "Refusing paired measurement: select a disposable emulator and set AKSARA_DISPOSABLE_EMULATOR=1." >&2
+  exit 2
+fi
 out=docs/android-rebuild/visual-comparison/performance/paired
 mkdir -p "$out"
 install_pair() {
@@ -7,7 +13,9 @@ install_pair() {
   # Disposable CI emulator only. Independent builds use different debug keys.
   adb uninstall my.aksara.nativeapp.test >/dev/null 2>&1 || true
   adb uninstall my.aksara.nativeapp >/dev/null 2>&1 || true
-  adb install "$root/outputs/apk/debug/app-debug.apk"
+  # First-run permission dialogs are not the startup workload. Grant runtime
+  # permissions equally for A, B and A on this guarded disposable emulator.
+  adb install -g "$root/outputs/apk/debug/app-debug.apk"
   adb install "$root/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 }
 measure() {
@@ -27,7 +35,7 @@ before=json.loads((root/'baseline-before/summary.json').read_text())
 after=json.loads((root/'baseline-after/summary.json').read_text())
 final=json.loads((root/'final/summary.json').read_text())
 controls=before['streaming']+after['streaming']
-result={'method':'Same emulator A-B-A: baseline 3 trials, final 3 trials, baseline 3 trials. Fresh installs, 1x animations, unchanged measurement driver. Debug software GPU; finite samples, no physical-device claim.','metrics':{}}
+result={'method':'Same emulator A-B-A: baseline 3 trials, final 3 trials, baseline 3 trials. Fresh permission-granted installs, 1x animations, identical measurement driver. Debug software GPU; finite samples, no physical-device claim.','metrics':{}}
 for field in ('medianMs','p95Ms','gpuMedianMs','nativeHeapBytes','javaHeapUsedBytes'):
  a=[row[field] for row in controls if row[field] is not None]
  b=[row[field] for row in final['streaming'] if row[field] is not None]
@@ -37,6 +45,17 @@ for field in ('art.gc.bytes-allocated','art.gc.gc-count','art.gc.gc-time'):
  b=[r['runtimeCounterDeltas'][field] for r in final['streaming'] if r['runtimeCounterDeltas'][field] is not None]
  result['metrics'][field]={'baseline':a,'final':b,'baselineMedian':statistics.median(a) if a else None,'finalMedian':statistics.median(b) if b else None}
 result['startup']={mode:{'baselineBefore':before[mode],'final':final[mode],'baselineAfter':after[mode]} for mode in ('cold','warm','hot')}
+# Separate actual APK bytes from installed footprint; never infer one from the other.
+result['apk']={}
+for label, row in [('baselineBefore', before), ('candidate', final), ('baselineAfter', after)]:
+ result['apk'][label]={'bytes':row.get('apkBytes'),'sha256':row.get('apkSha256'),
+                       'installedFootprintKiB':row.get('installedFootprintKiB')}
+a,b,c=(result['apk'][label] for label in ('baselineBefore','candidate','baselineAfter'))
+if not a['sha256'] or a['sha256']!=c['sha256'] or a['bytes']!=c['bytes'] or not b['sha256']:
+ raise SystemExit('A-B-A APK identity missing or baseline changed between passes')
+if a['bytes'] is None or b['bytes'] is None:
+ raise SystemExit('Missing APK size evidence')
+result['apk']['candidateMinusBaselineBytes']=b['bytes']-a['bytes']
 result['frameRegressionOutsideObservedControlRange']=statistics.median(r['p95Ms'] for r in final['streaming'])>max(r['p95Ms'] for r in controls)
 (root/'comparison.json').write_text(json.dumps(result,indent=2))
 print('AKSARA_PAIRED_COMPARISON='+json.dumps(result))

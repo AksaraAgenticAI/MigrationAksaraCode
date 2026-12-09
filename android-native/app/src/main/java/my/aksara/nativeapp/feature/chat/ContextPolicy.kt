@@ -28,23 +28,26 @@ object ContextPolicy {
             RegexOption.IGNORE_CASE).find(question)?.groupValues?.get(1)?.lowercase(Locale.forLanguageTag("ms-MY")) ?: return 0
         return choice.toIntOrNull() ?: (ordinalWords.indexOf(choice)+1).coerceAtLeast(0)
     }
-    private fun ordinalMention(text:String,index:Int):Boolean {
-        if(index !in 1..ordinalWords.size)return false
-        val word=ordinalWords[index-1]
-        return Regex("""(?:\b$word\b|(?:^|\n)\s*$index\s*[).:]|\b(?:pilihan|opsyen|cadangan|nombor)\s*$index\b)""",
-            RegexOption.IGNORE_CASE).containsMatchIn(text)
+    private val ordinalPatterns = ordinalWords.mapIndexed { offset, word ->
+        val index = offset + 1
+        Regex("""(?:\b$word\b|(?:^|\n)\s*$index\s*[).:]|\b(?:pilihan|opsyen|cadangan|nombor)\s*$index\b)""",
+            RegexOption.IGNORE_CASE)
     }
-    private fun tokens(text:String):Set<String> = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.take(12000).lowercase(Locale.forLanguageTag("ms-MY")))
+    private fun ordinalMention(text:String,index:Int):Boolean =
+        ordinalPatterns.getOrNull(index-1)?.containsMatchIn(text) == true
+    private val conceptTokenPattern = Regex("[\\p{L}\\p{N}]{3,}")
+    private val malayLocale = Locale.forLanguageTag("ms-MY")
+    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.take(12000).lowercase(malayLocale))
         .map { it.value }.filter { it !in stop }.take(72).toSet()
+    private val sessionFirstPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:ini|ni))?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
+    private val sessionLastPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
     /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
     internal fun sessionRecall(messages:List<Message>,question:String):String? {
         val q=question.trim().trimEnd('?','.','!').trim()
-        val first=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:ini|ni))?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
-        val last=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
-        val isFirst=first.matches(q)
-        if(!isFirst&&!last.matches(q))return null
-        val rows=messages.filter{it.role=="user"&&!it.incomplete&&it.text.isNotBlank()}
-        val match=if(isFirst)rows.firstOrNull() else rows.lastOrNull()
+        val isFirst=sessionFirstPattern.matches(q)
+        if(!isFirst&&!sessionLastPattern.matches(q))return null
+        val eligible: (Message) -> Boolean = { it.role=="user"&&!it.incomplete&&it.text.isNotBlank() }
+        val match=if(isFirst)messages.firstOrNull(eligible) else messages.lastOrNull(eligible)
         return if(match==null)"Tiada mesej pengguna terdahulu dalam sesi ini." else
             (if(isFirst)"Mesej pertama kau dalam sesi ini:" else "Mesej pengguna sebelum ini:")+"\n\n"+match.text
     }
@@ -106,7 +109,7 @@ object ContextPolicy {
             .containsMatchIn(question.trim())
         val candidates=(0 until recentStart).mapNotNull { i ->
             val row=rows[i]
-            val overlap=conceptTokens(row.text).count { it in query }
+            val overlap=if(query.isEmpty())0 else conceptTokens(row.text).count { it in query }
             val correctionHit=row.role=="user"&&correction.containsMatchIn(row.text)&&(overlap>0||followUp)
             val ordinalHit=ordinalMention(row.text,ordinal)
             if(overlap==0&&!correctionHit&&!ordinalHit)null else
@@ -127,6 +130,8 @@ object ContextPolicy {
         // even if its vocabulary does not overlap the current short follow-up.
         // Old unrelated links still require a specific relevance/URL match.
         if(fillSpare)for(i in recentStart-1 downTo 0){
+            if(chosen.size>=turnLimit || remaining<256)break
+            if(i in chosen)continue
             val row=rows[i]
             if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.isPrivate(row.text))include(i)
         }
@@ -161,12 +166,12 @@ object ContextPolicy {
         setOf("retrieval","retrieve","recall","carian","cari","rujuk","rujukan"),
         setOf("context","konteks","continuity","kesinambungan","sambungan")
     )
-    internal fun conceptTokens(text:String):Set<String>{
-        val base=tokens(text)
-        return base+conceptAliases.filter{group->group.any{it in base}}.flatten()
-    }
+    internal fun conceptTokens(text:String):Set<String> = expandConceptTokens(tokens(text))
+    private fun expandConceptTokens(base:Set<String>):Set<String> =
+        base+conceptAliases.filter{group->group.any{it in base}}.flatten()
     fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList()):String {
-        val target=conceptTokens(question)
+        val questionTokens=tokens(question)
+        val target=expandConceptTokens(questionTokens)
         val lines=NativeMemoryIntegrity.consolidate(notes).trim().take(8000).lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
@@ -178,8 +183,9 @@ object ContextPolicy {
         val ranked=skillLines.mapNotNull{line->
             val topic=line.removePrefix(skillMarker).substringBefore(" => ").trim()
             if(!NativeLearningQuality.safeLesson(topic,line.substringAfter(" => ","")))return@mapNotNull null
-            val exact=tokens(topic).count{it in tokens(question)}
-            val related=conceptTokens(topic).count{it in target}
+            val topicTokens=tokens(topic)
+            val exact=topicTokens.count{it in questionTokens}
+            val related=expandConceptTokens(topicTokens).count{it in target}
             val semantic=semanticTopics.indexOfFirst{it.equals(topic,true)}
             val record=active[topic.lowercase(Locale.ROOT)]
             if((related==0&&semantic<0&&!topic.equals(question.trim(),true))||record!=null&&(record.retired||record.negative>=2&&record.negative>record.positive))null

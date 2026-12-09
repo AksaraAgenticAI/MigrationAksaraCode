@@ -109,4 +109,45 @@ class ContextContinuityRegressionTest {
         assertTrue(selected.any{it.id=="a9"})
         assertTrue(selected.sumOf{it.text.length}<=6000)
     }
+
+    @Test fun sparseRecallPreservesRankPrivacyAndCancellationAcrossLargeArchive() {
+        val irrelevant = (1..600).flatMap {
+            listOf(user(it,"Unrelated weather report $it"),assistant(it,"Unrelated reply $it"))
+        }
+        val relevant = listOf(
+            user(601,"alpha design").copy(at=601),assistant(601,"alpha design"),
+            user(602,"alpha project token").copy(at=602),assistant(602,"private value"),
+            user(603,"alpha local").copy(at=603),assistant(603,"local result").copy(provider="aksara_local"),
+            user(604,"alpha planning").copy(at=604),assistant(604,"alpha planning")
+        )
+        val rows = irrelevant + relevant
+        val starts = listOf("u1")
+        val local = NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha")
+        assertEquals(listOf("alpha planning","alpha design","alpha project token"),local.map{it.user})
+        val cloud = NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha",cloud=true)
+        assertEquals(listOf("alpha planning","alpha design"),cloud.map{it.user})
+        var checks = 0
+        try {
+            NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha",checkCancelled={
+                if (++checks == 30) throw java.util.concurrent.CancellationException("fixture")
+            })
+            fail("Expected cancellation")
+        } catch (_: java.util.concurrent.CancellationException) {
+            assertEquals(30,checks)
+        }
+    }
+
+    @Test fun reusableRecallRulesPreserveExplicitScopeAndCloudBoundary() {
+        repeat(3) {
+            assertEquals(NativeEpisodicMemory.ArchiveBoundary.FIRST,
+                NativeEpisodicMemory.archiveBoundary("APA MESEJ TERAWAL AKU MERENTAS SESI?"))
+            assertEquals(NativeEpisodicMemory.ArchiveBoundary.LAST,
+                NativeEpisodicMemory.archiveBoundary("what was my latest message in my full chat history?"))
+            assertNull(NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku"))
+            for (q in listOf("/umum", "/umum   hello", "STATUS LINUX", "status peranti", "status workspace")) {
+                assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user(1,q),assistant(1,"reply"))).isEmpty())
+            }
+            assertEquals(2,NativeEpisodicMemory.cloudHistory(listOf(user(1,"/umumkan"),assistant(1,"reply"))).size)
+        }
+    }
 }

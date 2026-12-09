@@ -70,4 +70,34 @@ class ChatPipelineBoundaryTest {
         assertNull(state.value.providerHealth)
         assertFalse(state.value.providerRefreshing)
     }
+
+    @Test fun idleRendererDoesNotSampleResourcesUntilTextArrives() = runTest {
+        val state = MutableStateFlow(ChatState(messages=listOf(
+            Message("answer","assistant","",incomplete=true))))
+        var samples = 0
+        val stream = ChatStreamCoordinator(state, "answer", { samples++; 32L }, { true }, {})
+        val renderer = stream.startRenderer(this)
+        advanceTimeBy(3000)
+        assertEquals(0,samples)
+        stream.append("")
+        advanceTimeBy(100)
+        assertEquals(0,samples)
+        stream.append("ab")
+        runCurrent()
+        stream.append("c")
+        advanceTimeBy(33)
+        assertEquals("abc",state.value.messages.last().text)
+        assertEquals(1,samples)
+        advanceTimeBy(3000)
+        assertEquals(1,samples)
+        stream.append("d")
+        runCurrent()
+        stream.append("e")
+        stream.flush()
+        assertEquals("abcde",state.value.messages.last().text)
+        renderer.cancelAndJoin()
+        stream.append("f")
+        stream.flush()
+        assertEquals("abcdef",state.value.messages.last().text)
+    }
 }

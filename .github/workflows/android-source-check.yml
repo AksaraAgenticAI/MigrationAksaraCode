@@ -328,3 +328,113 @@ jobs:
           path: ${{ runner.temp }}/local-generative-evidence/
           if-no-files-found: error
           retention-days: 30
+
+  performance-cortex-compile:
+    if: github.event_name == 'pull_request' && github.head_ref == 'engineering/aksara-performance-engineering'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 ndk;29.0.13113456 cmake;3.22.1"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Prepare pinned attested upstream Cortex (compile-only fixture)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash android-native/scripts/prepare-cortex-preview.sh
+      - name: Compile real Cortex source set and test exact script comparator
+        working-directory: android-native
+        run: |
+          ./gradlew --no-daemon --stacktrace -PenableCortexPreview=true -PaksaraNativeCore=true :app:compileDebugKotlin :app:testDebugUnitTest --tests '*FoundationScriptContentTest'
+      - name: Record scope
+        run: echo "Cortex-enabled compilation and comparator JVM test only; no Workstation build, APK release or physical runtime claim." >> "$GITHUB_STEP_SUMMARY"
+
+  performance-paired:
+    if: github.event_name == 'pull_request' && github.head_ref == 'engineering/aksara-performance-engineering'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          fetch-depth: 2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: 31de1f76de2e83f9805ffecbcbdea85731edfaeb
+          path: performance-base
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;29.0.13113456 cmake;3.22.1"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Build immutable baseline and candidate with identical debug flags
+        run: |
+          set -euo pipefail
+          test "$(git -C performance-base rev-parse HEAD)" = 31de1f76de2e83f9805ffecbcbdea85731edfaeb
+          fixture=android-native/app/src/androidTest/java/my/aksara/nativeapp/PerformanceFixtureTest.kt
+          cmp "$fixture" "performance-base/$fixture"
+          mkdir -p "$RUNNER_TEMP/performance-build-evidence"
+          for variant in baseline candidate; do
+            if [[ "$variant" == baseline ]]; then
+              source=performance-base/android-native
+              target=android-native/baseline-artifact
+            else
+              source=android-native
+              target=android-native/build-artifact
+            fi
+            (cd "$source" && ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest)
+            mkdir -p "$target/outputs/apk/debug" "$target/outputs/apk/androidTest/debug"
+            cp "$source/app/build/outputs/apk/debug/app-debug.apk" "$target/outputs/apk/debug/"
+            cp "$source/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" "$target/outputs/apk/androidTest/debug/"
+            python3 android-native/ci/verify_local_generative_apk.py "$target/outputs/apk/debug/app-debug.apk" --enabled > "$RUNNER_TEMP/performance-build-evidence/$variant-apk.json"
+            sha256sum "$target/outputs/apk/debug/app-debug.apk" "$target/outputs/apk/androidTest/debug/app-debug-androidTest.apk" > "$RUNNER_TEMP/performance-build-evidence/$variant-sha256.txt"
+          done
+          git -C performance-base rev-parse HEAD > "$RUNNER_TEMP/performance-build-evidence/baseline-commit.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/performance-build-evidence/candidate-commit.txt"
+      - name: Prepare disposable API 35 emulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxkbcommon0 libxcb-cursor0 libgl1 libegl1
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/performance-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name performance-api35 --package "system-images;android-35;google_apis;x86_64"
+      - name: Measure baseline candidate baseline in isolated emulator
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" bash forge/performance-ci.sh performance-api35 "$6"
+          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/performance-avd" "$RUNNER_TEMP/performance-emulator-logs"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: aksara-performance-paired-evidence
+          path: |
+            docs/android-rebuild/visual-comparison/performance/paired/
+            ${{ runner.temp }}/performance-build-evidence/
+            ${{ runner.temp }}/performance-emulator-logs/
+          if-no-files-found: warn
+          retention-days: 30

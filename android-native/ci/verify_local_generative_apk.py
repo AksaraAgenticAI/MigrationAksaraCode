@@ -14,6 +14,30 @@ JNI_PREFIX = b"Java_my_aksara_engine_localinference_LlamaCppNative_native"
 SYMBOLS = ("SystemInfo", "Begin", "Cancel", "End", "Load", "Generate", "Unload")
 
 
+
+def payload_inventory(archive):
+    """Measure ZIP payload without inflating entries; exclude ZIP header overhead."""
+    groups = {}
+    largest = []
+    for entry in archive.infolist():
+        if entry.is_dir():
+            continue
+        name = entry.filename
+        category = ("/".join(name.split("/")[:2]) if name.startswith("lib/")
+                    else "dex" if name.startswith("classes") and name.endswith(".dex")
+                    else name.split("/", 1)[0] if "/" in name else "root")
+        row = groups.setdefault(category, {"entries": 0, "compressed_bytes": 0, "uncompressed_bytes": 0})
+        row["entries"] += 1
+        row["compressed_bytes"] += entry.compress_size
+        row["uncompressed_bytes"] += entry.file_size
+        largest.append({"name": name, "compressed_bytes": entry.compress_size,
+                        "uncompressed_bytes": entry.file_size})
+    return {"groups": dict(sorted(groups.items())),
+            "largest_entries": sorted(largest, key=lambda row: (-row["compressed_bytes"], row["name"]))[:20],
+            "compressed_payload_bytes": sum(row["compressed_bytes"] for row in groups.values()),
+            "uncompressed_payload_bytes": sum(row["uncompressed_bytes"] for row in groups.values())}
+
+
 def verify(path, enabled):
     with ZipFile(path) as archive:
         names = archive.namelist()
@@ -42,7 +66,8 @@ def verify(path, enabled):
         result = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
                   "catalog_models": [row["id"] for row in catalog["models"]],
                   "enabled": enabled, "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),
-                  "apk_bytes": Path(path).stat().st_size, "gguf_bundled": False}
+                  "apk_bytes": Path(path).stat().st_size, "gguf_bundled": False,
+                  "payload_inventory": payload_inventory(archive)}
         if enabled:
             data = archive.read(LIB)
             assert data[:6] == b"\x7fELF\x02\x01", "Not ELF64 little-endian"

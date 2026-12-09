@@ -19,14 +19,14 @@ internal class ChatSessionPersistence(
     private val savedContext: () -> SavedConversationContext
 ) {
     suspend fun persistContext() {
-        if (contextReadable()) contextMutex.withLock { contextStore.save(savedContext()) }
+        if (contextReadable()) contextMutex.withLock { ChatPerformanceTrace.section("aksara.chat.context_save") { contextStore.save(savedContext()) } }
     }
     suspend fun persistArchive() = archiveMutex.withLock {
         check(storageReadable()) { "Fail sesi asal belum dapat dibaca." }
         val snapshot = mutable.value
         val combined = mergeActiveSessionArchive(snapshot.archive, snapshot.messages, snapshot.sessionStarts)
         val prior = snapshot.archive.associateBy { it.id }
-        store.save(combined, snapshot.sessionStarts)
+        ChatPerformanceTrace.section("aksara.chat.archive_save") { store.save(combined, snapshot.sessionStarts) }
         mutable.update { current ->
             // Preserve any autonomous receipt that arrived while disk IO was suspended.
             val newer = current.archive.filter { prior[it.id] != it }

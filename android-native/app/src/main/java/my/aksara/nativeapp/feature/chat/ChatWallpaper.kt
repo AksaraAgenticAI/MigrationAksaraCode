@@ -2,7 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -78,20 +78,20 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
         Image(wallpaper, null,
             Modifier.fillMaxSize().blur(3.dp)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    // Feather the fitted original into its blurred full-bleed extension.
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            .10f to Color.Transparent,
-                            .25f to Color.White,
-                            .75f to Color.White,
-                            .90f to Color.Transparent,
-                            1f to Color.Transparent
-                        ),
-                        blendMode = BlendMode.DstIn
+                .drawWithCache {
+                    // Cache the size-dependent feather brush, preserving the same stops and blend.
+                    val feather = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        .10f to Color.Transparent,
+                        .25f to Color.White,
+                        .75f to Color.White,
+                        .90f to Color.Transparent,
+                        1f to Color.Transparent
                     )
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(feather, blendMode = BlendMode.DstIn)
+                    }
                 },
             alignment = Alignment.Center, contentScale = ContentScale.Fit)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
