@@ -20,3 +20,6 @@ Official OSS browser flow now has a device-bound loopback listener, stable host 
 
 ## Sixth checkpoint
 Connection trial now has a process-owned lifecycle, shared live overview status and registered real cancellation across modal dismissal. Failed revocation keeps a retryable session; no persisted secrets. Updated legacy Cortex bubble source assertion for shared material. Full production token persistence, refresh, multiple account selection and routing are intentionally not claimed by this trial.
+
+## Seventh checkpoint
+Added signed JWT fixture checks (real RSA signature, tampered claims, wrong audience, nonce, issuer, expiry), strict terminal Responses stream verification with failure and EOF cases, and Dynamic Island active/idle tests. These fixtures do not establish real OpenAI eligibility. Trial intentionally uses memory-only credentials until the owner validates the flow on Android. Do not merge on source alone; full Forge and device validation remain required.

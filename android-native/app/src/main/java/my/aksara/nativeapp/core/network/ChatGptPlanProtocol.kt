@@ -105,4 +105,23 @@ internal object ChatGptPlanProtocol {
         return claims
     }
     fun request(model:String,input:JSONArray):JSONObject=JSONObject().put("model",model).put("input",input).put("store",false).put("stream",true)
+    /** Accept only a real completed Responses text stream. EOF, partial output,
+     * failure and unsupported completion never produce verified status. */
+    fun completedText(lines:Sequence<String>):String {
+        val output=StringBuilder()
+        var completed=false
+        for(line in lines){
+            if(!line.startsWith("data:"))continue
+            val data=line.removePrefix("data:").trim()
+            if(data=="[DONE]")break
+            val event=JSONObject(data)
+            when(event.optString("type")){
+                "response.output_text.delta"->{output.append(event.optString("delta"));require(output.length<=16384)}
+                "response.completed"->{completed=true;break}
+                "response.failed","response.incomplete","error"->error("Response did not complete")
+            }
+        }
+        check(completed&&output.isNotBlank()){"Response did not complete"}
+        return output.toString()
+    }
 }

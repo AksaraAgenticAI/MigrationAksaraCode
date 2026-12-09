@@ -47,7 +47,9 @@ internal object ChatGptPlanTrial {
     /** Bound HTTP line length; never include the callback in an error or response. */
     private fun line(input:InputStream,limit:Int):String {
         val result=StringBuilder()
+        val deadline=android.os.SystemClock.elapsedRealtime()+3000L
         repeat(limit){
+            check(android.os.SystemClock.elapsedRealtime()<deadline){"Callback timeout"}
             val byte=input.read()
             if(byte<0||byte==10)return result.toString().trimEnd('\r')
             result.append(byte.toChar())
@@ -145,21 +147,7 @@ internal object ChatGptPlanTrial {
         return call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/responses")
             .header("Authorization","Bearer "+session.bearer()).post(payload.toString().toRequestBody("application/json".toMediaType())).build()){response->
             val source=requireNotNull(response.body).source()
-            val output=StringBuilder();var completed=false
-            while(!source.exhausted()){
-                val line=source.readUtf8LineStrict(262144L)
-                if(!line.startsWith("data:"))continue
-                val data=line.removePrefix("data:").trim()
-                if(data=="[DONE]")break
-                val event=JSONObject(data)
-                when(event.optString("type")){
-                    "response.output_text.delta"->{output.append(event.optString("delta"));require(output.length<=16384)}
-                    "response.completed"->{completed=true;break}
-                    "response.failed","response.incomplete","error"->error("Response did not complete")
-                }
-            }
-            check(completed&&output.isNotBlank()){"Response did not complete"}
-            output.toString()
+            ChatGptPlanProtocol.completedText(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)})
         }
     }
 }
