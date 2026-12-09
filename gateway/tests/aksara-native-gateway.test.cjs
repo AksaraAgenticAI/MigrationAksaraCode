@@ -31,6 +31,7 @@ test("gateway health does not use Web handler",async()=>{
  assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");
  assert.equal(data.providers.length,9);for(const id of ["apisfreellm","kilo"])assert.ok(data.providers.some(p=>p.id===id));
  assert.equal(data.providerHealthRevision,3);
+ assert.equal(data.postForgeRepairRevision,1);
  assert.ok(Array.isArray(data.freeModels.models));
 });
 
@@ -680,4 +681,22 @@ test("bounded provider JSON rejects oversized declared and chunked bodies",async
  await assert.rejects(readBoundedJson(new Response(stream),20),/byte budget/);
  assert.equal(cancelled,true);
  await assert.rejects(readBoundedJson(new Response("{"),20));
+});
+
+test("optional diagnostic failure preserves a completed response and independent evidence",()=>{
+ const output={reply:"verified route reply",provider:"groq",model:"fixture",sources:[{title:"source",url:"https://example.org"}],toolsUsed:["fixture"]};
+ const result=G.finalizeNativeDiagnostics(output,{
+  evidenceProfile:()=>({level:"fixture"}),citationAudit:()=>{throw Error("private raw diagnostic error");},
+  responseAudit:()=>({status:"complete"}),evidenceGraph:()=>null,nativeAnalysis:()=>{throw Error("internal exception");}
+ });
+ assert.equal(result.reply,output.reply);
+ assert.deepEqual(result.sources,output.sources);
+ assert.deepEqual(result.evidenceProfile,{level:"fixture"});
+ assert.deepEqual(result.responseAudit,{status:"complete"});
+ assert.equal(result.nativeRevision,5);
+ assert.equal(result.diagnosticsStatus,"partial");
+ assert.deepEqual(result.diagnosticsUnavailable,["citationAudit","nativeAnalysis"]);
+ assert.equal(Object.hasOwn(result,"citationAudit"),false);
+ assert.doesNotMatch(JSON.stringify(result),/private raw|internal exception/);
+ assert.equal(Object.hasOwn(G.finalizeNativeDiagnostics(output,{evidenceProfile:()=>({})}),"diagnosticsStatus"),false);
 });

@@ -74,6 +74,12 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 AksaraText("Adaptive AI",size=12f,weight=550)
             }
             AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
+            if(showBuiltIn)Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange(AdaptiveMenuRoutes.ALIBABA)}.padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                AdaptiveAsset(my.aksara.nativeapp.R.drawable.adaptive_alibaba_cloud)
+                AksaraText("Alibaba Cloud",Modifier.weight(1f),size=13f,weight=550)
+                AksaraText("Incoming",size=10f,color=AksaraUnifiedGlass.secondary)
+            }
         }
         when {
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){

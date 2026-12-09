@@ -383,7 +383,7 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
   cooldown:Math.max(0,Math.ceil((Runtime.get(id,now).until-now)/1000),routerHealth.find(p=>p.provider===id)?.retryAfterSeconds||0),
   pool,probe:probes.find(p=>p.id===id),now,model:id==="gemini"?modelFor("low"):recent.get(id)?.model||configuredProviders.find(p=>p.id===id)?.model
  }));
- return {ok:true,providers,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillRegistryRevision:9,skillContextRevision:1,coreSkillCount:CoreSkills.rows.length,externalSkillCount:CoreSkills.external.length,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
+ return {ok:true,providers,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillRegistryRevision:9,skillContextRevision:1,coreSkillCount:CoreSkills.rows.length,externalSkillCount:CoreSkills.external.length,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
 }
 const healthProbes={at:0,rows:[],pending:null};
 function healthProbeCacheTtl(){return 90000;}
@@ -531,7 +531,7 @@ async function handler(event){
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe}):Promise.resolve(cached?healthProbes.rows:[]),probe?Potential.discoverModels({providers:Router.configured(ai),signal:event.signal}):Promise.resolve([])]);
   return response(200,{...statusSnapshot(ai,freeModels,rows),providerCatalog,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":rows.length?"completed":"no_eligible_provider"});
  }
- if(!flags.aiEnabled)return response(503,{error:"Native Gateway dalam penyelenggaraan."});
+ if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
  if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?"Had permintaan chat native sementara.":"Had kerja tambahan native sementara.",retryAfterSeconds:60});
  if(process.env.AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
@@ -577,7 +577,7 @@ async function handler(event){
  }
  const emit=!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
  try{
-  if(r.purpose==="chat"&&!r.url&&!r.search&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Facts.classify(r.q)){
+  if(r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
    const fact=await Facts.answer(r.q,{coarseLocation:p.coarseLocation,signal:control.signal});
    if(fact?.reply){const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   }
@@ -633,10 +633,23 @@ async function handler(event){
    answer=null;
   }
   if(!answer?.reply){
+   // A provider outage must not erase public evidence already acquired. No second execution or inferred claims.
+   if(!emitted&&r.purpose==="chat"&&r.format==="default"&&!r.privateContext&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&(r.search||r.url)&&!functionTask){
+    const refs=(research.sources||[]).filter(x=>Evidence.safeUrl(x.url)&&boundedText(x.extract,700).trim()).slice(0,5);
+    if(refs.length){
+     const sources=refs.map(x=>({title:boundedText(x.title,140),url:Evidence.safeUrl(x.url)}));
+     const output={reply:"Carian memperoleh petikan berikut, tetapi provider tidak berjaya menghasilkan sintesis. Ini hasil separa, bukan pengesahan keseluruhan jawapan:\n\n"+refs.map((x,i)=>(i+1)+". "+boundedText(x.title,140)+"\n"+boundedText(x.extract,700)).join("\n\n"),provider:"aksara_local",model:"native-evidence-recovery",sources,toolsUsed:[],researchStatus:research.status,reviewApplied:false};
+     if(research.tool==="google_search")output.toolsUsed.push("google_search");
+     else if(refs.every(x=>x.kind==="native-page"))output.toolsUsed.push("native_web_read");
+     else if(refs.every(x=>x.kind==="tavily-search"))output.toolsUsed.push("tavily_search");
+     else if(refs.every(x=>x.kind==="search-snippet"))output.toolsUsed.push("brave_search");
+     return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
+    }
+   }
    const restricted=r.privateContext&&r.providers.length===1;
    const details=attempted.map(a=>a.provider+" HTTP "+a.status).join(", ");
    const failure=providerFailure(configured,attempted,lastStatus,Runtime);
-   return response(failure.status,{error:(restricted?"Gemini sahaja dibenarkan oleh polisi privasi konteks. ":"Tiada provider Native berjaya. ")+(details?details+". ":failure.retryAfterSeconds?"Provider sedang cooldown. ":configured.length?"Provider tidak memberikan jawapan. ":"Provider tidak dikonfigurasi. ")+"Web Brain tidak digunakan.",attempts:attempted,recovery:Parity.recovery(failure.status,""),...(failure.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{})});
+   return response(failure.status,{code:failure.status===429?"NATIVE_PROVIDER_RATE_LIMIT":"NATIVE_PROVIDER_UNAVAILABLE",error:(restricted?"Gemini sahaja dibenarkan oleh polisi privasi konteks. ":"Tiada provider Native berjaya. ")+(details?details+". ":failure.retryAfterSeconds?"Provider sedang cooldown. ":configured.length?"Provider tidak memberikan jawapan. ":"Provider tidak dikonfigurasi. ")+"Web Brain tidak digunakan.",attempts:attempted,recovery:Parity.recovery(failure.status,""),...(failure.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{})});
   }
   // Buffered text only: recover a misrouted tool request before any answer is committed.
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&Intent.refusal(answer.reply)&&deadline-Date.now()>700&&!control.signal.aborted){
@@ -692,10 +705,26 @@ async function handler(event){
   if(r.imageFallback&&answer.provider!=="gemini")output.reply+="\n\n*Fallback imej dengan izin: imej dan soalan semasa dihantar kepada "+answer.provider+". Sejarah, nota memori dan dokumen tidak dihantar.*";
   if(r.safeContextFallback&&answer.provider!=="gemini")output.reply+="\n\n*Fallback automatik: nota memori dan konteks terlindung tidak dihantar kepada provider ini.*";
    if(cross?.flag)output.reply+="\n\n**Semakan kedua:** "+cross.flag+" (pandangan model kedua, bukan fakta disahkan).";
-  // Optional diagnostics cannot turn a verified multimodal answer into a failed stream.
-  try{return response(200,{...output,evidenceProfile:Evidence.summarize(output),citationAudit:ResearchV5.coverage(output.reply,ResearchV5.rank(r.publicQuery||r.q,research.sources)),responseAudit:Parity.audit(output.reply,r),evidenceGraph:!r.privateContext&&ctx.refs.length?Analysis.graph(output.reply,ctx.refs):null,nativeAnalysis:{prompt:Analysis.prompt(systemParts(r)).stats,documentCharacters:ctx.docProfile.characters,documentSections:ctx.docProfile.sections,decisionCount:ctx.decisionCount,episodicCharacters:r.episode.length,tableRows:ctx.table?.rows??null,tableColumns:ctx.table?.columns??null,literary:ctx.literary},nativeRevision:5});}catch(error){if(r.media.length||r.files.length)return response(200,{...output,nativeRevision:5});throw error;}
+  // The reply has passed route, tool and source guards above. Optional diagnostics are independent.
+  return response(200,finalizeNativeDiagnostics(output,{
+   evidenceProfile:()=>Evidence.summarize(output),
+   citationAudit:()=>ResearchV5.coverage(output.reply,ResearchV5.rank(r.publicQuery||r.q,research.sources)),
+   responseAudit:()=>Parity.audit(output.reply,r),
+   evidenceGraph:()=>!r.privateContext&&ctx.refs.length?Analysis.graph(output.reply,ctx.refs):null,
+   nativeAnalysis:()=>({prompt:Analysis.prompt(systemParts(r)).stats,documentCharacters:ctx.docProfile.characters,documentSections:ctx.docProfile.sections,decisionCount:ctx.decisionCount,episodicCharacters:r.episode.length,tableRows:ctx.table?.rows??null,tableColumns:ctx.table?.columns??null,literary:ctx.literary})
+  }));
  }catch(e){return response(event.signal?.aborted?499:emitted?502:503,{code:emitted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:emitted?"Aliran native terputus. Teks separa dikekalkan.":"Native Gateway belum berjaya menjawab."});}
  finally{control.close();}
 }
-module.exports={handler,validate,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+// Do not report a diagnostic as successful if its producer failed; never expose raw errors.
+function finalizeNativeDiagnostics(output,builders){
+ const result={...output,nativeRevision:5},unavailable=[];
+ for(const key of ["evidenceProfile","citationAudit","responseAudit","evidenceGraph","nativeAnalysis"]){
+  if(typeof builders[key]!=="function")continue;
+  try{result[key]=builders[key]();}catch(_){unavailable.push(key);}
+ }
+ if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
+ return result;
+}
+module.exports={handler,validate,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

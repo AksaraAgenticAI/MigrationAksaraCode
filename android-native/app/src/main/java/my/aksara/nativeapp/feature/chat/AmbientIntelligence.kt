@@ -4,8 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,41 +26,41 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.random.Random
 
-/** One foreground generation per process entry, not per recomposition or Activity change. */
+/** Pure launch gate: ordinary backgrounding never opens a new entry. */
+internal class AmbientEntryGate {
+    private var opened=false
+    fun started(main:Boolean):Boolean {
+        if(!main||opened)return false
+        opened=true
+        return true
+    }
+    fun destroyed(main:Boolean,finishing:Boolean,changingConfigurations:Boolean,taskRoot:Boolean) {
+        if(main&&finishing&&!changingConfigurations&&taskRoot)opened=false
+    }
+}
+
+/** One greeting per fresh MainActivity task entry. */
 internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
     private val mutable=MutableStateFlow(0L)
     val epoch=mutable.asStateFlow()
-    private val active=mutableSetOf<Activity>()
-    private val handler=Handler(Looper.getMainLooper())
+    private val entry=AmbientEntryGate()
     private var installed=false
-    private var foreground=false
-    // Allow a slow in-app Activity handoff without treating it as an app relaunch.
-    private val background=Runnable{if(active.isEmpty())foreground=false}
     fun install(app:Application) {
         if(installed)return
         installed=true
         app.registerActivityLifecycleCallbacks(this)
     }
     override fun onActivityStarted(activity:Activity) {
-        handler.removeCallbacks(background)
-        active.add(activity)
-        if(!foreground){
-            foreground=true
-            // Browser and other owned Activities are navigation, not a new Main Chat entry.
-            if(activity is my.aksara.nativeapp.MainActivity)mutable.value++
-        }
+        if(entry.started(activity is my.aksara.nativeapp.MainActivity))mutable.value++
     }
-    override fun onActivityStopped(activity:Activity) {
-        active.remove(activity)
-        if(active.isEmpty()&&!activity.isChangingConfigurations){
-            if(!(activity.isFinishing&&!activity.isTaskRoot))handler.postDelayed(background,1500L)
-        }
-    }
+    override fun onActivityStopped(activity:Activity){}
     override fun onActivityCreated(activity:Activity,savedInstanceState:Bundle?){}
     override fun onActivityResumed(activity:Activity){}
     override fun onActivityPaused(activity:Activity){}
     override fun onActivitySaveInstanceState(activity:Activity,outState:Bundle){}
-    override fun onActivityDestroyed(activity:Activity){active.remove(activity)}
+    override fun onActivityDestroyed(activity:Activity){
+        entry.destroyed(activity is my.aksara.nativeapp.MainActivity,activity.isFinishing,activity.isChangingConfigurations,activity.isTaskRoot)
+    }
 }
 
 internal data class AmbientSentence(val id:String,val category:String,val gate:String,val topic:String,val question:Boolean,val text:String)

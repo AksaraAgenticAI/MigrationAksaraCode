@@ -50,7 +50,8 @@
       ],
       "facts": [
         "Adaptive menyediakan lapan provider teks built-in: Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live dan AI Horde bukan provider chat teks.",
-        "Routing ikut kemampuan, akses, kuota, privasi dan bukti runtime. BYOK menggunakan credential personal; Hybrid memilih akses berdasarkan polisi. Ready bukan bukti Online."
+        "Routing ikut kemampuan, akses, kuota, privasi dan bukti runtime. BYOK menggunakan credential personal; Hybrid memilih akses berdasarkan polisi. Ready bukan bukti Online.",
+        "Alibaba Cloud ialah Incoming sahaja; bukan provider berbayar aktif dalam build ini."
       ]
     },
     {
@@ -88,10 +89,12 @@
         "dashboard hari ini",
         "aksara today",
         "cuaca waktu solat",
-        "status commit"
+        "status commit",
+        "dashboard",
+        "aksara dashboard"
       ],
       "facts": [
-        "Aksara Today ialah dashboard Android untuk jam, kalendar, cuaca, lokasi, waktu solat, pasaran dan aktiviti pembangunan.",
+        "Dashboard Aksara (Aksara Today) ialah dashboard Android untuk jam, kalendar, cuaca, lokasi, waktu solat, pasaran dan aktiviti pembangunan.",
         "Bacaan live dan commit terkini mesti datang daripada sumber semasa; registry offline tak boleh mengesahkannya."
       ]
     },
@@ -317,12 +320,11 @@
       "title": "Aksara Media Suite",
       "aliases": [
         "music player",
-        "video player",
         "video editor",
         "radio"
       ],
       "facts": [
-        "Aksara Hub menyediakan pemain muzik, pemain video dan editor video. Playback dan export bergantung pada sumber, codec, runtime dan izin.",
+        "Aksara Hub menyediakan pemain muzik dan editor video. Playback dan export bergantung pada sumber, codec, runtime dan izin.",
         "Video prosedural melalui FFmpeg bukan penjanaan video AI fotorealistik."
       ]
     },
@@ -376,6 +378,33 @@
       "facts": [
         "Sesi encrypted ialah sumber kanonik; E5-Small, SQLite vector dan Knowledge Graph ialah indeks terbitan. Memory OFF membersihkan indeks berkaitan.",
         "Adaptive, BYOK dan Hybrid berkongsi Context Engine dan native scheduler. Had model diketahui boleh menyesuaikan konteks; status model tidak diteka."
+      ]
+    },
+    {
+      "id": "forge",
+      "title": "Aksara Forge",
+      "aliases": [
+        "forge",
+        "aksara forge",
+        "engineering infrastructure"
+      ],
+      "facts": [
+        "Aksara Forge ialah infrastruktur kejuruteraan AI-native development-only untuk repo MigrationAksaraCode: governance, audit, evidence integrity, analisis impak, verifikasi dan evaluation.",
+        "Forge bukan studio multimedia, front-end pengguna, provider model atau runtime tambahan dalam APK."
+      ]
+    },
+    {
+      "id": "local-llm",
+      "title": "Aksara AI LLM",
+      "aliases": [
+        "aksara ai llm",
+        "model ai offline",
+        "model llm offline",
+        "local generative"
+      ],
+      "facts": [
+        "Aksara AI LLM menggunakan katalog GGUF yang disahkan dan LocalModelManager sedia ada. Model dimuat turun atas tindakan pengguna; tiada berat model dibundel.",
+        "Nama model, status pemasangan dan ketersediaan runtime sebenar dibaca daripada katalog dan pengurus model. Inferens setempat tidak jatuh balik secara senyap ke cloud."
       ]
     }
   ]

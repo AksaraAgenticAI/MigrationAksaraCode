@@ -49,7 +49,10 @@ test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',
 });
 test('Ambient opening freezes revealed content, never writes session or memory rows',()=>{
  const a=read(chat+'AmbientIntelligence.kt'),s=read(chat+'AksaraScreen.kt');
- assert.ok(a.includes('if(activity is my.aksara.nativeapp.MainActivity)mutable.value++'));
+ assert.ok(a.includes('if(entry.started(activity is my.aksara.nativeapp.MainActivity))mutable.value++'));
+ assert.ok(a.includes('if(!main||opened)return false'));
+ assert.ok(a.includes('if(main&&finishing&&!changingConfigurations&&taskRoot)opened=false'));
+ assert.ok(a.includes('override fun onActivityStopped(activity:Activity){}'));
  assert.ok(a.includes('if(epoch<=latestEpoch)return'));
  assert.ok(a.includes('fun freezeRevealed():AmbientOpening'));
  assert.ok(s.includes('vm.ambient.freezeVisible(ambientEpoch)'));

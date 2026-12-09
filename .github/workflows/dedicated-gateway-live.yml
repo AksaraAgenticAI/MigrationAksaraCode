@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 9
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
@@ -21,6 +22,8 @@ jobs:
         run: |
           node --input-type=module - <<'JS'
           import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          const require=createRequire(import.meta.url);
           const base='https://aksara-native-gateway.netlify.app';
           const providers=['gemini','groq','workers_ai','nvidia','openrouter','zai','typhoon','sealion','crowllm'];
           const plan=purpose=>({purpose,task:purpose==='health'?'health':'general',effort:'low',providers,search:false,url:false,private:false});
@@ -29,7 +32,7 @@ jobs:
             console.log(path+' HTTP '+r.status);
             if(!r.ok){
               let d={}; try{d=await r.json()}catch{}
-              const knownCodes=['NATIVE_SHARED_GUARD_UNAVAILABLE','NATIVE_SHARED_RATE_LIMIT','NATIVE_INGRESS_RATE_LIMIT','NATIVE_UNAVAILABLE','STREAM_INTERRUPTED'];
+              const knownCodes=['NATIVE_MAINTENANCE','NATIVE_PROVIDER_UNAVAILABLE','NATIVE_PROVIDER_RATE_LIMIT','NATIVE_SHARED_GUARD_UNAVAILABLE','NATIVE_SHARED_RATE_LIMIT','NATIVE_INGRESS_RATE_LIMIT','NATIVE_UNAVAILABLE','STREAM_INTERRUPTED'];
               const errorClass=d.error?.includes('penyelenggaraan')?'maintenance':d.error?.includes('kuota tidak tersedia')?'shared_guard':d.error?.includes('Tiada provider Native berjaya')?'provider_failure':'other';
               console.log(JSON.stringify({code:knownCodes.includes(d.code)?d.code:null,errorClass,attempts:Array.isArray(d.attempts)?d.attempts.map(a=>({provider:providers.includes(a.provider)?a.provider:'unknown',status:Number(a.status)||0})):[],retryAfterSeconds:Number(d.retryAfterSeconds)||0}));
               throw Error(path+' HTTP '+r.status);
@@ -43,6 +46,7 @@ jobs:
           assert.equal(health.identityRevision,require('./gateway/netlify/functions/aksara-shared-brain.js').REVISION);
           assert.equal(health.providerHealthRevision,3);
           assert.equal(health.nativeParityRevision,3);
+          assert.equal(health.postForgeRepairRevision,1,'Post-Forge gateway repair not yet deployed');
           assert.ok(Array.isArray(health.providers));
           const healthRows=health.providers.filter(p=>providers.includes(p.id)||p.id==='ai_horde').map(p=>({id:p.id,status:p.status,http:Number(p.http||p.lastInference?.http)||0,retryAfterSeconds:Number(p.retryAfterSeconds)||0,reason:['cooldown','rate_limit','recent_inference_failure','not_configured','native_gateway_configured','recent_reply','free_quota_exhausted','gemini_slots_degraded'].includes(p.reason)?p.reason:'other'}));
           console.log('Health detail: '+JSON.stringify(healthRows));

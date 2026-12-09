@@ -13,6 +13,25 @@ class AmbientIntelligenceTest {
         val file=listOf(File("src/main/assets/ambient/sentences-ms.tsv"),File("app/src/main/assets/ambient/sentences-ms.tsv"),File("android-native/app/src/main/assets/ambient/sentences-ms.tsv")).first{it.isFile}
         return file.readLines().map{requireNotNull(AmbientSelection.parse(it))}
     }
+    @Test fun warmResumeAndOwnedActivityDoNotRegenerateOpening() {
+        val gate=AmbientEntryGate()
+        assertFalse(gate.started(false))
+        assertTrue(gate.started(true))
+        repeat(10){assertFalse(gate.started(true));assertFalse(gate.started(false))}
+        gate.destroyed(true,false,true,true)
+        assertFalse(gate.started(true))
+        gate.destroyed(false,true,false,true)
+        assertFalse(gate.started(true))
+        gate.destroyed(true,true,false,true)
+        assertTrue(gate.started(true))
+        assertFalse(gate.started(true))
+    }
+    @Test fun selfInventoryDoesNotTreatUnrelatedQuestionsAsLocal() {
+        assertEquals("capabilities",AksaraIntelligenceV8.inventoryIntent("Senaraikan semua kemampuan kau sekarang."))
+        assertEquals("models",AksaraIntelligenceV8.inventoryIntent("Apakah model AI offline yang disokong oleh Aksara?"))
+        assertNull(AksaraIntelligenceV8.inventoryIntent("Cari berita terkini."))
+        assertNull(AksaraIntelligenceV8.inventoryIntent("Senaraikan semua kemampuan kau sekarang.\nCari berita hari ini."))
+    }
     @Test fun catalogHasExactCountsAndUniqueIdsAndText() {
         val rows=catalog()
         assertEquals(3000,rows.size)

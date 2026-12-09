@@ -40,7 +40,7 @@ internal object AdaptiveMenuRoutes {
     }
 }
 
-@Composable private fun AdaptiveAsset(drawable:Int,modifier:Modifier=Modifier.size(ProviderListIconSize)){
+@Composable internal fun AdaptiveAsset(drawable:Int,modifier:Modifier=Modifier.size(ProviderListIconSize)){
     Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
 }
 
@@ -57,6 +57,7 @@ internal object AdaptiveMenuRoutes {
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
+                if(id==AdaptiveMenuRoutes.ALIBABA)AksaraText("Incoming",size=10f,color=AksaraUnifiedGlass.secondary)
             }
         }
     }
@@ -115,11 +116,11 @@ internal object AdaptiveMenuRoutes {
                     working->AksaraText(operation,size=10f,color=AksaraUnifiedGlass.secondary)
                     row.selected->AksaraText("Default",size=10f,color=AksaraUnifiedGlass.primary)
                     row.installed->AksaraText("Installed",size=10f,color=AksaraUnifiedGlass.secondary)
-                    !row.available->AksaraText(row.status,size=10f,color=AksaraUnifiedGlass.secondary)
-                    else->Box(Modifier.size(36.dp)
-                        .aksaraBouncyClick(enabled=idle){run(model.id,"Download"){LocalChatRuntime.download(app,model.id){done,total->progressFlow.value=done to total}}}
-                        .semantics{contentDescription="Download "+model.name},contentAlignment=Alignment.Center){
-                        AksaraIcon("download",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                    else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
+                        AksaraButton("Download",{
+                            run(model.id,"Download"){LocalChatRuntime.download(app,model.id){done,total->progressFlow.value=done to total}}
+                        },height=34.dp,size=10f,enabled=idle&&row.available)
+                        if(!row.available)AksaraText(row.status.ifBlank{"Unavailable"},size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
             }

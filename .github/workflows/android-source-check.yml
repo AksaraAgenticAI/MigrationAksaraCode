@@ -9,6 +9,9 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  # Master repairs need the existing full Forge evidence path, even without Forge source edits.
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') }}
 jobs:
   source-check:
     runs-on: ubuntu-latest
@@ -36,15 +39,15 @@ jobs:
           bash -n forge/kotlin-ir/build.sh
           python3 -m py_compile forge/product-evidence.py forge/provider-mutation.py forge/bytecode-summary.py forge/ir-summary.py forge/visual-evidence.py
           python3 forge/test_evidence_parsers.py
-      - name: Forge full repository report (Forge changes only)
+      - name: Forge full repository report (Forge changes or master repair)
         id: forge-report
         if: github.event_name == 'pull_request'
         env:
           FORGE_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          if git diff --quiet "$FORGE_BASE" HEAD -- forge/; then
-            echo "No Forge changes; skipping heavy report."
+          if [[ "$FORGE_FULL_AUDIT" != "true" ]] && git diff --quiet "$FORGE_BASE" HEAD -- forge/; then
+            echo "No Forge changes or master repair; skipping heavy report."
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/forge-report"
@@ -165,8 +168,8 @@ jobs:
         id: forge-ir
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- forge/; then
-            echo "No Forge changes; skipping compiler IR capture."
+          if [[ "$FORGE_FULL_AUDIT" != "true" ]] && git diff --quiet HEAD^1 HEAD -- forge/; then
+            echo "No Forge changes or master repair; skipping compiler IR capture."
             exit 0
           fi
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast writeCompilerClasspath
@@ -205,8 +208,8 @@ jobs:
         id: forge-bytecode
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- forge/; then
-            echo "No Forge changes; skipping compiled bytecode report."
+          if [[ "$FORGE_FULL_AUDIT" != "true" ]] && git diff --quiet HEAD^1 HEAD -- forge/; then
+            echo "No Forge changes or master repair; skipping compiled bytecode report."
             exit 0
           fi
           root="$GITHUB_WORKSPACE/android-native/app/build/tmp/kotlin-classes/debug"

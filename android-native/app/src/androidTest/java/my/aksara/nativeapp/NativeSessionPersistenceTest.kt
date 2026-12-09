@@ -16,6 +16,8 @@ import my.aksara.nativeapp.core.storage.ThoughtEntry
 import my.aksara.nativeapp.feature.chat.mergeSessionArchive
 import my.aksara.nativeapp.feature.chat.ChatViewModel
 import my.aksara.nativeapp.feature.chat.ContextPolicy
+import my.aksara.nativeapp.feature.chat.WebBrainBridge
+import my.aksara.nativeapp.core.network.PersonalContextBudget
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -112,7 +114,7 @@ class NativeSessionPersistenceTest {
         } finally { store.save(original.messages,original.sessionStarts);summaries.save(originalContext) }
     }
 
-    @Test fun memoryIsOffUntilExplicitlyEnabledAndEncryptedAtRest()=runBlocking{
+    @Test fun explicitMemoryOptOutSurvivesEncryptedReopen()=runBlocking{
         val store=SessionContextStore(context)
         val original=store.load()
         val token="PRIVATE_MEMORY_"+UUID.randomUUID()
@@ -127,5 +129,40 @@ class NativeSessionPersistenceTest {
             val bytes=File(context.noBackupFilesDir,"context-v1.enc").readBytes()
             assertFalse(String(bytes,Charsets.ISO_8859_1).contains(token))
         }finally{store.save(original)}
+    }
+
+    @Test fun reopenedMemoryAndHistoryReachExistingProviderPayloadWithoutOptOutLeak()=runBlocking {
+        val archive=SessionStore(context)
+        val contexts=SessionContextStore(context)
+        val original=archive.loadSnapshot()
+        val originalContext=contexts.load()
+        val marker="CEDAR-"+UUID.randomUUID()
+        try {
+            val first=Message("cedar-"+UUID.randomUUID(),"user","Project cedar reference $marker")
+            val reply=Message(first.id+"-reply","assistant","Reference accepted",provider="groq")
+            val next=Message("other-"+UUID.randomUUID(),"user","Unrelated session")
+            archive.save(listOf(first,reply,next),listOf(first.id,next.id))
+            contexts.save(SavedConversationContext(memoryEnabled=true,memoryNotes="Project cedar reference $marker"))
+            val restored=SessionStore(context).loadSnapshot()
+            val saved=SessionContextStore(context).load()
+            assertEquals(listOf(first.id,next.id),restored.sessionStarts)
+            assertTrue(saved.memoryEnabled)
+            val active=restored.messages.take(2)
+            fun payload(enabled:Boolean,limits:PersonalContextBudget.Limits?)=
+                WebBrainBridge.chatPayload("Recall project cedar",active,"cahaya","",enabled,saved.memoryNotes,emptyList(),personalContextLimits=limits)
+            val adaptive=payload(true,null)
+            val byok=payload(true,PersonalContextBudget.Limits(60000,24))
+            assertTrue(adaptive.getString("memoryNotes").contains(marker))
+            assertEquals(adaptive.getString("memoryNotes"),byok.getString("memoryNotes"))
+            assertEquals(adaptive.getJSONArray("history").toString(),byok.getJSONArray("history").toString())
+            assertEquals("",payload(false,null).getString("memoryNotes"))
+            assertEquals(adaptive.getJSONArray("history").toString(),payload(false,null).getJSONArray("history").toString())
+            contexts.save(saved.copy(memoryEnabled=false))
+            assertFalse(SessionContextStore(context).load().memoryEnabled)
+            assertFalse(String(File(context.noBackupFilesDir,"context-v1.enc").readBytes(),Charsets.ISO_8859_1).contains(marker))
+        } finally {
+            archive.save(original.messages,original.sessionStarts)
+            contexts.save(originalContext)
+        }
     }
 }

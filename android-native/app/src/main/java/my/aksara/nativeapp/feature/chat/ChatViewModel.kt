@@ -492,6 +492,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
+                // Self-knowledge is build-bound and independent of access mode or external search.
+                val selfAnswer=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
+                    withContext(Dispatchers.IO){
+                        try{
+                            val app=getApplication<Application>()
+                            val raw=app.assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
+                            AksaraIntelligenceV8.selfKnowledge(app,question,raw,state.value)
+                        }catch(e:CancellationException){throw e}catch(_:Exception){null}
+                    }else null
+                if(selfAnswer!=null){
+                    val model=if(BuildConfig.NATIVE_CORE_ENABLED&&NativeIdentity.answer(question)!=null)"native-identity-v2" else "project-registry-v8"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=selfAnswer,incomplete=false,provider="aksara_local",model=model)else it},
+                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
                 // Snapshot the access policy for the entire turn. Every nested
                 // Main Chat model call uses this same request-scoped transport.
                 val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}

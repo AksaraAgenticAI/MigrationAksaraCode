@@ -11,9 +11,14 @@ const WEATHER=/\b(?:cuaca|ramalan\s+cuaca|weather|forecast|suhu|hujan)\b/i;
 const PRAYER=/\b(?:waktu\s+solat|solat|sembahyang|isyak|isya|maghrib|subuh|asar|zohor|dzuhur|dhuhr)\b/i;
 function classify(question){
  const q=String(question||"").trim().toLowerCase();
- if(!q||q.length>450||/\b(?:apa\s+maksud|erti|definisi|sejarah|kenapa|mengapa|cara\s+kira|formula|hukum|teori)\b/i.test(q))return null;
+ if(!q||q.length>450||/[\r\n]/.test(q)||/\b(?:jangan|tanpa|without|do not|don't|puisi|cerita|skrip|kod|bandingkan)\b/i.test(q)||/\b(?:apa\s+maksud|erti|definisi|sejarah|kenapa|mengapa|cara\s+kira|formula|hukum|teori)\b/i.test(q))return null;
+ // The deterministic shortcut must not consume a second task or select just one of several prayers.
+ if(/[;]|\?\s*\S|\b(?:kemudian|then|selepas itu|juga|also|berita|news|github|senaraikan|list|coding|code)\b/i.test(q)||
+    (WEATHER.test(q)&&PRAYER.test(q))||/\b(?:dan|and|serta)\s+(?:cari|search|apa|what|bagaimana|how|terangkan|explain|bandingkan|semak|check|buat|write|tulis|bina)\b/i.test(q))return null;
+ const namedPrayers=[/\b(?:isyak|isya)\b/i,/\bmaghrib\b/i,/\bsubuh\b/i,/\b(?:zohor|dzuhur|dhuhr)\b/i,/\basar\b/i];
+ if(namedPrayers.filter(re=>re.test(q)).length>1)return null;
  if(WEATHER.test(q)&&(TEMPORAL.test(q)||/ramalan|forecast|weather\s+(?:in|at)/i.test(q)))
-   return {kind:"weather",when:/\b(?:esok|besok|tomorrow)\b/i.test(q)?"tomorrow":"today"};
+   return {kind:"weather",when:/\b(?:esok|besok|tomorrow)\b/i.test(q)?"tomorrow":/\b(?:sekarang|right now|current)\b/i.test(q)&&!/\b(?:ramalan|forecast)\b/i.test(q)?"current":"today"};
  if(PRAYER.test(q)&&(/\b(?:jam|pukul|berapa|waktu|bila|time)\b/i.test(q)||TEMPORAL.test(q)))
    return {kind:"prayer",when:/\b(?:esok|besok|tomorrow)\b/i.test(q)?"tomorrow":"today",
      prayer:/\b(?:isyak|isya)\b/i.test(q)?"isyak":/\bmaghrib\b/i.test(q)?"maghrib":
@@ -33,7 +38,8 @@ function cityFromText(question){
  const q=String(question||"").trim();
  const found=q.match(/\b(?:di|kat|dekat|sekitar|area|untuk|in|at)\s+([a-zA-Z][a-zA-Z\s.'-]{2,55})/i);
  if(!found)return "";
- return found[1].replace(/\b(?:esok|besok|tomorrow|hari ini|hari ni|today|malam ini|malam ni|jam berapa|pukul berapa)\b.*$/i,"").replace(/[?.!,]+$/,"").trim().slice(0,55);
+ const city=found[1].replace(/\b(?:esok|besok|tomorrow|hari ini|hari ni|today|malam ini|malam ni|jam berapa|pukul berapa|sekarang|terkini|right now)\b.*$/i,"").replace(/[?.!,]+$/,"").trim().slice(0,55);
+ return /^(?:sini|situ|kawasan aku|lokasi aku|tempat aku|here|my location)$/i.test(city)?"":city;
 }
 function resumeLocation(question,history){
  const city=String(question||"").trim();
@@ -75,10 +81,8 @@ async function memo(key,ttl,fn,now=Date.now()){
  return value;
 }
 async function locate(question,coarseLocation,options){
- const supplied=safeCoords(coarseLocation);
- if(supplied)return supplied;
  const city=cityFromText(question);
- if(!city)return null;
+ if(!city)return safeCoords(coarseLocation);
  const url=GEOCODE_URL+"?name="+encodeURIComponent(city)+"&count=5&countryCode=MY&language=en";
  const data=await getJson(url,options);
  const rows=Array.isArray(data?.results)?data.results:[];
@@ -108,6 +112,16 @@ async function answer(question,{coarseLocation,signal,fetchImpl=fetch,now=new Da
  const day=malaysiaDate(intent.when,now);
  try{
    if(intent.kind==="weather"){
+     if(intent.when==="current"){
+       const data=await memo("current-weather:"+place.lat+":"+place.lon,10*60*1000,()=>getJson(WEATHER_URL+
+         "?latitude="+place.lat+"&longitude="+place.lon+"&current=temperature_2m,precipitation&timezone=Asia%2FKuala_Lumpur",options));
+       const current=data?.current;
+       const time=String(current?.time||"");
+       const observed=Date.parse(time+"+08:00");
+       if(!Number.isFinite(current?.temperature_2m)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time)||!Number.isFinite(observed)||Math.abs(now.getTime()-observed)>2*3600000)throw new Error("invalid_current_weather");
+       return {status:"verified",reply:"Cuaca semasa "+place.name+" pada "+time.replace("T"," ")+" (waktu Malaysia): "+Math.round(current.temperature_2m)+"°C"+(Number.isFinite(current.precipitation)?", presipitasi "+current.precipitation+" mm":"")+". Sumber: Open-Meteo, anggaran model cuaca semasa.",
+         sources:[{title:"Open-Meteo Forecast API",url:"https://open-meteo.com/en/docs"}],toolsUsed:["open_meteo"]};
+     }
      const key="weather:"+place.lat+":"+place.lon+":"+day;
      const data=await memo(key,15*60*1000,()=>getJson(WEATHER_URL+
        "?latitude="+place.lat+"&longitude="+place.lon+
@@ -142,7 +156,7 @@ async function answer(question,{coarseLocation,signal,fetchImpl=fetch,now=new Da
      const month=Number(m[2])||(["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[2].toLowerCase())+1);
      return m[3]+"-"+String(month).padStart(2,"0")+"-"+m[1].padStart(2,"0")===day;
    };
-   const entry=list.find(x=>matches(x?.date))||(intent.when==="today"&&list.length===1?list[0]:null);
+   const entry=list.find(x=>matches(x?.date));
    if(!entry)throw new Error("missing_or_mismatched_timetable_date");
    const names={subuh:"Subuh",zohor:"Zohor",asar:"Asar",maghrib:"Maghrib",isyak:"Isyak"};
    const fields={subuh:"fajr",zohor:"dhuhr",asar:"asr",maghrib:"maghrib",isyak:"isha"};

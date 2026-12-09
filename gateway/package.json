@@ -9,6 +9,6 @@
     "fake-indexeddb": "6.2.4"
   },
   "scripts": {
-    "test": "node --test tests/aksara-native-gateway.test.cjs tests/aksara-native-external-skills.test.cjs tests/aksara-native-nvidia.test.cjs tests/aksara-adaptive-mesh.test.cjs tests/aksara-mesh-shared-brain.test.cjs tests/aksara-large-upload.test.cjs tests/aksara-report-issue.test.cjs"
+    "test": "node --test tests/aksara-native-gateway.test.cjs tests/aksara-native-external-skills.test.cjs tests/aksara-native-nvidia.test.cjs tests/aksara-adaptive-mesh.test.cjs tests/aksara-mesh-shared-brain.test.cjs tests/aksara-large-upload.test.cjs tests/aksara-report-issue.test.cjs tests/aksara-live-facts.repair.test.cjs"
   }
 }
