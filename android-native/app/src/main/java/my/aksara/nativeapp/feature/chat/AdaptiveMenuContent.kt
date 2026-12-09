@@ -64,7 +64,7 @@ internal object AdaptiveMenuRoutes {
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onOpen(id)}.padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
-                    AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                    AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("chatgpt_plan",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                     AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
                     AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_icon_transparent)
                     AdaptiveMenuRoutes.FREE->Icon(painterResource(R.drawable.adaptive_unified_intelligence),
