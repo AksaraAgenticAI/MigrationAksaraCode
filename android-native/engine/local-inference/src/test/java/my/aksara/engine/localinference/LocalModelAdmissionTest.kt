@@ -48,6 +48,15 @@ class LocalModelAdmissionTest {
         assertNull(LocalResourceAdmission.requiredBytes(bytes,4096))
     }
 
+    @Test fun largeModelBudgetUsesLongAndRetainsHardCeiling() {
+        val bytes = 3427875808L
+        val required = LocalResourceAdmission.requiredBytes(bytes,2048)!!
+        assertTrue(required > Int.MAX_VALUE.toLong())
+        assertEquals(4, LocalResourceAdmission.admit(bytes,2048,LocalResourceSnapshot(required,false,0,8)))
+        assertNull(LocalResourceAdmission.admit(bytes,2048,LocalResourceSnapshot(required-1,false,0,8)))
+        assertNull(LocalResourceAdmission.requiredBytes(LocalModelAdmission.MAX_MODEL_BYTES+1,2048))
+    }
+
     @Test fun resultFrameChecksCountsAndDecodesRealUtf8() {
         val text="Selamat 🦋".toByteArray(Charsets.UTF_8)
         val frame=ByteBuffer.allocate(12+text.size).putInt(0).putInt(12).putInt(3).put(text).array()

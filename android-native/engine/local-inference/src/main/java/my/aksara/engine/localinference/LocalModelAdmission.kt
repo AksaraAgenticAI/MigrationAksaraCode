@@ -7,7 +7,7 @@ import java.util.Locale
 /** A caller must supply an independently reviewed model digest. A matching digest
  * verifies bytes, not license or publisher trust. Only single-file private GGUFs. */
 internal object LocalModelAdmission {
-    private const val MAX_MODEL_BYTES = 2L * 1024 * 1024 * 1024
+    internal const val MAX_MODEL_BYTES = 4L * 1024 * 1024 * 1024
     internal data class Verified(val file: File, val bytes: Long)
     fun verify(root: File, model: LocalModelDescriptor, checkCancelled: () -> Unit = {}): Verified? {
         if (model.contextTokens !in 512..2048 ||
@@ -71,7 +71,7 @@ internal object LocalResourceAdmission {
     // Conservative admission heuristic, not a measured KV/scratch requirement.
     // Actual model allocation still needs native checks and physical verification.
     fun requiredBytes(modelBytes: Long, contextTokens: Int): Long? {
-        if (modelBytes !in 24L..(2L * 1024 * MIB) || contextTokens !in 512..2048) return null
+        if (modelBytes !in 24L..LocalModelAdmission.MAX_MODEL_BYTES || contextTokens !in 512..2048) return null
         return modelBytes + 512 * MIB + contextTokens * 256L * 1024 + 512 * MIB
     }
     fun threads(snapshot: LocalResourceSnapshot): Int? =

@@ -7,6 +7,8 @@ on:
       - 'android-native/engine/knowledge-graph/**'
       - 'android-native/ci/build_sherpa_onnx_android.sh'
       - 'android-native/ci/audit_native_sources.sh'
+      - 'android-native/ci/evaluate_local_model_candidates.py'
+      - 'docs/android-rebuild/local-model-candidates.json'
       - 'android-native/ci/audit_sherpa_build_deps.sh'
       - 'android-native/settings.gradle.kts'
       - '.github/workflows/p2-native-arm64.yml'
@@ -65,6 +67,21 @@ jobs:
           # Evaluate actual generation, not a quality score. Keep output private to synthetic fixture.
           "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" "$model" "Jawab ringkas: apakah maksud memori? /no_think" 2>&1 | tee android-native/build/reports/p2-native/llama/model-fixture.txt
           rm -f "$model"
+      - name: Evaluate all three locked on-demand model candidates
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        timeout-minutes: 35
+        run: |
+          python3 android-native/ci/evaluate_local_model_candidates.py \
+            --catalog docs/android-rebuild/local-model-candidates.json \
+            --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
+            --output "$RUNNER_TEMP/aksara-candidate-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && github.head_ref == 'engineering/aksara-local-generative-intelligence' }}
+        with:
+          name: aksara-local-model-candidate-evidence
+          path: ${{ runner.temp }}/aksara-candidate-evidence/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Cross-compile JNI library and native smoke executable for ARM64
         working-directory: android-native
         env:
