@@ -31,9 +31,11 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
     }
     fun back(){if(org!=null){org=null;query=""}else onClose()}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
+    val directory=org==null&&query.isBlank()
+    val contentFit=directory||failure!=null
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    AksaraGlassModal(onClose={back()},preferredHeight=520.dp) {
-        Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    AksaraGlassModal(onClose={back()},preferredHeight=if(contentFit) androidx.compose.ui.unit.Dp.Unspecified else 520.dp) {
+        Column(Modifier.fillMaxWidth().then(if(contentFit) Modifier else Modifier.fillMaxHeight()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(org?:uiLabel("Plugins","Plugin"),onBack={back()})
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=17.dp,role=LiquidGlassRole.Row) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -44,8 +46,8 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
                 }
             }
             if(failure!=null) AksaraText(failure.orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
-            else if(org==null&&query.isBlank()){
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
+            else if(directory){
+                BoxWithConstraints(Modifier.fillMaxWidth()){
                     val organizations=OfficialSkillLibrary.organizations
                     val rowHeight=((maxHeight-2.dp*(organizations.size-1).coerceAtLeast(0))/organizations.size.coerceAtLeast(1)).coerceIn(32.dp,40.dp)
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){

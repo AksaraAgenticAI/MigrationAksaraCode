@@ -122,7 +122,10 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
   const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
   assert.ok(mcp.includes('if (customOpen) "Custom MCP" else "MCP Plugins"'));
-  assert.ok(mcp.includes('if (customOpen) Modifier.verticalScroll(rememberScrollState()) else Modifier'));
+  assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
+  assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);
+  assert.match(mcp,/\.padding\(AksaraSpacing\.dialogPadding\)/);
+  assert.match(mcp,/if\(customOpen\) Modifier\.weight\(1f\) else Modifier/);
   assert.ok(mcp.includes('filterNot { it.id == "public-huggingface" }'));
   assert.ok(mcp.includes('status != "Connected"'));
   assert.ok(settings.includes('Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)'));
@@ -132,4 +135,17 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.ok(camera.includes('if(effects.isEmpty()) effects.add(CameraLiveFilter.ORIGINAL.videoEffect())'));
   assert.ok(camera.includes('ownedEffect?.setEffects(listOf(liveVideoFilter.videoEffect()))'));
   assert.ok(camera.includes('if (liveRequested && recording == null) liveVideoEnabled = false'));
+});
+
+test("Fixed Hub and Plugins directories fit their content; search detail retains a bounded list",()=>{
+  const hub=read(main+"feature/chat/AksaraHub.kt");
+  const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
+  assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
+  assert.match(hub,/Box\(Modifier\.fillMaxWidth\(\)\.padding\(AksaraSpacing\.dialogPadding\)\)/);
+  assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
+  assert.match(skills,/val directory=org==null&&query\.isBlank\(\)/);
+  assert.match(skills,/preferredHeight=if\(contentFit\) androidx\.compose\.ui\.unit\.Dp\.Unspecified else 520\.dp/);
+  assert.match(skills,/else if\(directory\)\{\s*BoxWithConstraints\(Modifier\.fillMaxWidth\(\)\)/);
+  assert.match(skills,/LazyColumn\(Modifier\.weight\(1f\)/);
+  assert.match(skills,/padding\(AksaraSpacing\.dialogPadding\)/);
 });

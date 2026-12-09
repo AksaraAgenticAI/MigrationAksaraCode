@@ -12,6 +12,11 @@ const PRAYER=/\b(?:waktu\s+solat|solat|sembahyang|isyak|isya|maghrib|subuh|asar|
 function classify(question){
  const q=String(question||"").trim().toLowerCase();
  if(!q||q.length>450||/[\r\n]/.test(q)||/\b(?:jangan|tanpa|without|do not|don't|puisi|cerita|skrip|kod|bandingkan)\b/i.test(q)||/\b(?:apa\s+maksud|erti|definisi|sejarah|kenapa|mengapa|cara\s+kira|formula|hukum|teori)\b/i.test(q))return null;
+ // The deterministic shortcut must not consume a second task or select just one of several prayers.
+ if(/[;]|\?\s*\S|\b(?:kemudian|then|selepas itu|juga|also|berita|news|github|senaraikan|list|coding|code)\b/i.test(q)||
+    (WEATHER.test(q)&&PRAYER.test(q))||/\b(?:dan|and|serta)\s+(?:cari|search|apa|what|bagaimana|how|terangkan|explain|bandingkan|semak|check|buat|write|tulis|bina)\b/i.test(q))return null;
+ const namedPrayers=[/\b(?:isyak|isya)\b/i,/\bmaghrib\b/i,/\bsubuh\b/i,/\b(?:zohor|dzuhur|dhuhr)\b/i,/\basar\b/i];
+ if(namedPrayers.filter(re=>re.test(q)).length>1)return null;
  if(WEATHER.test(q)&&(TEMPORAL.test(q)||/ramalan|forecast|weather\s+(?:in|at)/i.test(q)))
    return {kind:"weather",when:/\b(?:esok|besok|tomorrow)\b/i.test(q)?"tomorrow":/\b(?:sekarang|right now|current)\b/i.test(q)&&!/\b(?:ramalan|forecast)\b/i.test(q)?"current":"today"};
  if(PRAYER.test(q)&&(/\b(?:jam|pukul|berapa|waktu|bila|time)\b/i.test(q)||TEMPORAL.test(q)))
