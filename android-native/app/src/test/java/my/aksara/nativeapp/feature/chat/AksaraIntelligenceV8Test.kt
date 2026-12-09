@@ -31,6 +31,9 @@ class AksaraIntelligenceV8Test {
     }
     @Test fun selfKnowledgeBatchIsBoundedAndDoesNotSplitOneQuestion(){
         assertEquals(listOf("Apa itu Aksara Forge?","Siapa kau?"),AksaraIntelligenceV8.batchQuestions("1. Apa itu Aksara Forge?\n2. Siapa kau?"))
+        assertEquals(listOf("Apa itu Aksara Forge?","Siapa kau?"),AksaraIntelligenceV8.batchQuestions("  1) Apa itu Aksara Forge?\r\n\r\n  2.   Siapa kau?"))
+        assertEquals(listOf("Apa itu Aksara Forge?","Siapa kau?"),AksaraIntelligenceV8.batchQuestions("Apa itu Aksara Forge?\nSiapa kau?"))
+        assertNull(AksaraIntelligenceV8.batchQuestions("1. Apa itu Aksara Forge?"))
         assertNull(AksaraIntelligenceV8.batchQuestions("Apa itu Aksara Forge?"))
         assertNull(AksaraIntelligenceV8.batchQuestions((1..13).joinToString("\n"){"Soalan "+it}))
     }

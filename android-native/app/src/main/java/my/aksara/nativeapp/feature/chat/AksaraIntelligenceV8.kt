@@ -105,7 +105,7 @@ internal object AksaraIntelligenceV8 {
     /** Only complete, independent registry questions may bypass provider inference as a batch. */
     fun batchQuestions(question:String):List<String>? {
         if(question.length>1800)return null
-        val lines=question.lineSequence().map{it.trim().replace(Regex("^\\\\d+[.)]\\\\s+"),"")}.filter{it.isNotBlank()}.toList()
+        val lines=question.lineSequence().map{it.trim().replace(Regex("""^\d+[.)]\s+"""),"")}.filter{it.isNotBlank()}.toList()
         return lines.takeIf{it.size in 2..12&&it.all{line->line.length<=220}}
     }
     suspend fun selfKnowledge(app:android.app.Application,question:String,raw:String,state:ChatState):String? {
