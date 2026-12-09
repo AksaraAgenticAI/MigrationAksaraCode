@@ -17,3 +17,6 @@ Overview reads a single agent snapshot; recurring filesystem reads remain detail
 
 ## Fifth checkpoint — explicit native trial
 Official OSS browser flow now has a device-bound loopback listener, stable host ID, fresh PKCE/state/nonce, issued-client binding, RS256 ID-token validation against OpenAI JWKS, permission check, account model discovery, explicit Responses test requiring completion, and disconnect/revocation. Dynamic Island reports real stages with Stop. Trial tokens are memory-only; no gateway relay, no automatic Main Chat route, no claim of production multi-account persistence or refresh. Trial implementation and eligibility still require real-device verification; do not treat UI sign-in as proof of plan usage. Sources: https://developers.openai.com/siwc/token-sharing-open-source/sign-in ; https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference ; https://auth.openai.com/.well-known/openid-configuration .
+
+## Sixth checkpoint
+Connection trial now has a process-owned lifecycle, shared live overview status and registered real cancellation across modal dismissal. Failed revocation keeps a retryable session; no persisted secrets. Updated legacy Cortex bubble source assertion for shared material. Full production token persistence, refresh, multiple account selection and routing are intentionally not claimed by this trial.

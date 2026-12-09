@@ -70,7 +70,7 @@ internal object ChatGptPlanTrial {
                             val body=if(grant!=null)"Return to Aksara to finish sign-in." else "Invalid or unrelated callback."
                             val bytes=body.toByteArray(Charsets.UTF_8)
                             it.getOutputStream().apply{
-                                write(("HTTP/1.1 "+if(grant!=null)"200 OK\r\n" else "400 Bad Request\r\n").toByteArray())
+                                write(("HTTP/1.1 "+(if(grant!=null)"200 OK\r\n" else "400 Bad Request\r\n")).toByteArray())
                                 write(("Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: "+bytes.size+"\r\n\r\n").toByteArray())
                                 write(bytes);flush()
                             }

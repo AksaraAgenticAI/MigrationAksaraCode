@@ -72,7 +72,7 @@ internal object AdaptiveMenuRoutes {
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(when(id){AdaptiveMenuRoutes.CHATGPT->"Not connected";AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus},size=10f,color=AksaraUnifiedGlass.secondary)
+                AksaraText(when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus},size=10f,color=AksaraUnifiedGlass.secondary)
             }
         }
     }

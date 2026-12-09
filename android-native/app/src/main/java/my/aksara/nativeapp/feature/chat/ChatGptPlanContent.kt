@@ -11,61 +11,89 @@ import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatGptPlanTrial
 
-/** Trial is explicit. No change to Guest, BYOK or Adaptive routing. */
-@Composable internal fun ChatGptPlanContent(){
-    val context=LocalContext.current
-    val scope=rememberCoroutineScope()
-    var session by remember{mutableStateOf<ChatGptPlanTrial.Session?>(null)}
-    var job by remember{mutableStateOf<Job?>(null)}
-    var status by remember{mutableStateOf("Not connected")}
-    var chosen by remember{mutableStateOf("")}
-    var verified by remember{mutableStateOf(false)}
-    fun run(phase:String,block:suspend()->Unit){
+/** The process owns this explicit trial, not a transient modal. No durable tokens
+ * and no automatic routing until on-device eligibility has been verified. */
+internal object ChatGptTrialOwner {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val owner=Any()
+    var session by mutableStateOf<ChatGptPlanTrial.Session?>(null)
+        private set
+    var job by mutableStateOf<Job?>(null)
+        private set
+    var status by mutableStateOf("Not connected")
+        private set
+    var chosen by mutableStateOf("")
+        private set
+    private fun run(phase:String,block:suspend()->Unit){
         if(job!=null)return
-        job=scope.launch{
+        val next=scope.launch(start=CoroutineStart.LAZY){
             NativeRuntimeBus.publish("chatgpt.plan",phase)
             try{block()}catch(e:CancellationException){status="Cancelled";throw e}
-            catch(_:Exception){status="Connection not verified";verified=false}
-            finally{NativeRuntimeBus.publish("chatgpt.plan","idle");job=null}
+            catch(_:Exception){status="Connection not verified"}
+            finally{
+                NativeRuntimeBus.publish("chatgpt.plan","idle")
+                NativeRuntimeBus.cancellations.unregister("ChatGPT Plus",owner)
+                job=null
+            }
+        }
+        job=next
+        NativeRuntimeBus.cancellations.register("ChatGPT Plus",owner){next.cancel()}
+        next.start()
+    }
+    fun signIn(context:android.content.Context){
+        if(session!=null)return
+        val app=context.applicationContext
+        run("signing-in"){
+            status="Signing in"
+            session=ChatGptPlanTrial.signIn(app,{url->app.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))},{phase->
+                NativeRuntimeBus.publish("chatgpt.plan",phase)
+            })
+            chosen=session?.models?.firstOrNull()?.slug.orEmpty()
+            status=if(session?.permitted==true)"Permission granted" else "Plan usage disabled"
         }
     }
-    RegisterWorkspaceCancellation("ChatGPT Plus",job!=null){job?.cancel()}
+    fun select(model:String){
+        if(job!=null||session?.models?.none{it.slug==model}!=false)return
+        chosen=model;status="Permission granted"
+    }
+    fun test(){
+        val active=session?:return
+        val model=chosen
+        run("testing"){
+            status="Testing"
+            ChatGptPlanTrial.test(active,model)
+            status="Inference verified"
+        }
+    }
+    fun disconnect(){
+        val active=session?:return
+        run("disconnecting"){
+            // Only clear after revocation succeeds; a failed attempt remains retryable.
+            ChatGptPlanTrial.disconnect(active)
+            session=null;chosen="";status="Not connected"
+        }
+    }
+}
+
+@Composable internal fun ChatGptPlanContent(){
+    val context=LocalContext.current
+    val trial=ChatGptTrialOwner
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraText(status,size=13f,color=AksaraUnifiedGlass.secondary)
+        AksaraText(trial.status,size=13f,color=AksaraUnifiedGlass.secondary)
         AksaraText("Connection trial",size=10f,color=AksaraUnifiedGlass.secondary)
-        val active=session
+        val active=trial.session
         if(active==null){
-            AksaraButton("Continue with ChatGPT",{
-                run("signing-in"){
-                    status="Signing in"
-                    session=ChatGptPlanTrial.signIn(context,{url->context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))},{phase->
-                        NativeRuntimeBus.publish("chatgpt.plan",phase)
-                    })
-                    chosen=session?.models?.firstOrNull()?.slug.orEmpty()
-                    status=if(session?.permitted==true)"Permission granted" else "Plan usage disabled"
-                }
-            },Modifier.fillMaxWidth(),height=40.dp,enabled=job==null)
+            AksaraButton("Continue with ChatGPT",{trial.signIn(context)},Modifier.fillMaxWidth(),height=40.dp,enabled=trial.job==null)
         }else{
             if(active.email.isNotBlank())AksaraText(active.email,size=12f)
-            active.models.take(12).forEach{model->
-                Row(Modifier.fillMaxWidth().heightIn(min=36.dp).aksaraBouncyClick(enabled=job==null){chosen=model.slug;verified=false;status="Permission granted"},horizontalArrangement=Arrangement.SpaceBetween){
+            active.models.forEach{model->
+                Row(Modifier.fillMaxWidth().heightIn(min=36.dp).aksaraBouncyClick(enabled=trial.job==null){trial.select(model.slug)},horizontalArrangement=Arrangement.SpaceBetween){
                     AksaraText(model.name,Modifier.weight(1f),size=12f)
-                    if(chosen==model.slug)AksaraText("Default",size=10f,color=AksaraUnifiedGlass.secondary)
+                    if(trial.chosen==model.slug)AksaraText("Default",size=10f,color=AksaraUnifiedGlass.secondary)
                 }
             }
-            AksaraButton("Test Connection",{
-                run("testing"){
-                    verified=false;status="Testing"
-                    ChatGptPlanTrial.test(active,chosen)
-                    verified=true;status="Inference verified"
-                }
-            },Modifier.fillMaxWidth(),height=38.dp,enabled=job==null&&active.permitted&&chosen.isNotBlank())
-            AksaraButton("Disconnect",{
-                run("disconnecting"){
-                    try{ChatGptPlanTrial.disconnect(active);status="Not connected"}
-                    finally{session=null;chosen="";verified=false}
-                }
-            },Modifier.fillMaxWidth(),height=38.dp,enabled=job==null)
+            AksaraButton("Test Connection",{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=trial.job==null&&active.permitted&&trial.chosen.isNotBlank())
+            AksaraButton("Disconnect",{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=trial.job==null)
         }
     }
 }
