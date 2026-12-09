@@ -91,7 +91,7 @@ internal val LocalWorkspaceCancellation=staticCompositionLocalOf<WorkspaceCancel
 internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
 
 @Composable internal fun RegisterWorkspaceCancellation(label:String,active:Boolean,onStop:()->Unit){
-    val registry=LocalWorkspaceCancellation.current
+    val registry=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
     val owner=remember{Any()}
     val latest by rememberUpdatedState(onStop)
     DisposableEffect(registry,label,active){
@@ -108,7 +108,17 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
     if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux","Installing Runtime"))
-    runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{add(WorkspaceActivity("Model",it.replaceFirstChar{ch->ch.uppercase()}+" Model"))}
+    runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{operation->
+        val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
+        val status=if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
+        add(WorkspaceActivity("Model",status))
+    }
+    when(runtime.latest["voice.live"]?.status){
+        "connecting","reconnecting"->add(WorkspaceActivity("Voice","Connecting Voice Chat"))
+        "listening"->add(WorkspaceActivity("Voice","Listening"))
+        "thinking"->add(WorkspaceActivity("Voice","Processing Voice"))
+        "speaking"->add(WorkspaceActivity("Voice","Speaking"))
+    }
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
         if(status in setOf("checking","installing","running","cancelling","queued")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
@@ -127,7 +137,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     var expanded by remember { mutableStateOf(false) }
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
-    val primary=operations.first()
+    val primary=extra.firstOrNull() ?: if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.first() else operations.first()
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else Modifier.widthIn(max=300.dp))
             .then(if(motion)Modifier.animateContentSize() else Modifier)
@@ -135,7 +145,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.aksaraBouncyClick { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                    AksaraText(if(expanded)"Live Execution" else primary.status,size=11f,weight=550)
+                    AksaraText(if(expanded)"Live Execution" else primary.status,Modifier.aksaraMotionChange(primary.status.substringBefore(" · ")),size=11f,weight=550)
                     if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                 }
                 if(expanded) {

@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -63,6 +65,7 @@ internal fun AksaraGlassModal(
                     .fillMaxWidth()
                     .heightIn(max = usableHeight)
                     .then(if(!preferredHeight.isSpecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
+                    .then(if(motion&&!preferredHeight.isSpecified) Modifier.animateContentSize(spring(dampingRatio=.95f,stiffness=650f)) else Modifier)
                     .aksaraModalEntrance()
                     .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()

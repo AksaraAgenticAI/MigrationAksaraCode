@@ -78,6 +78,11 @@ internal object AdaptiveMenuRoutes {
     my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Model",job!=null){job?.cancel()}
     val progressFlow=remember{MutableStateFlow<Pair<Long,Long>?>(null)}
     val progress by progressFlow.collectAsState()
+    LaunchedEffect(progress,operation,workingId){
+        val bytes=progress
+        val percent=if(operation=="Download"&&workingId.isNotBlank()&&bytes!=null&&bytes.second>0) ((bytes.first.toDouble()/bytes.second)*100).toInt().coerceIn(0,100).toString() else "idle"
+        NativeRuntimeBus.publish("model.progress",percent)
+    }
     LaunchedEffect(app,refresh){
         try{rows=LocalChatRuntime.models(app)}
         catch(e:CancellationException){throw e}
@@ -91,7 +96,7 @@ internal object AdaptiveMenuRoutes {
             try{error=block().orEmpty()}
             catch(e:CancellationException){throw e}
             catch(_:Exception){error="Model operation failed"}
-            finally{NativeRuntimeBus.publish("model.operation","idle");workingId="";operation="";progressFlow.value=null;refresh++}
+            finally{NativeRuntimeBus.publish("model.operation","idle");NativeRuntimeBus.publish("model.progress","idle");workingId="";operation="";progressFlow.value=null;job=null;refresh++}
         }
     }
     val idle=workingId.isBlank()&&!chatBusy

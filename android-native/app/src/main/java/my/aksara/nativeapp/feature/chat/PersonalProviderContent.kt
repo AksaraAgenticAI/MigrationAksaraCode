@@ -40,6 +40,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
     var configureHybrid by remember(tab){mutableStateOf(false)}
+    var primaryPage by remember(tab){mutableStateOf(false)}
     var fallbackPage by remember(tab){mutableStateOf(false)}
     var fallbackConsent by remember(tab){mutableStateOf(false)}
     var fallbackError by remember(tab){mutableStateOf(false)}
@@ -79,7 +80,13 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
         if(tab=="Hybrid"&&expandedId.isBlank()){
-            if(fallbackPage){
+            if(primaryPage){
+                HybridOption("Automatic",if(access.mode=="Hybrid")"Default" else "",enabled=!state.busy&&!changing){
+                    primaryPage=false
+                    if(access.mode!="Hybrid")configureHybrid=true
+                }
+                AksaraButton("Back",{primaryPage=false},Modifier.fillMaxWidth(),height=32.dp)
+            } else if(fallbackPage){
                 AksaraButton("Back",{fallbackConsent=false;fallbackPage=false},Modifier.fillMaxWidth(),height=32.dp,enabled=!changing)
                 if(access.mode!="Hybrid") AksaraButton("Configure",{fallbackPage=false;configureHybrid=true},Modifier.fillMaxWidth(),height=36.dp)
                 else {
@@ -92,7 +99,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     if(fallbackError)AksaraText("Configuration not saved",size=10f,color=AksaraColors.muted)
                 }
             } else if(!configureHybrid) {
-                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){configureHybrid=true}
+                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){primaryPage=true}
                 HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){configureHybrid=true}
                 HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){fallbackPage=true}
             } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)

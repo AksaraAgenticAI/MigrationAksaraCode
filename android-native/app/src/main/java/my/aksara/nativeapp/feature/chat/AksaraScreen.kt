@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
@@ -401,7 +402,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen&&!islandOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -544,7 +545,7 @@ const val WelcomeText = "Good to see you, curious mind."
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
           onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop,onRefreshActivity={dashboardRefreshing=it})
       }
-      if((overlayVisible||linuxDialogVisible)&&!todayOpen&&!cameraVisionOpen&&!islandOpen&&liveActivity.isNotEmpty()) {
+      if(((overlayVisible||linuxDialogVisible)&&!todayOpen||todayOpen&&todayDialogVisible)&&!cameraVisionOpen&&!islandOpen&&liveActivity.isNotEmpty()) {
           CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
               Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=4.dp)) { WorkspaceLiveActivity(false,state,vm::stop,forceVisible=true) }
           }
@@ -655,6 +656,8 @@ const val WelcomeText = "Good to see you, curious mind."
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
+    var voiceHolding by remember { mutableStateOf(false) }
+    var voiceCancelling by remember { mutableStateOf(false) }
     BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){voiceFoundation=null}
     var draft by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1051,14 +1054,17 @@ const val WelcomeText = "Good to see you, curious mind."
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(contentAlignment=Alignment.CenterStart) {
-                                    if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."))
-                                    inner()
+                                    Box(Modifier.alpha(if(voiceHolding)0f else 1f)) {
+                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."))
+                                        inner()
+                                    }
+                                    if(voiceHolding) AksaraText(if(voiceCancelling)"Cancel" else "Slide to Cancel",size=11f,color=AksaraUnifiedGlass.secondary)
                                 }})
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Box {
-                                    ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-menu")}
+                                    ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->voiceHolding=holding;voiceCancelling=cancelling}){open("voice-menu")}
                                     if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
                                         VoicePopover(onDismiss={overlay=null},onSelect={kind->
                                             when(kind){

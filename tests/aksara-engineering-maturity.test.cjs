@@ -315,7 +315,7 @@ test("V38 composer keeps one editor across measured inline and expanded modes",(
 test("V39 removes second header and moves voice and adaptive entry points without engine changes",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),u=read(main+"feature/chat/AksaraSettings.kt"),r=read(main+"feature/chat/ReactiveControls.kt");
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
-  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-menu"\)\}/);
+  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[^\n]+\)\{open\("voice-menu"\)\}/);
   assert.match(s,/"voice"->open\("voice-permission"\)/);
   assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
   assert.match(s,/"connection"->connectionParent.also/);

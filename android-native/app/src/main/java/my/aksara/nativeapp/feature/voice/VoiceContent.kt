@@ -117,7 +117,8 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     var permissionError by remember {mutableStateOf<String?>(null)}
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
-    val endSession:()->Unit={if(!ended){ended=true;client.close();latestClose()}}
+    val endSession:()->Unit={if(!ended){ended=true;client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking"),endSession)
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
             client.start()
@@ -132,14 +133,14 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     DisposableEffect(owner,client){
         val observer=LifecycleEventObserver{_,event->
             when(event){
-                Lifecycle.Event.ON_STOP -> client.close()
+                Lifecycle.Event.ON_STOP -> {client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
                 Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)client.start()
                 Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){client.close();permissionError="Izin mikrofon diperlukan."}
                 else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose{owner.lifecycle.removeObserver(observer);client.close()}
+        onDispose{owner.lifecycle.removeObserver(observer);client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
     }
     LaunchedEffect(client){
         val required=buildList {
