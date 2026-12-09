@@ -228,6 +228,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.background(AksaraThemeState.background))
 }
 private val iconPaths = mapOf(
+    "fusion-core" to listOf("M12 2l5 5-5 5-5-5z","M2 12l5-5 5 5-5 5z","M12 12l5 5-5 5-5-5z","M12 12l5-5 5 5-5 5z"),
+    "headphones" to listOf("M3 14v-2a9 9 0 0 1 18 0v2","M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z","M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"),
+    "live-translation" to listOf("M3 5h12M9 2v3M5 5c1 6 4 9 9 11M13 5c-1 6-4 9-9 11","M13 21l4-11 4 11M15 17h4"),
     "clipboard" to listOf("M9 4H6v18h12V4h-3","M9 2h6v5H9Z","M9 12h6m-6 4h6"),
     "save" to listOf("M4 3h13l4 4v14H3V3Z","M7 3v7h10V3M7 21v-7h10v7"),
     "archive" to listOf("M3 3h18v5H3Z","M5 8v13h14V8M9 12h6"),

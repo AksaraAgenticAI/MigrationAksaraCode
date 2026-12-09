@@ -39,7 +39,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var tab by remember{mutableStateOf("Adaptive")}
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
-    var showBuiltIn by remember(tab){mutableStateOf(false)}
+    var configureHybrid by remember(tab){mutableStateOf(false)}
     LaunchedEffect(vault){
         try{access=withContext(Dispatchers.IO){vault.access()};tab=access.mode;accessReadable=true}
         catch(e:CancellationException){throw e}
@@ -65,21 +65,11 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
         if(tab=="Hybrid"&&expandedId.isBlank()){
-            Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically){
-                AksaraText("Deep requests",Modifier.weight(1f),size=12f)
-                AksaraText("Personal provider",size=12f,weight=550)
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min=40.dp).aksaraBouncyClick{showBuiltIn=!showBuiltIn},verticalAlignment=Alignment.CenterVertically){
-                AksaraText("Other requests",Modifier.weight(1f),size=12f)
-                AksaraText("Adaptive AI",size=12f,weight=550)
-            }
-            AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
-            if(showBuiltIn)Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange(AdaptiveMenuRoutes.ALIBABA)}.padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                AdaptiveAsset(my.aksara.nativeapp.R.drawable.adaptive_alibaba_cloud)
-                AksaraText("Alibaba Cloud",Modifier.weight(1f),size=13f,weight=550)
-                AksaraText("Incoming",size=10f,color=AksaraUnifiedGlass.secondary)
-            }
+            if(!configureHybrid) {
+                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){configureHybrid=true}
+                HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){configureHybrid=true}
+                HybridOption("Fallback",if(access.mode=="Hybrid"&&access.billingFallback)"Automatic" else "Off",enabled=!state.busy&&accessReadable){configureHybrid=true}
+            } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
         }
         when {
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
@@ -93,17 +83,23 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.AGENTIC -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="opencode",onExpandedChange={},showRefresh=false)
             tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(onExpandedChange)
-            tab=="Adaptive"||expandedId.isNotBlank()||tab=="Hybrid"&&showBuiltIn -> ProviderHealthContent(state,onRefresh,
+            tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
-        if(expandedId.isBlank()&&tab!="Adaptive"){
-            if(tab=="Hybrid")AksaraText("Personal Providers",size=12f,weight=650)
-            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},if(tab=="Hybrid")onRefresh else null)}
+        if(expandedId.isBlank()&&(tab=="BYOK"||tab=="Hybrid"&&configureHybrid)){
+            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it;if(tab=="Hybrid"&&it.mode=="Hybrid")configureHybrid=false},null,showRefresh=tab=="BYOK")}
         }
     }
 }
 
-@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?){
+@Composable private fun HybridOption(label:String,value:String,enabled:Boolean,onClick:()->Unit){
+    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=enabled,onClick=onClick).padding(horizontal=4.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        AksaraText(label,Modifier.weight(1f),size=13f,weight=500)
+        AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary)
+    }
+}
+@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
@@ -143,7 +139,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     AksaraText(if(saved!=null) "Saved" else "Configure",size=10f,color=AksaraUnifiedGlass.secondary)
                 }
             }
-            AksaraButton("Refresh",{
+            if(showRefresh)AksaraButton("Refresh",{
                 builtInRefresh?.invoke()
                 working=true
                 scope.launch{

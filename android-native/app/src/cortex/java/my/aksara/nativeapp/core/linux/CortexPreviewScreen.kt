@@ -786,7 +786,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Tutorial Library" -> CortexTutorialLibrary()
                 "Settings" -> {
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Account","user",{dialog="Settings:Account"},iconColor=AksaraUnifiedGlass.primary)
+                        my.aksara.nativeapp.feature.chat.AksaraAccountEntry { dialog="Settings:Account" }
                         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {

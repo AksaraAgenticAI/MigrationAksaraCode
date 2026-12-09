@@ -65,45 +65,22 @@ internal fun ReactiveThinkingButton(
         )
         intensity
     } else if (processing) .75f else .25f
-    AksaraGlassSurface(
-        Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
-            contentDescription = "Thinking Mode"
-            stateDescription = thinkingModeLabel(mode) +
-                if (processing) " · Memproses" else " · Sedia"
-            testTag = "thinking-glass-button"
-        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
-        border = if (processing) brightEdge else controlEdge, saturation = 1f
-    ) {
-        if(!LocalFluidityEnabled.current) Box(
-            Modifier.align(Alignment.Center).size(32.dp)
-                .background(Brush.radialGradient(listOf(
-                    uiAccent().copy(alpha = if(processing) .24f * pulse else .10f),
-                    Color.Transparent
-                )), RoundedCornerShape(999.dp))
-        )
-        AksaraIcon("brain", Modifier.align(Alignment.Center).size(23.dp),
-            if(processing) uiIconAccent().copy(alpha = .85f + .15f*pulse) else uiCustomIcon(AksaraUnifiedGlass.primary))
+    Box(Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
+        contentDescription = "Thinking Mode"
+        stateDescription = thinkingModeLabel(mode) + if(processing) " · Memproses" else " · Sedia"
+        testTag = "thinking-glass-button"
+    },contentAlignment=Alignment.Center) {
+        AksaraIcon("fusion-core",Modifier.size(21.dp),if(processing)uiIconAccent().copy(alpha=.85f+.15f*pulse) else AksaraUnifiedGlass.primary)
     }
 }
 
 @Composable
 internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
-    AksaraGlassSurface(
-        Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
-            contentDescription = "Hantar soalan"
-            testTag = "send-glass-button"
-        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
-        // Idle never loses its glass outline; sending state increases emphasis.
-        border = if(enabled) brightEdge else controlEdge, saturation = 1f
-    ) {
-        if(!LocalFluidityEnabled.current) Box(
-            Modifier.align(Alignment.Center).size(31.dp)
-                .background(Brush.radialGradient(listOf(
-                    uiAccent().copy(alpha=if(enabled) .18f else .10f),
-                    Color.Transparent
-                )), RoundedCornerShape(999.dp))
-        )
-        AksaraSendGlyph(enabled,Modifier.align(Alignment.Center))
+    Box(Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled,onClick=onClick).semantics {
+        contentDescription = "Hantar soalan"
+        testTag = "send-glass-button"
+    },contentAlignment=Alignment.Center) {
+        AksaraSendGlyph(enabled)
     }
 }
 
@@ -214,9 +191,9 @@ internal fun ReactiveAdaptiveIcon(
 /** V39: Voice remains a real permission/session entry, without a second glass capsule. */
 @Composable internal fun ComposerVoiceButton(status:VoiceLinkState,motionVisible:Boolean,onClick:()->Unit){
     Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onClick).semantics{
-        contentDescription="Voice Chat";stateDescription=status.description;testTag="voice-composer-button"
+        contentDescription="Voice Menu";stateDescription=status.description;testTag="voice-composer-button"
     },contentAlignment=Alignment.Center){
-        ReactiveVoiceWave(status,Modifier.size(21.dp),motionVisible)
+        AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
     }
 }
 

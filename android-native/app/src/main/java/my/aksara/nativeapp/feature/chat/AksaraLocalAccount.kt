@@ -126,3 +126,17 @@ internal class AksaraLocalAccount(context:Context) {
         if(failed) AksaraText(uiLabel("Unable to import photo","Gagal mengimport gambar"),size=11f)
     }
 }
+
+/** Shared account entry; the existing CompositionLocal is the only profile owner. */
+@Composable internal fun AksaraAccountEntry(onClick:()->Unit) {
+    val account=LocalAksaraAccount.current
+    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(28.dp),contentAlignment=Alignment.Center) {
+            if(account?.avatar!=null) LocalAccountAvatar(Modifier.size(28.dp))
+            else AksaraIcon("user",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+        }
+        AksaraText(uiLabel("Account","Akaun"),Modifier.weight(1f),size=13f,weight=500)
+        AksaraText(account?.name?:"Guest",size=10.5f,color=AksaraUnifiedGlass.secondary)
+    }
+}

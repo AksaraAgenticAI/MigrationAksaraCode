@@ -99,16 +99,7 @@ internal fun AksaraSettings(
                         AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onMode=onMode,registerBack={advancedBack=it},onTitle={advancedTitle=it})
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster {
-                            val account=LocalAksaraAccount.current
-                            if(account?.avatar==null) {
-                                // The default Account icon matches the Search command exactly.
-                                AksaraSettingsRow(uiLabel("Account","Akaun"),"user",{expanded="account"},account?.name?:"Guest")
-                            } else Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick {expanded="account"}.padding(vertical=5.dp),
-                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                LocalAccountAvatar(Modifier.size(28.dp))
-                                AksaraText(uiLabel("Account","Akaun"),Modifier.weight(1f),size=13f,weight=500)
-                                AksaraText(account.name,size=10.5f,color=AksaraUnifiedGlass.secondary)
-                            }
+                            AksaraAccountEntry { expanded="account" }
                             AdaptiveEntryRow(state,showStatus=true,onClick=onAdaptive)
                         }
                         AksaraSettingsCluster {

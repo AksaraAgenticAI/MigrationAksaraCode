@@ -36,6 +36,31 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 
 @Composable
 internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit) {
+    AksaraAnchoredMenu(attachmentMenuItems,onDismiss) { item ->
+        when(item.category) {
+            "Plugins" -> onPlugins()
+            "McpPlugins" -> onMcpPlugins()
+            "CameraVision" -> { onDismiss(); onCameraVision() }
+            else -> { onDismiss(); onPick(item.category) }
+        }
+    }
+}
+
+internal val voiceMenuItems=listOf(
+    AttachmentMenuItem("Microphone","microphone","mic"),
+    AttachmentMenuItem("Voice Chat","voice","voice"),
+    AttachmentMenuItem("Voice Notes","notes","document-intelligence"),
+    AttachmentMenuItem("Listening Mode","listen","headphones"),
+    AttachmentMenuItem("Live Translation","translation","live-translation")
+)
+
+@Composable internal fun VoicePopover(onDismiss:()->Unit,onVoiceChat:()->Unit) {
+    // The audio engine is the next PR. Do not invoke legacy recording or pretend it works.
+    AksaraAnchoredMenu(voiceMenuItems,onDismiss,alignEnd=true,enabled={it.category=="voice"}) { onVoiceChat() }
+}
+
+@Composable private fun AksaraAnchoredMenu(items:List<AttachmentMenuItem>,onDismiss:()->Unit,alignEnd:Boolean=false,
+    enabled:(AttachmentMenuItem)->Boolean={true},onSelect:(AttachmentMenuItem)->Unit) {
     var closing by remember { mutableStateOf(false) }
     val motion=aksaraMotionAllowed()
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -45,23 +70,26 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
     }
     val density=androidx.compose.ui.platform.LocalDensity.current
     val gap=with(density){8.dp.roundToPx()}
-    val position=remember(gap){object:PopupPositionProvider {
-        override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset =
-            attachmentPopupPosition(anchorBounds,windowSize,popupContentSize,gap)
+    val position=remember(gap,alignEnd){object:PopupPositionProvider {
+        override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset {
+            val pos=attachmentPopupPosition(anchorBounds,windowSize,popupContentSize,gap)
+            return if(alignEnd) pos.copy(x=(anchorBounds.right-popupContentSize.width).coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0))) else pos
+        }
     }}
     Popup(popupPositionProvider=position,onDismissRequest={dismiss()},
         properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
-        AksaraGlassSurface(Modifier.width(220.dp).aksaraAttachmentEntrance(closing),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.width(220.dp).aksaraAttachmentEntrance(closing,if(alignEnd)1f else 0f),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                attachmentMenuItems.forEach { item ->
+                items.forEach { item ->
+                    val available=enabled(item)
                     Row(Modifier.fillMaxWidth().height(45.dp)
                         .semantics { role=Role.Button }
-                        .aksaraBouncyClick(enabled=!closing) { when(item.category) { "Plugins" -> onPlugins(); "McpPlugins" -> onMcpPlugins(); "CameraVision" -> { onDismiss(); onCameraVision() }; else -> { onDismiss(); onPick(item.category) } } },
+                        .aksaraBouncyClick(enabled=!closing&&available) { onSelect(item) },
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent) {
-                            AksaraIcon(item.icon,Modifier.align(Alignment.Center).size(20.dp),AksaraUnifiedGlass.primary)
+                            AksaraIcon(item.icon,Modifier.align(Alignment.Center).size(20.dp),if(available)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
                         }
-                        AksaraText(item.label,size=14f,line=18f,weight=500,color=AksaraUnifiedGlass.primary)
+                        AksaraText(item.label,size=14f,line=18f,weight=500,color=if(available)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
                     }
                 }
             }

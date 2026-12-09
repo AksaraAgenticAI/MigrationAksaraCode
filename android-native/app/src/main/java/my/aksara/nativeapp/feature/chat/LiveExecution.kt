@@ -42,12 +42,11 @@ internal object LiveExecutionIntent {
     AksaraGlassSurface(Modifier.fillMaxWidth().padding(bottom=7.dp),radius=15.dp){
         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraIcon("activity",Modifier.size(18.dp),AksaraColors.gold)
+                AksaraIcon("activity",Modifier.size(18.dp),AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f)){
-                    AksaraText("AKSARA · LIVE EXECUTION",size=11f,weight=650,color=AksaraColors.gold)
+                    AksaraText("AKSARA · LIVE EXECUTION",size=11f,weight=650,color=AksaraUnifiedGlass.primary)
                     AksaraText(ChatResponseLifecycle.label(state.responsePhase).ifBlank{"Memproses permintaan"},size=11f,line=16f)
                 }
-                AksaraText("●",size=12f,color=AksaraColors.gold)
             }
             state.nativeTrace?.let{trace->AksaraText("Strategi: "+trace.reasoning+" · Effort: "+trace.effort+" · "+trace.mode,size=10f,color=AksaraColors.muted)}
             state.executionTools.entries.sortedBy{(_,status)->when(status){"running"->0;"unavailable","partial"->1;"queued"->2;else->3}}.take(12).forEach{(id,status)->

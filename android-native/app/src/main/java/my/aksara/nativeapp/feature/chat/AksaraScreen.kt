@@ -105,7 +105,6 @@ const val WelcomeText = "Good to see you, curious mind."
         if(state.loaded)NativeRuntimeBus.publish("chat.lifecycle",if(state.busy)"running" else "idle")
     }
     val mediaActivity by AutonomousMediaService.updates.collectAsStateWithLifecycle()
-    val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity)
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var cameraVisionOpen by remember { mutableStateOf(false) }
@@ -118,6 +117,11 @@ const val WelcomeText = "Good to see you, curious mind."
     val uploader = remember(context) { LargeUploadClient() }
     var activePlugins by remember { mutableStateOf<List<ActiveOfficialSkill>>(emptyList()) }
     var pluginLoading by remember { mutableStateOf(false) }
+    val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity) + buildList {
+        if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
+        if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
+        if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
+    }
     var pluginGeneration by remember { mutableIntStateOf(0) }
     fun clearPlugins() { pluginGeneration++; activePlugins=emptyList(); pluginLoading=false }
     fun choosePlugin(skill:OfficialSkill) {
@@ -383,7 +387,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(renderBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -404,7 +408,7 @@ const val WelcomeText = "Good to see you, curious mind."
           destinationReady=true
           android.util.Log.d("AksaraWorkspace","destination composed: $page")
       }
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && renderBudget),LocalWorkspaceOpticsReady provides (destinationReady && renderBudget)) {
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides (destinationReady && renderBudget)) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
@@ -857,7 +861,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
                     WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }
-                WorkspaceLiveActivity(false)
+                WorkspaceLiveActivity(false,state,onStop)
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
@@ -872,7 +876,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                     else AksaraChatBubble(Message("welcome-expanded","assistant",WelcomeText,fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp)
                                 }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
-                                    if(state.busy && message.role=="assistant" && message.id==state.messages.lastOrNull()?.id) LiveExecutionCard(state)
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().aksaraMotionEntrance(message.id,enabled=animateMessage)) {
@@ -998,6 +1001,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraAnimationsEnabled(),
                         attachment={
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
                                 Box(Modifier.fillMaxSize().clip(CircleShape)
                                     .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
@@ -1005,6 +1009,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
                                 if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
+                            }
+                            ReactiveThinkingButton(processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,controlSize=40.dp,onClick={open("thinking")})
                             }
                         },
                         editor={
@@ -1020,12 +1026,12 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                if(state.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.width(56.dp)
-                                    .semantics { contentDescription="Hentikan respons"},size=12f,height=40.dp,radius=12.dp)
-                                ReactiveThinkingButton(
-                                    processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,
-                                    controlSize=40.dp,onClick={open("thinking")})
-                                ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-permission")}
+                                Box {
+                                    ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-menu")}
+                                    if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
+                                        VoicePopover(onDismiss={overlay=null},onVoiceChat={open("voice-permission")})
+                                    }
+                                }
                                 ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
                                     val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
@@ -1038,7 +1044,7 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             }
             AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
-            if(overlay!=null && overlay!="attachments") CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
+            if(overlay!=null && overlay !in setOf("attachments","voice-menu")) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {

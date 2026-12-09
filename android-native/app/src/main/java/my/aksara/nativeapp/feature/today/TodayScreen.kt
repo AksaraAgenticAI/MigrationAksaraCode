@@ -175,12 +175,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     val feedActive=active && resumed
     var gestureMessage by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(gestureMessage) {
-        if(gestureMessage!=null) {
-            delay(1_800L)
-            gestureMessage=null
-        }
-    }
     val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
     LaunchedEffect(active,detailWindow) {
         if(!active)detailWindow=null
@@ -233,6 +227,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         val forceReload=epoch>consumedRefreshEpoch
         if(dashboard.prayer?.value?.date?.let{it!=clock.toLocalDate()}==true)dashboard.prayer=null
         consumedRefreshEpoch=epoch
+        try { kotlinx.coroutines.coroutineScope {
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
         launch { dashboard.github=repo.github(force=forceReload) }
         if(permissionLocation) {
@@ -272,6 +267,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         manualPrayerZone?.let { zone ->
             launch { dashboard.prayer=repo.prayerByZone(zone,force=forceReload) }
         }
+        } } finally { if(forceReload) gestureMessage=null }
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
     LaunchedEffect(permissionLocation) {
@@ -486,11 +482,10 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             }
             }
             } // Today modal
-            if(gestureMessage!=null && active && detailWindow==null && !showLocationDialog) {
-                AksaraGlassSurface(Modifier.align(Alignment.TopCenter)
-                    .safeDrawingPadding().padding(top=8.dp),radius=999.dp,blur=12.dp) {
-                    AksaraText(gestureMessage!!,Modifier.padding(horizontal=14.dp,vertical=8.dp),
-                        size=10.5f,color=todayGold)
+            if(active && detailWindow==null && !showLocationDialog) {
+                Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=8.dp)) {
+                    my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,extra=if(gestureMessage!=null)
+                        listOf(my.aksara.nativeapp.feature.chat.WorkspaceActivity("Dashboard","Refreshing Dashboard Data")) else emptyList())
                 }
             }
             } // Dashboard scene ends before the overlay.

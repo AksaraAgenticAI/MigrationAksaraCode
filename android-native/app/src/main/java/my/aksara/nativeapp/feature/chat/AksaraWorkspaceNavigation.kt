@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +72,8 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 /** Status-only bridge. An open but idle terminal is not a running task. */
 internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
+internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
+internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
@@ -82,18 +85,38 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
 }
 
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean) {
-    val operations=LocalWorkspaceActivity.current.filter { if(linux) it.label in setOf("Chat","Autonomous","Studio") else it.label !in setOf("Chat","Autonomous","Studio") }
+/** Presentation only: existing execution state and cancellation stay authoritative. */
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList()) {
+    val current=chat?:LocalWorkspaceChatState.current
+    val stop=onStop?:LocalWorkspaceStop.current
+    val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
+        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",ChatResponseLifecycle.label(current.responsePhase).ifBlank{"Active"}))+entries else entries
+    }
     if(operations.isEmpty())return
-    val navigation=LocalWorkspaceNavigation.current
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
-        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            operations.forEach { operation ->
-                Row(Modifier.fillMaxWidth().aksaraBouncyClick { if(linux)navigation?.chat() else navigation?.linux(operation.label.lowercase()) },
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+    var expanded by remember { mutableStateOf(false) }
+    val motion=aksaraMotionAllowed()
+    val primary=operations.first()
+    Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
+        AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else Modifier.widthIn(max=300.dp))
+            .then(if(motion)Modifier.animateContentSize() else Modifier)
+            .aksaraMotionEntrance("dynamic-island"),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.aksaraBouncyClick { expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                    AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
-                    AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(if(expanded)"Live Execution" else primary.status,size=11f,weight=550)
+                    if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
+                }
+                if(expanded) {
+                    if(current?.busy==true) {
+                        LiveExecutionCard(current)
+                        if(stop!=null) AksaraButton(uiLabel("Stop","Henti"),stop,Modifier.fillMaxWidth().semantics{contentDescription="Hentikan respons"},height=38.dp)
+                    }
+                    operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
+                            AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                        }
+                    }
                 }
             }
         }

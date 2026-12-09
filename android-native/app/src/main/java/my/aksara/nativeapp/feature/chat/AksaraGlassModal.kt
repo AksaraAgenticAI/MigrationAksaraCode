@@ -80,17 +80,20 @@ internal fun AksaraGlassModal(
 }
 
 /** Center the title independently of the back control; no redundant close X. */
-@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f) {
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f) {
     val backDescription=uiLabel("Back","Kembali")
     val dismiss=LocalModalDismiss.current
+    val headingSize=if(LocalAksaraMotionLocked.current)size else 19f
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraText(title,size=size,line=size*1.3f,weight=600,
+            AksaraText(title,size=headingSize,line=headingSize*1.3f,weight=600,
                 color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
                 family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }
-        AksaraButton("",{if(dismiss==null)onBack() else dismiss(onBack)},Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
-            contentDescription=backDescription
-        },icon="arrow-left",height=44.dp,iconSize=19.dp)
+        Box(Modifier.align(Alignment.CenterStart).size(44.dp).aksaraBouncyClick {
+            if(dismiss==null)onBack() else dismiss(onBack)
+        }.semantics { contentDescription=backDescription },contentAlignment=Alignment.Center) {
+            AksaraIcon("arrow-left",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
+        }
     }
 }
