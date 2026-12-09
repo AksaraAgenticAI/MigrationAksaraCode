@@ -16,3 +16,16 @@ Baseline: main 31de1f76de2e83f9805ffecbcbdea85731edfaeb (merged PR140). Reuse pe
 - ContextPolicy: reuse compiled Unicode token pattern and Malay locale, preserving 12,000-character and 72-token boundaries, aliases and ordering.
 - New regression fixtures: 600 irrelevant pairs plus relevant, local and sensitive pairs; rank/privacy/cancellation, repeat bilingual explicit boundary and public-command matching.
 - This is a reduction in repeated source-level work, not a measured handset speedup. Privacy guard and all existing CI must pass. Device benchmarks and all further work remain open. No new CI or app UI.
+
+
+## Locked execution strategy (owner, 9 Dec 2026 MYT)
+Batch implementation first, final CI and Forge evidence second; repair and retest after the complete implementation candidate. Keep PR141 as the single integration PR. Stage changes on a separate branch without opening a second PR; advance the PR head only when the batch is ready. Preserve all existing workflows, cache/release safety gates, and owner physical-device acceptance. Intermediate staging source edits are not a pass certificate.
+
+## Checkpoint 3 — staged implementation, not yet integrated
+- Wallpaper feather uses drawWithCache with unchanged color stops, blend mode, radius and layout. Optical Haze, shader and Spring Glass retained; visual comparison pending.
+- E5 direct-buffer mean pooling avoids a second full hidden-state float array, preserving accumulation order, masking and finite-value rejection. At the configured 256 × 384 output, that removes a 393,216-byte Java array per token-output embedding, not a measured heap reduction; ONNX's floatBuffer may itself allocate. Regression covers nonzero buffer position, masked NaN, active NaN and no active tokens.
+- Local UTF-8 stream avoids concatenating an empty carry with callback bytes; strict decoder, bounds, cancellation and final agreement remain. Immutable validated APK model manifest cached; installed model state and full SHA-256 verification on every load remain unchanged. No retained model or new runtime.
+- Single fresh native resource sample for optional-work/embedding admission; thresholds remain 384/768 MiB, power, thermal and low-battery policy preserved. Session title normalization reuses compiled whitespace regex.
+- Cortex foundation scripts compare exact streaming asset bytes and regular-file 0555 mode without following final symlinks. Unchanged scripts skip temporary writes/replacement; missing, changed or incorrect-mode files use original atomic replacement. Bounded comparison JVM fixture added. Same-UID guest mutations remain outside sandbox claims; physical ARM64 integration must be verified.
+- Opt-in Android async trace slices for post-response indexing, summary, reflection and encrypted archive/context writes. Static labels, no prompt or IDs; same coroutine ownership, no detached maintenance or changed timeout. Actual P05 measurements remain open.
+- Existing Workstation workflow already verifies source-matched cache/artifact, pins recipe and validates offline repair; this batch does not modify that contract. APK inventory tooling already exists; no payload deletions without comparative evidence. Existing provider client is shared. Further adaptive transport/persistence/startup profiling, build/size evidence, and all exact-head CI remain open.
