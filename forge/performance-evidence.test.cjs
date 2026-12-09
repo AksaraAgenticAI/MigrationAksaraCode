@@ -57,3 +57,27 @@ test("measurement parser rejects a trial without valid frames",()=>{
   assert.match(result.stderr,/no valid positive frame durations/);
   assert.equal(result.report,null);
 });
+
+test("APK payload inventory counts compressed and uncompressed sizes without extracting",()=>{
+  const script = [
+    "import io, sys, zipfile",
+    "sys.path.insert(0, sys.argv[1])",
+    "from verify_local_generative_apk import payload_inventory",
+    "buffer=io.BytesIO()",
+    "with zipfile.ZipFile(buffer,'w') as z:",
+    "    z.writestr('assets/', b'')",
+    "    z.writestr('classes.dex', b'x'*100, compress_type=zipfile.ZIP_DEFLATED)",
+    "    z.writestr('lib/arm64-v8a/libtest.so', b'y'*80)",
+    "    z.writestr('assets/manifest.json', b'{}')",
+    "with zipfile.ZipFile(buffer) as z:",
+    "    result=payload_inventory(z)",
+    "    assert result['groups']['dex']['uncompressed_bytes']==100",
+    "    assert result['groups']['lib/arm64-v8a']['compressed_bytes']==80",
+    "    assert result['groups']['assets']['entries']==1",
+    "    assert result['uncompressed_payload_bytes']==182",
+    "    assert result['compressed_payload_bytes']==sum(i.compress_size for i in z.infolist())",
+    "    assert result['largest_entries'][0]['name']=='lib/arm64-v8a/libtest.so'",
+  ].join("\n");
+  const run=spawnSync("python3",["-c",script,ci],{encoding:"utf8",env:{...process.env,PYTHONDONTWRITEBYTECODE:"1"}});
+  assert.equal(run.status,0,run.stderr);
+});
