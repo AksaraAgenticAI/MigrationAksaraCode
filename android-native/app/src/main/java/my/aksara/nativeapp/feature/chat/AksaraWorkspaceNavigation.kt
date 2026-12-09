@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -74,11 +76,15 @@ internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
+internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
-    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating"))
+    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
+    if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
+    if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
+    runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{add(WorkspaceActivity("Model",it.replaceFirstChar{ch->ch.uppercase()}+" Model"))}
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status
         if(status in setOf("checking","installing","running","cancelling")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
@@ -94,6 +100,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(operations.isEmpty())return
     var expanded by remember { mutableStateOf(false) }
+    val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
     val primary=operations.first()
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
@@ -101,7 +108,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             .then(if(motion)Modifier.animateContentSize() else Modifier)
             .aksaraMotionEntrance("dynamic-island"),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.aksaraBouncyClick { expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.aksaraBouncyClick { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
                     AksaraText(if(expanded)"Live Execution" else primary.status,size=11f,weight=550)
                     if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
@@ -116,6 +123,26 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                             AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
                             AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
+@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit){
+    AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
+        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            AksaraDialogHeader("Live Execution",onClose)
+            if(chat.busy) AksaraButton(uiLabel("Stop","Henti"),onStop,Modifier.fillMaxWidth().semantics{contentDescription="Hentikan respons"},height=40.dp)
+            Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(chat.busy) LiveExecutionCard(chat)
+                operations.filterNot{it.label=="Chat"&&chat.busy}.forEach { operation ->
+                    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+                        AksaraText(operation.label,Modifier.weight(1f),size=13f,weight=550)
+                        AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
             }

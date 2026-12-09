@@ -117,7 +117,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val uploader = remember(context) { LargeUploadClient() }
     var activePlugins by remember { mutableStateOf<List<ActiveOfficialSkill>>(emptyList()) }
     var pluginLoading by remember { mutableStateOf(false) }
+    var dashboardRefreshing by remember { mutableStateOf(false) }
     val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity) + buildList {
+        if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
@@ -307,6 +309,12 @@ const val WelcomeText = "Good to see you, curious mind."
     val flatWorkspaceScene=remember { HazeState() }
     val todayBackdrop=if(flatTheme) flatTodayBackdrop else workspaceBackdrop
     val workspaceScene=if(flatTheme) flatWorkspaceScene else workspaceBackdrop
+    val flatIslandScene=remember { HazeState() }
+    val islandScene=if(flatTheme)flatIslandScene else workspaceBackdrop
+    var islandOpen by remember { mutableStateOf(false) }
+    val islandFocus by aksaraModalFocusProgress(islandOpen)
+    val islandFocusVisible=islandOpen||islandFocus>.001f
+    LaunchedEffect(liveActivity.isEmpty()){if(liveActivity.isEmpty())islandOpen=false}
     val workspaceState=rememberSaveableStateHolder()
     var requestedPage by remember { mutableIntStateOf(currentPage) }
     val navigation=remember { WorkspaceNavigation { page -> requestedPage=page } }
@@ -386,19 +394,21 @@ const val WelcomeText = "Good to see you, curious mind."
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
-    val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(renderBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceSelection provides workspaceSelection){
+    val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Flat themes use the original scene sources; wallpaper mode remains wallpaper-only.
+        Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=0f) else Modifier)) {
         Box(Modifier.fillMaxSize().then(if(flatTheme && dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(flatTheme && (overlayVisible || linuxDialogVisible)) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
                 }
             }
+        }
         }
     workspaceState.SaveableStateProvider(page) {
       var destinationReady by remember(page) { mutableStateOf(false) }
@@ -412,6 +422,7 @@ const val WelcomeText = "Good to see you, curious mind."
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=1f) else Modifier).aksaraModalForeground(islandFocusVisible&&!flatTheme)) {
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
@@ -525,7 +536,13 @@ const val WelcomeText = "Good to see you, curious mind."
       }
       AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
-          onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
+          onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop,onRefreshActivity={dashboardRefreshing=it})
+      }
+      AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
+      BackHandler(enabled=islandOpen){islandOpen=false}
+      if(islandOpen) CompositionLocalProvider(LocalBackdrop provides islandScene) {
+          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false})
+      }
       }
       }
     }

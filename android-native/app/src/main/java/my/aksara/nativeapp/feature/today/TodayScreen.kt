@@ -148,7 +148,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
     onDialogVisibilityChange:(Boolean)->Unit={},
-    modalBackdrop:HazeState?=null
+    modalBackdrop:HazeState?=null,
+    onRefreshActivity:(Boolean)->Unit={}
 ) {
     val context=LocalContext.current
     val repo=remember(context) { TodayRepository(context) }
@@ -175,6 +176,8 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     }
     val feedActive=active && resumed
     var gestureMessage by remember { mutableStateOf<String?>(null) }
+    val reportRefresh by rememberUpdatedState(onRefreshActivity)
+    DisposableEffect(Unit){onDispose{reportRefresh(false)}}
     val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
     LaunchedEffect(active,detailWindow) {
         if(!active)detailWindow=null
@@ -224,9 +227,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate()) {
         if(!feedActive)return@LaunchedEffect
         withFrameNanos { }
-        val forceReload=epoch>consumedRefreshEpoch
+        val runEpoch=epoch
+        val forceReload=runEpoch>consumedRefreshEpoch
         if(dashboard.prayer?.value?.date?.let{it!=clock.toLocalDate()}==true)dashboard.prayer=null
-        consumedRefreshEpoch=epoch
+        consumedRefreshEpoch=runEpoch
+        if(forceReload)reportRefresh(true)
         try { kotlinx.coroutines.coroutineScope {
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
         launch { dashboard.github=repo.github(force=forceReload) }
@@ -267,7 +272,10 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         manualPrayerZone?.let { zone ->
             launch { dashboard.prayer=repo.prayerByZone(zone,force=forceReload) }
         }
-        } } finally { if(forceReload) gestureMessage=null }
+        } } finally {
+            dashboard.locating=false
+            if(forceReload&&epoch==runEpoch){gestureMessage=null;reportRefresh(false)}
+        }
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
     LaunchedEffect(permissionLocation) {

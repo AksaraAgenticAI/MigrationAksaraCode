@@ -228,7 +228,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.background(AksaraThemeState.background))
 }
 private val iconPaths = mapOf(
-    "fusion-core" to listOf("M12 2l5 5-5 5-5-5z","M2 12l5-5 5 5-5 5z","M12 12l5 5-5 5-5-5z","M12 12l5-5 5 5-5 5z"),
+    "fusion-core" to emptyList<String>(),
     "headphones" to listOf("M3 14v-2a9 9 0 0 1 18 0v2","M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z","M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"),
     "live-translation" to listOf("M3 5h12M9 2v3M5 5c1 6 4 9 9 11M13 5c-1 6-4 9-9 11","M13 21l4-11 4 11M15 17h4"),
     "clipboard" to listOf("M9 4H6v18h12V4h-3","M9 2h6v5H9Z","M9 12h6m-6 4h6"),
@@ -339,6 +339,10 @@ internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(na
         customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color
+    }
+    if(name=="fusion-core") {
+        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_fusion_core),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
+        return
     }
     Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
 }

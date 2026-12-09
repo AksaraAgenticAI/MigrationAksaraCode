@@ -206,7 +206,7 @@ test('First journey prompts stand alone without glass or shadow',()=>{
 });
 test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
- const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
+ const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false,state,onStop)')[0];
  const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceLiveActivity(true)')[0];
  assert.match(s,/Spacer\(Modifier\.height\(5\.dp\)\)/);
  assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Tutorial Library"/);

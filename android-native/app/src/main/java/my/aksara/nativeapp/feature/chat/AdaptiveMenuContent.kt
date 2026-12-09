@@ -86,10 +86,11 @@ internal object AdaptiveMenuRoutes {
         if(workingId.isNotBlank()||chatBusy)return
         workingId=id;operation=action;error="";progressFlow.value=null
         job=scope.launch{
+            NativeRuntimeBus.publish("model.operation",when(action){"Download"->"downloading";else->action.lowercase()})
             try{error=block().orEmpty()}
             catch(e:CancellationException){throw e}
             catch(_:Exception){error="Model operation failed"}
-            finally{workingId="";operation="";progressFlow.value=null;refresh++}
+            finally{NativeRuntimeBus.publish("model.operation","idle");workingId="";operation="";progressFlow.value=null;refresh++}
         }
     }
     val idle=workingId.isBlank()&&!chatBusy

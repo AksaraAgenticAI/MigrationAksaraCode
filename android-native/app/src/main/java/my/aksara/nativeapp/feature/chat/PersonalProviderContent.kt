@@ -40,6 +40,20 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
     var configureHybrid by remember(tab){mutableStateOf(false)}
+    var fallbackPage by remember(tab){mutableStateOf(false)}
+    var fallbackConsent by remember(tab){mutableStateOf(false)}
+    var fallbackError by remember(tab){mutableStateOf(false)}
+    fun saveFallback(enabled:Boolean){
+        if(access.mode!="Hybrid"||changing||state.busy)return
+        changing=true;fallbackError=false
+        val next=access.copy(billingFallback=enabled)
+        scope.launch {
+            try{withContext(Dispatchers.IO){vault.activate(next)};access=next;fallbackConsent=false;fallbackPage=false}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){fallbackError=true}
+            finally{changing=false}
+        }
+    }
     LaunchedEffect(vault){
         try{access=withContext(Dispatchers.IO){vault.access()};tab=access.mode;accessReadable=true}
         catch(e:CancellationException){throw e}
@@ -65,10 +79,22 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
         if(tab=="Hybrid"&&expandedId.isBlank()){
-            if(!configureHybrid) {
+            if(fallbackPage){
+                AksaraButton("Back",{fallbackConsent=false;fallbackPage=false},Modifier.fillMaxWidth(),height=32.dp,enabled=!changing)
+                if(access.mode!="Hybrid") AksaraButton("Configure",{fallbackPage=false;configureHybrid=true},Modifier.fillMaxWidth(),height=36.dp)
+                else {
+                    HybridOption("Automatic",if(access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.billingFallback)fallbackConsent=true else fallbackPage=false}
+                    HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else fallbackPage=false}
+                    if(fallbackConsent){
+                        AksaraText("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.",size=10f,color=AksaraColors.muted)
+                        AksaraButton("Confirm",{saveFallback(true)},Modifier.fillMaxWidth(),height=36.dp,enabled=!changing&&!state.busy)
+                    }
+                    if(fallbackError)AksaraText("Configuration not saved",size=10f,color=AksaraColors.muted)
+                }
+            } else if(!configureHybrid) {
                 HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){configureHybrid=true}
                 HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){configureHybrid=true}
-                HybridOption("Fallback",if(access.mode=="Hybrid"&&access.billingFallback)"Automatic" else "Off",enabled=!state.busy&&accessReadable){configureHybrid=true}
+                HybridOption("Fallback",if(access.mode=="Hybrid"&&access.billingFallback)"Automatic" else "Off",enabled=!state.busy&&accessReadable){fallbackPage=true}
             } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
         }
         when {
@@ -87,7 +113,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
         if(expandedId.isBlank()&&(tab=="BYOK"||tab=="Hybrid"&&configureHybrid)){
-            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it;if(tab=="Hybrid"&&it.mode=="Hybrid")configureHybrid=false},null,showRefresh=tab=="BYOK")}
+            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")configureHybrid=false})}
         }
     }
 }
@@ -99,7 +125,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary)
     }
 }
-@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true){
+@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={}){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
@@ -245,7 +271,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback)
                     working=true
                     scope.launch{
-                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode}
+                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode;onActivated()}
                         catch(e:CancellationException){throw e}
                         catch(_:Exception){status="Access not enabled"}
                         finally{working=false}

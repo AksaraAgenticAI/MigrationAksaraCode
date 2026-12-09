@@ -52,7 +52,7 @@ test("Resource-aware inference admission and release preserve cancellation",()=>
 
 test("Today and workspace switches use direct navigation without slide or full header glass",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),n=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
-  const top=s.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false)')[0];
+  const top=s.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false,state,onStop)')[0];
   assert.match(s,/val todayPage = 0/);
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
   assert.match(s,/val page=currentPage/);
@@ -249,7 +249,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
   assert.match(r,/drawLine\(ink,/);
   assert.match(r,/val gold = uiIconAccent\(\)/);
-  assert.match(r,/else uiCustomIcon\(AksaraUnifiedGlass.primary\)/);
+  assert.match(r,/AksaraIcon\("fusion-core",[\s\S]*else AksaraUnifiedGlass.primary\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/!LocalAksaraMotionLocked.current/);
@@ -257,7 +257,9 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.ok(q.includes('Triple("Customize","palette"'));
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
   assert.ok(s.includes('AksaraSettingsRow(uiLabel("About Aksara"'));
-  assert.ok(s.includes('AksaraSettingsRow(uiLabel("Account","Akaun"),"user"'));
+  assert.ok(s.includes('AksaraAccountEntry { expanded="account" }'));
+  const account=read(main+"feature/chat/AksaraLocalAccount.kt");
+  assert.match(account,/fun AksaraAccountEntry[\s\S]*LocalAksaraAccount.current[\s\S]*LocalAccountAvatar/);
   assert.ok(q.includes('Triple("Account","user"'));
 });
 
