@@ -8,6 +8,8 @@ from zipfile import ZipFile
 
 LIB = "lib/arm64-v8a/libaksara_local_inference_jni.so"
 NOTICE = "assets/licenses/llama-cpp-MIT.txt"
+EXTRA_NOTICES = ("llama-xxhash-BSD-2-Clause.txt", "llama-yarn-MIT.txt",
+                 "llama-ggllm-MIT.txt", "llama-source-attributions.txt")
 JNI_PREFIX = b"Java_my_aksara_engine_localinference_LlamaCppNative_native"
 SYMBOLS = ("SystemInfo", "Begin", "Cancel", "End", "Load", "Generate", "Unload")
 
@@ -23,6 +25,13 @@ def verify(path, enabled):
         } for n in names), "Native smoke executable in APK"
         assert libs == ([LIB] if enabled else []), "Unexpected local native library or ABI"
         assert (NOTICE in names) == enabled, "Native license notice must track runtime packaging"
+        for name in EXTRA_NOTICES:
+            asset = "assets/licenses/" + name
+            assert (asset in names) == enabled, "Extra notice must track runtime packaging: " + name
+            if enabled:
+                expected = (Path(__file__).resolve().parents[1] /
+                            "engine/local-inference/src/main/assets/licenses" / name).read_bytes()
+                assert archive.read(asset) == expected, "Extra notice mismatch: " + name
         result = {"enabled": enabled, "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),
                   "apk_bytes": Path(path).stat().st_size, "gguf_bundled": False}
         if enabled:

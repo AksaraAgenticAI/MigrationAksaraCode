@@ -1,0 +1,5 @@
+Additional source attributions at llama.cpp pin 171527522610996f5f0acf12334e185156ca8f44.
+
+Public domain portions: src/llama-sampler.cpp (Z-algorithm adaptation from Ivan Yurchenko's public domain implementation, upstream author link https://github.com/ivanyu/string-algorithms/blob/master/z_algorithm.py); vendor/hash/sha1/sha1.c (Steve Reid, stated public domain); vendor/hash/sha256/sha256.c (Igor Pavlov, based on public domain code from Wei Dai's Crypto++ library).
+
+MIT portions: ggml/src/ggml-cpu/ops.cpp identifies YaRN (Jeffrey Quesnelle and Bowen Peng, 2023); src/llama-vocab.cpp identifies BPE adaptation from cmp-nct/ggllm.cpp. Retain corresponding upstream MIT notices conservatively; historical adaptation revisions are not identified by the pinned source. xxHash notice retained even if the conservative compiler-input inventory includes non-linked build targets. No assertion that public domain treatment is identical in every jurisdiction.
