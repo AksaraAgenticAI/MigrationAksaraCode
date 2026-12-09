@@ -307,3 +307,8 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
+
+      - name: Compile and test opt-in local generative adapter
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        working-directory: android-native
+        run: ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=true :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LocalChatRouteTest'
