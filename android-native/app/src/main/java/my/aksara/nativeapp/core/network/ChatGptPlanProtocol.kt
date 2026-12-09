@@ -126,10 +126,16 @@ internal object ChatGptPlanProtocol {
             when(event.optString("type")){
                 "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=40000);if(delta.isNotEmpty())onDelta(delta)}
                 "response.completed"->{completed=true;break}
-                "response.failed","response.incomplete","error"->error("Response did not complete")
+                "response.failed","error"->{
+                    val detail=event.optJSONObject("response")?.optJSONObject("error")?:event.optJSONObject("error")?:event
+                    val failure=ChatGptPlanFailure.parse(200,JSONObject().put("error",detail),"")
+                    throw failure
+                }
+                "response.incomplete"->throw ChatGptStreamFailure("Response incomplete")
             }
         }
-        check(completed&&output.isNotBlank()){"Response did not complete"}
+        if(!completed)throw ChatGptStreamFailure("Stream ended before completion")
+        if(output.isBlank())throw ChatGptStreamFailure("Completed response contained no text")
         return output.toString()
     }
 }

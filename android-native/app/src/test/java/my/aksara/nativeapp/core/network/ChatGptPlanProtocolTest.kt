@@ -73,4 +73,13 @@ class ChatGptPlanProtocolTest {
         assertTrue(payload.getBoolean("stream"))
         assertFalse(payload.has("previous_response_id"))
     }
+
+    @Test fun streamedQuotaFailureIsNotACompletedResponse(){
+        val delta="""data: {"type":"response.output_text.delta","delta":"partial"}"""
+        val failure="""data: {"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"private details"}}}"""
+        val e=runCatching{ChatGptPlanProtocol.completedText(sequenceOf(delta,failure))}.exceptionOrNull()
+        assertTrue(e is ChatGptPlanFailure)
+        assertEquals("Usage limit reached",(e as ChatGptPlanFailure).pause)
+        assertFalse(e.message.orEmpty().contains("private details"))
+    }
 }

@@ -1062,7 +1062,6 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),inlineOnly=true,
                         attachment={
-                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
                                 Box(Modifier.fillMaxSize().clip(CircleShape)
                                     .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
@@ -1070,8 +1069,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
                                 if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
-                            }
-                            ReactiveThinkingButton(processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,controlSize=40.dp,onClick={open("thinking")})
                             }
                         },
                         editor={
@@ -1082,7 +1079,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(contentAlignment=Alignment.CenterStart) {
                                     Box(Modifier.alpha(if(voiceHolding)0f else 1f)) {
-                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."))
+                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),fontSize=12f)
                                         inner()
                                     }
                                     if(voiceHolding) AksaraText(if(voiceCancelling)"Cancel" else "Slide to Cancel",size=11f,color=AksaraUnifiedGlass.secondary)
@@ -1090,6 +1087,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                ReactiveThinkingButton(processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,controlSize=40.dp,onClick={open("thinking")})
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->voiceHolding=holding;voiceCancelling=cancelling}){open("voice-menu")}
                                     if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {

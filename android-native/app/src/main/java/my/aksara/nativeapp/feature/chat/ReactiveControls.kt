@@ -81,7 +81,7 @@ internal fun ReactiveThinkingButton(
         stateDescription = thinkingModeLabel(mode) + if(processing) " · Memproses" else " · Sedia"
         testTag = "thinking-glass-button"
     },contentAlignment=Alignment.Center) {
-        AksaraIcon("fusion-core",Modifier.size(21.dp),if(processing)uiIconAccent().copy(alpha=.85f+.15f*pulse) else AksaraUnifiedGlass.primary)
+        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.adaptive_intelligence_pulse),contentDescription=null,modifier=Modifier.size(24.dp).graphicsLayer{alpha=if(processing).85f+.15f*pulse else 1f})
     }
 }
 

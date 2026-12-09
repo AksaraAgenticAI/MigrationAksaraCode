@@ -30,3 +30,6 @@ internal class ChatGptPlanFailure(val http:Int,val code:String,val requestId:Str
         }
     }
 }
+
+/** Bounded local protocol/transport diagnostics, never raw service text or credentials. */
+internal class ChatGptStreamFailure(message:String):IOException(message)

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -13,6 +14,8 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatGptPlanTrial
 import my.aksara.nativeapp.core.network.ChatGptPlanVault
 import my.aksara.nativeapp.core.network.ChatGptPlanFailure
+import my.aksara.nativeapp.core.network.ChatGptPlanTransition
+import my.aksara.nativeapp.core.network.ChatGptStreamFailure
 import org.json.JSONArray
 
 /** One process owner serializes authentication, refresh, selection and inference.
@@ -36,8 +39,8 @@ internal object ChatGptTrialOwner {
         private set
     var readable by mutableStateOf(false)
         private set
-    private var verifiedClient=""
-    private var verifiedModel=""
+    var diagnostic by mutableStateOf("")
+        private set
     private var initializing=false
     private fun describe():String=when{
         !readable->"Storage unavailable"
@@ -46,7 +49,6 @@ internal object ChatGptTrialOwner {
         session?.permitted!=true->"Plan usage disabled"
         session?.models?.isEmpty()==true->"Models not verified"
         enabled->"Active"
-        verifiedClient==session?.clientId&&verifiedModel==chosen->"Inference verified"
         else->"Permission granted"
     }
     suspend fun initialize(context:Context){
@@ -66,39 +68,67 @@ internal object ChatGptTrialOwner {
             snapshot=next
         }
     }
+    /** Publish one activity per operation. Completion, including cancellation before
+     * the body runs, releases the owner and island. Local selection needs no island. */
     private fun run(phase:String,block:suspend()->Unit){
         if(job!=null||inFlight||!readable)return
+        diagnostic=""
         val next=scope.launch(start=CoroutineStart.LAZY){
-            NativeRuntimeBus.publish("chatgpt.plan",phase)
-            try{block()}catch(e:CancellationException){status="Cancelled";throw e}
-            catch(e:ChatGptPlanFailure){status=if(blocked.isNotBlank())blocked else if(e.pause.isNotBlank())e.pause else e.message.orEmpty()}
-            catch(_:Exception){status="Connection not verified"}
-            finally{
-                NativeRuntimeBus.publish("chatgpt.plan","idle")
-                NativeRuntimeBus.cancellations.unregister("ChatGPT Plus",owner)
-                job=null
-            }
+            try{withTimeout(420_000){block()}}
+            catch(e:TimeoutCancellationException){diagnostic="Operation timed out"}
+            catch(e:CancellationException){throw e}
+            catch(e:ChatGptPlanFailure){diagnostic=e.message.orEmpty()}
+            catch(e:ChatGptStreamFailure){diagnostic=e.message.orEmpty()}
+            catch(_:Exception){diagnostic="Connection not verified"}
         }
         job=next
-        NativeRuntimeBus.cancellations.register("ChatGPT Plus",owner){next.cancel()}
+        if(phase.isNotBlank()){
+            NativeRuntimeBus.cancellations.register("ChatGPT Plus",owner){next.cancel()}
+            NativeRuntimeBus.publish("chatgpt.plan",phase)
+        }
+        next.invokeOnCompletion{
+            scope.launch{
+                if(job===next){
+                    job=null
+                    status=describe()
+                    NativeRuntimeBus.cancellations.unregister("ChatGPT Plus",owner)
+                    NativeRuntimeBus.publish("chatgpt.plan","idle")
+                }
+            }
+        }
         next.start()
+    }
+    private suspend fun validateAndActivate(candidate:ChatGptPlanTrial.Session,model:String){
+        NativeRuntimeBus.publish("chatgpt.plan","testing")
+        val next=try{
+            ChatGptPlanTransition.validate(snapshot,candidate,model){account,slug->ChatGptPlanTrial.test(account,slug);Unit}
+        }catch(e:ChatGptPlanFailure){
+            // Quota/admission failures are account-wide; an unsupported candidate alone is not.
+            if(candidate.clientId==session?.clientId&&e.pause.isNotBlank())recordFailure(e)
+            throw e
+        }
+        save(next)
     }
     fun signIn(context:Context,prior:ChatGptPlanTrial.Session?=null){
         if(prior==null&&accounts.size>=8)return
         val app=context.applicationContext
         run("signing-in"){
-            status="Signing in"
             val next=ChatGptPlanTrial.signIn(app,{url->app.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))},{phase->
                 NativeRuntimeBus.publish("chatgpt.plan",phase)
             },prior)
-            try{save(snapshot.replace(next,next.models.firstOrNull()?.slug.orEmpty(),false,""))}
+            // Only an issued client ID identifies a registration; never merge on email.
+            val oldModel=chosen
+            val stageOnly=session!=null&&session?.clientId!=next.clientId
+            val priorRoute=routeSelected
+            try{save(if(stageOnly)snapshot.stage(next) else snapshot.replace(next,"",false,
+                if(priorRoute)"Checking account" else ""))}
             catch(e:Exception){withContext(NonCancellable){runCatching{ChatGptPlanTrial.disconnect(next)}};throw e}
-            verifiedClient="";verifiedModel="";status=describe()
             if(next.permitted){
                 NativeRuntimeBus.publish("chatgpt.plan","models")
                 val ready=ChatGptPlanTrial.refreshModels(next)
-                save(snapshot.replace(ready,ready.models.firstOrNull()?.slug.orEmpty(),false,""))
-                status=describe()
+                val model=oldModel.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
+                save(if(stageOnly)snapshot.stage(ready) else snapshot.replace(ready,model,false,if(priorRoute)"Model not verified" else ""))
+                if(model.isNotBlank())validateAndActivate(ready,model)
             }
         }
     }
@@ -108,21 +138,24 @@ internal object ChatGptTrialOwner {
             val ready=ChatGptPlanTrial.refreshModels(active)
             val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
             val retain=enabled&&model==chosen&&model.isNotBlank()
-            save(snapshot.replace(ready,model,retain,blocked))
-            if(!retain){verifiedClient="";verifiedModel=""}
-            status=describe()
+            // Do not silently change the active model if it disappears from the catalog.
+            if(enabled&&!retain){
+                save(snapshot.replace(ready,model,false,"Selected model unavailable"))
+            }else save(snapshot.replace(ready,model,retain,blocked))
         }
     }
     fun switch(account:ChatGptPlanTrial.Session,context:Context){
+        if(account.clientId==session?.clientId&&enabled)return
         if(!account.hasCredentials()||!account.permitted){signIn(context,account);return}
         run("models"){
             val next=withContext(NonCancellable){ChatGptPlanTrial.renew(account).also{
-                // Keep the former active registration active until discovery succeeds.
-                save(ChatGptPlanVault.Snapshot(snapshot.accounts.map{row->if(row.clientId==it.clientId)it else row},snapshot.selected,snapshot.model,snapshot.enabled,snapshot.blocked))
+                if(it.clientId==snapshot.selected)save(snapshot.replace(it,chosen,enabled&&it.permitted,blocked))
+                else save(snapshot.stage(it))
             }}
             val ready=ChatGptPlanTrial.refreshModels(next)
-            save(snapshot.replace(ready,ready.models.firstOrNull()?.slug.orEmpty(),false,""))
-            verifiedClient="";verifiedModel="";status=describe()
+            val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
+            if(ready.clientId!=snapshot.selected)save(snapshot.stage(ready))
+            if(model.isNotBlank())validateAndActivate(ready,model)
         }
     }
     private suspend fun current():ChatGptPlanTrial.Session{
@@ -130,7 +163,7 @@ internal object ChatGptTrialOwner {
         return withContext(NonCancellable){
             val next=try{ChatGptPlanTrial.renew(active)}catch(e:ChatGptPlanFailure){
                 if(e.terminalRefresh){
-                    verifiedClient="";verifiedModel=""
+                    diagnostic=""
                     save(snapshot.replace(active.signedOut(),"",false,if(routeSelected)"Sign in again" else ""))
                     status="Sign in again"
                 }
@@ -143,37 +176,41 @@ internal object ChatGptTrialOwner {
         }
     }
     fun select(model:String){
-        if(session?.models?.none{it.slug==model}!=false)return
-        run("models"){
-            save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,model,false))
-            verifiedClient="";verifiedModel="";status=describe()
+        if(session?.models?.none{it.slug==model}!=false||model==chosen&&enabled)return
+        run("testing"){
+            val active=current()
+            validateAndActivate(active,model)
         }
     }
     fun test(){
         val model=chosen
+        if(model.isBlank())return
         run("testing"){
-            status="Testing"
-            val active=current()
-            try{ChatGptPlanTrial.test(active,model)}catch(e:ChatGptPlanFailure){recordFailure(e);throw e}
-            if(blocked.isNotBlank())save(snapshot.replace(active,model,false,""))
-            verifiedClient=active.clientId;verifiedModel=model;status=describe()
+            validateAndActivate(current(),model)
         }
     }
-    fun activate(value:Boolean){
-        run("verifying"){
-            check(!value||(session?.clientId==verifiedClient&&chosen==verifiedModel&&chosen.isNotBlank()))
-            save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,chosen,value))
-            status=describe()
-        }
-    }
-    fun disconnect(){
-        val active=session?:return
-        run("disconnecting"){
-            // Disable routing before remote revocation; a failed revocation is retryable.
+    fun deactivate(){
+        run(""){
             save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,chosen,false))
-            ChatGptPlanTrial.disconnect(active)
-            save(snapshot.replace(active.signedOut(),"",false,""))
-            verifiedClient="";verifiedModel="";status=describe()
+        }
+    }
+    fun removeSignedOut(account:ChatGptPlanTrial.Session){
+        if(account.hasCredentials())return
+        run(""){
+            val rows=accounts.filterNot{it.clientId==account.clientId}
+            if(account.clientId==snapshot.selected)save(ChatGptPlanVault.Snapshot(rows,"","",false))
+            else save(ChatGptPlanVault.Snapshot(rows,snapshot.selected,chosen,enabled,blocked))
+        }
+    }
+    fun disconnect(target:ChatGptPlanTrial.Session?=session){
+        val account=target?:return
+        run("disconnecting"){
+            val selected=account.clientId==snapshot.selected
+            if(selected)save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,chosen,false))
+            ChatGptPlanTrial.disconnect(account)
+            // Keep the registration identity for returning OAuth, not its credentials.
+            if(selected)save(snapshot.replace(account.signedOut(),"",false,""))
+            else save(ChatGptPlanVault.Snapshot(accounts.map{if(it.clientId==account.clientId)account.signedOut() else it},snapshot.selected,chosen,enabled,blocked))
         }
     }
     suspend fun respond(input:JSONArray,onDelta:(String)->Unit):Pair<String,String>{
@@ -186,13 +223,13 @@ internal object ChatGptTrialOwner {
             val text=ChatGptPlanTrial.respond(active,model,input,onDelta)
             status=describe()
             return model to text
-        }catch(e:ChatGptPlanFailure){recordFailure(e);throw e}
+        }catch(e:ChatGptPlanFailure){diagnostic=e.message.orEmpty();recordFailure(e);throw e}
+        catch(e:ChatGptStreamFailure){diagnostic=e.message.orEmpty();throw e}
         finally{inFlight=false}
     }
     private suspend fun recordFailure(e:ChatGptPlanFailure){
         if(e.pause.isNotBlank()&&routeSelected&&blocked.isBlank()){
             save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,chosen,false,e.pause))
-            verifiedClient="";verifiedModel=""
         }
         status=if(blocked.isNotBlank())blocked else if(e.pause.isNotBlank())e.pause else e.message.orEmpty()
     }
@@ -203,10 +240,9 @@ internal object ChatGptTrialOwner {
             val target=vault?:ChatGptPlanVault(context)
             withContext(Dispatchers.IO){target.clear()}
             snapshot=ChatGptPlanVault.Snapshot()
-            vault=target;readable=true;verifiedClient="";verifiedModel="";status=describe()
+            vault=target;readable=true;diagnostic="";status=describe()
         }
     }
-    fun canActivate()=session?.clientId==verifiedClient&&chosen==verifiedModel&&chosen.isNotBlank()
 }
 
 @Composable internal fun ChatGptPlanContent(chatBusy:Boolean=false){
@@ -214,34 +250,55 @@ internal object ChatGptTrialOwner {
     val trial=ChatGptTrialOwner
     LaunchedEffect(context){trial.initialize(context)}
     val idle=trial.job==null&&!trial.inFlight&&!chatBusy&&trial.readable
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraText(trial.status,size=13f,color=AksaraUnifiedGlass.secondary)
-        trial.accounts.forEach{account->
-            val active=account.clientId==trial.session?.clientId
-            Row(Modifier.fillMaxWidth().heightIn(min=38.dp).aksaraBouncyClick(enabled=idle&&!active){trial.switch(account,context)},horizontalArrangement=Arrangement.SpaceBetween){
-                AksaraText(account.email.ifBlank{"ChatGPT account"}+" · "+account.clientId.takeLast(6),Modifier.weight(1f),size=12f)
-                if(active)AksaraText("Default",size=10f,color=AksaraUnifiedGlass.secondary)
+    var page by remember{mutableStateOf("main")}
+    val active=trial.session
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        if(page=="accounts"){
+            AksaraButton("Back",{page="main"},Modifier.fillMaxWidth(),height=34.dp)
+            trial.accounts.forEach{account->
+                val selected=account.clientId==active?.clientId
+                Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=idle){trial.switch(account,context)},
+                    verticalAlignment=Alignment.CenterVertically){
+                    val sameEmail=trial.accounts.count{it.email==account.email}>1
+                    val label=account.email.ifBlank{"ChatGPT account"}+if(sameEmail)" · "+account.registrationLabel() else ""
+                    AksaraText(label,Modifier.weight(1f),size=12f)
+                    AksaraText(if(selected)"Default" else if(account.hasCredentials())"Connected" else "Signed out",size=10f,color=AksaraUnifiedGlass.secondary)
+                }
+                if(account.hasCredentials())AksaraButton("Disconnect",{trial.disconnect(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
+                else AksaraButton("Remove local registration",{trial.removeSignedOut(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
             }
-        }
-        val active=trial.session
-        if(active==null||!active.hasCredentials()){
-            AksaraButton("Continue with ChatGPT",{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
+            if(trial.accounts.size<8)AksaraButton("Use another account",{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+        }else if(page=="diagnostics"){
+            AksaraButton("Back",{page="main"},Modifier.fillMaxWidth(),height=34.dp)
+            AksaraText(trial.status,size=12f)
+            if(trial.diagnostic.isNotBlank())AksaraText(trial.diagnostic,size=11f,color=AksaraUnifiedGlass.secondary)
+            if(active?.hasCredentials()==true){
+                AksaraButton("Refresh Models",{trial.refreshCatalog()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted)
+                AksaraButton("Test Connection",{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&trial.chosen.isNotBlank())
+                AksaraButton("Reconnect",{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+                if(trial.routeSelected)AksaraButton("Deactivate",{trial.deactivate()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+            }
         }else{
-            active.models.forEach{model->
-                Row(Modifier.fillMaxWidth().heightIn(min=36.dp).aksaraBouncyClick(enabled=idle){trial.select(model.slug)},horizontalArrangement=Arrangement.SpaceBetween){
-                    AksaraText(model.name,Modifier.weight(1f),size=12f)
-                    if(trial.chosen==model.slug)AksaraText("Default",size=10f,color=AksaraUnifiedGlass.secondary)
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                ProviderBrandIcon("chatgpt_plan",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                AksaraText(active?.email?.ifBlank{"ChatGPT account"}?:"ChatGPT Plus",Modifier.weight(1f),size=13f)
+                AksaraText(trial.status,size=11f,color=AksaraUnifiedGlass.secondary)
+            }
+            if(active==null||!active.hasCredentials()||!active.permitted){
+                AksaraButton("Continue with ChatGPT",{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
+            }else{
+                active.models.forEach{model->
+                    Row(Modifier.fillMaxWidth().heightIn(min=38.dp).aksaraBouncyClick(enabled=idle){trial.select(model.slug)},
+                        verticalAlignment=Alignment.CenterVertically){
+                        AksaraText(model.name,Modifier.weight(1f),size=13f)
+                        if(trial.chosen==model.slug)AksaraText("Default",size=10f,color=AksaraUnifiedGlass.secondary)
+                    }
                 }
             }
-            AksaraButton("Refresh Models",{trial.refreshCatalog()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted)
-            AksaraButton("Test Connection",{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&trial.chosen.isNotBlank())
-            AksaraText("Activation sends eligible text and enabled session memory directly to OpenAI using your ChatGPT plan. Private, attachment, tool and BYOK requests retain existing routing.",size=10f,color=AksaraUnifiedGlass.secondary)
-            AksaraButton(if(trial.routeSelected)"Deactivate" else "Activate", {trial.activate(!trial.routeSelected)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&(trial.routeSelected||trial.canActivate()))
-            AksaraButton("Reconnect",{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
-            AksaraButton("Disconnect",{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+            AksaraButton("Manage Accounts",{page="accounts"},Modifier.fillMaxWidth(),height=38.dp)
+            AksaraButton("Manage Usage",{runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage?tab=overview")))}},Modifier.fillMaxWidth(),height=38.dp)
+            if(active?.hasCredentials()==true)AksaraButton("Disconnect",{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+            if(trial.diagnostic.isNotBlank()||active?.hasCredentials()==true&&!trial.enabled)AksaraButton("Diagnostics",{page="diagnostics"},Modifier.fillMaxWidth(),height=36.dp)
         }
-        if(trial.routeSelected&&active?.hasCredentials()!=true)AksaraButton("Deactivate",{trial.activate(false)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
-        if(trial.accounts.isNotEmpty()&&trial.accounts.size<8)AksaraButton("Add account",{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
-        AksaraButton("Manage usage",{runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/#settings/usage")))}},Modifier.fillMaxWidth(),height=38.dp)
     }
 }

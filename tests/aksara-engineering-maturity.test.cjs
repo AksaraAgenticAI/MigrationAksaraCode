@@ -251,7 +251,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
   assert.match(r,/drawLine\(ink,/);
   assert.match(r,/val gold = uiIconAccent\(\)/);
-  assert.match(r,/AksaraIcon\("fusion-core",[\s\S]*else AksaraUnifiedGlass.primary\)/);
+  assert.match(r,/R\.drawable\.adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/!LocalAksaraMotionLocked.current/);
@@ -346,8 +346,13 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
  const c=read(cortex),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
  assert.match(layout,/val draft=currentDraft.value/);
- assert.match(layout,/AksaraTypography.style\(11f,18f/);
- assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."/);
+ assert.match(layout,/fontSize:Float=11f/);
+ assert.match(layout,/AksaraTypography.style\(fontSize,18f/);
+ assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything","Tanya Aksara Apa Sahaja"\),fontSize=12f\)/);
+ const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
+ assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
+ assert.ok(composer.indexOf("editor={")<composer.indexOf("ReactiveThinkingButton("));
+ assert.ok(composer.indexOf("ReactiveThinkingButton(")<composer.indexOf("ComposerVoiceButton("));
  assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=nativeSelected/);
