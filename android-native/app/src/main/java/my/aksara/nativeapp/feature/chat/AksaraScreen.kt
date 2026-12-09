@@ -118,8 +118,20 @@ const val WelcomeText = "Good to see you, curious mind."
     val uploader = remember(context) { LargeUploadClient() }
     var activePlugins by remember { mutableStateOf<List<ActiveOfficialSkill>>(emptyList()) }
     var pluginLoading by remember { mutableStateOf(false) }
+    var pluginJob by remember { mutableStateOf<Job?>(null) }
     var dashboardRefreshing by remember { mutableStateOf(false) }
     val cancellations=NativeRuntimeBus.cancellations
+    val autonomousId=mediaActivity?.takeIf{it.state in setOf("queued","running")}?.id
+    DisposableEffect(cancellations,context,autonomousId){
+        val owner=Any()
+        if(autonomousId!=null)cancellations.register("Autonomous",owner){AutonomousMediaService.stop(context.applicationContext,autonomousId)}
+        onDispose{cancellations.unregister("Autonomous",owner)}
+    }
+    DisposableEffect(cancellations,pluginJob){
+        val job=pluginJob
+        if(job!=null)cancellations.register("Skill Plugins",job){job.cancel()}
+        onDispose{if(job!=null)cancellations.unregister("Skill Plugins",job)}
+    }
     DisposableEffect(cancellations,uploadJob){
         val job=uploadJob
         if(job!=null)cancellations.register("Attachments",job){job.cancel()}
@@ -132,12 +144,12 @@ const val WelcomeText = "Good to see you, curious mind."
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
     }
     var pluginGeneration by remember { mutableIntStateOf(0) }
-    fun clearPlugins() { pluginGeneration++; activePlugins=emptyList(); pluginLoading=false }
+    fun clearPlugins() { pluginGeneration++;pluginJob?.cancel();pluginJob=null;activePlugins=emptyList(); pluginLoading=false }
     fun choosePlugin(skill:OfficialSkill) {
         if(pluginLoading || state.busy || activePlugins.any{it.skill.id==skill.id}) return
         val generation=pluginGeneration
         pluginLoading=true
-        scope.launch {
+        pluginJob=scope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val loaded=OfficialSkillLibrary.activate(context,skill)
                 if(generation==pluginGeneration) {
@@ -147,8 +159,9 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
             } catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==pluginGeneration)attachmentError=e.message?:"Plugin tidak dapat dimuatkan."}
-            finally {if(generation==pluginGeneration)pluginLoading=false}
+            finally {if(generation==pluginGeneration){pluginLoading=false;pluginJob=null}}
         }
+        pluginJob?.start()
     }
     var exportSelectedSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     val exportPicker = rememberLauncherForActivityResult(

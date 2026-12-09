@@ -121,6 +121,8 @@ internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
     else->null
 }
 
+internal fun workspaceProgressLabel(label:String,raw:String?):String = raw?.toIntOrNull()?.takeIf{it in 0..100}?.let{"$label · $it%"} ?: label
+
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
@@ -134,7 +136,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
     cameraActivity(runtime.latest["camera.operation"]?.status)?.let{add(it)}
-    if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux","Installing Runtime"))
+    if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",runtime.latest["linux.install.progress"]?.status)))
+    if(runtime.latest["linux.storage"]?.status=="running")add(WorkspaceActivity("Linux Storage","Processing Linux Storage"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val status=if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
@@ -148,7 +151,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
-        if(status in setOf("checking","installing","running","cancelling","queued")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
+        if(status in setOf("checking","installing","running","cancelling","queued")) {
+            val text=status!!.replaceFirstChar{it.uppercase()}
+            add(WorkspaceActivity(label,if(id=="ubuntu"&&status=="installing")workspaceProgressLabel(text,runtime.latest["cortex.ubuntu.progress"]?.status) else text))
+        }
     }
 }
 
