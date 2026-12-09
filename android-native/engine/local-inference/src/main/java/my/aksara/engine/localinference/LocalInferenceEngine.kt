@@ -36,7 +36,8 @@ data class LocalModelDescriptor(
 data class LocalInferenceRequest(
     val prompt: String,
     val maxOutputTokens: Int,
-    val temperature: Float = 0.7f
+    val temperature: Float = 0.7f,
+    val applyChatTemplate: Boolean = false
 )
 
 data class LocalInferenceOutput(

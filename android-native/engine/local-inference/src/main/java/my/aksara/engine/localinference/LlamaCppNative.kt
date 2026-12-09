@@ -24,8 +24,8 @@ object LlamaCppNative {
     internal fun load(ticket: Long, path: ByteArray, context: Int, threads: Int) =
         nativeLoad(ticket, path, context, threads)
     internal fun generate(ticket: Long, prompt: ByteArray, maxOutput: Int, temperature: Float,
-                          threads: Int, receiver: NativeTokenReceiver) =
-        nativeGenerate(ticket, prompt, maxOutput, temperature, threads, receiver)
+                          threads: Int, receiver: NativeTokenReceiver, chatTemplate: Boolean) =
+        nativeGenerate(ticket, prompt, maxOutput, temperature, threads, receiver, chatTemplate)
     internal fun unload(ticket: Long) = nativeUnload(ticket)
 
     private external fun nativeBegin(): Long
@@ -33,7 +33,7 @@ object LlamaCppNative {
     private external fun nativeEnd(ticket: Long)
     private external fun nativeLoad(ticket: Long, path: ByteArray, context: Int, threads: Int): Int
     private external fun nativeGenerate(ticket: Long, prompt: ByteArray, maxOutput: Int,
-                                        temperature: Float, threads: Int, receiver: NativeTokenReceiver): ByteArray?
+                                        temperature: Float, threads: Int, receiver: NativeTokenReceiver, chatTemplate: Boolean): ByteArray?
     private external fun nativeUnload(ticket: Long): Int
 }
 

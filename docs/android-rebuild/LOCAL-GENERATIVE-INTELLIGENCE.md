@@ -28,3 +28,7 @@ Stable private native JNI names with internal wrappers, real per-token byte call
 ## Fourth slice: model import and Android resource adapter
 
 Explicit stream import uses owner-supplied pinned revision, source, license, size and SHA-256, stages in private no-backup storage, verifies exact byte count/digest/header, atomically publishes a content-addressed GGUF and never silently overwrites a damaged model. No download or model selection. Android memory/thermal/CPU snapshots are implemented without Cortex. Still require approved model-specific memory estimates, packaging and Main Chat integration. The single private-root writer contract must be preserved by future management UI; manifest provenance fields alone are not approval or redistribution clearance.
+
+## Fifth slice: model-native chat formatting and real model fixture
+
+Use the loaded model's own llama.cpp-supported chat template; fail closed on missing or unsupported template. Preserve raw prompt mode only for explicit callers. Existing historically verified Qwen3 0.6B Q8_0 immutable revision/hash is a synthetic CI fixture, not a production selection or distributed asset. Host evaluation verifies nonempty actual generation, token bounds, streamed/final byte equality, callback cancellation, recovery and reload. Scoped llama source ScanCode/Syft audit uses the existing audit script without running unrelated sherpa jobs. Final license review and measured quality/device gates remain separate.

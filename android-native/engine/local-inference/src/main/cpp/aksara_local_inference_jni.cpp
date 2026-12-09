@@ -88,7 +88,7 @@ Java_my_aksara_engine_localinference_LlamaCppNative_nativeLoad(
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_my_aksara_engine_localinference_LlamaCppNative_nativeGenerate(
     JNIEnv* env, jobject, jlong ticket, jbyteArray prompt, jint max_output, jfloat temperature,
-    jint threads, jobject receiver) {
+    jint threads, jobject receiver, jboolean chat_template) {
     std::lock_guard<std::mutex> operation(operation_mutex);
     if (!valid_ticket(ticket)) return nullptr;
     try {
@@ -109,7 +109,7 @@ Java_my_aksara_engine_localinference_LlamaCppNative_nativeGenerate(
             env->DeleteLocalRef(bytes);
             return keep && !env->ExceptionCheck();
         };
-        const auto result = engine.generate(value, max_output, temperature, stop, threads, callback);
+        const auto result = engine.generate(value, max_output, temperature, stop, threads, callback, chat_template == JNI_TRUE);
         if (env->ExceptionCheck()) return nullptr;
         return encode(env, result);
     } catch (...) { return nullptr; }

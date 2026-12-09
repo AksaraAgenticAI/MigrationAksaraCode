@@ -57,7 +57,7 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
 
 Output Engine::generate(const std::string& prompt, int max_output_tokens, float temperature,
                         std::atomic_bool& stop, int threads,
-                        const std::function<bool(const char*, size_t)>& on_piece) {
+                        const std::function<bool(const char*, size_t)>& on_piece, bool chat_template) {
     if (aborted(&stop)) return fail(Status::cancelled);
     if (!model_) return fail(Status::model_not_loaded);
     if (prompt.empty() || prompt.size() > max_prompt_bytes || prompt.find('\0') != std::string::npos ||
@@ -65,9 +65,19 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
         !std::isfinite(temperature) || temperature < 0.f || temperature > 2.f)
         return fail(Status::invalid_request);
     try {
+        std::string formatted = prompt;
+        if (chat_template) {
+            const char* tmpl = llama_model_chat_template(model_.get(), nullptr);
+            if (!tmpl || !*tmpl) return fail(Status::invalid_request);
+            const llama_chat_message message{"user", prompt.c_str()};
+            std::vector<char> buffer(max_prompt_bytes + 1);
+            const int length = llama_chat_apply_template(tmpl, &message, 1, true, buffer.data(), static_cast<int32_t>(buffer.size()));
+            if (length <= 0 || length > max_prompt_bytes) return fail(Status::invalid_request);
+            formatted.assign(buffer.data(), static_cast<size_t>(length));
+        }
         const auto* vocab = llama_model_get_vocab(model_.get());
         std::vector<llama_token> tokens(static_cast<size_t>(context_tokens_));
-        const int count = llama_tokenize(vocab, prompt.data(), static_cast<int32_t>(prompt.size()),
+        const int count = llama_tokenize(vocab, formatted.data(), static_cast<int32_t>(formatted.size()),
                                         tokens.data(), static_cast<int32_t>(tokens.size()), true, true);
         if (count <= 0 || count > context_tokens_ - max_output_tokens)
             return fail(Status::invalid_request);

@@ -102,7 +102,7 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
                             if (delta.isNotEmpty()) onDelta(delta)
                             true
                         }
-                    })
+                    }, request.applyChatTemplate)
             } ?: return@withLock failure(LocalInferenceError.INTERNAL)
             val result = decode(bytes, request.maxOutputTokens, loaded.second)
             if (result is LocalInferenceResult.Success) {

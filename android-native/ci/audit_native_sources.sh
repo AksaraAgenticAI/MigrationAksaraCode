@@ -17,7 +17,10 @@ if ! command -v syft >/dev/null 2>&1; then
   tar -xzf "$SYFT_ARCHIVE" -C "$SYFT_BIN" syft
   export PATH="$SYFT_BIN:$PATH"
 fi
-for component in llama.cpp sherpa-onnx onnxruntime-android; do
+# Optional scoped audit; preserve full existing audit when no components supplied.
+if (( $# == 0 )); then set -- llama.cpp sherpa-onnx onnxruntime-android; fi
+for component in "$@"; do
+  case "$component" in llama.cpp|sherpa-onnx|onnxruntime-android) ;; *) exit 2 ;; esac
   source_dir="$ROOT/.native-src/$component"
   test -d "$source_dir"
   scancode --license --copyright --package --info --json-pp "$OUT/$component-scancode.json" "$source_dir"
