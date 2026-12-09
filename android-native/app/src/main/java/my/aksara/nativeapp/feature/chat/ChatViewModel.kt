@@ -313,7 +313,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false
         }
         val hasPlugin=pluginContext.isNotBlank()
-        val localOnly=LocalChatRoute.requested(question)
+        val localOnly=LocalChatRoute.requested(question)||LocalModelUiCatalog.adaptiveSelected(getApplication<Application>())
         if(localOnly && (LocalChatRoute.question(question).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
             mutable.update { it.copy(error="/local memerlukan soalan teks sahaja, tanpa lampiran atau plugin.") }; return false
         }
@@ -376,10 +376,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Gabungan dokumen dan plugin melebihi bajet konteks.")};return false
         }
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
-        val user = Message(UUID.randomUUID().toString(), "user", question+note)
+        val user = Message(UUID.randomUUID().toString(), "user", question+note,
+            provider=if(localOnly)"aksara_local" else null,model=if(localOnly)LocalChatRoute.MODEL else null)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(localOnly) "aksara_local" else null, model = if(localOnly) LocalChatRoute.MODEL else null)
-        val acceptedAmbient=if(!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
+        val acceptedAmbient=if(!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
             !question.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
         ambient.rememberReply(user.id,acceptedAmbient)
         ambient.state.value?.let{ambient.consume(it.epoch)}

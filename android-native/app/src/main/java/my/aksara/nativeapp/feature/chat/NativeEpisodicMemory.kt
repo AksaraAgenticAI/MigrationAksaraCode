@@ -74,7 +74,7 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||LocalChatRoute.requested(q)||request(q)!=null||archiveBoundary(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")

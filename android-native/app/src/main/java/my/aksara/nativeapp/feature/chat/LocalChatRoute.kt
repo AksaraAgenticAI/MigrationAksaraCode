@@ -9,6 +9,7 @@ internal object LocalChatRoute {
     const val MODEL = "native-generative-v1"
     fun requested(text: String): Boolean = prefix.containsMatchIn(text.trimStart())
     fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
+    fun localUser(row: Message): Boolean = requested(row.text) || row.model == MODEL
 
     /** Preserve legacy cloud history semantics except for explicitly local exchanges,
      * including an interrupted prompt without a complete answer. */
@@ -17,7 +18,7 @@ internal object LocalChatRoute {
         return rows.filterIndexed { index, row ->
             when (row.role) {
                 "user" -> {
-                    localTurn = requested(row.text) || rows.getOrNull(index + 1)?.let {
+                    localTurn = localUser(row) || rows.getOrNull(index + 1)?.let {
                         it.role == "assistant" && it.model == MODEL
                     } == true
                     !localTurn
@@ -36,8 +37,8 @@ internal object LocalChatRoute {
             user.role == "user" && answer.role == "assistant" &&
                 !user.incomplete && !answer.incomplete &&
                 !user.text.contains("[Lampiran: ") && user.text.isNotBlank() && answer.text.isNotBlank() &&
-                (requested(user.text) && answer.provider == "aksara_local" && answer.model == MODEL ||
-                    !requested(user.text) && NativeEpisodicMemory.cloudHistory(listOf(user, answer)).size == 2)
+                (localUser(user) && answer.provider == "aksara_local" && answer.model == MODEL ||
+                    !localUser(user) && NativeEpisodicMemory.cloudHistory(listOf(user, answer)).size == 2)
         }.flatMap { (user, answer) ->
             listOf(if (requested(user.text)) user.copy(text = LocalChatRoute.question(user.text)) else user, answer)
         }

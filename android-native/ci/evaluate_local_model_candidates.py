@@ -16,7 +16,7 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     args=p.parse_args()
     catalog=json.loads(args.catalog.read_text())
-    assert catalog["status"]=="evaluation-only"
+    assert catalog["status"] in {"evaluation-only","approved"}
     args.output.mkdir(parents=True,exist_ok=True)
     results=[]
     for row in catalog["models"]:

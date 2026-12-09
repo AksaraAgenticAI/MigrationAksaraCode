@@ -211,6 +211,8 @@ class ForgeProductConformanceTest {
         fixture.explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer()
         fixture.legacyAndSerializationExcludeLocalTurnsButKeepOrdinaryHistory()
         fixture.localContextReusesCompletedConversationAndExcludesDiagnostics()
+        fixture.persistedPlainLocalPromptRemainsPrivateWithoutAssistant()
+        fixture.adaptiveMenuRoutesKeepProviderDetailBackStack()
     }
 
     @Test fun durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts() {

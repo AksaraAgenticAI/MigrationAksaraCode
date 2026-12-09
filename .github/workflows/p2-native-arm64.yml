@@ -8,7 +8,7 @@ on:
       - 'android-native/ci/build_sherpa_onnx_android.sh'
       - 'android-native/ci/audit_native_sources.sh'
       - 'android-native/ci/evaluate_local_model_candidates.py'
-      - 'docs/android-rebuild/local-model-candidates.json'
+      - 'android-native/app/src/main/assets/local-model-candidates.json'
       - 'android-native/ci/audit_sherpa_build_deps.sh'
       - 'android-native/settings.gradle.kts'
       - '.github/workflows/p2-native-arm64.yml'
@@ -72,7 +72,7 @@ jobs:
         timeout-minutes: 35
         run: |
           python3 android-native/ci/evaluate_local_model_candidates.py \
-            --catalog docs/android-rebuild/local-model-candidates.json \
+            --catalog android-native/app/src/main/assets/local-model-candidates.json \
             --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
             --output "$RUNNER_TEMP/aksara-candidate-evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

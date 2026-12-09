@@ -1,0 +1,143 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.app.Application
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import my.aksara.nativeapp.R
+import my.aksara.nativeapp.core.design.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+internal object AdaptiveMenuRoutes {
+    const val ALIBABA="adaptive-alibaba"
+    const val LOCAL="adaptive-llm"
+    const val FREE="adaptive-free"
+    const val AGENTIC="adaptive-agentic"
+    private const val DETAIL="adaptive-free:"
+    val groups=listOf(ALIBABA,LOCAL,FREE,AGENTIC)
+    fun freeDetail(id:String)=DETAIL+id
+    fun isFreeDetail(id:String)=id.startsWith(DETAIL)
+    fun detailId(id:String)=id.removePrefix(DETAIL)
+    fun parent(id:String)=if(isFreeDetail(id))FREE else ""
+    fun title(id:String):String?=when(id){
+        ALIBABA->"Alibaba Cloud"
+        LOCAL->"Aksara AI LLM"
+        FREE->"Aksara AI Free"
+        AGENTIC->"Agentic AI Free"
+        else->if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
+    }
+}
+
+@Composable private fun AdaptiveAsset(drawable:Int,modifier:Modifier=Modifier.size(ProviderListIconSize)){
+    Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
+}
+
+@Composable internal fun AdaptiveMenuContent(onOpen:(String)->Unit){
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        AdaptiveMenuRoutes.groups.forEach{id->
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onOpen(id)}.padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                when(id){
+                    AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
+                    AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_icon_transparent)
+                    AdaptiveMenuRoutes.FREE->Icon(painterResource(R.drawable.adaptive_unified_intelligence),
+                        contentDescription=null,modifier=Modifier.size(ProviderListIconSize),tint=AksaraUnifiedGlass.primary)
+                    else->AdaptiveAsset(R.drawable.nous_research_mark)
+                }
+                AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
+            }
+        }
+    }
+}
+
+/** Model weights are fetched only by a user gesture. The single runtime owner
+ * handles installation, selection and removal, with a cancellable UI scope. */
+@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean,adaptiveActive:Boolean){
+    val app=LocalContext.current.applicationContext as Application
+    val scope=rememberCoroutineScope()
+    var rows by remember{mutableStateOf<List<LocalModelUiRow>>(emptyList())}
+    var details by remember{mutableStateOf("")}
+    var workingId by remember{mutableStateOf("")}
+    var operation by remember{mutableStateOf("")}
+    var error by remember{mutableStateOf("")}
+    var refresh by remember{mutableIntStateOf(0)}
+    var job by remember{mutableStateOf<Job?>(null)}
+    val progressFlow=remember{MutableStateFlow<Pair<Long,Long>?>(null)}
+    val progress by progressFlow.collectAsState()
+    LaunchedEffect(app,refresh){
+        try{rows=LocalChatRuntime.models(app)}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){error="Model catalog unavailable"}
+    }
+    fun run(id:String,action:String,block:suspend ()->String?){
+        if(workingId.isNotBlank()||chatBusy)return
+        workingId=id;operation=action;error="";progressFlow.value=null
+        job=scope.launch{
+            try{error=block().orEmpty()}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){error="Model operation failed"}
+            finally{workingId="";operation="";progressFlow.value=null;refresh++}
+        }
+    }
+    val idle=workingId.isBlank()&&!chatBusy
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        rows.forEach{row->
+            val model=row.candidate
+            val working=workingId==model.id
+            val amount=progress
+            val transfer=if(amount!=null&&amount.second>0)
+                ((amount.first*100L/amount.second).coerceIn(0L,100L)).toInt() else 0
+            Row(Modifier.fillMaxWidth().heightIn(min=54.dp)
+                .aksaraBouncyClick(enabled=idle&&row.installed){details=if(details==model.id)"" else model.id}
+                .padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                if(model.id.startsWith("qwen"))AdaptiveAsset(R.drawable.adaptive_qwen)
+                else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    AksaraText(model.name,size=13f,weight=550)
+                    AksaraText(model.tier,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
+                }
+                when{
+                    working&&operation=="Download"->AksaraText(if(transfer==100)"Verifying" else "$transfer%",size=10f,color=AksaraUnifiedGlass.secondary)
+                    working->AksaraText(operation,size=10f,color=AksaraUnifiedGlass.secondary)
+                    row.selected->AksaraText("Default",size=10f,color=AksaraUnifiedGlass.primary)
+                    row.installed->AksaraText("Installed",size=10f,color=AksaraUnifiedGlass.secondary)
+                    !row.available->AksaraText(row.status,size=10f,color=AksaraUnifiedGlass.secondary)
+                    else->Box(Modifier.size(36.dp)
+                        .aksaraBouncyClick(enabled=idle){run(model.id,"Download"){LocalChatRuntime.download(app,model.id){done,total->progressFlow.value=done to total}}}
+                        .semantics{contentDescription="Download "+model.name},contentAlignment=Alignment.Center){
+                        AksaraIcon("download",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                    }
+                }
+            }
+            if(working&&operation=="Download"){
+                AksaraButton("Cancel",{job?.cancel()},Modifier.fillMaxWidth(),height=32.dp)
+            }
+            if(details==model.id&&row.installed&&!working){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    AksaraButton(if(row.selected)"Deactivate" else "Activate",{
+                        run(model.id,if(row.selected)"Deactivating" else "Activating"){
+                            if(row.selected)LocalChatRuntime.deactivate(app) else LocalChatRuntime.activate(app,model.id)
+                        }
+                    },Modifier.weight(1f),height=32.dp,enabled=idle&&(row.selected||adaptiveActive))
+                    AksaraButton("Remove",{run(model.id,"Removing"){LocalChatRuntime.remove(app,model.id)}},
+                        Modifier.weight(1f),height=32.dp,enabled=idle&&!row.selected)
+                }
+            }
+        }
+        if(error.isNotBlank())AksaraText(error,size=10f,color=AksaraUnifiedGlass.secondary)
+    }
+}

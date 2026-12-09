@@ -2,6 +2,8 @@ package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
@@ -43,7 +45,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(e:CancellationException){throw e}
         catch(_:Exception){accessReadable=false}
     }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    val pageScroll=key(tab,expandedId){rememberScrollState()}
+    Column(Modifier.fillMaxWidth().then(if(tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
+        verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(expandedId.isBlank()){
             val modes=listOf("Adaptive","BYOK","Hybrid")
             AksaraModeSegments(modes,tab,!state.busy){tab=it}
@@ -71,9 +75,20 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             }
             AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
         }
-        if(tab=="Adaptive"||expandedId.isNotBlank()||tab=="Hybrid"&&showBuiltIn){
-            ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),expandedId=expandedId,
-                onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
+        when {
+            expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
+                AksaraText("Incoming",size=15f,weight=600)
+            }
+            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy,accessReadable&&access.mode=="Adaptive")
+            expandedId==AdaptiveMenuRoutes.FREE -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
+                expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true,showAgentic=false)
+            AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
+                expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false,showAgentic=false)
+            expandedId==AdaptiveMenuRoutes.AGENTIC -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
+                expandedId="opencode",onExpandedChange={},showRefresh=false)
+            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(onExpandedChange)
+            tab=="Adaptive"||expandedId.isNotBlank()||tab=="Hybrid"&&showBuiltIn -> ProviderHealthContent(state,onRefresh,
+                Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
         if(expandedId.isBlank()&&tab!="Adaptive"){
             if(tab=="Hybrid")AksaraText("Personal Providers",size=12f,weight=650)

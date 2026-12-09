@@ -35,6 +35,28 @@ class LocalChatRouteTest {
         assertFalse(serialized.toString().contains("unfinished"))
     }
 
+    @Test fun persistedPlainLocalPromptRemainsPrivateWithoutAssistant(){
+        val local=Message("local","user","private plain prompt",provider="aksara_local",model=LocalChatRoute.MODEL)
+        val answer=Message("reply","assistant","private local answer",provider="aksara_local",model=LocalChatRoute.MODEL)
+        val public=Message("public","user","ordinary question")
+        assertTrue(LocalChatRoute.cloudSafeHistory(listOf(local)).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(local)).isEmpty())
+        assertEquals(listOf(public),LocalChatRoute.cloudSafeHistory(listOf(local,answer,public)))
+        assertEquals(listOf(public),NativeEpisodicMemory.cloudHistory(listOf(local,answer,public)))
+        assertTrue(LocalChatRoute.prompt("private follow-up",listOf(local,answer),"",false).contains("private local answer"))
+        assertEquals(0,WebBrainBridge.summaryPayload(listOf(local),"").getJSONArray("history").length())
+    }
+
+    @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
+        assertEquals(listOf("Alibaba Cloud","Aksara AI LLM","Aksara AI Free","Agentic AI Free"),
+            AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
+        val detail=AdaptiveMenuRoutes.freeDetail("gemini")
+        assertEquals("gemini",AdaptiveMenuRoutes.detailId(detail))
+        assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(detail))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.FREE))
+        assertNull(AdaptiveMenuRoutes.title("opencode"))
+    }
+
     @Test fun localContextReusesCompletedConversationAndExcludesDiagnostics(){
         val rows=listOf(
             Message("u1","user","Kotlin coroutine"),

@@ -11,30 +11,39 @@ import kotlinx.coroutines.sync.withLock
  * approved import/activation operation; no implicit model discovery or downloads. */
 internal object LocalChatRuntime {
     private val owner = Mutex()
-    // Production choices remain unlocked. Populate only after model approval;
-    // the CI Qwen fixture is not an implicitly approved application model.
-    private val catalog = LocalModelCatalog(emptyList())
-    private fun manager(app: Application) = LocalModelManager(AndroidLocalInference.privateModelRoot(app), catalog)
-
-    suspend fun models(app: Application): List<LocalModelState> = owner.withLock { manager(app).states() }
-
-    suspend fun download(app: Application, modelId: String, onProgress: (Long, Long) -> Unit):
-        LocalInferenceResult<LocalModelDescriptor> = owner.withLock {
-        if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
-            return@withLock LocalInferenceResult.Failure(LocalInferenceError.UNSUPPORTED_ABI)
-        manager(app).download(modelId, onProgress)
+    private fun approvedCatalog(snapshot:LocalModelCatalogSnapshot)=LocalModelCatalog(
+        if(!snapshot.approved)emptyList() else snapshot.candidates.map{
+            LocalModelManifest(it.id,it.revision,it.url,it.license,it.sha256,it.bytes,it.contextTokens)
+        })
+    private fun manager(app:Application,snapshot:LocalModelCatalogSnapshot)=
+        LocalModelManager(AndroidLocalInference.privateModelRoot(app),approvedCatalog(snapshot))
+    private suspend fun manager(app:Application)=manager(app,LocalModelUiCatalog.read(app))
+    private fun outcome(result:LocalInferenceResult<*>):String?=when(result){
+        is LocalInferenceResult.Success -> null
+        is LocalInferenceResult.Failure -> result.message ?: result.code.name
     }
 
-    suspend fun activate(app: Application, modelId: String): LocalInferenceResult<Unit> = owner.withLock {
-        manager(app).select(modelId)
+    suspend fun models(app:Application):List<LocalModelUiRow> = owner.withLock {
+        val snapshot=LocalModelUiCatalog.read(app)
+        if(!snapshot.approved)return@withLock snapshot.candidates.map{LocalModelUiRow(it)}
+        val rows=manager(app,snapshot).states().associateBy{it.manifest.modelId}
+        snapshot.candidates.map{
+            val state=rows[it.id]
+            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="")
+        }
     }
 
-    suspend fun deactivate(app: Application): LocalInferenceResult<Unit> = owner.withLock {
-        manager(app).clearSelection()
+    suspend fun download(app:Application,modelId:String,onProgress:(Long,Long)->Unit):String?=owner.withLock {
+        outcome(manager(app).download(modelId,onProgress))
     }
-
-    suspend fun remove(app: Application, modelId: String): LocalInferenceResult<Unit> = owner.withLock {
-        manager(app).remove(modelId)
+    suspend fun activate(app:Application,modelId:String):String?=owner.withLock {
+        outcome(manager(app).select(modelId))
+    }
+    suspend fun deactivate(app:Application):String?=owner.withLock {
+        outcome(manager(app).clearSelection())
+    }
+    suspend fun remove(app:Application,modelId:String):String?=owner.withLock {
+        outcome(manager(app).remove(modelId))
     }
 
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =

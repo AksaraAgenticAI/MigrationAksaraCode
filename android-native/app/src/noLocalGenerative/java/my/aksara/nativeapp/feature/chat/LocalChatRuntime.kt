@@ -4,6 +4,12 @@ import android.app.Application
 
 /** Fail closed in the standard APK; no local runtime binary or remote fallback. */
 internal object LocalChatRuntime {
+    suspend fun models(app:Application):List<LocalModelUiRow> =
+        LocalModelUiCatalog.read(app).candidates.map{LocalModelUiRow(it,status="Unavailable")}
+    suspend fun download(app:Application,modelId:String,onProgress:(Long,Long)->Unit):String="Runtime unavailable"
+    suspend fun activate(app:Application,modelId:String):String="Runtime unavailable"
+    suspend fun deactivate(app:Application):String="Runtime unavailable"
+    suspend fun remove(app:Application,modelId:String):String="Runtime unavailable"
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
         LocalChatRoute.Result(error = "Local Generative belum diaktifkan dalam build ini. Tiada permintaan dihantar ke cloud.")
 }
