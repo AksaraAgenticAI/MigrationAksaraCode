@@ -26,12 +26,18 @@ for repetition in $(seq 1 10); do
   sleep 1
   launch > "$out/hot-$repetition.txt"
   sleep 1
-  adb shell pidof "$package" > "$out/warm-pid-before-$repetition.txt"
+  if ! adb shell pidof "$package" > "$out/warm-pid-before-$repetition.txt"; then
+    echo "warm-$repetition: target process absent before warm launch; inspect launch activity and permission state" >&2
+    exit 1
+  fi
   # Android 12+ Back on a root launcher activity only backgrounds the task.
   # CLEAR_TASK | NEW_TASK recreates the activity while retaining the process.
   adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
     -f 0x10008000 -n "$component" > "$out/warm-$repetition.txt"
-  adb shell pidof "$package" > "$out/warm-pid-after-$repetition.txt"
+  if ! adb shell pidof "$package" > "$out/warm-pid-after-$repetition.txt"; then
+    echo "warm-$repetition: target process absent after warm launch" >&2
+    exit 1
+  fi
   sleep 4
 done
 adb shell dumpsys gfxinfo "$package" framestats > "$out/startup-framestats.txt"
@@ -73,6 +79,11 @@ for mode in ('cold', 'warm', 'hot'):
         text = (root / f'{mode}-{i}.txt').read_text()
         if 'Status: ok' not in text:
             raise SystemExit(f'{mode}-{i}: launch did not succeed')
+        activity = re.search(r'^Activity: (\S+)', text, re.M)
+        if ((activity and activity.group(1) not in ('my.aksara.nativeapp/.MainActivity',
+                                                     'my.aksara.nativeapp/my.aksara.nativeapp.MainActivity'))
+                or (not activity and mode != 'hot')):
+            raise SystemExit(f'{mode}-{i}: unexpected or missing target activity')
         value = re.search(r'^TotalTime: (\d+)', text, re.M)
         if mode == 'warm':
             pid_before = (root / f'warm-pid-before-{i}.txt').read_text().strip()
