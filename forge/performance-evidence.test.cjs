@@ -30,7 +30,7 @@ function fixture(change) {
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
 test("performance scripts are syntactically valid",()=>{
-  for(const file of ["measure-performance.sh","measure-paired.sh","run-validation.sh"]){
+  for(const file of ["measure-performance.sh","measure-paired.sh","run-validation.sh","../../forge/performance-ci.sh"]){
     const run=spawnSync("bash",["-n",path.join(ci,file)],{encoding:"utf8"});
     assert.equal(run.status,0,run.stderr);
   }
