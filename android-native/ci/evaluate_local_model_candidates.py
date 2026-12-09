@@ -37,9 +37,14 @@ def main():
                 with model.open("rb") as file:
                     assert hashlib.file_digest(file,"sha256").hexdigest()==row["sha256"]
                 start=time.monotonic()
+                prompt="Jawab ringkas dalam bahasa Melayu: apakah maksud memori?"
+                if model_id.startswith("qwen"):
+                    prompt+=" /no_think"
                 with log.open("wb") as out:
-                    process=subprocess.run([str(args.engine.resolve()),str(model),"Jawab ringkas dalam bahasa Melayu: apakah maksud memori? /no_think"],stdout=out,stderr=subprocess.STDOUT,timeout=600)
+                    process=subprocess.run([str(args.engine.resolve()),str(model),prompt],stdout=out,stderr=subprocess.STDOUT,timeout=600)
                 report.update({"elapsed_host_seconds":round(time.monotonic()-start,3),"exit_code":process.returncode})
+                if process.returncode!=0:
+                    print("\n".join(log.read_text(errors="replace").splitlines()[-30:]),flush=True)
                 assert process.returncode==0, "Native lifecycle or chat-template failure"
                 contents=log.read_text(errors="replace")
                 assert "Real inference pass 1:" in contents and "Real inference pass 2:" in contents

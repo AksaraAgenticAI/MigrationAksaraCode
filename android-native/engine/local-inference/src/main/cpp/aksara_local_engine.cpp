@@ -69,11 +69,33 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
         if (chat_template) {
             const char* tmpl = llama_model_chat_template(model_.get(), nullptr);
             if (!tmpl || !*tmpl) return fail(Status::invalid_request);
-            const llama_chat_message message{"user", prompt.c_str()};
-            std::vector<char> buffer(max_prompt_bytes + 1);
-            const int length = llama_chat_apply_template(tmpl, &message, 1, true, buffer.data(), static_cast<int32_t>(buffer.size()));
-            if (length <= 0 || length > max_prompt_bytes) return fail(Status::invalid_request);
-            formatted.assign(buffer.data(), static_cast<size_t>(length));
+            // The pinned llama_chat_apply_template supports a fixed set of formats,
+            // not arbitrary Jinja. Gemma 4 canonical text-only, single-user-turn
+            // formatting is explicitly supported here (no tools/system/vision).
+            // The tokenizer adds BOS itself; don't inject a second BOS.
+            char architecture[32]{};
+            const int arch_length = llama_model_meta_val_str(model_.get(), "general.architecture",
+                                                              architecture, sizeof(architecture));
+            const std::string model_template(tmpl);
+            if (arch_length == 6 && std::string(architecture) == "gemma4") {
+                if (model_template.find("Google Gemma 4 Canonical Chat Template") == std::string::npos ||
+                    model_template.find("<|turn>") == std::string::npos ||
+                    model_template.find("<turn|>") == std::string::npos ||
+                    !llama_vocab_get_add_bos(llama_model_get_vocab(model_.get())))
+                    return fail(Status::invalid_request);
+                const auto start = prompt.find_first_not_of(" \t\r\n");
+                if (start == std::string::npos) return fail(Status::invalid_request);
+                const auto end = prompt.find_last_not_of(" \t\r\n");
+                formatted = "<|turn>user\n" + prompt.substr(start, end - start + 1) +
+                            "<turn|>\n<|turn>model\n";
+                if (formatted.size() > max_prompt_bytes) return fail(Status::invalid_request);
+            } else {
+                const llama_chat_message message{"user", prompt.c_str()};
+                std::vector<char> buffer(max_prompt_bytes + 1);
+                const int length = llama_chat_apply_template(tmpl, &message, 1, true, buffer.data(), static_cast<int32_t>(buffer.size()));
+                if (length <= 0 || length > max_prompt_bytes) return fail(Status::invalid_request);
+                formatted.assign(buffer.data(), static_cast<size_t>(length));
+            }
         }
         const auto* vocab = llama_model_get_vocab(model_.get());
         std::vector<llama_token> tokens(static_cast<size_t>(context_tokens_));

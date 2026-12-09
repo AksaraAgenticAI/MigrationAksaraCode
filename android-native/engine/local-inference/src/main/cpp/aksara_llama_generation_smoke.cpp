@@ -32,7 +32,12 @@ int main(int argc, char** argv) {
                 return true;
             }, true);
         if (out.status != Status::ok || out.prompt_tokens <= 0 || out.generated_tokens <= 0 ||
-            out.generated_tokens > 32 || out.text.empty() || streamed != out.text) return 11;
+            out.generated_tokens > 32 || out.text.empty() || streamed != out.text) {
+            std::fprintf(stderr, "Inference contract failed: status=%d prompt=%d generated=%d bytes=%zu stream_bytes=%zu\n",
+                         static_cast<int>(out.status), out.prompt_tokens, out.generated_tokens,
+                         out.text.size(), streamed.size());
+            return 11;
+        }
         std::printf("Real inference pass %d: prompt=%d generated=%d bytes=%zu\n",
                     i + 1, out.prompt_tokens, out.generated_tokens, out.text.size());
     }

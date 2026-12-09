@@ -11,7 +11,9 @@ serial=$1; app=$2; test=$3; out=$4
 a() { adb -s "$serial" "$@"; }
 # Host isolation is a prerequisite; these guest checks are additional safeguards.
 # Android settings and radio services can settle asynchronously immediately after boot.
-# Wait for the exact same fail-closed predicates, never relax them or run tests online.
+# Android's WifiSettingsStore persists 0 (disabled) or 3 (disabled in airplane
+# mode). 1 and 2 mean enabled. Require the live Wi-Fi service to corroborate
+# the disabled state; unknown/unavailable status must fail closed.
 ready=false
 for ((attempt=1;attempt<=30;attempt++)); do
   state="$(a get-state 2>/dev/null || true)"
@@ -19,8 +21,10 @@ for ((attempt=1;attempt<=30;attempt++)); do
   airplane="$(a shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' || true)"
   wifi="$(a shell settings get global wifi_on 2>/dev/null | tr -d '\r' || true)"
   mobile="$(a shell settings get global mobile_data 2>/dev/null | tr -d '\r' || true)"
-  printf 'Offline preflight attempt=%s state=%q qemu=%q airplane=%q wifi=%q mobile=%q\n' "$attempt" "$state" "$qemu" "$airplane" "$wifi" "$mobile"
-  if [[ "$state" == device && "$qemu" == 1 && "$airplane" == 1 && "$wifi" == 0 && "$mobile" == 0 ]]; then
+  wifi_status="$(a shell cmd wifi status 2>/dev/null | tr -d '\r' || true)"
+  printf 'Offline preflight attempt=%s state=%q qemu=%q airplane=%q wifi=%q mobile=%q wifi_service=%q\n' "$attempt" "$state" "$qemu" "$airplane" "$wifi" "$mobile" "$wifi_status"
+  if [[ "$state" == device && "$qemu" == 1 && "$airplane" == 1 && ( "$wifi" == 0 || "$wifi" == 3 ) && "$mobile" == 0 ]] &&
+     grep -Fxq 'Wifi is disabled' <<< "$wifi_status"; then
     ready=true
     break
   fi
