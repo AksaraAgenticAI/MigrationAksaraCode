@@ -63,7 +63,9 @@ test('Hermes bootstrap retries do not invalidate verified dependency receipts me
 
 
 test('native terminal keeps daily operations in shared conversation UI',()=>{
- assert.match(panel,/val conversation=s.turns.filter/);
+ assert.match(panel,/val conversation=s\.turns\.withIndex\(\)\.filter/);
+ assert.match(panel,/CortexMessageSelection\(slot,text,fromUser,status,entry\?\.index,entry\?\.value\)/);
+ assert.match(controller,/fun deleteLocalMessage/);
  assert.match(panel,/if\(!showSettings\)return@content/);
  assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
  assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);

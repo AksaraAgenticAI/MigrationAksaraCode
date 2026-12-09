@@ -32,3 +32,6 @@ Wired encrypted multi-registration owner, explicit activation after completed te
 
 ## Tenth checkpoint
 Added route privacy tests, entire sensitive-turn exclusion, access-token at_hash binding when present, explicit reconnect, bounded refresh, Cortex Copy/Reuse/Details and local-cache-only message deletion with row revalidation and atomic persistence. Authoritative engine history is intentionally not rewritten. Real OAuth eligibility, quotas, supported account/model behavior and physical device acceptance remain unverified. No claim of full tool/attachment parity or API reasoning-effort control.
+
+## Eleventh checkpoint — CI contract migration
+Head 7291c25 source and host logs show stale inline-action and unindexed Cortex history assertions. Android reached successful APK installation on isolated emulator but visual capture failed; existing instrumentation still required inline Branch/Regenerate. Replaced those assertions with ordinary-surface absence plus assistant long-press action presence, bounds and actual Copy dismissal, preserving the original 44-capture matrix. Rerun required; exact visual failure log inside artifact not independently read.
