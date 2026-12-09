@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22.1)
 project(aksara_local_inference LANGUAGES C CXX)
 
 include(FetchContent)
+# Capture source compilation inputs for the native license/evidence audit.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
@@ -26,10 +28,19 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(llama_cpp)
 
+# Shared CPU inference implementation, compiled in both host and ARM64 checks.
+add_library(aksara_local_engine STATIC aksara_local_engine.cpp)
+set_target_properties(aksara_local_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_features(aksara_local_engine PRIVATE cxx_std_17)
+target_link_libraries(aksara_local_engine PUBLIC llama)
+add_executable(aksara_llama_generation_smoke aksara_llama_generation_smoke.cpp)
+target_compile_features(aksara_llama_generation_smoke PRIVATE cxx_std_17)
+target_link_libraries(aksara_llama_generation_smoke PRIVATE aksara_local_engine)
+
 if(ANDROID)
     add_library(aksara_local_inference_jni SHARED aksara_local_inference_jni.cpp)
     target_compile_features(aksara_local_inference_jni PRIVATE cxx_std_17)
-    target_link_libraries(aksara_local_inference_jni PRIVATE llama android log)
+    target_link_libraries(aksara_local_inference_jni PRIVATE aksara_local_engine android log)
 endif()
 
 add_executable(aksara_llama_native_smoke aksara_llama_native_smoke.cpp)

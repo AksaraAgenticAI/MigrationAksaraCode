@@ -20,6 +20,8 @@ fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\"
 val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
 val jamendoClientId = providers.gradleProperty("jamendoClientId").orElse(providers.environmentVariable("JAMENDO_CLIENT_ID")).getOrElse("")
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
+// Runtime included by default; model weights remain explicitly downloaded by the user.
+val enableLocalGenerative = providers.gradleProperty("aksaraLocalGenerative").orNull != "false"
 val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull == "true"
 require(!cortexBasic || enableCortexPreview) { "Basic distribution requires Cortex" }
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
@@ -334,6 +336,7 @@ android {
     sourceSets.getByName("main").apply {
         assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
+        java.srcDir(if (enableLocalGenerative) "src/localGenerative/java" else "src/noLocalGenerative/java")
         if (enableCortexPreview) {
             java.srcDir("build/generated/cortex/java")
             assets.srcDir("build/generated/cortex/assets")
@@ -427,6 +430,7 @@ dependencies {
     implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation(project(":engine:runtime"))
     implementation(project(":engine:knowledge-graph"))
+    if (enableLocalGenerative) implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
     implementation(project(":engine:avatar"))
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")

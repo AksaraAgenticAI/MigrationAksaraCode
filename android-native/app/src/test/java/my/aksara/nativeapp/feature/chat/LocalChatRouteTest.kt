@@ -1,0 +1,89 @@
+package my.aksara.nativeapp.feature.chat
+
+import my.aksara.nativeapp.core.storage.Message
+import org.junit.Assert.*
+import org.junit.Test
+
+class LocalChatRouteTest {
+    @Test fun explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer(){
+        assertTrue(LocalChatRoute.requested(" /LOCAL hello"))
+        assertEquals("hello",LocalChatRoute.question(" /LOCAL hello"))
+        assertTrue(LocalChatRoute.requested("/local"))
+        assertFalse(LocalChatRoute.requested("/localhost"))
+        val user=Message("u","user","/local private question")
+        val answer=Message("a","assistant","private reply",provider="aksara_local",model=LocalChatRoute.MODEL)
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user)).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user,answer)).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user,answer.copy(incomplete=true,provider=null,model=null))).isEmpty())
+    }
+
+    @Test fun legacyAndSerializationExcludeLocalTurnsButKeepOrdinaryHistory(){
+        val ordinary=Message("u0","user","ordinary question")
+        val ordinaryAnswer=Message("a0","assistant","ordinary answer")
+        val private=Message("u1","user","/local private question")
+        val interrupted=Message("a1","assistant","PRIVATE PARTIAL",incomplete=true)
+        val orphan=Message("u2","user","/LOCAL unfinished")
+        val rows=listOf(ordinary,ordinaryAnswer,private,interrupted,orphan)
+        assertEquals(listOf(ordinary,ordinaryAnswer),LocalChatRoute.cloudSafeHistory(rows))
+        val summary=WebBrainBridge.summaryPayload(rows,"").getJSONArray("history")
+        assertEquals(2,summary.length())
+        assertFalse(summary.toString().contains("private"))
+        assertFalse(summary.toString().contains("unfinished"))
+        val serialized=WebBrainBridge.chatPayload("ordinary follow-up",rows,"Adaptive","",false,"",emptyList()).getJSONArray("history")
+        assertEquals(2,serialized.length())
+        assertFalse(serialized.toString().contains("private"))
+        assertFalse(serialized.toString().contains("unfinished"))
+    }
+
+    @Test fun persistedPlainLocalPromptRemainsPrivateWithoutAssistant(){
+        val local=Message("local","user","private plain prompt",provider="aksara_local",model=LocalChatRoute.MODEL)
+        val answer=Message("reply","assistant","private local answer",provider="aksara_local",model=LocalChatRoute.MODEL)
+        val public=Message("public","user","ordinary question")
+        assertTrue(LocalChatRoute.cloudSafeHistory(listOf(local)).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(local)).isEmpty())
+        assertEquals(listOf(public),LocalChatRoute.cloudSafeHistory(listOf(local,answer,public)))
+        assertEquals(listOf(public),NativeEpisodicMemory.cloudHistory(listOf(local,answer,public)))
+        assertTrue(LocalChatRoute.prompt("private follow-up",listOf(local,answer),"",false).contains("private local answer"))
+        assertEquals(0,WebBrainBridge.summaryPayload(listOf(local),"").getJSONArray("history").length())
+    }
+
+    @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
+        assertEquals(listOf("Alibaba Cloud","Aksara AI LLM","Aksara AI Free","Agentic AI Free"),
+            AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
+        val detail=AdaptiveMenuRoutes.freeDetail("gemini")
+        assertEquals("gemini",AdaptiveMenuRoutes.detailId(detail))
+        assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(detail))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.FREE))
+        assertNull(AdaptiveMenuRoutes.title("opencode"))
+    }
+
+    @Test fun privateReplaySurvivesProviderChangeAndEditedPrefix(){
+        val plain=Message("u1","user","private question",model=LocalChatRoute.MODEL)
+        val legacy=Message("u2","user","legacy question")
+        val answer=Message("a2","assistant","local answer",provider="aksara_local",model=LocalChatRoute.MODEL)
+        val ordinary=Message("u3","user","ordinary question")
+        val rows=listOf(plain,legacy,answer,ordinary)
+        assertTrue(LocalChatRoute.privateReplay(plain,rows))
+        assertTrue(LocalChatRoute.privateReplay(legacy,rows))
+        assertTrue(LocalChatRoute.privateReplay(Message("u4","user","/local secret"),emptyList()))
+        assertFalse(LocalChatRoute.privateReplay(ordinary,rows))
+        assertFalse(LocalChatRoute.privateReplay(legacy,listOf(legacy,ordinary)))
+    }
+
+    @Test fun localContextReusesCompletedConversationAndExcludesDiagnostics(){
+        val rows=listOf(
+            Message("u1","user","Kotlin coroutine"),
+            Message("a1","assistant","Kotlin structured scope"),
+            Message("u2","user","/local Kotlin follow-up"),
+            Message("a2","assistant","Local Kotlin detail",provider="aksara_local",model=LocalChatRoute.MODEL),
+            Message("u3","user","status peranti"),
+            Message("a3","assistant","PRIVATE DEVICE DIAGNOSTIC",provider="aksara_local",model="native-ecosystem-v1"))
+        val prompt=LocalChatRoute.prompt("Kotlin question",rows,"owner note",false)
+        assertTrue(prompt.contains("Local Kotlin detail"))
+        assertTrue(prompt.contains("Kotlin structured scope"))
+        assertFalse(prompt.contains("PRIVATE DEVICE DIAGNOSTIC"))
+        assertFalse(prompt.contains("owner note"))
+        assertTrue(prompt.endsWith("Kotlin question"))
+        assertTrue(LocalChatRoute.prompt("Kotlin question",rows,"owner note",true).contains("owner note"))
+    }
+}

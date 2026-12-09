@@ -1,0 +1,79 @@
+"""Verify default/explicitly disabled APK payload without executing an Android binary."""
+import argparse
+import hashlib
+import json
+import struct
+from pathlib import Path
+from zipfile import ZipFile
+
+LIB = "lib/arm64-v8a/libaksara_local_inference_jni.so"
+NOTICE = "assets/licenses/llama-cpp-MIT.txt"
+EXTRA_NOTICES = ("llama-xxhash-BSD-2-Clause.txt", "llama-yarn-MIT.txt",
+                 "llama-ggllm-MIT.txt", "llama-source-attributions.txt")
+JNI_PREFIX = b"Java_my_aksara_engine_localinference_LlamaCppNative_native"
+SYMBOLS = ("SystemInfo", "Begin", "Cancel", "End", "Load", "Generate", "Unload")
+
+
+def verify(path, enabled):
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names)), "Duplicate APK entries"
+        libs = [n for n in names if n.endswith("/libaksara_local_inference_jni.so")]
+        assert not any(n.lower().endswith(".gguf") for n in names), "GGUF bundled into APK"
+        assert not any(n.rsplit("/", 1)[-1] in {
+            "aksara_llama_generation_smoke", "aksara_llama_native_smoke"
+        } for n in names), "Native smoke executable in APK"
+        assert libs == ([LIB] if enabled else []), "Unexpected local native library or ABI"
+        assert (NOTICE in names) == enabled, "Native license notice must track runtime packaging"
+        for name in EXTRA_NOTICES:
+            asset = "assets/licenses/" + name
+            assert (asset in names) == enabled, "Extra notice must track runtime packaging: " + name
+            if enabled:
+                expected = (Path(__file__).resolve().parents[1] /
+                            "engine/local-inference/src/main/assets/licenses" / name).read_bytes()
+                assert archive.read(asset) == expected, "Extra notice mismatch: " + name
+        catalog_bytes = archive.read("assets/local-model-candidates.json")
+        catalog_source = Path(__file__).resolve().parents[1] / "app/src/main/assets/local-model-candidates.json"
+        assert catalog_bytes == catalog_source.read_bytes(), "APK catalog differs from reviewed source"
+        catalog = json.loads(catalog_bytes)
+        assert catalog["status"] == "approved", "Catalog is not approved"
+        assert [row["id"] for row in catalog["models"]] == ["qwen35-08b", "qwen35-2b", "sealion-v5-e2b"]
+        assert catalog["hostAcceptance"]["modelIds"] == [row["id"] for row in catalog["models"]]
+        result = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
+                  "catalog_models": [row["id"] for row in catalog["models"]],
+                  "enabled": enabled, "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),
+                  "apk_bytes": Path(path).stat().st_size, "gguf_bundled": False}
+        if enabled:
+            data = archive.read(LIB)
+            assert data[:6] == b"\x7fELF\x02\x01", "Not ELF64 little-endian"
+            assert struct.unpack_from("<H", data, 18)[0] == 183, "Not ARM64"
+            assert struct.unpack_from("<H", data, 16)[0] == 3, "Not shared object"
+            offset = struct.unpack_from("<Q", data, 32)[0]
+            size, count = struct.unpack_from("<HH", data, 54)
+            assert size >= 56 and offset + size * count <= len(data)
+            alignments = []
+            for i in range(count):
+                header = offset + size * i
+                if struct.unpack_from("<I", data, header)[0] == 1:
+                    alignment = struct.unpack_from("<Q", data, header + 48)[0]
+                    alignments.append(alignment)
+            assert alignments and min(alignments) >= 16384, "Missing 16 KiB ELF alignment"
+            for name in SYMBOLS:
+                assert JNI_PREFIX + name.encode() + b"\x00" in data, "Missing JNI symbol name: " + name
+            notice = archive.read(NOTICE)
+            assert notice == (Path(__file__).resolve().parents[1] /
+                "engine/local-inference/src/main/assets/licenses/llama-cpp-MIT.txt").read_bytes(), "Notice mismatch"
+            result.update({"jni_bytes": len(data), "jni_sha256": hashlib.sha256(data).hexdigest(),
+                           "load_alignments": alignments, "jni_symbol_names": list(SYMBOLS),
+                           "notice_sha256": hashlib.sha256(notice).hexdigest()})
+        return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("apk", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--enabled", action="store_true")
+    mode.add_argument("--disabled", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(verify(args.apk, args.enabled), indent=2))

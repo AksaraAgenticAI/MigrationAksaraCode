@@ -307,3 +307,24 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
+
+      - name: Verify default APK includes runtime and approved catalog, without weights
+        run: |
+          mkdir -p "$RUNNER_TEMP/local-generative-evidence"
+          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
+      - name: Compile, test and package explicit runtime-disabled adapter
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        working-directory: android-native
+        run: |
+          ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=false :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LocalChatRouteTest'
+          ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=false :app:assembleDebug
+      - name: Verify explicitly disabled APK contains no native runtime
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        run: |
+          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --disabled | tee "$RUNNER_TEMP/local-generative-evidence/disabled-apk.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aksara-local-generative-apk-evidence
+          path: ${{ runner.temp }}/local-generative-evidence/
+          if-no-files-found: error
+          retention-days: 30

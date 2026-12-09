@@ -453,13 +453,18 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 
-// Standalone contracts must not silently become app dependencies through an engine.
-test("standalone local inference and speech modules remain outside app runtime dependency graph",()=>{
+// The generative runtime is opt-in only; speech remains standalone.
+test("local inference is explicitly gated and speech remains outside app runtime dependency graph",()=>{
   const modules=["runtime","voice","knowledge-graph","avatar","chess"];
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
-  for(const file of ["android-native/app/build.gradle.kts",...modules.map(m=>"android-native/engine/"+m+"/build.gradle.kts")]){
-    assert.doesNotMatch(read(file),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
+  assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);
+  const gate='    if (enableLocalGenerative) implementation(project(":engine:local-inference"))';
+  assert.equal(gradle.split(gate).length,2);
+  assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
+  assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
+  for(const m of modules){
+    assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
   }
   const settings=read("android-native/settings.gradle.kts");
   for(const m of ["local-inference","speech-local"])assert.ok(settings.includes('include(":engine:'+m+'")'),m);

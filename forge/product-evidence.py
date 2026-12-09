@@ -19,6 +19,7 @@ CASES = {
     "sensitiveInputNeverWidensPublicRoutingOrReflection": "routing-learning-privacy",
     "evidenceGraphRejectsUnreportedSourceAndEmptyOverlap": "evidence-provenance",
     "durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts": "durable-recovery",
+    "localGenerativeHistoryRemainsPrivate": "local-generative-privacy",
 }
 
 def collect(raw):

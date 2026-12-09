@@ -10,7 +10,7 @@ android {
             cmake {
                 cppFlags += listOf("-std=c++17")
                 arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
-                targets += listOf("aksara_local_inference_jni", "aksara_llama_native_smoke")
+                targets += listOf("aksara_local_inference_jni", "aksara_llama_native_smoke", "aksara_llama_generation_smoke")
             }
         }
     }
@@ -28,5 +28,5 @@ android {
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }

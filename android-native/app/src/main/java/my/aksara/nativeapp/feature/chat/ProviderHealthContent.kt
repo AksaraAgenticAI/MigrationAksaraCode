@@ -17,7 +17,7 @@ import my.aksara.nativeapp.core.design.*
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit,showRefresh:Boolean=true
+    expandedId:String,onExpandedChange:(String)->Unit,showRefresh:Boolean=true,showAgentic:Boolean=true
 ){
     val context=LocalContext.current
     val agentNames=listOf("Hermes Agent","OpenCode")
@@ -96,7 +96,7 @@ import my.aksara.nativeapp.core.design.*
             (providerDisplayOrder + "ai_horde").forEach { id ->
                 ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})
             }
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
+            if(showAgentic) Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
                     contentDescription="Nous Research Hermes Agent",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
@@ -131,7 +131,7 @@ import my.aksara.nativeapp.core.design.*
                         androidx.compose.foundation.Image(
                             painter=androidx.compose.ui.res.painterResource(if(id=="opencode")R.drawable.opencode_official_mark else R.drawable.aksara_hermes_agent),
                             contentDescription=null,
-                            modifier=Modifier.size(24.dp),
+                            modifier=Modifier.size(ProviderListIconSize),
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
                         AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)

@@ -206,6 +206,16 @@ class ForgeProductConformanceTest {
         assertEquals("",links.single().evidenceExcerpt)
     }
 
+    @Test fun localGenerativeHistoryRemainsPrivate() {
+        val fixture=LocalChatRouteTest()
+        fixture.explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer()
+        fixture.legacyAndSerializationExcludeLocalTurnsButKeepOrdinaryHistory()
+        fixture.localContextReusesCompletedConversationAndExcludesDiagnostics()
+        fixture.persistedPlainLocalPromptRemainsPrivateWithoutAssistant()
+        fixture.privateReplaySurvivesProviderChangeAndEditedPrefix()
+        fixture.adaptiveMenuRoutesKeepProviderDetailBackStack()
+    }
+
     @Test fun durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts() {
         val states = listOf("queued","running","recoverable","interrupted","complete","partial","failed")
         for (state in states) for (artifact in listOf(false,true)) for (checkpoint in listOf(false,true)) {

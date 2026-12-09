@@ -262,7 +262,8 @@ test("Ambient opens on application foreground and never enters the persisted tra
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.prepare\(/);
   assert.match(ambient,/if\(epoch<=latestEpoch\)return/);
   assert.match(screen,/opening\?\.replyContext\(/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note\)/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note,\s*provider=if\(localOnly\)"aksara_local" else null,model=if\(localOnly\)LocalChatRoute\.MODEL else null\)/);
+  assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
   assert.match(payload,/val ambientReply=if\(!isolatedContext\)acceptedAmbient else ""/);

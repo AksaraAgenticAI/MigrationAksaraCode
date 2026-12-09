@@ -106,7 +106,7 @@ import my.aksara.nativeapp.feature.tools.*
     var expandedProviderId by remember(kind){mutableStateOf("")}
     val latestClose by rememberUpdatedState(onClose)
     val requestClose:()->Unit={
-        if(expandedProviderId.isNotBlank())expandedProviderId=""
+        if(expandedProviderId.isNotBlank())expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId)
         else if(!closing){
             if(animateClose)closing=true else onClose()
         }
@@ -120,11 +120,11 @@ import my.aksara.nativeapp.feature.tools.*
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
         Box(Modifier.fillMaxSize().background(AksaraModalStyle.scrim).clickable(onClick=requestClose))
-        fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=""}
-        val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId=="opencode"
+        fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId)}
+        val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId in setOf("opencode",AdaptiveMenuRoutes.AGENTIC)
         val compactConnection=kind=="connection"
         val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio","game-hub")||compactConnection
-        val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()) 650.dp else if(expandedProviderId=="opencode") 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
+        val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()||expandedProviderId==AdaptiveMenuRoutes.FREE||expandedProviderId==AdaptiveMenuRoutes.LOCAL) 650.dp else if(isAgenticPanel) 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"game-hub"->minOf(300.dp,h-32.dp);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
         AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection)Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
@@ -165,7 +165,7 @@ import my.aksara.nativeapp.feature.tools.*
                             "metrics"->uiLabel("AI Performance","Prestasi A.I.")
                             else->title
                         }
-                        AksaraDialogHeader(if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
+                        AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId) ?: if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
                     }
                     when(kind) {
                         "external-home" -> {
@@ -235,7 +235,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 Spacer(Modifier.height(10.dp))
                             }
                         }
-                        "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
+                        "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                             AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
                                 onExpandedChange={expandedProviderId=it})
                         }
@@ -275,8 +275,8 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
-                            NativeThinkingContent(state,onMode)
-                            Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())) {
+                            if(AdaptiveMenuRoutes.title(expandedProviderId)==null) NativeThinkingContent(state,onMode)
+                            Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                                 AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
                                     onExpandedChange={expandedProviderId=it})
                             }

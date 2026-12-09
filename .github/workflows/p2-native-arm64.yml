@@ -7,6 +7,8 @@ on:
       - 'android-native/engine/knowledge-graph/**'
       - 'android-native/ci/build_sherpa_onnx_android.sh'
       - 'android-native/ci/audit_native_sources.sh'
+      - 'android-native/ci/evaluate_local_model_candidates.py'
+      - 'android-native/app/src/main/assets/local-model-candidates.json'
       - 'android-native/ci/audit_sherpa_build_deps.sh'
       - 'android-native/settings.gradle.kts'
       - '.github/workflows/p2-native-arm64.yml'
@@ -18,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   llama-cpp-arm64:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -48,13 +50,59 @@ jobs:
           LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/.native-src/llama.cpp
         run: |
           cmake -S engine/local-inference/src/main/cpp -B "$RUNNER_TEMP/llama-host" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/llama-host" --target aksara_llama_native_smoke --parallel 2
+          cmake --build "$RUNNER_TEMP/llama-host" --target aksara_llama_native_smoke aksara_llama_generation_smoke --parallel 2
           "$RUNNER_TEMP/llama-host/aksara_llama_native_smoke"
+          "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke"
+      - name: Evaluate pinned Qwen fixture (test only, no model distribution)
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          model="$RUNNER_TEMP/Qwen3-0.6B-Q8_0.gguf"
+          base="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a"
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 30 --max-time 600 "$base/Qwen3-0.6B-Q8_0.gguf" -o "$model"
+          test "$(stat -c%s "$model")" = 639446688
+          echo "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031  $model" | sha256sum -c -
+          mkdir -p android-native/build/reports/p2-native/llama
+          # Evaluate actual generation, not a quality score. Keep output private to synthetic fixture.
+          "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" "$model" "Jawab ringkas: apakah maksud memori? /no_think" 2>&1 | tee android-native/build/reports/p2-native/llama/model-fixture.txt
+          rm -f "$model"
+      - name: Evaluate all three locked on-demand model candidates
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        timeout-minutes: 35
+        run: |
+          python3 android-native/ci/evaluate_local_model_candidates.py \
+            --catalog android-native/app/src/main/assets/local-model-candidates.json \
+            --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
+            --output "$RUNNER_TEMP/aksara-candidate-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && github.head_ref == 'engineering/aksara-local-generative-intelligence' }}
+        with:
+          name: aksara-local-model-candidate-evidence
+          path: ${{ runner.temp }}/aksara-candidate-evidence/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Cross-compile JNI library and native smoke executable for ARM64
         working-directory: android-native
         env:
           LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/.native-src/llama.cpp
         run: ./gradlew --no-daemon --stacktrace :engine:local-inference:externalNativeBuildRelease
+      - name: Capture actual ARM64 compiler and header inputs
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        run: |
+          set -euo pipefail
+          python3 android-native/ci/local_native_source_evidence.py capture \
+            --root "$GITHUB_WORKSPACE/.native-src/llama.cpp" \
+            --build-root android-native/engine/local-inference/.cxx \
+            --ninja "$ANDROID_HOME/cmake/3.22.1/bin/ninja" \
+            --output "$RUNNER_TEMP/llama-compiled-evidence/inputs.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        with:
+          name: aksara-llama-compiled-source-inputs
+          path: ${{ runner.temp }}/llama-compiled-evidence/
+          if-no-files-found: error
+          retention-days: 30
       - name: Inspect ARM64 ELF, JNI entry point and dynamic dependencies
         working-directory: android-native
         run: |
@@ -63,13 +111,20 @@ jobs:
           smoke="$(find engine/local-inference -type f -name aksara_llama_native_smoke -print -quit)"
           test -s "$jni"
           test -s "$smoke"
+          generation="$(find engine/local-inference -type f -name aksara_llama_generation_smoke -print -quit)"
+          test -s "$generation"
+          "$tool/llvm-strip" --strip-debug "$generation"
+          "$tool/llvm-readelf" -h "$generation" | grep -q AArch64
           "$tool/llvm-strip" --strip-debug "$jni"
           "$tool/llvm-strip" --strip-debug "$smoke"
           "$tool/llvm-readelf" -h "$jni" | grep -q AArch64
           "$tool/llvm-readelf" -d "$jni" > "$RUNNER_TEMP/llama-dynamic.txt"
-          "$tool/llvm-nm" -D --defined-only "$jni" | grep -q Java_my_aksara_engine_localinference_LlamaCppNative_nativeSystemInfo
+          "$tool/llvm-nm" -D --defined-only "$jni" > "$RUNNER_TEMP/llama-jni-symbols.txt"
+          for symbol in SystemInfo Begin Cancel End Load Generate Unload; do
+            grep -q "Java_my_aksara_engine_localinference_LlamaCppNative_native$symbol$" "$RUNNER_TEMP/llama-jni-symbols.txt"
+          done
           "$tool/llvm-readelf" -h "$smoke" | grep -q AArch64
-          for file in "$jni" "$smoke"; do
+          for file in "$jni" "$smoke" "$generation"; do
             alignments="$("$tool/llvm-readelf" -lW "$file" | awk '$1 == "LOAD" { print $NF }')"
             test -n "$alignments"
             for alignment in $alignments; do
@@ -80,9 +135,9 @@ jobs:
             done
           done
           mkdir -p build/reports/p2-native/llama
-          cp "$jni" "$smoke" build/reports/p2-native/llama/
-          cp "$RUNNER_TEMP/llama-dynamic.txt" build/reports/p2-native/llama/
-          du -b build/reports/p2-native/llama/*.so build/reports/p2-native/llama/aksara_llama_native_smoke > build/reports/p2-native/llama/native-binary-sizes.txt
+          cp "$jni" "$smoke" "$generation" build/reports/p2-native/llama/
+          cp "$RUNNER_TEMP/llama-dynamic.txt" "$RUNNER_TEMP/llama-jni-symbols.txt" build/reports/p2-native/llama/
+          du -b build/reports/p2-native/llama/*.so build/reports/p2-native/llama/aksara_llama_native_smoke build/reports/p2-native/llama/aksara_llama_generation_smoke > build/reports/p2-native/llama/native-binary-sizes.txt
           sha256sum build/reports/p2-native/llama/* > build/reports/p2-native/llama/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -194,5 +249,61 @@ jobs:
         with:
           name: aksara-native-license-scan-and-sboms
           path: .native-build/audit/
+          if-no-files-found: error
+          retention-days: 30
+
+  llama-source-license-audit:
+    if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 171527522610996f5f0acf12334e185156ca8f44
+          path: .native-src/llama.cpp
+          submodules: recursive
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Verify pinned source and audit licenses and SBOM
+        run: |
+          test "$(git -C .native-src/llama.cpp rev-parse HEAD)" = "171527522610996f5f0acf12334e185156ca8f44"
+          bash android-native/ci/audit_native_sources.sh llama.cpp
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aksara-llama-source-license-audit
+          path: .native-build/audit/
+          if-no-files-found: error
+          retention-days: 30
+
+  llama-compiled-source-review:
+    if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+    needs: [llama-cpp-arm64, llama-source-license-audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aksara-llama-compiled-source-inputs
+          path: ${{ runner.temp }}/llama-inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aksara-llama-source-license-audit
+          path: ${{ runner.temp }}/llama-source-scan
+      - name: Correlate compiler inputs with exact ScanCode source digests
+        run: |
+          set -euo pipefail
+          python3 android-native/ci/local_native_source_evidence.py review \
+            --inputs "$RUNNER_TEMP/llama-inputs/inputs.json" \
+            --scan "$RUNNER_TEMP/llama-source-scan/llama.cpp-scancode.json" \
+            --output "$RUNNER_TEMP/llama-compiled-review/review.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: aksara-llama-compiled-source-review
+          path: ${{ runner.temp }}/llama-compiled-review/
           if-no-files-found: error
           retention-days: 30

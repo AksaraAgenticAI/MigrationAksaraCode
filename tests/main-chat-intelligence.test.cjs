@@ -94,7 +94,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
  assert.match(provider,/modifier=Modifier\.size\(ProviderListIconSize\)/);
- assert.match(provider,/Modifier\.size\(24\.dp\)/);
+ assert.match(provider,/painter=androidx\.compose\.ui\.res\.painterResource\(if\(id=="opencode"\)R\.drawable\.opencode_official_mark else R\.drawable\.aksara_hermes_agent\),\s*contentDescription=null,\s*modifier=Modifier\.size\(ProviderListIconSize\)/);
+ const brand=read("feature/chat/ProviderBrandIcon.kt");
+ assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
 
  const studio=read("feature/studio/StudioWorkspace.kt");

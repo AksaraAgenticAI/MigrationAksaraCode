@@ -41,10 +41,10 @@ for ((i=0;i<180;i++)); do
 done
 [[ "$(a shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo "Emulator boot incomplete" >&2; exit 1; }
 a shell input keyevent 82
+a shell cmd connectivity airplane-mode enable
 a shell svc wifi disable
 a shell svc data disable
-a shell cmd connectivity airplane-mode enable
-a shell settings put global wifi_on 0
+# Do not overwrite wifi_on: the Wi-Fi service owns the persisted state.
 a shell settings put global mobile_data 0
 a shell settings put system accelerometer_rotation 0
 a shell settings put system user_rotation 0
