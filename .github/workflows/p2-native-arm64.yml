@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   llama-cpp-arm64:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence' || github.head_ref == 'engineering/aksara-performance-engineering'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
