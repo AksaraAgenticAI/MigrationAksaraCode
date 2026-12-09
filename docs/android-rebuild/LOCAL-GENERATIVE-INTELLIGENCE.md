@@ -24,3 +24,7 @@ Single-file app-private GGUF header/version, bounded streaming SHA-256 and canon
 ## Third slice: token streaming
 
 Stable private native JNI names with internal wrappers, real per-token byte callback on inference worker, strict incremental UTF-8 decoder preserving split code points, terminal stream/final text agreement and bounded fresh thread cap. Malformed/truncated UTF-8 fails rather than fabricating text. Default interface remains compatible with existing fake tests; CPU engine overrides streaming. No production chat integration or weight-based evidence yet.
+
+## Fourth slice: model import and Android resource adapter
+
+Explicit stream import uses owner-supplied pinned revision, source, license, size and SHA-256, stages in private no-backup storage, verifies exact byte count/digest/header, atomically publishes a content-addressed GGUF and never silently overwrites a damaged model. No download or model selection. Android memory/thermal/CPU snapshots are implemented without Cortex. Still require approved model-specific memory estimates, packaging and Main Chat integration. The single private-root writer contract must be preserved by future management UI; manifest provenance fields alone are not approval or redistribution clearance.
