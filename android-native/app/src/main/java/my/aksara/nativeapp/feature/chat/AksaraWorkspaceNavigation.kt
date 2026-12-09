@@ -135,6 +135,13 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
+    when(runtime.latest["chatgpt.plan"]?.status){
+        "signing-in"->add(WorkspaceActivity("ChatGPT Plus","Signing in with ChatGPT"))
+        "verifying"->add(WorkspaceActivity("ChatGPT Plus","Verifying Account"))
+        "models"->add(WorkspaceActivity("ChatGPT Plus","Checking Models"))
+        "testing"->add(WorkspaceActivity("ChatGPT Plus","Testing Connection"))
+        "disconnecting"->add(WorkspaceActivity("ChatGPT Plus","Disconnecting"))
+    }
     cameraActivity(runtime.latest["camera.operation"]?.status)?.let{add(it)}
     if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",runtime.latest["linux.install.progress"]?.status)))
     if(runtime.latest["linux.storage"]?.status=="running")add(WorkspaceActivity("Linux Storage","Processing Linux Storage"))
