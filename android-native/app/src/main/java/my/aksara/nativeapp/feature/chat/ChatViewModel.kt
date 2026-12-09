@@ -95,10 +95,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders)
     init {
         runCatching{ProviderTelemetry.initialize(app)}
-        viewModelScope.launch{ChatGptTrialOwner.initialize(app)}
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
         viewModelScope.launch {
             try {
+                ChatGptTrialOwner.initialize(app)
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
                 try { savedContext = AksaraContinuousLearning.restore(withContext(Dispatchers.IO) { contextStore.load() }) }
@@ -349,7 +349,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error="/umum hanya menerima satu soalan teks tanpa lampiran.") }
             return false
         }
-        val planSelected=ChatGptTrialOwner.enabled
+        val planSelected=ChatGptTrialOwner.routeSelected
         val previous = state.value.messages
         val newAttachment = attachmentNames.isNotEmpty() ||
             documentText.isNotBlank() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0

@@ -32,7 +32,7 @@ internal object ChatGptPlanTrial {
         internal fun renewable()=refresh
         internal fun hasCredentials()=access.isNotBlank()&&refresh.isNotBlank()
         internal fun hint()=identityToken
-        internal fun signedOut()=Session(clientId,email,false,"","",0,emptyList(),subject,"","")
+        internal fun signedOut()=Session(clientId,email,false,"","",0,emptyList(),subject,"",identityToken)
         internal fun encode()=JSONObject().put("clientId",clientId).put("email",email).put("subject",subject)
             .put("scope",scopes).put("access",access).put("refresh",refresh).put("idToken",identityToken)
             .put("expiresAt",expiresAt).put("models",JSONArray().apply{models.forEach{put(JSONObject().put("slug",it.slug).put("name",it.name))}})
@@ -107,9 +107,13 @@ internal object ChatGptPlanTrial {
             override fun onFailure(call:Call,e:java.io.IOException){if(cont.isActive)cont.resumeWithException(IllegalStateException("OpenAI connection failed"))}
             override fun onResponse(call:Call,response:Response){
                 try{
-                    val value=response.use{r->check(r.isSuccessful){"OpenAI HTTP "+r.code};read(r)}
+                    val value=response.use{r->
+                        if(!r.isSuccessful)throw ChatGptPlanFailure.parse(r.code,runCatching{json(r)}.getOrNull(),r.header("x-request-id").orEmpty())
+                        read(r)
+                    }
                     if(cont.isActive)cont.resume(value)
-                }catch(_:Exception){if(cont.isActive)cont.resumeWithException(IllegalStateException("OpenAI request failed"))}
+                }catch(e:ChatGptPlanFailure){if(cont.isActive)cont.resumeWithException(e)}
+                catch(_:Exception){if(cont.isActive)cont.resumeWithException(IllegalStateException("OpenAI request failed"))}
             }
         })
     }
@@ -124,7 +128,7 @@ internal object ChatGptPlanTrial {
         val attempt=ChatGptPlanProtocol.attempt(server.localPort,prior?.clientId?:ChatGptPlanProtocol.DYNAMIC)
         val grant=try{
             phase("signing-in")
-            openBrowser(ChatGptPlanProtocol.authorization(attempt,host,prior?.hint()))
+            openBrowser(ChatGptPlanProtocol.authorization(attempt,host,prior?.hint(),reconsent=prior!=null&&!prior.permitted))
             listen(server,attempt)
         }finally{server.close()}
         phase("verifying")

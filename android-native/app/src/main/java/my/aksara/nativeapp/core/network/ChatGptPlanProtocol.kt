@@ -41,13 +41,14 @@ internal object ChatGptPlanProtocol {
     private fun encode(value:String)=URLEncoder.encode(value,StandardCharsets.UTF_8.name())
     private fun decode(value:String)=URLDecoder.decode(value,StandardCharsets.UTF_8.name())
     private fun validClient(value:String)=value.matches(Regex("oaiapp_[A-Za-z0-9_-]{1,200}"))
-    fun authorization(a:Attempt,host:String,idHint:String?=null):String {
+    fun authorization(a:Attempt,host:String,idHint:String?=null,reconsent:Boolean=false):String {
         require(host.startsWith("urn:uuid:"))
         val args=linkedMapOf("client_id" to a.clientId,"ext_agent_host_id" to host,
             "response_type" to "code","redirect_uri" to a.redirect,"scope" to SCOPES,"resource" to RESOURCE,
             "state" to a.state,"nonce" to a.nonce,"code_challenge_method" to "S256","code_challenge" to challenge(a.verifier))
         if(a.clientId==DYNAMIC)args["agent_name_hint"]="Aksara A.I"
         else if(!idHint.isNullOrBlank())args["id_token_hint"]=idHint
+        if(reconsent&&a.clientId!=DYNAMIC)args["prompt"]="consent"
         return ISSUER+"/api/accounts/authorize?"+args.entries.joinToString("&"){encode(it.key)+"="+encode(it.value)}
     }
     /** Invalid or unrelated callbacks are ignored; a matched OAuth denial ends the attempt. */

@@ -15,10 +15,10 @@ import org.json.JSONObject
 /** Separate OAuth namespace, same encrypted AtomicFile/Keystore primitives as BYOK.
  * An issued client ID is the registration key, never the email address. */
 internal class ChatGptPlanVault(context:Context){
-    class Snapshot(val accounts:List<ChatGptPlanTrial.Session> = emptyList(),val selected:String="",val model:String="",val enabled:Boolean=false){
+    class Snapshot(val accounts:List<ChatGptPlanTrial.Session> = emptyList(),val selected:String="",val model:String="",val enabled:Boolean=false,val blocked:String=""){
         val active get()=accounts.firstOrNull{it.clientId==selected}
-        fun replace(session:ChatGptPlanTrial.Session,model:String=this.model,enabled:Boolean=this.enabled):Snapshot =
-            Snapshot(accounts.filterNot{it.clientId==session.clientId}+session,session.clientId,model,enabled)
+        fun replace(session:ChatGptPlanTrial.Session,model:String=this.model,enabled:Boolean=this.enabled,blocked:String=this.blocked):Snapshot =
+            Snapshot(accounts.filterNot{it.clientId==session.clientId}+session,session.clientId,model,enabled,blocked)
         override fun toString()="[SIWC registry redacted]"
     }
     private val file=AtomicFile(File(context.applicationContext.noBackupFilesDir,"chatgpt-plan-v1.enc"))
@@ -42,7 +42,7 @@ internal class ChatGptPlanVault(context:Context){
             val rows=root.getJSONArray("accounts");require(rows.length()<=8)
             val accounts=(0 until rows.length()).map{ChatGptPlanTrial.Session.decode(rows.getJSONObject(it))}
             require(accounts.map{it.clientId}.distinct().size==accounts.size)
-            val result=Snapshot(accounts,root.getString("selected"),root.getString("model"),root.getBoolean("enabled"))
+            val result=Snapshot(accounts,root.getString("selected"),root.getString("model"),root.getBoolean("enabled"),root.optString("blocked"))
             require(result.selected.isEmpty()||result.active!=null)
             require(!result.enabled||result.active?.let{it.permitted&&it.hasCredentials()&&it.models.any{m->m.slug==result.model}}==true)
             result
@@ -51,7 +51,7 @@ internal class ChatGptPlanVault(context:Context){
     fun save(snapshot:Snapshot)=synchronized(lock){
         require(snapshot.accounts.size<=8)
         val plain=JSONObject().put("version",1).put("selected",snapshot.selected).put("model",snapshot.model)
-            .put("enabled",snapshot.enabled).put("accounts",JSONArray().apply{snapshot.accounts.forEach{put(it.encode())}})
+            .put("enabled",snapshot.enabled).put("blocked",snapshot.blocked).put("accounts",JSONArray().apply{snapshot.accounts.forEach{put(it.encode())}})
             .toString().toByteArray(Charsets.UTF_8)
         val bytes=try{McpRegistryCipher{key(!exists())}.encrypt(plain)}finally{plain.fill(0)}
         val out=file.startWrite()
