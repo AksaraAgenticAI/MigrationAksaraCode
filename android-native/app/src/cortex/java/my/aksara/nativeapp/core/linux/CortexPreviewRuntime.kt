@@ -426,6 +426,18 @@ internal object CortexPreviewRuntime {
 
     fun prepareAgentScripts(context:Context) { check(installed(context)); installFoundationScripts(context) }
 
+    private fun foundationScriptCurrent(context: Context, name: String, target: File): Boolean = runCatching {
+        val path = target.toPath()
+        if (!Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return@runCatching false
+        val stat = android.system.Os.lstat(target.absolutePath)
+        if ((stat.st_mode and 0xFFF) != 0x16D) return@runCatching false
+        context.assets.open("cortex-foundation/$name").use { expected ->
+            Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS).use { actual ->
+                FoundationScriptContent.matches(expected, actual)
+            }
+        }
+    }.getOrDefault(false)
+
     @Synchronized
     private fun installFoundationScripts(context: Context) {
         val root = Environment.getCortexRoot(context).canonicalFile
@@ -433,6 +445,9 @@ internal object CortexPreviewRuntime {
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
         for (name in listOf("aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native")) {
             val target = File(dir,name)
+            // Recheck immutable content and guest-readable executable mode on every
+            // preparation. Never trust a stale installation marker or a symlink.
+            if (foundationScriptCurrent(context, name, target)) continue
             val temp = File.createTempFile(".aksara-", ".tmp",dir)
             try {
                 context.assets.open("cortex-foundation/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
