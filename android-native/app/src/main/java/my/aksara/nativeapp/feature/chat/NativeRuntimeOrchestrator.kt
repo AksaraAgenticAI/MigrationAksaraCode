@@ -17,6 +17,8 @@ import java.util.Locale
 
 /** Typed, process-local metadata only: no private file names, prompts, output or coordinates. */
 internal object NativeRuntimeBus {
+    // Owner-scoped UI stop callbacks; never persisted or used to execute new work.
+    internal val cancellations=WorkspaceCancellationRegistry()
     data class Signal(val module:String,val status:String,val at:Long,val elapsedMs:Long=0)
     data class Metric(val calls:Int=0,val success:Int=0,val lastMs:Long=0)
     data class Snapshot(val latest:Map<String,Signal> = emptyMap(),val metrics:Map<String,Metric> = emptyMap(),val recent:List<Signal> = emptyList())

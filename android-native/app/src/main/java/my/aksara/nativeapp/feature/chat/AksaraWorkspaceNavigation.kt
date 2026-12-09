@@ -81,13 +81,14 @@ internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{nu
 /** UI callback registry only. Existing jobs remain execution owners. */
 internal class WorkspaceCancellationRegistry {
     private data class Entry(val owner:Any,val stop:()->Unit)
-    private val entries=mutableStateMapOf<String,Entry>()
-    fun register(label:String,owner:Any,stop:()->Unit){entries[label]=Entry(owner,stop)}
-    fun unregister(label:String,owner:Any){if(entries[label]?.owner===owner)entries.remove(label)}
-    fun available(label:String)=entries.containsKey(label)
-    fun stop(label:String){entries[label]?.stop?.invoke()}
+    private val entries=mutableStateMapOf<String,List<Entry>>()
+    fun register(label:String,owner:Any,stop:()->Unit){entries[label]=entries[label].orEmpty().filterNot{it.owner===owner}+Entry(owner,stop)}
+    fun unregister(label:String,owner:Any){val remaining=entries[label].orEmpty().filterNot{it.owner===owner};if(remaining.isEmpty())entries.remove(label) else entries[label]=remaining}
+    fun available(label:String)=entries[label]?.isNotEmpty()==true
+    fun stop(label:String){entries[label]?.lastOrNull()?.stop?.invoke()}
 }
 internal val LocalWorkspaceCancellation=staticCompositionLocalOf<WorkspaceCancellationRegistry?>{null}
+internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
 
 @Composable internal fun RegisterWorkspaceCancellation(label:String,active:Boolean,onStop:()->Unit){
     val registry=LocalWorkspaceCancellation.current
@@ -109,13 +110,14 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux","Installing Runtime"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{add(WorkspaceActivity("Model",it.replaceFirstChar{ch->ch.uppercase()}+" Model"))}
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
-        val status=runtime.latest["cortex.agent."+id]?.status
-        if(status in setOf("checking","installing","running","cancelling")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
+        val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
+        if(status in setOf("checking","installing","running","cancelling","queued")) add(WorkspaceActivity(label,status!!.replaceFirstChar{it.uppercase()}))
     }
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList()) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false) {
+    if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
     val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->

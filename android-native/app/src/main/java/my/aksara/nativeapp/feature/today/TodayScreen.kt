@@ -493,7 +493,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             if(active && detailWindow==null && !showLocationDialog) {
                 Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=8.dp)) {
                     my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,extra=if(gestureMessage!=null)
-                        listOf(my.aksara.nativeapp.feature.chat.WorkspaceActivity("Dashboard","Refreshing Dashboard Data")) else emptyList())
+                        listOf(my.aksara.nativeapp.feature.chat.WorkspaceActivity("Dashboard","Refreshing Dashboard Data")) else emptyList(),forceVisible=true)
                 }
             }
             } // Dashboard scene ends before the overlay.

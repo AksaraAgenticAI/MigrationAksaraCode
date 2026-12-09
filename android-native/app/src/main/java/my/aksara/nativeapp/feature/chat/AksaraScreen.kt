@@ -118,7 +118,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var activePlugins by remember { mutableStateOf<List<ActiveOfficialSkill>>(emptyList()) }
     var pluginLoading by remember { mutableStateOf(false) }
     var dashboardRefreshing by remember { mutableStateOf(false) }
-    val cancellations=remember{WorkspaceCancellationRegistry()}
+    val cancellations=NativeRuntimeBus.cancellations
     DisposableEffect(cancellations,uploadJob){
         val job=uploadJob
         if(job!=null)cancellations.register("Attachments",job){job.cancel()}
@@ -401,7 +401,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -546,7 +546,7 @@ const val WelcomeText = "Good to see you, curious mind."
       }
       if((overlayVisible||linuxDialogVisible)&&!todayOpen&&!cameraVisionOpen&&!islandOpen&&liveActivity.isNotEmpty()) {
           CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
-              Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=4.dp)) { WorkspaceLiveActivity(false,state,vm::stop) }
+              Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=4.dp)) { WorkspaceLiveActivity(false,state,vm::stop,forceVisible=true) }
           }
       }
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
@@ -1030,7 +1030,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
                     radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
-                        draft=draft,style=composerStyle,animate=fluidity && aksaraAnimationsEnabled(),
+                        draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),
                         attachment={
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
