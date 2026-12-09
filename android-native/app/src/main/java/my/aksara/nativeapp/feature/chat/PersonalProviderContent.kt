@@ -116,7 +116,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false,showAgentic=false)
             expandedId==AdaptiveMenuRoutes.AGENTIC -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="opencode",onExpandedChange={},showRefresh=false)
-            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(onExpandedChange)
+            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(state,onExpandedChange)
             tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }

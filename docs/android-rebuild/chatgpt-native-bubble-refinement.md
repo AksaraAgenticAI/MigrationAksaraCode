@@ -8,3 +8,6 @@ Shared tint 40%, remove visible Main Chat metadata/actions, route identity uncha
 
 ## Second checkpoint
 Canonical per-message deletion through existing mutation coordinator and encrypted stores. Session boundaries repaired, derived index/summary cleared before canonical commit, selected message only, no Undo. Owner learning retained (not a global erase). User Details now has role/time, AI Details retains diagnostics. Added boundary/middle/singleton JVM regression cases; pending CI. Greeting spacing adjusted.
+
+## Third checkpoint
+Adaptive overview uses real free provider health counts, installed model state, and shared agent installation evidence. ChatGPT remains Not connected and Alibaba Incoming. Cortex shares the material token without changing its engine controls. Updated tests for new menu contract and common 40% tint. Remaining: official OAuth, dynamic-island auth lifecycle, logo visual review, Cortex context menu (engine history semantics), device validation.

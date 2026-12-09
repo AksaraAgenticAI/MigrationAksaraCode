@@ -75,7 +75,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 shape=bubbleShape,
                 role=LiquidGlassRole.Bubble,
                 border=Color.Transparent,
-                bubbleTint=if(fromUser)AksaraUnifiedGlass.userBubble else AksaraUnifiedGlass.assistantBubble
+                bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
                 Box(Modifier.padding(horizontal=11.dp,vertical=8.dp)) {
                     if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp,fontFamily=FluidityTypography.body)}

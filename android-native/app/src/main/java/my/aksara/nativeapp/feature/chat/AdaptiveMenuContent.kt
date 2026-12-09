@@ -46,7 +46,19 @@ internal object AdaptiveMenuRoutes {
     Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
 }
 
-@Composable internal fun AdaptiveMenuContent(onOpen:(String)->Unit){
+@Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
+    val app=LocalContext.current.applicationContext as Application
+    var localRows by remember{mutableStateOf<List<LocalModelUiRow>?>(null)}
+    var localFailed by remember{mutableStateOf(false)}
+    LaunchedEffect(app){
+        try{localRows=LocalChatRuntime.models(app)}catch(e:CancellationException){throw e}catch(_:Exception){localFailed=true}
+    }
+    val agents=rememberAgentHealth(true).toList()
+    val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
+    val verifiedFree=state.providerHealth?.connectedCount
+    val readyFree=state.providerHealth?.readyCount
+    val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Default";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
+    val agentStatus=when{installed>0->"Installed · $installed/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.forEach{id->
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onOpen(id)}.padding(horizontal=4.dp),
@@ -60,7 +72,7 @@ internal object AdaptiveMenuRoutes {
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(when(id){AdaptiveMenuRoutes.CHATGPT->"Not connected";AdaptiveMenuRoutes.ALIBABA->"Incoming";else->"Configure"},size=10f,color=AksaraUnifiedGlass.secondary)
+                AksaraText(when(id){AdaptiveMenuRoutes.CHATGPT->"Not connected";AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus},size=10f,color=AksaraUnifiedGlass.secondary)
             }
         }
     }

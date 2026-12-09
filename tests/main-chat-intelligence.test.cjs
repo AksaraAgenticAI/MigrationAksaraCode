@@ -151,8 +151,8 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(providers,/filterNot\{it=="ai_horde"\}/);
  assert.match(providers,/reasonText!=summary/);
  const chatBubble=read("feature/chat/AksaraScreen.kt");
- assert.match(chatBubble,/if\(showActions\)if\(ai\)220\.dp else 340\.dp/);
- assert.match(chatBubble,/"Reuse","Branch"->56\.dp/);
+ assert.match(chatBubble,/minimum=if\(ai\)220\.dp else 170\.dp/);
+ assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);
  assert.match(providers,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
  assert.match(providers,/AksaraText\("Agentic AI"/);
 

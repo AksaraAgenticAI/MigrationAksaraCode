@@ -21,43 +21,7 @@ import my.aksara.nativeapp.core.design.*
 ){
     val context=LocalContext.current
     val agentNames=listOf("Hermes Agent","OpenCode")
-    var opencodeEvidence by remember(context){mutableStateOf("Checking")}
-    var hermesEvidence by remember(context){mutableStateOf("Checking")}
-    LaunchedEffect(context,expandedId){
-        if(expandedId!="opencode")return@LaunchedEffect
-        while(true){
-            val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                if(BuildConfig.CORTEX_PREVIEW){
-                    mapOf(
-                        "opencode" to runCatching{CortexAgentRuntime.health(context,"opencode")}.getOrDefault("Unknown"),
-                        "hermes" to runCatching{CortexAgentRuntime.health(context,"hermes")}.getOrDefault("Unknown")
-                    )
-                }else{
-                    runCatching{
-                        val root=AksaraLinuxRuntime.rootfs(context)
-                        if(!AksaraLinuxRuntime.installed(context)) mapOf("opencode" to "Not Installed","hermes" to "Not Installed")
-                        else{
-                            val stateDir=File(root,"root/.local/state/aksara-agents")
-                            val opencode=File(root,"usr/local/bin/opencode").isFile||File(root,"root/.local/bin/opencode").isFile
-                            val hermes= listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())}
-                            val codeState=when{File(stateDir,"install-pending-opencode").isFile->"Interrupted";opencode->"Installed";else->"Not Installed"}
-                            val hermesState=when{
-                                File(stateDir,"install-pending-hermes").isFile->"Interrupted"
-                                !hermes->"Not Installed"
-                                File(stateDir,"setup-pending-hermes").isFile||!File(root,"root/.hermes/config.yaml").isFile->"Setup Required"
-                                File(stateDir,"ready-hermes").isFile->"Verified"
-                                else->"Installed"
-                            }
-                            mapOf("opencode" to codeState,"hermes" to hermesState)
-                        }
-                    }.getOrDefault(mapOf("opencode" to "Unknown","hermes" to "Unknown"))
-                }
-            }
-            opencodeEvidence=health["opencode"]?: "Unknown"
-            hermesEvidence=health["hermes"]?: "Unknown"
-            kotlinx.coroutines.delay(5000)
-        }
-    }
+    val (opencodeEvidence,hermesEvidence)=rememberAgentHealth(expandedId=="opencode")
     val agenticReadyCount=listOf(opencodeEvidence,hermesEvidence).count{it in setOf("Installed","Verified","Installed (last inference passed)")}
     val agenticStatus=when {
         agenticReadyCount==2 -> "Installed · 2/2"
@@ -259,4 +223,48 @@ private fun healthSummary(detail:ProviderHealthDetail?,status:String):String {
         "unverified"->"Probe belum disahkan"
         else->"HTTP belum disahkan"
     }
+}
+
+/** Same agent evidence source for overview and detail, with no extra inference. */
+@Composable internal fun rememberAgentHealth(enabled:Boolean):Pair<String,String>{
+    val context=LocalContext.current
+    var opencodeEvidence by remember(context){mutableStateOf("Checking")}
+    var hermesEvidence by remember(context){mutableStateOf("Checking")}
+    LaunchedEffect(context,enabled){
+        if(!enabled)return@LaunchedEffect
+        while(true){
+            val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                if(BuildConfig.CORTEX_PREVIEW){
+                    mapOf(
+                        "opencode" to runCatching{CortexAgentRuntime.health(context,"opencode")}.getOrDefault("Unknown"),
+                        "hermes" to runCatching{CortexAgentRuntime.health(context,"hermes")}.getOrDefault("Unknown")
+                    )
+                }else{
+                    runCatching{
+                        val root=AksaraLinuxRuntime.rootfs(context)
+                        if(!AksaraLinuxRuntime.installed(context)) mapOf("opencode" to "Not Installed","hermes" to "Not Installed")
+                        else{
+                            val stateDir=File(root,"root/.local/state/aksara-agents")
+                            val opencode=File(root,"usr/local/bin/opencode").isFile||File(root,"root/.local/bin/opencode").isFile
+                            val hermes= listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())}
+                            val codeState=when{File(stateDir,"install-pending-opencode").isFile->"Interrupted";opencode->"Installed";else->"Not Installed"}
+                            val hermesState=when{
+                                File(stateDir,"install-pending-hermes").isFile->"Interrupted"
+                                !hermes->"Not Installed"
+                                File(stateDir,"setup-pending-hermes").isFile||!File(root,"root/.hermes/config.yaml").isFile->"Setup Required"
+                                File(stateDir,"ready-hermes").isFile->"Verified"
+                                else->"Installed"
+                            }
+                            mapOf("opencode" to codeState,"hermes" to hermesState)
+                        }
+                    }.getOrDefault(mapOf("opencode" to "Unknown","hermes" to "Unknown"))
+                }
+            }
+            opencodeEvidence=health["opencode"]?: "Unknown"
+            hermesEvidence=health["hermes"]?: "Unknown"
+            kotlinx.coroutines.delay(5000)
+        }
+    }
+
+    return opencodeEvidence to hermesEvidence
 }
