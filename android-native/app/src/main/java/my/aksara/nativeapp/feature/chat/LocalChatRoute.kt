@@ -10,6 +10,24 @@ internal object LocalChatRoute {
     fun requested(text: String): Boolean = prefix.containsMatchIn(text.trimStart())
     fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
 
+    /** Preserve legacy cloud history semantics except for explicitly local exchanges,
+     * including an interrupted prompt without a complete answer. */
+    fun cloudSafeHistory(rows: List<Message>): List<Message> {
+        var localTurn = false
+        return rows.filterIndexed { index, row ->
+            when (row.role) {
+                "user" -> {
+                    localTurn = requested(row.text) || rows.getOrNull(index + 1)?.let {
+                        it.role == "assistant" && it.model == MODEL
+                    } == true
+                    !localTurn
+                }
+                "assistant" -> !localTurn && row.model != MODEL
+                else -> !localTurn
+            }
+        }
+    }
+
     /** Reuse canonical context policy. No second history, memory or skill store.
      * Only completed local generative exchanges and ordinary eligible conversation
      * enter this text-only route; local diagnostics and attachments stay excluded. */
@@ -21,7 +39,7 @@ internal object LocalChatRoute {
                 (requested(user.text) && answer.provider == "aksara_local" && answer.model == MODEL ||
                     !requested(user.text) && NativeEpisodicMemory.cloudHistory(listOf(user, answer)).size == 2)
         }.flatMap { (user, answer) ->
-            listOf(if (requested(user.text)) user.copy(text = question(user.text)) else user, answer)
+            listOf(if (requested(user.text)) user.copy(text = LocalChatRoute.question(user.text)) else user, answer)
         }
         val history = ContextPolicy.selectHistory(safe, question, 1800, 8).joinToString("\n") {
             (if (it.role == "user") "Pengguna: " else "Aksara: ") + it.text

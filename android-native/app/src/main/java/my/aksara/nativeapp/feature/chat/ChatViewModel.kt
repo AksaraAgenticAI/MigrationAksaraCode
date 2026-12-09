@@ -444,7 +444,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         } finally {
                             deltas.close()
-                            withContext(NonCancellable){consumer.join()}
+                            withContext(NonCancellable){
+                                consumer.join()
+                                // A cancelled consumer may leave accepted bytes in the channel.
+                                // Native output is bounded; drain only after the worker has joined.
+                                while(true){
+                                    val delta=deltas.tryReceive().getOrNull()?:break
+                                    if(activeRequestId==requestId)pending.append(delta)
+                                }
+                            }
                         }
                     }
                     pending.flush()
@@ -676,7 +684,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 if(question.trim().equals("ulang pengalaman terakhir",true)&&effective==null && documentText.isBlank() && !hasPlugin){
-                    val replayHistory=if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else previous
+                    val replayHistory=if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else LocalChatRoute.cloudSafeHistory(previous)
                     val priorAnswer=replayHistory.lastOrNull{it.role=="assistant"&&!it.incomplete&&it.text.isNotBlank()}
                     val priorQuestion=priorAnswer?.let{answer->replayHistory.takeWhile{it.id!=answer.id}.lastOrNull{it.role=="user"}}
                     val result=when{
@@ -783,7 +791,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val standaloneGreeting = previous.isEmpty() && BuildConfig.NATIVE_CORE_ENABLED && effective==null && documentText.isBlank() && !hasPlugin && Regex("^(?:hello|hi|hai|helo|hey)[?.! ]*$",RegexOption.IGNORE_CASE).matches(question.trim())
                 val isolatedContext = publicOnly || standaloneGreeting
-                val completed = if(isolatedContext) emptyList() else (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else previous).filterNot { it.incomplete }
+                val completed = if(isolatedContext) emptyList() else (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else LocalChatRoute.cloudSafeHistory(previous)).filterNot { it.incomplete }
                 val window = ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough)
                 if (!BuildConfig.NATIVE_CORE_ENABLED && !publicOnly && window != null && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
                     contextMaintenance.summarizeLegacy(api, completed, window)

@@ -12,7 +12,7 @@ import org.json.JSONObject
  */
 internal object WebBrainBridge {
     private fun safeHistory(rows: List<Message>): JSONArray = JSONArray().apply {
-        rows.forEach { put(JSONObject().put("role", it.role).put("content", it.text)) }
+        LocalChatRoute.cloudSafeHistory(rows).forEach { put(JSONObject().put("role", it.role).put("content", it.text)) }
     }
 
     internal fun ambientHistory(recent:List<Message>,opening:String,maxChars:Int,maxTurns:Int):List<Message> {

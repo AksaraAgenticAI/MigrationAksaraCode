@@ -58,7 +58,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     }
     // Exactly the current chat's completed turns, not the user's entire encrypted archive.
     val conversation=remember {
-        VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)else chatHistory).filterNot{it.incomplete}
+        VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)else my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(chatHistory)).filterNot{it.incomplete}
             .map{VoiceContextTurn(it.role,it.text)},limit=12,maxChars=4600)
     }
     // Match the opening text context, not each newly appended voice turn.

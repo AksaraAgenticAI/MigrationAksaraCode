@@ -17,6 +17,24 @@ class LocalChatRouteTest {
         assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user,answer.copy(incomplete=true,provider=null,model=null))).isEmpty())
     }
 
+    @Test fun legacyAndSerializationExcludeLocalTurnsButKeepOrdinaryHistory(){
+        val ordinary=Message("u0","user","ordinary question")
+        val ordinaryAnswer=Message("a0","assistant","ordinary answer")
+        val private=Message("u1","user","/local private question")
+        val interrupted=Message("a1","assistant","PRIVATE PARTIAL",incomplete=true)
+        val orphan=Message("u2","user","/LOCAL unfinished")
+        val rows=listOf(ordinary,ordinaryAnswer,private,interrupted,orphan)
+        assertEquals(listOf(ordinary,ordinaryAnswer),LocalChatRoute.cloudSafeHistory(rows))
+        val summary=WebBrainBridge.summaryPayload(rows,"").getJSONArray("history")
+        assertEquals(2,summary.length())
+        assertFalse(summary.toString().contains("private"))
+        assertFalse(summary.toString().contains("unfinished"))
+        val serialized=WebBrainBridge.chatPayload("ordinary follow-up",rows,"Adaptive","",false,"",emptyList()).getJSONArray("history")
+        assertEquals(2,serialized.length())
+        assertFalse(serialized.toString().contains("private"))
+        assertFalse(serialized.toString().contains("unfinished"))
+    }
+
     @Test fun localContextReusesCompletedConversationAndExcludesDiagnostics(){
         val rows=listOf(
             Message("u1","user","Kotlin coroutine"),
