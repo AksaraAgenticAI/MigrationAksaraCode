@@ -43,6 +43,17 @@ for field in ('art.gc.bytes-allocated','art.gc.gc-count','art.gc.gc-time'):
  b=[r['runtimeCounterDeltas'][field] for r in final['streaming'] if r['runtimeCounterDeltas'][field] is not None]
  result['metrics'][field]={'baseline':a,'final':b,'baselineMedian':statistics.median(a) if a else None,'finalMedian':statistics.median(b) if b else None}
 result['startup']={mode:{'baselineBefore':before[mode],'final':final[mode],'baselineAfter':after[mode]} for mode in ('cold','warm','hot')}
+# Separate actual APK bytes from installed footprint; never infer one from the other.
+result['apk']={}
+for label, row in [('baselineBefore', before), ('candidate', final), ('baselineAfter', after)]:
+ result['apk'][label]={'bytes':row.get('apkBytes'),'sha256':row.get('apkSha256'),
+                       'installedFootprintKiB':row.get('installedFootprintKiB')}
+a,b,c=(result['apk'][label] for label in ('baselineBefore','candidate','baselineAfter'))
+if not a['sha256'] or a['sha256']!=c['sha256'] or a['bytes']!=c['bytes'] or not b['sha256']:
+ raise SystemExit('A-B-A APK identity missing or baseline changed between passes')
+if a['bytes'] is None or b['bytes'] is None:
+ raise SystemExit('Missing APK size evidence')
+result['apk']['candidateMinusBaselineBytes']=b['bytes']-a['bytes']
 result['frameRegressionOutsideObservedControlRange']=statistics.median(r['p95Ms'] for r in final['streaming'])>max(r['p95Ms'] for r in controls)
 (root/'comparison.json').write_text(json.dumps(result,indent=2))
 print('AKSARA_PAIRED_COMPARISON='+json.dumps(result))
