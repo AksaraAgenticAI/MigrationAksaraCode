@@ -893,7 +893,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             text = finished.reply, incomplete = false,
                             provider = finished.provider, model = finished.model
                         )
-                        derivedContext.indexCompletedTurn(semanticContextEngine, previous, user, completedAssistant)
+                        ChatPerformanceTrace.section("aksara.chat.index_completed_turn") { derivedContext.indexCompletedTurn(semanticContextEngine, previous, user, completedAssistant) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -903,11 +903,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
                 if(personalSession==null && BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
-                    contextMaintenance.summarizeNative(api, completed, window) { activeRequestId == requestId }
+                    ChatPerformanceTrace.section("aksara.chat.summary") { contextMaintenance.summarizeNative(api, completed, window) { activeRequestId == requestId } }
                 }
                 if(!isolatedContext && finished!=null && episode==null && savedContext.memoryEnabled && contextReadable && effective==null && documentText.isBlank() && !hasPlugin && !transportOutcome.usedNewsFallback && activeRequestId==requestId){
-                    contextMaintenance.review(api, question, finished, previous, user, assistant, payload,
+                    ChatPerformanceTrace.section("aksara.chat.reflection") {
+                        contextMaintenance.review(api, question, finished, previous, user, assistant, payload,
                         hasPersonalSession = personalSession != null, isCurrentRequest = { activeRequestId == requestId })
+                    }
                 }
             } catch (e: TimeoutCancellationException) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
