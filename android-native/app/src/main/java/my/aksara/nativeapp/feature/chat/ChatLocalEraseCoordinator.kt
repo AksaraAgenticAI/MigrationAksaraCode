@@ -45,6 +45,7 @@ internal class ChatLocalEraseCoordinator(
         setArchiveMutation(true)
         incrementEraseEpoch()
         try {
+            ChatGptTrialOwner.erase(app)
             deviceLink.clearLocal()
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(app).clearRegistrations() }
             workspaceCheckpoint.erase()

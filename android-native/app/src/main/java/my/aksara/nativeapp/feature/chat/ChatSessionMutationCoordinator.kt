@@ -102,6 +102,43 @@ internal class ChatSessionMutationCoordinator(
         } finally { setArchiveMutation(false) }
     }
 
+    /** Delete only a visible, completed message. Disk commit precedes UI update. */
+    suspend fun deleteMessage(id:String):Boolean=withContext(Dispatchers.Main.immediate) {
+        val snapshot=mutable.value
+        if(!snapshot.loaded||snapshot.busy||archiveMutation()||!storageReadable()||
+            !contextReadable()||snapshot.messages.none{it.id==id&&!it.incomplete})return@withContext false
+        setArchiveMutation(true)
+        try {
+            archiveMutex.withLock {
+                val current=mutable.value
+                if(current.busy||current.messages.none{it.id==id&&!it.incomplete})return@withLock false
+                val merged=mergeActiveSessionArchive(current.archive,current.messages,current.sessionStarts)
+                val owner=groupSessions(merged,current.sessionStarts).firstOrNull{session->session.messages.any{it.id==id}}
+                    ?:return@withLock false
+                val plan=planMessageRemoval(merged,current.sessionStarts,id)?:return@withLock false
+                derivedContext.awaitPendingClear()
+                derivedContext.clearDerivedContext()
+                withContext(NonCancellable) {
+                    if(savedContext.sessionFirstId in owner.messages.map{it.id})contextMutex.withLock {
+                        val cleared=savedContext.copy(sessionFirstId="",summary="",summarizedThrough=0,thoughtLedger=emptyList())
+                        contextStore.save(cleared)
+                        savedContext=cleared
+                        mutable.update{it.copy(summaryStatus="not_requested")}
+                    }
+                    store.save(plan.archive,plan.starts)
+                    clearAttachment()
+                    mutable.update{value->clearAnswerDiagnostics(value.copy(
+                        archive=plan.archive,sessionStarts=plan.starts,
+                        messages=value.messages.filterNot{it.id==id},
+                        nextJourney=null,summaryStatus="not_requested",error=null))}
+                }
+                true
+            }
+        } catch(e:CancellationException){throw e}
+        catch(_:Exception){mutable.update{it.copy(error="Message could not be deleted. Check local storage.")};false}
+        finally{setArchiveMutation(false)}
+    }
+
     /** Validate before modifying any encrypted file; preserve original archive on failure. */
     suspend fun importSessions(content: String): Int = withContext(Dispatchers.Main.immediate) {
         check(mutable.value.loaded && !mutable.value.busy && !archiveMutation() && storageReadable()) { "Arkib belum tersedia." }

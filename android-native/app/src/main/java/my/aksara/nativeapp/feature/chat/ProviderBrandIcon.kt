@@ -20,7 +20,7 @@ internal val ProviderListIconSize = 23.dp
  */
 @Composable
 internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallbackColor: Color) {
-    val brandId=id.removePrefix("byok_")
+    val brandId=if(id=="chatgpt_plan")"openai" else id.removePrefix("byok_")
     val drawable = when (brandId) {
         "openai" -> R.drawable.provider_openai
         "anthropic" -> R.drawable.provider_anthropic

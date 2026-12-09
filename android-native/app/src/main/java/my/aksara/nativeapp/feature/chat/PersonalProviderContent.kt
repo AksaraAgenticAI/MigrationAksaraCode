@@ -105,6 +105,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
         }
         when {
+            expandedId==AdaptiveMenuRoutes.CHATGPT -> ChatGptPlanContent(state.busy)
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText("Incoming",size=15f,weight=600)
             }
@@ -115,7 +116,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false,showAgentic=false)
             expandedId==AdaptiveMenuRoutes.AGENTIC -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="opencode",onExpandedChange={},showRefresh=false)
-            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(onExpandedChange)
+            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(state,onExpandedChange)
             tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }

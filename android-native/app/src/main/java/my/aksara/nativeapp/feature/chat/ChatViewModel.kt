@@ -98,6 +98,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
         viewModelScope.launch {
             try {
+                ChatGptTrialOwner.initialize(app)
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
                 try { savedContext = AksaraContinuousLearning.restore(withContext(Dispatchers.IO) { contextStore.load() }) }
@@ -348,6 +349,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error="/umum hanya menerima satu soalan teks tanpa lampiran.") }
             return false
         }
+        val planSelected=ChatGptTrialOwner.routeSelected
         val previous = state.value.messages
         val newAttachment = attachmentNames.isNotEmpty() ||
             documentText.isNotBlank() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0
@@ -505,6 +507,42 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val model=if(BuildConfig.NATIVE_CORE_ENABLED&&NativeIdentity.answer(question)!=null)"native-identity-v2" else "project-registry-v8"
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=selfAnswer,incomplete=false,provider="aksara_local",model=model)else it},
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
+                // Explicitly enabled SIWC route: ordinary text only, ahead of all
+                // gateway/model calls. No fallback on an attempted plan request.
+                if(planSelected && !publicOnly && effective==null && !hasPlugin && documentText.isBlank() &&
+                    ChatGptPlanRouting.eligible(question) &&
+                    !AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)&&
+                    NativeRuntimePlanner.plan(question,previous)==null &&
+                    withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                    val useMemory=savedContext.memoryEnabled&&contextReadable
+                    val notes=if(useMemory)ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning) else ""
+                    val input=ChatGptPlanRouting.input(question,previous,notes,useMemory,state.value.mode)
+                    renderer=pending.startRenderer(this)
+                    checkpoint=pending.startCheckpoint(this)
+                    inferenceStarted=android.os.SystemClock.elapsedRealtime()
+                    mutable.update{it.copy(responsePhase="connecting")}
+                    val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                    val result=coroutineScope {
+                        val consumer=launch {
+                            for(delta in deltas)if(activeRequestId==requestId){
+                                if(state.value.responsePhase!="streaming")mutable.update{it.copy(responsePhase="streaming",lastFirstTokenMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)}
+                                pending.append(delta)
+                            }
+                        }
+                        try{NativeInferenceScheduler.run{ChatGptTrialOwner.respond(input){delta->deltas.trySend(delta)}}}
+                        finally{deltas.close();withContext(NonCancellable){consumer.join()
+                            while(true){val delta=deltas.tryReceive().getOrNull()?:break;if(activeRequestId==requestId)pending.append(delta)}
+                        }}
+                    }
+                    pending.flush()
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    mutable.update{value->ChatInferenceReducer.apply(value,assistant.id,
+                        ChatEvent.Done(result.second,"chatgpt_plan",emptyList(),model=result.first,nativeAudit=mapOf("Access mode" to "ChatGPT Plus")),
+                        true,{android.os.SystemClock.elapsedRealtime()-inferenceStarted},{System.currentTimeMillis()})}
+                    // Canonical message and local recall persist through the existing finalizer.
                     return@launch
                 }
                 // Snapshot the access policy for the entire turn. Every nested
@@ -1060,6 +1098,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
     suspend fun deleteSession(startId: String): Boolean = sessionMutations.deleteSession(startId)
+    suspend fun deleteMessage(id:String):Boolean {
+        val removed=sessionMutations.deleteMessage(id)
+        if(removed){journeyGeneration++;ambient.state.value?.let{ambient.hide(it.epoch)}}
+        return removed
+    }
     suspend fun importSessions(content: String): Int = sessionMutations.importSessions(content)
 
     suspend fun saveOfflineDraft(text:String):Boolean = withContext(Dispatchers.Main.immediate) {

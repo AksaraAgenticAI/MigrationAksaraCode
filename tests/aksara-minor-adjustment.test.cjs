@@ -46,23 +46,20 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(customize, /controller\.theme\("dark"\)/);
   assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
   assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
-  assert.match(design, /Color\(0x6B1C2632\)/);
+  assert.match(design, /Color\(0x661C2632\)/);
   assert.match(design, /Color\(255,247,224,9\)/);
 });
 
-test("Main chat message metadata and icon actions share one bubble", () => {
+test("Main chat uses a contextual menu and retains provider provenance", () => {
   const chat = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
   const bubble = chat.slice(chat.indexOf("@Composable fun AksaraChatBubble("), chat.indexOf("/** Restored Aksara identity:"));
-  assert.match(bubble, /AksaraGlassSurface[\s\S]*AksaraBrandAvatar[\s\S]*NativeMarkdown[\s\S]*Diterima[\s\S]*ChatBubbleIconAction/);
-  assert.match(bubble, /ChatBubbleIconAction\("copy","Copy",onCopy,showLabel=true\)/);
-  assert.match(bubble, /ChatBubbleIconAction\("repeat","Reuse",onClick=\{onReuse\(message\.text\)\},showLabel=true\)/);
-  assert.match(bubble, /ChatBubbleIconAction\("pencil","Edit",onEdit,showLabel=true\)/);
-  assert.match(bubble, /ChatBubbleIconAction\("git-branch","Branch",onBranch,showLabel=true\)/);
-  assert.match(bubble, /ChatBubbleIconAction\(if\(listening\)"stop" else "speaker",if\(listening\)"Stop" else "Listen",onListen,showLabel=true\)/);
-  assert.match(bubble, /ChatBubbleIconAction\("refresh","Regenerate",onRetry,showLabel=true\)/);
+  assert.match(bubble, /AksaraGlassSurface[\s\S]*AksaraBrandAvatar[\s\S]*NativeMarkdown/);
+  for (const label of ["Copy","Reuse","Edit","Branch","Listen","Regenerate","Details","Delete"]) assert.ok(bubble.includes('"' + label + '"'),label);
+  assert.match(bubble, /bubbleTint=AksaraUnifiedGlass.chatBubble/);
+  assert.match(bubble, /onLongClick=\{onMenu\(actions\)\}/);
   assert.match(bubble, /"aksara-provider-arrow"/);
-  assert.match(bubble, /color=AksaraUnifiedGlass\.secondary/);
-  assert.doesNotMatch(bubble, /AksaraText\("Edit",Modifier\.clickable/);
+  assert.doesNotMatch(bubble, /ChatBubbleIconAction|Diterima|Dihantar/);
+  assert.match(chat, /MessageContextDialog\(messageActions/);
 });
 
 test("Search and New Chat foregrounds follow the selected theme", () => {

@@ -386,7 +386,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(screen,/App CPU excludes Linux child processes/);
 });
 
-test("Phase IV shares provider overview, inline Listen and simplified display-only Cortex facts",()=>{
+test("Phase IV shares provider overview, contextual Listen and simplified display-only Cortex facts",()=>{
  const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
  const access=read(main+"feature/chat/PersonalProviderContent.kt");
  assert.match(access,/ProviderHealthContent\(state,onRefresh/);
@@ -398,7 +398,8 @@ test("Phase IV shares provider overview, inline Listen and simplified display-on
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
  assert.match(p,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
- const action=s.slice(s.indexOf('if(ai && onListen!=null)'),s.indexOf('if(ai && onRetry!=null)')+30);
+ const action=s.slice(s.indexOf('val actions=if(showActions) buildList'),s.indexOf('if(ai&&onRetry!=null)')+30);
+ assert.ok(action.includes('MessageContextAction')&&action.includes('onListen')&&action.includes('onCopy')&&action.includes('onBranch'));
  assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
  assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);

@@ -479,7 +479,7 @@ const val WelcomeText = "Good to see you, curious mind."
             exportSelectedSessionId = startId
             exportPicker.launch(if (startId == null) "aksara-sesi.json" else "aksara-sesi-pilihan.json")
         },
-        onDeleteSession = vm::deleteSession,
+        onDeleteSession = vm::deleteSession, onDeleteMessage=vm::deleteMessage,
         onImportSessions = { importPicker.launch(arrayOf("application/json","text/plain")) },
         onEditAndSend = { id,q -> vm.forkAndSendFrom(id,q).also{if(it)clearPlugins()} },
         onBranch = { id -> vm.forkFrom(id).also{if(it)clearPlugins()} }, onRegenerate = vm::regenerateFrom,
@@ -643,6 +643,7 @@ const val WelcomeText = "Good to see you, curious mind."
     onBranch: (String)->Boolean = {false}, onRegenerate: (String)->Boolean = {false},
     onExportSessions: ()->Unit = {}, onImportSessions: ()->Unit = {},
     onExportSession: (String?)->Unit = {}, onDeleteSession: suspend (String)->Boolean = { false },
+    onDeleteMessage:suspend(String)->Boolean={false},
     onSaveDraft: suspend(String)->Boolean = { false },
     onRemoveDraft: suspend(String)->Boolean = { false },
     onEraseLocal: suspend()->Boolean = { false },
@@ -661,6 +662,8 @@ const val WelcomeText = "Good to see you, curious mind."
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
+    var messageActions by remember { mutableStateOf<List<MessageContextAction>>(emptyList()) }
+    var messageActionId by remember { mutableStateOf<String?>(null) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     val modalFocus by aksaraModalFocusProgress(overlay!=null)
@@ -878,6 +881,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
+        if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
@@ -925,10 +929,11 @@ const val WelcomeText = "Good to see you, curious mind."
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
-                                    Box(Modifier.fillMaxWidth().aksaraMotionEntrance(message.id,enabled=animateMessage)) {
+                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").aksaraMotionEntrance(message.id,enabled=animateMessage)) {
                                     AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
+                                        onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -939,8 +944,15 @@ const val WelcomeText = "Good to see you, curious mind."
                                             !message.text.contains("[Lampiran: ") && !state.busy) ({
                                             editingId=message.id;draft=message.text;autoFollow=true
                                         }) else null,
-                                        onDetails=if(message.role=="assistant" && !message.incomplete &&
-                                            !state.busy && message.provider != null) ({
+                                        onDelete=if(!state.busy&&!message.incomplete) ({
+                                            jumpScope.launch {
+                                                if(onDeleteMessage(message.id)) {
+                                                    if(listen.activeId==message.id)listen.stop()
+                                                    if(editingId==message.id){editingId=null;draft=""}
+                                                }
+                                            }
+                                        }) else null,
+                                        onDetails=if(!message.incomplete) ({
                                             selectedResponseId=message.id
                                             open("response-details")
                                         }) else null,
@@ -950,7 +962,9 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
-                                    if(ambientEnabled) ambientOpening?.takeIf{it.anchor==message.id}?.let{AmbientBubbles(it,fixedTimestamp)}
+                                    if(ambientEnabled) ambientOpening?.takeIf{it.anchor==message.id}?.let{opening->
+                                        Column(Modifier.fillMaxWidth().padding(top=14.dp)){AmbientBubbles(opening,fixedTimestamp)}
+                                    }
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
@@ -1108,6 +1122,11 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
+                else if(overlay=="message-actions") MessageContextDialog(messageActions,onClose={dismissOverlay()},onSelect={action->
+                    val valid=state.messages.any{it.id==messageActionId}
+                    overlay=null;messageActions=emptyList();messageActionId=null
+                    if(valid)action.run()
+                })
                 else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -1156,9 +1175,20 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
-    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false) {
+    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
+    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null) {
     val ai=message.role!="user"
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
+    val actions=if(showActions) buildList {
+        if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
+        if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
+        if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
+        if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
+        if(onBranch!=null)add(MessageContextAction("Branch","git-branch",onBranch))
+        if(ai&&onRetry!=null)add(MessageContextAction("Regenerate","refresh",onRetry))
+        if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
+        if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))
+    } else emptyList()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
         val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,
@@ -1166,17 +1196,14 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
-            wide=studio||video,minimum=if(showActions)if(ai)220.dp else 340.dp else 170.dp)
-        val timestamp=fixedTimestamp?:message.at
-        val date=remember(timestamp){ChatDateFormatter.format(Instant.ofEpochMilli(timestamp))}
-        val time=remember(timestamp){ChatTimeFormatter.format(Instant.ofEpochMilli(timestamp))}
+            wide=studio||video,minimum=if(ai)220.dp else 170.dp)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
-                    .then(if(ai && onDetails!=null)Modifier.combinedClickable(onClick={},onLongClick=onDetails) else Modifier),
+                    .then(if(onMenu!=null&&actions.isNotEmpty())Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick={onMenu(actions)},onClick={}) else Modifier),
                 radius=22.dp,shape=RoundedCornerShape(22.dp),role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
-                bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
+                bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1201,7 +1228,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                                 if(message.toolsUsed.contains("studio.generate") && message.studioImageId!=null) {
                                     AksaraText("Studio Antara · Cloud",size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
                                 } else if(provider!=null) {
-                                    AksaraIcon(provider.icon,Modifier.size(13.dp).semantics {
+                                    ProviderBrandIcon(provider.id,Modifier.size(13.dp).semantics {
                                         contentDescription="Melalui "+provider.name+" AI provider"
                                     },providerColor)
                                     AksaraText(provider.name,size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
@@ -1225,63 +1252,10 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                             if(video) AutonomousVideoCard(message.id)
                         }
                     }
-                    if(message.text.isNotEmpty()) {
-                        Layout(modifier=Modifier.fillMaxWidth(),content={
-                            AksaraText(
-                                (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                                size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
-                                tracking=.1f,readable=true
-                            )
-                            if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
-                                FlowRow(horizontalArrangement=Arrangement.spacedBy(1.dp,Alignment.End)) {
-                                    if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
-                                    if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
-                                    if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)},showLabel=true)
-                                    if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit,showLabel=true)
-                                    if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
-                                    if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
-                                }
-                            }
-                        }) { measurables,constraints ->
-                            // Measure the action cluster at the full bubble width. Never
-                            // squeeze its labels into whatever remains after the timestamp.
-                            val childConstraints=constraints.copy(minWidth=0,minHeight=0)
-                            val metadata=measurables.first().measure(childConstraints)
-                            val actions=measurables.getOrNull(1)?.measure(childConstraints)
-                            val width=constraints.maxWidth
-                            val gap=4.dp.roundToPx()
-                            val inline=actions!=null && metadata.width+gap+actions.width<=width
-                            val height=if(actions==null)metadata.height else if(inline)maxOf(metadata.height,actions.height) else metadata.height+gap+actions.height
-                            layout(width,constraints.constrainHeight(height)) {
-                                metadata.placeRelative(0,if(inline)(height-metadata.height)/2 else 0)
-                                actions?.placeRelative(width-actions.width,if(inline)(height-actions.height)/2 else metadata.height+gap)
-                            }
-                        }
-                    }
+
                 }
             }
         }
-    }
-}
-@Composable private fun ChatBubbleIconAction(icon:String,label:String,onClick:()->Unit,showLabel:Boolean=false) {
-    val description=when(label) {
-        "Copy"->uiLabel("Copy","Salin")
-        "Reuse"->uiLabel("Reuse","Guna semula")
-        "Edit"->uiLabel("Edit","Edit")
-        "Branch"->uiLabel("Branch","Cabang")
-        else->label
-    }
-    Row(
-        Modifier.defaultMinSize(minWidth=if(showLabel)when(label){"Reuse","Branch"->56.dp;"Copy"->48.dp;"Edit"->46.dp;else->48.dp}else 30.dp,minHeight=34.dp)
-            .clip(CircleShape)
-            .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
-            .clickable(onClick=onClick)
-            .padding(horizontal=if(showLabel)4.dp else 0.dp),
-        verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=if(showLabel)Arrangement.spacedBy(5.dp) else Arrangement.Center
-    ) {
-        AksaraIcon(icon,Modifier.size(15.dp),AksaraUnifiedGlass.secondary)
-        if(showLabel) AksaraText(label,size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true,maxLines=1,softWrap=false)
     }
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */

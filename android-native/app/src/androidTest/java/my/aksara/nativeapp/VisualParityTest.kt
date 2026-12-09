@@ -64,15 +64,34 @@ class VisualParityTest {
                 compose.onNodeWithText("00:00").assertExists()
             }
             if(name=="chat") {
-                for(label in listOf("Branch","Regenerate")) {
-                    val nodes=compose.onAllNodesWithText(label,useUnmergedTree=true)
-                    val count=nodes.fetchSemanticsNodes().size
-                    assertTrue("Missing action label: $label",count>0)
-                    for(i in 0 until count) {
-                        val bounds=nodes[i].getUnclippedBoundsInRoot()
-                        assertTrue("Action label wraps vertically: $label $bounds",(bounds.bottom.value-bounds.top.value)<=24f)
-                    }
+                // Ordinary bubble surface is intentionally free of action metadata.
+                for(label in listOf("Listen","Copy","Branch","Regenerate","Details","Delete"))
+                    compose.onNodeWithText(label,useUnmergedTree=true).assertDoesNotExist()
+                // The leading welcome bubble shares the visual material/tag and
+                // lazy items can be off-screen. Address each real message by its key,
+                // never by the number or position of rendered bubbles.
+                val messages=compose.onNodeWithTag("messages")
+                fun bubbleFor(id:String):SemanticsNodeInteraction {
+                    messages.performScrollToKey(id)
+                    compose.waitForIdle()
+                    val target=compose.onNode(hasTestTag("bubble") and hasAnyAncestor(hasTestTag("chat-message-$id")),useUnmergedTree=true)
+                    target.assertExists().assertIsDisplayed().assertHasClickAction()
+                    return target
                 }
+                bubbleFor("u")
+                bubbleFor("a").performTouchInput { longClick() }
+                compose.waitForIdle()
+                compose.onNodeWithTag("aksara-glass-modal").assertExists()
+                for(label in listOf("Listen","Copy","Branch","Regenerate","Details","Delete")) {
+                    val node=compose.onNodeWithText(label,useUnmergedTree=true)
+                    node.assertExists()
+                    val bounds=node.getUnclippedBoundsInRoot()
+                    assertTrue("Context action label wraps: $label $bounds",(bounds.bottom.value-bounds.top.value)<=24f)
+                }
+                // Exercise user dismissal and keep the ordinary chat capture.
+                compose.onNodeWithText("Copy").performScrollTo().performClick()
+                compose.waitForIdle()
+                compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
             }
             if(name=="composer-focused") {
                 compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").performTextInput("Terangkan relativiti.")

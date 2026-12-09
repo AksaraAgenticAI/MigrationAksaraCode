@@ -165,4 +165,60 @@ class NativeSessionPersistenceTest {
             contexts.save(originalContext)
         }
     }
+
+    @Test fun chatGptVaultReopensRotatedCredentialsAndPauseWithoutPlaintext() {
+        val vault=my.aksara.nativeapp.core.network.ChatGptPlanVault(context)
+        val original=vault.load()
+        val marker="OAUTH_FIXTURE_"+UUID.randomUUID()
+        val model=my.aksara.nativeapp.core.network.ChatGptPlanTrial.Model("fixture-model","Fixture model")
+        val scopes=my.aksara.nativeapp.core.network.ChatGptPlanProtocol.SCOPES
+        fun session(access:String,refresh:String)=my.aksara.nativeapp.core.network.ChatGptPlanTrial.Session(
+            "oaiapp_fixture","fixture@example.invalid",true,access,refresh,
+            System.currentTimeMillis()+3600000,listOf(model),"fixture-subject",scopes,"fixture-id")
+        try {
+            val first=session(marker+"access",marker+"refresh")
+            val snapshot=my.aksara.nativeapp.core.network.ChatGptPlanVault.Snapshot(listOf(first),first.clientId,model.slug,true)
+            vault.save(snapshot)
+            val reopened=my.aksara.nativeapp.core.network.ChatGptPlanVault(context).load()
+            assertTrue(reopened.enabled)
+            assertEquals(marker+"access",reopened.active!!.bearer())
+            assertEquals(marker+"refresh",reopened.active!!.renewable())
+            val rotated=session(marker+"rotated-access",marker+"rotated-refresh")
+            vault.save(reopened.replace(rotated,model.slug,false,"Usage limit reached"))
+            val after=my.aksara.nativeapp.core.network.ChatGptPlanVault(context).load()
+            assertFalse(after.enabled)
+            assertEquals("Usage limit reached",after.blocked)
+            assertEquals(marker+"rotated-refresh",after.active!!.renewable())
+            assertFalse(String(File(context.noBackupFilesDir,"chatgpt-plan-v1.enc").readBytes(),Charsets.ISO_8859_1).contains(marker))
+            vault.save(after.replace(rotated.signedOut(),"",false,"Sign in again"))
+            val signedOut=my.aksara.nativeapp.core.network.ChatGptPlanVault(context).load()
+            assertEquals(first.clientId,signedOut.active!!.clientId)
+            assertFalse(signedOut.active!!.hasCredentials())
+            assertEquals("Sign in again",signedOut.blocked)
+        } finally { vault.save(original) }
+    }
+
+    @Test fun deletingOneMessageRepairsEncryptedSessionBoundaryAndSummary()=runBlocking {
+        val store=SessionStore(context)
+        val summaries=SessionContextStore(context)
+        val original=store.loadSnapshot()
+        val originalContext=summaries.load()
+        val a="remove-message-"+UUID.randomUUID()
+        val b="keep-session-"+UUID.randomUUID()
+        try {
+            val rows=listOf(Message(a,"user","remove only this"),Message(a+"-reply","assistant","keep reply"),Message(b,"user","keep next session"))
+            store.save(rows,listOf(a,b))
+            summaries.save(SavedConversationContext(sessionFirstId=a,summary="summary includes removed message",summarizedThrough=2))
+            val vm=withContext(Dispatchers.Main.immediate){ChatViewModel(context.applicationContext as Application)}
+            withTimeout(10_000){vm.state.first{it.loaded}}
+            withContext(Dispatchers.Main.immediate){vm.restoreSession(a)}
+            assertTrue(withContext(Dispatchers.Main.immediate){vm.deleteMessage(a)})
+            assertEquals(listOf(a+"-reply"),vm.state.value.messages.map{it.id})
+            val after=SessionStore(context).loadSnapshot()
+            assertEquals(listOf(a+"-reply",b),after.messages.map{it.id})
+            assertEquals(listOf(a+"-reply",b),after.sessionStarts)
+            assertEquals("",SessionContextStore(context).load().summary)
+            assertFalse(withContext(Dispatchers.Main.immediate){vm.deleteMessage(a)})
+        } finally {store.save(original.messages,original.sessionStarts);summaries.save(originalContext)}
+    }
 }

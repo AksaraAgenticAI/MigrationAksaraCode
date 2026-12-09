@@ -51,3 +51,11 @@ internal fun planSessionRemoval(
     val aliveIds = retained.mapTo(HashSet()) { it.id }
     return SessionRemovalPlan(retained, starts.filter { it in aliveIds }, removed)
 }
+
+/** Remove exactly one message and repair any affected session boundary. */
+internal fun planMessageRemoval(archive:List<Message>,starts:List<String>,id:String):SessionRemovalPlan? {
+    val sessions=groupSessions(archive,starts)
+    if(sessions.none{session->session.messages.any{it.id==id}})return null
+    val retained=sessions.map{session->session.messages.filterNot{it.id==id}}.filter{it.isNotEmpty()}
+    return SessionRemovalPlan(retained.flatten(),retained.map{it.first().id},setOf(id))
+}

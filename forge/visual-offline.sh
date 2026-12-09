@@ -50,8 +50,14 @@ for spec in '360 800' '390 844' '393 852' '412 915'; do
   read -r width height <<< "$spec"
   a shell wm size "${width}x${height}"
   a shell rm -rf "$remote"
-  a shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/test-$width.txt"
-  grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/test-$width.txt"
+  if ! a shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/test-$width.txt" 2>&1; then
+    cat "$out/test-$width.txt" >&2
+    exit 1
+  fi
+  if ! grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/test-$width.txt"; then
+    cat "$out/test-$width.txt" >&2
+    exit 1
+  fi
   mkdir "$out/$width"
   a pull "$remote/." "$out/$width/"
   for screen in welcome connection portal thinking attachments streaming chat; do

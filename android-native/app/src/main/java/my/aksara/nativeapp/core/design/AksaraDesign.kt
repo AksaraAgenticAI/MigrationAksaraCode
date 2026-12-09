@@ -82,8 +82,9 @@ object AksaraUnifiedGlass {
     val accent get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
     val ready = Color(0xFF9ED8B5)
     val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
-    val assistantBubble get()=when {AksaraThemeState.isDefault->Color(0x6B1C2632);AksaraThemeState.isLight->Color(0xFFF4F4F4);else->Color(0xFF111111)}
-    val userBubble get()=when {AksaraThemeState.isDefault->Color(0x7A141C24);AksaraThemeState.isLight->Color(0xFFEAEAEA);else->Color(0xFF1B1B1B)}
+    val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x661C2632);AksaraThemeState.isLight->Color(0x66F4F4F4);else->Color(0x66111111)}
+    val assistantBubble get()=chatBubble
+    val userBubble get()=chatBubble
 }
 @OptIn(ExperimentalTextApi::class)
 object AksaraTypography {
@@ -177,7 +178,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.background
         LiquidGlassRole.Modal, LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.background.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else if(AksaraThemeState.isLight)Color(0xFFF5F5F5) else Color(0xFF101010)
-        LiquidGlassRole.Bubble -> bubbleTint ?: if(AksaraThemeState.isDefault)Color(0x65091320) else AksaraUnifiedGlass.assistantBubble
+        LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
         else -> Color.Transparent
     }
     val accent = LocalGlassOutlineAccent.current

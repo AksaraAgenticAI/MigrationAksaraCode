@@ -189,7 +189,9 @@ import my.aksara.nativeapp.feature.tools.*
                         "response-details" -> {
                             Spacer(Modifier.height(14.dp))
                             val answer=selectedAnswer
-                            val entries=listOf(
+                            val entries=listOfNotNull(
+                                answer?.let{"Role" to if(it.role=="user")"Sent" else "Received"},
+                                answer?.let{"Timestamp" to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
                                 "Penyedia" to (answer?.provider?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
                                 "Model" to (answer?.model?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
                                 "Status kajian" to (answer?.researchStatus?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
@@ -208,7 +210,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 "Duration" to (answer?.durationMs?.let{"$it ms"} ?: "Not reported"),
                                 "Fallback" to (answer?.fallbackUsed?.let{if(it)"Yes" else "No"} ?: "Not reported")
                             )
-                            entries.forEach { (label,value) ->
+                            (if(answer?.role=="user")entries.take(2) else entries).forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)
                                 AksaraText(value.take(180),size=12f,weight=600)
                                 Spacer(Modifier.height(9.dp))

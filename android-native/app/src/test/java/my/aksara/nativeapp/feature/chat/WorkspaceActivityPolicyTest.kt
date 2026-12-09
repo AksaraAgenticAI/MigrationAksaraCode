@@ -57,4 +57,12 @@ class WorkspaceActivityPolicyTest {
     @Test fun voiceMenuOrderIsOwnerApproved(){
         assertEquals(listOf("Microphone","Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})
     }
+
+    @Test fun chatGptTrialShowsOnlyRealActiveStages(){
+        for(phase in listOf("signing-in","verifying","models","testing","disconnecting")){
+            val activity=activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to phase))
+            assertEquals("ChatGPT Plus",activity.single().label)
+        }
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to "idle")).isEmpty())
+    }
 }
