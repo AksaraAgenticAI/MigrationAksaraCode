@@ -18,8 +18,7 @@ import org.json.JSONArray
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Device-local, user-initiated trial of the official OSS flow. Trial tokens are
- * never persisted, sent to the gateway, logged or used for Main Chat routing. */
+/** Device-local official OSS transport. Credentials never leave OpenAI's endpoints. */
 internal object ChatGptPlanTrial {
     private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS)
@@ -27,10 +26,29 @@ internal object ChatGptPlanTrial {
     private val hostLock=Any()
     data class Model(val slug:String,val name:String)
     class Session internal constructor(val clientId:String,val email:String,val permitted:Boolean,
-        private val access:String,private val refresh:String,val expiresAt:Long,val models:List<Model>){
-        internal fun bearer():String{check(permitted&&System.currentTimeMillis()<expiresAt);return access}
+        private val access:String,private val refresh:String,val expiresAt:Long,val models:List<Model>,
+        val subject:String,val scopes:String,private val identityToken:String){
+        internal fun bearer():String{check(permitted&&System.currentTimeMillis()<expiresAt&&access.isNotBlank());return access}
         internal fun renewable()=refresh
-        override fun toString()="[SIWC trial session redacted]"
+        internal fun hasCredentials()=access.isNotBlank()&&refresh.isNotBlank()
+        internal fun hint()=identityToken
+        internal fun signedOut()=Session(clientId,email,false,"","",0,emptyList(),subject,"","")
+        internal fun encode()=JSONObject().put("clientId",clientId).put("email",email).put("subject",subject)
+            .put("scope",scopes).put("access",access).put("refresh",refresh).put("idToken",identityToken)
+            .put("expiresAt",expiresAt).put("models",JSONArray().apply{models.forEach{put(JSONObject().put("slug",it.slug).put("name",it.name))}})
+        override fun toString()="[SIWC session redacted]"
+        companion object{
+            fun decode(row:JSONObject):Session{
+                val client=row.getString("clientId");require(client.matches(Regex("oaiapp_[A-Za-z0-9_-]{1,200}")))
+                val subject=row.getString("subject");require(subject.isNotBlank())
+                val scope=row.getString("scope")
+                val rows=row.getJSONArray("models");require(rows.length()<=100)
+                return Session(client,row.getString("email"),ChatGptPlanProtocol.permission(scope),
+                    row.getString("access"),row.getString("refresh"),row.getLong("expiresAt"),
+                    (0 until rows.length()).map{val m=rows.getJSONObject(it);Model(m.getString("slug"),m.getString("name"))},
+                    subject,scope,row.getString("idToken"))
+            }
+        }
     }
     private fun host(context:Context):String=synchronized(hostLock){
         val file=AtomicFile(File(context.noBackupFilesDir,"siwc-host-id-v1"))
@@ -100,13 +118,13 @@ internal object ChatGptPlanTrial {
         require(!source.request(1_048_577L)){"Response too large"}
         return JSONObject(source.readUtf8())
     }
-    suspend fun signIn(context:Context,openBrowser:(String)->Unit,phase:(String)->Unit):Session {
+    suspend fun signIn(context:Context,openBrowser:(String)->Unit,phase:(String)->Unit,prior:Session?=null):Session {
         val host=withContext(Dispatchers.IO){host(context.applicationContext)}
         val server=withContext(Dispatchers.IO){ServerSocket(0,4,InetAddress.getByName("127.0.0.1")).apply{soTimeout=750}}
-        val attempt=ChatGptPlanProtocol.attempt(server.localPort)
+        val attempt=ChatGptPlanProtocol.attempt(server.localPort,prior?.clientId?:ChatGptPlanProtocol.DYNAMIC)
         val grant=try{
             phase("signing-in")
-            openBrowser(ChatGptPlanProtocol.authorization(attempt,host))
+            openBrowser(ChatGptPlanProtocol.authorization(attempt,host,prior?.hint()))
             listen(server,attempt)
         }finally{server.close()}
         phase("verifying")
@@ -118,23 +136,46 @@ internal object ChatGptPlanTrial {
         try{
             val jwks=call(Request.Builder().url(ChatGptPlanProtocol.ISSUER+"/.well-known/jwks.json").build(),::json)
             val claims=ChatGptPlanProtocol.identity(token.getString("id_token"),jwks,grant.clientId,attempt.nonce,System.currentTimeMillis()/1000)
-            val permission=ChatGptPlanProtocol.permission(token.getString("scope"))
+            val subject=claims.getString("sub")
+            require(prior==null||prior.subject==subject){"Account identity changed"}
+            val scopes=token.getString("scope")
+            val permission=ChatGptPlanProtocol.permission(scopes)
             require(token.getString("token_type").equals("Bearer",true))
             val access=token.getString("access_token")
             require(access.isNotBlank())
             val expiry=System.currentTimeMillis()+token.getLong("expires_in").coerceIn(1,3600)*1000
             phase("models")
-            val models=if(permission)call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/models").header("Authorization","Bearer $access").build(),::json)
-                .getJSONArray("models").let{rows->(0 until rows.length()).mapNotNull{i->
-                    val item=rows.getJSONObject(i)
-                    if(item.optString("visibility")!="list")null else Model(item.getString("slug"),item.getString("display_name"))
-                }.filter{it.slug.isNotBlank()&&it.name.isNotBlank()}.distinctBy{it.slug}.take(100)} else emptyList()
-            return Session(grant.clientId,claims.optString("email"),permission,access,refresh,expiry,models)
+            require(!permission||refresh.isNotBlank()){"Renewable grant missing"}
+            val models=if(permission)models(access) else emptyList()
+            return Session(grant.clientId,claims.optString("email"),permission,access,refresh,expiry,models,subject,scopes,token.getString("id_token"))
         }catch(e:Exception){
             withContext(NonCancellable){runCatching{revoke(grant.clientId,refresh)}}
             throw e
         }
     }
+    private suspend fun models(access:String):List<Model> =
+        call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/models").header("Authorization","Bearer $access").build(),::json)
+            .getJSONArray("models").let{rows->(0 until minOf(rows.length(),1000)).mapNotNull{i->
+                val item=rows.getJSONObject(i)
+                if(item.optString("visibility")!="list")null else Model(item.getString("slug"),item.getString("display_name"))
+            }.filter{it.slug.isNotBlank()&&it.name.isNotBlank()}.distinctBy{it.slug}.take(100)}
+    /** Caller serializes refresh and atomically persists the replacement before use. */
+    suspend fun renew(session:Session):Session {
+        check(session.hasCredentials()&&session.permitted)
+        if(session.expiresAt-System.currentTimeMillis()>60_000)return session
+        val token=call(Request.Builder().url(ChatGptPlanProtocol.ISSUER+"/api/accounts/oauth/token")
+            .post(FormBody.Builder().add("grant_type","refresh_token").add("client_id",session.clientId)
+                .add("refresh_token",session.renewable()).add("resource",ChatGptPlanProtocol.RESOURCE).build()).build(),::json)
+        require(token.getString("token_type").equals("Bearer",true))
+        val access=token.getString("access_token");val refresh=token.getString("refresh_token")
+        require(access.isNotBlank()&&refresh.isNotBlank())
+        val scopes=token.optString("scope",session.scopes)
+        return Session(session.clientId,session.email,ChatGptPlanProtocol.permission(scopes),access,refresh,
+            System.currentTimeMillis()+token.getLong("expires_in").coerceIn(1,3600)*1000,session.models,
+            session.subject,scopes,session.hint())
+    }
+    suspend fun refreshModels(session:Session):Session=Session(session.clientId,session.email,session.permitted,
+        session.bearer(),session.renewable(),session.expiresAt,models(session.bearer()),session.subject,session.scopes,session.hint())
     private suspend fun revoke(client:String,refresh:String){
         if(refresh.isBlank())return
         call(Request.Builder().url(ChatGptPlanProtocol.ISSUER+"/api/accounts/oauth/revoke")
@@ -143,11 +184,15 @@ internal object ChatGptPlanTrial {
     suspend fun disconnect(session:Session){revoke(session.clientId,session.renewable())}
     suspend fun test(session:Session,model:String):String {
         require(session.models.any{it.slug==model})
-        val payload=ChatGptPlanProtocol.request(model,JSONArray().put(JSONObject().put("role","user").put("content","Reply with exactly: Aksara connection verified.")))
+        return respond(session,model,JSONArray().put(JSONObject().put("role","user").put("content","Reply with exactly: Aksara connection verified.")))
+    }
+    suspend fun respond(session:Session,model:String,input:JSONArray,onDelta:(String)->Unit={}):String {
+        require(session.models.any{it.slug==model})
+        val payload=ChatGptPlanProtocol.request(model,input)
         return call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/responses")
             .header("Authorization","Bearer "+session.bearer()).post(payload.toString().toRequestBody("application/json".toMediaType())).build()){response->
             val source=requireNotNull(response.body).source()
-            ChatGptPlanProtocol.completedText(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)})
+            ChatGptPlanProtocol.completedText(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)},onDelta)
         }
     }
 }

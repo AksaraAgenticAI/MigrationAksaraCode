@@ -23,3 +23,6 @@ Connection trial now has a process-owned lifecycle, shared live overview status 
 
 ## Seventh checkpoint
 Added signed JWT fixture checks (real RSA signature, tampered claims, wrong audience, nonce, issuer, expiry), strict terminal Responses stream verification with failure and EOF cases, and Dynamic Island active/idle tests. These fixtures do not establish real OpenAI eligibility. Trial intentionally uses memory-only credentials until the owner validates the flow on Android. Do not merge on source alone; full Forge and device validation remain required.
+
+## Eighth checkpoint
+Added versioned encrypted account registry using existing Keystore/AtomicFile/cipher, issued-client and subject binding, rotating refresh exchange, account catalog refresh, and bounded text transport with delta delivery. Updated Cortex source test to assert shared tint and contextual menu. Integration of vault owner and explicit route follows; no live verification claimed.
