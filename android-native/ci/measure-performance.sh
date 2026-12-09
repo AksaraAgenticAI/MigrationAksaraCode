@@ -64,7 +64,7 @@ for repetition in 1 2 3; do
 done
 adb logcat -d -b crash > "$out/crashes.txt"
 python3 - "$out" <<'PY'
-import json, pathlib, re, statistics, sys
+import json, math, pathlib, re, statistics, sys
 root = pathlib.Path(sys.argv[1])
 report = {'method': 'API35 debug emulator, animations 1x; 10 launches per mode; 3 UI rendering trials. Software GPU; no physical-device/battery/voice-quality inference.'}
 for mode in ('cold', 'warm', 'hot'):
@@ -74,8 +74,11 @@ for mode in ('cold', 'warm', 'hot'):
         if 'Status: ok' not in text:
             raise SystemExit(f'{mode}-{i}: launch did not succeed')
         value = re.search(r'^TotalTime: (\d+)', text, re.M)
-        if mode == 'warm' and (root / f'warm-pid-before-{i}.txt').read_text().strip() != (root / f'warm-pid-after-{i}.txt').read_text().strip():
-            raise SystemExit(f'warm-{i}: process changed; sample is not a warm launch')
+        if mode == 'warm':
+            pid_before = (root / f'warm-pid-before-{i}.txt').read_text().strip()
+            pid_after = (root / f'warm-pid-after-{i}.txt').read_text().strip()
+            if not re.fullmatch(r'[1-9][0-9]*', pid_before) or pid_before != pid_after:
+                raise SystemExit(f'warm-{i}: missing or changed process; sample is not a warm launch')
         rows.append(int(value.group(1)) if value else None)
     valid = [v for v in rows if v is not None]
     report[mode] = {'totalTimeMs': rows, 'medianMs': statistics.median(valid) if valid else None,
@@ -83,7 +86,9 @@ for mode in ('cold', 'warm', 'hot'):
 report['streaming'] = []
 for i in range(1, 4):
     trial = json.loads((root / f'streaming-{i}.json').read_text())
-    frames = sorted(trial['frameTotalNs'])
+    frames = sorted(v for v in trial['frameTotalNs'] if v > 0)
+    if not frames:
+        raise SystemExit(f'streaming-{i}: no valid positive frame durations')
     gpu = [v for v in trial['frameGpuNs'] if v >= 0]
     counters = {}
     for name in ('art.gc.gc-count', 'art.gc.gc-time', 'art.gc.bytes-allocated', 'art.gc.bytes-freed'):
@@ -91,7 +96,7 @@ for i in range(1, 4):
         counters[name] = int(after)-int(before) if before is not None and after is not None else None
     report['streaming'].append({'trial': i, 'frames': len(frames),
         'medianMs': statistics.median(frames)/1e6,
-        'p95Ms': frames[min(len(frames)-1, int(len(frames)*.95))]/1e6,
+        'p95Ms': frames[math.ceil(len(frames)*.95)-1]/1e6,
         'gpuMedianMs': statistics.median(gpu)/1e6 if gpu else None,
         'runtimeCounterDeltas': counters,
         'nativeHeapBytes': trial['nativeHeapBytes'], 'javaHeapUsedBytes': trial['javaHeapUsedBytes']})
