@@ -104,6 +104,13 @@ internal object ChatGptPlanProtocol {
         require(claims.getString("sub").isNotBlank())
         return claims
     }
+    fun validateAccessBinding(claims:JSONObject,access:String){
+        val expected=claims.optString("at_hash")
+        if(expected.isNotBlank()){
+            val digest=MessageDigest.getInstance("SHA-256").digest(access.toByteArray(Charsets.US_ASCII))
+            require(MessageDigest.isEqual(expected.toByteArray(),encoded(digest.copyOfRange(0,16)).toByteArray()))
+        }
+    }
     fun request(model:String,input:JSONArray):JSONObject=JSONObject().put("model",model).put("input",input).put("store",false).put("stream",true)
     /** Accept only a real completed Responses text stream. EOF, partial output,
      * failure and unsupported completion never produce verified status. */

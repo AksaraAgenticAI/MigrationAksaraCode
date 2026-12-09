@@ -93,7 +93,7 @@ internal object ChatGptTrialOwner {
     fun switch(account:ChatGptPlanTrial.Session,context:Context){
         if(!account.hasCredentials()){signIn(context,account);return}
         run("models"){
-            val next=withContext(NonCancellable){ChatGptPlanTrial.renew(account).also{
+            val next=withContext(NonCancellable){withTimeout(20_000){ChatGptPlanTrial.renew(account)}.also{
                 // Keep the former active registration active until discovery succeeds.
                 save(ChatGptPlanVault.Snapshot(snapshot.accounts.map{row->if(row.clientId==it.clientId)it else row},snapshot.selected,snapshot.model,snapshot.enabled))
             }}
@@ -105,7 +105,7 @@ internal object ChatGptTrialOwner {
     private suspend fun current():ChatGptPlanTrial.Session{
         val active=requireNotNull(session)
         return withContext(NonCancellable){
-            val next=ChatGptPlanTrial.renew(active)
+            val next=withTimeout(20_000){ChatGptPlanTrial.renew(active)}
             if(next!==active)save(snapshot.replace(next,chosen,enabled&&next.permitted))
             check(next.permitted){"ChatGPT plan permission not granted"}
             next
@@ -194,6 +194,7 @@ internal object ChatGptTrialOwner {
             AksaraButton("Test Connection",{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&trial.chosen.isNotBlank())
             AksaraText("Activation sends eligible text and enabled session memory directly to OpenAI using your ChatGPT plan. Private, attachment, tool and BYOK requests retain existing routing.",size=10f,color=AksaraUnifiedGlass.secondary)
             AksaraButton(if(trial.enabled)"Deactivate" else "Activate", {trial.activate(!trial.enabled)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&(trial.enabled||trial.canActivate()))
+            AksaraButton("Reconnect",{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             AksaraButton("Disconnect",{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
         }
         if(trial.accounts.isNotEmpty()&&trial.accounts.size<8)AksaraButton("Add account",{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)

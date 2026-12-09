@@ -165,9 +165,9 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(bubble,/RoundedCornerShape\(22.dp\)/);
  assert.doesNotMatch(bubble,/\.border\([^\n]*bubbleShape/);
  assert.match(bubble,/else AgentMarkdown\(value.take\(100000\)\)/);
- assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true,onMenu=onMessageMenu\)/);
- assert.match(panel,/CortexAgentBubble\(slot,turn.answer,fromUser=false,status=turn.status,onMenu=onMessageMenu\)/);
- assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true,onMenu=onMessageMenu\)/);
+ assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true,onMenu=\{menu\(/);
+ assert.match(panel,/CortexAgentBubble\(slot,turn.answer,fromUser=false,status=turn.status,onMenu=\{menu\(/);
+ assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true,onMenu=\{menu\(/);
  assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
  assert.doesNotMatch(panel,/Text\("❯ User"/);
  const header=section(panel,'val lastRoute=s.logs.asReversed()','if(busy){');

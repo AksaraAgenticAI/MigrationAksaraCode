@@ -594,7 +594,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val input=when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
     fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
-    var selectedMessageText by remember { mutableStateOf("") }
+    var selectedMessage by remember { mutableStateOf<CortexMessageSelection?>(null) }
     var dialogOrigin by remember { mutableStateOf("") }
     val inputPreferences=remember(context){context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     var extraKeys by remember { mutableStateOf(inputPreferences.getBoolean("extra_keys",false)) }
@@ -702,7 +702,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
             if (nativeSelected) {
-                CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"},onMessageMenu={selectedMessageText=it;dialog="Message Actions"})
+                CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
             } else if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
@@ -766,11 +766,31 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
     }
-    if(dialog=="Message Actions" && browserRequest==null) my.aksara.nativeapp.feature.chat.MessageContextDialog(
-        listOf(my.aksara.nativeapp.feature.chat.MessageContextAction("Copy","copy"){
-            val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Cortex",selectedMessageText))
-        }),onClose={selectedMessageText="";closeDialog()},onSelect={action->action.run();selectedMessageText="";closeDialog()})
+    if(dialog=="Message Actions" && browserRequest==null) selectedMessage?.let{message->
+        val actions=buildList {
+            add(my.aksara.nativeapp.feature.chat.MessageContextAction("Copy","copy"){
+                val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Cortex",message.text))
+            })
+            if(message.fromUser&&selectedSlot==message.slot&&!vm.nativeAgents.isBusy(message.slot))add(my.aksara.nativeapp.feature.chat.MessageContextAction("Reuse","repeat"){setInput(message.text)})
+            if(message.cacheIndex!=null&&message.expectedTurn!=null&&!vm.nativeAgents.isBusy(message.slot)&&!vm.nativeAgents.queueRunning(message.slot))
+                add(my.aksara.nativeapp.feature.chat.MessageContextAction("Delete local copy","trash"){
+                    vm.nativeAgents.deleteLocalMessage(message.slot,message.cacheIndex,message.expectedTurn,message.fromUser)
+                })
+            add(my.aksara.nativeapp.feature.chat.MessageContextAction("Details","info"){selectedMessage=message;dialog="Message Details"})
+        }
+        my.aksara.nativeapp.feature.chat.MessageContextDialog(actions,onClose={selectedMessage=null;closeDialog()},
+            onSelect={action->selectedMessage=null;closeDialog();action.run()})
+    }
+    else if(dialog=="Message Details" && browserRequest==null) CortexModal("Details",onClose={selectedMessage=null;closeDialog()}){
+        selectedMessage?.let{message->
+            Text(if(message.fromUser)"Sent" else "Received",color=uiTextColor(pale))
+            Text(message.slot.label,color=uiTextColor(pale))
+            message.status?.let{Text(it,color=uiTextColor(pale))}
+            message.expectedTurn?.completedAtMs?.let{Text(java.time.Instant.ofEpochMilli(it).toString(),color=uiTextColor(pale))}
+            Text("Delete local copy affects only the encrypted display cache, not the engine session.",color=uiTextColor(pale),fontSize=11.sp)
+        }
+    }
     else if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
         title=dialog.substringAfter("Settings:").let {
             when(dialog) {

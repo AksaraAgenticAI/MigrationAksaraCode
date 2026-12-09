@@ -29,3 +29,6 @@ Added versioned encrypted account registry using existing Keystore/AtomicFile/ci
 
 ## Ninth checkpoint
 Wired encrypted multi-registration owner, explicit activation after completed test, refresh serialization, sign-out with retained registration, account selection, local data erase, provider identity and ordinary Main Chat streaming via canonical coordinator/reducer. Guest/BYOK/Hybrid/local and existing private/tool/attachment routing preserved. Context is bounded and opt-in under existing memory setting; Thinking Mode maps to answer-style instruction, not a claimed API reasoning effort. No gateway token relay or automatic fallback on a plan request. Full end-to-end acceptance remains unverified.
+
+## Tenth checkpoint
+Added route privacy tests, entire sensitive-turn exclusion, access-token at_hash binding when present, explicit reconnect, bounded refresh, Cortex Copy/Reuse/Details and local-cache-only message deletion with row revalidation and atomic persistence. Authoritative engine history is intentionally not rewritten. Real OAuth eligibility, quotas, supported account/model behavior and physical device acceptance remain unverified. No claim of full tool/attachment parity or API reasoning-effort control.

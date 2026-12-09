@@ -142,7 +142,7 @@ private fun AgentField(label:String,value:String,onValue:(String)->Unit) {
 }
 
 @Composable
-internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:()->Unit,onMessageMenu:(String)->Unit={}) {
+internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:()->Unit,onMessageMenu:(CortexMessageSelection)->Unit={}) {
     val controller=vm.nativeAgents
     val s=controller.state(slot)
     val health=vm.slotStatus(slot)
@@ -287,18 +287,22 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
 
         if(!showSettings){
-        val conversation=s.turns.filter{it.workspace==s.workspace&&s.session.isNotEmpty()&&it.session==s.session}
-        val previous=if(!busy&&s.operation=="run"&&conversation.lastOrNull()?.let{it.prompt==s.prompt&&it.answer==s.answer}==true)conversation.dropLast(1) else conversation
-        previous.forEach{turn->
-            CortexAgentBubble(slot,turn.prompt,fromUser=true,onMenu=onMessageMenu)
-            CortexAgentBubble(slot,turn.answer,fromUser=false,status=turn.status,onMenu=onMessageMenu)
+        val conversation=s.turns.withIndex().filter{it.value.workspace==s.workspace&&s.session.isNotEmpty()&&it.value.session==s.session}
+        val current=conversation.lastOrNull()?.takeIf{!busy&&s.operation=="run"&&it.value.prompt==s.prompt&&it.value.answer==s.answer}
+        val previous=if(current!=null)conversation.dropLast(1) else conversation
+        fun menu(text:String,fromUser:Boolean,entry:IndexedValue<CortexNativeTurn>?,status:String?)=
+            onMessageMenu(CortexMessageSelection(slot,text,fromUser,status,entry?.index,entry?.value))
+        previous.forEach{entry->
+            val turn=entry.value
+            CortexAgentBubble(slot,turn.prompt,fromUser=true,onMenu={menu(it,true,entry,turn.status)})
+            CortexAgentBubble(slot,turn.answer,fromUser=false,status=turn.status,onMenu={menu(it,false,entry,turn.status)})
             if(turn.answer.isEmpty()&&turn.status!="Completed")Text(turn.status,color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         if(s.prompt.isNotEmpty()&&s.operation=="run"){
-            CortexAgentBubble(slot,s.prompt,fromUser=true,onMenu=onMessageMenu)
+            CortexAgentBubble(slot,s.prompt,fromUser=true,onMenu={menu(it,true,current,s.status)})
         }
         if(s.answer.isNotEmpty()&&s.operation in setOf("run","test")){
-            CortexAgentBubble(slot,s.answer,fromUser=false,status=if(s.operation=="test")"Verification Response" else null,onMenu=onMessageMenu)
+            CortexAgentBubble(slot,s.answer,fromUser=false,status=if(s.operation=="test")"Verification Response" else null,onMenu={menu(it,false,current,s.status)})
         }
         if(!busy&&s.artifacts.isNotEmpty()){
             Text("Task Artifacts · "+s.artifacts.size,color=uiAccent(),fontSize=12.sp,fontWeight=FontWeight.Medium)

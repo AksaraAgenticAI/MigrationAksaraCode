@@ -143,6 +143,7 @@ internal object ChatGptPlanTrial {
             require(token.getString("token_type").equals("Bearer",true))
             val access=token.getString("access_token")
             require(access.isNotBlank())
+            ChatGptPlanProtocol.validateAccessBinding(claims,access)
             val expiry=System.currentTimeMillis()+token.getLong("expires_in").coerceIn(1,3600)*1000
             phase("models")
             require(!permission||refresh.isNotBlank()){"Renewable grant missing"}

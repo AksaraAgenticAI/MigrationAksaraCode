@@ -18,7 +18,7 @@ data class MessageContextAction(val label:String,val icon:String,val run:()->Uni
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             actions.forEach{action->
-                val ink=if(action.label=="Delete")Color(0xFFE57373) else AksaraUnifiedGlass.primary
+                val ink=if(action.label.startsWith("Delete"))Color(0xFFE57373) else AksaraUnifiedGlass.primary
                 Row(Modifier.fillMaxWidth().height(45.dp).aksaraBouncyClick{onSelect(action)},
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent){

@@ -268,6 +268,28 @@ internal class CortexNativeAgentController(private val app:Application,private v
             update(slot){it.copy(diagnostic=(it.diagnostic+" · Local history not saved").trimStart(' ','·'))}
         }
     }
+    /** Only the encrypted local display cache is mutable here. Never rewrite
+     * an engine's authoritative remote or native session transcript. */
+    fun deleteLocalMessage(slot:CortexSlot,index:Int,expected:CortexNativeTurn,fromUser:Boolean){
+        if(slot==CortexSlot.MAIN||historyReadable[slot]!=true||!historyReady(slot)||isBusy(slot)||queueRunning(slot)||state(slot).pending!=null)return
+        val old=state(slot)
+        if(old.turns.getOrNull(index)!=expected)return
+        val row=if(fromUser)expected.copy(prompt="")else expected.copy(answer="")
+        val turns=old.turns.toMutableList().apply{if(row.prompt.isBlank()&&row.answer.isBlank())removeAt(index)else set(index,row)}
+        val current=old.operation=="run"&&old.turns.indexOfLast{it.workspace==old.workspace&&it.session==old.session}==index&&
+            old.prompt==expected.prompt&&old.answer==expected.answer
+        val job=scope.launch(start=CoroutineStart.LAZY){
+            try{
+                withContext(NonCancellable){
+                    withContext(Dispatchers.IO){history.save(slot,turns)}
+                    update(slot){it.copy(turns=turns,prompt=if(current&&fromUser)"" else it.prompt,answer=if(current&&!fromUser)"" else it.answer)}
+                }
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){update(slot){it.copy(diagnostic="Local message could not be deleted.")}}
+            finally{jobs.remove(slot);changed()}
+        }
+        jobs[slot]=job;changed();job.start()
+    }
     fun clearHistory(slot:CortexSlot){
         if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||queueRunning(slot)||state(slot).pending!=null)return
         val job=scope.launch(start=CoroutineStart.LAZY){
