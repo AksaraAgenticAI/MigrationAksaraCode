@@ -38,7 +38,7 @@ target_link_libraries(aksara_llama_generation_smoke PRIVATE aksara_local_engine)
 if(ANDROID)
     add_library(aksara_local_inference_jni SHARED aksara_local_inference_jni.cpp)
     target_compile_features(aksara_local_inference_jni PRIVATE cxx_std_17)
-    target_link_libraries(aksara_local_inference_jni PRIVATE llama android log)
+    target_link_libraries(aksara_local_inference_jni PRIVATE aksara_local_engine android log)
 endif()
 
 add_executable(aksara_llama_native_smoke aksara_llama_native_smoke.cpp)

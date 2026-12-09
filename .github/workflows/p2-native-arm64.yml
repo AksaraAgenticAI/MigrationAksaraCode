@@ -72,7 +72,10 @@ jobs:
           "$tool/llvm-strip" --strip-debug "$smoke"
           "$tool/llvm-readelf" -h "$jni" | grep -q AArch64
           "$tool/llvm-readelf" -d "$jni" > "$RUNNER_TEMP/llama-dynamic.txt"
-          "$tool/llvm-nm" -D --defined-only "$jni" | grep -q Java_my_aksara_engine_localinference_LlamaCppNative_nativeSystemInfo
+          "$tool/llvm-nm" -D --defined-only "$jni" > "$RUNNER_TEMP/llama-jni-symbols.txt"
+          for symbol in SystemInfo Begin Cancel End Load Generate Unload; do
+            grep -q "Java_my_aksara_engine_localinference_LlamaCppNative_native$symbol$" "$RUNNER_TEMP/llama-jni-symbols.txt"
+          done
           "$tool/llvm-readelf" -h "$smoke" | grep -q AArch64
           for file in "$jni" "$smoke" "$generation"; do
             alignments="$("$tool/llvm-readelf" -lW "$file" | awk '$1 == "LOAD" { print $NF }')"
@@ -86,7 +89,7 @@ jobs:
           done
           mkdir -p build/reports/p2-native/llama
           cp "$jni" "$smoke" "$generation" build/reports/p2-native/llama/
-          cp "$RUNNER_TEMP/llama-dynamic.txt" build/reports/p2-native/llama/
+          cp "$RUNNER_TEMP/llama-dynamic.txt" "$RUNNER_TEMP/llama-jni-symbols.txt" build/reports/p2-native/llama/
           du -b build/reports/p2-native/llama/*.so build/reports/p2-native/llama/aksara_llama_native_smoke build/reports/p2-native/llama/aksara_llama_generation_smoke > build/reports/p2-native/llama/native-binary-sizes.txt
           sha256sum build/reports/p2-native/llama/* > build/reports/p2-native/llama/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

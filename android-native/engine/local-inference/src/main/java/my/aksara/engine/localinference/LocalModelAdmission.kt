@@ -1,0 +1,87 @@
+package my.aksara.engine.localinference
+
+import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
+
+/** A caller must supply an independently reviewed model digest. A matching digest
+ * verifies bytes, not license or publisher trust. Only single-file private GGUFs. */
+internal object LocalModelAdmission {
+    private const val MAX_MODEL_BYTES = 2L * 1024 * 1024 * 1024
+    internal data class Verified(val file: File, val bytes: Long)
+    fun verify(root: File, model: LocalModelDescriptor, checkCancelled: () -> Unit = {}): Verified? {
+        if (model.contextTokens !in 512..2048 ||
+            !model.expectedSha256.matches(Regex("[0-9a-fA-F]{64}"))) return null
+        return try {
+            checkCancelled()
+            val requested = File(model.absolutePath)
+            val privateRoot = root.canonicalFile
+            val canonical = requested.canonicalFile
+            if (!requested.isAbsolute || requested.absoluteFile != canonical ||
+                !canonical.toPath().startsWith(privateRoot.toPath()) || canonical == privateRoot ||
+                !canonical.isFile || !canonical.name.endsWith(".gguf", ignoreCase = true) ||
+                Regex("-[0-9]{5}-of-[0-9]{5}\\.gguf$", RegexOption.IGNORE_CASE).containsMatchIn(canonical.name))
+                return null
+            val length = canonical.length()
+            if (length !in 24L..MAX_MODEL_BYTES) return null
+            val modified = canonical.lastModified()
+            val digest = MessageDigest.getInstance("SHA-256")
+            canonical.inputStream().buffered().use { input ->
+                val header = ByteArray(8)
+                var filled = 0
+                while (filled < header.size) {
+                    val n = input.read(header, filled, header.size - filled)
+                    if (n <= 0) return null
+                    filled += n
+                }
+                if (!header.copyOfRange(0, 4).contentEquals(byteArrayOf(71, 71, 85, 70)) ||
+                    header[4].toInt() !in 2..3 || header.slice(5..7).any { it.toInt() != 0 }) return null
+                digest.update(header)
+                val buffer = ByteArray(128 * 1024)
+                var read = 8L
+                while (true) {
+                    checkCancelled()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    read += n
+                    if (read > length) return null
+                    digest.update(buffer, 0, n)
+                }
+                if (read != length) return null
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+            checkCancelled()
+            if (actual != model.expectedSha256.lowercase(Locale.ROOT) ||
+                canonical.length() != length || canonical.lastModified() != modified ||
+                requested.canonicalFile != canonical) null else Verified(canonical, length)
+        } catch (e: java.io.IOException) { null } catch (e: SecurityException) { null }
+    }
+}
+
+data class LocalResourceSnapshot(
+    val availableBytes: Long,
+    val lowMemory: Boolean,
+    /** Android PowerManager thermal status: 3 = severe. Null means unavailable. */
+    val thermalStatus: Int?,
+    val processors: Int
+)
+
+internal object LocalResourceAdmission {
+    private const val MIB = 1024L * 1024
+    // Conservative admission heuristic, not a measured KV/scratch requirement.
+    // Actual model allocation still needs native checks and physical verification.
+    fun requiredBytes(modelBytes: Long, contextTokens: Int): Long? {
+        if (modelBytes !in 24L..(2L * 1024 * MIB) || contextTokens !in 512..2048) return null
+        return modelBytes + 512 * MIB + contextTokens * 256L * 1024 + 512 * MIB
+    }
+    fun threads(snapshot: LocalResourceSnapshot): Int? =
+        if (snapshot.lowMemory || snapshot.thermalStatus == null ||
+            snapshot.thermalStatus !in 0..2 || snapshot.processors < 1) null
+        else snapshot.processors.coerceIn(1, if (snapshot.thermalStatus == 2) 2 else 4)
+
+    fun admit(modelBytes: Long, contextTokens: Int, snapshot: LocalResourceSnapshot): Int? {
+        val required = requiredBytes(modelBytes, contextTokens) ?: return null
+        if (snapshot.availableBytes < required) return null
+        return threads(snapshot)
+    }
+}
