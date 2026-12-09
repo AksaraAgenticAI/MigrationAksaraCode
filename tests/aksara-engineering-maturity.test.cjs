@@ -180,7 +180,9 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
   assert.match(m,/Modifier.align\(Alignment.Center\).padding\(horizontal=48.dp\)/);
   assert.match(m,/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
-  assert.match(m,/icon="arrow-left",height=44.dp,iconSize=19.dp/);
+  assert.match(m,/Modifier.align\(Alignment.CenterStart\).size\(44.dp\).aksaraBouncyClick/);
+  assert.match(m,/if\(dismiss==null\)onBack\(\) else dismiss\(onBack\)/);
+  assert.match(m,/AksaraIcon\("arrow-left",Modifier.size\(19.dp\)/);
   assert.match(s,/AksaraDialogHeader\(/);
   assert.match(s,/AksaraSettingsCluster \{/);
   assert.match(s,/AksaraCustomize\(customizePage,onPage=/);
@@ -206,7 +208,7 @@ test("New Chat stays in Search while Session management is reached through Memor
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),t=read(main+"feature/today/TutorialScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
-  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=16f\)/);
+  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
   assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
@@ -313,12 +315,13 @@ test("V38 composer keeps one editor across measured inline and expanded modes",(
 test("V39 removes second header and moves voice and adaptive entry points without engine changes",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),u=read(main+"feature/chat/AksaraSettings.kt"),r=read(main+"feature/chat/ReactiveControls.kt");
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
-  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-permission"\)\}/);
+  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null\)\{open\("voice-menu"\)\}/);
+  assert.match(s,/"voice"->open\("voice-permission"\)/);
   assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
-  const account=u.split("val account=LocalAksaraAccount.current")[1].split('uiLabel("Customize"')[0];
+  const account=u.split('AksaraAccountEntry { expanded="account" }')[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
   assert.match(r,/ProviderConnectionStatus.label\(state.providers\)/);
   assert.doesNotMatch(r,/onLongClickLabel="Adaptive AI"|onAdaptive:\(/);

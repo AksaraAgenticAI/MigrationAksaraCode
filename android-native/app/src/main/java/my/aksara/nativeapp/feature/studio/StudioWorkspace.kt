@@ -202,6 +202,7 @@ fun StudioContent() {
     var records by remember{mutableStateOf<List<StudioRecord>>(emptyList())}
     var message by remember{mutableStateOf("")}
     var job by remember{mutableStateOf<Job?>(null)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio",job!=null){job?.cancel()}
     var busy by remember{mutableStateOf(false)}
     var enhanced by remember{mutableStateOf<String?>(null)}
     var enhanceJob by remember{mutableStateOf<Job?>(null)}

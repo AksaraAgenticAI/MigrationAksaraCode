@@ -75,6 +75,7 @@ internal object AdaptiveMenuRoutes {
     var error by remember{mutableStateOf("")}
     var refresh by remember{mutableIntStateOf(0)}
     var job by remember{mutableStateOf<Job?>(null)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Model",job!=null){job?.cancel()}
     val progressFlow=remember{MutableStateFlow<Pair<Long,Long>?>(null)}
     val progress by progressFlow.collectAsState()
     LaunchedEffect(app,refresh){

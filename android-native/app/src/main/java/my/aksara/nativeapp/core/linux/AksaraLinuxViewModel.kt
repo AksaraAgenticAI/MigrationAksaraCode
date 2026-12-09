@@ -118,6 +118,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     fun installKali() {
         if (installed || installing || !bundled) return
         installing = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install","installing")
         installProgress = LinuxInstallProgress(0, "Menyediakan ruang Linux")
         installStatus = installProgress.stage
         problem = null
@@ -152,6 +153,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
                 runCatching { AksaraLinuxBootstrap.done(getApplication()).writeText("[FAILED] Mulakan semula sesi setup untuk cuba lagi.\n") }
             } finally {
                 installing = false
+                my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install",if(installed)"installed" else "idle")
             }
         }
     }

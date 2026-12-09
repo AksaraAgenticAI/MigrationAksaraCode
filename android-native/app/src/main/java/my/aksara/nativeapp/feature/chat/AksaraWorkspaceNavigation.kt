@@ -41,11 +41,11 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
         val sharedPosition=LocalWorkspaceSelection.current
-        val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=spring(dampingRatio=.88f,stiffness=650f),label="workspace selection")
+        val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
         val thumbWidth=maxWidth/2
         Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.15f)))
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
-            listOf("Chat","Linux").forEachIndexed { index,label ->
+            listOf("Chat","Code").forEachIndexed { index,label ->
                 val selected=(index==1)==linux
                 Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                     .aksaraMotionClick(selected=selected,onClick={
@@ -78,12 +78,35 @@ internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
 
+/** UI callback registry only. Existing jobs remain execution owners. */
+internal class WorkspaceCancellationRegistry {
+    private data class Entry(val owner:Any,val stop:()->Unit)
+    private val entries=mutableStateMapOf<String,Entry>()
+    fun register(label:String,owner:Any,stop:()->Unit){entries[label]=Entry(owner,stop)}
+    fun unregister(label:String,owner:Any){if(entries[label]?.owner===owner)entries.remove(label)}
+    fun available(label:String)=entries.containsKey(label)
+    fun stop(label:String){entries[label]?.stop?.invoke()}
+}
+internal val LocalWorkspaceCancellation=staticCompositionLocalOf<WorkspaceCancellationRegistry?>{null}
+
+@Composable internal fun RegisterWorkspaceCancellation(label:String,active:Boolean,onStop:()->Unit){
+    val registry=LocalWorkspaceCancellation.current
+    val owner=remember{Any()}
+    val latest by rememberUpdatedState(onStop)
+    DisposableEffect(registry,label,active){
+        if(active)registry?.register(label,owner){latest()}
+        onDispose{registry?.unregister(label,owner)}
+    }
+}
+
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
+    if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
+    if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux","Installing Runtime"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{add(WorkspaceActivity("Model",it.replaceFirstChar{ch->ch.uppercase()}+" Model"))}
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status
@@ -132,6 +155,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 
 /** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
 @Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit){
+    val cancellations=LocalWorkspaceCancellation.current
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader("Live Execution",onClose)
@@ -143,6 +167,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                         AksaraText(operation.label,Modifier.weight(1f),size=13f,weight=550)
                         AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                        if(cancellations?.available(operation.label)==true) AksaraButton("Stop",{cancellations.stop(operation.label)},height=36.dp,size=11f)
                     }
                 }
             }

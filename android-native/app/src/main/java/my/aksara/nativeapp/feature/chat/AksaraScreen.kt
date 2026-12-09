@@ -118,6 +118,12 @@ const val WelcomeText = "Good to see you, curious mind."
     var activePlugins by remember { mutableStateOf<List<ActiveOfficialSkill>>(emptyList()) }
     var pluginLoading by remember { mutableStateOf(false) }
     var dashboardRefreshing by remember { mutableStateOf(false) }
+    val cancellations=remember{WorkspaceCancellationRegistry()}
+    DisposableEffect(cancellations,uploadJob){
+        val job=uploadJob
+        if(job!=null)cancellations.register("Attachments",job){job.cancel()}
+        onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
+    }
     val liveActivity=activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
@@ -357,8 +363,8 @@ const val WelcomeText = "Good to see you, curious mind."
     val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val ambientAnchor=state.messages.lastOrNull()?.id
     var ambientReplyVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(ambientEpoch,state.loaded,state.busy,ambientAnchor,state.memoryEnabled,currentPage,todayOpen,overlayVisible,cameraVisionOpen,pendingMcp,pendingRemoteSelection.isNotEmpty(),attachmentLoading) {
-        if(currentPage!=chatPage||todayOpen||overlayVisible||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading){
+    LaunchedEffect(ambientEpoch,state.loaded,state.busy,ambientAnchor,state.memoryEnabled,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp,pendingRemoteSelection.isNotEmpty(),attachmentLoading) {
+        if(currentPage!=chatPage||todayOpen||overlayVisible||islandOpen||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading){
             vm.ambient.freezeVisible(ambientEpoch)
             return@LaunchedEffect
         }
@@ -395,7 +401,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -538,6 +544,11 @@ const val WelcomeText = "Good to see you, curious mind."
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
           onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop,onRefreshActivity={dashboardRefreshing=it})
       }
+      if((overlayVisible||linuxDialogVisible)&&!todayOpen&&!cameraVisionOpen&&!islandOpen&&liveActivity.isNotEmpty()) {
+          CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
+              Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=4.dp)) { WorkspaceLiveActivity(false,state,vm::stop) }
+          }
+      }
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
       BackHandler(enabled=islandOpen){islandOpen=false}
       if(islandOpen) CompositionLocalProvider(LocalBackdrop provides islandScene) {
@@ -667,6 +678,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val context = LocalContext.current
     val listenScope=rememberCoroutineScope()
     val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
+    RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
     LaunchedEffect(listen.error){listen.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()}}
     LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
