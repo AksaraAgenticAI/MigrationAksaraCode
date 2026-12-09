@@ -10,6 +10,13 @@ const plan=(purpose)=>({purpose,task:purpose==="health"?"health":"general",effor
 async function post(path,payload){
  const response=await fetch(base+"/.netlify/functions/"+path,{method:"POST",headers:{"Content-Type":"application/json","Origin":origin},body:JSON.stringify(payload),signal:AbortSignal.timeout(34000),redirect:"error"});
  const body=await response.text();
+ if(!response.ok){
+  let data={};try{data=JSON.parse(body);}catch(_){}
+  const known=["NATIVE_MAINTENANCE","NATIVE_PROVIDER_UNAVAILABLE","NATIVE_PROVIDER_RATE_LIMIT","NATIVE_SHARED_GUARD_UNAVAILABLE","NATIVE_SHARED_RATE_LIMIT","NATIVE_INGRESS_RATE_LIMIT","NATIVE_UNAVAILABLE","STREAM_INTERRUPTED"];
+  const code=known.includes(data.code)?data.code:"unclassified";
+  const attempts=Array.isArray(data.attempts)?data.attempts.slice(0,16).map(a=>({provider:providers.includes(a.provider)?a.provider:"other",status:Number(a.status)||0})):[];
+  console.error(JSON.stringify({http:response.status,code,attempts,retryAfterSeconds:Math.max(0,Number(data.retryAfterSeconds)||0)}));
+ }
  assert.ok(response.ok,path+" HTTP "+response.status);
  return {body,contentType:response.headers.get("content-type")||""};
 }
@@ -31,6 +38,7 @@ function checkReply(data){
  assert.equal(health.skillContextRevision,1,"Native Skill Plugins context contract not yet deployed");
  assert.equal(health.providerHealthRevision,3,"Unknown provider health contract");
  assert.equal(health.nativeParityRevision,3);
+ assert.equal(health.postForgeRepairRevision,1,"Post-Forge gateway repair not yet deployed");
  assert.ok(Array.isArray(health.freeModels?.models),"OpenRouter catalogue contract missing");
  assert.ok(Array.isArray(health.providers),"Provider health contract missing");
  if(contractOnly){console.log("Native gateway release contract verified");return;}

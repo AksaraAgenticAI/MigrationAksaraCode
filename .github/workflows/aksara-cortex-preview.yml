@@ -389,6 +389,7 @@ jobs:
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
+          python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json
           inventory_mode=()
           if [[ "$AKSARA_BUILD_FULL" == true ]]; then
             cp "$apk" delivery/Aksara-Full-arm64.apk
@@ -422,7 +423,7 @@ jobs:
             done
             cp -a android-native/engine/chess/build/test-results/test delivery/unit-test-results/engine-chess
           fi
-          (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
+          (cd delivery && sha256sum -- *.apk *.tar.gz APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt local-generative-apk.json release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
       - name: Build Basic APK from the same verified workstation and signing identity
         if: env.AKSARA_BUILD_FULL == 'true'
         working-directory: android-native
@@ -471,6 +472,7 @@ jobs:
             "$signer" sign --ks "$ks" --ks-key-alias "$CORTEX_KEY_ALIAS" --ks-pass env:CORTEX_KEYSTORE_PASSWORD --key-pass env:CORTEX_KEY_PASSWORD --out "$signed" "$apk"
             mv "$signed" "$apk"
           fi
+          python3 ci/verify_local_generative_apk.py "$apk" --enabled > ../delivery/basic-local-generative-apk.json
           cp "$apk" ../delivery/Aksara-Basic-arm64.apk
           full=../delivery/Aksara-Full-arm64.apk
           "$signer" verify --print-certs "$apk" > ../delivery/BASIC-APK-SIGNATURE.txt
@@ -481,7 +483,7 @@ jobs:
           stat -c "%n: %s bytes" "$full" "$apk"
           python3 ci/verify_dual_distribution.py "$full" "$apk" "$tag"
           python3 ci/inventory_release_payload.py --apk "$apk" --source-commit "$GITHUB_SHA" --output ../delivery/basic-inventory
-          (cd ../delivery && sha256sum -- *.apk *.tar.gz *APK-SIGNATURE.txt *APK-METADATA.txt SOURCE-COMMIT.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt basic-inventory/release-payload-inventory.json basic-inventory/release-payload-inventory.csv > SHA256SUMS)
+          (cd ../delivery && sha256sum -- *.apk *.tar.gz *APK-SIGNATURE.txt *APK-METADATA.txt SOURCE-COMMIT.txt local-generative-apk.json basic-local-generative-apk.json release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt basic-inventory/release-payload-inventory.json basic-inventory/release-payload-inventory.csv > SHA256SUMS)
           echo "Basic APK: $(stat -c %s "$apk") bytes; Full APK: $(stat -c %s "$full") bytes" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

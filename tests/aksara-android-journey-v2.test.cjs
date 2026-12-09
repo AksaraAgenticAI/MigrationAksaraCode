@@ -241,13 +241,16 @@ test("Ambient library is local, exactly 3000 unique utterances in the locked cat
   const counts=Object.fromEntries([...new Set(rows.map(row=>row[1]))].map(category=>[category,rows.filter(row=>row[1]===category).length]));
   assert.deepEqual(counts,{temporal:350,philosophy:300,emotional:300,health:250,creative:250,science:250,weather:200,prayer:200,humour:200,memory:150,continuity:150,calendar:150,session:100,device:100,reflection:50});
 });
-test("Ambient opens on application foreground and never enters the persisted transcript",()=>{
+test("Ambient opens on fresh task entry and never enters the persisted transcript",()=>{
   const src=path.dirname(vmPath);
   const ambient=fs.readFileSync(path.join(src,"AmbientIntelligence.kt"),"utf8");
   const screen=fs.readFileSync(path.join(src,"AksaraScreen.kt"),"utf8");
   const vm=fs.readFileSync(vmPath,"utf8");
   assert.match(ambient,/Application\.ActivityLifecycleCallbacks/);
-  assert.match(ambient,/!activity\.isChangingConfigurations/);
+  assert.match(ambient,/entry\.started\(activity is my\.aksara\.nativeapp\.MainActivity\)/);
+  assert.match(ambient,/entry\.destroyed\(activity is my\.aksara\.nativeapp\.MainActivity,activity\.isFinishing,activity\.isChangingConfigurations,activity\.isTaskRoot\)/);
+  assert.match(ambient,/if\(main&&finishing&&!changingConfigurations&&taskRoot\)opened=false/);
+  assert.match(ambient,/override fun onActivityStopped\(activity:Activity\)\{\}/);
   assert.match(ambient,/AmbientController/);
   assert.match(ambient,/"ambient\/sentences-ms\.tsv"/);
   assert.match(ambient,/"ambient\/sentences-en\.tsv"/);

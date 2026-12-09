@@ -31,6 +31,7 @@ test("gateway health does not use Web handler",async()=>{
  assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");
  assert.equal(data.providers.length,9);for(const id of ["apisfreellm","kilo"])assert.ok(data.providers.some(p=>p.id===id));
  assert.equal(data.providerHealthRevision,3);
+ assert.equal(data.postForgeRepairRevision,1);
  assert.ok(Array.isArray(data.freeModels.models));
 });
 

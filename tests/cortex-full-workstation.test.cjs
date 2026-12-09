@@ -287,3 +287,9 @@ test('Hermes bytecode uses canonical installed path and retains isolated compila
   assert.match(build,/--invalidation-mode", "unchecked-hash"/);
   assert.match(build,/offline-repair-smoke\.txt/);
 });
+
+test('Final Cortex APK verifies the approved native inference payload before publication',()=>{
+  assert.ok(wf.includes('python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json'));
+  assert.ok(wf.includes('python3 ci/verify_local_generative_apk.py "$apk" --enabled > ../delivery/basic-local-generative-apk.json'));
+  assert.ok(wf.includes('SOURCE-COMMIT.txt local-generative-apk.json basic-local-generative-apk.json'));
+});

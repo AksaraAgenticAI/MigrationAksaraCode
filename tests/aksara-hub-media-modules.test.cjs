@@ -14,7 +14,9 @@ test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",(
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
  for(const label of labels.slice(4)) assert.ok(hub.includes('HubDestination("'+label+'"'));
- assert.match(hub,/preferredHeight=390\.dp/);
+ assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
+ assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
+ assert.match(hub,/padding\(AksaraSpacing\.dialogPadding\)/);
  assert.doesNotMatch(destinations,/"external-home"/);
  assert.ok(hub.includes('HubDestination("Video Editor","","video","video-editor")'));
  assert.ok(hub.includes('HubDestination("Music Player","","audio","music-player")'));
