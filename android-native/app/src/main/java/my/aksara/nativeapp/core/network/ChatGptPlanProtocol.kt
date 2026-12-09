@@ -131,10 +131,11 @@ internal object ChatGptPlanProtocol {
                     val failure=ChatGptPlanFailure.parse(200,JSONObject().put("error",detail),"")
                     throw failure
                 }
-                "response.incomplete"->error("Response incomplete")
+                "response.incomplete"->throw ChatGptStreamFailure("Response incomplete")
             }
         }
-        check(completed&&output.isNotBlank()){"Response did not complete"}
+        if(!completed)throw ChatGptStreamFailure("Stream ended before completion")
+        if(output.isBlank())throw ChatGptStreamFailure("Completed response contained no text")
         return output.toString()
     }
 }

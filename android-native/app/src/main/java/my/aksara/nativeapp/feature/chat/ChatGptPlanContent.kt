@@ -14,6 +14,8 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatGptPlanTrial
 import my.aksara.nativeapp.core.network.ChatGptPlanVault
 import my.aksara.nativeapp.core.network.ChatGptPlanFailure
+import my.aksara.nativeapp.core.network.ChatGptPlanTransition
+import my.aksara.nativeapp.core.network.ChatGptStreamFailure
 import org.json.JSONArray
 
 /** One process owner serializes authentication, refresh, selection and inference.
@@ -76,6 +78,7 @@ internal object ChatGptTrialOwner {
             catch(e:TimeoutCancellationException){diagnostic="Operation timed out"}
             catch(e:CancellationException){throw e}
             catch(e:ChatGptPlanFailure){diagnostic=e.message.orEmpty()}
+            catch(e:ChatGptStreamFailure){diagnostic=e.message.orEmpty()}
             catch(_:Exception){diagnostic="Connection not verified"}
         }
         job=next
@@ -96,18 +99,16 @@ internal object ChatGptTrialOwner {
         next.start()
     }
     private suspend fun validateAndActivate(candidate:ChatGptPlanTrial.Session,model:String){
-        require(candidate.permitted&&candidate.hasCredentials()&&candidate.models.any{it.slug==model})
         NativeRuntimeBus.publish("chatgpt.plan","testing")
-        // A failed candidate never overwrites the last working model/activation.
-        try{ChatGptPlanTrial.test(candidate,model)}catch(e:ChatGptPlanFailure){
+        val next=try{
+            ChatGptPlanTransition.validate(snapshot,candidate,model){account,slug->ChatGptPlanTrial.test(account,slug);Unit}
+        }catch(e:ChatGptPlanFailure){
             // Quota/admission failures are account-wide; an unsupported candidate alone is not.
             if(candidate.clientId==session?.clientId&&e.pause.isNotBlank())recordFailure(e)
             throw e
         }
-        ensureActiveContext()
-        save(snapshot.replace(candidate,model,true,""))
+        save(next)
     }
-    private suspend fun ensureActiveContext(){currentCoroutineContext().ensureActive()}
     fun signIn(context:Context,prior:ChatGptPlanTrial.Session?=null){
         if(prior==null&&accounts.size>=8)return
         val app=context.applicationContext
@@ -117,13 +118,16 @@ internal object ChatGptTrialOwner {
             },prior)
             // Only an issued client ID identifies a registration; never merge on email.
             val oldModel=chosen
-            try{save(snapshot.replace(next,"",false,""))}
+            val stageOnly=session!=null&&session?.clientId!=next.clientId
+            val priorRoute=routeSelected
+            try{save(if(stageOnly)snapshot.stage(next) else snapshot.replace(next,"",false,
+                if(priorRoute)"Checking account" else ""))}
             catch(e:Exception){withContext(NonCancellable){runCatching{ChatGptPlanTrial.disconnect(next)}};throw e}
             if(next.permitted){
                 NativeRuntimeBus.publish("chatgpt.plan","models")
                 val ready=ChatGptPlanTrial.refreshModels(next)
                 val model=oldModel.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
-                save(snapshot.replace(ready,model,false,""))
+                save(if(stageOnly)snapshot.stage(ready) else snapshot.replace(ready,model,false,if(priorRoute)"Model not verified" else ""))
                 if(model.isNotBlank())validateAndActivate(ready,model)
             }
         }
@@ -145,10 +149,12 @@ internal object ChatGptTrialOwner {
         if(!account.hasCredentials()||!account.permitted){signIn(context,account);return}
         run("models"){
             val next=withContext(NonCancellable){ChatGptPlanTrial.renew(account).also{
-                save(ChatGptPlanVault.Snapshot(snapshot.accounts.map{row->if(row.clientId==it.clientId)it else row},snapshot.selected,snapshot.model,snapshot.enabled,snapshot.blocked))
+                if(it.clientId==snapshot.selected)save(snapshot.replace(it,chosen,enabled&&it.permitted,blocked))
+                else save(snapshot.stage(it))
             }}
             val ready=ChatGptPlanTrial.refreshModels(next)
             val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
+            if(ready.clientId!=snapshot.selected)save(snapshot.stage(ready))
             if(model.isNotBlank())validateAndActivate(ready,model)
         }
     }
@@ -217,13 +223,13 @@ internal object ChatGptTrialOwner {
             val text=ChatGptPlanTrial.respond(active,model,input,onDelta)
             status=describe()
             return model to text
-        }catch(e:ChatGptPlanFailure){recordFailure(e);throw e}
+        }catch(e:ChatGptPlanFailure){diagnostic=e.message.orEmpty();recordFailure(e);throw e}
+        catch(e:ChatGptStreamFailure){diagnostic=e.message.orEmpty();throw e}
         finally{inFlight=false}
     }
     private suspend fun recordFailure(e:ChatGptPlanFailure){
         if(e.pause.isNotBlank()&&routeSelected&&blocked.isBlank()){
             save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,chosen,false,e.pause))
-            diagnostic=""
         }
         status=if(blocked.isNotBlank())blocked else if(e.pause.isNotBlank())e.pause else e.message.orEmpty()
     }
@@ -254,14 +260,14 @@ internal object ChatGptTrialOwner {
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=idle){trial.switch(account,context)},
                     verticalAlignment=Alignment.CenterVertically){
                     val sameEmail=trial.accounts.count{it.email==account.email}>1
-                    val label=account.email.ifBlank{"ChatGPT account"}+if(sameEmail)" · Account "+(trial.accounts.indexOf(account)+1) else ""
+                    val label=account.email.ifBlank{"ChatGPT account"}+if(sameEmail)" · "+account.registrationLabel() else ""
                     AksaraText(label,Modifier.weight(1f),size=12f)
                     AksaraText(if(selected)"Default" else if(account.hasCredentials())"Connected" else "Signed out",size=10f,color=AksaraUnifiedGlass.secondary)
                 }
                 if(account.hasCredentials())AksaraButton("Disconnect",{trial.disconnect(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
                 else AksaraButton("Remove local registration",{trial.removeSignedOut(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
             }
-            if(trial.accounts.size<8)AksaraButton("Add account",{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+            if(trial.accounts.size<8)AksaraButton("Use another account",{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
         }else if(page=="diagnostics"){
             AksaraButton("Back",{page="main"},Modifier.fillMaxWidth(),height=34.dp)
             AksaraText(trial.status,size=12f)

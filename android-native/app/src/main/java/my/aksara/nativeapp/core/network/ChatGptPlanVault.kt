@@ -17,8 +17,16 @@ import org.json.JSONObject
 internal class ChatGptPlanVault(context:Context){
     class Snapshot(val accounts:List<ChatGptPlanTrial.Session> = emptyList(),val selected:String="",val model:String="",val enabled:Boolean=false,val blocked:String=""){
         val active get()=accounts.firstOrNull{it.clientId==selected}
+        private fun upsert(session:ChatGptPlanTrial.Session):List<ChatGptPlanTrial.Session> =
+            if(accounts.any{it.clientId==session.clientId})accounts.map{if(it.clientId==session.clientId)session else it}
+            else accounts+session
         fun replace(session:ChatGptPlanTrial.Session,model:String=this.model,enabled:Boolean=this.enabled,blocked:String=this.blocked):Snapshot =
-            Snapshot(accounts.filterNot{it.clientId==session.clientId}+session,session.clientId,model,enabled,blocked)
+            Snapshot(upsert(session),session.clientId,model,enabled,blocked)
+        /** Stage another registration without changing the selected account or its activation. */
+        fun stage(session:ChatGptPlanTrial.Session):Snapshot {
+            require(session.clientId!=selected)
+            return Snapshot(upsert(session),selected,model,enabled,blocked)
+        }
         override fun toString()="[SIWC registry redacted]"
     }
     private val file=AtomicFile(File(context.applicationContext.noBackupFilesDir,"chatgpt-plan-v1.enc"))

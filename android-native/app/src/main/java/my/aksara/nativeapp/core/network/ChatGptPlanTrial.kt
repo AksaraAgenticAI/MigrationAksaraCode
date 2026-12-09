@@ -21,8 +21,8 @@ import kotlin.coroutines.resumeWithException
 /** Device-local official OSS transport. Credentials never leave OpenAI's endpoints. */
 internal object ChatGptPlanTrial {
     private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS)
-        .callTimeout(100,TimeUnit.SECONDS).build()
+        .retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(120,TimeUnit.SECONDS)
+        .callTimeout(150,TimeUnit.SECONDS).build()
     private val hostLock=Any()
     data class Model(val slug:String,val name:String)
     class Session internal constructor(val clientId:String,val email:String,val permitted:Boolean,
@@ -32,7 +32,8 @@ internal object ChatGptPlanTrial {
         internal fun renewable()=refresh
         internal fun hasCredentials()=access.isNotBlank()&&refresh.isNotBlank()
         internal fun hint()=identityToken
-        internal fun signedOut()=Session(clientId,email,false,"","",0,emptyList(),subject,"",identityToken)
+        internal fun signedOut()=Session(clientId,email,false,"","",0,emptyList(),subject,"","")
+        internal fun registrationLabel():String="Account "+java.security.MessageDigest.getInstance("SHA-256").digest(clientId.toByteArray(Charsets.UTF_8)).take(4).joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
         internal fun encode()=JSONObject().put("clientId",clientId).put("email",email).put("subject",subject)
             .put("scope",scopes).put("access",access).put("refresh",refresh).put("idToken",identityToken)
             .put("expiresAt",expiresAt).put("models",JSONArray().apply{models.forEach{put(JSONObject().put("slug",it.slug).put("name",it.name))}})
@@ -102,9 +103,10 @@ internal object ChatGptPlanTrial {
         }
     private suspend fun <T> call(request:Request,read:(Response)->T):T=suspendCancellableCoroutine{cont->
         val call=http.newCall(request)
+        if(request.url.encodedPath!="/v1/responses")call.timeout().timeout(30,TimeUnit.SECONDS)
         cont.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
-            override fun onFailure(call:Call,e:java.io.IOException){if(cont.isActive)cont.resumeWithException(IllegalStateException("OpenAI connection failed"))}
+            override fun onFailure(call:Call,e:java.io.IOException){if(cont.isActive)cont.resumeWithException(ChatGptStreamFailure(if(e is java.io.InterruptedIOException)"OpenAI connection timed out" else "OpenAI connection failed"))}
             override fun onResponse(call:Call,response:Response){
                 try{
                     val value=response.use{r->
@@ -113,6 +115,8 @@ internal object ChatGptPlanTrial {
                     }
                     if(cont.isActive)cont.resume(value)
                 }catch(e:ChatGptPlanFailure){if(cont.isActive)cont.resumeWithException(e)}
+                catch(e:ChatGptStreamFailure){if(cont.isActive)cont.resumeWithException(e)}
+                catch(e:java.io.InterruptedIOException){if(cont.isActive)cont.resumeWithException(ChatGptStreamFailure("OpenAI response timed out"))}
                 catch(_:Exception){if(cont.isActive)cont.resumeWithException(IllegalStateException("OpenAI request failed"))}
             }
         })
