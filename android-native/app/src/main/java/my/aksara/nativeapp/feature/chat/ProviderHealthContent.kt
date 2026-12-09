@@ -226,11 +226,11 @@ private fun healthSummary(detail:ProviderHealthDetail?,status:String):String {
 }
 
 /** Same agent evidence source for overview and detail, with no extra inference. */
-@Composable internal fun rememberAgentHealth(enabled:Boolean):Pair<String,String>{
+@Composable internal fun rememberAgentHealth(enabled:Boolean,poll:Boolean=true):Pair<String,String>{
     val context=LocalContext.current
     var opencodeEvidence by remember(context){mutableStateOf("Checking")}
     var hermesEvidence by remember(context){mutableStateOf("Checking")}
-    LaunchedEffect(context,enabled){
+    LaunchedEffect(context,enabled,poll){
         if(!enabled)return@LaunchedEffect
         while(true){
             val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
@@ -262,6 +262,7 @@ private fun healthSummary(detail:ProviderHealthDetail?,status:String):String {
             }
             opencodeEvidence=health["opencode"]?: "Unknown"
             hermesEvidence=health["hermes"]?: "Unknown"
+            if(!poll)break
             kotlinx.coroutines.delay(5000)
         }
     }

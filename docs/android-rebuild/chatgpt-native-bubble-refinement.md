@@ -11,3 +11,6 @@ Canonical per-message deletion through existing mutation coordinator and encrypt
 
 ## Third checkpoint
 Adaptive overview uses real free provider health counts, installed model state, and shared agent installation evidence. ChatGPT remains Not connected and Alibaba Incoming. Cortex shares the material token without changing its engine controls. Updated tests for new menu contract and common 40% tint. Remaining: official OAuth, dynamic-island auth lifecycle, logo visual review, Cortex context menu (engine history semantics), device validation.
+
+## Fourth checkpoint
+Overview reads a single agent snapshot; recurring filesystem reads remain detail-only. Updated performance contract retains this invariant. Cortex uses existing global modal focus and shared Copy action; no destructive remote engine-history mutation is claimed. Alibaba preserves the existing mark and adjusts optical inset, not an independently verified replacement logo. Existing full Forge workflow enabled for this branch. Official docs explicitly separate mobile identity HTTPS App Links from OSS plan registration HTTP loopback on 127.0.0.1, with issued client ID, state/nonce/PKCE, validated ID-token signature and granted scope. Do not substitute identity-only login. Live eligibility and full credential lifecycle remain unverified.

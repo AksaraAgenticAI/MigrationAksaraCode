@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,7 +16,7 @@ data class MessageContextAction(val label:String,val icon:String,val run:()->Uni
 
 @Composable internal fun MessageContextDialog(actions:List<MessageContextAction>,onClose:()->Unit,onSelect:(MessageContextAction)->Unit){
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
-        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             actions.forEach{action->
                 val ink=if(action.label=="Delete")Color(0xFFE57373) else AksaraUnifiedGlass.primary
                 Row(Modifier.fillMaxWidth().height(45.dp).aksaraBouncyClick{onSelect(action)},

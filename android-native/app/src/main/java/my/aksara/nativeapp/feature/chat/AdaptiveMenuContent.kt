@@ -53,7 +53,7 @@ internal object AdaptiveMenuRoutes {
     LaunchedEffect(app){
         try{localRows=LocalChatRuntime.models(app)}catch(e:CancellationException){throw e}catch(_:Exception){localFailed=true}
     }
-    val agents=rememberAgentHealth(true).toList()
+    val agents=rememberAgentHealth(true,poll=false).toList()
     val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
     val verifiedFree=state.providerHealth?.connectedCount
     val readyFree=state.providerHealth?.readyCount

@@ -53,7 +53,7 @@ private fun AgentMarkdown(value:String) {
 /** Lightweight translucent bubbles over the existing blurred Cortex surface.
  * Keep user prompts selectable and engine replies in the existing Markdown renderer. */
 @Composable
-private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null){
+private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
     val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
     val bubbleShape=RoundedCornerShape(22.dp)
@@ -70,7 +70,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 Text(name,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.heading)
             }
             AksaraGlassSurface(
-                modifier=Modifier.width(bubbleWidth),
+                modifier=Modifier.width(bubbleWidth).then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick={onMenu(value)},onClick={}) else Modifier),
                 radius=22.dp,
                 shape=bubbleShape,
                 role=LiquidGlassRole.Bubble,
@@ -142,7 +142,7 @@ private fun AgentField(label:String,value:String,onValue:(String)->Unit) {
 }
 
 @Composable
-internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:()->Unit) {
+internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:()->Unit,onMessageMenu:(String)->Unit={}) {
     val controller=vm.nativeAgents
     val s=controller.state(slot)
     val health=vm.slotStatus(slot)
@@ -290,15 +290,15 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         val conversation=s.turns.filter{it.workspace==s.workspace&&s.session.isNotEmpty()&&it.session==s.session}
         val previous=if(!busy&&s.operation=="run"&&conversation.lastOrNull()?.let{it.prompt==s.prompt&&it.answer==s.answer}==true)conversation.dropLast(1) else conversation
         previous.forEach{turn->
-            CortexAgentBubble(slot,turn.prompt,fromUser=true)
-            CortexAgentBubble(slot,turn.answer,fromUser=false,status=turn.status)
+            CortexAgentBubble(slot,turn.prompt,fromUser=true,onMenu=onMessageMenu)
+            CortexAgentBubble(slot,turn.answer,fromUser=false,status=turn.status,onMenu=onMessageMenu)
             if(turn.answer.isEmpty()&&turn.status!="Completed")Text(turn.status,color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         if(s.prompt.isNotEmpty()&&s.operation=="run"){
-            CortexAgentBubble(slot,s.prompt,fromUser=true)
+            CortexAgentBubble(slot,s.prompt,fromUser=true,onMenu=onMessageMenu)
         }
         if(s.answer.isNotEmpty()&&s.operation in setOf("run","test")){
-            CortexAgentBubble(slot,s.answer,fromUser=false,status=if(s.operation=="test")"Verification Response" else null)
+            CortexAgentBubble(slot,s.answer,fromUser=false,status=if(s.operation=="test")"Verification Response" else null,onMenu=onMessageMenu)
         }
         if(!busy&&s.artifacts.isNotEmpty()){
             Text("Task Artifacts · "+s.artifacts.size,color=uiAccent(),fontSize=12.sp,fontWeight=FontWeight.Medium)

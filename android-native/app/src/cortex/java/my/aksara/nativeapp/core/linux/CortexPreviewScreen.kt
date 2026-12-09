@@ -594,6 +594,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val input=when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
     fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
+    var selectedMessageText by remember { mutableStateOf("") }
     var dialogOrigin by remember { mutableStateOf("") }
     val inputPreferences=remember(context){context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     var extraKeys by remember { mutableStateOf(inputPreferences.getBoolean("extra_keys",false)) }
@@ -701,7 +702,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
             HorizontalDivider(color=glassEdge.copy(alpha=.45f))
             if (nativeSelected) {
-                CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"})
+                CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"},onMessageMenu={selectedMessageText=it;dialog="Message Actions"})
             } else if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
@@ -765,7 +766,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
     }
-    if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
+    if(dialog=="Message Actions" && browserRequest==null) my.aksara.nativeapp.feature.chat.MessageContextDialog(
+        listOf(my.aksara.nativeapp.feature.chat.MessageContextAction("Copy","copy"){
+            val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Cortex",selectedMessageText))
+        }),onClose={selectedMessageText="";closeDialog()},onSelect={action->action.run();selectedMessageText="";closeDialog()})
+    else if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
         title=dialog.substringAfter("Settings:").let {
             when(dialog) {
                 "Settings:Runtime" -> "System Monitor"
