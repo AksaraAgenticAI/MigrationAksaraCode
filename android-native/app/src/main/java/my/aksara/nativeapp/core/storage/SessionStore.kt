@@ -124,13 +124,13 @@ class SessionStore(context: Context) {
         if (!file.baseFile.exists()&&!File(file.baseFile.path+".bak").exists()) return@withContext SessionSnapshot(emptyList())
         val payload = readEncrypted(file)
         // A previous experimental snapshot may have written an object; retain compatibility.
-        val rows = if (payload.trimStart().startsWith("[")) JSONArray(payload)
-            else JSONObject(payload).getJSONArray("messages")
-        val embedded = if (payload.trimStart().startsWith("[")) emptyList()
-            else JSONObject(payload).optJSONArray("sessionStarts")?.let { saved ->
-                (0 until saved.length()).map { saved.optString(it) }
-            } ?: emptyList()
-        val messages = (0 until rows.length()).map { rows.getJSONObject(it) }.map {
+        val envelope = if (payload.trimStart().startsWith("[")) null else JSONObject(payload)
+        val rows = envelope?.getJSONArray("messages") ?: JSONArray(payload)
+        val embedded = envelope?.optJSONArray("sessionStarts")?.let { saved ->
+            (0 until saved.length()).map { saved.optString(it) }
+        } ?: emptyList()
+        val messages = (0 until rows.length()).map { index ->
+            val it = rows.getJSONObject(index)
             Message(it.getString("id"), it.getString("role"), it.getString("text"), it.getLong("at"),
                 it.optBoolean("incomplete"), it.optString("provider").takeIf { id ->
                     !it.isNull("provider") && id.isNotBlank() && id != "null"
