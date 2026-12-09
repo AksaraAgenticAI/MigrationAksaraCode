@@ -32,12 +32,14 @@ internal fun McpPluginsDialog(onClose: () -> Unit) {
     var customOpen by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (customOpen) customOpen = false else onClose() }
     androidx.activity.compose.BackHandler(enabled = customOpen) { customOpen = false }
-    AksaraGlassModal(onClose = onClose, preferredHeight = 520.dp) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    AksaraGlassModal(onClose = onClose, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
+        Column(Modifier.fillMaxWidth().then(if(customOpen) Modifier.fillMaxHeight() else Modifier)
+            .padding(AksaraSpacing.dialogPadding), verticalArrangement = Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if (customOpen) "Custom MCP" else "MCP Plugins", onBack = back)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val rowHeight = ((maxHeight - 36.dp - 28.dp) / 7).coerceIn(34.dp, 44.dp)
-                Column(Modifier.fillMaxSize().then(if (customOpen) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().then(if(customOpen) Modifier.weight(1f) else Modifier)) {
+                val count=McpPublicCatalog.entries.count { it.id != "public-huggingface" }.coerceAtLeast(1)
+                val rowHeight = ((maxHeight - 36.dp - 4.dp*count) / count).coerceIn(34.dp, 44.dp)
+                Column(Modifier.fillMaxWidth().then(if (customOpen) Modifier.fillMaxHeight().verticalScroll(rememberScrollState()) else Modifier)) {
                     McpAdaptiveContent(customOpen, { customOpen = true }, rowHeight)
                 }
             }

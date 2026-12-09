@@ -10,7 +10,7 @@ import java.util.Locale
  * The same JSON is loaded by the server. Explicit simple module questions can
  * be answered locally, even when production Netlify is on an older release. */
 internal object AksaraIntelligenceV8 {
-    private val moduleIds=setOf("linux","explorer","monitor","research","media","today","voice","studio","chat","providers","privacy","design","chess","brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents")
+    private val moduleIds=setOf("linux","explorer","monitor","research","media","today","voice","studio","chat","providers","privacy","design","chess","brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","forge","local-llm")
     private val simple=Regex("^(?:apa (?:itu|fungsi|beza|perbezaan|maksud)|apakah (?:fungsi|perbezaan)|bezakan|bandingkan|terangkan|jelaskan|kenalkan|what is|difference between)\\b",RegexOption.IGNORE_CASE)
     private val exclusion=Regex("\\b(?:terkini|sekarang|status|versi|harga|ujian|benchmark|prestasi|kenapa|mengapa|bagaimana|cara|tutorial|kod|skrip|bina|buat|reka|lakonan|puisi|cerita|terjemah|sumber|web|internet|berapa|adakah|bolehkah|kelemahan|risiko|cadang|optimum|install|pasang)\\b",RegexOption.IGNORE_CASE)
     data class Entry(val id:String,val title:String,val facts:List<String>,val aliases:List<String> = emptyList())
@@ -27,7 +27,7 @@ internal object AksaraIntelligenceV8 {
             Entry(id,title,(0 until minOf(facts.length(),5)).map{facts.optString(it).take(500)}.filter{it.isNotBlank()},row.optJSONArray("aliases")?.let{a->(0 until minOf(a.length(),24)).map{a.optString(it)}.filter{it.isNotBlank()}}.orEmpty())
         }.filter{it.facts.isNotEmpty()}
     }
-    private val explicitAliases=setOf("brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents")
+    private val explicitAliases=setOf("brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","forge","local-llm")
     private fun names(entry:Entry):List<String>{
         val short=when(entry.id){"monitor"->"system monitor";"research"->"deep research";"media"->"media engine";"explorer"->"aksara explorer";"linux"->"aksara linux";else->entry.title}
         return (listOf(entry.title,short)+(if(entry.id in explicitAliases)entry.aliases else emptyList()))
@@ -43,6 +43,9 @@ internal object AksaraIntelligenceV8 {
         val q=question.trim()
         // Exact topic-only requests are safe offline facts, not runtime observations.
         val topic=LocalJourneyMatcher.normalize(q)
+        if(topic in setOf("forge","aksara forge")){
+            return entries(raw).firstOrNull{it.id=="forge"}?.facts?.joinToString("\n\n")
+        }
         if(topic in setOf("kali linux","aksara kali linux","aksara linux","apa itu kali linux","apa itu aksara kali linux","terangkan kali linux","jelaskan kali linux")){
             val e=entries(raw).firstOrNull{it.id=="linux"}?:return null
             return "**"+e.title+"**\n"+e.facts.joinToString("\n\n")+"\n\nStatus pemasangan sebenar boleh disemak dengan status Linux."
@@ -61,6 +64,43 @@ internal object AksaraIntelligenceV8 {
         if(rest.split(Regex("\\s+")).any{it.isNotBlank()&&it !in allowed})return null
         val intro=if(compare)"Bezanya terletak pada peranan masing-masing dalam ekosistem Aksara Android.\n\n" else ""
         return intro+hits.joinToString("\n\n"){e->"**"+e.title+"**\n"+e.facts.joinToString(" ")}+"\n\nMaklumat ini daripada registri projek dalam APK, bukan ukuran status langsung. ⚙️📚"
+    }
+    /** Exact self-inventory intent, deliberately not a general search classifier. */
+    fun inventoryIntent(question:String):String? {
+        if(question.contains('\n')||question.length>180)return null
+        val q=question.lowercase(Locale.ROOT).trim().trimEnd('?','!','.')
+            .replace(Regex("\\s+")," ")
+        if(q in setOf("senaraikan semua kemampuan kau sekarang","senarai kemampuan kau","apa kemampuan kau","apa kemampuan kau sekarang","apakah kemampuan kau","apakah kemampuan kau sekarang","apa yang kau boleh buat","senaraikan kemampuan aksara","senaraikan semua kemampuan aksara","what can you do","list your capabilities"))return "capabilities"
+        if(q in setOf("apa itu aksara ai llm","aksara ai llm","apakah model ai offline yang disokong oleh aksara","model ai offline","model offline aksara","senaraikan model offline","what local models are supported"))return "models"
+        return null
+    }
+
+    /** Reuse the actual bundled corpus, model catalogue and current provider snapshot.
+     * Configured and source-present are not equivalent to operational verification. */
+    suspend fun inventory(app:android.app.Application,question:String,raw:String,state:ChatState):String? {
+        val kind=inventoryIntent(question)?:return null
+        if(kind=="models"){
+            val rows=try{LocalChatRuntime.models(app)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){return "Katalog model setempat tidak dapat dibaca. Semak Aksara AI LLM dalam Settings."}
+            return buildString{
+                append("**Aksara AI LLM**\nModel GGUF dimuat turun atas tindakan pengguna. Inferens local tidak mempunyai fallback cloud.\n\n")
+                rows.forEach{row->
+                    append("- "+row.candidate.name+" · "+row.candidate.tier+" · "+row.candidate.sizeLabel+" · ")
+                    append(when{row.selected->"Default";row.installed->"Installed";row.available->"Download";else->row.status.ifBlank{"Unavailable"}}+"\n")
+                }
+                append("\nStatus daripada pengurus model dalam build ini, bukan ujian inferens.")
+            }
+        }
+        return buildString{
+            append("**Kemampuan Aksara dalam build ini**\n\n")
+            append(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Chat | Linux · Cortex Ubuntu ARM64\n" else "Chat | Linux\n")
+            append(if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Native Core aktif dalam build.\n\n" else "Native Core tidak diaktifkan dalam build.\n\n")
+            append("**Modul yang direkodkan dalam APK**\n")
+            entries(raw).filter{it.id!="forge"}.forEach{append("- "+it.title+"\n")}
+            append("\n**Provider dan tools (snapshot semasa)**\n")
+            if(state.capabilities.isEmpty())append("Manifest gateway belum tersedia.\n")
+            else state.capabilities.distinctBy{it.provider to it.name}.forEach{append("- "+it.provider+" · "+it.name+": "+(if(it.configured)"Configured" else "Not enabled")+"\n")}
+            append("\nAlibaba Cloud: Incoming. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
+        }
     }
     fun followUp(question:String,priorQuestion:String,raw:String):String?{
         val q=LocalJourneyMatcher.normalize(question)
