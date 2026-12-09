@@ -1060,6 +1060,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
     suspend fun deleteSession(startId: String): Boolean = sessionMutations.deleteSession(startId)
+    suspend fun deleteMessage(id:String):Boolean {
+        val removed=sessionMutations.deleteMessage(id)
+        if(removed){journeyGeneration++;ambient.state.value?.let{ambient.hide(it.epoch)}}
+        return removed
+    }
     suspend fun importSessions(content: String): Int = sessionMutations.importSessions(content)
 
     suspend fun saveOfflineDraft(text:String):Boolean = withContext(Dispatchers.Main.immediate) {

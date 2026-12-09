@@ -479,7 +479,7 @@ const val WelcomeText = "Good to see you, curious mind."
             exportSelectedSessionId = startId
             exportPicker.launch(if (startId == null) "aksara-sesi.json" else "aksara-sesi-pilihan.json")
         },
-        onDeleteSession = vm::deleteSession,
+        onDeleteSession = vm::deleteSession, onDeleteMessage=vm::deleteMessage,
         onImportSessions = { importPicker.launch(arrayOf("application/json","text/plain")) },
         onEditAndSend = { id,q -> vm.forkAndSendFrom(id,q).also{if(it)clearPlugins()} },
         onBranch = { id -> vm.forkFrom(id).also{if(it)clearPlugins()} }, onRegenerate = vm::regenerateFrom,
@@ -643,6 +643,7 @@ const val WelcomeText = "Good to see you, curious mind."
     onBranch: (String)->Boolean = {false}, onRegenerate: (String)->Boolean = {false},
     onExportSessions: ()->Unit = {}, onImportSessions: ()->Unit = {},
     onExportSession: (String?)->Unit = {}, onDeleteSession: suspend (String)->Boolean = { false },
+    onDeleteMessage:suspend(String)->Boolean={false},
     onSaveDraft: suspend(String)->Boolean = { false },
     onRemoveDraft: suspend(String)->Boolean = { false },
     onEraseLocal: suspend()->Boolean = { false },
@@ -880,6 +881,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
+        if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
@@ -942,8 +944,15 @@ const val WelcomeText = "Good to see you, curious mind."
                                             !message.text.contains("[Lampiran: ") && !state.busy) ({
                                             editingId=message.id;draft=message.text;autoFollow=true
                                         }) else null,
-                                        onDetails=if(message.role=="assistant" && !message.incomplete &&
-                                            !state.busy && message.provider != null) ({
+                                        onDelete=if(!state.busy&&!message.incomplete) ({
+                                            jumpScope.launch {
+                                                if(onDeleteMessage(message.id)) {
+                                                    if(listen.activeId==message.id)listen.stop()
+                                                    if(editingId==message.id){editingId=null;draft=""}
+                                                }
+                                            }
+                                        }) else null,
+                                        onDetails=if(!message.incomplete) ({
                                             selectedResponseId=message.id
                                             open("response-details")
                                         }) else null,
@@ -953,7 +962,9 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
-                                    if(ambientEnabled) ambientOpening?.takeIf{it.anchor==message.id}?.let{AmbientBubbles(it,fixedTimestamp)}
+                                    if(ambientEnabled) ambientOpening?.takeIf{it.anchor==message.id}?.let{opening->
+                                        Column(Modifier.fillMaxWidth().padding(top=14.dp)){AmbientBubbles(opening,fixedTimestamp)}
+                                    }
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
@@ -1186,9 +1197,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
             wide=studio||video,minimum=if(ai)220.dp else 170.dp)
-        val timestamp=fixedTimestamp?:message.at
-        val date=remember(timestamp){ChatDateFormatter.format(Instant.ofEpochMilli(timestamp))}
-        val time=remember(timestamp){ChatTimeFormatter.format(Instant.ofEpochMilli(timestamp))}
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
@@ -1248,27 +1256,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                 }
             }
         }
-    }
-}
-@Composable private fun ChatBubbleIconAction(icon:String,label:String,onClick:()->Unit,showLabel:Boolean=false) {
-    val description=when(label) {
-        "Copy"->uiLabel("Copy","Salin")
-        "Reuse"->uiLabel("Reuse","Guna semula")
-        "Edit"->uiLabel("Edit","Edit")
-        "Branch"->uiLabel("Branch","Cabang")
-        else->label
-    }
-    Row(
-        Modifier.defaultMinSize(minWidth=if(showLabel)when(label){"Reuse","Branch"->56.dp;"Copy"->48.dp;"Edit"->46.dp;else->48.dp}else 30.dp,minHeight=34.dp)
-            .clip(CircleShape)
-            .semantics { contentDescription=description; role=androidx.compose.ui.semantics.Role.Button }
-            .clickable(onClick=onClick)
-            .padding(horizontal=if(showLabel)4.dp else 0.dp),
-        verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=if(showLabel)Arrangement.spacedBy(5.dp) else Arrangement.Center
-    ) {
-        AksaraIcon(icon,Modifier.size(15.dp),AksaraUnifiedGlass.secondary)
-        if(showLabel) AksaraText(label,size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,readable=true,maxLines=1,softWrap=false)
     }
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
