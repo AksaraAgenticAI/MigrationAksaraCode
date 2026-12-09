@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
-  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' }}
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' }}
 jobs:
   source-check:
     runs-on: ubuntu-latest

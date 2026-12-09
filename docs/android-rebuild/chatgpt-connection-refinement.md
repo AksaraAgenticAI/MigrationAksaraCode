@@ -1,0 +1,4 @@
+# Aksara ChatGPT Connection Refinement
+Physical PR144 report: official Connected App Limits admission, real response, selected model activation reset, stale activity, duplicate registrations after clear data.
+Use existing OSS OAuth, preserve Guest/BYOK/Hybrid and encrypted vault. Decouple selection from activation: validate candidate and commit only after completed inference; no explicit Activate on ordinary screen. Connection consent is required on official sign-in. Keep old registration identity when disconnecting. Clear data destroys local identity; no unsupported remote deletion or quota bypass. Main composer returns to attachment, text, Intelligence Pulse #1, mic, send, no divider. Existing global glass and motion preserved.
+First checkpoint: owner completion handler, automatic model validation/activation, account management, minimal settings and composer vector. Pending: stop control, provider logo, SSE and regression contract audit, real-device validation.
