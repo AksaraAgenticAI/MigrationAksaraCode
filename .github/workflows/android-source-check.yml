@@ -308,7 +308,25 @@ jobs:
           if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
 
-      - name: Compile and test opt-in local generative adapter
+      - name: Verify default APK excludes the local generative runtime
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        run: |
+          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --disabled
+      - name: Compile, test and package opt-in local generative adapter
         if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
         working-directory: android-native
-        run: ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=true :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LocalChatRouteTest'
+        run: |
+          ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=true :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LocalChatRouteTest'
+          ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=true :app:assembleDebug
+      - name: Verify actual opt-in APK native payload and notice
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        run: |
+          mkdir -p "$RUNNER_TEMP/local-generative-evidence"
+          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        with:
+          name: aksara-local-generative-apk-evidence
+          path: ${{ runner.temp }}/local-generative-evidence/
+          if-no-files-found: error
+          retention-days: 30
