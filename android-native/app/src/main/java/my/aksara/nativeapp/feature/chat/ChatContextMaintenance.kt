@@ -62,12 +62,22 @@ internal class ChatContextMaintenance(
         isCurrentRequest: () -> Boolean
     ) {
         // Review is separate from the answer: no replacement of a successful reply.
-        val audit=AksaraReflection.audit(question,finished)
-        var updated=AksaraReflection.record(savedContext,audit)
-        if(BuildConfig.NATIVE_CORE_ENABLED){
-            val experience=(mutable.value.archive.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
-            updated=NativeEvolution.cultivate(updated,question,experience,finished)
+        val contextAtStart=savedContext
+        val archiveAtStart=mutable.value.archive
+        val prepared=withContext(Dispatchers.Default) {
+            val audit=AksaraReflection.audit(question,finished)
+            var candidate=AksaraReflection.record(contextAtStart,audit)
+            if(BuildConfig.NATIVE_CORE_ENABLED){
+                val experience=(archiveAtStart.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
+                candidate=NativeEvolution.cultivate(candidate,question,experience,finished)
+            }
+            audit to candidate
         }
+        // The existing request owner still controls persistence. A suspended
+        // preparation must not overwrite context changed by another operation.
+        if(!isCurrentRequest() || savedContext != contextAtStart)return
+        val audit=prepared.first
+        var updated=prepared.second
         var proposed=false
         if(!hasPersonalSession&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
             updated=AksaraContinuousLearning.attempted(updated)
