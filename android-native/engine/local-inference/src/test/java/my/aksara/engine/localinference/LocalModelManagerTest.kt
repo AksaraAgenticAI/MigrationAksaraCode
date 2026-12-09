@@ -1,0 +1,64 @@
+package my.aksara.engine.localinference
+
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class LocalModelManagerTest {
+    private val bytes = byteArrayOf(71,71,85,70,3,0,0,0) + ByteArray(32)
+    private val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private val revision = "a".repeat(40)
+    private val fixture = LocalModelManifest("fixture",revision,
+        "https://huggingface.co/owner/model/resolve/$revision/model.gguf",
+        "Apache-2.0",sha,bytes.size.toLong(),512)
+
+    @Test fun explicitDownloadSelectionSurvivesNewManagerAndRemovalRequiresDeselect() = runBlocking {
+        val root = java.nio.file.Files.createTempDirectory("aksara-model-manager").toFile()
+        try {
+            val catalog = LocalModelCatalog(listOf(fixture))
+            val manager = LocalModelManager(root,catalog)
+            val progress = mutableListOf<Pair<Long,Long>>()
+            assertNull(manager.selectedDescriptor())
+            assertTrue(manager.install("unknown",{_,_->}) { error("unapproved source") } is LocalInferenceResult.Failure)
+            val result = manager.install("fixture",{ done,total -> progress.add(done to total) }) {
+                ByteArrayInputStream(bytes)
+            } as LocalInferenceResult.Success
+            assertEquals(listOf(0L to bytes.size.toLong(),bytes.size.toLong() to bytes.size.toLong()),progress)
+            assertTrue(manager.states().single().installed)
+            assertFalse(manager.states().single().selected)
+            assertNull(manager.selectedDescriptor())
+            assertTrue(manager.select("fixture") is LocalInferenceResult.Success)
+            val reopened = LocalModelManager(root,catalog)
+            assertEquals(result.value,reopened.selectedDescriptor())
+            assertTrue(reopened.states().single().selected)
+            assertTrue(reopened.remove("fixture") is LocalInferenceResult.Failure)
+            File(result.value.absolutePath).writeBytes(bytes.copyOf(10))
+            assertNull(reopened.selectedDescriptor())
+            assertTrue(reopened.remove("fixture") is LocalInferenceResult.Failure)
+            assertTrue(reopened.clearSelection() is LocalInferenceResult.Success)
+            assertTrue(reopened.remove("fixture") is LocalInferenceResult.Success)
+            assertFalse(reopened.states().single().installed)
+            assertNull(reopened.selectedDescriptor())
+        } finally { root.deleteRecursively() }
+        Unit
+    }
+
+    @Test fun rejectsUnpinnedCatalogAndForeignRedirects() {
+        assertTrue(LocalModelDownload.isPinnedSource(fixture))
+        assertFalse(LocalModelDownload.isPinnedSource(fixture.copy(sourceUrl=fixture.sourceUrl.replace(revision,"main"))))
+        assertFalse(LocalModelDownload.isPinnedSource(fixture.copy(sourceUrl=fixture.sourceUrl.replace("huggingface.co","other.test"))))
+        assertFalse(LocalModelDownload.allowedRedirect(URI("https://huggingface.co.evil.test/file")))
+        assertFalse(LocalModelDownload.allowedRedirect(URI("https://hf.co@evil.test/file")))
+        assertFalse(LocalModelDownload.allowedRedirect(URI("http://huggingface.co/file")))
+        assertFalse(LocalModelDownload.allowedRedirect(URI("https://huggingface.co:8443/file")))
+        assertTrue(LocalModelDownload.allowedRedirect(URI("https://cas-bridge.xethub.hf.co/file?signature=abc")))
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalModelCatalog(listOf(fixture.copy(sourceUrl="https://example.org/file.gguf")))
+        }
+        assertTrue(LocalModelCatalog(emptyList()).available().isEmpty())
+    }
+}

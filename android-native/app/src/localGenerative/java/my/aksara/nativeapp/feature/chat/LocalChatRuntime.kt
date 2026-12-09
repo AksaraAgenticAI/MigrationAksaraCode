@@ -11,24 +11,35 @@ import kotlinx.coroutines.sync.withLock
  * approved import/activation operation; no implicit model discovery or downloads. */
 internal object LocalChatRuntime {
     private val owner = Mutex()
-    private var selected: LocalModelDescriptor? = null
+    // Production choices remain unlocked. Populate only after model approval;
+    // the CI Qwen fixture is not an implicitly approved application model.
+    private val catalog = LocalModelCatalog(emptyList())
+    private fun manager(app: Application) = LocalModelManager(AndroidLocalInference.privateModelRoot(app), catalog)
 
-    suspend fun activate(app: Application, manifest: LocalModelManifest,
-                         open: () -> java.io.InputStream): LocalChatRoute.Result = owner.withLock {
+    suspend fun models(app: Application): List<LocalModelState> = owner.withLock { manager(app).states() }
+
+    suspend fun download(app: Application, modelId: String, onProgress: (Long, Long) -> Unit):
+        LocalInferenceResult<LocalModelDescriptor> = owner.withLock {
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
-            return@withLock LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
-        val installed = AndroidLocalInference.modelStore(app).importApproved(manifest, open)
-        if (installed !is LocalInferenceResult.Success)
-            return@withLock LocalChatRoute.Result(error = "Import model gagal.")
-        // Keep selection independent from resident weights. Each turn releases
-        // its model before leaving the request owner, including Stop.
-        selected = installed.value
-        LocalChatRoute.Result(answer = "Model disahkan dan dipilih untuk sesi proses ini.")
+            return@withLock LocalInferenceResult.Failure(LocalInferenceError.UNSUPPORTED_ABI)
+        manager(app).download(modelId, onProgress)
+    }
+
+    suspend fun activate(app: Application, modelId: String): LocalInferenceResult<Unit> = owner.withLock {
+        manager(app).select(modelId)
+    }
+
+    suspend fun deactivate(app: Application): LocalInferenceResult<Unit> = owner.withLock {
+        manager(app).clearSelection()
+    }
+
+    suspend fun remove(app: Application, modelId: String): LocalInferenceResult<Unit> = owner.withLock {
+        manager(app).remove(modelId)
     }
 
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
         owner.withLock {
-            val model = selected ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
+            val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
             if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
                 return@withLock LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
             if (!LlamaCppNative.isAvailable())

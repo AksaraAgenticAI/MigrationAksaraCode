@@ -42,6 +42,11 @@ class LocalModelStore(private val root: File) {
     companion object { private val importLock = Mutex() }
 
     suspend fun importApproved(manifest: LocalModelManifest, open: () -> InputStream): LocalInferenceResult<LocalModelDescriptor> =
+        importApproved(manifest, { _, _ -> }, open)
+
+    /** Progress is transfer progress, not a verified-installation signal. */
+    suspend fun importApproved(manifest: LocalModelManifest, onProgress: (Long, Long) -> Unit,
+                               open: () -> InputStream): LocalInferenceResult<LocalModelDescriptor> =
         importLock.withLock {
             withContext(Dispatchers.IO) {
                 if (!manifest.valid()) return@withContext LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
@@ -55,6 +60,7 @@ class LocalModelStore(private val root: File) {
                     val descriptor = LocalModelDescriptor(target.path, hash, manifest.contextTokens)
                     if (target.exists()) {
                         val verified = LocalModelAdmission.verify(canonical, descriptor) { ensureActive() }
+                        if (verified?.bytes == manifest.bytes) onProgress(manifest.bytes, manifest.bytes)
                         return@withContext if (verified?.bytes == manifest.bytes) LocalInferenceResult.Success(descriptor)
                             else LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
                     }
@@ -64,6 +70,8 @@ class LocalModelStore(private val root: File) {
                     val tmp = File.createTempFile(".import-", ".gguf", canonical)
                     staging = tmp
                     var total = 0L
+                    var reported = 0L
+                    onProgress(0, manifest.bytes)
                     open().use { source ->
                         FileOutputStream(tmp).use { dest ->
                             val buffer = ByteArray(128 * 1024)
@@ -75,6 +83,10 @@ class LocalModelStore(private val root: File) {
                                     return@withContext LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
                                 dest.write(buffer, 0, n)
                                 total += n
+                                if (total - reported >= 1024L * 1024 || total == manifest.bytes) {
+                                    onProgress(total, manifest.bytes)
+                                    reported = total
+                                }
                             }
                             dest.fd.sync()
                         }
