@@ -149,10 +149,9 @@ internal object ChatGptPlanTrial {
             require(access.isNotBlank())
             ChatGptPlanProtocol.validateAccessBinding(claims,access)
             val expiry=System.currentTimeMillis()+token.getLong("expires_in").coerceIn(1,3600)*1000
-            phase("models")
             require(!permission||refresh.isNotBlank()){"Renewable grant missing"}
-            val models=if(permission)models(access) else emptyList()
-            return Session(grant.clientId,claims.optString("email"),permission,access,refresh,expiry,models,subject,scopes,token.getString("id_token"))
+            // Save the validated grant before catalog discovery. A temporary model-list failure must not revoke an otherwise valid registration.
+            return Session(grant.clientId,claims.optString("email"),permission,access,refresh,expiry,emptyList(),subject,scopes,token.getString("id_token"))
         }catch(e:Exception){
             withContext(NonCancellable){runCatching{revoke(grant.clientId,refresh)}}
             throw e

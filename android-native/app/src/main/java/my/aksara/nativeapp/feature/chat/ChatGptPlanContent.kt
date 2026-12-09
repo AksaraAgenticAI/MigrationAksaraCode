@@ -44,6 +44,7 @@ internal object ChatGptTrialOwner {
         blocked.isNotBlank()->blocked
         session==null||session?.hasCredentials()!=true->"Not connected"
         session?.permitted!=true->"Plan usage disabled"
+        session?.models?.isEmpty()==true->"Models not verified"
         enabled->"Active"
         verifiedClient==session?.clientId&&verifiedModel==chosen->"Inference verified"
         else->"Permission granted"
@@ -70,7 +71,7 @@ internal object ChatGptTrialOwner {
         val next=scope.launch(start=CoroutineStart.LAZY){
             NativeRuntimeBus.publish("chatgpt.plan",phase)
             try{block()}catch(e:CancellationException){status="Cancelled";throw e}
-            catch(e:ChatGptPlanFailure){status=if(e.pause.isNotBlank())e.pause else e.message.orEmpty()}
+            catch(e:ChatGptPlanFailure){status=if(blocked.isNotBlank())blocked else if(e.pause.isNotBlank())e.pause else e.message.orEmpty()}
             catch(_:Exception){status="Connection not verified"}
             finally{
                 NativeRuntimeBus.publish("chatgpt.plan","idle")
@@ -93,12 +94,29 @@ internal object ChatGptTrialOwner {
             try{save(snapshot.replace(next,next.models.firstOrNull()?.slug.orEmpty(),false,""))}
             catch(e:Exception){withContext(NonCancellable){runCatching{ChatGptPlanTrial.disconnect(next)}};throw e}
             verifiedClient="";verifiedModel="";status=describe()
+            if(next.permitted){
+                NativeRuntimeBus.publish("chatgpt.plan","models")
+                val ready=ChatGptPlanTrial.refreshModels(next)
+                save(snapshot.replace(ready,ready.models.firstOrNull()?.slug.orEmpty(),false,""))
+                status=describe()
+            }
+        }
+    }
+    fun refreshCatalog(){
+        run("models"){
+            val active=current()
+            val ready=ChatGptPlanTrial.refreshModels(active)
+            val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
+            val retain=enabled&&model==chosen&&model.isNotBlank()
+            save(snapshot.replace(ready,model,retain,blocked))
+            if(!retain){verifiedClient="";verifiedModel=""}
+            status=describe()
         }
     }
     fun switch(account:ChatGptPlanTrial.Session,context:Context){
-        if(!account.hasCredentials()){signIn(context,account);return}
+        if(!account.hasCredentials()||!account.permitted){signIn(context,account);return}
         run("models"){
-            val next=withContext(NonCancellable){withTimeout(20_000){ChatGptPlanTrial.renew(account)}.also{
+            val next=withContext(NonCancellable){ChatGptPlanTrial.renew(account).also{
                 // Keep the former active registration active until discovery succeeds.
                 save(ChatGptPlanVault.Snapshot(snapshot.accounts.map{row->if(row.clientId==it.clientId)it else row},snapshot.selected,snapshot.model,snapshot.enabled,snapshot.blocked))
             }}
@@ -215,6 +233,7 @@ internal object ChatGptTrialOwner {
                     if(trial.chosen==model.slug)AksaraText("Default",size=10f,color=AksaraUnifiedGlass.secondary)
                 }
             }
+            AksaraButton("Refresh Models",{trial.refreshCatalog()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted)
             AksaraButton("Test Connection",{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&trial.chosen.isNotBlank())
             AksaraText("Activation sends eligible text and enabled session memory directly to OpenAI using your ChatGPT plan. Private, attachment, tool and BYOK requests retain existing routing.",size=10f,color=AksaraUnifiedGlass.secondary)
             AksaraButton(if(trial.routeSelected)"Deactivate" else "Activate", {trial.activate(!trial.routeSelected)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&(trial.routeSelected||trial.canActivate()))
