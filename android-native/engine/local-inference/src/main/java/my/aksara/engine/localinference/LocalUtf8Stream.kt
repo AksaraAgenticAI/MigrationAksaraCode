@@ -17,7 +17,8 @@ internal class LocalUtf8Stream {
         check(!finished)
         require(bytes.size in 1..65536 && bytesSeen <= 65536 - bytes.size)
         bytesSeen += bytes.size
-        val input = ByteBuffer.wrap(carry + bytes)
+        // Native callback bytes are consumed synchronously; avoid a copy when no scalar is split.
+        val input = ByteBuffer.wrap(if (carry.isEmpty()) bytes else carry + bytes)
         val chars = CharBuffer.allocate(input.remaining() + 2)
         val status = decoder.decode(input, chars, false)
         if (status.isError) status.throwException()
