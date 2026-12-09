@@ -56,7 +56,8 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
 }
 
 Output Engine::generate(const std::string& prompt, int max_output_tokens, float temperature,
-                        std::atomic_bool& stop) {
+                        std::atomic_bool& stop, int threads,
+                        const std::function<bool(const char*, size_t)>& on_piece) {
     if (aborted(&stop)) return fail(Status::cancelled);
     if (!model_) return fail(Status::model_not_loaded);
     if (prompt.empty() || prompt.size() > max_prompt_bytes || prompt.find('\0') != std::string::npos ||
@@ -77,8 +78,10 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
         params.n_ctx = static_cast<uint32_t>(context_tokens_);
         params.n_batch = static_cast<uint32_t>(std::min(context_tokens_, 128));
         params.n_ubatch = params.n_batch;
-        params.n_threads = threads_;
-        params.n_threads_batch = threads_;
+        const int actual_threads = threads == 0 ? threads_ : std::min(threads, threads_);
+        if (actual_threads < 1 || actual_threads > 4) return fail(Status::invalid_request);
+        params.n_threads = actual_threads;
+        params.n_threads_batch = actual_threads;
         params.offload_kqv = false;
         params.op_offload = false;
         params.abort_callback = aborted;
@@ -131,6 +134,8 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
                 return fail(Status::runtime_error);
             out.text.append(piece.data(), static_cast<size_t>(size));
             ++out.generated_tokens;
+            if (size > 0 && on_piece && !on_piece(piece.data(), static_cast<size_t>(size)))
+                return fail(Status::cancelled);
             if (i + 1 < max_output_tokens &&
                 llama_decode(ctx.get(), llama_batch_get_one(&token, 1)) != 0)
                 return fail(aborted(&stop) ? Status::cancelled : Status::runtime_error);

@@ -37,15 +37,15 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
     // A cancelled waiter signals the native operation, then structured scope
     // joins the worker before releasing the serialized owner/ticket.
     private suspend fun <T> nativeCall(block: (Long) -> T): T {
-        val ticket = LlamaCppNative.nativeBegin()
+        val ticket = LlamaCppNative.begin()
         check(ticket != 0L) { "Native owner unavailable." }
         try {
             return coroutineScope {
                 val worker = async(Dispatchers.IO) { block(ticket) }
                 try { worker.await() }
-                finally { if (!worker.isCompleted) LlamaCppNative.nativeCancel(ticket) }
+                finally { if (!worker.isCompleted) LlamaCppNative.cancel(ticket) }
             }
-        } finally { LlamaCppNative.nativeEnd(ticket) }
+        } finally { LlamaCppNative.end(ticket) }
     }
 
     override suspend fun loadModel(model: LocalModelDescriptor): LocalInferenceResult<Unit> = lock.withLock {
@@ -59,19 +59,22 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
             ?: return@withLock failure(LocalInferenceError.INSUFFICIENT_MEMORY)
         active = null
         try {
-            val result = status(nativeCall { LlamaCppNative.nativeLoad(it,
+            val result = status(nativeCall { LlamaCppNative.load(it,
                 verified.file.path.toByteArray(Charsets.UTF_8), model.contextTokens, threads) })
             if (result is LocalInferenceResult.Success) active = verified.bytes to model.contextTokens
             result
         } catch (e: CancellationException) {
             // If native finished load just before cancellation, retire that model too.
-            withContext(NonCancellable) { nativeCall { LlamaCppNative.nativeUnload(it) } }
+            withContext(NonCancellable) { nativeCall { LlamaCppNative.unload(it) } }
             throw e
         } catch (e: LinkageError) { failure(LocalInferenceError.RUNTIME_UNAVAILABLE) }
           catch (e: Exception) { failure(LocalInferenceError.INTERNAL) }
     }
 
-    override suspend fun generate(request: LocalInferenceRequest): LocalInferenceResult<LocalInferenceOutput> = lock.withLock {
+    override suspend fun generate(request: LocalInferenceRequest): LocalInferenceResult<LocalInferenceOutput> =
+        generateStreaming(request) { }
+
+    override suspend fun generateStreaming(request: LocalInferenceRequest, onDelta: (String) -> Unit): LocalInferenceResult<LocalInferenceOutput> = lock.withLock {
         if (!LlamaCppNative.isAvailable()) return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
         val loaded = active ?: return@withLock failure(LocalInferenceError.MODEL_NOT_LOADED)
         val config = configuration ?: return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
@@ -84,12 +87,30 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
         val snapshot = config.resources()
         val contextReserve = (LocalResourceAdmission.requiredBytes(loaded.first, loaded.second)
             ?: return@withLock failure(LocalInferenceError.INVALID_MODEL)) - loaded.first
-        if (LocalResourceAdmission.threads(snapshot) == null || snapshot.availableBytes < contextReserve)
+        val threads = LocalResourceAdmission.threads(snapshot)
+        if (threads == null || snapshot.availableBytes < contextReserve)
             return@withLock failure(LocalInferenceError.INSUFFICIENT_MEMORY)
         try {
-            val bytes = nativeCall { LlamaCppNative.nativeGenerate(it, prompt, request.maxOutputTokens, request.temperature) }
-                ?: return@withLock failure(LocalInferenceError.INTERNAL)
-            decode(bytes, request.maxOutputTokens, loaded.second)
+            val stream = LocalUtf8Stream()
+            val requestJob = currentCoroutineContext()[Job]
+            val bytes = nativeCall { ticket ->
+                LlamaCppNative.generate(ticket, prompt, request.maxOutputTokens, request.temperature, threads,
+                    NativeTokenReceiver { piece ->
+                        if (requestJob?.isActive == false) false
+                        else {
+                            val delta = stream.append(piece)
+                            if (delta.isNotEmpty()) onDelta(delta)
+                            true
+                        }
+                    })
+            } ?: return@withLock failure(LocalInferenceError.INTERNAL)
+            val result = decode(bytes, request.maxOutputTokens, loaded.second)
+            if (result is LocalInferenceResult.Success) {
+                val tail = stream.finish()
+                if (tail.isNotEmpty()) onDelta(tail)
+                if (stream.text != result.value.text) return@withLock failure(LocalInferenceError.INTERNAL)
+            }
+            result
         } catch (e: CancellationException) { throw e }
           catch (e: LinkageError) { failure(LocalInferenceError.RUNTIME_UNAVAILABLE) }
           catch (e: Exception) { failure(LocalInferenceError.INTERNAL) }
@@ -114,7 +135,7 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
         if (!LlamaCppNative.isAvailable()) return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
         withContext(NonCancellable) {
             try {
-                val result = status(nativeCall { LlamaCppNative.nativeUnload(it) })
+                val result = status(nativeCall { LlamaCppNative.unload(it) })
                 if (result is LocalInferenceResult.Success) active = null
                 result
             } catch (e: LinkageError) { failure(LocalInferenceError.RUNTIME_UNAVAILABLE) }

@@ -20,3 +20,7 @@ Implementation is not an active offline chat feature yet; no real weight-based g
 ## Second slice: verified model admission and JNI lifecycle
 
 Single-file app-private GGUF header/version, bounded streaming SHA-256 and canonical path verification; reject split files and symlink aliases. File integrity is not publisher approval or full parser validation. RAM admission uses a conservative heuristic with an explicit reserve; fail closed on unavailable/severe thermal status, memory pressure or insufficient capacity. Kotlin process-wide owner serializes native calls, ticketed cancellation is signaled before releasing a joined worker, no detached jobs; JNI returns bounded raw UTF-8 bytes and token counts, validates request identity, exports all seven symbols for ARM64 CI. No Android app packaging or actual model catalog yet. Streaming callback and real model tests remain separate. Private model directory must be immutable during verification/load; import workflow and architecture-specific memory admission still need integration.
+
+## Third slice: token streaming
+
+Stable private native JNI names with internal wrappers, real per-token byte callback on inference worker, strict incremental UTF-8 decoder preserving split code points, terminal stream/final text agreement and bounded fresh thread cap. Malformed/truncated UTF-8 fails rather than fabricating text. Default interface remains compatible with existing fake tests; CPU engine overrides streaming. No production chat integration or weight-based evidence yet.

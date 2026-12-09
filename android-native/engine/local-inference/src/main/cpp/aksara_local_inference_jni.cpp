@@ -87,13 +87,31 @@ Java_my_aksara_engine_localinference_LlamaCppNative_nativeLoad(
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_my_aksara_engine_localinference_LlamaCppNative_nativeGenerate(
-    JNIEnv* env, jobject, jlong ticket, jbyteArray prompt, jint max_output, jfloat temperature) {
+    JNIEnv* env, jobject, jlong ticket, jbyteArray prompt, jint max_output, jfloat temperature,
+    jint threads, jobject receiver) {
     std::lock_guard<std::mutex> operation(operation_mutex);
     if (!valid_ticket(ticket)) return nullptr;
     try {
         std::string value;
         if (!read_bytes(env, prompt, 16384, value)) return nullptr;
-        return encode(env, engine.generate(value, max_output, temperature, stop));
+        if (!receiver) return nullptr;
+        jclass cls = env->GetObjectClass(receiver);
+        if (!cls) return nullptr;
+        jmethodID method = env->GetMethodID(cls, "onBytes", "([B)Z");
+        env->DeleteLocalRef(cls);
+        if (!method) return nullptr;
+        auto callback = [&](const char* data, size_t count) -> bool {
+            if (stop.load() || env->ExceptionCheck() || count == 0 || count > 65536) return false;
+            auto bytes = env->NewByteArray(static_cast<jsize>(count));
+            if (!bytes) return false;
+            env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(count), reinterpret_cast<const jbyte*>(data));
+            const bool keep = !env->ExceptionCheck() && env->CallBooleanMethod(receiver, method, bytes) == JNI_TRUE;
+            env->DeleteLocalRef(bytes);
+            return keep && !env->ExceptionCheck();
+        };
+        const auto result = engine.generate(value, max_output, temperature, stop, threads, callback);
+        if (env->ExceptionCheck()) return nullptr;
+        return encode(env, result);
     } catch (...) { return nullptr; }
 }
 

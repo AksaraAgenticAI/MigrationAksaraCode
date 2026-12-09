@@ -10,6 +10,12 @@ interface LocalInferenceEngine {
     fun capabilities(): LocalInferenceCapabilities
     suspend fun loadModel(model: LocalModelDescriptor): LocalInferenceResult<Unit>
     suspend fun generate(request: LocalInferenceRequest): LocalInferenceResult<LocalInferenceOutput>
+    /** Deltas run on the inference worker. Callers must marshal UI state safely. */
+    suspend fun generateStreaming(request: LocalInferenceRequest, onDelta: (String) -> Unit): LocalInferenceResult<LocalInferenceOutput> {
+        val result = generate(request)
+        if (result is LocalInferenceResult.Success) onDelta(result.value.text)
+        return result
+    }
     suspend fun unloadModel(): LocalInferenceResult<Unit>
 }
 

@@ -18,10 +18,26 @@ object LlamaCppNative {
 
     // Ticket creation precedes dispatch; cancellation cannot be lost between
     // coroutine cancellation and entry to native load/decode.
-    internal external fun nativeBegin(): Long
-    internal external fun nativeCancel(ticket: Long)
-    internal external fun nativeEnd(ticket: Long)
-    internal external fun nativeLoad(ticket: Long, path: ByteArray, context: Int, threads: Int): Int
-    internal external fun nativeGenerate(ticket: Long, prompt: ByteArray, maxOutput: Int, temperature: Float): ByteArray?
-    internal external fun nativeUnload(ticket: Long): Int
+    internal fun begin() = nativeBegin()
+    internal fun cancel(ticket: Long) = nativeCancel(ticket)
+    internal fun end(ticket: Long) = nativeEnd(ticket)
+    internal fun load(ticket: Long, path: ByteArray, context: Int, threads: Int) =
+        nativeLoad(ticket, path, context, threads)
+    internal fun generate(ticket: Long, prompt: ByteArray, maxOutput: Int, temperature: Float,
+                          threads: Int, receiver: NativeTokenReceiver) =
+        nativeGenerate(ticket, prompt, maxOutput, temperature, threads, receiver)
+    internal fun unload(ticket: Long) = nativeUnload(ticket)
+
+    private external fun nativeBegin(): Long
+    private external fun nativeCancel(ticket: Long)
+    private external fun nativeEnd(ticket: Long)
+    private external fun nativeLoad(ticket: Long, path: ByteArray, context: Int, threads: Int): Int
+    private external fun nativeGenerate(ticket: Long, prompt: ByteArray, maxOutput: Int,
+                                        temperature: Float, threads: Int, receiver: NativeTokenReceiver): ByteArray?
+    private external fun nativeUnload(ticket: Long): Int
+}
+
+/** JNI invokes this public method by its stable JVM name on the inference thread. */
+fun interface NativeTokenReceiver {
+    fun onBytes(bytes: ByteArray): Boolean
 }

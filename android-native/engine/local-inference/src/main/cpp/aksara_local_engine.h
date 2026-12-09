@@ -1,6 +1,7 @@
 #pragma once
 #include <llama.h>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -25,7 +26,8 @@ public:
 
     Status load(const std::string& path, int context_tokens, int threads, std::atomic_bool& stop);
     Output generate(const std::string& formatted_prompt, int max_output_tokens,
-                    float temperature, std::atomic_bool& stop);
+                    float temperature, std::atomic_bool& stop, int threads = 0,
+                    const std::function<bool(const char*, size_t)>& on_piece = {});
     void unload() noexcept;
 
 private:
