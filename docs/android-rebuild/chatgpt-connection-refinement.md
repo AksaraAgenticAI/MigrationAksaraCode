@@ -9,3 +9,5 @@ Third checkpoint: extracted transactional candidate validation with injected pro
 
 
 Fourth checkpoint: explicit user correction: retain the original ChatGPT Plus logo in Adaptive, account settings and response bubbles; transparent OpenAI mark only for OpenAI provider identity. Preserve original bundled favicon availability handling for ChatGPT Plus. User reports all eight models could be activated manually on PR144; individual inference evidence remains separate.
+
+Fifth checkpoint: user explicitly excludes all OpenAI/ChatGPT branding changes. Restore ProviderBrandIcon and AdaptiveMenuContent byte-for-byte from PR base; keep approved Intelligence Pulse composer icon and all connection fixes unchanged. This supersedes earlier logo changes.
