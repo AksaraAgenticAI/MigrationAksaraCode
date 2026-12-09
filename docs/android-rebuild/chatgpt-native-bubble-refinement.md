@@ -26,3 +26,6 @@ Added signed JWT fixture checks (real RSA signature, tampered claims, wrong audi
 
 ## Eighth checkpoint
 Added versioned encrypted account registry using existing Keystore/AtomicFile/cipher, issued-client and subject binding, rotating refresh exchange, account catalog refresh, and bounded text transport with delta delivery. Updated Cortex source test to assert shared tint and contextual menu. Integration of vault owner and explicit route follows; no live verification claimed.
+
+## Ninth checkpoint
+Wired encrypted multi-registration owner, explicit activation after completed test, refresh serialization, sign-out with retained registration, account selection, local data erase, provider identity and ordinary Main Chat streaming via canonical coordinator/reducer. Guest/BYOK/Hybrid/local and existing private/tool/attachment routing preserved. Context is bounded and opt-in under existing memory setting; Thinking Mode maps to answer-style instruction, not a claimed API reasoning effort. No gateway token relay or automatic fallback on a plan request. Full end-to-end acceptance remains unverified.

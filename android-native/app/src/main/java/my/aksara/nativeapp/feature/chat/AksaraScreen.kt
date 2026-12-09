@@ -1228,7 +1228,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                                 if(message.toolsUsed.contains("studio.generate") && message.studioImageId!=null) {
                                     AksaraText("Studio Antara · Cloud",size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
                                 } else if(provider!=null) {
-                                    AksaraIcon(provider.icon,Modifier.size(13.dp).semantics {
+                                    ProviderBrandIcon(provider.id,Modifier.size(13.dp).semantics {
                                         contentDescription="Melalui "+provider.name+" AI provider"
                                     },providerColor)
                                     AksaraText(provider.name,size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
