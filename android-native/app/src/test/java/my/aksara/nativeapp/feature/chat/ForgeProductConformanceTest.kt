@@ -122,6 +122,9 @@ class ForgeProductConformanceTest {
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"approved":true}"""))
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"endpoint":"https://other.test"}"""))
 
+    }
+
+    @Test fun retainedHistoryRetrievalAndPrivacyCases() {
         // Labeled local retrieval fixtures; older than both previous scan cutoffs.
         val ancient=listOf(
             Message("old","user","Kotlin coroutine cancellation contract",10L),
@@ -157,6 +160,50 @@ class ForgeProductConformanceTest {
         assertEquals(1,NativeEpisodicMemory.retrieve(privateRows,listOf("private-u"),emptySet(),"Kotlin").size)
         assertTrue(NativeEpisodicMemory.retrieve(privateRows,listOf("private-u"),emptySet(),"Kotlin",cloud=true).isEmpty())
 
+    }
+
+    @Test fun relevantContextSurvivesVerboseRecentExchange() {
+        val rows=listOf(Message("opening","user","Opening"),Message("opening-a","assistant","Introduction"),
+            Message("decision","user","Kotlin correction: kekalkan coroutine scope asal"),
+            Message("decision-a","assistant","Scope asal dikekalkan"))+
+            (1..6).flatMap{n->listOf(Message("u$n","user","Unrelated topic $n"),Message("a$n","assistant","Unrelated reply $n"))}+
+            listOf(Message("long-u","user","x".repeat(30000)),Message("long-a","assistant","y".repeat(30000)))
+        for(budget in listOf(4000,6000,12000)){
+            val selected=ContextPolicy.selectHistory(rows,"Kotlin coroutine",budget,24)
+            assertTrue("Older relevant decision at budget $budget",selected.any{it.id=="decision"})
+            assertTrue(selected.any{it.id=="decision-a"})
+            assertTrue(selected.any{it.id=="long-u"})
+            assertTrue(selected.any{it.id=="long-a"})
+            assertTrue(selected.sumOf{it.text.length}<=budget)
+            assertTrue(selected.size<=24)
+        }
+    }
+
+    @Test fun sensitiveInputNeverWidensPublicRoutingOrReflection() {
+        for(question in listOf("cari sumber kad kredit","semak iban","cari di web 4111 1111 1111 1111","cari sumber tarikh lahir")){
+            val payload=org.json.JSONObject().put("question",question).put("contextFallback",true)
+            val plan=my.aksara.nativeapp.core.network.NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+            assertTrue(question,plan.getBoolean("private"))
+            assertFalse(question,plan.getBoolean("search"))
+            assertFalse(question,plan.getBoolean("contextFallback"))
+            assertTrue(question,plan.isNull("publicQuery"))
+            assertEquals(question,1,plan.getJSONArray("providers").length())
+        }
+        val answer=my.aksara.nativeapp.core.network.ChatEvent.Done("Prosedur ujian ".repeat(12),"gemini",emptyList())
+        assertTrue(AksaraReflection.eligible("Cara menguji Kotlin secara terasing",answer))
+        assertFalse(AksaraReflection.eligible("Cara menguji 4111 1111 1111 1111",answer))
+        assertFalse(NativeLearningQuality.safeLesson("contoh","simpan 4111 1111 1111 1111"))
+        assertTrue(NativeLearningQuality.safeLesson("Kotlin","uji coroutine secara terasing"))
+    }
+
+    @Test fun evidenceGraphRejectsUnreportedSourceAndEmptyOverlap() {
+        val payload=org.json.JSONObject("""{"evidenceGraph":{"sources":[{"id":"s1","url":"https://example.org/reported"},{"id":"s2","url":"https://example.org/unreported"}],"claims":[{"id":"c1","text":"fixture","edges":[{"source":"s1","relation":"lexical_overlap"},{"source":"s2","relation":"cited"}]}]}}""")
+        val links=my.aksara.nativeapp.core.network.NativeEvidenceLinks.parse(payload,setOf("https://example.org/reported"))
+        assertEquals(1,links.size)
+        assertEquals("https://example.org/reported",links.single().sourceUrl)
+        assertEquals("cited",links.single().relation)
+        assertTrue(links.single().matchedTerms.isEmpty())
+        assertEquals("",links.single().evidenceExcerpt)
     }
 
     @Test fun durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts() {
