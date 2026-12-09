@@ -577,7 +577,7 @@ async function handler(event){
  }
  const emit=!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
  try{
-  if(r.purpose==="chat"&&!r.url&&!r.search&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Facts.classify(r.q)){
+  if(r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
    const fact=await Facts.answer(r.q,{coarseLocation:p.coarseLocation,signal:control.signal});
    if(fact?.reply){const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   }
@@ -633,6 +633,19 @@ async function handler(event){
    answer=null;
   }
   if(!answer?.reply){
+   // A provider outage must not erase public evidence already acquired. No second execution or inferred claims.
+   if(!emitted&&r.purpose==="chat"&&r.format==="default"&&!r.privateContext&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&(r.search||r.url)&&!functionTask){
+    const refs=(research.sources||[]).filter(x=>Evidence.safeUrl(x.url)&&boundedText(x.extract,700).trim()).slice(0,5);
+    if(refs.length){
+     const sources=refs.map(x=>({title:boundedText(x.title,140),url:Evidence.safeUrl(x.url)}));
+     const output={reply:"Carian memperoleh petikan berikut, tetapi provider tidak berjaya menghasilkan sintesis. Ini hasil separa, bukan pengesahan keseluruhan jawapan:\n\n"+refs.map((x,i)=>(i+1)+". "+boundedText(x.title,140)+"\n"+boundedText(x.extract,700)).join("\n\n"),provider:"aksara_local",model:"native-evidence-recovery",sources,toolsUsed:[],researchStatus:research.status,reviewApplied:false};
+     if(research.tool==="google_search")output.toolsUsed.push("google_search");
+     else if(refs.every(x=>x.kind==="native-page"))output.toolsUsed.push("native_web_read");
+     else if(refs.every(x=>x.kind==="tavily-search"))output.toolsUsed.push("tavily_search");
+     else if(refs.every(x=>x.kind==="search-snippet"))output.toolsUsed.push("brave_search");
+     return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
+    }
+   }
    const restricted=r.privateContext&&r.providers.length===1;
    const details=attempted.map(a=>a.provider+" HTTP "+a.status).join(", ");
    const failure=providerFailure(configured,attempted,lastStatus,Runtime);

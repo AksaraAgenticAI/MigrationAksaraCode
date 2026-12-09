@@ -29,6 +29,16 @@ class AksaraIntelligenceV8Test {
         assertFalse(AksaraPublicNews.eligible("Berita teknologi terkini mengenai telefon aku"))
         assertFalse(AksaraPublicNews.eligible("Jangan cari web, berita teknologi terkini"))
     }
+    @Test fun selfKnowledgeBatchIsBoundedAndDoesNotSplitOneQuestion(){
+        assertEquals(listOf("Apa itu Aksara Forge?","Siapa kau?"),AksaraIntelligenceV8.batchQuestions("1. Apa itu Aksara Forge?\n2. Siapa kau?"))
+        assertNull(AksaraIntelligenceV8.batchQuestions("Apa itu Aksara Forge?"))
+        assertNull(AksaraIntelligenceV8.batchQuestions((1..13).joinToString("\n"){"Soalan "+it}))
+    }
+    @Test fun forgeKnowledgeComesFromBundledRegistry(){
+        val facts="""{"schema_version":1,"entries":[{"id":"forge","title":"Aksara Forge","facts":["Infrastruktur pembangunan sahaja."]}]}"""
+        assertEquals("Infrastruktur pembangunan sahaja.",AksaraIntelligenceV8.answer("Apa itu Aksara Forge?",facts))
+        assertNull(AksaraIntelligenceV8.answer("Status Forge sekarang?",facts))
+    }
     @Test fun refreshedAppModulesAreAvailableWithoutCloudOrRuntimeClaims(){
         val facts="""{"schema_version":1,"entries":[{"id":"byok","title":"Bring Your Own API Keys","aliases":["byok"],"facts":["Profil personal."]},{"id":"camera","title":"Camera Vision","aliases":["camera vision"],"facts":["CameraX."]}]}"""
         assertTrue(requireNotNull(AksaraIntelligenceV8.answer("Apa itu BYOK?",facts)).contains("Profil personal."))

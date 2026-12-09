@@ -43,10 +43,10 @@ internal object AksaraIntelligenceV8 {
         val q=question.trim()
         // Exact topic-only requests are safe offline facts, not runtime observations.
         val topic=LocalJourneyMatcher.normalize(q)
-        if(topic in setOf("forge","aksara forge")){
+        if(topic in setOf("forge","aksara forge","apa itu aksara forge","apa itu forge")){
             return entries(raw).firstOrNull{it.id=="forge"}?.facts?.joinToString("\n\n")
         }
-        if(topic in setOf("kali linux","aksara kali linux","aksara linux","apa itu kali linux","apa itu aksara kali linux","terangkan kali linux","jelaskan kali linux")){
+        if(topic in setOf("aksara cortex","apa itu aksara cortex","apa itu cortex","cortex engine","apa itu cortex engine","kali linux","aksara kali linux","aksara linux","apa itu kali linux","apa itu aksara kali linux","terangkan kali linux","jelaskan kali linux")){
             val e=entries(raw).firstOrNull{it.id=="linux"}?:return null
             return "**"+e.title+"**\n"+e.facts.joinToString("\n\n")+"\n\nStatus pemasangan sebenar boleh disemak dengan status Linux."
         }
@@ -101,6 +101,27 @@ internal object AksaraIntelligenceV8 {
             else state.capabilities.distinctBy{it.provider to it.name}.forEach{append("- "+it.provider+" · "+it.name+": "+(if(it.configured)"Configured" else "Not enabled")+"\n")}
             append("\nAlibaba Cloud: Incoming. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
         }
+    }
+    /** Only complete, independent registry questions may bypass provider inference as a batch. */
+    fun batchQuestions(question:String):List<String>? {
+        if(question.length>1800)return null
+        val lines=question.lineSequence().map{it.trim().replace(Regex("^\\\\d+[.)]\\\\s+"),"")}.filter{it.isNotBlank()}.toList()
+        return lines.takeIf{it.size in 2..12&&it.all{line->line.length<=220}}
+    }
+    suspend fun selfKnowledge(app:android.app.Application,question:String,raw:String,state:ChatState):String? {
+        suspend fun single(q:String):String? =
+            inventory(app,q,raw,state)
+                ?: (if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED) NativeIdentity.answer(q)
+                    ?: my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q) else null)
+                ?: answer(q,raw)
+        if(!question.contains('\n'))return single(question)
+        val questions=batchQuestions(question)?:return null
+        val results=mutableListOf<String>()
+        for(q in questions) {
+            val resolved=single(q)?:return null
+            results.add("**"+q+"**\n"+resolved)
+        }
+        return results.joinToString("\n\n")
     }
     fun followUp(question:String,priorQuestion:String,raw:String):String?{
         val q=LocalJourneyMatcher.normalize(question)

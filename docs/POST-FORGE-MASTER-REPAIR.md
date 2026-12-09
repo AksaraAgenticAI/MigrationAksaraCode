@@ -14,3 +14,9 @@ Baseline: 227233fc78c35ac04ef016f2c555c69d9f7b1c17. User-reported device evidenc
 - HTTP 503 failure origin and end-to-end provider recovery, multi-intent requests, real-time tools, shared provider context, persistent memory, all-dialog layout audit, broader Forge regression, and physical verification. No claim of completion.
 - Local model runtime variant and actual download must be verified on Basic APK. No inference or download performed.
 - Required local Forge plan/audit, JVM tests, source/global UI checks, device sizes and motion, and CI remain unexecuted here (connector-only repository access; no complete local checkout). Existing checks must not be bypassed.
+
+## Follow-up implementation
+- Bounded all-or-nothing local batch resolution for independent self-knowledge questions; mixed/unknown batches remain normal chat.
+- Named-city weather takes precedence over coarse device location; current weather reads timestamped Open-Meteo current values, and JAKIM date must match. Narrow standalone live-fact routing may bypass web-search intent; privacy/veto retained.
+- Gateway preserves actual public research excerpts on synthesis outage with explicit partial-result label; no retry of function execution, no fabricated sources or private-context fallback. Actual 503 cause remains unverified.
+- Added Kotlin regressions for Forge fact and batch bounds. No CI, compile, provider or device validation claimed. Gateway production deployment remains separate. Shared provider context, memory end-to-end and global dialog audit remain open.
