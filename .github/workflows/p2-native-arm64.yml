@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   llama-cpp-arm64:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -48,8 +48,9 @@ jobs:
           LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/.native-src/llama.cpp
         run: |
           cmake -S engine/local-inference/src/main/cpp -B "$RUNNER_TEMP/llama-host" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/llama-host" --target aksara_llama_native_smoke --parallel 2
+          cmake --build "$RUNNER_TEMP/llama-host" --target aksara_llama_native_smoke aksara_llama_generation_smoke --parallel 2
           "$RUNNER_TEMP/llama-host/aksara_llama_native_smoke"
+          "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke"
       - name: Cross-compile JNI library and native smoke executable for ARM64
         working-directory: android-native
         env:
@@ -63,13 +64,17 @@ jobs:
           smoke="$(find engine/local-inference -type f -name aksara_llama_native_smoke -print -quit)"
           test -s "$jni"
           test -s "$smoke"
+          generation="$(find engine/local-inference -type f -name aksara_llama_generation_smoke -print -quit)"
+          test -s "$generation"
+          "$tool/llvm-strip" --strip-debug "$generation"
+          "$tool/llvm-readelf" -h "$generation" | grep -q AArch64
           "$tool/llvm-strip" --strip-debug "$jni"
           "$tool/llvm-strip" --strip-debug "$smoke"
           "$tool/llvm-readelf" -h "$jni" | grep -q AArch64
           "$tool/llvm-readelf" -d "$jni" > "$RUNNER_TEMP/llama-dynamic.txt"
           "$tool/llvm-nm" -D --defined-only "$jni" | grep -q Java_my_aksara_engine_localinference_LlamaCppNative_nativeSystemInfo
           "$tool/llvm-readelf" -h "$smoke" | grep -q AArch64
-          for file in "$jni" "$smoke"; do
+          for file in "$jni" "$smoke" "$generation"; do
             alignments="$("$tool/llvm-readelf" -lW "$file" | awk '$1 == "LOAD" { print $NF }')"
             test -n "$alignments"
             for alignment in $alignments; do
@@ -80,9 +85,9 @@ jobs:
             done
           done
           mkdir -p build/reports/p2-native/llama
-          cp "$jni" "$smoke" build/reports/p2-native/llama/
+          cp "$jni" "$smoke" "$generation" build/reports/p2-native/llama/
           cp "$RUNNER_TEMP/llama-dynamic.txt" build/reports/p2-native/llama/
-          du -b build/reports/p2-native/llama/*.so build/reports/p2-native/llama/aksara_llama_native_smoke > build/reports/p2-native/llama/native-binary-sizes.txt
+          du -b build/reports/p2-native/llama/*.so build/reports/p2-native/llama/aksara_llama_native_smoke build/reports/p2-native/llama/aksara_llama_generation_smoke > build/reports/p2-native/llama/native-binary-sizes.txt
           sha256sum build/reports/p2-native/llama/* > build/reports/p2-native/llama/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

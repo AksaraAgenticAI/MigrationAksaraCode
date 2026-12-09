@@ -26,6 +26,15 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(llama_cpp)
 
+# Shared CPU inference implementation, compiled in both host and ARM64 checks.
+add_library(aksara_local_engine STATIC aksara_local_engine.cpp)
+set_target_properties(aksara_local_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_features(aksara_local_engine PRIVATE cxx_std_17)
+target_link_libraries(aksara_local_engine PUBLIC llama)
+add_executable(aksara_llama_generation_smoke aksara_llama_generation_smoke.cpp)
+target_compile_features(aksara_llama_generation_smoke PRIVATE cxx_std_17)
+target_link_libraries(aksara_llama_generation_smoke PRIVATE aksara_local_engine)
+
 if(ANDROID)
     add_library(aksara_local_inference_jni SHARED aksara_local_inference_jni.cpp)
     target_compile_features(aksara_local_inference_jni PRIVATE cxx_std_17)

@@ -1,0 +1,18 @@
+# Local Generative Intelligence — phase 5
+
+Baseline: Intelligence Deepening PR #138 merged as fe587a1. Reuse engine:local-inference and its existing immutable llama.cpp pin 171527522610996f5f0acf12334e185156ca8f44 (b12774); do not import the historical separate Neural app or duplicate E5/graph, memory, routing, or Cortex. Existing JNI exposes system info only, current app has no local-inference dependency. Previous Neural Qwen3 0.6B Q8_0 and Q4_K_M host results are historical candidate evidence, not current approval or benchmark.
+
+## First implementation slice
+
+Native CPU-only generation core: serialized owner, RAII model/context/sampler lifetime, cancellable model load and CPU decode, explicit 512–2048 context, 1–4 threads, bounded prompt/output, real tokenizer/prefill/sample/decode, no implicit KV persistence, no network. Input must already be formatted for the chosen model; no arbitrary template fallback. Native boundary assumes caller's model integrity and RAM admission. No application route is enabled. Host smoke tests unloaded/invalid/cancelled paths; optional CLI accepts an externally verified absolute GGUF path and formatted prompt for two actual inference passes. Default CI downloads source only, not weights. Existing P2 native workflow now runs llama ARM64 checks for this phase and builds/inspects the generation smoke executable, including 16 KiB alignment. Other P2 jobs unchanged.
+
+## Remaining gates
+
+1. Verify pinned native compilation and audit dependency/license/SBOM closure.
+2. App-private model selection, immutable model manifests, streaming hash/GGUF validation and RAM/thermal budget. No automatic model downloads or APK weights; owner approval of model artifact required.
+3. Kotlin/JNI load/generate/unload, cancellable UTF-8 streaming and lifecycle tests. No fake answer on failure.
+4. Actual model chat template and Malay/English quality fixtures with host real generation, context rejection, cancellation and reload evidence.
+5. Integrate into existing Main Chat lifecycle, canonical context and scheduler with explicit local-only execution and no silent cloud fallback. Preserve visual design, BYOK/Adaptive and Cortex. No standalone chatbot or Ubuntu dependency.
+6. ARM64 native packaging/license/16 KiB validation, real device memory/thermal/latency/airplane-mode checks and final Forge verification. Device acceptance is separate.
+
+Implementation is not an active offline chat feature yet; no real weight-based generation or device proof in this first commit.
