@@ -34,7 +34,9 @@ object ContextPolicy {
         return Regex("""(?:\b$word\b|(?:^|\n)\s*$index\s*[).:]|\b(?:pilihan|opsyen|cadangan|nombor)\s*$index\b)""",
             RegexOption.IGNORE_CASE).containsMatchIn(text)
     }
-    private fun tokens(text:String):Set<String> = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.take(12000).lowercase(Locale.forLanguageTag("ms-MY")))
+    private val conceptTokenPattern = Regex("[\\p{L}\\p{N}]{3,}")
+    private val malayLocale = Locale.forLanguageTag("ms-MY")
+    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.take(12000).lowercase(malayLocale))
         .map { it.value }.filter { it !in stop }.take(72).toSet()
     /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
     internal fun sessionRecall(messages:List<Message>,question:String):String? {
