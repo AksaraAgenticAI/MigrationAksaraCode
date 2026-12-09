@@ -7,6 +7,7 @@ import my.aksara.nativeapp.core.storage.VectorMath
 import java.io.Closeable
 import java.io.File
 import java.nio.LongBuffer
+import java.nio.FloatBuffer
 import java.security.MessageDigest
 
 /** Tokenizer adapter contract. Tokenizer/model revisions must be pinned as one artifact set. */
@@ -123,14 +124,15 @@ internal class OnnxTextEmbeddingRuntime(
             return current.run(tensors, setOf(outputName)).use { result ->
                 val output = result.get(outputName).orElseThrow() as? OnnxTensor
                     ?: error("Embedding model output is not a tensor.")
-                val values = output.floatBuffer
-                val raw = FloatArray(values.remaining())
-                values.get(raw)
                 val layout = OnnxOutputShapePolicy.layout(output.info.shape, encoded.inputIds.size, expectedDimensions)
+                val values = output.floatBuffer
                 val pooled = when (layout) {
-                    OnnxOutputShapePolicy.Layout.POOLED -> raw
+                    OnnxOutputShapePolicy.Layout.POOLED -> {
+                        require(values.remaining() == expectedDimensions)
+                        FloatArray(expectedDimensions).also { values.get(it) }
+                    }
                     OnnxOutputShapePolicy.Layout.TOKEN_EMBEDDINGS ->
-                        meanPool(raw, encoded.attentionMask, expectedDimensions)
+                        OnnxMeanPooling.pool(values, encoded.attentionMask, expectedDimensions)
                 }
                 VectorMath.normalized(pooled)
             }
@@ -154,24 +156,6 @@ internal class OnnxTextEmbeddingRuntime(
 
     private fun tensor(values: LongArray): OnnxTensor =
         OnnxTensor.createTensor(environment, LongBuffer.wrap(values), longArrayOf(1, values.size.toLong()))
-
-    private fun meanPool(hidden: FloatArray, mask: LongArray, dimensions: Int): FloatArray {
-        require(hidden.size == mask.size * dimensions)
-        val output = DoubleArray(dimensions)
-        var count = 0
-        for (token in mask.indices) {
-            if (mask[token] != 1L) continue
-            count++
-            val offset = token * dimensions
-            for (dimension in 0 until dimensions) {
-                val value = hidden[offset + dimension]
-                require(value.isFinite())
-                output[dimension] += value.toDouble()
-            }
-        }
-        require(count > 0)
-        return FloatArray(dimensions) { (output[it] / count).toFloat() }
-    }
 
     override fun close() {
         synchronized(this) {
@@ -204,5 +188,27 @@ internal object OnnxOutputShapePolicy {
             return Layout.TOKEN_EMBEDDINGS
         }
         throw IllegalArgumentException("Embedding model output tensor shape does not match its manifest.")
+    }
+}
+
+/** Pool directly from the output buffer; preserve arithmetic order and masking. */
+internal object OnnxMeanPooling {
+    fun pool(hidden: FloatBuffer, mask: LongArray, dimensions: Int): FloatArray {
+        require(hidden.remaining() == mask.size * dimensions)
+        val base = hidden.position()
+        val output = DoubleArray(dimensions)
+        var count = 0
+        for (token in mask.indices) {
+            if (mask[token] != 1L) continue
+            count++
+            val offset = token * dimensions
+            for (dimension in 0 until dimensions) {
+                val value = hidden.get(base + offset + dimension)
+                require(value.isFinite())
+                output[dimension] += value.toDouble()
+            }
+        }
+        require(count > 0)
+        return FloatArray(dimensions) { (output[it] / count).toFloat() }
     }
 }
