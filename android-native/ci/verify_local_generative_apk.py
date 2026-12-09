@@ -1,4 +1,4 @@
-"""Verify default/opt-in APK payload without executing an Android binary."""
+"""Verify default/explicitly disabled APK payload without executing an Android binary."""
 import argparse
 import hashlib
 import json
@@ -32,7 +32,16 @@ def verify(path, enabled):
                 expected = (Path(__file__).resolve().parents[1] /
                             "engine/local-inference/src/main/assets/licenses" / name).read_bytes()
                 assert archive.read(asset) == expected, "Extra notice mismatch: " + name
-        result = {"enabled": enabled, "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),
+        catalog_bytes = archive.read("assets/local-model-candidates.json")
+        catalog_source = Path(__file__).resolve().parents[1] / "app/src/main/assets/local-model-candidates.json"
+        assert catalog_bytes == catalog_source.read_bytes(), "APK catalog differs from reviewed source"
+        catalog = json.loads(catalog_bytes)
+        assert catalog["status"] == "approved", "Catalog is not approved"
+        assert [row["id"] for row in catalog["models"]] == ["qwen35-08b", "qwen35-2b", "sealion-v5-e2b"]
+        assert catalog["hostAcceptance"]["modelIds"] == [row["id"] for row in catalog["models"]]
+        result = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
+                  "catalog_models": [row["id"] for row in catalog["models"]],
+                  "enabled": enabled, "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),
                   "apk_bytes": Path(path).stat().st_size, "gguf_bundled": False}
         if enabled:
             data = archive.read(LIB)

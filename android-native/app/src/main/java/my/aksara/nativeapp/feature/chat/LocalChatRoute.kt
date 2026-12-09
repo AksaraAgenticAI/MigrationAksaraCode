@@ -11,6 +11,15 @@ internal object LocalChatRoute {
     fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
     fun localUser(row: Message): Boolean = requested(row.text) || row.model == MODEL
 
+    /** Editing or regenerating a private exchange cannot silently become a cloud request. */
+    fun privateReplay(original: Message, rows: List<Message>): Boolean {
+        if (localUser(original)) return true
+        val index = rows.indexOfFirst { it.id == original.id }
+        return index >= 0 && rows.getOrNull(index + 1)?.let {
+            it.role == "assistant" && it.model == MODEL
+        } == true
+    }
+
     /** Preserve legacy cloud history semantics except for explicitly local exchanges,
      * including an interrupted prompt without a complete answer. */
     fun cloudSafeHistory(rows: List<Message>): List<Message> {

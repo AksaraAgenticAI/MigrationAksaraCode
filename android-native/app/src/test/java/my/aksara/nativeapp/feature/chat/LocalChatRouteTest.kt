@@ -57,6 +57,19 @@ class LocalChatRouteTest {
         assertNull(AdaptiveMenuRoutes.title("opencode"))
     }
 
+    @Test fun privateReplaySurvivesProviderChangeAndEditedPrefix(){
+        val plain=Message("u1","user","private question",model=LocalChatRoute.MODEL)
+        val legacy=Message("u2","user","legacy question")
+        val answer=Message("a2","assistant","local answer",provider="aksara_local",model=LocalChatRoute.MODEL)
+        val ordinary=Message("u3","user","ordinary question")
+        val rows=listOf(plain,legacy,answer,ordinary)
+        assertTrue(LocalChatRoute.privateReplay(plain,rows))
+        assertTrue(LocalChatRoute.privateReplay(legacy,rows))
+        assertTrue(LocalChatRoute.privateReplay(Message("u4","user","/local secret"),emptyList()))
+        assertFalse(LocalChatRoute.privateReplay(ordinary,rows))
+        assertFalse(LocalChatRoute.privateReplay(legacy,listOf(legacy,ordinary)))
+    }
+
     @Test fun localContextReusesCompletedConversationAndExcludesDiagnostics(){
         val rows=listOf(
             Message("u1","user","Kotlin coroutine"),

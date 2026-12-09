@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "evaluation-only",
+  "status": "approved",
   "runtimePin": "171527522610996f5f0acf12334e185156ca8f44",
   "models": [
     {
@@ -39,5 +39,15 @@
       "license": "MIT",
       "contextTokens": 2048
     }
-  ]
+  ],
+  "hostAcceptance": {
+    "head": "16f15d0c0284ed8fafd6bfbf873e645d9459c25d",
+    "runId": 48242959044,
+    "scope": "CPU host lifecycle/streaming/cancellation/reload",
+    "modelIds": [
+      "qwen35-08b",
+      "qwen35-2b",
+      "sealion-v5-e2b"
+    ]
+  }
 }

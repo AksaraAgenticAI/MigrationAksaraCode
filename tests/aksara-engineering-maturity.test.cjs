@@ -458,7 +458,7 @@ test("local inference is explicitly gated and speech remains outside app runtime
   const modules=["runtime","voice","knowledge-graph","avatar","chess"];
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
-  assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull == "true"/);
+  assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);
   const gate='    if (enableLocalGenerative) implementation(project(":engine:local-inference"))';
   assert.equal(gradle.split(gate).length,2);
   assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);

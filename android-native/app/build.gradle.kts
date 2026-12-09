@@ -20,8 +20,8 @@ fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\"
 val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
 val jamendoClientId = providers.gradleProperty("jamendoClientId").orElse(providers.environmentVariable("JAMENDO_CLIENT_ID")).getOrElse("")
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
-// Local generative runtime is opt-in until the separate model/native acceptance gates pass.
-val enableLocalGenerative = providers.gradleProperty("aksaraLocalGenerative").orNull == "true"
+// Runtime included by default; model weights remain explicitly downloaded by the user.
+val enableLocalGenerative = providers.gradleProperty("aksaraLocalGenerative").orNull != "false"
 val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull == "true"
 require(!cortexBasic || enableCortexPreview) { "Basic distribution requires Cortex" }
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"

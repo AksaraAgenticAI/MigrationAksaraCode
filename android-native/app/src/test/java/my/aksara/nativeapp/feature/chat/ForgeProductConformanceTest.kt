@@ -212,6 +212,7 @@ class ForgeProductConformanceTest {
         fixture.legacyAndSerializationExcludeLocalTurnsButKeepOrdinaryHistory()
         fixture.localContextReusesCompletedConversationAndExcludesDiagnostics()
         fixture.persistedPlainLocalPromptRemainsPrivateWithoutAssistant()
+        fixture.privateReplaySurvivesProviderChangeAndEditedPrefix()
         fixture.adaptiveMenuRoutesKeepProviderDetailBackStack()
     }
 
