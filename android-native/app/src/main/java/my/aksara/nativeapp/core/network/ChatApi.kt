@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.core.network
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -194,13 +196,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             var visible=false
             try{
                 personal.stream(payload).collect{event->visible=true;emit(event)}
-            }catch(e:ApiFailure){
-                val fallback=if(e.status==402&&!visible)personal.billingFallbackPayload(payload) else null
+            }catch(e:IOException){
+                currentCoroutineContext().ensureActive()
+                val billing=e is ApiFailure&&e.status==402
+                val fallback=(if(e is ApiFailure&&e.status==402&&!visible)personal.billingFallbackPayload(payload) else null)
+                    ?: if(!visible)personal.transientFallbackPayload(payload,e) else null
                 if(fallback==null)throw e
+                val reason=if(billing)"HTTP 402" else HybridFallbackPolicy.reason(e)?:throw e
                 chatUnscheduled(fallback).collect{event->
                     emit(if(event is ChatEvent.Done)event.copy(nativeAudit=event.nativeAudit+mapOf(
-                        "Fallback used" to "true","Access mode" to "Adaptive (billing fallback)",
-                        "Requested provider" to personal.providerId,"Fallback reason" to "HTTP 402")) else event)
+                        "Fallback used" to "true","Access mode" to if(billing)"Adaptive (billing fallback)" else "Adaptive (transient fallback)",
+                        "Requested provider" to personal.providerId,"Fallback reason" to reason)) else event)
                 }
             }
         }}

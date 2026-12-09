@@ -34,6 +34,8 @@ internal class PersonalInferenceSession(
     val publicResearchAllowed get()=access.publicResearch
     internal fun billingFallbackPayload(payload:JSONObject):JSONObject? =
         if(access.billingFallback&&attempts.get()==1)BillingFallbackPolicy.payload(payload) else null
+    internal fun transientFallbackPayload(payload:JSONObject,error:IOException):JSONObject? =
+        if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
     suspend fun generateMedia(task:PersonalMediaRequest):ByteArray {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
@@ -316,7 +318,7 @@ internal object PersonalInferenceWire{
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(if(e is ApiFailure)e else IOException("Personal stream interrupted; no automatic replay."))}
+            catch(e:Exception){close(HybridFallbackPolicy.transport(e))}
         }
         awaitClose{call.cancel();worker.cancel()}
     }.flowOn(Dispatchers.IO)

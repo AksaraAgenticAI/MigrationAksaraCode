@@ -28,3 +28,19 @@ internal object BillingFallbackPolicy{
             .put("contextFallback",true).put("nativeIntentResolved",true)
     }
 }
+
+/** Transport failures are sanitized and classified narrowly; malformed output and cancellation never qualify. */
+internal class PersonalTransportUnavailable(val reason:String):java.io.IOException(reason)
+internal object HybridFallbackPolicy {
+    fun reason(error:java.io.IOException):String?=when(error){
+        is ApiFailure -> if(error.status in setOf(429,502,503,504)) "HTTP "+error.status else null
+        is PersonalTransportUnavailable -> error.reason
+        else -> null
+    }
+    fun transport(error:Exception):java.io.IOException=when(error){
+        is ApiFailure -> error
+        is java.net.SocketTimeoutException -> PersonalTransportUnavailable("Timeout")
+        is java.net.ConnectException, is java.net.UnknownHostException -> PersonalTransportUnavailable("Provider unavailable")
+        else -> java.io.IOException("Personal stream interrupted; no automatic replay.")
+    }
+}

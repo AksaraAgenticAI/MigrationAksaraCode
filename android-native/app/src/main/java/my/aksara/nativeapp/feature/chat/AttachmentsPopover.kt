@@ -54,9 +54,8 @@ internal val voiceMenuItems=listOf(
     AttachmentMenuItem("Live Translation","translation","live-translation")
 )
 
-@Composable internal fun VoicePopover(onDismiss:()->Unit,onVoiceChat:()->Unit) {
-    // The audio engine is the next PR. Do not invoke legacy recording or pretend it works.
-    AksaraAnchoredMenu(voiceMenuItems,onDismiss,alignEnd=true,enabled={it.category=="voice"}) { onVoiceChat() }
+@Composable internal fun VoicePopover(onDismiss:()->Unit,onSelect:(String)->Unit) {
+    AksaraAnchoredMenu(voiceMenuItems,onDismiss,alignEnd=true) { onSelect(it.category) }
 }
 
 @Composable private fun AksaraAnchoredMenu(items:List<AttachmentMenuItem>,onDismiss:()->Unit,alignEnd:Boolean=false,

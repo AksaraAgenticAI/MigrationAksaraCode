@@ -46,7 +46,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     fun saveFallback(enabled:Boolean){
         if(access.mode!="Hybrid"||changing||state.busy)return
         changing=true;fallbackError=false
-        val next=access.copy(billingFallback=enabled)
+        val next=access.copy(billingFallback=enabled,transientFallback=enabled)
         scope.launch {
             try{withContext(Dispatchers.IO){vault.activate(next)};access=next;fallbackConsent=false;fallbackPage=false}
             catch(e:CancellationException){throw e}
@@ -83,10 +83,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 AksaraButton("Back",{fallbackConsent=false;fallbackPage=false},Modifier.fillMaxWidth(),height=32.dp,enabled=!changing)
                 if(access.mode!="Hybrid") AksaraButton("Configure",{fallbackPage=false;configureHybrid=true},Modifier.fillMaxWidth(),height=36.dp)
                 else {
-                    HybridOption("Automatic",if(access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.billingFallback)fallbackConsent=true else fallbackPage=false}
+                    HybridOption("Automatic",if(access.transientFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.transientFallback)fallbackConsent=true else fallbackPage=false}
                     HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else fallbackPage=false}
                     if(fallbackConsent){
-                        AksaraText("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.",size=10f,color=AksaraColors.muted)
+                        AksaraText("Before output, HTTP 402, 429, 502, 503, 504 or a connection failure or timeout may route eligible text and bounded non-sensitive history to Adaptive. The first request may still incur charges. Protected context stays local.",size=10f,color=AksaraColors.muted)
                         AksaraButton("Confirm",{saveFallback(true)},Modifier.fillMaxWidth(),height=36.dp,enabled=!changing&&!state.busy)
                     }
                     if(fallbackError)AksaraText("Configuration not saved",size=10f,color=AksaraColors.muted)
@@ -94,7 +94,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             } else if(!configureHybrid) {
                 HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){configureHybrid=true}
                 HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){configureHybrid=true}
-                HybridOption("Fallback",if(access.mode=="Hybrid"&&access.billingFallback)"Automatic" else "Off",enabled=!state.busy&&accessReadable){fallbackPage=true}
+                HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){fallbackPage=true}
             } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
         }
         when {
@@ -268,7 +268,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
                 AksaraButton(if(confirm)"Confirm "+tab else "Use "+tab,{
                     if(!confirm){confirm=true;return@AksaraButton}
-                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback)
+                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback,tab=="Hybrid"&&billingFallback&&access.provider==selected&&access.transientFallback)
                     working=true
                     scope.launch{
                         try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode;onActivated()}

@@ -643,6 +643,8 @@ const val WelcomeText = "Good to see you, curious mind."
     LaunchedEffect(focusVisible) { onOverlayVisibilityChange(focusVisible) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
+    var voiceFoundation by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){voiceFoundation=null}
     var draft by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1015,7 +1017,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
                     radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-                    AdaptiveComposerLayout(
+                    if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraAnimationsEnabled(),
                         attachment={
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -1046,7 +1048,13 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null){open("voice-menu")}
                                     if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
-                                        VoicePopover(onDismiss={overlay=null},onVoiceChat={open("voice-permission")})
+                                        VoicePopover(onDismiss={overlay=null},onSelect={kind->
+                                            when(kind){
+                                                "voice"->open("voice-permission")
+                                                "microphone","listen"->{overlay=null;voiceFoundation=kind}
+                                                "notes","translation"->open("voice-foundation-"+kind)
+                                            }
+                                        })
                                     }
                                 }
                                 ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
@@ -1069,6 +1077,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
+                else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.gold)
