@@ -46,8 +46,20 @@ internal object LocalModelUiCatalog {
             it.filename.matches(Regex("[A-Za-z0-9._-]+[.]gguf"))})
         return LocalModelCatalogSnapshot(status=="approved",rows)
     }
-    suspend fun read(context:Context):LocalModelCatalogSnapshot=withContext(Dispatchers.IO){
-        context.assets.open(ASSET).bufferedReader().use{parse(it.readText())}
+    // Only the immutable APK manifest is cached. Selection and installed weights
+    // are still read/verified by the existing model manager on every operation.
+    @Volatile private var cachedManifest: LocalModelCatalogSnapshot? = null
+    suspend fun read(context:Context):LocalModelCatalogSnapshot {
+        cachedManifest?.let { return it }
+        return withContext(Dispatchers.IO) {
+            synchronized(this@LocalModelUiCatalog) {
+                cachedManifest ?: context.applicationContext.assets.open(ASSET).bufferedReader().use {
+                    val parsed = parse(it.readText())
+                    parsed.copy(candidates = java.util.Collections.unmodifiableList(parsed.candidates))
+                        .also { ready -> cachedManifest = ready }
+                }
+            }
+        }
     }
     /** Keep the existing persisted selection as the only authority. A damaged
      * selection or unreadable access vault must never reinterpret a private
