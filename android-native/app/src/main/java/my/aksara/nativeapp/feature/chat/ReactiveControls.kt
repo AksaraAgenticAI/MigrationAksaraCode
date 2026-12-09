@@ -9,6 +9,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -65,45 +76,22 @@ internal fun ReactiveThinkingButton(
         )
         intensity
     } else if (processing) .75f else .25f
-    AksaraGlassSurface(
-        Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
-            contentDescription = "Thinking Mode"
-            stateDescription = thinkingModeLabel(mode) +
-                if (processing) " · Memproses" else " · Sedia"
-            testTag = "thinking-glass-button"
-        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
-        border = if (processing) brightEdge else controlEdge, saturation = 1f
-    ) {
-        if(!LocalFluidityEnabled.current) Box(
-            Modifier.align(Alignment.Center).size(32.dp)
-                .background(Brush.radialGradient(listOf(
-                    uiAccent().copy(alpha = if(processing) .24f * pulse else .10f),
-                    Color.Transparent
-                )), RoundedCornerShape(999.dp))
-        )
-        AksaraIcon("brain", Modifier.align(Alignment.Center).size(23.dp),
-            if(processing) uiIconAccent().copy(alpha = .85f + .15f*pulse) else uiCustomIcon(AksaraUnifiedGlass.primary))
+    Box(Modifier.size(controlSize).aksaraBouncyClick(onClick=onClick).semantics {
+        contentDescription = "Thinking Mode"
+        stateDescription = thinkingModeLabel(mode) + if(processing) " · Memproses" else " · Sedia"
+        testTag = "thinking-glass-button"
+    },contentAlignment=Alignment.Center) {
+        AksaraIcon("fusion-core",Modifier.size(21.dp),if(processing)uiIconAccent().copy(alpha=.85f+.15f*pulse) else AksaraUnifiedGlass.primary)
     }
 }
 
 @Composable
 internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
-    AksaraGlassSurface(
-        Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled, onClick=onClick).semantics {
-            contentDescription = "Hantar soalan"
-            testTag = "send-glass-button"
-        }, radius = 999.dp, blur = 1.dp, role = LiquidGlassRole.Row,
-        // Idle never loses its glass outline; sending state increases emphasis.
-        border = if(enabled) brightEdge else controlEdge, saturation = 1f
-    ) {
-        if(!LocalFluidityEnabled.current) Box(
-            Modifier.align(Alignment.Center).size(31.dp)
-                .background(Brush.radialGradient(listOf(
-                    uiAccent().copy(alpha=if(enabled) .18f else .10f),
-                    Color.Transparent
-                )), RoundedCornerShape(999.dp))
-        )
-        AksaraSendGlyph(enabled,Modifier.align(Alignment.Center))
+    Box(Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled,onClick=onClick).semantics {
+        contentDescription = "Hantar soalan"
+        testTag = "send-glass-button"
+    },contentAlignment=Alignment.Center) {
+        AksaraSendGlyph(enabled)
     }
 }
 
@@ -212,11 +200,45 @@ internal fun ReactiveAdaptiveIcon(
 }
 
 /** V39: Voice remains a real permission/session entry, without a second glass capsule. */
-@Composable internal fun ComposerVoiceButton(status:VoiceLinkState,motionVisible:Boolean,onClick:()->Unit){
-    Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onClick).semantics{
-        contentDescription="Voice Chat";stateDescription=status.description;testTag="voice-composer-button"
+@Composable internal fun ComposerVoiceButton(status:VoiceLinkState,motionVisible:Boolean,
+    onHoldState:(Boolean,Boolean)->Unit={_,_->},onHoldFinished:(Boolean)->Unit={},onClick:()->Unit){
+    val tap by rememberUpdatedState(onClick)
+    val hold by rememberUpdatedState(onHoldState)
+    val finished by rememberUpdatedState(onHoldFinished)
+    var pressed by remember{mutableStateOf(false)}
+    val motion=aksaraMotionAllowed()&&motionVisible
+    val scale by animateFloatAsState(if(pressed&&motion)AksaraMotionTokens.pressScale else 1f,
+        animationSpec=if(motion)spring(dampingRatio=.85f,stiffness=650f) else snap(),label="voice press")
+    Box(Modifier.size(40.dp).graphicsLayer{scaleX=scale;scaleY=scale}.pointerInput(Unit){
+        val gesture=VoiceHoldGesture(72.dp.toPx())
+        awaitEachGesture {
+            val down=awaitFirstDown()
+            pressed=true
+            try {
+                val released=withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis){
+                    Pair(true,waitForUpOrCancellation())
+                }
+                if(released!=null){
+                    released.second?.let{it.consume();tap()}
+                }else{
+                    gesture.start();hold(true,false)
+                    while(true){
+                        val event=awaitPointerEvent()
+                        val change=event.changes.firstOrNull{it.id==down.id}?:break
+                        if(change.isConsumed){gesture.cancel();break}
+                        gesture.drag(change.position.x-change.previousPosition.x)
+                        hold(true,gesture.cancelled)
+                        change.consume()
+                        if(!change.pressed){finished(gesture.finish());break}
+                    }
+                }
+            }finally{gesture.cancel();hold(false,false);pressed=false}
+        }
+    }.semantics{
+        contentDescription="Voice Menu";stateDescription=status.description;testTag="voice-composer-button"
+        onClick { tap();true }
     },contentAlignment=Alignment.Center){
-        ReactiveVoiceWave(status,Modifier.size(21.dp),motionVisible)
+        AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
     }
 }
 

@@ -96,5 +96,9 @@ test("Modal focus is separate from the foreground source and survives dismissal"
  assert.match(m,/fun aksaraModalFocusProgress\(active:Boolean\)/);
  assert.match(s,/val focusVisible=overlay!=null \|\| modalFocus>\.001f/);
  assert.match(s,/AksaraModalFocusLayer\(scene,modalFocus,Modifier.fillMaxSize\(\)\)/);
- assert.ok(s.indexOf('AksaraModalFocusLayer(scene,modalFocus')<s.indexOf('if(overlay!=null && overlay!="attachments") CompositionLocalProvider'));
+ const focus=s.indexOf('AksaraModalFocusLayer(scene,modalFocus');
+ const modal=s.indexOf('if(overlay!=null && overlay !in setOf("attachments","voice-menu")) CompositionLocalProvider');
+ assert.ok(focus>=0 && modal>focus);
+ const island=s.indexOf('AksaraModalFocusLayer(islandScene,islandFocus');
+ assert.ok(island>=0 && s.indexOf('if(islandOpen) CompositionLocalProvider')>island);
 });

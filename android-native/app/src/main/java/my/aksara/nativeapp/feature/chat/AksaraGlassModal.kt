@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -45,7 +47,7 @@ internal fun AksaraGlassModal(
     val motion=aksaraMotionAllowed()
     val dismiss:((()->Unit)->Unit)={action->if(!closing){if(motion){pending=action;closing=true}else action()}}
     val requestClose:()->Unit={dismiss{latestClose()}}
-    LaunchedEffect(closing){if(closing){kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
+    LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -63,6 +65,7 @@ internal fun AksaraGlassModal(
                     .fillMaxWidth()
                     .heightIn(max = usableHeight)
                     .then(if(!preferredHeight.isSpecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
+                    .then(if(motion&&!preferredHeight.isSpecified) Modifier.animateContentSize(spring(dampingRatio=.95f,stiffness=650f)) else Modifier)
                     .aksaraModalEntrance()
                     .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()
@@ -80,17 +83,20 @@ internal fun AksaraGlassModal(
 }
 
 /** Center the title independently of the back control; no redundant close X. */
-@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=16f) {
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f) {
     val backDescription=uiLabel("Back","Kembali")
     val dismiss=LocalModalDismiss.current
+    val headingSize=if(LocalAksaraMotionLocked.current)size else 19f
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraText(title,size=size,line=size*1.3f,weight=600,
+            AksaraText(title,Modifier.aksaraMotionChange(title),size=headingSize,line=headingSize*1.3f,weight=600,
                 color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
                 family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }
-        AksaraButton("",{if(dismiss==null)onBack() else dismiss(onBack)},Modifier.align(Alignment.CenterStart).size(44.dp).semantics {
-            contentDescription=backDescription
-        },icon="arrow-left",height=44.dp,iconSize=19.dp)
+        Box(Modifier.align(Alignment.CenterStart).size(44.dp).aksaraBouncyClick {
+            if(dismiss==null)onBack() else dismiss(onBack)
+        }.semantics { contentDescription=backDescription },contentAlignment=Alignment.Center) {
+            AksaraIcon("arrow-left",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
+        }
     }
 }

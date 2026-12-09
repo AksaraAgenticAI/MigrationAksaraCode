@@ -169,6 +169,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val started=android.os.SystemClock.elapsedRealtime()
         if(req.operation in setOf("run","test"))providerReceipts.remove(slot)
         update(slot){it.copy(startedElapsedMs=started,durationMs=null,approval=null,approvalSending=false,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        val cancellationOwner=Any()
+        val activityLabel=if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
@@ -250,10 +252,12 @@ internal class CortexNativeAgentController(private val app:Application,private v
             }
             finally{
                 update(slot){it.copy(approval=null,approvalSending=false,startedElapsedMs=0L,durationMs=(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L))}
+                NativeRuntimeBus.cancellations.unregister(activityLabel,cancellationOwner)
                 jobs.remove(slot);changed();finished()
             }
         }
         jobs[slot]=job
+        NativeRuntimeBus.cancellations.register(activityLabel,cancellationOwner){cancel(slot)}
         AksaraRuntimeService.start(app);changed();job.start()
         return true
     }
@@ -310,6 +314,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(input!=null&&saved!=null)return false
         val initial=if(input==null)saved?:return false else runCatching{CortexNativeQueue.create(state(slot),input)}.getOrNull()?:return false
         if(!initial.matches(state(slot))||initial.next()<0)return false
+        val queueOwner=Any()
+        val activityLabel=if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
         val job=scope.launch(start=CoroutineStart.LAZY){
             var q=initial
             var current=-1
@@ -345,9 +351,12 @@ internal class CortexNativeAgentController(private val app:Application,private v
             }catch(_:Exception){
                 queueReadable[slot]=false
                 update(slot){it.copy(diagnostic="Queue paused: durable receipt could not be saved. Inspect history before continuing.")}
-            }finally{queueJobs.remove(slot);changed()}
+            }finally{NativeRuntimeBus.cancellations.unregister(activityLabel,queueOwner);NativeRuntimeBus.publish("cortex.queue."+id(slot),"idle");queueJobs.remove(slot);changed()}
         }
-        queueJobs[slot]=job;changed();job.start();return true
+        queueJobs[slot]=job
+        NativeRuntimeBus.cancellations.register(activityLabel,queueOwner){cancel(slot)}
+        NativeRuntimeBus.publish("cortex.queue."+id(slot),"queued")
+        changed();job.start();return true
     }
     fun respondApproval(slot:CortexSlot,nonce:String,choice:String){
         val current=state(slot)

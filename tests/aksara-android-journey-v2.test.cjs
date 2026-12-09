@@ -260,7 +260,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.doesNotMatch(ambient,/ChatApi|api\.post|SessionStore|indexCompletedTurn|rebuildIndex/);
   assert.match(screen,/ambientEnabled=true,ambientOpening=/);
   const effect=screen.slice(screen.indexOf("LaunchedEffect(ambientEpoch,state.loaded"),screen.indexOf("val dashboardFocus by"));
-  assert.match(effect,/if\(currentPage!=chatPage\|\|todayOpen\|\|overlayVisible\|\|cameraVisionOpen\|\|pendingMcp!=null\|\|pendingRemoteSelection\.isNotEmpty\(\)\|\|attachmentLoading\)\{\s*vm\.ambient\.freezeVisible\(ambientEpoch\)\s*return@LaunchedEffect\s*\}/);
+  assert.match(effect,/if\(currentPage!=chatPage\|\|todayOpen\|\|overlayVisible\|\|islandOpen\|\|cameraVisionOpen\|\|pendingMcp!=null\|\|pendingRemoteSelection\.isNotEmpty\(\)\|\|attachmentLoading\)\{\s*vm\.ambient\.freezeVisible\(ambientEpoch\)\s*return@LaunchedEffect\s*\}/);
   assert.match(effect,/if\(ambientEpoch<=0L\|\|!state\.loaded\|\|state\.busy\)return@LaunchedEffect/);
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.prepare\(/);
   assert.match(ambient,/if\(epoch<=latestEpoch\)return/);

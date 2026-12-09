@@ -400,6 +400,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         } else if (status=="Setup" && text.trim().equals("setuju", true)) {
             busy = true
             status = "Installing"
+            my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress","idle")
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.agent.ubuntu","installing")
             initializationStage = 1
             progress = 0
@@ -410,13 +411,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                         CortexPreviewRuntime.install(getApplication(), stage = { stage ->
                             viewModelScope.launch { if (status == "Installing") initializationStage = stage }
                         }) { percent ->
-                            viewModelScope.launch { if (status == "Installing") progress = percent.coerceIn(0,100) }
+                            viewModelScope.launch { if (status == "Installing") { progress = percent.coerceIn(0,100);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress",progress.toString()) } }
                         }
                     }
                     startSession(developerReady)
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
-                finally { busy = false }
+                finally { busy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress","idle") }
             }
         } else checkRuntime()
     }
@@ -786,7 +787,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Tutorial Library" -> CortexTutorialLibrary()
                 "Settings" -> {
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Account","user",{dialog="Settings:Account"},iconColor=AksaraUnifiedGlass.primary)
+                        my.aksara.nativeapp.feature.chat.AksaraAccountEntry { dialog="Settings:Account" }
                         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {

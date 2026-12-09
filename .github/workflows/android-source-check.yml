@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
-  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') }}
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' }}
 jobs:
   source-check:
     runs-on: ubuntu-latest
@@ -51,6 +51,7 @@ jobs:
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/forge-report"
+          git diff --name-only -z "$FORGE_BASE" HEAD | xargs -0 node forge/forge.cjs plan
           node forge/forge.cjs audit > "$RUNNER_TEMP/forge-report/audit.json"
           node forge/forge.cjs graph > "$RUNNER_TEMP/forge-report/graph.json"
           node forge/forge.cjs history > "$RUNNER_TEMP/forge-report/history.json"

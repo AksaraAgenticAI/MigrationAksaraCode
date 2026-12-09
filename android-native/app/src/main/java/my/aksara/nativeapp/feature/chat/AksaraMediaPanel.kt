@@ -23,6 +23,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
     var seconds by remember{mutableStateOf("60")}
     var status by remember{mutableStateOf("Pilih audio atau video.")}
     var job by remember{mutableStateOf<Job?>(null)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Media",job!=null){job?.cancel()}
     var result by remember{mutableStateOf<AksaraMediaEngine.Result?>(null)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->input=uri;result=null;status=if(uri==null)"Tiada media." else "Media dipilih."}
     val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->

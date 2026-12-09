@@ -39,7 +39,22 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var tab by remember{mutableStateOf("Adaptive")}
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
-    var showBuiltIn by remember(tab){mutableStateOf(false)}
+    var configureHybrid by remember(tab){mutableStateOf(false)}
+    var primaryPage by remember(tab){mutableStateOf(false)}
+    var fallbackPage by remember(tab){mutableStateOf(false)}
+    var fallbackConsent by remember(tab){mutableStateOf(false)}
+    var fallbackError by remember(tab){mutableStateOf(false)}
+    fun saveFallback(enabled:Boolean){
+        if(access.mode!="Hybrid"||changing||state.busy)return
+        changing=true;fallbackError=false
+        val next=access.copy(billingFallback=enabled,transientFallback=enabled)
+        scope.launch {
+            try{withContext(Dispatchers.IO){vault.activate(next)};access=next;fallbackConsent=false;fallbackPage=false}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){fallbackError=true}
+            finally{changing=false}
+        }
+    }
     LaunchedEffect(vault){
         try{access=withContext(Dispatchers.IO){vault.access()};tab=access.mode;accessReadable=true}
         catch(e:CancellationException){throw e}
@@ -65,21 +80,29 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
         if(tab=="Hybrid"&&expandedId.isBlank()){
-            Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically){
-                AksaraText("Deep requests",Modifier.weight(1f),size=12f)
-                AksaraText("Personal provider",size=12f,weight=550)
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min=40.dp).aksaraBouncyClick{showBuiltIn=!showBuiltIn},verticalAlignment=Alignment.CenterVertically){
-                AksaraText("Other requests",Modifier.weight(1f),size=12f)
-                AksaraText("Adaptive AI",size=12f,weight=550)
-            }
-            AksaraButton(if(showBuiltIn)"Hide Built-in Providers" else "Built-in Providers",{showBuiltIn=!showBuiltIn},Modifier.fillMaxWidth(),height=32.dp)
-            if(showBuiltIn)Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange(AdaptiveMenuRoutes.ALIBABA)}.padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                AdaptiveAsset(my.aksara.nativeapp.R.drawable.adaptive_alibaba_cloud)
-                AksaraText("Alibaba Cloud",Modifier.weight(1f),size=13f,weight=550)
-                AksaraText("Incoming",size=10f,color=AksaraUnifiedGlass.secondary)
-            }
+            if(primaryPage){
+                HybridOption("Automatic",if(access.mode=="Hybrid")"Default" else "",enabled=!state.busy&&!changing){
+                    primaryPage=false
+                    if(access.mode!="Hybrid")configureHybrid=true
+                }
+                AksaraButton("Back",{primaryPage=false},Modifier.fillMaxWidth(),height=32.dp)
+            } else if(fallbackPage){
+                AksaraButton("Back",{fallbackConsent=false;fallbackPage=false},Modifier.fillMaxWidth(),height=32.dp,enabled=!changing)
+                if(access.mode!="Hybrid") AksaraButton("Configure",{fallbackPage=false;configureHybrid=true},Modifier.fillMaxWidth(),height=36.dp)
+                else {
+                    HybridOption("Automatic",if(access.transientFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.transientFallback)fallbackConsent=true else fallbackPage=false}
+                    HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else fallbackPage=false}
+                    if(fallbackConsent){
+                        AksaraText("Before output, HTTP 402, 429, 502, 503, 504 or a connection failure or timeout may route eligible text and bounded non-sensitive history to Adaptive. The first request may still incur charges. Protected context stays local.",size=10f,color=AksaraColors.muted)
+                        AksaraButton("Confirm",{saveFallback(true)},Modifier.fillMaxWidth(),height=36.dp,enabled=!changing&&!state.busy)
+                    }
+                    if(fallbackError)AksaraText("Configuration not saved",size=10f,color=AksaraColors.muted)
+                }
+            } else if(!configureHybrid) {
+                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){primaryPage=true}
+                HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){configureHybrid=true}
+                HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){fallbackPage=true}
+            } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
         }
         when {
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
@@ -93,17 +116,23 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.AGENTIC -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="opencode",onExpandedChange={},showRefresh=false)
             tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(onExpandedChange)
-            tab=="Adaptive"||expandedId.isNotBlank()||tab=="Hybrid"&&showBuiltIn -> ProviderHealthContent(state,onRefresh,
+            tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
-        if(expandedId.isBlank()&&tab!="Adaptive"){
-            if(tab=="Hybrid")AksaraText("Personal Providers",size=12f,weight=650)
-            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},if(tab=="Hybrid")onRefresh else null)}
+        if(expandedId.isBlank()&&(tab=="BYOK"||tab=="Hybrid"&&configureHybrid)){
+            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")configureHybrid=false})}
         }
     }
 }
 
-@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?){
+@Composable private fun HybridOption(label:String,value:String,enabled:Boolean,onClick:()->Unit){
+    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=enabled,onClick=onClick).padding(horizontal=4.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        AksaraText(label,Modifier.weight(1f),size=13f,weight=500)
+        AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary)
+    }
+}
+@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={}){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
@@ -143,7 +172,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     AksaraText(if(saved!=null) "Saved" else "Configure",size=10f,color=AksaraUnifiedGlass.secondary)
                 }
             }
-            AksaraButton("Refresh",{
+            if(showRefresh)AksaraButton("Refresh",{
                 builtInRefresh?.invoke()
                 working=true
                 scope.launch{
@@ -241,15 +270,15 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     if(provider.id=="openai"||provider.id=="gemini")AksaraText("Premium media is an explicit /agent run premiumimage or /agent run premiumvideo task. Generation charges are separate from text tokens; cancelling locally may not cancel billing.",size=10f,color=AksaraColors.muted)
                     if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText("Explicit supported native tool requests may use one additional model call for selection, within the per-task allowance.",size=10f,color=AksaraColors.muted)
                     if(publicResearch)AksaraText("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. Do not include confidential information.",size=10f,color=AksaraColors.muted)
-                    if(billingFallback)AksaraText("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.",size=10f,color=AksaraColors.muted)
+                    if(billingFallback)AksaraText(if(tab=="Hybrid"&&access.provider==selected&&access.transientFallback)"Before output, HTTP 402, 429, 502, 503, 504 or connection failure or timeout may route eligible text to Adaptive. The first request may still incur charges. Protected context stays local." else "On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.",size=10f,color=AksaraColors.muted)
                     if(tab=="Hybrid")AksaraText("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.",size=10f,color=AksaraColors.muted)
                 }
                 AksaraButton(if(confirm)"Confirm "+tab else "Use "+tab,{
                     if(!confirm){confirm=true;return@AksaraButton}
-                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback)
+                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback,tab=="Hybrid"&&billingFallback&&access.provider==selected&&access.transientFallback)
                     working=true
                     scope.launch{
-                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode}
+                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode;onActivated()}
                         catch(e:CancellationException){throw e}
                         catch(_:Exception){status="Access not enabled"}
                         finally{working=false}

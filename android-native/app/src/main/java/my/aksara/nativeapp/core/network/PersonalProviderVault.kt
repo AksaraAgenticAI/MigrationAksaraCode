@@ -15,11 +15,12 @@ import org.json.JSONObject
 /** One device-local vault for personal Main Chat profiles and explicit access consent. */
 internal class PersonalProviderVault(context:Context) {
     data class Profile(val provider:String,val model:String,val contextTokens:Int?=null,val outputTokens:Int?=null,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false)
-    data class Access(val mode:String="Adaptive",val provider:String="",val outputBudget:Int=8192,val maxCalls:Int=1,val publicResearch:Boolean=false,val billingFallback:Boolean=false){
+    data class Access(val mode:String="Adaptive",val provider:String="",val outputBudget:Int=8192,val maxCalls:Int=1,val publicResearch:Boolean=false,val billingFallback:Boolean=false,val transientFallback:Boolean=false){
         init{
             require(mode in setOf("Adaptive","BYOK","Hybrid"))
             require(outputBudget in 1..131072&&maxCalls in 1..20)
             require((mode=="Adaptive")==provider.isBlank())
+            require(!transientFallback||(mode=="Hybrid"&&billingFallback))
         }
     }
     internal class Credential(val profile:Profile,private val secret:String){
@@ -62,7 +63,7 @@ internal class PersonalProviderVault(context:Context) {
                 Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false)),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
-            val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false))
+            val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false),a.optBoolean("transientFallback",false))
             require(access.mode=="Adaptive"||profiles.any{it.profile.provider==access.provider})
             return Stored(profiles,access)
         }finally{plain.fill(0)}
@@ -70,7 +71,7 @@ internal class PersonalProviderVault(context:Context) {
     private fun persist(stored:Stored){
         val a=stored.access
         val plain=JSONObject().put("profiles",JSONArray().apply{stored.profiles.forEach{put(it.encoded())}})
-            .put("access",JSONObject().put("mode",a.mode).put("provider",a.provider).put("outputBudget",a.outputBudget).put("maxCalls",a.maxCalls).put("publicResearch",a.publicResearch).put("billingFallback",a.billingFallback))
+            .put("access",JSONObject().put("mode",a.mode).put("provider",a.provider).put("outputBudget",a.outputBudget).put("maxCalls",a.maxCalls).put("publicResearch",a.publicResearch).put("billingFallback",a.billingFallback).put("transientFallback",a.transientFallback))
             .toString().toByteArray(Charsets.UTF_8)
         val encrypted=try{McpRegistryCipher{key(!exists())}.encrypt(plain)}finally{plain.fill(0)}
         val out=file.startWrite()

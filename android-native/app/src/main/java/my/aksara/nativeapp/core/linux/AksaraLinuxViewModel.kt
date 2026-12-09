@@ -118,6 +118,8 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     fun installKali() {
         if (installed || installing || !bundled) return
         installing = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install.progress","idle")
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install","installing")
         installProgress = LinuxInstallProgress(0, "Menyediakan ruang Linux")
         installStatus = installProgress.stage
         problem = null
@@ -131,6 +133,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
                         // to actual stage/percentage transitions.
                         installProgress = progress
                         installStatus = progress.stage
+                        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install.progress",progress.percent.toString())
                     }
                 }
                 installed = AksaraLinuxRuntime.installed(getApplication())
@@ -152,6 +155,8 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
                 runCatching { AksaraLinuxBootstrap.done(getApplication()).writeText("[FAILED] Mulakan semula sesi setup untuk cuba lagi.\n") }
             } finally {
                 installing = false
+                my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install",if(installed)"installed" else "idle")
+                my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.install.progress","idle")
             }
         }
     }
@@ -305,6 +310,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     fun exportVault(uri: Uri) {
         if (vaultBusy) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         vaultStatus = "Mengeksport projek..."
         viewModelScope.launch {
             try {
@@ -313,13 +319,14 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
             } catch (cancelled:kotlinx.coroutines.CancellationException) { throw cancelled
             } catch (error: Exception) {
                 vaultStatus = "Backup gagal: " + (error.message ?: "I/O tidak diketahui").take(140)
-            } finally { vaultBusy = false }
+            } finally { vaultBusy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle") }
         }
     }
 
     fun importVault(uri: Uri) {
         if (vaultBusy) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         vaultStatus = "Menyemak arkib Linux..."
         viewModelScope.launch {
             try {
@@ -327,7 +334,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
                 vaultStatus = "Import berjaya: " + result.files + " fail → " + result.location
             } catch (error: Exception) {
                 vaultStatus = "Import gagal: " + (error.message ?: "I/O tidak diketahui").take(140)
-            } finally { vaultBusy = false }
+            } finally { vaultBusy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle") }
         }
     }
 
@@ -335,6 +342,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     fun importFiles(uris: List<Uri>) {
         if (vaultBusy || uris.isEmpty()) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         vaultStatus = "Menyalin fail ke workspace Linux..."
         viewModelScope.launch {
             try {
@@ -346,6 +354,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
                     (error.message ?: "Tidak dapat membaca fail.").take(140)
             } finally {
                 vaultBusy = false
+                my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle")
             }
         }
     }
@@ -354,6 +363,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     fun connectAdvancedFolder(uri: Uri) {
         if (vaultBusy) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         vaultStatus = "Menyambungkan folder Android..."
         viewModelScope.launch {
             try {
@@ -365,13 +375,14 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
             } catch (error: Exception) {
                 vaultStatus = "Folder gagal: " +
                     (error.message ?: "Akses Android tidak diberikan.").take(140)
-            } finally { vaultBusy = false }
+            } finally { vaultBusy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle") }
         }
     }
 
     fun disconnectAdvancedFolder() {
         if (vaultBusy) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -382,13 +393,14 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
             } catch (error: Exception) {
                 vaultStatus = "Tidak dapat membatalkan akses: " +
                     (error.message ?: "Tidak diketahui.").take(140)
-            } finally { vaultBusy = false }
+            } finally { vaultBusy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle") }
         }
     }
 
     fun advancedPull() {
         if (vaultBusy) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         vaultStatus = "ADVANCED: Membaca folder Android..."
         viewModelScope.launch {
             try {
@@ -398,13 +410,14 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
             } catch (error: Exception) {
                 vaultStatus = "PULL gagal: " +
                     (error.message ?: "Ralat Android Folder Provider.").take(140)
-            } finally { vaultBusy = false }
+            } finally { vaultBusy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle") }
         }
     }
 
     fun advancedPush() {
         if (vaultBusy) return
         vaultBusy = true
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","running")
         vaultStatus = "ADVANCED: Mengeksport /workspace/android-out..."
         viewModelScope.launch {
             try {
@@ -414,7 +427,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
             } catch (error: Exception) {
                 vaultStatus = "PUSH gagal: " +
                     (error.message ?: "Ralat Android Folder Provider.").take(140)
-            } finally { vaultBusy = false }
+            } finally { vaultBusy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("linux.storage","idle") }
         }
     }
 

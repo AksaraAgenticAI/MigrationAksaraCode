@@ -125,6 +125,7 @@ internal fun AksaraDeepResearch() {
     var topic by remember{mutableStateOf("")}
     var activeTopic by remember{mutableStateOf("")}
     var job by remember{mutableStateOf<Job?>(null)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Research",job!=null){job?.cancel()}
     var findings by remember{mutableStateOf(emptyList<DeepResearchEngine.Finding>())}
     var failures by remember{mutableStateOf(emptyList<String>())}
     var summary by remember{mutableStateOf<ChatEvent.Done?>(null)}

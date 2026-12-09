@@ -43,6 +43,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         job?.cancel();job=null
         release()
         activeId=null
+        NativeRuntimeBus.publish("message.listen","idle")
     }
     private fun release() {
         player?.let{runCatching{it.release()}};player=null
@@ -64,6 +65,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             error="Audio focus unavailable";return
         }
         focus=request;activeId=id
+        NativeRuntimeBus.publish("message.listen","running")
         job=scope.launch {
             try {
                 // Gateway's existing Aoede endpoint has a 200-character limit.
@@ -78,7 +80,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             }catch(e:TimeoutCancellationException){if(generation==token)error="Speech engine initialization timed out"}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token)error=e.message?:"Listen unavailable"}
-            finally{if(generation==token){release();activeId=null;job=null}}
+            finally{if(generation==token){release();activeId=null;job=null;NativeRuntimeBus.publish("message.listen","idle")}}
         }
     }
     private suspend fun playWav(bytes:ByteArray) {
