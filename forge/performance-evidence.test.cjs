@@ -81,3 +81,23 @@ test("APK payload inventory counts compressed and uncompressed sizes without ext
   const run=spawnSync("python3",["-c",script,ci],{encoding:"utf8",env:{...process.env,PYTHONDONTWRITEBYTECODE:"1"}});
   assert.equal(run.status,0,run.stderr);
 });
+
+test("build timing report preserves missing values and real receipts only",()=>{
+  const script=[
+    "import runpy, sys",
+    "from pathlib import Path",
+    "summarize=runpy.run_path(str(Path(sys.argv[1])/'build-performance-report.py'))['summarize']",
+    "assert summarize([])['log_span_seconds'] is None",
+    "report=summarize([",
+    "  '2026-12-09T07:00:00.1000000Z start',",
+    "  '2026-12-09T07:00:01Z echo Workstation reuse source: cache; valid=true',",
+    "  '2026-12-09T07:00:02Z Workstation reuse source: artifact; valid=true',",
+    "  '2026-12-09T07:07:14.1000000Z BUILD SUCCESSFUL in 7m 14s',",
+    "  '2026-12-09T07:07:15.1000000Z BUILD FAILED in 1s'])",
+    "assert report['log_span_seconds']==435",
+    "assert report['workstation_reuse_receipts']==[{'source':'artifact','verified':True}]",
+    "assert report['gradle_builds']==[{'outcome':'successful','duration_seconds':434},{'outcome':'failed','duration_seconds':1}]",
+  ].join("\n");
+  const run=spawnSync("python3",["-c",script,ci],{encoding:"utf8"});
+  assert.equal(run.status,0,run.stderr);
+});
