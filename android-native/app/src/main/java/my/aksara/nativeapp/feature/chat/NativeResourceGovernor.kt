@@ -21,21 +21,17 @@ internal object NativeResourceGovernor{
     }.getOrNull()
     fun charging(context:Context):Boolean=runCatching{context.getSystemService(android.os.BatteryManager::class.java)?.isCharging==true}.getOrDefault(false)
     fun heavyWorkBatteryWarning(context:Context):Boolean=(batteryPercent(context)?:100)<20&&!charging(context)
-    fun parallelism(context:Context):Int=if(allowExtraWork(context)&&!heavyWorkBatteryWarning(context))2 else 1
-    fun allowExtraWork(context:Context):Boolean=runCatching{
+    // The shared admission check already includes the low-battery predicate.
+    fun parallelism(context:Context):Int=if(allowExtraWork(context))2 else 1
+    fun allowExtraWork(context:Context):Boolean=allowWork(context,384L*1024*1024)
+    private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
         val am=context.getSystemService(ActivityManager::class.java)
         val power=context.getSystemService(PowerManager::class.java)
         val mem=ActivityManager.MemoryInfo()
         am?.getMemoryInfo(mem)
-        am!=null&&!mem.lowMemory&&mem.availMem>=384L*1024*1024&&!heavyWorkBatteryWarning(context)&&
+        am!=null&&!mem.lowMemory&&mem.availMem>=minimumAvailableBytes&&!heavyWorkBatteryWarning(context)&&
             power?.isPowerSaveMode!=true&&(power?.currentThermalStatus?:PowerManager.THERMAL_STATUS_NONE)<PowerManager.THERMAL_STATUS_SEVERE
     }.getOrDefault(false)
     /** The 235 MB local embedding model needs a larger headroom than ordinary optional work. */
-    fun allowEmbeddingWork(context:Context):Boolean=runCatching{
-        if(!allowExtraWork(context))return false
-        val am=context.getSystemService(ActivityManager::class.java)?:return false
-        val mem=ActivityManager.MemoryInfo()
-        am.getMemoryInfo(mem)
-        !mem.lowMemory&&mem.availMem>=768L*1024*1024
-    }.getOrDefault(false)
+    fun allowEmbeddingWork(context:Context):Boolean=allowWork(context,768L*1024*1024)
 }
