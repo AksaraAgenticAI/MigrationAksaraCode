@@ -20,3 +20,8 @@ Baseline: 227233fc78c35ac04ef016f2c555c69d9f7b1c17. User-reported device evidenc
 - Named-city weather takes precedence over coarse device location; current weather reads timestamped Open-Meteo current values, and JAKIM date must match. Narrow standalone live-fact routing may bypass web-search intent; privacy/veto retained.
 - Gateway preserves actual public research excerpts on synthesis outage with explicit partial-result label; no retry of function execution, no fabricated sources or private-context fallback. Actual 503 cause remains unverified.
 - Added Kotlin regressions for Forge fact and batch bounds. No CI, compile, provider or device validation claimed. Gateway production deployment remains separate. Shared provider context, memory end-to-end and global dialog audit remain open.
+
+## Provider-context audit and test wiring
+- Gateway shared identity, direct BYOK asset and both generated Voice assets use the same additional product-boundary facts. Existing V13 identifier retained for protocol compatibility; no provider roster or access-policy change.
+- Moved mocked live-fact tests outside deployable functions and wired into existing npm test command. Added shared-brain parity regression.
+- Inspected canonical context maintenance, ContextParityTest, ContextContinuityRegressionTest and ForgeProductConformanceTest. Existing storage and provider-switch history contracts are retained; no fabricated memory defect or duplicate engine introduced. Cross-session/restart physical proof remains open.

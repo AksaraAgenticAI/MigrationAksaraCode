@@ -21,3 +21,13 @@ test("Shared Brain V13 reflects the merged P2.5 product architecture without ove
  assert.match(B.IDENTITY,/jangan samakan Kali PRoot dengan Cortex Ubuntu/);
  assert.equal(B.attach(B.attach("task")),B.attach("task"));
 });
+
+test("post-Forge shared identity is consistent with product boundaries",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const assets=path.resolve(__dirname,"../../android-native/app/src/main/assets");
+ assert.equal(fs.readFileSync(path.join(assets,"shared-brain.txt"),"utf8").trimEnd(),B.IDENTITY);
+ for(const mode of ["cahaya","gelap"])assert.ok(fs.readFileSync(path.join(assets,"voice-web-brain-"+mode+".txt"),"utf8").includes(B.IDENTITY));
+ assert.match(B.IDENTITY,/Forge ialah infrastruktur pembangunan/);
+ assert.match(B.IDENTITY,/Alibaba Cloud ialah Incoming sahaja/);
+ assert.match(B.IDENTITY,/Chat \| Linux kekal navigasi/);
+});

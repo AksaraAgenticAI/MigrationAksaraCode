@@ -1,6 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const Facts=require("./aksara-live-facts.js");
+const Facts=require("../netlify/functions/aksara-live-facts.js");
 test("named city is parsed before current-time suffix and overrides device location",async()=>{
  const calls=[];
  const now=new Date("2026-12-09T04:00:00Z");
