@@ -12,17 +12,22 @@ data class NativeEvidenceLink(
     val evidenceExcerpt:String = ""
 )
 internal object NativeEvidenceLinks {
-    fun parse(item:JSONObject):List<NativeEvidenceLink>{
+    fun parse(item:JSONObject, reportedUrls:Set<String>):List<NativeEvidenceLink>{
         val graph=item.optJSONObject("evidenceGraph")?:return emptyList()
         val sources=graph.optJSONArray("sources")?:return emptyList()
         val claims=graph.optJSONArray("claims")?:return emptyList()
         val allowed=mutableMapOf<String,Pair<String,String>>()
+        val seen=mutableSetOf<String>()
+        val ambiguous=mutableSetOf<String>()
         for(i in 0 until minOf(sources.length(),6)){
             val s=sources.optJSONObject(i)?:continue
             val id=s.optString("id")
             val url=s.optString("url")
             val valid=runCatching{val uri=java.net.URI(url);uri.scheme=="https"&&uri.host!=null&&uri.userInfo==null}.getOrDefault(false)
-            if(id.matches(Regex("s[1-6]"))&&valid&&url.length<=2048)allowed[id]=s.optString("title").take(140) to url
+            if(!id.matches(Regex("s[1-6]")))continue
+            if(!seen.add(id)){ambiguous.add(id);allowed.remove(id);continue}
+            if(valid&&url.length<=2048&&url in reportedUrls&&id !in ambiguous)
+                allowed[id]=s.optString("title").take(140) to url
         }
         val result=mutableListOf<NativeEvidenceLink>()
         for(i in 0 until minOf(claims.length(),12)){
@@ -41,7 +46,14 @@ internal object NativeEvidenceLinks {
                         .mapNotNull{terms.optString(it).takeIf{value->value.matches(Regex("[\\p{L}\\p{N}]{3,40}"))}}
                     val excerpt=if(relation=="lexical_overlap")e.optString("evidenceExcerpt")
                         .filterNot{Character.isISOControl(it)}.take(360) else ""
-                    result.add(NativeEvidenceLink(id,text,source.first,source.second,relation,matchedTerms,excerpt))
+                    // Metadata claiming lexical overlap needs both terms and an excerpt.
+                    // An ordinary citation remains just a citation, not entailment.
+                    val boundedTerms=matchedTerms.distinct()
+                    val verifiedRelation=if(relation=="lexical_overlap"&&
+                        (boundedTerms.isEmpty()||excerpt.isBlank()))"cited" else relation
+                    result.add(NativeEvidenceLink(id,text,source.first,source.second,verifiedRelation,
+                        if(verifiedRelation=="lexical_overlap")boundedTerms else emptyList(),
+                        if(verifiedRelation=="lexical_overlap")excerpt else ""))
                 }
             }
         }

@@ -418,6 +418,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
+                val archiveBoundary=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
+                    NativeEpisodicMemory.archiveBoundary(question) else null
+                if(archiveBoundary!=null){
+                    val reply=if(!savedContext.memoryEnabled||!contextReadable||!storageReadable) "Memori arkib tidak tersedia."
+                    else withContext(Dispatchers.Default){
+                        NativeEpisodicMemory.recallArchiveBoundary(state.value.archive,previous,setOf(user.id,assistant.id),archiveBoundary)
+                    }
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    val model="native-archive-boundary-v1"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model=model)else it},
+                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
                 // Snapshot the access policy for the entire turn. Every nested
                 // Main Chat model call uses this same request-scoped transport.
                 val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
@@ -576,7 +590,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val episode=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)NativeEpisodicMemory.request(question)else null
                 if(!publicOnly&&episode!=null&&savedContext.memoryEnabled&&contextReadable)mutable.update{it.copy(responsePhase="recall")}
-                val recalled=if(episode!=null&&savedContext.memoryEnabled&&contextReadable)withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,(previous.map{it.id}+user.id+assistant.id).toSet(),episode.topic)}else emptyList()
+                val recalled=if(episode!=null&&savedContext.memoryEnabled&&contextReadable)withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,(previous.map{it.id}+user.id+assistant.id).toSet(),episode.topic,cloud=episode.cloud,checkCancelled={ensureActive()})}else emptyList()
                 val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Gemini sahaja)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
                 val localBridge=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&episode==null)withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(getApplication<Application>(),question)}.getOrElse{"Snapshot setempat tidak tersedia."}}else null
                 val direct=localEpisode?:localBridge
@@ -738,9 +752,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update { it.copy(responsePhase = "recall") }
                         val engine = ensureUnifiedContextEngine()
                         if (engine != null) {
-                            val fingerprint = contextFingerprint(completed)
+                            val fingerprint = contextFingerprint(previous)
                             val retrievalStarted = android.os.SystemClock.elapsedRealtime()
-                            val retrieval = derivedContext.retrieve(engine, completed, question, fingerprint,
+                            val retrieval = derivedContext.retrieve(engine, previous, question, fingerprint,
                                 maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
                                 maxHistoryTurns = personalContextLimits?.turns ?: 24)
                             mutable.update { it.copy(
@@ -819,7 +833,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             text = finished.reply, incomplete = false,
                             provider = finished.provider, model = finished.model
                         )
-                        derivedContext.indexCompletedTurn(semanticContextEngine, completed, user, completedAssistant)
+                        derivedContext.indexCompletedTurn(semanticContextEngine, previous, user, completedAssistant)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {

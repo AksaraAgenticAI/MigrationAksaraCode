@@ -75,7 +75,9 @@ object ContextPolicy {
         val recentStart=(rows.size-if(turnLimit>24)(turnLimit*2/3).coerceAtLeast(7) else 7).coerceAtLeast(0)
         // Keep the last exchange, then reserve a small anchor for the start of the
         // session before longer recent answers can consume the whole budget.
-        for(i in rows.lastIndex downTo (rows.size-2).coerceAtLeast(0))include(i, budget/2)
+        // Reserve capacity for relevant older context before a verbose recent exchange
+        // can spend the entire budget. Preserve both ends of truncated messages.
+        for(i in rows.lastIndex downTo (rows.size-2).coerceAtLeast(0))include(i, budget/3)
         val anchor=rows.indexOfFirst{it.role=="user"}
         // Do not reintroduce an unrelated old URL or a sensitive first turn
         // purely because it was first. Explicit recall still uses local history.
@@ -87,7 +89,6 @@ object ContextPolicy {
             if(next?.role=="assistant"&&anchor+1<recentStart&&!oldUrl.containsMatchIn(next.text)&&
                 !NativeSemanticRetrieval.isPrivate(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
         }
-        for(i in rows.size-3 downTo recentStart)if(i>=0)include(i)
         // The backend resolves URL follow-ups from recent user turns. Preserve the
         // referenced turn when relevance scoring would otherwise drop it.
         val followUpUrl=Regex("(?:\\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\\b.{0,55}\\b(?:web|website|laman|link|pautan|url)\\b|\\b(?:web|website|laman|link|pautan|url)\\b.{0,35}\\b(?:tadi|itu|tu|tersebut)\\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\\s+(?:yang\\s+)?(?:tadi|tu|itu)\\b)",RegexOption.IGNORE_CASE)
@@ -106,7 +107,7 @@ object ContextPolicy {
         val candidates=(0 until recentStart).mapNotNull { i ->
             val row=rows[i]
             val overlap=conceptTokens(row.text).count { it in query }
-            val correctionHit=row.role=="user"&&correction.containsMatchIn(row.text)
+            val correctionHit=row.role=="user"&&correction.containsMatchIn(row.text)&&(overlap>0||followUp)
             val ordinalHit=ordinalMention(row.text,ordinal)
             if(overlap==0&&!correctionHit&&!ordinalHit)null else
                 i to (overlap*6+(if(ordinalHit && row.role=="assistant")28 else if(ordinalHit)12 else 0)+
@@ -121,6 +122,7 @@ object ContextPolicy {
             if(rows[i].role=="user" && i+1<recentStart && rows[i+1].role=="assistant")
                 include(i+1)
         }
+        for(i in rows.size-3 downTo recentStart)if(i>=0)include(i)
         // Use otherwise unused capacity for ordinary chronological conversation,
         // even if its vocabulary does not overlap the current short follow-up.
         // Old unrelated links still require a specific relevance/URL match.

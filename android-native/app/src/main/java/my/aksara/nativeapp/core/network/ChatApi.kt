@@ -81,7 +81,7 @@ object Ndjson {
                     quota = ProviderQuota.parse(item.optJSONObject("providerQuota")),
                     nativeAction = NativeActionDirective.parse(item.optJSONObject("nativeAction")),
                     acceptedCoreSkills = item.optJSONArray("acceptedCoreSkills")?.let{a->(0 until minOf(a.length(),4)).mapNotNull{i->a.optString(i).takeIf{id->NativeSkillRegistryV9.catalogue.any{it.id==id}}}.distinct()},
-                    evidenceLinks = NativeEvidenceLinks.parse(item),
+                    evidenceLinks = NativeEvidenceLinks.parse(item,uniqueUrls.mapTo(HashSet()){it.second}),
                     reviewApplied = if(item.has("reviewApplied") && !item.isNull("reviewApplied"))
                         item.optBoolean("reviewApplied") else null,
                     thoughtLedger = (item.optJSONArray("thoughtLedger") ?: JSONArray()).let { ideas ->

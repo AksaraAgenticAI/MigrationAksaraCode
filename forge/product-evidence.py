@@ -14,6 +14,10 @@ CASES = {
     "resumedArchiveInsertsNewTurnsBeforeNextSession": "session-continuity",
     "concurrentRefreshOwnershipRejectsAllStaleIds": "concurrent-refresh",
     "intelligenceRoutingAndRecallOfflineCases": "offline-intelligence",
+    "retainedHistoryRetrievalAndPrivacyCases": "retained-history-recall",
+    "relevantContextSurvivesVerboseRecentExchange": "context-budget",
+    "sensitiveInputNeverWidensPublicRoutingOrReflection": "routing-learning-privacy",
+    "evidenceGraphRejectsUnreportedSourceAndEmptyOverlap": "evidence-provenance",
     "durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts": "durable-recovery",
 }
 

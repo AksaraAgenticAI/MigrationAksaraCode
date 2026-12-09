@@ -18,7 +18,46 @@ internal object NativeEpisodicMemory {
         }
         return Request(q.substringAfter(':').trim().take(300),prefix.startsWith("rujuk"))
     }
-    private val localModels=setOf("native-system-bridge-v6","native-episodic-v1","native-ecosystem-v1","native-agent","native-benchmark-report","native-skill-transfer","native-experience-replay","adaptive-reflection-v2","adaptive-learning-v1","native-skill-registry-v9","native-identity-v2","project-registry-v8")
+
+    enum class ArchiveBoundary { FIRST, LAST }
+
+    /** Explicit whole-history scope only. Unqualified first/last remains session-local. */
+    fun archiveBoundary(question: String): ArchiveBoundary? {
+        val q = question.trim().trimEnd('?', '.', '!').trim()
+        val ms = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
+        val en = Regex("""^what (?:was|is) my (first|earliest|last|latest) (?:message|question) (?:across (?:all )?(?:sessions|chats|conversations)|in (?:my )?(?:entire|full) (?:chat )?history)$""", RegexOption.IGNORE_CASE)
+        val term = (ms.matchEntire(q) ?: en.matchEntire(q))?.groupValues?.get(1)
+            ?.lowercase(java.util.Locale.ROOT) ?: return null
+        return if (term in setOf("pertama", "terawal", "first", "earliest")) ArchiveBoundary.FIRST else ArchiveBoundary.LAST
+    }
+
+    /** Exact text from the retained canonical archive, never model-generated or uploaded. */
+    fun recallArchiveBoundary(
+        archive: List<Message>, previous: List<Message>, exclude: Set<String>,
+        boundary: ArchiveBoundary
+    ): String {
+        val rows = mergeSessionArchive(archive, previous).filter {
+            it.id !in exclude && it.role == "user" && !it.incomplete && it.text.isNotBlank()
+        }
+        val match = when (boundary) {
+            ArchiveBoundary.FIRST -> rows.minByOrNull { it.at }
+            ArchiveBoundary.LAST -> rows.asReversed().maxByOrNull { it.at }
+        } ?: return "Tiada mesej pengguna terdahulu yang masih tersimpan dalam arkib setempat."
+        val label = if (boundary == ArchiveBoundary.FIRST) "Mesej pengguna terawal yang masih tersimpan"
+            else "Mesej pengguna terakhir yang masih tersimpan"
+        return "$label (" + stamp(match.at) + "):\n\n" + match.text
+    }
+
+    /** Preserve original adjacency before filtering, so an orphan answer cannot be attached
+     * to an earlier user after incomplete or local-only rows have been removed. */
+    internal fun completeRecallPairs(rows: List<Message>): List<Pair<Message, Message>> =
+        rows.zipWithNext().mapNotNull { (user, answer) ->
+            if (user.role != "user" || answer.role != "assistant" ||
+                user.incomplete || answer.incomplete || user.text.isBlank() || answer.text.isBlank() ||
+                cloudHistory(listOf(user, answer)).size != 2) null else user to answer
+        }
+
+    private val localModels=setOf("native-system-bridge-v6","native-episodic-v1","native-archive-boundary-v1","native-ecosystem-v1","native-agent","native-benchmark-report","native-skill-transfer","native-experience-replay","adaptive-reflection-v2","adaptive-learning-v1","native-skill-registry-v9","native-identity-v2","project-registry-v8")
     // Provider attribution is authoritative even when a new local model ID is introduced.
     // Keep the legacy model list for older archives without provider metadata.
     private fun localResult(row:Message)=row.provider=="aksara_local"||row.model in localModels
@@ -35,28 +74,47 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||request(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).containsMatchIn(q)||request(q)!=null||archiveBoundary(q)!=null||q.startsWith("diagnostik linux:")||q in setOf("status linux","status peranti","status workspace")
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")
             }else false
         }
     }
-    fun retrieve(archive:List<Message>,starts:List<String>,exclude:Set<String>,topic:String):List<Hit>{
+    /**
+     * Search retained sessions, not only the latest 40 sessions/100 messages.
+     * Keep just three unique best hits in memory; no extra persistent index or network.
+     * The caller checks cancellation between candidates during long local scans.
+     */
+    fun retrieve(archive:List<Message>,starts:List<String>,exclude:Set<String>,topic:String,
+                 cloud:Boolean=false,checkCancelled:()->Unit={}):List<Hit>{
         val target=ContextPolicy.conceptTokens(topic)
         if(target.isEmpty())return emptyList()
-        return groupSessions(archive,starts).takeLast(40).filter{session->session.messages.none{it.id in exclude}}
-            .flatMap{session->
-                val rows=cloudHistory(session.messages).filter{!it.incomplete&&it.text.isNotBlank()}.takeLast(100)
-                rows.mapIndexedNotNull{i,row->
-                    if(row.role!="user"||request(row.text)!=null)return@mapIndexedNotNull null
-                    val next=rows.getOrNull(i+1)?.takeIf{it.role=="assistant"}?:return@mapIndexedNotNull null
-                    if(next.model=="native-episodic-v1")return@mapIndexedNotNull null
-                    val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
-                    if(overlap==0)return@mapIndexedNotNull null
-                    Hit(row.at,row.text.take(500),next.text.take(900),overlap*4+ContextPolicy.conceptTokens(next.text).count{it in target})
+        val rank=compareByDescending<Hit>{it.score}.thenByDescending{it.at}
+        val best=mutableListOf<Hit>()
+        for(session in groupSessions(archive,starts)){
+            checkCancelled()
+            if(session.messages.any{it.id in exclude})continue
+            for((row,next) in session.messages.asSequence().zipWithNext()){
+                checkCancelled()
+                if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
+                    row.text.isBlank()||next.text.isBlank()||cloudHistory(listOf(row,next)).size!=2)continue
+                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
+                val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
+                if(overlap==0)continue
+                val hit=Hit(row.at,row.text.take(500),next.text.take(900),
+                    overlap*4+ContextPolicy.conceptTokens(next.text).count{it in target})
+                val duplicate=best.indexOfFirst{it.user==hit.user}
+                if(duplicate>=0){
+                    if(rank.compare(hit,best[duplicate])>=0)continue
+                    best.removeAt(duplicate)
                 }
-            }.sortedWith(compareByDescending<Hit>{it.score}.thenByDescending{it.at}).distinctBy{it.user}.take(3)
+                best.add(hit)
+                best.sortWith(rank)
+                if(best.size>3)best.removeAt(best.lastIndex)
+            }
+        }
+        return best
     }
     private fun stamp(at:Long):String=runCatching{
         Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))

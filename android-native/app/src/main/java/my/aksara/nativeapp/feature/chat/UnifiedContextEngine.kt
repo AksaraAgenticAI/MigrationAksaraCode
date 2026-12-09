@@ -48,24 +48,9 @@ internal class UnifiedContextEngine(
             graphStore?.clear()
             vectorIndex.retainModelVersion(modelVersion)
             var indexed = 0
-            var previousUser: Message? = null
-            // Rebuild only the most recent 60 complete turns; older records remain in the
-            // encrypted canonical archive and are never bulk-embedded on first use.
-            val localSafe = NativeEpisodicMemory.cloudHistory(messages)
-                .takeLast(MAX_REBUILD_MESSAGES)
-            for (row in localSafe) {
-                if (row.role == "user") {
-                    previousUser = row
-                    continue
-                }
-                if (row.role != "assistant") continue
-                val user = previousUser ?: continue
-                previousUser = null
-                if (row.incomplete || row.text.isBlank()) continue
-                if (user.incomplete || user.text.isBlank() ||
-                    NativeSemanticRetrieval.isPrivate(user.text) ||
-                    NativeSemanticRetrieval.isPrivate(row.text) ||
-                    NativeEpisodicMemory.request(user.text) != null) continue
+            // Preserve the original adjacent user/assistant pair before any filtering.
+            // Bound work to the last 120 original messages, not a fabricated compacted history.
+            for ((user, row) in recallPairs(messages.takeLast(MAX_REBUILD_MESSAGES))) {
                 val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
                 val vector = embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE)
                 vectorIndex.upsert(user.id, modelVersion, vector)
@@ -123,21 +108,13 @@ internal class UnifiedContextEngine(
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
             .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
-        val positions = eligibleMessages.withIndex().asSequence()
-            .filter { it.value.role == "user" && !it.value.incomplete }
-            .associate { hash(it.value.id) to it.index }
-        val semanticPairs = matches.mapNotNull { match ->
-            val index = positions[match.sourceIdHash] ?: return@mapNotNull null
-            val user = eligibleMessages[index]
-            val assistant = eligibleMessages.getOrNull(index + 1)?.takeIf {
-                it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
-            }
-            if(assistant==null)return@mapNotNull null
-            val pair = listOf(user, assistant)
-            pair.takeIf { it.none { row -> NativeSemanticRetrieval.isPrivate(row.text) } }
-        }
+        val pairsBySource = recallPairs(messages).associateBy { hash(it.first.id) }
+        val semanticPairs = matches.filter { it.similarity.isFinite() && it.similarity <= 1f }
+            .sortedByDescending { it.similarity }
+            .mapNotNull { match -> pairsBySource[match.sourceIdHash]?.let { listOf(it.first, it.second) } }
+            .distinctBy { it.first().id }
         val semantic = semanticPairs.flatten().distinctBy { it.id }
-        val graphPairs = retrieveGraphPairs(question, eligibleMessages)
+        val graphPairs = retrieveGraphPairs(question, pairsBySource)
         val graph = graphPairs.flatten().distinctBy { it.id }
         val historyIds = history.mapTo(HashSet()) { it.id }
         val turnLimit = maxHistoryTurns.coerceIn(1,300)
@@ -183,7 +160,8 @@ internal class UnifiedContextEngine(
                 combinedRows.add(row);included.add(row.id);remaining-=row.text.length
             }
         }
-        val combined=combinedRows.sortedBy{row->eligibleMessages.indexOfFirst{it.id==row.id}}
+        val chronological = eligibleMessages.withIndex().associate { it.value.id to it.index }
+        val combined=combinedRows.sortedBy{row->chronological.getValue(row.id)}
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
@@ -267,13 +245,15 @@ internal class UnifiedContextEngine(
         }
     }
 
-    private fun retrieveGraphPairs(question: String, messages: List<Message>): List<List<Message>> {
+    private fun recallPairs(messages: List<Message>): List<Pair<Message, Message>> =
+        NativeEpisodicMemory.completeRecallPairs(messages).filter { (user, assistant) ->
+            !NativeSemanticRetrieval.isPrivate(user.text) && !NativeSemanticRetrieval.isPrivate(assistant.text)
+        }
+
+    private fun retrieveGraphPairs(question: String, pairsBySource: Map<String, Pair<Message, Message>>): List<List<Message>> {
         val store = graphStore ?: return emptyList()
         val traversal = KnowledgeGraphTraversal(store)
-        val positions = messages.withIndex().asSequence()
-            .filter { it.value.role == "user" && !it.value.incomplete }
-            .associate { hash(it.value.id) to it.index }
-        val found = linkedMapOf<String, List<Message>>()
+        val matches = linkedMapOf<String, MutableSet<String>>()
         for (concept in extractConcepts(question).take(MAX_GRAPH_QUERY_CONCEPTS)) {
             val seed = store.findNodeByNormalizedLabel("concept", hash(concept)) ?: continue
             val neighbors = traversal.traverse(GraphTraversalRequest(
@@ -282,25 +262,25 @@ internal class UnifiedContextEngine(
             ))
             for (neighbor in neighbors) {
                 if (neighbor.node.kind != "turn") continue
-                val index = positions[neighbor.node.normalizedLabel] ?: continue
-                val user = messages[index]
-                val assistant = messages.getOrNull(index + 1)?.takeIf {
-                    it.role == "assistant" && !it.incomplete && it.text.isNotBlank()
-                }
-                if(assistant==null)continue
-                val pair = listOf(user, assistant)
-                if (pair.none { NativeSemanticRetrieval.isPrivate(it.text) }) {
-                    found.putIfAbsent(user.id, pair)
-                }
+                val source = neighbor.node.normalizedLabel
+                if (neighbor.edge.sourceRef != source || source !in pairsBySource) continue
+                matches.getOrPut(source) { linkedSetOf() }.add(concept)
             }
         }
-        return found.values.toList()
+        // More independently matching concepts beat a single incidental term.
+        // Recency breaks ties; original IDs make equal timestamps deterministic.
+        return matches.entries.sortedWith(
+            compareByDescending<Map.Entry<String, MutableSet<String>>> { it.value.size }
+                .thenByDescending { pairsBySource.getValue(it.key).first.at }
+                .thenBy { it.key }
+        ).take(MAX_GRAPH_RESULTS).map { (source, _) ->
+            val (user, assistant) = pairsBySource.getValue(source)
+            listOf(user, assistant)
+        }
     }
 
     private fun extractConcepts(text: String): List<String> =
-        CONCEPT_PATTERN.findAll(text).map { it.value }
-            .filter { it.firstOrNull()?.isLowerCase() == true }
-            .map { it.lowercase() }
+        CONCEPT_PATTERN.findAll(text).map { it.value.lowercase(java.util.Locale.ROOT) }
             .filterNot { it in GRAPH_STOP_WORDS }
             .distinct().take(MAX_GRAPH_CONCEPTS).toList()
 

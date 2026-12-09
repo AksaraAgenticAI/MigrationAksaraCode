@@ -24,4 +24,20 @@ class NativeLearningQualityTest {
         repeat(110){s=AksaraContinuousLearning.reviewed(s,"",false,false,100,300)}
         assertEquals(96,s.learning.samples.size)
     }
+
+    @Test fun detectedSensitiveValuesCannotBecomeLessonsOrPreferences(){
+        for(value in listOf("4111 1111 1111 1111","alamat rumah pengguna","tarikh lahir pengguna","123456789")){
+            assertFalse(value,NativeLearningQuality.safeLesson("contoh",value))
+            assertNull(NativeLearningQuality.preference("pilihan kekal: format => "+value,SavedConversationContext())!!.updated)
+        }
+        assertTrue(NativeLearningQuality.safeLesson("Kotlin","uji coroutine secara terasing"))
+    }
+
+    @Test fun reflectionRejectsSensitiveModelDraftAndInput(){
+        val draft=org.json.JSONObject().put("topic","contoh").put("lesson","simpan 4111 1111 1111 1111")
+        assertNull(AksaraReflection.parseProposal(draft.toString()))
+        val answer=my.aksara.nativeapp.core.network.ChatEvent.Done("Prosedur ujian ".repeat(12),"gemini",emptyList())
+        assertTrue(AksaraReflection.eligible("Cara menguji Kotlin secara terasing",answer))
+        assertFalse(AksaraReflection.eligible("Cara menguji 4111 1111 1111 1111",answer))
+    }
 }
