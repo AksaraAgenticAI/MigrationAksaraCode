@@ -70,6 +70,22 @@ jobs:
         env:
           LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/.native-src/llama.cpp
         run: ./gradlew --no-daemon --stacktrace :engine:local-inference:externalNativeBuildRelease
+      - name: Capture actual ARM64 compiler and header inputs
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        run: |
+          set -euo pipefail
+          python3 android-native/ci/local_native_source_evidence.py capture \
+            --root "$GITHUB_WORKSPACE/.native-src/llama.cpp" \
+            --build-root android-native/engine/local-inference/.cxx \
+            --ninja "$ANDROID_HOME/cmake/3.22.1/bin/ninja" \
+            --output "$RUNNER_TEMP/llama-compiled-evidence/inputs.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        with:
+          name: aksara-llama-compiled-source-inputs
+          path: ${{ runner.temp }}/llama-compiled-evidence/
+          if-no-files-found: error
+          retention-days: 30
       - name: Inspect ARM64 ELF, JNI entry point and dynamic dependencies
         working-directory: android-native
         run: |
@@ -242,5 +258,35 @@ jobs:
         with:
           name: aksara-llama-source-license-audit
           path: .native-build/audit/
+          if-no-files-found: error
+          retention-days: 30
+
+  llama-compiled-source-review:
+    if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+    needs: [llama-cpp-arm64, llama-source-license-audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aksara-llama-compiled-source-inputs
+          path: ${{ runner.temp }}/llama-inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aksara-llama-source-license-audit
+          path: ${{ runner.temp }}/llama-source-scan
+      - name: Correlate compiler inputs with exact ScanCode source digests
+        run: |
+          set -euo pipefail
+          python3 android-native/ci/local_native_source_evidence.py review \
+            --inputs "$RUNNER_TEMP/llama-inputs/inputs.json" \
+            --scan "$RUNNER_TEMP/llama-source-scan/llama.cpp-scancode.json" \
+            --output "$RUNNER_TEMP/llama-compiled-review/review.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: aksara-llama-compiled-source-review
+          path: ${{ runner.temp }}/llama-compiled-review/
           if-no-files-found: error
           retention-days: 30
