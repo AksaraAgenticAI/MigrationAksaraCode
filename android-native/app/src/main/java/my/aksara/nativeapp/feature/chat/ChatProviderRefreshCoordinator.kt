@@ -13,6 +13,13 @@ internal class ChatProviderRefreshCoordinator(
     private val fetchHealth: suspend (Boolean) -> JSONObject,
     private val nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() }
 ) {
+    private data class ParsedHealth(
+        val capabilities: List<P3Intelligence.Capability>,
+        val modelRegistry: List<P3Intelligence.ModelInfo>,
+        val providerHealth: ProviderHealthSnapshot,
+        val statuses: List<Pair<String, String>>,
+        val details: Map<String, String>
+    )
     private val providerRefreshGate = LatestRefreshGate()
     private var providerRefreshJob: Job? = null
     private var providerRefreshIsProbe = false
@@ -30,25 +37,35 @@ internal class ChatProviderRefreshCoordinator(
             val started=nowMs()
             val response = withTimeout(if(probe) 26_000L else 20_000L){fetchHealth(probe)}
             val healthMs=nowMs()-started
-            val capabilities = P3Intelligence.inventory(response)
-            val modelRegistry = P3Intelligence.models(response)
-            val providerHealth = ProviderHealthParser.parse(response)
-            val rows = response.optJSONArray("providers")
-                ?: throw java.io.IOException("Provider health returned invalid JSON.")
-            val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                .filter { it.optString("id") in ProviderConnectionStatus.expected }.distinctBy { it.optString("id") }
-            val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
-                it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
-            val details = entries.associate { provider ->
-                val reason = provider.optString("reason").takeIf { it.isNotBlank() && it != "null" }
-                val pool = provider.optJSONArray("pool")
-                val poolSummary = if (pool != null) {
-                    val online = (0 until pool.length()).count { pool.optJSONObject(it)?.optString("status") == "online" }
-                    val ready = (0 until pool.length()).count { pool.optJSONObject(it)?.optString("status") == "ready" }
-                    "Gemini slots: " + online + " online, " + ready + " ready, " + pool.length() + " configured"
-                } else null
-                provider.optString("id") to listOfNotNull(reason, poolSummary).joinToString(" · ")
+            val parsed = withContext(Dispatchers.Default) {
+                val capabilities = P3Intelligence.inventory(response)
+                val modelRegistry = P3Intelligence.models(response)
+                val providerHealth = ProviderHealthParser.parse(response)
+                val rows = response.optJSONArray("providers")
+                    ?: throw java.io.IOException("Provider health returned invalid JSON.")
+                val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                    .filter { it.optString("id") in ProviderConnectionStatus.expected }.distinctBy { it.optString("id") }
+                val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
+                    it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
+                val details = entries.associate { provider ->
+                    val reason = provider.optString("reason").takeIf { it.isNotBlank() && it != "null" }
+                    val pool = provider.optJSONArray("pool")
+                    val poolSummary = if (pool != null) {
+                        var online = 0
+                        var ready = 0
+                        for (index in 0 until pool.length()) {
+                            when (pool.optJSONObject(index)?.optString("status")) {
+                                "online" -> online++
+                                "ready" -> ready++
+                            }
+                        }
+                        "Gemini slots: " + online + " online, " + ready + " ready, " + pool.length() + " configured"
+                    } else null
+                    provider.optString("id") to listOfNotNull(reason, poolSummary).joinToString(" · ")
+                }
+                ParsedHealth(capabilities, modelRegistry, providerHealth, statuses, details)
             }
+            val (capabilities, modelRegistry, providerHealth, statuses, details) = parsed
             if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
                 val recentId=current.lastProvider.takeIf { current.completedRequests>completedAtStart && it in ProviderConnectionStatus.expected }
                 val resolvedStatuses=statuses.map{(id,status)->id to if(id==recentId && status=="ready")"online" else status}
