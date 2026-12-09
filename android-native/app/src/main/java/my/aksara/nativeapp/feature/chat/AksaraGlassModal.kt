@@ -47,7 +47,7 @@ internal fun AksaraGlassModal(
     val motion=aksaraMotionAllowed()
     val dismiss:((()->Unit)->Unit)={action->if(!closing){if(motion){pending=action;closing=true}else action()}}
     val requestClose:()->Unit={dismiss{latestClose()}}
-    LaunchedEffect(closing){if(closing){kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
+    LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -89,7 +89,7 @@ internal fun AksaraGlassModal(
     val headingSize=if(LocalAksaraMotionLocked.current)size else 19f
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraText(title,size=headingSize,line=headingSize*1.3f,weight=600,
+            AksaraText(title,Modifier.aksaraMotionChange(title),size=headingSize,line=headingSize*1.3f,weight=600,
                 color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
                 family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }

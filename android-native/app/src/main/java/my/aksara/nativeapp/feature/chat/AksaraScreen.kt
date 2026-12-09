@@ -1033,7 +1033,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
                     radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
-                        draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),
+                        draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),inlineOnly=true,
                         attachment={
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {

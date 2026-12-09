@@ -19,11 +19,11 @@ import androidx.compose.ui.unit.dp
 
 /** One editor and one action tree for both modes: no remount, lost selection or IME restart.
  * Measure the SAME inline text width for typed, pasted and restored draft changes.
- * Keep the expanded threshold independent of the expanded width to prevent oscillation.
+ * Main Chat keeps controls inline as text grows; Cortex retains its measured expanded mode.
  */
 @Composable internal fun AdaptiveComposerLayout(
     draft:String,style:TextStyle,animate:Boolean,
-    attachment:@Composable ()->Unit,editor:@Composable ()->Unit,actions:@Composable ()->Unit
+    attachment:@Composable ()->Unit,editor:@Composable ()->Unit,actions:@Composable ()->Unit,inlineOnly:Boolean=false
 ){
     val textMeasurer=rememberTextMeasurer(cacheSize=2)
     // Observe the current editor value in the measure phase, even while IME updates arrive.
@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
         val inlineWidth=(w-left.width-right.width-gap*2).coerceAtLeast(0)
         val probeWidth=(inlineWidth-textPadding).coerceAtLeast(1)
         val draft=currentDraft.value
-        val expanded=draft.isNotEmpty() && (draft.contains('\n')||draft.length>512||
+        val expanded=!inlineOnly&&draft.isNotEmpty() && (draft.contains('\n')||draft.length>512||
             textMeasurer.measure(AnnotatedString(draft),style,softWrap=true,maxLines=2,
                 constraints=Constraints(maxWidth=probeWidth)).let{it.lineCount>1||it.hasVisualOverflow})
         val controlsH=maxOf(left.height,right.height)
