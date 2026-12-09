@@ -13,7 +13,9 @@ install_pair() {
   # Disposable CI emulator only. Independent builds use different debug keys.
   adb uninstall my.aksara.nativeapp.test >/dev/null 2>&1 || true
   adb uninstall my.aksara.nativeapp >/dev/null 2>&1 || true
-  adb install "$root/outputs/apk/debug/app-debug.apk"
+  # First-run permission dialogs are not the startup workload. Grant runtime
+  # permissions equally for A, B and A on this guarded disposable emulator.
+  adb install -g "$root/outputs/apk/debug/app-debug.apk"
   adb install "$root/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 }
 measure() {
@@ -33,7 +35,7 @@ before=json.loads((root/'baseline-before/summary.json').read_text())
 after=json.loads((root/'baseline-after/summary.json').read_text())
 final=json.loads((root/'final/summary.json').read_text())
 controls=before['streaming']+after['streaming']
-result={'method':'Same emulator A-B-A: baseline 3 trials, final 3 trials, baseline 3 trials. Fresh installs, 1x animations, unchanged measurement driver. Debug software GPU; finite samples, no physical-device claim.','metrics':{}}
+result={'method':'Same emulator A-B-A: baseline 3 trials, final 3 trials, baseline 3 trials. Fresh permission-granted installs, 1x animations, identical measurement driver. Debug software GPU; finite samples, no physical-device claim.','metrics':{}}
 for field in ('medianMs','p95Ms','gpuMedianMs','nativeHeapBytes','javaHeapUsedBytes'):
  a=[row[field] for row in controls if row[field] is not None]
  b=[row[field] for row in final['streaming'] if row[field] is not None]
