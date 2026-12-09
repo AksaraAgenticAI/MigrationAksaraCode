@@ -146,8 +146,8 @@ class MainActivity : ComponentActivity() {
     private var backgroundAt=0L
     private var authentication:android.os.CancellationSignal?=null
     private fun vaultPrefs()=getSharedPreferences("aksara_vault_gate",MODE_PRIVATE)
-    private fun applyVault(enabled:Boolean){
-        vaultPrefs().edit().putBoolean("enabled",enabled).apply()
+    private fun applyVault(enabled:Boolean, persist:Boolean=true){
+        if(persist) vaultPrefs().edit().putBoolean("enabled",enabled).apply()
         vaultEnabled.value=enabled
         if(enabled)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -238,10 +238,13 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val enabled=vaultPrefs().getBoolean("enabled",false)
-        applyVault(enabled)
+        applyVault(enabled,persist=false)
         vaultLocked.value=enabled
         if(savedInstanceState==null) launchRequest.value=runCatching{NativeEntry.parse(intent)}.getOrNull()
-        runCatching { NativeEntry.shortcuts(this) }
+        // Shortcut registration uses Binder and is independent of vault/first-frame readiness.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { NativeEntry.shortcuts(applicationContext) }
+        }
         refreshEntryPermissions()
         setContent {
             val request by launchRequest.collectAsStateWithLifecycle()
