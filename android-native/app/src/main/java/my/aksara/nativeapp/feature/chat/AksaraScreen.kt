@@ -661,6 +661,8 @@ const val WelcomeText = "Good to see you, curious mind."
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
+    var messageActions by remember { mutableStateOf<List<MessageContextAction>>(emptyList()) }
+    var messageActionId by remember { mutableStateOf<String?>(null) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     val modalFocus by aksaraModalFocusProgress(overlay!=null)
@@ -929,6 +931,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
+                                        onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1108,6 +1111,11 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
+                else if(overlay=="message-actions") MessageContextDialog(messageActions,onClose={dismissOverlay()},onSelect={action->
+                    val valid=state.messages.any{it.id==messageActionId}
+                    overlay=null;messageActions=emptyList();messageActionId=null
+                    if(valid)action.run()
+                })
                 else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -1156,9 +1164,20 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,highlighted:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
-    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false) {
+    onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
+    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null) {
     val ai=message.role!="user"
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
+    val actions=if(showActions) buildList {
+        if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
+        if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
+        if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
+        if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
+        if(onBranch!=null)add(MessageContextAction("Branch","git-branch",onBranch))
+        if(ai&&onRetry!=null)add(MessageContextAction("Regenerate","refresh",onRetry))
+        if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
+        if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))
+    } else emptyList()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
         val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,
@@ -1166,17 +1185,17 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
-            wide=studio||video,minimum=if(showActions)if(ai)220.dp else 340.dp else 170.dp)
+            wide=studio||video,minimum=if(ai)220.dp else 170.dp)
         val timestamp=fixedTimestamp?:message.at
         val date=remember(timestamp){ChatDateFormatter.format(Instant.ofEpochMilli(timestamp))}
         val time=remember(timestamp){ChatTimeFormatter.format(Instant.ofEpochMilli(timestamp))}
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
-                    .then(if(ai && onDetails!=null)Modifier.combinedClickable(onClick={},onLongClick=onDetails) else Modifier),
+                    .then(if(onMenu!=null&&actions.isNotEmpty())Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick={onMenu(actions)},onClick={}) else Modifier),
                 radius=22.dp,shape=RoundedCornerShape(22.dp),role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
-                bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
+                bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1225,39 +1244,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                             if(video) AutonomousVideoCard(message.id)
                         }
                     }
-                    if(message.text.isNotEmpty()) {
-                        Layout(modifier=Modifier.fillMaxWidth(),content={
-                            AksaraText(
-                                (if(ai)"Diterima" else "Dihantar")+" · "+date+" · "+time+(if(message.incomplete) " · belum lengkap" else ""),
-                                size=9f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,
-                                tracking=.1f,readable=true
-                            )
-                            if(showActions && (onCopy!=null||onReuse!=null||onEdit!=null||onBranch!=null||onListen!=null||onRetry!=null)) {
-                                FlowRow(horizontalArrangement=Arrangement.spacedBy(1.dp,Alignment.End)) {
-                                    if(ai && onListen!=null) ChatBubbleIconAction(if(listening)"stop" else "speaker",if(listening)"Stop" else "Listen",onListen,showLabel=true)
-                                    if(onCopy!=null) ChatBubbleIconAction("copy","Copy",onCopy,showLabel=true)
-                                    if(!ai && onReuse!=null) ChatBubbleIconAction("repeat","Reuse",onClick={onReuse(message.text)},showLabel=true)
-                                    if(onEdit!=null) ChatBubbleIconAction("pencil","Edit",onEdit,showLabel=true)
-                                    if(onBranch!=null) ChatBubbleIconAction("git-branch","Branch",onBranch,showLabel=true)
-                                    if(ai && onRetry!=null) ChatBubbleIconAction("refresh","Regenerate",onRetry,showLabel=true)
-                                }
-                            }
-                        }) { measurables,constraints ->
-                            // Measure the action cluster at the full bubble width. Never
-                            // squeeze its labels into whatever remains after the timestamp.
-                            val childConstraints=constraints.copy(minWidth=0,minHeight=0)
-                            val metadata=measurables.first().measure(childConstraints)
-                            val actions=measurables.getOrNull(1)?.measure(childConstraints)
-                            val width=constraints.maxWidth
-                            val gap=4.dp.roundToPx()
-                            val inline=actions!=null && metadata.width+gap+actions.width<=width
-                            val height=if(actions==null)metadata.height else if(inline)maxOf(metadata.height,actions.height) else metadata.height+gap+actions.height
-                            layout(width,constraints.constrainHeight(height)) {
-                                metadata.placeRelative(0,if(inline)(height-metadata.height)/2 else 0)
-                                actions?.placeRelative(width-actions.width,if(inline)(height-actions.height)/2 else metadata.height+gap)
-                            }
-                        }
-                    }
+
                 }
             }
         }

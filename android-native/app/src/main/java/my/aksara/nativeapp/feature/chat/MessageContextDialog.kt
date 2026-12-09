@@ -1,0 +1,30 @@
+package my.aksara.nativeapp.feature.chat
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import my.aksara.nativeapp.core.design.*
+
+data class MessageContextAction(val label:String,val icon:String,val run:()->Unit)
+
+@Composable internal fun MessageContextDialog(actions:List<MessageContextAction>,onClose:()->Unit,onSelect:(MessageContextAction)->Unit){
+    AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            actions.forEach{action->
+                val ink=if(action.label=="Delete")Color(0xFFE57373) else AksaraUnifiedGlass.primary
+                Row(Modifier.fillMaxWidth().height(45.dp).aksaraBouncyClick{onSelect(action)},
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent){
+                        AksaraIcon(action.icon,Modifier.align(Alignment.Center).size(20.dp),ink)
+                    }
+                    AksaraText(action.label,size=14f,line=18f,weight=500,color=ink)
+                }
+            }
+        }
+    }
+}

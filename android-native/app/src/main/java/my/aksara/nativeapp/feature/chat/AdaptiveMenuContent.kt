@@ -21,17 +21,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 internal object AdaptiveMenuRoutes {
+    const val CHATGPT="adaptive-chatgpt"
     const val ALIBABA="adaptive-alibaba"
     const val LOCAL="adaptive-llm"
     const val FREE="adaptive-free"
     const val AGENTIC="adaptive-agentic"
     private const val DETAIL="adaptive-free:"
-    val groups=listOf(ALIBABA,LOCAL,FREE,AGENTIC)
+    val groups=listOf(CHATGPT,ALIBABA,LOCAL,FREE,AGENTIC)
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
     fun parent(id:String)=if(isFreeDetail(id))FREE else ""
     fun title(id:String):String?=when(id){
+        CHATGPT->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
         LOCAL->"Aksara AI LLM"
         FREE->"Aksara AI Free"
@@ -50,6 +52,7 @@ internal object AdaptiveMenuRoutes {
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onOpen(id)}.padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
+                    AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                     AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
                     AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_icon_transparent)
                     AdaptiveMenuRoutes.FREE->Icon(painterResource(R.drawable.adaptive_unified_intelligence),
@@ -57,7 +60,7 @@ internal object AdaptiveMenuRoutes {
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
-                if(id==AdaptiveMenuRoutes.ALIBABA)AksaraText("Incoming",size=10f,color=AksaraUnifiedGlass.secondary)
+                AksaraText(when(id){AdaptiveMenuRoutes.CHATGPT->"Not connected";AdaptiveMenuRoutes.ALIBABA->"Incoming";else->"Configure"},size=10f,color=AksaraUnifiedGlass.secondary)
             }
         }
     }
