@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# This harness uninstalls the target and its test APK repeatedly. Never run on
+# a physical device or an emulator whose data must be preserved.
+if [ "${AKSARA_DISPOSABLE_EMULATOR:-}" != "1" ] || [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != "1" ]; then
+  echo "Refusing paired measurement: select a disposable emulator and set AKSARA_DISPOSABLE_EMULATOR=1." >&2
+  exit 2
+fi
 out=docs/android-rebuild/visual-comparison/performance/paired
 mkdir -p "$out"
 install_pair() {
