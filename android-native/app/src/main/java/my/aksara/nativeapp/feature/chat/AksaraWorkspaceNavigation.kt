@@ -100,6 +100,19 @@ internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
     }
 }
 
+internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
+    "connecting"->WorkspaceActivity("Camera","Preparing Camera")
+    "capturing"->WorkspaceActivity("Camera","Capturing Image")
+    "recording"->WorkspaceActivity("Camera","Recording Video")
+    "finalizing"->WorkspaceActivity("Camera","Finalizing Video")
+    "video"->WorkspaceActivity("Camera","Processing Video")
+    "photo"->WorkspaceActivity("Camera","Processing Image")
+    "reference"->WorkspaceActivity("Camera","Processing References")
+    "inspecting"->WorkspaceActivity("Camera","Analyzing Image")
+    "saving"->WorkspaceActivity("Camera","Saving Media")
+    else->null
+}
+
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
@@ -107,6 +120,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
+    cameraActivity(runtime.latest["camera.operation"]?.status)?.let{add(it)}
     if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux","Installing Runtime"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
@@ -130,6 +144,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
+    val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
     val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
         if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",ChatResponseLifecycle.label(current.responsePhase).ifBlank{"Active"}))+entries else entries
     }
@@ -156,7 +171,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                             AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
-                            AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText(operation.status,Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary)
+                            if(cancellations.available(operation.label))AksaraButton("Stop",{cancellations.stop(operation.label)},height=36.dp,size=11f)
                         }
                     }
                 }

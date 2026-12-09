@@ -25,6 +25,29 @@ class WorkspaceActivityPolicyTest {
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
     }
 
+    @Test fun realProgressAndCameraStateHaveNoIdleResidue(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot(
+            "model.operation" to "downloading","model.progress" to "64",
+            "voice.live" to "speaking","camera.operation" to "recording",
+            "cortex.agent.hermes" to "ok","cortex.queue.hermes" to "queued"
+        ))
+        assertEquals("Downloading Model · 64%",active.single{it.label=="Model"}.status)
+        assertEquals("Speaking",active.single{it.label=="Voice"}.status)
+        assertEquals("Recording Video",active.single{it.label=="Camera"}.status)
+        assertEquals("Queued",active.single{it.label=="Hermes"}.status)
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
+            "model.operation" to "idle","model.progress" to "64",
+            "voice.live" to "idle","camera.operation" to "idle",
+            "cortex.agent.hermes" to "ok","cortex.queue.hermes" to "idle"
+        )).isEmpty())
+    }
+
+    @Test fun unknownProgressIsNeverShownAsPercentage(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "downloading","model.progress" to "101"))
+        assertEquals("Downloading Model",active.single().status)
+        assertNull(cameraActivity("unknown"))
+    }
+
     @Test fun voiceMenuOrderIsOwnerApproved(){
         assertEquals(listOf("Microphone","Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})
     }
