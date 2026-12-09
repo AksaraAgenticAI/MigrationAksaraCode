@@ -4,6 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
@@ -117,6 +125,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
+    if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
+    when(runtime.latest["studio.speech"]?.status){
+        "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio"))
+        "playing"->add(WorkspaceActivity("Studio Audio","Playing Audio"))
+    }
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
@@ -148,22 +161,29 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
         if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",ChatResponseLifecycle.label(current.responsePhase).ifBlank{"Active"}))+entries else entries
     }
-    if(operations.isEmpty())return
     var expanded by remember { mutableStateOf(false) }
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
-    val primary=extra.firstOrNull() ?: if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.first() else operations.first()
+    val active=operations.isNotEmpty()
+    var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
+    val primary=extra.firstOrNull() ?: if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()
+    SideEffect{if(primary!=null)lastPrimary=primary;if(!active)expanded=false}
+    // Last label is retained only for the exit animation; no stale operation can be clicked.
+    AnimatedVisibility(visible=active,
+        enter=if(motion) expandVertically(expandFrom=Alignment.Top,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
+        exit=if(motion) shrinkVertically(shrinkTowards=Alignment.Top,animationSpec=tween(AksaraMotionTokens.exitMs))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
+    ){
+    val display=primary?:lastPrimary?:return@AnimatedVisibility
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else Modifier.widthIn(max=300.dp))
-            .then(if(motion)Modifier.animateContentSize() else Modifier)
-            .aksaraMotionEntrance("dynamic-island"),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            .then(if(motion)Modifier.animateContentSize() else Modifier),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.aksaraBouncyClick { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.aksaraBouncyClick(enabled=active) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                    AksaraText(if(expanded)"Live Execution" else primary.status,Modifier.aksaraMotionChange(primary.status.substringBefore(" · ")),size=11f,weight=550)
+                    AksaraText(if(expanded&&active)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=11f,weight=550)
                     if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                 }
-                if(expanded) {
+                if(expanded&&active) {
                     if(current?.busy==true) {
                         LiveExecutionCard(current)
                         if(stop!=null) AksaraButton(uiLabel("Stop","Henti"),stop,Modifier.fillMaxWidth().semantics{contentDescription="Hentikan respons"},height=38.dp)
@@ -178,6 +198,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 }
             }
         }
+    }
     }
 }
 

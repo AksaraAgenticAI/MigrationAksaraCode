@@ -42,11 +42,21 @@ import java.io.File
             catch(e:CancellationException){throw e}catch(e:Exception){message=e.message?:"Eksport gagal."}
         }
     }
-    DisposableEffect(Unit){onDispose{job?.cancel();stop()}}
+    val phase=if(busy)"generating" else if(playing)"playing" else "idle"
+    LaunchedEffect(phase){my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.speech",phase)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio Audio",busy||playing){if(busy)job?.cancel() else stop()}
+    DisposableEffect(Unit){onDispose{job?.cancel();stop();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.speech","idle")}}
     AksaraNativeGlassDialog(onDismissRequest=onClose){
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=androidx.compose.ui.graphics.Color.Transparent){
             Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Studio Audio",onClose)
+                CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
+                    my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true,extra=listOfNotNull(when(phase){
+                        "generating"->my.aksara.nativeapp.feature.chat.WorkspaceActivity("Studio Audio","Generating Audio")
+                        "playing"->my.aksara.nativeapp.feature.chat.WorkspaceActivity("Studio Audio","Playing Audio")
+                        else->null
+                    }))
+                }
                 AksaraText("Text-to-Speech · WAV · 200 aksara",size=11f,color=AksaraColors.muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf("gemini" to "Gemini", "groq" to "Groq").forEach{(id,label)->
@@ -68,7 +78,7 @@ import java.io.File
                     job=scope.launch{
                         try{result=StudioGateway.speech(text,provider,language);message="Audio siap · "+result!!.model}
                         catch(e:CancellationException){message="Dibatalkan.";throw e}catch(e:Exception){message=e.message?:"Audio gagal."}
-                        finally{busy=false}
+                        finally{busy=false;job=null}
                     }
                 }},Modifier.fillMaxWidth(),height=42.dp,enabled=busy||text.isNotBlank(),contentColor=AksaraColors.gold)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

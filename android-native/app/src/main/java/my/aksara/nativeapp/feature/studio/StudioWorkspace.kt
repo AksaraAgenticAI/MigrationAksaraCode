@@ -96,6 +96,9 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
         var shift by remember { mutableStateOf(Offset.Zero) }
         Column(Modifier.fillMaxSize().background(Color(0xF60B101C)).padding(15.dp)) {
             my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Image Preview","Pratonton Imej"),onClose,size=16f)
+            CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
+                my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true)
+            }
             Box(Modifier.fillMaxWidth().weight(1f).pointerInput(Unit) {
                 detectTransformGestures { _, pan, factor, _ ->
                     zoom=(zoom * factor).coerceIn(1f, 5f)
@@ -202,11 +205,13 @@ fun StudioContent() {
     var records by remember{mutableStateOf<List<StudioRecord>>(emptyList())}
     var message by remember{mutableStateOf("")}
     var job by remember{mutableStateOf<Job?>(null)}
-    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio",job!=null){job?.cancel()}
     var busy by remember{mutableStateOf(false)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio",busy){job?.cancel()}
     var enhanced by remember{mutableStateOf<String?>(null)}
     var enhanceJob by remember{mutableStateOf<Job?>(null)}
     var enhancing by remember{mutableStateOf(false)}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio Prompt",enhancing){enhanceJob?.cancel()}
+    LaunchedEffect(enhancing){my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.enhance",if(enhancing)"running" else "idle")}
     // One presentation route; no independent flags that can stack native dialogs.
     var studioDialog by remember{mutableStateOf<String?>(null)}
     var confirmDelete by remember{mutableStateOf<String?>(null)}
@@ -238,7 +243,7 @@ fun StudioContent() {
     LaunchedEffect(bus.latest["studio.history"]?.at){
         try{records=store.list()}catch(e:CancellationException){throw e}catch(_:Exception){message="Sejarah tidak dapat dibaca."}
     }
-    DisposableEffect(Unit){onDispose{job?.cancel();enhanceJob?.cancel()}}
+    DisposableEffect(Unit){onDispose{job?.cancel();enhanceJob?.cancel();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.enhance","idle")}}
     fun selectModel(id:String){model=id;if(id!="klein"){ratio="1:1";seedDraft=""};prefs.edit().putString("model",model).putString("ratio",ratio).apply()}
     fun generate(replay:StudioPreview?=null,variation:Boolean=false){
         if(busy||picking>0)return
@@ -268,7 +273,7 @@ fun StudioContent() {
                 catch(e:CancellationException){throw e}catch(_:Exception){message="Imej siap; simpanan sejarah gagal."}
             }catch(e:CancellationException){message="Permintaan dihentikan. Draf dikekalkan.";throw e}
             catch(e:Exception){message=e.message?:"Penjanaan gagal."}
-            finally{busy=false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.generate","idle")}
+            finally{busy=false;job=null;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.generate","idle")}
         }
     }
     fun open(record:StudioRecord){scope.launch{try{

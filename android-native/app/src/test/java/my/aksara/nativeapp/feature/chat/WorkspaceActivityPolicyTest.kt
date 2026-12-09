@@ -42,6 +42,12 @@ class WorkspaceActivityPolicyTest {
         )).isEmpty())
     }
 
+    @Test fun studioAudioAndPromptAreIndependent(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","studio.enhance" to "running","studio.speech" to "playing"))
+        assertEquals(setOf("Studio","Studio Prompt","Studio Audio"),active.map{it.label}.toSet())
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "idle","studio.enhance" to "idle","studio.speech" to "idle")).isEmpty())
+    }
+
     @Test fun unknownProgressIsNeverShownAsPercentage(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "downloading","model.progress" to "101"))
         assertEquals("Downloading Model",active.single().status)
