@@ -67,9 +67,19 @@ class VisualParityTest {
                 // Ordinary bubble surface is intentionally free of action metadata.
                 for(label in listOf("Listen","Copy","Branch","Regenerate","Details","Delete"))
                     compose.onNodeWithText(label,useUnmergedTree=true).assertDoesNotExist()
-                val bubbles=compose.onAllNodesWithTag("bubble",useUnmergedTree=true)
-                assertTrue("Expected user and assistant bubbles",bubbles.fetchSemanticsNodes().size==2)
-                bubbles[1].performTouchInput { longClick() }
+                // The leading welcome bubble shares the visual material/tag and
+                // lazy items can be off-screen. Address each real message by its key,
+                // never by the number or position of rendered bubbles.
+                val messages=compose.onNodeWithTag("messages")
+                fun bubbleFor(id:String):SemanticsNodeInteraction {
+                    messages.performScrollToKey(id)
+                    compose.waitForIdle()
+                    val target=compose.onNode(hasTestTag("bubble") and hasAnyAncestor(hasTestTag("chat-message-$id")),useUnmergedTree=true)
+                    target.assertExists().assertIsDisplayed().assertHasClickAction()
+                    return target
+                }
+                bubbleFor("u")
+                bubbleFor("a").performTouchInput { longClick() }
                 compose.waitForIdle()
                 compose.onNodeWithTag("aksara-glass-modal").assertExists()
                 for(label in listOf("Listen","Copy","Branch","Regenerate","Details","Delete")) {
@@ -79,7 +89,7 @@ class VisualParityTest {
                     assertTrue("Context action label wraps: $label $bounds",(bounds.bottom.value-bounds.top.value)<=24f)
                 }
                 // Exercise user dismissal and keep the ordinary chat capture.
-                compose.onNodeWithText("Copy").performClick()
+                compose.onNodeWithText("Copy").performScrollTo().performClick()
                 compose.waitForIdle()
                 compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
             }
