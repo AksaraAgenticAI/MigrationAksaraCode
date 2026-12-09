@@ -13,6 +13,7 @@ internal class ChatGptPlanFailure(val http:Int,val code:String,val requestId:Str
     val pause get()=when{
         code=="subscription_sharing_usage_limit_exceeded"||http==429->"Usage limit reached"
         code=="subscription_sharing_user_not_eligible"->"Plan unavailable for account"
+        code=="subscription_sharing_usage_unavailable"->"Plan usage temporarily unavailable"
         http==401->"Account authorization rejected"
         http==403->"Plan access restricted"
         else->""
