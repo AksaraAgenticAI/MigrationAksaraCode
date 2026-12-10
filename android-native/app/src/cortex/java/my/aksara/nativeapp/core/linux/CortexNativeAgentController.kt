@@ -115,13 +115,13 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(slot!=CortexSlot.MAIN&&old.status!=next.status){
             NativeRuntimeBus.publishAgentState(id(slot),next.status,next.durationMs?:0L)
         }
-        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,s.status in setOf("Running","Installing","Cancelling","Outcome Unknown"))
+        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,CortexSessionCheckpoint.needsRecovery(s.status))
         val encoded=checkpoint(next)
         if(encoded!=checkpoint(old))checkpoints.edit().putString(slot.name,encoded).apply()
     }
     private fun id(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
     fun request(slot:CortexSlot,operation:String,prompt:String="",fromQueue:Boolean=false):Boolean {
-        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||(!fromQueue&&queueRunning(slot))||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
+        if(slot==CortexSlot.MAIN||!historyReady(slot)||historyReadable[slot]!=true||isBusy(slot)||(!fromQueue&&queueRunning(slot))||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
         if(operation=="run"&&(prompt.isBlank()||prompt.length>16000))return false
         update(slot){it.copy(pending=CortexNativeRequest(operation,prompt))}
         return true
@@ -230,8 +230,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
                 val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30||result.exit!=0)
                 val missing=if(req.operation=="run"&&result.exit==0)CortexTaskEvidence.missing(req.prompt,artifacts.filter{it.bytes>0}.map{it.relative})else emptySet()
-                val status=if(missing.isNotEmpty())"Partial / Unverified" else engineStatus
-                val evidenceDiagnostic=if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else result.diagnostic
+                val status=if(missing.isNotEmpty()||(req.operation=="run"&&result.exit==0&&(partial||result.answer.isBlank()&&artifacts.isEmpty())))"Partial / Unverified" else if(req.operation=="test"&&result.exit==0&&result.answer.isBlank())"Partial / Unverified" else engineStatus
+                val evidenceDiagnostic=if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else if(status=="Partial / Unverified"&&result.diagnostic.isBlank())"Execution evidence incomplete. Inspect session and Storage before continuing." else result.diagnostic
                 update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),result.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
