@@ -22,7 +22,7 @@ data class NativeRequestTrace(val task:String,val effort:String,val domain:Strin
             append("AKSARA Native diagnostics\n")
             append("Completed: ").append(state.completedRequests).append("\nFailed: ").append(state.failedRequests).append("\n")
             state.nativeTrace?.rows()?.forEach{(k,v)->append(k).append(": ").append(v).append("\n")}
-            state.providers.filter{it.first in ProviderConnectionStatus.expected}.forEach{(id,status)->append(id).append(": ").append(status.take(32)).append("\n")}
+            state.providers.filter{it.first in ProviderConnectionStatus.known}.forEach{(id,status)->append(id).append(": ").append(status.take(32)).append("\n")}
             state.providerHealth?.runtime.orEmpty().forEach{r->append(r.id).append(" runtime: ").append(r.successes).append(" ok / ").append(r.failures).append(" failed\n")}
             append("No prompts, conversation text, notes, attachments or API keys.")
         }
