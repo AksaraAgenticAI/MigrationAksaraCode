@@ -117,7 +117,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
         client.start()
     }
-    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
+    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
     var permissionError by remember {mutableStateOf<String?>(null)}
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
@@ -159,7 +159,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         }
         if(!ended){if(required.isEmpty())startVoice() else permission.launch(required.toTypedArray())}
     }
-    VoiceScreen(state.copy(message=permissionError?:state.message),onClose=endSession,onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
+    VoiceScreen(state,onClose=endSession,actionableError=permissionError,onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()
