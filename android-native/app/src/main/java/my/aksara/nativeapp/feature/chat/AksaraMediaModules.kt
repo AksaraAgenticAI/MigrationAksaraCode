@@ -973,7 +973,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                     .background(AksaraUnifiedGlass.primary.copy(alpha=if(selected||dragDp!=0f).30f else .13f))
                                     .then(dragModifier).aksaraMotionClick(selected=selected){selectTimelineSegment(track.id,segment.id)}.semantics{contentDescription=label},
                                     contentAlignment=Alignment.CenterStart){
-                                    AksaraText(label,Modifier.padding(horizontal=4.dp),size=10f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    if(lengthDp>=18.dp)TimelineClipPreview(segment,track.kind,Modifier.matchParentSize())
+                                    AksaraText(label,Modifier.padding(horizontal=4.dp),size=10f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,readable=true)
                                 }
                             }
                         }
