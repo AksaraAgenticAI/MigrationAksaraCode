@@ -29,7 +29,16 @@ internal object LocalModelDownload {
                 host == "hf.co" || host.endsWith(".hf.co"))
     }
 
-    fun open(manifest: LocalModelManifest): InputStream {
+    internal data class Transfer(val stream:InputStream,val offset:Long)
+    internal fun acceptedOffset(code:Int,requested:Long,total:Long,range:String?,length:Long):Long {
+        if(code==200&&range==null&&(length<0||length==total))return 0L
+        if(code==206&&requested in 1 until total&&range=="bytes $requested-${total-1}/$total"&&
+            (length<0||length==total-requested))return requested
+        throw IOException("Invalid model response range or length")
+    }
+    fun open(manifest: LocalModelManifest): InputStream = openRange(manifest,0L).stream
+    fun openRange(manifest:LocalModelManifest,offset:Long):Transfer {
+        require(offset in 0 until manifest.bytes)
         if (!manifest.valid() || !isPinnedSource(manifest)) throw IOException("Invalid model source")
         var uri = URI(manifest.sourceUrl)
         repeat(6) { hop ->
@@ -42,6 +51,7 @@ internal object LocalModelDownload {
                 connection.useCaches = false
                 connection.requestMethod = "GET"
                 connection.setRequestProperty("Accept-Encoding", "identity")
+                if(offset>0)connection.setRequestProperty("Range","bytes=$offset-")
                 val code = connection.responseCode
                 if (code in setOf(301,302,303,307,308)) {
                     if (hop == 5) throw IOException("Too many model redirects")
@@ -52,17 +62,15 @@ internal object LocalModelDownload {
                     }
                     connection.disconnect()
                 } else {
-                    if (code != 200) throw IOException("Model download HTTP " + code)
-                    val length = connection.contentLengthLong
-                    if (length >= 0 && length != manifest.bytes) throw IOException("Unexpected model length")
+                    val start=acceptedOffset(code,offset,manifest.bytes,connection.getHeaderField("Content-Range"),connection.contentLengthLong)
                     val encoding = connection.getHeaderField("Content-Encoding")
                     if (encoding != null && !encoding.equals("identity", ignoreCase = true))
                         throw IOException("Unexpected model encoding")
-                    return object : FilterInputStream(connection.inputStream) {
+                    return Transfer(object : FilterInputStream(connection.inputStream) {
                         override fun close() {
                             try { super.close() } finally { connection.disconnect() }
                         }
-                    }
+                    },start)
                 }
             } catch (e: Exception) {
                 connection.disconnect()
