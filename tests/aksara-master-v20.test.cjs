@@ -35,9 +35,12 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  for(const s of ["thinkingModeIds.forEachIndexed","AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
  assert.ok(!thinking.includes("Slider("));
 });
-test("Plugin search is icon-only and settings share compact modal spacing",()=>{
+test("Plugin search uses shared Search UI law and settings share compact modal spacing",()=>{
  const plugin=read("main/java/my/aksara/nativeapp/feature/chat/OfficialPluginsDialog.kt");
- assert.ok(plugin.includes('AksaraIcon("search"'));
+ assert.ok(plugin.includes('AksaraGlobalSearchField('));
+ const globalSearch=read("main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");
+ assert.match(globalSearch,/AksaraIcon\("search", Modifier.size\(18\.dp\)/);
+ assert.match(globalSearch,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.ok(plugin.includes('contentDescription="Search skills"'));
  assert.ok(!plugin.includes('AksaraText("Search skills"'));
  const design=read("main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
