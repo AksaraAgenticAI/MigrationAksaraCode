@@ -45,13 +45,13 @@ import java.util.Locale
     }
     AksaraGlobalSelector(listOf("Speech","Translation"),tab){tab=it}
     if(tab=="Speech"){
-        val selected=speechRows.any{it.selected}
+        val selected=OfflineSpeechModels.selectionRequested(app)
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 AksaraText("Android Speech",size=14f,weight=600)
                 AksaraText("System Engine",size=11f,color=AksaraSemanticColour.secondary)
             }
-            if(selected&&available)AksaraButton("Use",{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
+            if(selected)AksaraButton(if(available)"Use" else "Reset",{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
             else AksaraText(if(available)"Default" else "Unavailable",size=11f,color=AksaraSemanticColour.secondary)
         }
         speechRows.forEach{row->
