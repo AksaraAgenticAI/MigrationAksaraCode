@@ -49,7 +49,7 @@ internal fun aksaraMotionAllowed():Boolean {
 }
 
 /** Native UI feedback: Android chooses the supported motor effect and honors system preferences. */
-internal enum class AksaraHapticEvent { TAP, SELECTION, LONG_PRESS, CONFIRM, REJECT }
+internal enum class AksaraHapticEvent { TAP, SELECTION, LONG_PRESS, CONFIRM, REJECT, DRAG_START, THRESHOLD }
 internal object AksaraHaptics {
     private val lastPulse=WeakHashMap<View,Long>()
     fun play(view:View,event:AksaraHapticEvent){
@@ -60,9 +60,12 @@ internal object AksaraHaptics {
             AksaraHapticEvent.TAP -> HapticFeedbackConstants.CONTEXT_CLICK
             AksaraHapticEvent.SELECTION -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
             AksaraHapticEvent.LONG_PRESS -> HapticFeedbackConstants.LONG_PRESS
+            AksaraHapticEvent.DRAG_START -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.DRAG_START else HapticFeedbackConstants.LONG_PRESS
+            AksaraHapticEvent.THRESHOLD -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.CLOCK_TICK
             AksaraHapticEvent.CONFIRM -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
             AksaraHapticEvent.REJECT -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
         }
+        // Do not bypass View or system haptic settings with direct vibrator calls.
         if(view.performHapticFeedback(effect))lastPulse[view]=now
     }
 }
