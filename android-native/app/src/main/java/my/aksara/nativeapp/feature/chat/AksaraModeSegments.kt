@@ -19,7 +19,7 @@ internal fun AksaraModeSegments(labels:List<String>,selected:String,enabled:Bool
 
 /** Shared selection behavior. Vertical presentation accommodates long labels. */
 @Composable
-internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Boolean=true,vertical:Boolean=false,onSelect:(String)->Unit){
+internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Boolean=true,vertical:Boolean=false,optionEnabled:(String)->Boolean={true},onSelect:(String)->Unit){
     require(labels.isNotEmpty())
     val animated=aksaraMotionAllowed()
     if(vertical){
@@ -28,7 +28,7 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
         Box(Modifier.fillMaxWidth().height(rowHeight*labels.size)){
             if(selected in labels)Box(Modifier.offset(y=position).fillMaxWidth().height(rowHeight).padding(2.dp).clip(RoundedCornerShape(12.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=.14f)))
             Column(Modifier.fillMaxSize()){
-                labels.forEach{label->Box(Modifier.fillMaxWidth().height(rowHeight).aksaraMotionClick(enabled=enabled,selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){AksaraText(label,size=12f,weight=if(selected==label)700 else 500)}}
+                labels.forEach{label->Box(Modifier.fillMaxWidth().height(rowHeight).aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){AksaraText(label,size=12f,weight=if(selected==label)700 else 500)}}
             }
         }
         return
@@ -44,7 +44,7 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
             .background(AksaraUnifiedGlass.primary.copy(alpha=.14f)))
         Row(Modifier.fillMaxSize()){
             labels.forEach{label->
-                Box(Modifier.weight(1f).fillMaxHeight().aksaraMotionClick(enabled=enabled,selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){
+                Box(Modifier.weight(1f).fillMaxHeight().aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){
                     AksaraText(label,size=12f,weight=if(selected==label)700 else 500)
                 }
             }

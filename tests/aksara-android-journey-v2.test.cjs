@@ -267,7 +267,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.nextIsland\(/);
   assert.match(effect,/liveActivity\.isNotEmpty\(\)\)return@LaunchedEffect/);
   assert.match(effect,/keyboardOpen/);
-  assert.match(effect,/markIslandDisplayed\(ambientEpoch\)/);
+  assert.match(screen,/LocalWorkspaceAmbientDisplayed provides \{vm\.ambient\.markIslandDisplayed\(ambientEpoch\)\}/);
+  assert.match(island,/LaunchedEffect\(ambient\)/);
   assert.match(effect,/AmbientReadingDuration\.millis\(message\)/);
   assert.match(ambient,/elapsed-it>=300_000L/);
   assert.match(ambient,/seconds in 1\.\.1800/);

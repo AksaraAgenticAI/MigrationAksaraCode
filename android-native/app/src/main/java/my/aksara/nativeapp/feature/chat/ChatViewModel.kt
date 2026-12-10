@@ -434,8 +434,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
                 suspend fun captureOwnerMemory(){
-                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(question) && !question.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
-                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
+                val memoryQuestion=if(localOnly)LocalChatRoute.question(question) else question
+                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(memoryQuestion) && !memoryQuestion.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
+                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,memoryQuestion)
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
                         savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")

@@ -399,9 +399,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboardOpen by remember(imeDensity,pagerImeInsets) {
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
-    LaunchedEffect(ambientEpoch,state.loaded,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp!=null,pendingRemoteSelection.isNotEmpty(),attachmentLoading,keyboardOpen,liveActivity.isEmpty()) {
+    LaunchedEffect(ambientEpoch,state.loaded,state.busy,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp!=null,pendingRemoteSelection.isNotEmpty(),attachmentLoading,keyboardOpen,liveActivity.isEmpty()) {
         ambientIsland=null
-        if(ambientEpoch<=0L||!state.loaded||currentPage!=chatPage||todayOpen||overlayVisible||islandOpen||
+        if(ambientEpoch<=0L||!state.loaded||state.busy||currentPage!=chatPage||todayOpen||overlayVisible||islandOpen||
             cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading||keyboardOpen||liveActivity.isNotEmpty())return@LaunchedEffect
         ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             try{
@@ -409,9 +409,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile)
                     if(message!=null){
                         ambientIsland=message
-                        kotlinx.coroutines.delay(1_000L)
-                        vm.ambient.markIslandDisplayed(ambientEpoch)
-                        kotlinx.coroutines.delay(AmbientReadingDuration.millis(message)-1_000L)
+                        kotlinx.coroutines.delay(AmbientReadingDuration.millis(message))
                         ambientIsland=null
                     }
                     vm.ambient.refreshDashboardIfDue()
@@ -435,7 +433,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland.takeIf{liveActivity.isEmpty()&&!overlayVisible&&!keyboardOpen},LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen&&!islandOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland.takeIf{liveActivity.isEmpty()&&!overlayVisible&&!keyboardOpen&&!state.busy},LocalWorkspaceAmbientDisplayed provides {vm.ambient.markIslandDisplayed(ambientEpoch)},LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen&&!islandOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {

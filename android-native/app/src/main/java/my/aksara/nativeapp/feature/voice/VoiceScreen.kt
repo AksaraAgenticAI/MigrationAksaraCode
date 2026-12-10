@@ -258,13 +258,15 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             enabled=captionDraft.isNotBlank() && state.ready)
                     } else if(routePicker){
                         Spacer(Modifier.height(6.dp))
-                        AksaraButton(if(state.selectedRouteId==null)"✓ Automatik" else "Automatik",
-                            {onAudioRoute(null);voiceDialog=null},Modifier.fillMaxWidth(),height=42.dp,radius=16.dp)
-                        Spacer(Modifier.height(8.dp))
-                        state.routes.forEach { device ->
-                            AksaraButton((if(device.selected)"✓  " else "")+device.name.take(45),
-                                {onAudioRoute(device.id);voiceDialog=null},Modifier.fillMaxWidth(),height=42.dp,radius=16.dp)
-                            Spacer(Modifier.height(8.dp))
+                        val devices=state.routes.mapIndexed{index,device->
+                            val name=device.name.take(45)
+                            (if(state.routes.count{it.name.take(45)==name}>1||name=="Automatik")name+" ("+(index+1)+")" else name) to device.id
+                        }
+                        val labels=listOf("Automatik")+devices.map{it.first}
+                        val selected=devices.firstOrNull{it.second==state.selectedRouteId}?.first?:"Automatik"
+                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(labels,selected,vertical=true){choice->
+                            onAudioRoute(devices.firstOrNull{it.first==choice}?.second)
+                            voiceDialog=null
                         }
                         Spacer(Modifier.height(6.dp))
                         AksaraText("PCM MIC 16 kHz · output 24 kHz · bingkai "+state.captureFrameMs+"ms",

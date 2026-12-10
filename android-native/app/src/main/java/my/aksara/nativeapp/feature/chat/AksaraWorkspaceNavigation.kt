@@ -7,8 +7,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -88,6 +88,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=staticCompositionLocalOf<String?>{null}
+internal val LocalWorkspaceAmbientDisplayed=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
@@ -184,6 +185,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
     val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
+    val onAmbientDisplayed=LocalWorkspaceAmbientDisplayed.current
+    val latestAmbientDisplayed by rememberUpdatedState(onAmbientDisplayed)
+    LaunchedEffect(ambient){if(ambient!=null){kotlinx.coroutines.delay(1_000L);latestAmbientDisplayed?.invoke()}}
     val active=operations.isNotEmpty()||ambient!=null
     val interactive=operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
@@ -191,13 +195,13 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visible=active,
-        enter=if(motion) expandVertically(expandFrom=Alignment.Top,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
-        exit=if(motion) shrinkVertically(shrinkTowards=Alignment.Top,animationSpec=tween(AksaraMotionTokens.exitMs))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
+        enter=if(motion) expandIn(expandFrom=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
+        exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else if(display.label=="Ambient")Modifier.widthIn(max=360.dp) else Modifier.widthIn(max=300.dp))
-            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {

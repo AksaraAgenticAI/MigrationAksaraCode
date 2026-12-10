@@ -322,14 +322,10 @@ internal object TodayMapConfig {
                 AksaraText(destination?.let{
                     "Destinasi dipilih: "+String.format(Locale.US,"%.5f, %.5f",it.latitude,it.longitude)
                 } ?: "Tekan peta untuk pilih destinasi.",size=10.5f,color=AksaraColors.muted)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    listOf("auto" to "Kereta","pedestrian" to "Jalan kaki",
-                        "bicycle" to "Basikal").forEach { (mode,label) ->
-                        AksaraButton(if(routeMode==mode)"✓ "+label else label,{
-                            routeMode=mode
-                            route=null
-                        },Modifier.weight(1f),height=34.dp,size=9.2f)
-                    }
+                val routeModes=listOf("auto" to "Kereta","pedestrian" to "Jalan kaki","bicycle" to "Basikal")
+                my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(routeModes.map{it.second},routeModes.firstOrNull{it.first==routeMode}?.second.orEmpty()){choice->
+                    routeMode=routeModes.first{it.second==choice}.first
+                    route=null
                 }
                 if(route==null && savedRouteAvailable) {
                     AksaraButton("Buka laluan tersimpan (offline)",{
