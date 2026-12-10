@@ -73,7 +73,17 @@ class LocalModelManager(private val root: File, private val catalog: LocalModelC
         LocalInferenceResult<LocalModelDescriptor> =
         lock.withLock {
             val manifest=catalog.find(modelId)?:return@withLock LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
-            LocalModelStore(directory).downloadApproved(manifest,onProgress){offset->LocalModelDownload.openRange(manifest,offset)}
+            val store=LocalModelStore(directory)
+            suspend fun transfer()=store.downloadApproved(manifest,onProgress){offset->LocalModelDownload.openRange(manifest,offset)}
+            var result=transfer()
+            repeat(2){attempt->
+                val failure=result as? LocalInferenceResult.Failure
+                if(failure?.message?.startsWith("Transfer interrupted.")!=true&&failure?.message?.startsWith("Transfer incomplete.")!=true)
+                    return@withLock result
+                kotlinx.coroutines.delay(1000L*(attempt+1))
+                result=transfer()
+            }
+            result
         }
 
     // Internal injection is used only by deterministic JVM tests. Network callers
