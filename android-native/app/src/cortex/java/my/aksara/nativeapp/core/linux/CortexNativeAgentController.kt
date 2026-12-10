@@ -172,6 +172,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val cancellationOwner=Any()
         val activityLabel=if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
         val job=scope.launch(start=CoroutineStart.LAZY) {
+            var executionDispatched=false
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
                 val before=if(req.operation=="run")try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
@@ -183,6 +184,14 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val resolvedProvider=profile?.info?.provider?:if(slot==CortexSlot.HERMES)"" else old.provider
                 val routeChanged=resolvedModel!=old.model||resolvedProvider!=old.provider||profile?.info?.id.orEmpty()!=old.profileId
                 if(routeChanged&&req.operation!="install")update(slot){it.copy(profileId=profile?.info?.id.orEmpty(),model=resolvedModel,provider=resolvedProvider,session="")}
+                // An asynchronous apply() alone is not a durable pre-dispatch receipt.
+                // If storage fails, do not launch a task that cannot be recovered safely.
+                val dispatchCheckpoint=CortexSessionCheckpoint.encode(state(slot),true)
+                check(withContext(Dispatchers.IO){checkpoints.edit().putString(slot.name,dispatchCheckpoint).commit()}) {
+                    "Native execution checkpoint could not be saved"
+                }
+                ensureActive()
+                executionDispatched=true
                 var textEvents=0;var toolEvents=0
                 val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,resolvedProvider,if(routeChanged)"" else old.session,profile?.credential()?:credentials[slot]){event->
                     if(event.type=="text")textEvents++
@@ -246,8 +255,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
             }
             catch(_:Exception){
                 inferenceOnline.remove(slot)
-                update(slot){s->s.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(s.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100),
-                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,"Failed",s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12) else s.turns)}
+                val failureStatus=if(executionDispatched)"Outcome Unknown" else "Failed"
+                val detail=if(executionDispatched)"Native execution ended without a confirmed outcome. Inspect the session and Storage before retrying." else "Native execution could not start or save its recovery checkpoint. Inspect View Logs or repair."
+                update(slot){s->s.copy(status=failureStatus,diagnostic=detail,activity=(s.activity+detail).takeLast(100),
+                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,failureStatus,s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }
             finally{
