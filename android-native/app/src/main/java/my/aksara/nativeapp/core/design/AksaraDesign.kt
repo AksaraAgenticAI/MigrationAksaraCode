@@ -106,7 +106,24 @@ object AksaraSemanticColour {
     val success get()=if(lightInk)Color(0xFF87D6AD) else Color(0xFF176B43)
     val error get()=if(lightInk)Color(0xFFF1A5A1) else Color(0xFFA52D32)
     val warning get()=if(lightInk)Color(0xFFFFC5A8) else Color(0xFF9A461C)
-    val information get()=if(lightInk)Color(0xFFA7C9FF) else Color(0xFF255CA3)
+    val information get()=if(lightInk)Color(0xFFB7D88D) else Color(0xFF456C28)
+    private fun ink(light:Long,dark:Long)=if(lightInk)Color(light) else Color(dark)
+    fun status(label:String):Color {
+        val s=label.trim().lowercase(java.util.Locale.ROOT)
+        return when {
+            s=="active" || s=="online" || s=="connected" || s.endsWith(" online")->success
+            s=="ready" || s.endsWith(" ready")->information
+            s=="installed" || s.startsWith("installed ·") || s=="deep reasoning"->ink(0xFF72D6CB,0xFF176B63)
+            s=="default"->ink(0xFFE0E0E0,0xFF505050)
+            s=="not installed" || s=="setup required"->warning
+            s=="evaluating"->ink(0xFFE8A9E9,0xFF85327D)
+            s=="downloading" || s.startsWith("downloading ·") || s=="quick thinking"->ink(0xFFF1A9BB,0xFF953950)
+            s=="verifying" || s=="autonomous"->ink(0xFFD8BDEB,0xFF684181)
+            s=="failed" || s=="error" || s=="offline" || s=="private" || s=="auth error"->error
+            s=="unsupported" || s=="unavailable" || s=="unverified"->ink(0xFFB7B7B7,0xFF666666)
+            else->secondary
+        }
+    }
     val disabled get()=secondary.copy(alpha=.65f)
 }
 /** Shared roles for new and migrated screens; explicit screen typography and literary locks are retained. */
