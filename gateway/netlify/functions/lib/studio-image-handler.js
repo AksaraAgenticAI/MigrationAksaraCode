@@ -2,6 +2,7 @@
 const Config=require('../../../studio-antara-config');
 const Quota=require('./studio-quota');
 const Horde=require('./aksara-horde-queue');
+const Anonymous=require('./studio-anonymous-fallback');
 const {response,input,readLimited,imageInfo}=require('./studio-http');
 const {randomInt}=require('node:crypto');
 function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,timeout=45000}={}){
@@ -18,6 +19,12 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
     release=await reserve(event,0);
     return response(200,await speech.generate(spec,{env,fetchImpl}));
    }
+   if(data.studioAction!==undefined){
+    if(env.STUDIO_DISABLED==='true'||env.AKSARA_DISABLE_TOOLS==='true')return response(503,{error:'Studio direhatkan sementara.'});
+    if(data.studioAction!=='status'||Object.keys(data).some(k=>!['studioAction','ticket'].includes(k)))return response(400,{error:'Arahan queue Studio tidak sah.'});
+    const result=await Anonymous.poll(data.ticket,{env,fetchImpl,signal:AbortSignal.timeout(15000)});
+    return response(result.pending?202:200,result,result.pending?10:undefined);
+   }
    if(data.hordeAction!==undefined){
     if(env.STUDIO_DISABLED==='true')return response(503,{error:'Studio direhatkan sementara.'});
     if(Object.keys(data).some(k=>!['hordeAction','ticket'].includes(k))||!['status','cancel'].includes(data.hordeAction))return response(400,{error:'Arahan Horde tidak sah.'});
@@ -33,10 +40,12 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
     const bytes=Buffer.from(encoded,'base64'),info=imageInfo(bytes);if(info.width!==512||info.height!==512)return response(502,{error:'Saiz imej Horde tidak sepadan.'});
     return response(200,{ok:true,image:bytes.toString('base64'),...info,modelName:'AI Horde · '+String(result.model||'Queue').slice(0,80)});
    }
-   if(Object.keys(data).some(k=>!['prompt','style','model','ratio','quality','seed','hordeEdit'].includes(k)))return response(400,{error:'Ada tetapan yang tak disokong.'});
+   if(Object.keys(data).some(k=>!['prompt','style','model','ratio','quality','seed','hordeEdit','anonymousFallback'].includes(k)))return response(400,{error:'Ada tetapan yang tak disokong.'});
    let s;try{s=Config.settings(data);}catch(e){return response(400,{error:e.message});}
+   if(data.anonymousFallback!==undefined&&typeof data.anonymousFallback!=='boolean')return response(400,{error:'Pilihan fallback tidak sah.'});
    if(data.hordeEdit!==undefined){if(s.model!=='horde'||!data.hordeEdit||Object.keys(data.hordeEdit).some(k=>!['mode','image','mask'].includes(k)))return response(400,{error:'Edit hanya untuk AI Horde.'});Horde.editPayload(data.hordeEdit);}
    if(env.STUDIO_DISABLED==='true')return response(503,{error:'Studio direhatkan sementara. Cuba lagi nanti.'});
+   const fallback=Anonymous.choose(data,s,env);
    if(s.model!=='ovh'&&s.model!=='horde'&&(!/^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID||'')||!env.CLOUDFLARE_API_TOKEN))return response(503,{error:'Sambungan Cloudflare belum tersedia.'});
    if(s.model==='klein'&&s.seed===null)s.seed=randomInt(2147483648);
    const promptUsed=Config.compose(s),estimatedNeurons=Config.estimate(s);
@@ -59,6 +68,13 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
    const started=Date.now();let upstream;
    try{upstream=await fetchImpl(url,{method:'POST',headers,body,signal:ctrl.signal});}catch(error){if(error.name==='AbortError')throw error;throw Error(ovh?'OVHcloud Beta tak dapat dihubungi. Cuba Klein atau Schnell.':'Sambungan ke Cloudflare terputus. Cuba lagi sebentar.');}
    if(!upstream.ok){
+    // A primary HTTP rejection from capacity/quota may use one approved matching fallback.
+    // No retry after uncertain network outcome, content/auth rejection or local budget denial.
+    if(fallback&&[402,429,502,503,504].includes(upstream.status)&&!ctrl.signal.aborted){
+     if(upstream.body?.cancel)await upstream.body.cancel().catch(()=>{});
+     const out=await Anonymous.start(fallback,s,promptUsed,{env,fetchImpl,signal:ctrl.signal});
+     return response(out.pending?202:200,{...out,estimatedNeurons,durationMs:Date.now()-started},out.pending?10:undefined);
+    }
     if(upstream.status===429){
      const retry=upstream.headers.get('retry-after');
      let seconds=/^\d+$/.test(retry||'')?Number(retry):NaN;
