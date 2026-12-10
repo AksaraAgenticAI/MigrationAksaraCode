@@ -14,10 +14,10 @@ import kotlin.coroutines.resumeWithException
 internal object LocalVoiceTranslation {
     val languages=linkedMapOf("ms" to "Malay","en" to "English","ar" to "Arabic","zh" to "Chinese","ja" to "Japanese","ko" to "Korean","ta" to "Tamil","id" to "Indonesian","fr" to "French","de" to "German")
     private val manager get()=RemoteModelManager.getInstance()
-    private fun model(code:String):TranslateRemoteModel{require(code in languages);return TranslateRemoteModel.Builder(code).build()}
+    private fun model(code:String):TranslateRemoteModel{require(code in languages&&code!="en");return TranslateRemoteModel.Builder(code).build()}
     suspend fun installed():Set<String> = manager.getDownloadedModels(TranslateRemoteModel::class.java).awaitResult().map{it.language}.toSet()
     suspend fun download(code:String){withTimeout(180_000L){manager.download(model(code),DownloadConditions.Builder().requireWifi().build()).awaitResult()}}
-    suspend fun remove(code:String){require(code!="ms");manager.deleteDownloadedModel(model(code)).awaitResult()}
+    suspend fun remove(code:String){require(code!="ms"&&code!="en");manager.deleteDownloadedModel(model(code)).awaitResult()}
     suspend fun translate(text:String,source:String,target:String,onDownloading:()->Unit):String{
         require(source in languages&&target in languages&&source!=target)
         require(text.isNotBlank()&&text.length<=20000)
