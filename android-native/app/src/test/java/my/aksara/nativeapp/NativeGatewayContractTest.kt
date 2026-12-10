@@ -201,4 +201,12 @@ class NativeGatewayContractTest {
             assertEquals(question,1,plan.getJSONArray("providers").length())
         }
     }
+
+    @Test fun newFallbackCandidatesOnlyAdvertisedForStandaloneNonPrivateText(){
+        val plan=NativeRequestPolicy.prepare(JSONObject().put("question","Hello")).getJSONObject("nativePlan")
+        val providers=plan.getJSONArray("providers")
+        assertEquals(listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ovhcloud","pollinations","grexlabs","llmfaucet"),(0 until providers.length()).map{providers.getString(it)})
+        val notes=NativeRequestPolicy.prepare(JSONObject().put("question","Hello").put("memoryNotes","owner note").put("contextFallback",true)).getJSONObject("nativePlan").getJSONArray("providers")
+        assertEquals(8,notes.length())
+    }
 }
