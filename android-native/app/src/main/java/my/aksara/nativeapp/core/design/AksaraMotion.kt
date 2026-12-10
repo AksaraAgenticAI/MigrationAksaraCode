@@ -16,6 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
+import android.os.VibratorManager
+import android.os.VibrationEffect
+import android.os.VibrationAttributes
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.ui.platform.LocalView
@@ -52,6 +56,34 @@ internal fun aksaraMotionAllowed():Boolean {
 internal enum class AksaraHapticEvent { TAP, SELECTION, LONG_PRESS, CONFIRM, REJECT, DRAG_START, THRESHOLD, THRESHOLD_CANCEL, SLIDER_TICK, TOGGLE_ON, TOGGLE_OFF }
 internal object AksaraHaptics {
     private val lastPulse=WeakHashMap<View,Long>()
+    /** Use advanced primitives only for a deliberate tactile action, not continuous UI animation.
+     * The platform touch usage and explicit user preference both remain authoritative. */
+    private fun playAdvanced(view:View,event:AksaraHapticEvent):Boolean{
+        if(Build.VERSION.SDK_INT<33||event !in setOf(AksaraHapticEvent.LONG_PRESS,AksaraHapticEvent.DRAG_START,AksaraHapticEvent.CONFIRM))return false
+        return runCatching{
+            val context=view.context
+            if(Settings.System.getInt(context.contentResolver,Settings.System.HAPTIC_FEEDBACK_ENABLED,0)!=1)return@runCatching false
+            val vibrator=context.getSystemService(VibratorManager::class.java)?.defaultVibrator?:return@runCatching false
+            if(!vibrator.hasVibrator())return@runCatching false
+            val advanced=if(Build.VERSION.SDK_INT>=36&&event!=AksaraHapticEvent.CONFIRM&&vibrator.areEnvelopeEffectsSupported()){
+                val limits=vibrator.envelopeEffectInfo
+                val duration=limits?.minControlPointDurationMillis?.coerceAtLeast(20L)?:20L
+                if(limits!=null&&duration<=40L&&duration<=limits.maxControlPointDurationMillis){
+                    VibrationEffect.BasicEnvelopeBuilder()
+                        .addControlPoint(.46f,.72f,duration)
+                        .addControlPoint(0f,.72f,duration)
+                        .build()
+                }else null
+            }else null
+            val primitive=if(event==AksaraHapticEvent.CONFIRM)VibrationEffect.Composition.PRIMITIVE_CLICK else VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+            val effect=advanced?:if(vibrator.areAllPrimitivesSupported(primitive)){
+                VibrationEffect.startComposition().addPrimitive(primitive,if(event==AksaraHapticEvent.CONFIRM).55f else .65f).compose()
+            }else null
+            if(effect==null)return@runCatching false
+            vibrator.vibrate(effect,VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+            true
+        }.getOrDefault(false)
+    }
     fun play(view:View,event:AksaraHapticEvent){
         if(!view.isHapticFeedbackEnabled || !view.isAttachedToWindow)return
         val now=SystemClock.uptimeMillis()
@@ -69,8 +101,8 @@ internal object AksaraHaptics {
             AksaraHapticEvent.CONFIRM -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
             AksaraHapticEvent.REJECT -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
         }
-        // Do not bypass View or system haptic settings with direct vibrator calls.
-        if(view.performHapticFeedback(effect))lastPulse[view]=now
+        // Exactly one path; never override disabled system touch feedback.
+        if(playAdvanced(view,event)||view.performHapticFeedback(effect))lastPulse[view]=now
     }
 }
 /** Preserve the existing API and click semantics for all shared controls. */
