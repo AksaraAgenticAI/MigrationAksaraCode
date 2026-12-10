@@ -56,15 +56,13 @@ internal fun AksaraSettings(
     var privacyPage by rememberSaveable { mutableStateOf(false) }
     var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
-    var style by rememberSaveable { mutableStateOf(
-        preferences.getString("language_style","Bahasa Santai") ?: "Bahasa Santai") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded=="Audio Devices"->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi","Voice & Audio")
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi","Voice & Audio","Audio Devices")
     AksaraGlassModal(onClose = {back()},
         preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
@@ -157,9 +155,12 @@ internal fun AksaraSettings(
                                         }
                                     }
                                 }
+                                "Audio Devices" -> {
+                                    my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
+                                }
                                 "Voice & Audio" -> {
                                     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Communication device","Peranti komunikasi"))}
-                                    AksaraButton(uiLabel("Open Voice & select device","Buka Voice & pilih peranti"),onVoice,
+                                    AksaraButton(uiLabel("Audio Devices","Peranti Audio"),{expanded="Audio Devices"},
                                         Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
                                     Spacer(Modifier.height(8.dp))
                                     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Captions","Kapsyen"))}
