@@ -3,8 +3,11 @@ package my.aksara.nativeapp.feature.chat
 /** Ready means configured/authenticated but not necessarily inference-tested. */
 object ProviderConnectionStatus {
     val expected = listOf("gemini", "groq", "workers_ai", "openrouter", "sealion", "crowllm", "apisfreellm", "kilo", "ai_horde")
+    val fallbackCandidates = listOf("ovhcloud", "pollinations", "grexlabs", "llmfaucet")
     fun state(status: String, http: Int = 0, reason: String = ""): String {
         val value = status.trim().lowercase(java.util.Locale.ROOT)
+        if (http == 0 && reason == "fallback_unverified") return "pending verification"
+        if (http == 0 && reason == "upstream_not_permitted") return "blocked"
         if (reason == "cooldown" && http == 0) return "cooldown"
         if (http == 0 && (value == "timeout" || reason == "probe_timeout")) return "timeout"
         if (http == 0 && reason in setOf("probe_not_attempted", "probe_inconclusive", "probe_transport_or_no_output", "probe_timeout_or_transport", "metadata_inconclusive")) return "unverified"
