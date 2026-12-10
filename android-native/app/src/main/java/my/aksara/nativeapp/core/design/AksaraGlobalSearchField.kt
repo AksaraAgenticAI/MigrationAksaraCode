@@ -2,7 +2,6 @@ package my.aksara.nativeapp.core.design
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,9 +34,7 @@ fun AksaraGlobalSearchField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(Modifier.size(30.dp),contentAlignment=Alignment.Center) {
-                AksaraIcon("search", Modifier.size(18.dp), AksaraUnifiedGlass.primary)
-            }
+            AksaraIcon("search", Modifier.size(18.dp), AksaraUnifiedGlass.primary)
             BasicTextField(
                 value = value,
                 onValueChange = { onValueChange(it.take(maxLength.coerceAtLeast(1))) },
@@ -67,7 +64,7 @@ fun AksaraGlobalSearchField(
                 ) {
                     AksaraIcon("close", Modifier.size(15.dp), AksaraUnifiedGlass.primary)
                 }
-            } else Spacer(Modifier.size(30.dp))
+            } else Spacer(Modifier.size(18.dp))
         }
     }
 }
