@@ -23,6 +23,7 @@ internal object AksaraMemoryProfile {
         rule("Peranan",fact,"^I (?:am a|am an|work as a|work as an)\\s+(.+)$"),
         rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat|suka)\\s+(.+)$")
     )
+    fun isExplicitSave(question:String):Boolean = Regex("""^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|remember)\s+(?:(?:details?|butiran|maklumat)\s+(?:ni|ini|this)\b|(?:nama|projek|gaya penulisan|my name|aku|saya)\b)""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
     fun learn(notes:String,question:String):String {
         val raw=question.trim().trimEnd('.','!')
         val explicit=Regex("""^(?:tolong\\s+)?(?:ingat(?:kan)?|simpan|remember)\\s+(?:(?:details?|butiran|maklumat)\\s+(?:ni|ini|this)\\s*[:,-]?\\s*)?(.+)$""",RegexOption.IGNORE_CASE).matchEntire(raw)
