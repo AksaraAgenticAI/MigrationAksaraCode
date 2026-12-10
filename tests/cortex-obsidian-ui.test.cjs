@@ -208,7 +208,11 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false,state,onStop)')[0];
  const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceLiveActivity(true)')[0];
- assert.match(s,/Spacer\(Modifier\.height\(5\.dp\)\)/);
+ const header=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
+ assert.match(s,/WorkspaceHeaderRow \{/);
+ assert.match(main,/WorkspaceHeaderRow\(Modifier\.testTagCompat\("topbar"\)\)/);
+ assert.match(header,/modifier\.fillMaxWidth\(\)\.padding\(top=5\.dp\)\.height\(58\.dp\)/);
+ assert.doesNotMatch(s,/Spacer\(Modifier\.height\(5\.dp\)\)\s*WorkspaceHeaderRow/);
  assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
  assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
