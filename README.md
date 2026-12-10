@@ -2,7 +2,7 @@
 
 **A native Android ecosystem for adaptive intelligence, Linux workstations, research, creativity and everyday tools.**
 
-Adaptive AI selects eligible inference routes according to task, context, capability and observed health rather than a fixed number of providers. ChatGPT Plus is optional authenticated access; Alibaba Cloud is Incoming. Local inference depends on installed models and runtime validation. The existing APIsFreeLLM adapter can use its documented alternate domain for eligible standalone public text only after connection failure, without separate quota or provider identity. Studio retains its existing image engines.
+Adaptive AI selects eligible inference routes according to task, context, capability and observed health rather than a fixed number of providers. ChatGPT Plus is optional authenticated access; Aksara Fallback is the shared free-provider group; the Alibaba Cloud Paid Core roadmap is withdrawn. Local inference depends on installed models and runtime validation. The existing APIsFreeLLM adapter can use its documented alternate domain for eligible standalone public text only after connection failure, without separate quota or provider identity. Studio retains its existing image engines.
 
 Aksara AI brings conversational AI, local intelligence, developer tooling and multimedia into a single Android application, with a dedicated gateway for cloud services. Developed by Shaiful Ridhwan.
 
@@ -17,9 +17,13 @@ Aksara AI brings conversational AI, local intelligence, developer tooling and mu
 | Tools and extensions | Skill Plugins, MCP integration and native Android capabilities, subject to permissions and runtime availability. |
 | Voice and vision | On-device dictation and hold-to-send where supported, existing Gemini Live Voice Chat, private Voice Notes recording/history, Listening Mode, and Malay–English local text translation with turn-taking. Recorded-file transcription uses the existing Groq gateway only after file-specific consent. Camera Vision and all voice hardware/language capabilities require device acceptance. |
 | Cortex Workstation | ARM64 Ubuntu workstation delivery with OpenCode and Hermes; separate in-app Kali Linux runtime. |
-| Aksara Hub | Shared browser, literary content, games, cloud image generation, music player and video editor. Online media depends on provider capabilities, availability and playback rights. |
+| Aksara HUB | Shared browser, literary content, games, cloud image generation, music player and video editor. Online media depends on provider capabilities, availability and playback rights. |
 | Aksara Today | Dashboard and system utilities. |
 | Android experience | Native Kotlin and Jetpack Compose interface with shared Liquid Glass, modal backdrop focus, and spring motion; native-window blur depends on Android support. |
+
+### Unified Execution Engine
+
+Main Chat reuses the existing Autonomous dispatcher, journal, task cancellation and artifact store. A bounded Android-only resize path accepts one local JPEG/PNG/WebP (`/agent resize image: 1024 px`) and returns a verified PNG without requiring Cortex. This is source-level implementation, pending runtime/device verification. Cortex remains Ubuntu ARM64 using the native ELF loader; standalone OpenCode/Hermes remain until actual capability parity. Whisper Base Q5 and other candidates remain Evaluating; independent candidate approval and actual packaged ARM64 inference are required. Music Player and Video Editor remain available.
 
 This is an inventory of the merged source and documented integration boundaries, not a guarantee that every feature is operational on every device. The master integration and runtime integrity audit is tracked separately in [PR #119](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/119).
 
