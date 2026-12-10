@@ -5,6 +5,7 @@ on:
       - 'android-native/engine/speech-local/**'
       - 'android-native/app/src/main/assets/voice-model-candidates.json'
       - '.github/workflows/voice-model-evaluation.yml'
+      - 'android-native/ci/evaluate_qwen_voice_artifacts.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -89,8 +90,40 @@ jobs:
           if grep -E 'NEEDED.*(libggml|libwhisper|libllama)' "$RUNNER_TEMP/voice-report/dependencies.txt"; then exit 1; fi
           sha256sum "$lib" > "$RUNNER_TEMP/voice-report/native-sha256.txt"
           cp .native-src/whisper.cpp/LICENSE "$RUNNER_TEMP/voice-report/WHISPER-LICENSE.txt"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: Verify opt-in Android speech library packaging
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon -PaksaraWhisperSource="$GITHUB_WORKSPACE/.native-src/whisper.cpp" :engine:speech-local:assembleDebug
+          aar="engine/speech-local/build/outputs/aar/speech-local-debug.aar"
+          test -s "$aar"
+          python3 - "$aar" "$RUNNER_TEMP/voice-report/aar-contents.txt" <<'PY'
+          import sys, zipfile, pathlib
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=z.namelist()
+              assert "jni/arm64-v8a/libaksara_whisper_jni.so" in names
+              assert not any(n.endswith((".onnx",".gguf",".bin")) for n in names)
+              pathlib.Path(sys.argv[2]).write_text("\n".join(names)+"\n")
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
         with:
           name: voice-model-evaluation-report
           path: ${{ runner.temp }}/voice-report/
+
+  qwen-artifact-evaluation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Recheck pinned Qwen bytes and capture tokenizer evidence
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qwen-evidence"
+          python3 android-native/ci/evaluate_qwen_voice_artifacts.py "$RUNNER_TEMP/qwen-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: qwen-voice-artifact-evidence
+          path: ${{ runner.temp }}/qwen-evidence/
