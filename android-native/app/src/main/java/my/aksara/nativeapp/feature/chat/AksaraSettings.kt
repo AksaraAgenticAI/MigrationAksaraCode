@@ -172,12 +172,7 @@ internal fun AksaraSettings(
                                         pushToTalk=choice=="Push-to-Talk"
                                         preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
                                     }
-                                    Spacer(Modifier.height(8.dp))
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Language style","Gaya bahasa"))}
-                                    AksaraGlobalSelector(VoiceLanguageStyles,style,vertical=true){choice->
-                                        style=choice
-                                        preferences.edit().putString("language_style",style).apply()
-                                    }
+
                                 }
                                 "Memori & Privasi" -> {
                                     val activity=context as? my.aksara.nativeapp.MainActivity
