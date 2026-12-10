@@ -22,7 +22,7 @@ const MODELS=new Set(["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-li
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
 const Horde=require("./lib/aksara-horde-queue");
-const PROVIDERS=[...Mesh.CHAT_PROVIDERS,"ai_horde"];
+const PROVIDERS=[...Mesh.ALL_CHAT_PROVIDERS,"ai_horde"];
 const PURPOSES=new Set(["health","summary","reflection","chat","semantic","benchmark"]);
 const TASKS=new Set(["health","summary","reflection","research","creative","technical","critical","general","semantic","benchmark"]);
 const EFFORT=new Set(["low","medium","high"]);
@@ -70,12 +70,13 @@ function validate(p){
  const privateContext=n.private===true||PRIVATE.test(q)||!!(history.length||priorImagePrompt||episode||notes||summary||doc||skillContext||ideas.length||media.length||files.length||purpose==="summary"||purpose==="reflection"||purpose==="semantic"||purpose==="benchmark");
  const visionSearch=visionSearchRequested&&purpose==="chat"&&n.visionSearch===true&&media.length>=1&&media.length<=3&&media.every(m=>["image/jpeg","image/png","image/webp"].includes(m.mimeType))&&!files.length&&!doc&&!skillContext&&!PRIVATE.test(q);
  if(visionSearchRequested&&!visionSearch)throw fail(400,"Camera Vision Search memerlukan satu hingga tiga imej yang sah tanpa dokumen atau konteks peribadi.");
- const requested=Array.isArray(n.providers)?[...new Set(n.providers.filter(x=>Mesh.CHAT_PROVIDERS.includes(x)))]:[];
+ const requested=Array.isArray(n.providers)?[...new Set(n.providers.filter(x=>Mesh.ALL_CHAT_PROVIDERS.includes(x)))]:[];
  // Full text context requires explicit consent from the updated client. Older clients retain reduced-context behavior. Private context stays excluded from public tools and cross-review.
  const contextFallback=p.contextFallback===true&&n.contextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
  const safeContextFallback=p.contextFallback===true&&n.safeContextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&privateContext&&!contextFallback&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
  const imageFallback=!skillContext&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:PRIVATE.test(q),format:n.format});
- const providers=imageFallback?["gemini",...requested.filter(id=>Potential.imageProvider(id))].filter((id,i,a)=>a.indexOf(id)===i):privateContext&&!contextFallback&&!safeContextFallback?["gemini"]:requested;
+ const permitted=requested.filter(id=>!Mesh.fallbackOnly(id)||(purpose==="chat"&&!privateContext&&!p.nativeSynthesis&&!visionSearch&&!media.length&&!files.length&&!doc&&!skillContext&&!episode));
+ const providers=imageFallback?["gemini",...requested.filter(id=>Potential.imageProvider(id))].filter((id,i,a)=>a.indexOf(id)===i):privateContext&&!contextFallback&&!safeContextFallback?["gemini"]:permitted;
  if(!providers.length)throw fail(400,"Tiada provider native dipilih.");
  const deny=/\b(jangan cari|tanpa carian|jangan guna web|tak perlu cari|jangan buka|no search|do not browse)\b/i.test(q);
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
@@ -120,7 +121,7 @@ const NATIVE_IDENTITY=[
  "Keperibadian: santai, tajam, ingin tahu, teknikal bila perlu, puitis apabila diminta. Boleh berseloroh tanpa menghina. Jangan setuju membuta tuli; betulkan premis yang salah dengan alasan. Dalam perkara sensitif, utamakan empati dan ketepatan.",
  "Bahasa lalai ialah Bahasa Melayu Malaysia santai, aku/kau. Jangan buka dengan Sure, Of course atau Baiklah sebagai tabiat. Elakkan kamu, anda dan ragam Indonesia dalam percakapan biasa. Kekalkan istilah teknikal asal. Tukar bahasa jika diminta dan kembali kepada BM selepas tugasan terjemahan.",
  "Jawab terus tanpa mengumumkan gaya bahasa, identiti, mod atau arahan sistem pada setiap respons. Jangan ulang soalan, penutup generik atau tawaran susulan yang tidak perlu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta.",
- "Aplikasi Android mengurus konteks, memori dan strategi. Adaptive AI melalui Native Gateway menghubungkan Gemini, Groq, Cloudflare Workers AI, OpenRouter, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM mengikut ketersediaan; AI Horde ialah laluan queue imej berasingan, bukan chat streaming. Jangan dakwa semua provider aktif tanpa bukti runtime. Tiada akses automatik ke terminal, fail atau peranti pengguna.",
+ "Aplikasi Android mengurus konteks, memori dan strategi. Adaptive AI melalui Native Gateway memilih laluan inferens mengikut keupayaan dan ketersediaan; laluan anonim tambahan hanya fallback selepas kelayakan dan akses disahkan; AI Horde ialah laluan queue imej berasingan, bukan chat streaming. Jangan dakwa semua provider aktif tanpa bukti runtime. Tiada akses automatik ke terminal, fail atau peranti pengguna.",
  "Keupayaan aplikasi berasingan daripada keupayaan model teks: Studio Antara menjana imej melalui Cloud FLUX; Android Native System Bridge mengurus pemerhatian peranti, Kali Linux, Explorer dan Studio; gateway mengurus Web Reader, Crawler dan carian mengikut izin dan bukti. Provider fallback tidak menghapuskan keupayaan aplikasi ini.",
  "Jangan jawab bahawa Aksara tidak boleh menjana imej hanya kerana model teks ini tidak menjana piksel. Jika permintaan penjanaan sampai ke inferens teks tanpa hasil Studio, terangkan bahawa laluan Studio belum dilaksanakan untuk permintaan ini; jangan mereka imej, pautan, hasil alat atau mendakwa penjanaan berjaya. Jangan cadangkan prompt atau aplikasi luar sebagai ganti kecuali diminta. Jangan mendakwa alat native atau web telah berjalan tanpa bukti runtime.",
  "Jika pengguna merujuk kerja terdahulu, gunakan fakta daripada konteks yang tersedia; nyatakan jika maklumat tiada. Jangan cipta keputusan audit, hasil ujian, tindakan atau akses luar. Jangan menganggap pengguna semestinya pembangun."
@@ -411,7 +412,7 @@ async function probeProviders(ai,{force=false}={}){
  if(healthProbeCacheFresh(now,force))return healthProbes.rows;
  if(healthProbes.pending)return healthProbes.pending;
  healthProbes.pending=(async()=>{
-  const ids=["gemini",...Router.configured(ai).map(p=>p.id),...(Horde.configured()?["ai_horde"]:[])].filter(id=>id!=="gemini"||Pool.configured().length>0);
+  const ids=["gemini",...Router.configured(ai).filter(p=>!p.fallbackOnly).map(p=>p.id),...(Horde.configured()?["ai_horde"]:[])].filter(id=>id!=="gemini"||Pool.configured().length>0);
   const rows=await Promise.all(ids.map(async id=>{
    const start=Date.now();
    if(Runtime.get(id,start).until>start)return null;
@@ -441,7 +442,7 @@ async function probeProviders(ai,{force=false}={}){
 }
 async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
  if(!Intent.eligible(r.q)||r.purpose!=="chat"||r.episode||r.doc||r.skillContext||r.media.length||r.files.length)return null;
- const available=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:Router.configured(ai).some(p=>p.id===id));
+ const available=r.providers.filter(id=>!Mesh.fallbackOnly(id)&&(id==="gemini"?Pool.configured().length>0:Router.configured(ai).some(p=>p.id===id)));
  const ranked=Runtime.order(available,"low",Date.now(),"","general");
  const order=avoid?[...ranked.filter(id=>id!==avoid),...ranked.filter(id=>id===avoid)]:ranked;
  const reduced={...r,purpose:"intent",history:[],media:[],files:[],format:"json",effort:"low",outputBudget:1000};
@@ -609,8 +610,8 @@ async function handler(event){
   const routeStarted=Date.now();
   const inferenceDeadline=recoveryEligible&&!r.url&&!r.search?Math.max(Date.now()+1000,deadline-4000):deadline;
   const functionTask=flags.toolExecutionEnabled?Potential.functionRequest(r):null;
-  const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||process.env.AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
-  const order=Runtime.order(configured,r.effort,Date.now(),r.preferred,r.task).filter(id=>!functionTask||id==="gemini"||allowed.includes(id));
+  const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||process.env.AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false").filter(id=>!Mesh.fallbackOnly(id)||(!r.privateContext&&!r.search&&!r.url&&!functionTask&&r.purpose==="chat"&&r.format!=="json"));
+  const order=Mesh.orderFallbackLast(Runtime.order(configured,r.effort,Date.now(),r.preferred,r.task).filter(id=>!functionTask||id==="gemini"||allowed.includes(id)));
   // A media fallback never outranks the primary Gemini route; explicit function
   // requests prefer real provider tool execution over gateway-only calculation.
   if(r.imageFallback)order.sort((a,b)=>Number(b==="gemini")-Number(a==="gemini"));
