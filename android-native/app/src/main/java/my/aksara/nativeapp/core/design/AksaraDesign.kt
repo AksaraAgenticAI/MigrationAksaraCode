@@ -124,9 +124,9 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         else -> color
     }
     val resolved=uiTextColor(ink)
-    val contrastShadow=if(readable) androidx.compose.ui.graphics.Shadow(
+    val contrastShadow=if(readable||(!locked&&AksaraThemeState.isDefault)) androidx.compose.ui.graphics.Shadow(
         color=if(resolved.luminance()<.32f) Color.White.copy(alpha=.70f) else Color.Black.copy(alpha=.72f),
-        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=2.5f) else null
+        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=if(readable)2.5f else 1.5f) else null
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
