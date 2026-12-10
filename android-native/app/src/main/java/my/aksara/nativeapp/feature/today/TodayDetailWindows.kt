@@ -54,7 +54,7 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
     }
 }
 @Composable private fun DetailNote(message:String) {
-    AksaraText(message,size=10.5f,line=16f,color=muted)
+    AksaraRoleText(message,AksaraTypeRole.METADATA,color=muted)
 }
 @Composable private fun GlassSection(title:String,content:@Composable ColumnScope.()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,
@@ -300,7 +300,7 @@ internal fun formatDashboardHijri(raw:String):String {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
         AksaraButton("",{selected=(selected-1).coerceAtLeast(0)},Modifier.size(44.dp).semantics{contentDescription="Previous sample"},icon="arrow-left",enabled=selected>0)
         Column(horizontalAlignment=Alignment.CenterHorizontally){
-            AksaraText(format(values[selected]),size=19f,weight=650,tabularNums=true)
+            AksaraRoleText(format(values[selected]),AksaraTypeRole.METRIC,tabularNums=true)
             DetailNote(labels[selected])
         }
         AksaraButton("",{selected=(selected+1).coerceAtMost(values.lastIndex)},Modifier.size(44.dp).semantics{contentDescription="Next sample"},icon="arrow-right",enabled=selected<values.lastIndex)
