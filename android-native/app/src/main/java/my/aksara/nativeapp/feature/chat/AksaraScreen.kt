@@ -742,6 +742,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var holdReleased by remember{mutableStateOf(false)}
     var holdRequested by remember{mutableStateOf(false)}
     val currentSend by rememberUpdatedState(onSend)
+    val activeScreen by rememberUpdatedState(screenActive)
     val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&!pluginLoading&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())
     fun appendSpeech(text:String){
         draft=listOf(draft.trimEnd(),text).filter{it.isNotBlank()}.joinToString(" ").take(20000)
@@ -757,7 +758,7 @@ const val WelcomeText = "Good to see you, curious mind."
         speech.start("dictation"){text->appendSpeech(text);voiceFoundation=null}
     }
     val microphonePermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        if(granted&&screenActive&&voiceFoundation=="microphone")beginDictation()
+        if(granted&&activeScreen&&voiceFoundation=="microphone")beginDictation()
         else if(!granted&&voiceFoundation=="microphone")voiceFoundation=null
     }
     fun requestDictation(){
@@ -775,6 +776,7 @@ const val WelcomeText = "Good to see you, curious mind."
             if(speech.owner==null)listen.toggle(latest.id,latest.text)
         }
     }
+    LaunchedEffect(speech.error){if(speech.error!=null&&holdReleased){holdReleased=false;holdRequested=false;heldResult=null}}
     RegisterWorkspaceCancellation("Microphone",speech.owner!=null,::cancelSpeech)
     DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
@@ -1147,6 +1149,11 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
+                if(listeningMode)Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    AksaraIcon("headphones",Modifier.size(16.dp),AksaraSemanticColour.primary)
+                    AksaraText("Listening Mode",Modifier.weight(1f),size=11f,color=AksaraSemanticColour.primary)
+                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=30.dp,size=10f)
+                }
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
@@ -1191,7 +1198,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling
-                                        if(holding&&!cancelling&&!holdRequested){
+                                        if(holding&&!cancelling&&!holdRequested&&speech.owner==null){
                                             holdRequested=true;holdReleased=false;heldResult=null
                                             listen.stop();listeningMode=false
                                             speech.start("hold"){text->if(holdReleased){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}else heldResult=text}
