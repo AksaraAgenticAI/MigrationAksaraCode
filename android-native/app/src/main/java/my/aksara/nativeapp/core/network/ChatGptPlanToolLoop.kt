@@ -40,10 +40,12 @@ internal object ChatGptPlanToolLoop {
                     exchange:suspend (JSONArray,Boolean)->ChatGptPlanProtocol.Turn,
                     execute:suspend (ChatGptPlanProtocol.ToolCall)->String):ChatGptPlanProtocol.Turn{
         val dialogue=Dialogue(initial)
+        val usage=linkedMapOf<String,Int>()
         repeat(7){round->
             currentCoroutineContext().ensureActive()
             val turn=exchange(dialogue.requestInput(),round<6)
-            if(turn.calls.isEmpty())return turn
+            turn.usage.forEach{(key,count)->usage[key]=((usage[key]?:0).toLong()+count).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()}
+            if(turn.calls.isEmpty())return turn.copy(usage=usage.toMap())
             if(round==6)throw ChatGptStreamFailure("Tool round limit reached")
             val call=checkNotNull(dialogue.accept(turn,allowed))
             currentCoroutineContext().ensureActive()
