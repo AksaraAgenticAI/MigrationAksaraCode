@@ -206,3 +206,14 @@ test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves
   assert.match(screen,/AksaraSemanticColour\.status\(health\)/);
   assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
 });
+
+test('Automatic Code composer and dispatch use identical pinned route eligibility',()=>{
+  const route=section(screen,'private fun automaticRoute','internal fun resumeHermesApproval');
+  assert.match(route,/target\.workspace==current\.workspace/);
+  assert.match(route,/target\.profileId==current\.profileId/);
+  assert.match(route,/current\.session\.isNotBlank\(\)\|\|current\.status in setOf\("Interrupted","Outcome Unknown"\)/);
+  assert.match(route,/EngineeringRoutePolicy\.select\(EngineeringRoutePolicy\.preferred\(prompt\),eligible,pinned\)/);
+  assert.match(route,/if\(automaticEngineering\)return automaticRoute\(prompt\)!=null/);
+  assert.match(route,/val target=automaticRoute\(prompt\)\?:return false/);
+  assert.match(screen,/if\(nativeSelected\) vm\.canRequestEngineering\(input\)/);
+});
