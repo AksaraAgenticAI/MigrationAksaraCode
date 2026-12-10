@@ -22,6 +22,9 @@ import kotlinx.coroutines.launch
 
 internal object AdaptiveMenuRoutes {
     const val CHATGPT="adaptive-chatgpt"
+    const val CHATGPT_ACCOUNTS="adaptive-chatgpt-accounts"
+    const val CHATGPT_DIAGNOSTICS="adaptive-chatgpt-diagnostics"
+    fun isChatGpt(id:String)=id in setOf(CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS)
     const val ALIBABA="adaptive-alibaba"
     const val LOCAL="adaptive-llm"
     const val FREE="adaptive-free"
@@ -31,9 +34,9 @@ internal object AdaptiveMenuRoutes {
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
-    fun parent(id:String)=if(isFreeDetail(id))FREE else ""
+    fun parent(id:String)=when{isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
     fun title(id:String):String?=when(id){
-        CHATGPT->"ChatGPT Plus"
+        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
         LOCAL->"Aksara AI LLM"
         FREE->"Aksara AI Free"
