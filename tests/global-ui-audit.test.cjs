@@ -159,3 +159,28 @@ test("Fixed Hub and Plugins directories fit their content; search detail retains
   assert.match(skills,/LazyColumn\(Modifier\.weight\(1f\)/);
   assert.match(skills,/padding\(AksaraSpacing\.dialogPadding\)/);
 });
+
+test("App-owned native modals register with the workspace and never enable cross-window blur",()=>{
+  const focus=read(main+"core/design/AksaraNativeGlassDialog.kt");
+  const screen=read(main+"feature/chat/AksaraScreen.kt");
+  const activity=read(main+"MainActivity.kt");
+  assert.match(focus,/registry.entries.add\(entry\)/);
+  assert.match(focus,/onDispose\{registry.entries.remove\(entry\)\}/);
+  assert.match(focus,/val front=entry===top/);
+  assert.match(focus,/BackHandler\(enabled=front\)/);
+  assert.match(focus,/focusRequester\(focusRequester\).focusable\(enabled=front\)/);
+  assert.match(focus,/AksaraModalFocusLayer\(backdrop,progress/);
+  assert.match(screen,/LocalAksaraModalRegistry provides modalRegistry/);
+  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\)/);
+  assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
+  assert.match(activity,/if\(showStorage\) AksaraNativeGlassDialog/);
+  assert.doesNotMatch(activity,/storageBackdrop/);
+  assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  for(const file of [main+"feature/chat/AutonomousVideoCard.kt",
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexArtifacts.kt",
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"]){
+    const source=read(file);
+    assert.match(source,/AksaraGlassAlertDialog\(/);
+    assert.doesNotMatch(source,/\bAksaraNativeWindowFocus\(\)|\bAlertDialog\(/);
+  }
+});
