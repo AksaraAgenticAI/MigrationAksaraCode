@@ -99,7 +99,7 @@ test('Approved UI label removals and centered voice headings remain enforced',()
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
  assert.match(quote,/AksaraButton\(name,\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
- for(const label of ['Communication device','Microphone mode','Language style']){
+ for(const label of ['Communication device','Captions','Microphone mode','Language style']){
   assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("'+label+'"'),label);
  }
  assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
@@ -117,7 +117,7 @@ test('Settings shares a single icon column and label baseline across account, Ad
  assert.match(account,/AksaraSettingsAlignedRow\(uiLabel\("Account","Akaun"\)/);
  const entry=adaptive.slice(adaptive.indexOf('fun AdaptiveEntryRow'));
  assert.match(entry,/AksaraSettingsAlignedRow\("Adaptive AI"/);
- assert.match(entry,/AksaraIcon\("network",Modifier.size\(20.dp\)/);
+ assert.match(entry,/AksaraIcon\("adapter",Modifier.size\(20.dp\)/);
  assert.doesNotMatch(entry,/ReactiveAdaptiveIcon/);
 });
 
@@ -130,4 +130,13 @@ test('Dashboard Search migration preserves independent prayer zone input and cry
  assert.match(detail,/fun MarketPriceChart\(/);
  assert.match(crypto,/AksaraGlobalSearchField\(search,\{search=it\}/);
  assert.match(crypto,/MarketPriceChart\(prices\)/);
+});
+
+test('Device feedback: Message title, stable IME handoff and content-fitting Guest bubbles',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),hub=read(chat+'AksaraSearchHub.kt');
+ assert.match(hub,/else uiLabel\("Message","Mesej"\)/);
+ assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
+ assert.match(screen,/composerThinkingPending&&!imeOpen/);
+ assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
+ assert.match(screen,/minimum=if\(ai\)220.dp else 112.dp/);
 });
