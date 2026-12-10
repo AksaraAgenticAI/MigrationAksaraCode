@@ -33,7 +33,7 @@ class PhaseOneFoundationContractTest {
         AksaraThemeState.set("default")
         assertTrue(AksaraThemeState.isDefault)
         assertEquals(Color(0xFFF4F7FB),AksaraUnifiedGlass.primary)
-        assertEquals(Color(0x661C2632),AksaraUnifiedGlass.assistantBubble)
+        assertEquals(Color(0x66262626),AksaraUnifiedGlass.assistantBubble)
         assertEquals(AksaraUnifiedGlass.assistantBubble,AksaraUnifiedGlass.userBubble)
 
         AksaraThemeState.set("light")

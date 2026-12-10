@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,14 +35,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
     AksaraGlassModal(onClose={back()},preferredHeight=if(contentFit) androidx.compose.ui.unit.Dp.Unspecified else 520.dp) {
         Column(Modifier.fillMaxWidth().then(if(contentFit) Modifier else Modifier.fillMaxHeight()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(org?:uiLabel("Plugins","Plugin"),onBack={back()})
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=17.dp,role=LiquidGlassRole.Row) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    AksaraIcon("search",Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
-                    BasicTextField(query,{query=it.take(100)},Modifier.weight(1f),singleLine=true,
-                        textStyle=AksaraTypography.style(13f,18f,color=AksaraUnifiedGlass.primary),cursorBrush=SolidColor(AksaraUnifiedGlass.accent),
-                        decorationBox={inner->Box(Modifier.semantics { contentDescription="Search skills" }){inner()}})
-                }
-            }
+            AksaraGlobalSearchField(query,{query=it},contentDescription="Search skills",maxLength=100)
             if(failure!=null) AksaraText(failure.orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
             else if(directory){
                 BoxWithConstraints(Modifier.fillMaxWidth()){

@@ -26,11 +26,19 @@ import my.aksara.nativeapp.core.design.*
     }
 }
 @Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.gold) {
-    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        AksaraIcon(icon,Modifier.size(20.dp),iconColor)
+    AksaraSettingsAlignedRow(title,onClick,value=value,icon={AksaraIcon(icon,Modifier.size(20.dp),iconColor)})
+}
+
+/** Shared label baseline and icon column in Chat and Code settings. */
+@Composable internal fun AksaraSettingsAlignedRow(
+    title:String,onClick:()->Unit,value:String?=null,valueColor:Color=AksaraUnifiedGlass.secondary,
+    modifier:Modifier=Modifier,icon:@Composable ()->Unit
+){
+    Row(modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Box(Modifier.size(20.dp),contentAlignment=Alignment.Center){icon()}
         AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
-        if(value!=null) AksaraText(value,size=10.5f,color=AksaraUnifiedGlass.secondary)
+        if(value!=null) AksaraText(value,size=10.5f,color=valueColor)
     }
 }
 private val appearancePresets=listOf(

@@ -22,7 +22,7 @@ test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote ic
   assert.deepEqual(violations(ui,'AksaraIcon("settings",color=AksaraUnifiedGlass.primary)'),[]);
   assert.deepEqual(violations(ui,'AksaraNativeGlassDialog(onDismissRequest=onClose)'),[]);
   assert.deepEqual(violations(ui,'Text("Open https://example.org")'),[]);
-  assert.deepEqual(violations(ui,'AlertDialog(title={AksaraNativeWindowFocus();Text("Approval")})'),[]);
+  assert.ok(violations(ui,'AlertDialog(title={AksaraNativeWindowFocus();Text("Approval")})').includes("raw-dialog"));
   assert.deepEqual(violations(main+"core/design/AksaraNativeGlassDialog.kt",'Dialog(onDismissRequest=onDismissRequest)'),[]);
 });
 test("Attachment and modal surfaces share optical material and borderless policy",()=>{
@@ -49,7 +49,10 @@ test("Focus and spring motion remain global across Chat, Dashboard, Voice, Corte
   assert.match(read(main+"feature/today/TodayScreen.kt"),/AksaraModalFocusLayer\(scene,detailFocus/);
   assert.match(read(main+"feature/voice/VoiceScreen.kt"),/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
-  assert.match(read(main+"core/design/AksaraNativeGlassDialog.kt"),/FLAG_BLUR_BEHIND/);
+  const focus=read(main+"core/design/AksaraNativeGlassDialog.kt");
+  assert.match(focus,/clearFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/LocalModalDismiss/);
 });
 test("Official provider icons use one shared optical size and local assets",()=>{
@@ -155,4 +158,29 @@ test("Fixed Hub and Plugins directories fit their content; search detail retains
   assert.match(skills,/else if\(directory\)\{\s*BoxWithConstraints\(Modifier\.fillMaxWidth\(\)\)/);
   assert.match(skills,/LazyColumn\(Modifier\.weight\(1f\)/);
   assert.match(skills,/padding\(AksaraSpacing\.dialogPadding\)/);
+});
+
+test("App-owned native modals register with the workspace and never enable cross-window blur",()=>{
+  const focus=read(main+"core/design/AksaraNativeGlassDialog.kt");
+  const screen=read(main+"feature/chat/AksaraScreen.kt");
+  const activity=read(main+"MainActivity.kt");
+  assert.match(focus,/registry.entries.add\(entry\)/);
+  assert.match(focus,/onDispose\{registry.entries.remove\(entry\)\}/);
+  assert.match(focus,/val front=entry===top/);
+  assert.match(focus,/BackHandler\(enabled=front\)/);
+  assert.match(focus,/focusRequester\(focusRequester\).focusable\(enabled=front\)/);
+  assert.match(focus,/AksaraModalFocusLayer\(backdrop,progress/);
+  assert.match(screen,/LocalAksaraModalRegistry provides modalRegistry/);
+  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\)/);
+  assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
+  assert.match(activity,/if\(showStorage\) AksaraNativeGlassDialog/);
+  assert.doesNotMatch(activity,/storageBackdrop/);
+  assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  for(const file of [main+"feature/chat/AutonomousVideoCard.kt",
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexArtifacts.kt",
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"]){
+    const source=read(file);
+    assert.match(source,/AksaraGlassAlertDialog\(/);
+    assert.doesNotMatch(source,/\bAksaraNativeWindowFocus\(\)|\bAlertDialog\(/);
+  }
 });

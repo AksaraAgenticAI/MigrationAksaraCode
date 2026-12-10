@@ -329,13 +329,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 AksaraButton("Import JSON",onImportSessions,Modifier.weight(1f),height=37.dp,size=10f)
                             }
                             Spacer(Modifier.height(12.dp))
-                            AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=13.dp) {
-                                BasicTextField(search,{search=it.take(120)},Modifier.fillMaxSize().padding(11.dp),
-                                    singleLine=true,textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),
-                                    cursorBrush=SolidColor(uiAccent()),decorationBox={inner->
-                                        Box { if(search.isBlank()) AksaraText(uiLabel("Search sessions or messages","Cari sesi atau kandungan mesej"),size=11f,color=AksaraColors.muted);inner() }
-                                    })
-                            }
+                            AksaraGlobalSearchField(search,{search=it},contentDescription="Search sessions or messages",maxLength=120)
                             Spacer(Modifier.height(12.dp))
                             val matches = sessions.asReversed().filter { session ->
                                 search.isBlank() || session.messages.any { it.text.contains(search,ignoreCase=true) }

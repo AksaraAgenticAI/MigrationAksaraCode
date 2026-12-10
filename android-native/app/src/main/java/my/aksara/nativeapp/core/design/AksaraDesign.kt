@@ -82,7 +82,7 @@ object AksaraUnifiedGlass {
     val accent get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
     val ready = Color(0xFF9ED8B5)
     val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
-    val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x661C2632);AksaraThemeState.isLight->Color(0x66F4F4F4);else->Color(0x66111111)}
+    val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x66262626);AksaraThemeState.isLight->Color(0x66F4F4F4);else->Color(0x66111111)}
     val assistantBubble get()=chatBubble
     val userBubble get()=chatBubble
 }

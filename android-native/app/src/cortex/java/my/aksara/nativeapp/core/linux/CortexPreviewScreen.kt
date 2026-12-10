@@ -1432,7 +1432,7 @@ private fun CortexTutorialLibrary() {
                             Text(tutorial.category,color=uiAccent(),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
                             Text(tutorial.title,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                             Text(tutorial.introduction,color=uiTextColor(muted),fontSize=10.sp,lineHeight=15.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                            Text(tutorial.level + " · " + tutorial.steps.size + " steps",color=uiTextColor(muted),fontSize=9.sp)
+
                         }
                     }
                 }
@@ -1571,9 +1571,7 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit) {
         value=value,
         onValueChange=onChange,
         modifier=Modifier.fillMaxWidth(),
-        placeholder="",
         contentDescription="Carian Cortex",
-        height=52.dp,
         maxLength=120
     )
 }

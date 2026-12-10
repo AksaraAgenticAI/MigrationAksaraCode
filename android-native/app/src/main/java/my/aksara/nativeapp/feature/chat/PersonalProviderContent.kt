@@ -30,7 +30,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** Configuration surfaces only until the common inference/permission integration is verified. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false
 ){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
@@ -63,7 +63,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(_:Exception){accessReadable=false}
     }
     val pageScroll=key(tab,expandedId){rememberScrollState()}
-    Column(Modifier.fillMaxWidth().then(if(tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
+    Column(Modifier.fillMaxWidth().then(if(overviewScrollable||tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
         verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(expandedId.isBlank()||hybridRoute){
             val modes=listOf("Adaptive","BYOK","Hybrid")

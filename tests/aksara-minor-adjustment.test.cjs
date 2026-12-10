@@ -46,7 +46,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(customize, /controller\.theme\("dark"\)/);
   assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
   assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
-  assert.match(design, /Color\(0x661C2632\)/);
+  assert.match(design, /Color\(0x66262626\)/);
   assert.match(design, /Color\(255,247,224,9\)/);
 });
 
@@ -123,8 +123,9 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   assert.match(voice,/if\(flatTheme && .*Modifier.hazeSource\(voiceScene\)/);
   assert.match(voice,/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(focus,/FLAG_BLUR_BEHIND/);
-  assert.match(focus,/isCrossWindowBlurEnabled/);
-  assert.match(focus,/removeCrossWindowBlurEnabledListener/);
+  assert.match(focus,/clearFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(focus,/LocalBackdrop provides backdrop/);
   assert.match(report,/AksaraNativeGlassDialog\(onDismissRequest/);
   assert.match(studio,/AksaraNativeGlassDialog\(onDismissRequest/);

@@ -173,8 +173,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
     s.approval?.let{approval->
-        AlertDialog(onDismissRequest={},containerColor=Color(0xFF182027),
-            title={my.aksara.nativeapp.core.design.AksaraNativeWindowFocus();Text(slot.label+" · Approval Required",color=uiAccent())},
+        my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={},
+            title={Text(slot.label+" · Approval Required",color=uiAccent())},
             text={
                 Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
@@ -190,7 +190,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")}){Text("Deny",color=agentRed)}})
     }
     if(s.artifactNotice&&!busy){
-        AlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},containerColor=Color(0xFF182027),title={my.aksara.nativeapp.core.design.AksaraNativeWindowFocus();Text("Task Artifacts",color=uiAccent())},text={
+        my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},title={Text("Task Artifacts",color=uiAccent())},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
                 Text("Fail baharu atau berubah yang dikesan dalam workspace.",color=uiTextColor(agentMuted),fontSize=11.sp)
                 s.artifacts.forEach{entry->CortexArtifactCard(entry){controller.dismissArtifactNotice(slot);previewArtifact=entry.relative}}

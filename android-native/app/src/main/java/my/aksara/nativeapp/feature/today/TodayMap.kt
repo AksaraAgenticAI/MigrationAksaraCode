@@ -281,18 +281,7 @@ internal object TodayMapConfig {
                 AksaraText(city ?: "Lokasi peranti",size=12f,weight=650,color=AksaraColors.gold)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    AksaraGlassSurface(Modifier.weight(1f).height(41.dp),radius=11.dp) {
-                        BasicTextField(searchTerm,{searchTerm=it.take(90)},
-                            Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=10.dp),
-                            singleLine=true,
-                            textStyle=AksaraTypography.style(11f,16f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
-                            cursorBrush=SolidColor(AksaraColors.gold),
-                            decorationBox={inner->Box {
-                                if(searchTerm.isBlank())AksaraText("Cari tempat atau alamat",
-                                    size=10.5f,color=AksaraColors.muted)
-                                inner()
-                            }})
-                    }
+                    AksaraGlobalSearchField(searchTerm,{searchTerm=it},modifier=Modifier.weight(1f),contentDescription="Search places or addresses",maxLength=90)
                     AksaraButton(if(searchBusy)"…" else "Cari",{
                         val query=searchTerm.trim()
                         if(query.length>=3 && !searchBusy) {

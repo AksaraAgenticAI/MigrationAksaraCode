@@ -2,60 +2,137 @@ package my.aksara.nativeapp.core.design
 
 import android.os.Build
 import android.view.WindowManager
-import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.chrisbanes.haze.HazeState
-import java.util.function.Consumer
 
-/** Native windows cannot sample another Compose/Haze window. Use platform cross-window blur
- * when available, with a restrained dim fallback when Android disables it. */
-@Composable internal fun AksaraNativeWindowFocus() {
-    val window=(LocalView.current.parent as? DialogWindowProvider)?.window
-    val manager=LocalContext.current.getSystemService(WindowManager::class.java)
-    var available by remember(manager){mutableStateOf(false)}
-    DisposableEffect(manager){
-        if(Build.VERSION.SDK_INT>=31 && manager!=null){
-            val listener=Consumer<Boolean>{available=it}
-            available=manager.isCrossWindowBlurEnabled
-            manager.addCrossWindowBlurEnabledListener(listener)
-            onDispose{manager.removeCrossWindowBlurEnabledListener(listener)}
-        }else onDispose{}
+/** App-owned dialogs are registered in the workspace, not in a separate Android window.
+ * Keep every registered entry composed so nested dialogs do not dispose their parent.
+ * Only the top entry draws and accepts input; all glass samples the same wallpaper.
+ */
+internal class AksaraModalRegistry {
+    internal class Entry(
+        val content:State<@Composable ()->Unit>,
+        val dismiss:State<()->Unit>,
+        val properties:State<DialogProperties>,
+        val locals:State<CompositionLocalContext>
+    )
+    internal val entries=mutableStateListOf<Entry>()
+    val active:Boolean get()=entries.isNotEmpty()
+}
+
+internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegistry?>{null}
+
+@Composable internal fun AksaraRegisteredModalHost(registry:AksaraModalRegistry,backdrop:HazeState,progress:Float){
+    AksaraModalFocusLayer(backdrop,progress,Modifier.fillMaxSize())
+    val top=registry.entries.lastOrNull()
+    registry.entries.toList().forEach{entry->
+        key(entry){
+            val front=entry===top
+            val properties=entry.properties.value
+            val focusRequester=remember{FocusRequester()}
+            LaunchedEffect(front){if(front)focusRequester.requestFocus()}
+            BackHandler(enabled=front){if(properties.dismissOnBackPress)entry.dismiss.value()}
+            Box(Modifier.fillMaxSize().aksaraModalForeground(!front)
+                .then(if(front)Modifier else Modifier.clearAndSetSemantics{})){
+                if(front)Box(Modifier.fillMaxSize().clickable(interactionSource=null,indication=null){
+                    if(properties.dismissOnClickOutside)entry.dismiss.value()
+                })
+                BoxWithConstraints(Modifier.fillMaxSize().imePadding().safeDrawingPadding(),contentAlignment=Alignment.Center){
+                    val width=if(properties.usePlatformDefaultWidth)Modifier.padding(horizontal=21.dp).widthIn(max=600.dp).fillMaxWidth() else Modifier.fillMaxSize()
+                    CompositionLocalProvider(entry.locals.value){
+                        CompositionLocalProvider(LocalBackdrop provides backdrop,LocalAksaraModalRegistry provides registry,LocalContentColor provides AksaraUnifiedGlass.primary){
+                            Box(width.heightIn(max=maxHeight).aksaraModalEntrance().focusRequester(focusRequester).focusable(enabled=front).pointerInput(Unit){
+                                awaitPointerEventScope{while(true)awaitPointerEvent()}
+                            }){entry.content.value()}
+                        }
+                    }
+                }
+            }
+        }
     }
-    val progress by aksaraModalFocusProgress(true)
-    val radius=with(LocalDensity.current){(20.dp*progress).roundToPx()}
+}
+
+/** Fallback only for isolated Compose hosts (for example component tests).
+ * Never blur a whole foreign window: no wallpaper-only optical source exists there.
+ */
+@Composable private fun AksaraIsolatedWindowFocus(){
+    val window=(LocalView.current.parent as? DialogWindowProvider)?.window
     SideEffect{
         window?.let{w->
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setDimAmount(if(available).04f else .18f)
+            w.setDimAmount(.18f)
             if(Build.VERSION.SDK_INT>=31){
-                if(available)w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                else w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 val attributes=w.attributes
-                attributes.blurBehindRadius=if(available)radius else 0
+                attributes.blurBehindRadius=0
                 w.attributes=attributes
             }
         }
     }
 }
+
 @Composable internal fun AksaraNativeGlassDialog(
     onDismissRequest:()->Unit,
     properties:DialogProperties=DialogProperties(),
     content:@Composable ()->Unit
 ){
-    Dialog(onDismissRequest=onDismissRequest,properties=properties){
-        AksaraNativeWindowFocus()
-        val backdrop=remember{HazeState()}
-        CompositionLocalProvider(LocalBackdrop provides backdrop,LocalContentColor provides AksaraUnifiedGlass.primary){
-            Box(Modifier.aksaraModalEntrance()){content()}
+    val registry=LocalAksaraModalRegistry.current
+    if(registry!=null){
+        val latestContent=rememberUpdatedState(content)
+        val latestDismiss=rememberUpdatedState(onDismissRequest)
+        val latestProperties=rememberUpdatedState(properties)
+        val latestLocals=rememberUpdatedState(currentCompositionLocalContext)
+        val entry=remember(registry){AksaraModalRegistry.Entry(latestContent,latestDismiss,latestProperties,latestLocals)}
+        DisposableEffect(registry,entry){
+            registry.entries.add(entry)
+            onDispose{registry.entries.remove(entry)}
+        }
+    }else{
+        Dialog(onDismissRequest=onDismissRequest,properties=properties){
+            AksaraIsolatedWindowFocus()
+            val backdrop=remember{HazeState()}
+            CompositionLocalProvider(LocalBackdrop provides backdrop,LocalContentColor provides AksaraUnifiedGlass.primary){
+                Box(Modifier.aksaraModalEntrance()){content()}
+            }
+        }
+    }
+}
+
+/** Preserve existing approval/preview callbacks while using the common glass shell. */
+@Composable internal fun AksaraGlassAlertDialog(
+    onDismissRequest:()->Unit,
+    title:@Composable ()->Unit,
+    text:@Composable ()->Unit,
+    confirmButton:@Composable ()->Unit,
+    dismissButton:(@Composable ()->Unit)?=null
+){
+    AksaraNativeGlassDialog(onDismissRequest=onDismissRequest){
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
+            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                title()
+                Box(Modifier.weight(1f,fill=false)){text()}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+                    dismissButton?.invoke()
+                    confirmButton()
+                }
+            }
         }
     }
 }

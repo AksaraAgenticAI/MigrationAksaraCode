@@ -450,17 +450,7 @@ private val reminders=listOf(
     var onlySc by remember { mutableStateOf(true) }
     GlassSection("Pasaran & semakan Syariah") {
         DetailNote("Sumber Syariah: Suruhanjaya Sekuriti Malaysia, sc.com.my/digital-assets. Disemak "+TodayShariahReference.checkedOn+". Status tertakluk pada skop dan perubahan keputusan SAC.")
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=12.dp) {
-            BasicTextField(search,{search=it.take(60)},
-                Modifier.fillMaxSize().padding(12.dp),
-                singleLine=true,
-                textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=uiTextColor(AksaraUnifiedGlass.primary)),
-                cursorBrush=SolidColor(gold),
-                decorationBox={inner->Box {
-                    if(search.isBlank())AksaraText(uiLabel("Search name or symbol","Cari nama atau simbol"),size=11f,color=muted)
-                    inner()
-                }})
-        }
+        AksaraGlobalSearchField(search,{search=it},contentDescription="Search assets",maxLength=60)
         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("SC sahaja","Semua aset"),if(onlySc)"SC sahaja" else "Semua aset"){onlySc=it=="SC sahaja"}
     }
     GlassSection("Graf BTC 24 jam") {

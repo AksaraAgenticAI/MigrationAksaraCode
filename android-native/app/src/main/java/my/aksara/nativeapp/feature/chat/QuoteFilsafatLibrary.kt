@@ -3,11 +3,9 @@ package my.aksara.nativeapp.feature.chat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -28,13 +26,10 @@ import my.aksara.nativeapp.core.design.*
     AksaraGlassModal(onClose={back()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(category?:"Quote Filsafat",onBack={back()})
-            AksaraText(if(quotes==null)"Loading..." else "${quotes.orEmpty().size} Quotes",size=11f,color=AksaraUnifiedGlass.secondary)
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
-                BasicTextField(search,{search=it.take(160)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary),decorationBox={inner->Box{if(search.isBlank())AksaraText("Search...",size=12f,color=AksaraUnifiedGlass.secondary);inner()}})
-            }
+            AksaraGlobalSearchField(search,{search=it},contentDescription="Search quotes")
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(category==null&&search.isBlank()){
-                    items(listOf("Stoicism","Existentialism","Absurdism","Eastern Philosophy","Classical Philosophy","Modern Philosophy").filter{it in groups},key={it}){name->AksaraButton(name+" · "+groups.getValue(name).size,{category=name},Modifier.fillMaxWidth(),height=40.dp)}
+                    items(listOf("Stoicism","Existentialism","Absurdism","Eastern Philosophy","Classical Philosophy","Modern Philosophy").filter{it in groups},key={it}){name->AksaraButton(name,{category=name},Modifier.fillMaxWidth(),height=40.dp)}
                 }else{
                     items(visible,key={it.question}){quote->
                         AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled){onSelect(quote.question)},radius=16.dp,border=Color.Transparent){

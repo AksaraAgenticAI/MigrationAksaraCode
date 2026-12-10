@@ -91,17 +91,7 @@ internal object TutorialAvailability {
                     if(found!=null){categoryId=found.id;lessonId=id;toolPage=null}
                 },Modifier.weight(1f).fillMaxWidth())
             }else if(lesson==null&&category==null){
-                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp){
-                    Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        AksaraIcon("search",Modifier.size(18.dp),AksaraColors.gold)
-                        BasicTextField(query,{query=it.take(160)},Modifier.weight(1f).testTag("tutorial-search"),singleLine=true,
-                            textStyle=AksaraTypography.style(13f,18f).copy(color=AksaraUnifiedGlass.primary,fontFamily=FluidityTypography.body),
-                            cursorBrush=SolidColor(AksaraColors.gold),decorationBox={inner->
-                                Box{if(query.isBlank())AksaraText("Cari fungsi atau arahan…",size=12f,color=AksaraColors.muted);inner()}
-                            })
-                        if(query.isNotBlank())AksaraButton("",{query=""},Modifier.width(30.dp),icon="close",height=30.dp,iconSize=15.dp)
-                    }
-                }
+                AksaraGlobalSearchField(query,{query=it},modifier=Modifier.testTag("tutorial-search"),contentDescription="Search tutorials")
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     AksaraText(TutorialRegistry.categories.size.toString()+" kategori · "+TutorialRegistry.lessons.size+" panduan",Modifier.weight(1f),size=10f,color=AksaraColors.muted)
                     AksaraButton("Refresh",{refresh++},height=28.dp,size=9.5f)
