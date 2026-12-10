@@ -134,7 +134,7 @@ import java.util.Date
         }
         return
     }
-    AksaraText(String.format(java.util.Locale.US,"%02d:%02d",elapsed/60000,(elapsed/1000)%60),size=30f,weight=600,tabularNums=true)
+    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){ AksaraText(String.format(java.util.Locale.US,"%02d:%02d",elapsed/60000,(elapsed/1000)%60),size=30f,weight=600,tabularNums=true) }
     VoiceInputWaveform(Modifier.fillMaxWidth().height(24.dp),if(speech.owner=="notes")speech.level else level)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton("Record",{request("record")},Modifier.weight(1f),height=40.dp,enabled=idle&&recorder.file==null)
@@ -148,8 +148,7 @@ import java.util.Date
         }
     }
     if(recorder.file!=null&&recorder.phase=="idle")AksaraButton("Transcribe audio",{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
-    AksaraText("Transcript",size=14f,weight=550)
-    BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=!saving)
+    BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=!saving)
     AksaraButton("Dictate transcript",{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
     (status?:recorder.error?:speech.error?:listen.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.secondary)}
