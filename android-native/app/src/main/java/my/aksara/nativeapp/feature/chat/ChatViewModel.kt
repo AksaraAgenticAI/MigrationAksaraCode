@@ -419,7 +419,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
                 suspend fun captureOwnerMemory(){
-                if(!localOnly && !publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
+                if(!localOnly && !publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(question) && !question.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
                     val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
@@ -430,8 +430,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 }
                 captureOwnerMemory()
-                val profileRecall=if(!localOnly&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
-                    AksaraMemoryProfile.recall(question,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
+                val profileRecall=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
+                    AksaraMemoryProfile.recall(if(localOnly)LocalChatRoute.question(question) else question,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
                 if(profileRecall!=null){
                     val model="native-profile-recall-v1"
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=profileRecall,incomplete=false,provider="aksara_local",model=model)else it},
