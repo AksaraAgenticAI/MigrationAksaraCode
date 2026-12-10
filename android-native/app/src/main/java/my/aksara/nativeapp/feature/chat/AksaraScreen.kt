@@ -1242,7 +1242,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
                     Column(Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal),verticalArrangement=Arrangement.Center){
-                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode={onMode(it);dismissComposerThinking()},modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
+                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
                     }
                 }
             }
