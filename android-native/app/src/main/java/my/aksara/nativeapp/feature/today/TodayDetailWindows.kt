@@ -230,13 +230,8 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     }
     GlassSection("Cuti umum Malaysia • negeri") {
         DetailNote("Tarikh cuti boleh berubah mengikut pengumuman kerajaan.")
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            MalaysiaHolidayStates.all.forEach { (code,name) ->
-                AksaraButton(if(stateCode==code)"✓ "+name else name,{
-                    stateCode=code
-                },height=33.dp,size=9f)
-            }
+        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(MalaysiaHolidayStates.all.values.toList(),MalaysiaHolidayStates.all[stateCode].orEmpty(),horizontalScroll=true){choice->
+            stateCode=MalaysiaHolidayStates.all.entries.first{it.value==choice}.key
         }
         val state=stateCode
         when {
@@ -466,8 +461,7 @@ private val reminders=listOf(
                     inner()
                 }})
         }
-        AksaraButton(if(onlySc)"✓ Hanya disahkan SC" else "Semua aset dalam senarai",
-            {onlySc=!onlySc},Modifier.fillMaxWidth(),height=36.dp,size=10.5f)
+        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("SC sahaja","Semua aset"),if(onlySc)"SC sahaja" else "Semua aset"){onlySc=it=="SC sahaja"}
     }
     GlassSection("Graf BTC 24 jam") {
         val prices=trend?.value

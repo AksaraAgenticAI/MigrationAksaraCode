@@ -180,33 +180,22 @@ internal object StudioGateway {
     }
     Spacer(Modifier.height(8.dp))
     AksaraText("Model",size=11f,color=AksaraColors.muted)
-    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        listOf("klein" to "Klein","schnell" to "Schnell","ovh" to "OVH Beta","horde" to "Horde").forEach{(id,label)->
-            AksaraButton((if(model==id)"✓ " else "")+label,{model=id;if(id!="klein")ratio="1:1"},Modifier.weight(1f),size=10f,height=36.dp)
-        }
+    val modelOptions=listOf("klein" to "Klein","schnell" to "Schnell","ovh" to "OVH Beta","horde" to "Horde")
+    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(modelOptions.map{it.second},modelOptions.firstOrNull{it.first==model}?.second.orEmpty()){choice->
+        model=modelOptions.first{it.second==choice}.first;if(model!="klein")ratio="1:1"
     }
     Spacer(Modifier.height(8.dp))
     AksaraText("Nisbah",size=11f,color=AksaraColors.muted)
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        listOf("1:1","4:5","9:16","16:9","3:2").forEach{id->
-            AksaraButton((if(ratio==id)"✓" else "")+id,{ratio=id},Modifier.weight(1f),size=9f,height=32.dp,enabled=model=="klein"||id=="1:1")
-        }
-    }
+    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("1:1","4:5","9:16","16:9","3:2"),ratio,optionEnabled={model=="klein"||it=="1:1"}){ratio=it}
     Spacer(Modifier.height(8.dp))
     AksaraText("Preset visual",size=11f,color=AksaraColors.muted)
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        listOf("none" to "Ikut prompt","antara" to "Cahaya/Gelap","sastera" to "Sastera","langit" to "Langit",
-            "falsafah" to "Falsafah","cinta" to "Cinta","futuristik" to "Futuristik","realistic" to "Realistik",
-            "illustration" to "Ilustrasi","minimal" to "Minimal","fantasy" to "Fantasi").forEach{(id,label)->
-            AksaraButton((if(style==id)"✓ " else "")+label,{style=id},Modifier.width(113.dp),size=10f,height=34.dp)
-        }
-    }
+    val styleOptions=listOf("none" to "Ikut prompt","antara" to "Cahaya/Gelap","sastera" to "Sastera","langit" to "Langit",
+        "falsafah" to "Falsafah","cinta" to "Cinta","futuristik" to "Futuristik","realistic" to "Realistik",
+        "illustration" to "Ilustrasi","minimal" to "Minimal","fantasy" to "Fantasi")
+    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(styleOptions.map{it.second},styleOptions.firstOrNull{it.first==style}?.second.orEmpty(),horizontalScroll=true){choice->style=styleOptions.first{it.second==choice}.first}
     Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail").forEach{(id,label)->
-            AksaraButton((if(quality==id)"✓ " else "")+label,{quality=id},Modifier.weight(1f),size=10f,height=34.dp)
-        }
-    }
+    val qualityOptions=listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail")
+    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(qualityOptions.map{it.second},qualityOptions.firstOrNull{it.first==quality}?.second.orEmpty()){choice->quality=qualityOptions.first{it.second==choice}.first}
     Spacer(Modifier.height(12.dp))
     AksaraButton(if(job?.isActive==true)"Menghasilkan…" else "Generate Image",{
         if(job?.isActive!=true){

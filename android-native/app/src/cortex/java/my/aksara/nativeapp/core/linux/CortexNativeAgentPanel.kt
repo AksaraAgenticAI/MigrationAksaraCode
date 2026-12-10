@@ -388,15 +388,9 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                     Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Provider",onBack={providerMenu=false},size=19f)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
-                            choices.forEach{id->
-                                DropdownMenuItem(
-                                    text={Text(id,color=if(selected==id)agentGold else agentText,fontSize=13.sp)},
-                                    trailingIcon=if(selected==id){{Text("✓",color=uiAccent())}}else null,
-                                    modifier=Modifier.background(if(selected==id)agentGold.copy(alpha=.09f) else Color.Transparent),
-                                    onClick={
-                                        if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
-                                        providerMenu=false
-                                    })
+                            if(choices.isNotEmpty())my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(choices,selected,vertical=true){id->
+                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
+                                providerMenu=false
                             }
                         }
                     }
@@ -425,10 +419,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             var mode by remember(slot,s.mode){mutableStateOf(s.mode)}
             var error by remember{mutableStateOf(false)}
             AgentField("Workspace Name",workspace){workspace=it}
-            if(slot==CortexSlot.OPENCODE)Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                TextButton(onClick={mode="plan"}){Text(if(mode=="plan")"✓ Plan" else "Plan",color=uiAccent())}
-                TextButton(onClick={mode="build"}){Text(if(mode=="build")"✓ Build" else "Build",color=uiAccent())}
-            }
+            if(slot==CortexSlot.OPENCODE)my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("Plan","Build"),if(mode=="plan")"Plan" else "Build"){mode=if(it=="Plan")"plan" else "build"}
             if(slot==CortexSlot.OPENCODE)AgentField("Model Override (Not API Key)",model){model=it}
             AgentField("Resume Session ID",session){session=it}
             Text("Kosongkan session untuk sesi baharu. Tukar workspace memulakan sesi baharu.",color=uiTextColor(agentMuted),fontSize=10.sp)

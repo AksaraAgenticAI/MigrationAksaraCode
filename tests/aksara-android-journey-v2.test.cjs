@@ -168,7 +168,8 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(settings,/JSON eksport ialah teks biasa/);
   const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
-  assert.match(voice,/onAudioRoute\(device.id\)/);
+  assert.match(voice,/AksaraGlobalSelector\(labels,selected,vertical=true\)/);
+  assert.match(voice,/onAudioRoute\(devices.firstOrNull\{it.first==choice\}\?\.second\)/);
   assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
   assert.match(voice,/AksaraDialogHeader\(/);
   assert.match(voice,/onBack=\{voiceDialog=null\}/);

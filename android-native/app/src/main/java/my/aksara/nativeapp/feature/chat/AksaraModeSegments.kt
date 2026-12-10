@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -19,7 +21,7 @@ internal fun AksaraModeSegments(labels:List<String>,selected:String,enabled:Bool
 
 /** Shared selection behavior. Vertical presentation accommodates long labels. */
 @Composable
-internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Boolean=true,vertical:Boolean=false,optionEnabled:(String)->Boolean={true},onSelect:(String)->Unit){
+internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Boolean=true,vertical:Boolean=false,horizontalScroll:Boolean=false,optionEnabled:(String)->Boolean={true},onSelect:(String)->Unit){
     require(labels.isNotEmpty())
     val animated=aksaraMotionAllowed()
     if(vertical){
@@ -30,6 +32,12 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
             Column(Modifier.fillMaxSize()){
                 labels.forEach{label->Box(Modifier.fillMaxWidth().height(rowHeight).aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){AksaraText(label,size=12f,weight=if(selected==label)700 else 500)}}
             }
+        }
+        return
+    }
+    if(horizontalScroll){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+            labels.forEach{label->Box(Modifier.width(116.dp).height(40.dp).aksaraGlobalSelectionRow(selected==label,enabled&&optionEnabled(label)){onSelect(label)},contentAlignment=Alignment.Center){AksaraText(label,size=12f,weight=if(selected==label)700 else 500)}}
         }
         return
     }
@@ -51,3 +59,7 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
         }
     }
 }
+
+/** For rich or scrollable rows whose variable content cannot share a moving indicator. */
+@Composable internal fun Modifier.aksaraGlobalSelectionRow(selected:Boolean,enabled:Boolean=true,onClick:()->Unit):Modifier =
+    this.clip(RoundedCornerShape(12.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=if(selected).14f else 0f)).aksaraMotionClick(enabled=enabled,selected=selected,onClick=onClick)

@@ -33,12 +33,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
     }
 }
 @Composable private fun ToolChoice(options:List<String>,selected:String,onSelect:(String)->Unit){
-    options.chunked(3).forEach{row->
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            row.forEach{option->AksaraButton((if(option==selected)"✓ " else "")+option,{onSelect(option)},Modifier.weight(1f),size=10f,height=36.dp,contentColor=if(option==selected)AksaraColors.gold else AksaraColors.text)}
-            repeat(3-row.size){Spacer(Modifier.weight(1f))}
-        }
-    }
+    if(options.isNotEmpty())my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(options,selected,vertical=options.size>3,onSelect=onSelect)
 }
 @Composable private fun CommandActions(command:String,onTry:(String)->Unit){
     val context=LocalContext.current
