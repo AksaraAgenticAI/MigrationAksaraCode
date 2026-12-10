@@ -49,7 +49,7 @@ internal fun aksaraMotionAllowed():Boolean {
 }
 
 /** Native UI feedback: Android chooses the supported motor effect and honors system preferences. */
-internal enum class AksaraHapticEvent { TAP, SELECTION, LONG_PRESS, CONFIRM, REJECT, DRAG_START, THRESHOLD }
+internal enum class AksaraHapticEvent { TAP, SELECTION, LONG_PRESS, CONFIRM, REJECT, DRAG_START, THRESHOLD, THRESHOLD_CANCEL, SLIDER_TICK, TOGGLE_ON, TOGGLE_OFF }
 internal object AksaraHaptics {
     private val lastPulse=WeakHashMap<View,Long>()
     fun play(view:View,event:AksaraHapticEvent){
@@ -62,6 +62,10 @@ internal object AksaraHaptics {
             AksaraHapticEvent.LONG_PRESS -> HapticFeedbackConstants.LONG_PRESS
             AksaraHapticEvent.DRAG_START -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.DRAG_START else HapticFeedbackConstants.LONG_PRESS
             AksaraHapticEvent.THRESHOLD -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.CLOCK_TICK
+            AksaraHapticEvent.THRESHOLD_CANCEL -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE else HapticFeedbackConstants.CLOCK_TICK
+            AksaraHapticEvent.SLIDER_TICK -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
+            AksaraHapticEvent.TOGGLE_ON -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.CONTEXT_CLICK
+            AksaraHapticEvent.TOGGLE_OFF -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.TOGGLE_OFF else HapticFeedbackConstants.CLOCK_TICK
             AksaraHapticEvent.CONFIRM -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
             AksaraHapticEvent.REJECT -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
         }
