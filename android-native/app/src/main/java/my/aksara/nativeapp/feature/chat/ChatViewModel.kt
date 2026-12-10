@@ -520,46 +520,131 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 }
-                // Explicitly enabled SIWC route: ordinary text only, ahead of all
-                // gateway/model calls. No fallback on an attempted plan request.
-                if(planSelected && !publicOnly && effective==null && !hasPlugin && documentText.isBlank() &&
-                    ChatGptPlanRouting.eligible(question) &&
+                // Plan is the primary Adaptive cloud route for supported turns, not a replacement
+                // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
+                val planModel=ChatGptTrialOwner.chosen
+                val planEpisode=NativeEpisodicMemory.request(question,previous.isEmpty())
+                val planAttachment=if(planSelected&&!hasPlugin)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
+                val planWeb=planSelected&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(question,planModel)
+                val planNative=if(planSelected&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
+                    ChatGptPlanRouting.publicNative(question,planModel) else null
+                val planSkill=planSelected&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED&&
+                    ChatGptPlanRouting.enhancedModel(planModel)&&ChatGptPlanRouting.skillQuestion(question)
+                val planAdmitted=planSelected&&!publicOnly&&!hasPlugin&&planEpisode==null&&
+                    ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null)&&
                     !AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)&&
                     !McpChatTools.explicitRequest(question)&&
                     AksaraAdaptiveLearning.command(question,savedContext.memoryEnabled,savedContext.memoryNotes)==null&&
                     AksaraContinuousLearning.command(question,savedContext)==null&&AksaraReflection.command(question,savedContext)==null&&
-                    NativeRuntimePlanner.plan(question,previous)==null &&
-                    withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                    (planNative!=null||NativeRuntimePlanner.plan(question,previous)==null)&&
+                    withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
+                var planFallback=false
+                if(planAdmitted){
                     captureOwnerMemory()
                     val useMemory=savedContext.memoryEnabled&&contextReadable
                     val notes=if(useMemory)ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning) else ""
-                    val input=ChatGptPlanRouting.input(question,previous,notes,useMemory,state.value.mode)
-                    renderer=pending.startRenderer(this)
-                    checkpoint=pending.startCheckpoint(this)
-                    inferenceStarted=android.os.SystemClock.elapsedRealtime()
-                    mutable.update{it.copy(responsePhase="connecting")}
-                    val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-                    val result=coroutineScope {
-                        val consumer=launch {
-                            for(delta in deltas)if(activeRequestId==requestId){
-                                if(state.value.responsePhase!="streaming")mutable.update{it.copy(responsePhase="streaming",lastFirstTokenMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)}
-                                pending.append(delta)
+                    var planHistory=previous
+                    // The existing encrypted archive/index remains authoritative. Local optional E5
+                    // and graph ranking is used for the current session, never remote embedding.
+                    if(useMemory&&!planWeb&&planNative==null&&planAttachment==null&&previous.size>=4&&
+                        NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
+                        try{
+                            derivedContext.awaitPendingClear()
+                            val engine=ensureUnifiedContextEngine()
+                            if(engine!=null){
+                                val began=android.os.SystemClock.elapsedRealtime()
+                                val retrieval=derivedContext.retrieve(engine,previous,question,contextFingerprint(previous),16000,24)
+                                val ids=retrieval.history.map{it.id}.toSet()
+                                // Restore full original adjacency before applying the plan privacy filter.
+                                val ranked=previous.zipWithNext().filter{(a,b)->a.role=="user"&&b.role=="assistant"&&(a.id in ids||b.id in ids)}
+                                    .flatMap{listOf(it.first,it.second)}.map{it.id}.toSet()
+                                planHistory=previous.filter{it.id in ranked}
+                                if(planHistory.isEmpty())planHistory=previous
+                                mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
+                                    lastSemanticMatches=retrieval.semanticMatches.size,lastGraphMatches=retrieval.graphMatches.size)}
                             }
-                        }
-                        try{NativeInferenceScheduler.run{ChatGptTrialOwner.respond(input){delta->deltas.trySend(delta)}}}
-                        finally{deltas.close();withContext(NonCancellable){consumer.join()
-                            while(true){val delta=deltas.tryReceive().getOrNull()?:break;if(activeRequestId==requestId)pending.append(delta)}
-                        }}
+                        }catch(e:CancellationException){throw e}
+                        catch(_:Exception){derivedContext.resetEngine();planHistory=previous}
+                        catch(_:LinkageError){derivedContext.resetEngine();planHistory=previous}
                     }
-                    pending.flush()
-                    ensureActive()
-                    if(activeRequestId!=requestId)return@launch
-                    mutable.update{value->ChatInferenceReducer.apply(value,assistant.id,
-                        ChatEvent.Done(result.second,"chatgpt_plan",emptyList(),model=result.first,nativeAudit=mapOf("Access mode" to "ChatGPT Plus")),
-                        true,{android.os.SystemClock.elapsedRealtime()-inferenceStarted},{System.currentTimeMillis()})}
-                    // Canonical message and local recall persist through the existing finalizer.
-                    return@launch
+                    val input=ChatGptPlanRouting.input(question,planHistory,notes,useMemory,state.value.mode,
+                        web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null)
+                    val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
+                    // No fallback for attachments, tool actions, a partially streamed answer, or
+                    // unconsented private context. Existing Adaptive transport owns fallback.
+                    val fallbackPrefs=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)
+                    val allowPlanFallback=planAttachment==null&&planNative==null&&!planSkill&&
+                        fallbackPrefs.getBoolean("context_fallback",true)&&
+                        (previous.isEmpty()&&notes.isBlank()||fallbackPrefs.contains("context_fallback"))
+                    if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
+                    else {
+                        renderer=pending.startRenderer(this)
+                        checkpoint=pending.startCheckpoint(this)
+                        inferenceStarted=android.os.SystemClock.elapsedRealtime()
+                        mutable.update{it.copy(responsePhase="connecting")}
+                        val emitted=java.util.concurrent.atomic.AtomicBoolean(false)
+                        val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                        val result=try{
+                            coroutineScope {
+                                val consumer=launch {
+                                    for(delta in deltas)if(activeRequestId==requestId){
+                                        if(state.value.responsePhase!="streaming")mutable.update{it.copy(responsePhase="streaming",lastFirstTokenMs=android.os.SystemClock.elapsedRealtime()-inferenceStarted)}
+                                        pending.append(delta)
+                                    }
+                                }
+                                try {
+                                    val progress:(String,String)->Unit={tool,status->
+                                        if(activeRequestId==requestId)mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}
+                                    }
+                                    if(planNative!=null){
+                                        // Native bridge may perform its own I/O; no nested inference lock.
+                                        ChatGptTrialOwner.respondPublicNative(input,planNative.requests.single(),nativeBridge,progress).second
+                                    }else NativeInferenceScheduler.run {
+                                        val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
+                                        else ChatGptTrialOwner.respondTurn(input,
+                                            tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
+                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);deltas.trySend(delta)}})
+                                        val turn=response.second
+                                        check(turn.calls.isEmpty()){"Unexpected unfinished tool exchange"}
+                                        val webVerified=planWeb&&turn.webCompleted&&turn.sources.isNotEmpty()
+                                        val unavailable=planWeb&&!webVerified
+                                        val audit=mapOf("Access mode" to "ChatGPT Plus","Reasoning request" to (effort?:"model default"))+
+                                            turn.usage.mapKeys{(key,_)->"Usage "+key}.mapValues{(_,value)->value.toString()}
+                                        ChatEvent.Done(if(unavailable)"Carian web tidak disahkan. Tiada sumber akan direka." else turn.text,
+                                            "chatgpt_plan",if(webVerified)turn.sources else emptyList(),model=response.first,
+                                            researchStatus=if(unavailable)"native_unavailable" else if(webVerified)"web_search" else "",
+                                            toolsUsed=turn.localTools+if(webVerified)listOf("openai_web_search") else emptyList(),
+                                            evidenceLevel=if(webVerified)"search_excerpt" else "no_external_evidence",nativeAudit=audit)
+                                    }
+                                }finally{
+                                    deltas.close()
+                                    withContext(NonCancellable){consumer.join()
+                                        while(true){val delta=deltas.tryReceive().getOrNull()?:break;if(activeRequestId==requestId)pending.append(delta)}
+                                    }
+                                }
+                            }
+                        }catch(e:CancellationException){throw e}
+                        catch(e:ChatGptPlanFailure){
+                            if(!allowPlanFallback||emitted.get()||!(e.pause.isNotBlank()||e.http in 500..599||
+                                    e.code=="subscription_sharing_usage_unavailable"))throw e
+                            planFallback=true;null
+                        }
+                        pending.flush()
+                        ensureActive()
+                        if(activeRequestId!=requestId)return@launch
+                        if(result!=null){
+                            mutable.update{value->ChatInferenceReducer.apply(value,assistant.id,result,true,
+                                {android.os.SystemClock.elapsedRealtime()-inferenceStarted},{System.currentTimeMillis()})}
+                            NativeEcosystemBridge.chatCompleted()
+                            if(result.toolsUsed.contains("openai_web_search"))NativeEcosystemBridge.researchCompleted()
+                            derivedContext.invalidateFingerprint()
+                            return@launch
+                        }
+                        renderer?.cancelAndJoin();renderer=null
+                        checkpoint?.cancelAndJoin();checkpoint=null
+                    }
                 }
+                if(planFallback)mutable.update{it.copy(responsePhase="connecting")}
                 // Snapshot the access policy for the entire turn. Every nested
                 // Main Chat model call uses this same request-scoped transport.
                 val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
@@ -719,7 +804,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         return@launch
                     }
                 }
-                val episode=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)NativeEpisodicMemory.request(question)else null
+                val episode=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)NativeEpisodicMemory.request(question,previous.isEmpty())else null
                 if(!publicOnly&&episode!=null&&savedContext.memoryEnabled&&contextReadable)mutable.update{it.copy(responsePhase="recall")}
                 val recalled=if(episode!=null&&savedContext.memoryEnabled&&contextReadable)withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,(previous.map{it.id}+user.id+assistant.id).toSet(),episode.topic,cloud=episode.cloud,checkCancelled={ensureActive()})}else emptyList()
                 val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Gemini sahaja)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
@@ -936,6 +1021,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId)
+                if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.copy(audit=v.nativeTrace.audit+("Fallback from" to "ChatGPT Plus")))}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "connecting") }
@@ -947,6 +1033,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted })
                 val finished=transportOutcome.finished
+                if(planFallback&&finished!=null&&activeRequestId==requestId)mutable.update{v->v.copy(messages=v.messages.map{m->
+                    if(m.id==assistant.id)m.copy(fallbackUsed=true)else m})}
                 if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
                     contextReadable && !publicOnly && effective == null && documentText.isBlank() &&
                     !hasPlugin && episode == null && activeRequestId == requestId) {
