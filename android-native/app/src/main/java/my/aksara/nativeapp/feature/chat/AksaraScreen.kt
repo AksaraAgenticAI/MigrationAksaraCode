@@ -768,7 +768,7 @@ const val WelcomeText = "Good to see you, curious mind."
         else microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
     }
     BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){cancelSpeech()}
-    LaunchedEffect(screenActive){if(!screenActive){cancelSpeech();listeningMode=false}}
+    LaunchedEffect(screenActive){if(!screenActive){cancelSpeech();listeningMode=false;listen.stop()}}
     LaunchedEffect(listeningMode,state.busy,state.messages.lastOrNull()?.id){
         val latest=state.messages.lastOrNull()
         if(listeningMode&&!state.busy&&latest?.role=="assistant"&&!latest.incomplete&&latest.id!=lastSpokenMessage){
@@ -1035,7 +1035,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
-                                        onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
+                                        onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I",message.text))
@@ -1274,7 +1274,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             AksaraButton(uiLabel("Replace","Gantikan"),{pendingTutorialDraft?.let{draft=it;editingId=null};pendingTutorialDraft=null;overlay=null},Modifier.weight(1f),height=38.dp)
                         }
                     }
-                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage={
+                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore={cancelSpeech();listen.stop();listeningMode=false;onRestore()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},onClear={cancelSpeech();listen.stop();listeningMode=false;onClear()},onNewMessage={
                         if(!startingNewSession && state.loaded && !state.busy) {
                             startingNewSession=true
                             jumpScope.launch {
