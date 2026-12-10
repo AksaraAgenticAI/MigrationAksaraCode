@@ -16,6 +16,13 @@ class CortexSessionCheckpointTest {
         assertNull(restored.pending)
         assertEquals("Idle",CortexSessionCheckpoint.decode(CortexSessionCheckpoint.encode(old,false))!!.status)
     }
+    @Test fun interruptionSurvivesASecondColdStartAndMetadataChange() {
+        val restored=CortexSessionCheckpoint.decode(CortexSessionCheckpoint.encode(CortexNativeState(status="Running",session="ses_123"),true))!!
+        val rewritten=CortexSessionCheckpoint.encode(restored.copy(model="new/model"),CortexSessionCheckpoint.needsRecovery(restored.status))
+        assertEquals("Interrupted",CortexSessionCheckpoint.decode(rewritten)!!.status)
+        assertTrue(CortexSessionCheckpoint.needsRecovery("Outcome Unknown"))
+        assertFalse(CortexSessionCheckpoint.needsRecovery("Completed"))
+    }
     @Test fun oldPlanDefaultsMigrateOnceButNewExplicitPlanSurvives() {
         assertEquals("build",CortexSessionCheckpoint.decode("""{"mode":"plan","session":"ses_abc"}""")!!.mode)
         val explicit=CortexNativeState(mode="plan")
