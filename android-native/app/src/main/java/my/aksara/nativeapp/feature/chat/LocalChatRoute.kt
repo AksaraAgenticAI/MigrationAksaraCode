@@ -9,14 +9,15 @@ internal object LocalChatRoute {
     const val MODEL = "native-generative-v1"
     fun requested(text: String): Boolean = prefix.containsMatchIn(text.trimStart())
     fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
-    fun localUser(row: Message): Boolean = requested(row.text) || row.model == MODEL
+    private fun privateModel(model:String?)=model==MODEL||model==NativeExecutionIntent.MODEL
+    fun localUser(row: Message): Boolean = requested(row.text) || privateModel(row.model)
 
     /** Editing or regenerating a private exchange cannot silently become a cloud request. */
     fun privateReplay(original: Message, rows: List<Message>): Boolean {
         if (localUser(original)) return true
         val index = rows.indexOfFirst { it.id == original.id }
         return index >= 0 && rows.getOrNull(index + 1)?.let {
-            it.role == "assistant" && it.model == MODEL
+            it.role == "assistant" && privateModel(it.model)
         } == true
     }
 
@@ -28,11 +29,11 @@ internal object LocalChatRoute {
             when (row.role) {
                 "user" -> {
                     localTurn = localUser(row) || rows.getOrNull(index + 1)?.let {
-                        it.role == "assistant" && it.model == MODEL
+                        it.role == "assistant" && privateModel(it.model)
                     } == true
                     !localTurn
                 }
-                "assistant" -> !localTurn && row.model != MODEL
+                "assistant" -> !localTurn && !privateModel(row.model)
                 else -> !localTurn
             }
         }
