@@ -63,7 +63,7 @@ object P3Intelligence {
         val providers=snapshot.keys()
         while(providers.hasNext()&&rows.size<240) {
             val provider=providers.next().take(30)
-            if(provider !in ProviderConnectionStatus.known)continue
+            if(provider !in ProviderConnectionStatus.expected)continue
             val manifest=snapshot.optJSONObject(provider)?:continue
             val keys=manifest.keys()
             var count=0

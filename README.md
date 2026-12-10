@@ -2,7 +2,7 @@
 
 **A native Android ecosystem for adaptive intelligence, Linux workstations, research, creativity and everyday tools.**
 
-Adaptive AI selects eligible inference routes according to task, context, capability and observed health rather than a fixed number of providers. ChatGPT Plus is optional authenticated access; Alibaba Cloud is Incoming. Local inference depends on installed models and runtime validation. Anonymous fallback candidates and Studio experimental candidates remain unavailable until their access, terms and runtime are verified.
+Adaptive AI selects eligible inference routes according to task, context, capability and observed health rather than a fixed number of providers. ChatGPT Plus is optional authenticated access; Alibaba Cloud is Incoming. Local inference depends on installed models and runtime validation. The existing APIsFreeLLM adapter can use its documented alternate domain for eligible standalone public text only after connection failure, without separate quota or provider identity. Studio retains its existing image engines.
 
 Aksara AI brings conversational AI, local intelligence, developer tooling and multimedia into a single Android application, with a dedicated gateway for cloud services. Developed by Shaiful Ridhwan.
 

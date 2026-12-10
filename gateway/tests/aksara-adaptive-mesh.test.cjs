@@ -51,16 +51,18 @@ test("APIsFreeLLM and Kilo are anonymous OpenAI-compatible chat and SSE routes",
  }
 });
 
-test("new anonymous providers remain gated, text-only and last in routing order",()=>{
+test("APIsFreeLLM alternate endpoint shares provider identity and never retries quota",async()=>{
  const Router=require("../netlify/functions/aksara-native-provider-router");
- const flags=["AKSARA_FREE_FALLBACKS",...M.ANONYMOUS_FALLBACKS.map(p=>p.allow)];
- const old=Object.fromEntries(flags.map(k=>[k,process.env[k]]));
- try{
+ const old=process.env.AKSARA_FREE_FALLBACKS, original=global.fetch;
+ try {
   process.env.AKSARA_FREE_FALLBACKS="true";
-  for(const p of M.ANONYMOUS_FALLBACKS){delete process.env[p.allow];assert.equal(p.key,null);assert.equal(p.authMode,"anonymous");assert.equal(p.fallbackOnly,true);assert.ok(M.ALL_CHAT_PROVIDERS.includes(p.id));}
-  assert.ok(Router.configured().every(p=>!M.fallbackOnly(p.id)));
-  assert.deepEqual(M.orderFallbackLast(["pollinations","groq","ovhcloud","apisfreellm"]),["groq","apisfreellm","pollinations","ovhcloud"]);
-  for(const p of M.ANONYMOUS_FALLBACKS)process.env[p.allow]="true";
-  assert.ok(!Router.configured().some(p=>p.id==="llmfaucet"));
- }finally{for(const k of flags){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}}
+  let urls=[];
+  global.fetch=async(url,opts)=>{urls.push(url);assert.equal(opts.headers.Authorization,undefined);return urls.length===1?new Response("bad gateway",{status:502}):Response.json({model:"free-ai",choices:[{message:{content:"OK"},finish_reason:"stop"}]});};
+  const result=await Router.complete({system:"BM",question:"Public test",history:[],only:["apisfreellm"],nativeTransport:true,allowAlternateEndpoint:true,maxTokens:512,synthetic:false,observeRuntime:false});
+  assert.equal(result.provider,"apisfreellm");
+  assert.deepEqual(urls,["https://api.apisfreellm.com/v1/chat/completions","https://api.freeapillm.com/v1/chat/completions"]);
+  urls=[];global.fetch=async(url)=>{urls.push(url);return new Response("quota",{status:429,headers:{"retry-after":"60"}});};
+  await Router.complete({system:"BM",question:"Public test",history:[],only:["apisfreellm"],nativeTransport:true,allowAlternateEndpoint:true,maxTokens:512,observeRuntime:false});
+  assert.deepEqual(urls,["https://api.apisfreellm.com/v1/chat/completions"]);
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
 });

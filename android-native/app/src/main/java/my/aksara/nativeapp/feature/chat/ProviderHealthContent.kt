@@ -42,7 +42,7 @@ import my.aksara.nativeapp.core.design.*
     fun normalizedStatus(id:String):String {
         val detail=snapshot?.providers?.firstOrNull{it.id==id}
         return detail?.let{ProviderConnectionStatus.state(it.status,it.http?:0,it.reason)}
-            ?:state.providers.firstOrNull{it.first==id}?.second?:if(id in ProviderConnectionStatus.fallbackCandidates)"pending verification" else "Unverified"
+            ?:state.providers.firstOrNull{it.first==id}?.second?:"Unverified"
     }
     fun label(id:String)=snapshot?.providers?.firstOrNull{it.id==id}?.name?:when(id){
         "gemini"->"Google Gemini";"groq"->"Groq";"workers_ai"->"Cloudflare Workers AI";else->ProviderIdentity.of(id)?.name?:id
@@ -56,7 +56,7 @@ import my.aksara.nativeapp.core.design.*
                 val crow=indexOf("crowllm")
                 val kilo=indexOf("kilo")
                 if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
-            }.filterNot{it=="ai_horde"} + ProviderConnectionStatus.fallbackCandidates
+            }.filterNot{it=="ai_horde"}
             (providerDisplayOrder + "ai_horde").forEach { id ->
                 ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})
             }
@@ -187,8 +187,6 @@ private fun providerHealthLabel(id:String,value:String):String {
 private fun healthLabel(value:String):String=when(value.lowercase()){
     "online","connected"->"Online"
     "ready"->"Ready"
-    "pending verification"->"Unverified"
-    "blocked"->"Blocked"
     "rate limited"->"Rate Limited"
     "offline","off","unavailable"->"Unavailable"
     "misconfigured"->"Misconfigured"
@@ -200,8 +198,6 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
 }
 
 private fun healthReason(reason:String):String=when(reason){
-    "fallback_unverified"->"Akses dan terma penggunaan belum disahkan"
-    "upstream_not_permitted"->"Laluan upstream belum diluluskan"
     "probe_timeout"->"Had masa probe dicapai"
     "probe_not_attempted"->"Probe belum dijalankan"
     "probe_inconclusive"->"Inferens probe belum disahkan"

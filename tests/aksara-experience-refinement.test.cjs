@@ -140,3 +140,10 @@ test('Device feedback: Message title, stable IME handoff and content-fitting Gue
  assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
  assert.match(screen,/minimum=if\(ai\)220.dp else 112.dp/);
 });
+
+test('Quote attribution contains author and clickable source but not the work title',()=>{
+ const catalog=read(chat+'LocalJourneyCatalog.kt');
+ assert.match(catalog,/author\+" • \[Source\]\("\+url/);
+ assert.doesNotMatch(catalog,/author\+" · "\+work/);
+ assert.match(catalog,/val work:String/);
+});

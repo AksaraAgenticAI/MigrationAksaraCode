@@ -37,16 +37,15 @@ function rankProviders(available,task,prefer="",qualityFirst=false){
  const policy={task,thinking:qualityFirst?"high":"low",prefer,last:preferredProvider};
  // Adaptive AI: provider health and task determine the primary order.
  // Backup preference or an earlier success cannot outrank primaries.
- return [...Registry.select(available.filter(p=>p.id!=="openrouter"&&!p.fallbackOnly),policy),
-   ...Registry.select(available.filter(p=>p.id==="openrouter"),policy),
-   ...Registry.select(available.filter(p=>p.fallbackOnly),policy)];
+ return [...Registry.select(available.filter(p=>p.id!=="openrouter"),policy),
+   ...Registry.select(available.filter(p=>p.id==="openrouter"),policy)];
 }
 
 const PROVIDERS=[
  {id:"groq",key:"GROQ_API_KEY",allow:"GROQ_FREE_CONFIRMED",url:"https://api.groq.com/openai/v1/chat/completions",model:"openai/gpt-oss-120b"},
  {id:"workers_ai",key:null,allow:null,url:null,model:"@cf/zai-org/glm-4.7-flash"},
  {id:"openrouter",key:"OPENROUTER_API_KEY",allow:null,url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"},
- ...Mesh.NEW_PROVIDERS,...Mesh.ANONYMOUS_FALLBACKS
+ ...Mesh.NEW_PROVIDERS
 ];
 // OpenRouter chooses from its current free chat-model pool; no stale hardcoded model list.
 const classifierModel=model=>/(?:guard|moderation|classifier|safety)/i.test(String(model||""));
@@ -106,9 +105,9 @@ async function runWorkersAI(ai,model,body,signal){
 function envEnabled(name){return String(process.env[name]||"").trim().toLowerCase()==="true";}
 function configured(cloudflareAI=null){
  if(!envEnabled("AKSARA_FREE_FALLBACKS"))return [];
- return PROVIDERS.filter(p=>!p.blocked&&(p.id==="workers_ai"
+ return PROVIDERS.filter(p=>p.id==="workers_ai"
   ? !!(cloudflareAI&&typeof cloudflareAI.run==="function")
-  : (p.key===null||!!process.env[p.key])&&(p.allow===null||process.env[p.allow]==="true")));
+  : (p.key===null||!!process.env[p.key])&&(p.allow===null||process.env[p.allow]==="true"));
 }
 function enabled(cloudflareAI=null){return configured(cloudflareAI).length>0;}
 function quotaKind(message){
@@ -139,7 +138,7 @@ function blockedClassifierPrefix(text){
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false}){
  const images=Array.isArray(mediaImages)?mediaImages.slice(0,3).filter(x=>
    x&&["image/jpeg","image/png","image/webp"].includes(x.mimeType)&&
    typeof x.data==="string"&&x.data.length<=4800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(x.data)):[];
@@ -158,7 +157,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  // Prefer the provider that recently completed a real answer. Preserve default order otherwise.
  const ordered=rankProviders(available,task,prefer,reasoningLevel==="high").filter(p=>
   (!images.length||Potential.imageProvider(p.id))&&
-  (!p.fallbackOnly||nativeTransport&&(synthetic||(!images.length&&!functionTask&&format!=="json"&&!webIntent?.search&&!webIntent?.hasLink&&!webIntent?.privateContext)))&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
@@ -173,8 +171,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const pendingBackup=provider.id!=="openrouter"&&ordered.some(p=>p.id==="openrouter")&&
     !skip.includes("openrouter")&&Date.now()>=(cooldown.get("openrouter")||0);
   const backupReserve=pendingBackup?Math.min(3500,Math.max(0,remaining-1000)):0;
-  if(provider.maxInputChars&&messages.reduce((n,m)=>n+(typeof m.content==="string"?m.content.length:provider.maxInputChars+1),0)>provider.maxInputChars)continue;
-  if(provider.id==="pollinations"&&reasoningLevel==="high")continue;
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining-backupReserve)),signal);
   let emitted=false;
@@ -231,19 +227,19 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      body.include_reasoning=false;
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
-   if(provider.maxOutputTokens)body.max_tokens=Math.min(body.max_tokens,provider.maxOutputTokens);
-   if(provider.maxInputChars&&body.messages.reduce((n,m)=>n+(typeof m.content==="string"?m.content.length:provider.maxInputChars+1),0)>provider.maxInputChars)throw Object.assign(Error("Provider input limit"),{status:413,reason:"input_limit"});
    const send=async()=>{
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(provider.authMode==="anonymous"?{redirect:"error"}:{})};
+    const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
     let response;
     try{response=await fetch(provider.url,opts);}catch(e){
-      if(provider.id!=="apisfreellm"||!nativeTransport||!envEnabled("AKSARA_FREEAPILLM_ALTERNATE_VERIFIED")||control.signal.aborted||!["ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ENETUNREACH"].includes(e?.cause?.code))throw e;
-      return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
+     if(!alternate||control.signal.aborted||!["ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ENETUNREACH"].includes(e?.cause?.code))throw e;
+     return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
     }
-    if(provider.id==="apisfreellm"&&nativeTransport&&envEnabled("AKSARA_FREEAPILLM_ALTERNATE_VERIFIED")&&!control.signal.aborted&&[502,503,504].includes(response.status)){
-      if(response.body?.cancel)await response.body.cancel().catch(()=>{});
-      return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
+    // Only explicit gateway-unavailable errors, not 503 busy, quota, auth or timeout.
+    if(alternate&&!control.signal.aborted&&response.status===502&&!response.headers.get("retry-after")){
+     if(response.body?.cancel)await response.body.cancel().catch(()=>{});
+     return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
     }
     return response;
    };
@@ -260,10 +256,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // No upstream reset promise: back off instead of hammering provider.
     }
     if(res.status===503||res.status===408)e.retryAfterSeconds=retrySeconds(res,15);
-    if(provider.id==="pollinations"&&res.status===402){e.reason="rate_limit";e.retryAfterSeconds=Math.max(45,Math.min(86400,retrySeconds(res,45)));}
     if(res.status===429){
       e.quotaKind=quotaKind(message);
-      e.retryAfterSeconds=Math.max(provider.id==="pollinations"?45:1,Math.min(86400,retrySeconds(res,e.quotaKind==="daily"?3600:30)));
+      e.retryAfterSeconds=retrySeconds(res,e.quotaKind==="daily"?3600:30);
       const values=message.match(/Limit[: ]+(\d+).*?Used[: ]+([\d.]+).*?Requested[: ]+(\d+)/i);
       if(values)e.quota={limit:Number(values[1]),used:Number(values[2]),requested:Number(values[3])};
     }
@@ -353,7 +348,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const circuit=synthetic?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=Math.max(standardWait,circuit.retryMs);
-   if(!synthetic&&err.reason!=="input_limit"){
+   if(!synthetic){
     if(observeRuntime)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
@@ -369,7 +364,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
 async function crossReview({question,reply,originalProvider,task="general",timeoutMs=3500,signal}){
  if(process.env.AKSARA_CROSS_REVIEW!=="true"||!["technical","explain","critique"].includes(task))return null;
  if(!question||!reply||question.length>2500||reply.length>5000)return null;
- const reviewer=configured().find(p=>p.id!==originalProvider&&p.id!=="workers_ai"&&!p.fallbackOnly&&
+ const reviewer=configured().find(p=>p.id!==originalProvider&&p.id!=="workers_ai"&&
   (process.env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&Date.now()>=(cooldown.get(p.id)||0));
  if(!reviewer)return null;
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeoutMs);

@@ -48,7 +48,7 @@ internal object StudioGateway {
     private val endpoint get() = BackendRoutes.configuredOrigin + BackendRoutes.STUDIO_IMAGE
     data class Result(val bitmap:Bitmap,val model:String,val elapsed:Long,val width:Int,val height:Int)
     data class HordeEdit(val mode:String,val image:String,val mask:String?=null)
-    suspend fun generate(prompt:String,model:String,style:String,quality:String,ratio:String,seed:Long?=null,edit:HordeEdit?=null,allowAnonymousFallback:Boolean=false):Result = withContext(Dispatchers.IO) {
+    suspend fun generate(prompt:String,model:String,style:String,quality:String,ratio:String,seed:Long?=null,edit:HordeEdit?=null):Result = withContext(Dispatchers.IO) {
         require(prompt.trim().length in 4..1200) {"Prompt mesti 4 hingga 1200 aksara."}
         require(model in setOf("schnell","klein","ovh","horde")) {"Model tidak disokong."}
         require(style in setOf("none","antara","sastera","langit","falsafah","cinta","futuristik","realistic","illustration","minimal","fantasy")) {"Preset tidak disokong."}
@@ -57,7 +57,6 @@ internal object StudioGateway {
         StudioRules.cloud(model,ratio,quality,seed)
         val body=JSONObject().put("prompt",prompt.trim()).put("model",model)
             .put("style",style).put("quality",if(model=="horde")"balanced" else quality).put("ratio",ratio).apply { if(seed!=null) put("seed",seed) }
-        if(allowAnonymousFallback&&model!="horde"&&edit==null&&seed==null&&BackendRoutes.configuredOrigin==BackendRoutes.nativeGatewayOrigin)body.put("anonymousFallback",true)
         if(edit!=null){require(model=="horde"&&edit.mode in setOf("img2img","inpainting")&&edit.image.length in 1..600000&&((edit.mode=="inpainting"&&edit.mask!=null&&edit.mask.length in 1..600000)||(edit.mode=="img2img"&&edit.mask==null))){"Edit Horde tidak sah."};body.put("hordeEdit",JSONObject().put("mode",edit.mode).put("image",edit.image).apply{edit.mask?.let{put("mask",it)}})}
         val origin=if(edit!=null)BackendRoutes.nativeGatewayOrigin else BackendRoutes.configuredOrigin
         val route=origin+BackendRoutes.STUDIO_IMAGE
@@ -65,18 +64,6 @@ internal object StudioGateway {
             .header("Accept","application/json").header("Origin",origin).build()
         val started=android.os.SystemClock.elapsedRealtime()
         var response=try{client.newCall(request).awaitBoundedText(7_000_000)}catch(e:IOException){throw BackendNetworkErrors.translate(e,origin)}
-        if(response.code==202&&JSONObject(response.text).optString("queueProvider")=="kavel"){
-            val ticket=JSONObject(response.text).optString("ticket")
-            require(ticket.startsWith("kavel.")&&ticket.length<=160){"Tiket Studio tidak sah."}
-            val poll=Request.Builder().url(route)
-                .post(JSONObject().put("studioAction","status").put("ticket",ticket).toString().toRequestBody("application/json".toMediaType()))
-                .header("Accept","application/json").header("Origin",origin).build()
-            while(response.code==202&&android.os.SystemClock.elapsedRealtime()-started<360000){
-                kotlinx.coroutines.delay(10000)
-                response=client.newCall(poll).awaitBoundedText(7_000_000)
-            }
-            if(response.code==202)throw IOException("Queue Kavel belum siap. Cubaan dihentikan; pembatalan upstream tidak tersedia.")
-        }
         if(model=="horde"&&response.code==202){
             val ticket=JSONObject(response.text).optString("ticket")
             require(ticket.isNotBlank()&&ticket.length<=160){"Tiket queue Horde tidak sah."}
@@ -214,7 +201,7 @@ internal object StudioGateway {
         if(job?.isActive!=true){
             job=scope.launch {
                 message="Menghubungi Studio…"
-                try{result=StudioGateway.generate(prompt,model,style,quality,ratio,allowAnonymousFallback=true);message="Imej berjaya dijana."}
+                try{result=StudioGateway.generate(prompt,model,style,quality,ratio);message="Imej berjaya dijana."}
                 catch(_:CancellationException){message="Penjanaan dihentikan."}
                 catch(e:Exception){message=e.message?:"Penjanaan gagal."}
             }

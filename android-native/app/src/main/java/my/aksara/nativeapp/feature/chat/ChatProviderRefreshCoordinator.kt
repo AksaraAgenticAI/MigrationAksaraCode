@@ -44,7 +44,7 @@ internal class ChatProviderRefreshCoordinator(
                 val rows = response.optJSONArray("providers")
                     ?: throw java.io.IOException("Provider health returned invalid JSON.")
                 val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                    .filter { it.optString("id") in ProviderConnectionStatus.known }.distinctBy { it.optString("id") }
+                    .filter { it.optString("id") in ProviderConnectionStatus.expected }.distinctBy { it.optString("id") }
                 val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
                     it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
                 val details = entries.associate { provider ->
@@ -67,7 +67,7 @@ internal class ChatProviderRefreshCoordinator(
             }
             val (capabilities, modelRegistry, providerHealth, statuses, details) = parsed
             if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
-                val recentId=current.lastProvider.takeIf { current.completedRequests>completedAtStart && it in ProviderConnectionStatus.known }
+                val recentId=current.lastProvider.takeIf { current.completedRequests>completedAtStart && it in ProviderConnectionStatus.expected }
                 val resolvedStatuses=statuses.map{(id,status)->id to if(id==recentId && status=="ready")"online" else status}
                 val resolvedHealth=providerHealth.copy(providers=providerHealth.providers.map{row->if(row.id==recentId&&row.status=="ready")row.copy(status="online",http=200,latencyMs=current.lastRequestMs,model=current.lastModel.ifBlank{row.model},reason="Inferens berjaya pada sesi ini",lastInference=current.providerHealth?.providers?.firstOrNull{it.id==row.id}?.lastInference ?: row.lastInference)else row})
                 current.copy(
