@@ -50,6 +50,55 @@ test('smart composer shares one editor, conditionally expands, and preserves can
  assert.match(layout,/currentExpansion.value \?:/);
  assert.match(thinking,/thinkingModeIds=listOf\("cahaya","adaptive","gelap"\)/);
  assert.match(thinking,/"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"/);
- assert.match(thinking,/PopupProperties\(focusable=false/);
- assert.match(thinking,/ThinkingModeSelector\(mode,enabled,onMode,textOnly=true\)/);
+ assert.match(thinking,/aksaraAttachmentEntrance\(/);
+ assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
+});
+
+test('Global Search UI law enforces one fixed New Chat geometry and centered Search placeholder',()=>{
+ const base='java/my/aksara/nativeapp/';
+ const component=read(base+'core/design/AksaraGlobalSearchField.kt');
+ assert.match(component,/\.height\(52\.dp\)/);
+ assert.match(component,/AksaraIcon\("search", Modifier.size\(18\.dp\)/);
+ assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
+ assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
+ assert.doesNotMatch(component,/placeholder:|height: Dp/);
+ for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/OfficialPluginsDialog.kt','chat/AksaraNativeCapabilities.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TutorialScreen.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+  assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
+ }
+ const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+ assert.match(cortex,/AksaraGlobalSearchField\(/);
+ assert.doesNotMatch(cortex,/Text\(tutorial\.level/);
+ function audit(dir){
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+   const path=dir+'/'+entry.name;
+   if(entry.isDirectory())audit(path);
+   else if(entry.name.endsWith('.kt'))assert.doesNotMatch(fs.readFileSync(path,'utf8'),/BasicTextField\(\s*(?:value\s*=\s*)?(?:query|search|searchTerm)\s*,/,path);
+  }
+ }
+ audit('android-native/app/src/main/java');
+ audit('android-native/app/src/cortex/java');
+});
+test('Thinking uses two distinct panels, original icons, shared provider access and wallpaper focus',()=>{
+ const thinking=read(chat+'NativeThinkingContent.kt'),screen=read(chat+'AksaraScreen.kt');
+ const popup=thinking.slice(thinking.indexOf('fun ComposerThinkingPopover'));
+ assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,2);
+ assert.match(popup,/AksaraText\("Thinking Mode",Modifier.align\(Alignment.CenterHorizontally\)/);
+ assert.match(popup,/AdaptiveAccessContent\(state,onRefresh,expandedId/);
+ assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier.size\(32.dp\),tint\)/);
+ assert.doesNotMatch(thinking,/thinkingModeDescription|AksaraGlobalSelector|textOnly/);
+ assert.match(screen,/aksaraModalFocusProgress\(composerThinkingOpen\)/);
+ assert.match(screen,/AksaraModalFocusLayer\(backdrop,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
+ assert.match(screen,/thinkingAnchorBottom=it.positionInRoot\(\).y\+it.size.height/);
+ assert.match(screen,/height\(anchorHeight.coerceAtMost\(viewportHeight\)\)/);
+ assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
+});
+test('Approved UI label removals and centered voice headings remain enforced',()=>{
+ const quote=read(chat+'QuoteFilsafatLibrary.kt'),settings=read(chat+'AksaraSettings.kt');
+ assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
+ assert.match(quote,/AksaraButton\(name,\{category=name\}/);
+ assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
+ for(const label of ['Communication device','Microphone mode','Language style']){
+  assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("'+label+'"'),label);
+ }
+ assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
 });
