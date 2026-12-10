@@ -23,6 +23,7 @@ func LookPath(file string) (string, error) {
 			dir = "."
 		}
 		if candidate, err := executable(filepath.Join(dir, file)); err == nil {
+            if !filepath.IsAbs(dir) { return candidate, &exec.Error{Name: file, Err: exec.ErrDot} }
 			return candidate, nil
 		}
 	}
@@ -34,7 +35,7 @@ func executable(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if info.IsDir() || info.Mode().Perm()&0111 == 0 {
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 		return "", os.ErrPermission
 	}
 	absolute, err := filepath.Abs(path)
