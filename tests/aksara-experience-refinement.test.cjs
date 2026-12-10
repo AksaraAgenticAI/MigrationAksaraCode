@@ -24,7 +24,9 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  const selector=read(chat+'AksaraModeSegments.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.match(selector,/AksaraGlobalSelector\(labels,selected,enabled/);
  assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)/);
- assert.match(settings,/AksaraGlobalSelector\(VoiceLanguageStyles,style,vertical=true\)/);
+ assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
+ const voice=read(chat+"../voice/VoiceScreen.kt");
+ assert.match(voice,/AksaraGlobalSelector\(VoiceLanguageStyles,style,vertical=true\)/);
 });
 
 test('specialized selectors share selection styles and retain disabled options',()=>{
@@ -99,7 +101,7 @@ test('Approved UI label removals and centered voice headings remain enforced',()
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
  assert.match(quote,/AksaraButton\(name,\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
- for(const label of ['Communication device','Captions','Microphone mode','Language style']){
+ for(const label of ['Communication device','Captions','Microphone mode']){
   assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("'+label+'"'),label);
  }
  assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
