@@ -476,7 +476,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                  size=10.8f,line=14f,weight=600,maxLines=1,softWrap=false,
                                  overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             val ciColor=when(commit.releaseApk) {
-                                "Diterbitkan" -> AksaraSemanticColour.success
+                                "Lulus" -> AksaraSemanticColour.success
                                 "Gagal" -> AksaraSemanticColour.error
                                 "Sedang berjalan" -> AksaraSemanticColour.information
                                 else -> todayMuted
