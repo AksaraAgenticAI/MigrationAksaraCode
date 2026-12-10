@@ -70,3 +70,16 @@ func TestLookPathHonorsPathOrderAndExplicitPaths(t *testing.T) {
 		t.Fatalf("explicit path changed: %q", got)
 	}
 }
+
+func TestLookPathRejectsRelativePathEntries(t *testing.T) {
+    cwd, err := os.Getwd()
+    if err != nil { t.Fatal(err) }
+    dir := t.TempDir()
+    makeFile(t, dir, "git", 0755)
+    if err := os.Chdir(dir); err != nil { t.Fatal(err) }
+    t.Cleanup(func() { if err := os.Chdir(cwd); err != nil { t.Error(err) } })
+    t.Setenv("PATH", ".")
+    if _, err := LookPath("git"); !errors.Is(err, exec.ErrDot) {
+        t.Fatalf("relative executable must fail closed: %v", err)
+    }
+}
