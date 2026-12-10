@@ -2,6 +2,9 @@ package my.aksara.nativeapp.feature.today
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -47,7 +50,7 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
         verticalAlignment=Alignment.Top) {
         AksaraText(title,Modifier.weight(1f),size=11f,color=muted)
-        AksaraText(value,Modifier.weight(1f),size=11.5f,weight=600)
+        AksaraText(value,Modifier.weight(1f),size=11.5f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
     }
 }
 @Composable private fun DetailNote(message:String) {
@@ -193,7 +196,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         AksaraText(clock.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",ms)),
             size=12f,color=muted)
         DetailNote("Waktu peranti • "+clock.zone.id)
-        if(!hijri.isNullOrBlank())DetailNote("Hijrah (sumber jadual solat): "+hijri)
+        if(!hijri.isNullOrBlank())AksaraText(formatDashboardHijri(hijri),size=13f,weight=550,color=muted)
     }
     GlassSection(uiLabel("Monthly Calendar","Kalendar bulanan")) {
         val previousMonth=uiLabel("Previous month","Bulan sebelumnya")
@@ -272,28 +275,59 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
 
 }
 
+/** Format a supplied JAKIM date only; no estimated lunar date is generated. */
+internal fun formatDashboardHijri(raw:String):String {
+    val parts=raw.trim().split("-","/").map{it.toIntOrNull()}
+    if(parts.size!=3||parts.any{it==null})return raw
+    val first=parts[0]?:return raw
+    val month=parts[1]?:return raw
+    val last=parts[2]?:return raw
+    val year=if(first>=1000)first else last
+    val day=if(first>=1000)last else first
+    val names=listOf("Muharam","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijjah")
+    return if(year in 1300..1600&&day in 1..30&&month in 1..12) "$day ${names[month-1]} $year H" else raw
+}
+
+/** Inspect only actual source samples. Buttons provide the same navigation as tapping the plot. */
+@Composable private fun DashboardSampleChart(values:List<Double>,labels:List<String>,format:(Double)->String){
+    if(values.size<2||labels.size!=values.size||values.any{!it.isFinite()})return
+    var selected by remember(values){mutableIntStateOf(values.lastIndex)}
+    val low=values.minOrNull()?:return
+    val high=values.maxOrNull()?:return
+    val span=(high-low).coerceAtLeast(0.000001)
+    val ink=AksaraUnifiedGlass.accent
+    val marker=AksaraSemanticColour.information
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+        AksaraButton("",{selected=(selected-1).coerceAtLeast(0)},Modifier.size(44.dp).semantics{contentDescription="Previous sample"},icon="arrow-left",enabled=selected>0)
+        Column(horizontalAlignment=Alignment.CenterHorizontally){
+            AksaraText(format(values[selected]),size=19f,weight=650,tabularNums=true)
+            DetailNote(labels[selected])
+        }
+        AksaraButton("",{selected=(selected+1).coerceAtMost(values.lastIndex)},Modifier.size(44.dp).semantics{contentDescription="Next sample"},icon="arrow-right",enabled=selected<values.lastIndex)
+    }
+    Canvas(Modifier.fillMaxWidth().height(90.dp).pointerInput(values){
+        detectTapGestures{position->selected=(position.x/size.width.coerceAtLeast(1)*values.lastIndex+0.5f).toInt().coerceIn(0,values.lastIndex)}
+    }){
+        val inset=5.dp.toPx()
+        fun point(index:Int):Offset=Offset(inset+(size.width-2*inset)*index/values.lastIndex,
+            inset+(size.height-2*inset)*(1f-((values[index]-low)/span).toFloat()))
+        val path=Path()
+        values.indices.forEach{index->val p=point(index);if(index==0)path.moveTo(p.x,p.y)else path.lineTo(p.x,p.y)}
+        drawPath(path,color=ink,style=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round))
+        val p=point(selected)
+        drawLine(marker.copy(alpha=.45f),Offset(p.x,0f),Offset(p.x,size.height),strokeWidth=1.dp.toPx())
+        drawCircle(marker,radius=4.dp.toPx(),center=p)
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+        DetailNote(format(low));DetailNote(format(high))
+    }
+}
+
 /** Actual Open-Meteo temperature samples, never a synthetic activity sparkline. */
 @Composable private fun HourlyTemperatureChart(hours:List<TodayForecastHour>) {
     val values=hours.take(12)
     if(values.size<2)return
-    val low=values.minOf { it.celsius }
-    val high=values.maxOf { it.celsius }
-    val span=(high-low).coerceAtLeast(1.0)
-    AksaraText(uiLabel("Temperature chart ","Graf suhu ")+values.size+" jam terdekat",size=10.5f,color=muted)
-    Canvas(Modifier.fillMaxWidth().height(58.dp)) {
-        val chart=Path()
-        values.forEachIndexed { index,hour ->
-            val x=size.width*index/(values.size-1)
-            val y=(size.height-8.dp.toPx())*(1f-((hour.celsius-low)/span).toFloat())+4.dp.toPx()
-            if(index==0) chart.moveTo(x,y) else chart.lineTo(x,y)
-        }
-        drawPath(chart,color=gold,style=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round))
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        AksaraText(values.first().time.takeLast(5),size=9f,color=muted)
-        AksaraText(String.format(Locale.US,"%.1f–%.1f°C",low,high),size=9f,color=gold)
-        AksaraText(values.last().time.takeLast(5),size=9f,color=muted)
-    }
+    DashboardSampleChart(values.map{it.celsius},values.map{it.time.replace("T"," • ")}){formatNumber(it)+"°C"}
 }
 
 @Composable private fun WeatherDetail(
@@ -369,7 +403,7 @@ private val reminders=listOf(
     GlassSection("Jadual waktu solat hari ini") {
         if(data==null){DetailNote("Waktu solat tidak tersedia. Benarkan lokasi atau pilih zon JAKIM.");prayer?.error?.let{DetailNote(it)}}
         else {
-            DetailNote("Zon "+data.zone+" • Hijrah "+data.hijri)
+            DetailNote("Zon "+data.zone+" • "+formatDashboardHijri(data.hijri))
             val next=nextPrayer(data,now)
             if(next!=null){
                 DetailNote("Seterusnya")
@@ -427,7 +461,7 @@ private val reminders=listOf(
             else if(month==null)"Mendapatkan jadual bulanan…" else "Jadual bulanan belum tersedia daripada sumber.")
         else {
             (if(allDays)entries else entries.take(7)).forEach { entry ->
-                AksaraText(entry.date+" • "+entry.hijri,size=10.5f,color=gold)
+                AksaraText(entry.date+" • "+formatDashboardHijri(entry.hijri),size=10.5f,color=gold)
                 AksaraText(entry.times.joinToString("   ") { it.first+": "+it.second },
                     size=9.5f,line=15f)
             }
@@ -440,23 +474,7 @@ private val reminders=listOf(
 /** Only genuine BTC/USD historical samples may be plotted. */
 @Composable private fun MarketPriceChart(prices:List<Double>) {
     if(prices.size<2)return
-    val low=prices.minOrNull() ?: return
-    val high=prices.maxOrNull() ?: return
-    val span=(high-low).coerceAtLeast(0.000001)
-    Canvas(Modifier.fillMaxWidth().height(58.dp)) {
-        val chart=Path()
-        prices.forEachIndexed { index,price ->
-            val x=size.width*index/(prices.size-1)
-            val y=(size.height-8.dp.toPx())*(1f-((price-low)/span).toFloat())+4.dp.toPx()
-            if(index==0)chart.moveTo(x,y) else chart.lineTo(x,y)
-        }
-        drawPath(chart,color=gold,style=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round))
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        AksaraText(String.format(Locale.US,"USD %.0f",low),size=9f,color=muted)
-        AksaraText(uiLabel("BTC/USD · 24 hours","BTC/USD · 24 jam"),size=9f,color=gold)
-        AksaraText(String.format(Locale.US,"USD %.0f",high),size=9f,color=muted)
-    }
+    DashboardSampleChart(prices,prices.indices.map{"Sample ${it+1} / ${prices.size}"}){String.format(Locale.US,"USD %,.2f",it)}
 }
 
 @Composable private fun CryptoDetail(
@@ -503,9 +521,10 @@ private val reminders=listOf(
                         if(it<0.01)"$%.6f" else if(it<1)"$%.4f" else "$%.2f",it)}
                         ?: "Harga tiada",size=10f,color=muted)
                 }
-                DetailNote(TodayShariahReference.status(asset.symbol)+
-                    (if(asset.sacDate.isNotBlank())" • SAC "+asset.sacDate else ""))
-                if(change!=null) AksaraText(String.format(Locale.US,"%+.2f%%",change),size=11f,color=if(change>=0)AksaraSemanticColour.success else AksaraSemanticColour.error,tabularNums=true)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    AksaraText(TodayShariahReference.status(asset.symbol)+(if(asset.sacDate.isNotBlank())" • SAC "+asset.sacDate else ""),Modifier.weight(1f),size=10.5f,color=muted)
+                    if(change!=null) AksaraText(String.format(Locale.US,"%+.2f%%",change),size=11f,color=if(change>=0)AksaraSemanticColour.success else AksaraSemanticColour.error,tabularNums=true,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                }
                 if(asset.symbol=="MATIC")DetailNote("Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC.")
             }
             Spacer(Modifier.height(6.dp))
@@ -541,6 +560,7 @@ private val reminders=listOf(
             if(current.value.displayMessage!=current.value.message)DetailNote(current.value.message)
             WindowLine("SHA",current.value.sha.take(10))
             WindowLine("CI (SHA sama)",current.value.ci)
+            WindowLine("Release APK",current.value.releaseApk)
             DetailNote("Penulis: "+(current.value.author ?: "Tidak tersedia"))
         }
     }
