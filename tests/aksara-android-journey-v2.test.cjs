@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Ekosistem Aksara"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "fac88599";
-const cortexChapterFingerprint = "dce748ac";
+const chapterFingerprint = "a4b457f7";
+const cortexChapterFingerprint = "10424f84";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
