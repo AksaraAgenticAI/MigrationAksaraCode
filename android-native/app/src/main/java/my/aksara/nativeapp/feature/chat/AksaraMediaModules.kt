@@ -934,7 +934,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         }
                     }
                     timelineProject.tracks.forEach{track->
-                        Box(Modifier.fillMaxWidth().height(rowHeight).padding(vertical=7.dp).clip(RoundedCornerShape(9.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=.05f))){
+                        Box(Modifier.fillMaxWidth().height(trackHeight(track.id)).padding(vertical=7.dp).clip(RoundedCornerShape(9.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=.05f))){
                             track.segments.forEach{segment->
                                 val selected=selectedTrackId==track.id&&selectedSegmentId==segment.id
                                 val lane=lanesByTrack[track.id]?.get(segment.id)?:0
