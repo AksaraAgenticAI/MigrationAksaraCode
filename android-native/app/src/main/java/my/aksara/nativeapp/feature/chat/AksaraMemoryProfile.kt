@@ -18,6 +18,7 @@ internal object AksaraMemoryProfile {
         rule("Gaya jawapan",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:jawapan|gaya jawapan)\\s+.+)$"),
         rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Projek utama",fact,"^projek (?:utama )?(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
+        rule("Projek utama",fact,"^(?:aku|saya)\\s+(?:sedang membangunkan|sedang membina|sedang mengusahakan)\\s+(.+)$"),
         rule("Identiti",fact,"^my name is\\s+(.+)$"),
         rule("Peranan",fact,"^I (?:am a|am an|work as a|work as an)\\s+(.+)$"),
         rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat|suka)\\s+(.+)$")
@@ -37,9 +38,12 @@ internal object AksaraMemoryProfile {
         return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
     }
     fun isProfileRecall(q:String)=Regex("^(?:siapa aku|who am i|(?:apa|apakah) (?:yang )?(?:kau|ko|awak) (?:ingat|tahu) (?:tentang|pasal|mengenai) (?:aku|saya)|what do you (?:remember|know) about me|ringkasan memori(?: aku)?)[?.! ]*$",RegexOption.IGNORE_CASE).matches(q.trim())
+    // The protected "Siapa Aku?" literary entry is not an explicit profile command.
+    fun isExplicitRecall(question:String):Boolean =
+        isProfileRecall(question)&&!Regex("^(?:siapa aku|who am i)[?.! ]*$",RegexOption.IGNORE_CASE).matches(question.trim())
     /** Explicit profile recall is rendered locally from canonical notes, never model invention. */
     fun recall(question:String,notes:String,enabled:Boolean):String? {
-        if(!isProfileRecall(question))return null
+        if(!isExplicitRecall(question))return null
         if(!enabled)return "Memori tidak tersedia."
         val safeNotes=NativeMemoryIntegrity.consolidate(notes).lines()
             .filter{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
