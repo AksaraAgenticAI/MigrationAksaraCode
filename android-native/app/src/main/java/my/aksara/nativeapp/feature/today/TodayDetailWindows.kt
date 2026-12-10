@@ -113,6 +113,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         "development"->uiLabel("Development Activity","Aktiviti Pembangunan")
         else->"AKSARA TODAY"
     }
+    var showDiagnostics by remember(kind){mutableStateOf(false)}
     AksaraGlassModal(onClose=onClose,preferredHeight=if(kind=="map")840.dp else 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -130,6 +131,10 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         else -> null
                     }
                     if(kind in setOf("weather","prayer","crypto","development")) {
+                        AksaraButton(if(showDiagnostics)"Hide data information" else "Data information",{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
+                    }
+                    if(activeFeed?.freshness==TodayFreshness.STALE)DetailNote("Data cache terakhir; sumber mungkin tidak dapat dihubungi.")
+                    if(showDiagnostics && kind in setOf("weather","prayer","crypto","development")) {
                         GlassSection("Diagnostik sumber data") {
                             WindowLine("Sumber",when(kind) {
                                 "weather" -> "Open-Meteo"
@@ -184,7 +189,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     }
     GlassSection("Masa semasa") {
         AksaraText(clock.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
-            size=30f,weight=650)
+            size=38f,weight=650,tabularNums=true)
         AksaraText(clock.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",ms)),
             size=12f,color=muted)
         DetailNote("Waktu peranti • "+clock.zone.id)
@@ -204,7 +209,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         }
         Row {
             listOf("Is","Se","Ra","Kh","Ju","Sa","Ah").forEach {
-                AksaraText(it,Modifier.weight(1f),size=10f,color=muted)
+                AksaraText(it,Modifier.weight(1f),size=10f,color=muted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         val pad=month.atDay(1).dayOfWeek.value-1
@@ -220,8 +225,8 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         radius=10.dp,role=LiquidGlassRole.Row,border=Color.Transparent,
                         surfaceTint=if(date==selected)AksaraUnifiedGlass.primary.copy(alpha=.20f) else null) {
                         if(day>0)AksaraText(day.toString(),Modifier.align(Alignment.Center),
-                            size=11f,color=if(date==selected || holiday)gold
-                                else AksaraColors.text)
+                            size=11f,color=if(date==selected)gold else AksaraColors.text)
+                        if(holiday)Box(Modifier.align(Alignment.BottomCenter).padding(bottom=3.dp).size(4.dp).background(AksaraSemanticColour.success,RoundedCornerShape(50)))
                     }
                 }
             }
@@ -298,7 +303,9 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     GlassSection("Cuaca setempat") {
         AksaraText(city ?: "Nama kawasan tidak tersedia",size=13f,weight=650)
         if(current?.value!=null) {
-            AksaraText(formatNumber(current.value.celsius)+"°C",size=29f,weight=650,color=gold)
+            AksaraText(formatNumber(current.value.celsius)+"°C",size=36f,weight=650,color=gold,tabularNums=true)
+            current.value.feelsLike?.let{WindowLine("Feels like",formatNumber(it)+"°C")}
+            current.value.humidity?.let{WindowLine("Humidity","$it%")}
             WindowLine("Angin",formatNumber(current.value.windKmh)+" km/j")
             current.value.rainChance?.let { WindowLine("Potensi hujan harian",it.toString()+"%") }
             current.value.rainNext3Hours?.let { WindowLine("Potensi hujan 3 jam",it.toString()+"%") }
@@ -325,10 +332,16 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         val hours=data.hours.filter { it.time.take(16)>=now }.take(18)
             .ifEmpty { data.hours.take(12) }
         HourlyTemperatureChart(hours)
-        hours.forEach { hour ->
-            WindowLine(hour.time.replace("T"," • "),
-                formatNumber(hour.celsius)+"°C • "+hour.rain+"% hujan")
-            DetailNote("Terasa "+formatNumber(hour.feels)+"°C • Kelembapan "+hour.humidity+"%")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            hours.forEach { hour ->
+                Column(Modifier.width(106.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    DetailNote(hour.time.replace("T"," • "))
+                    AksaraText(formatNumber(hour.celsius)+"°C",size=18f,weight=650,tabularNums=true)
+                    DetailNote("Hujan "+hour.rain+"%")
+                    DetailNote("Terasa "+formatNumber(hour.feels)+"°C")
+                    DetailNote("Kelembapan "+hour.humidity+"%")
+                }
+            }
         }
     }
     GlassSection("Ramalan 7 hari") {
@@ -357,9 +370,13 @@ private val reminders=listOf(
         if(data==null){DetailNote("Waktu solat tidak tersedia. Benarkan lokasi atau pilih zon JAKIM.");prayer?.error?.let{DetailNote(it)}}
         else {
             DetailNote("Zon "+data.zone+" • Hijrah "+data.hijri)
-            data.times.forEach { (name,time)->WindowLine(name,time) }
             val next=nextPrayer(data,now)
-            AksaraText(next?.let { "Seterusnya: "+it.first+" · "+it.second+" lagi" } ?: "Waktu seterusnya tidak tersedia",size=11f,weight=600,color=gold)
+            if(next!=null){
+                DetailNote("Seterusnya")
+                AksaraText(next.first,size=26f,weight=650)
+                AksaraText(next.second+" lagi",size=18f,weight=600,tabularNums=true)
+            }else DetailNote("Waktu seterusnya tidak tersedia")
+            data.times.forEach { (name,time)->WindowLine(name,time) }
             prayerTimelineProgress(data,now)?.let { fraction ->
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x443D5470))) {
                     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(gold))
@@ -488,7 +505,7 @@ private val reminders=listOf(
                 }
                 DetailNote(TodayShariahReference.status(asset.symbol)+
                     (if(asset.sacDate.isNotBlank())" • SAC "+asset.sacDate else ""))
-                if(change!=null) DetailNote("24 jam: "+String.format(Locale.US,"%+.2f%%",change))
+                if(change!=null) AksaraText(String.format(Locale.US,"%+.2f%%",change),size=11f,color=if(change>=0)AksaraSemanticColour.success else AksaraSemanticColour.error,tabularNums=true)
                 if(asset.symbol=="MATIC")DetailNote("Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC.")
             }
             Spacer(Modifier.height(6.dp))
@@ -533,7 +550,7 @@ private val reminders=listOf(
     }
     GlassSection("Android • branch pembangunan") {
         if(development.android.isEmpty())DetailNote("Sejarah commit tidak tersedia.")
-        development.android.forEach { rev ->
+        development.android.distinctBy{it.sha}.sortedByDescending{it.date}.forEach { rev ->
             AksaraText(rev.message,size=11.5f,weight=600)
             DetailNote(rev.sha.take(8)+" • "+rev.author+" • "+readableDate(rev.date))
             Spacer(Modifier.height(5.dp))
@@ -550,7 +567,7 @@ private val reminders=listOf(
     }
     GlassSection("GitHub Releases & APK") {
         if(development.releases.isEmpty())DetailNote("Senarai releases tidak tersedia.")
-        development.releases.forEach { release ->
+        development.releases.distinctBy{it.tag}.sortedByDescending{it.date}.forEach { release ->
             AksaraText(release.title,size=11.5f,weight=650)
             DetailNote(release.tag+" • "+readableDate(release.date)+
                 (if(release.prerelease)" • Pratonton" else " • Release"))
