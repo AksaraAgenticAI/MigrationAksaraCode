@@ -128,7 +128,8 @@ internal object ChatGptPlanProtocol {
             .put("type",if(type=="function_call")"function_call_output" else "custom_tool_call_output")
             .put("call_id",id).put("output",text).apply{if(this@ToolCall.type=="function_call"){put("namespace",namespace);put("name",name)}}
     }
-    data class Turn(val text:String,val output:JSONArray,val calls:List<ToolCall>,val sources:List<Pair<String,String>>,val webCompleted:Boolean)
+    data class Turn(val text:String,val output:JSONArray,val calls:List<ToolCall>,val sources:List<Pair<String,String>>,val webCompleted:Boolean,
+                    val usage:Map<String,Int> = emptyMap(),val localTools:List<String> = emptyList())
 
     fun completedText(lines:Sequence<String>,onDelta:(String)->Unit={}):String {
         val turn=completedTurn(lines,onDelta)
@@ -155,6 +156,7 @@ internal object ChatGptPlanProtocol {
         var completed=false
         var items=JSONArray()
         var events=0
+        var usage:Map<String,Int> = emptyMap()
         for(line in lines){
             if(!line.startsWith("data:"))continue
             val data=line.removePrefix("data:").trim()
@@ -167,6 +169,11 @@ internal object ChatGptPlanProtocol {
                     val response=event.optJSONObject("response")
                     require(response==null||response.optString("status","completed")=="completed")
                     items=response?.optJSONArray("output")?:JSONArray()
+                    usage=response?.optJSONObject("usage")?.let{u->
+                        listOf("input_tokens","output_tokens","total_tokens").mapNotNull{key->
+                            u.optInt(key,-1).takeIf{it>=0}?.let{key to it}
+                        }.toMap()
+                    }.orEmpty()
                     completed=true;break
                 }
                 "response.failed","error"->{
@@ -213,6 +220,6 @@ internal object ChatGptPlanProtocol {
         val text=finalText.toString().ifBlank{output.toString()}
         require(text.length<=40000)
         if(text.isBlank()&&calls.isEmpty())throw ChatGptStreamFailure("Completed response contained no text or tool call")
-        return Turn(text,items,calls,sources.map{(url,title)->title to url},web)
+        return Turn(text,items,calls,sources.map{(url,title)->title to url},web,usage)
     }
 }
