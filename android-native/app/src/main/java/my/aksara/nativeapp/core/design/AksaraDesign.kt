@@ -108,6 +108,19 @@ object AksaraSemanticColour {
     val information get()=if(lightInk)Color(0xFFA7C9FF) else Color(0xFF255CA3)
     val disabled get()=secondary.copy(alpha=.65f)
 }
+/** Shared roles for new and migrated screens; explicit screen typography and literary locks are retained. */
+internal enum class AksaraTypeRole(val size:Float,val line:Float,val weight:Int) {
+    DIALOG_TITLE(19f,24.7f,600),
+    SECTION_TITLE(13f,18f,600),
+    BODY(14f,22.4f,400),
+    METADATA(10.5f,16f,400),
+    STATUS(10f,14f,500),
+    METRIC(19f,25f,650)
+}
+@Composable internal fun AksaraRoleText(text:String,role:AksaraTypeRole,modifier:Modifier=Modifier,
+    color:Color=AksaraSemanticColour.primary,tabularNums:Boolean=false){
+    AksaraText(text,modifier,size=role.size,line=role.line,weight=role.weight,color=color,tabularNums=tabularNums)
+}
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 4.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
