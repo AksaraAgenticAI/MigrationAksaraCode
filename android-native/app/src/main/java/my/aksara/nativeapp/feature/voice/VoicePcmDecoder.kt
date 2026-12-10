@@ -63,7 +63,7 @@ internal object VoicePcmDecoder {
                     val nextChannels=out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     require(nextRate in 8000..96000&&nextChannels in 1..2)
                     if(totalFrames!=0L)require(rate==nextRate&&channels==nextChannels)
-                    if(count==0&&rate!=nextRate)mono=FloatArray(nextRate*CHUNK_SECONDS)
+                    if(totalFrames==0L&&rate!=nextRate)mono=FloatArray(nextRate*CHUNK_SECONDS)
                     rate=nextRate;channels=nextChannels
                     encoding=if(out.containsKey(MediaFormat.KEY_PCM_ENCODING))out.getInteger(MediaFormat.KEY_PCM_ENCODING)else AudioFormat.ENCODING_PCM_16BIT
                     require(encoding==AudioFormat.ENCODING_PCM_16BIT||encoding==AudioFormat.ENCODING_PCM_FLOAT)
@@ -75,7 +75,7 @@ internal object VoicePcmDecoder {
                             val sampleBytes=if(encoding==AudioFormat.ENCODING_PCM_FLOAT)4 else 2
                             val frameBytes=sampleBytes*channels
                             while(buffer.remaining()>=frameBytes){
-                                require(count<mono.size){"Offline transcription limit is 60 seconds"}
+                                require(totalFrames<rate.toLong()*MAX_SECONDS){"Offline transcription limit is 10 minutes"}
                                 var sample=0f
                                 repeat(channels){sample+=if(sampleBytes==4)buffer.float else buffer.short/32768f}
                                 mono[count++]=(sample/channels).takeIf{it.isFinite()}?.coerceIn(-1f,1f)?:0f
