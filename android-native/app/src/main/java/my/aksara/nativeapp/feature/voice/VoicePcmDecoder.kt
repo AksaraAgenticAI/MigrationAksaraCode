@@ -11,8 +11,9 @@ import java.nio.ByteOrder
 
 /** Bounded private AAC/PCM decoding. No microphone, external command or upload. */
 internal object VoicePcmDecoder {
-    const val MAX_SECONDS=60
-    suspend fun decode(file:File):FloatArray=withContext(Dispatchers.IO){
+    const val MAX_SECONDS=600
+    const val CHUNK_SECONDS=30
+    suspend fun decode(file:File):List<FloatArray>=withContext(Dispatchers.IO){
         require(file.isFile&&file.length() in 1..(12L*1024*1024))
         val extractor=MediaExtractor()
         var codec:MediaCodec?=null
@@ -22,7 +23,7 @@ internal object VoicePcmDecoder {
                 extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true
             }?:error("Audio track unavailable")
             val format=extractor.getTrackFormat(track)
-            if(format.containsKey(MediaFormat.KEY_DURATION))require(format.getLong(MediaFormat.KEY_DURATION)<=MAX_SECONDS*1_000_000L){"Offline transcription limit is 60 seconds"}
+            if(format.containsKey(MediaFormat.KEY_DURATION))require(format.getLong(MediaFormat.KEY_DURATION)<=MAX_SECONDS*1_000_000L){"Offline transcription limit is 10 minutes"}
             extractor.selectTrack(track)
             val mime=format.getString(MediaFormat.KEY_MIME)?:error("Audio format unavailable")
             val decoder=MediaCodec.createDecoderByType(mime);codec=decoder
@@ -31,10 +32,18 @@ internal object VoicePcmDecoder {
             var channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             var encoding=AudioFormat.ENCODING_PCM_16BIT
             require(rate in 8000..96000&&channels in 1..2)
-            var mono=FloatArray(rate*MAX_SECONDS)
+            var mono=FloatArray(rate*CHUNK_SECONDS)
+            val chunks=mutableListOf<FloatArray>()
+            var totalFrames=0L
             var count=0;var ended=false;var inputEnded=false
+            fun flush(){
+                if(count==0)return
+                val samples=resample(mono,count,rate)
+                if(samples.isNotEmpty())chunks.add(samples)
+                count=0
+            }
             val info=MediaCodec.BufferInfo()
-            val deadline=SystemClock.elapsedRealtime()+30_000L
+            val deadline=SystemClock.elapsedRealtime()+120_000L
             while(!ended){
                 ensureActive();check(SystemClock.elapsedRealtime()<deadline){"Audio decoding timed out"}
                 if(!inputEnded){
@@ -53,8 +62,8 @@ internal object VoicePcmDecoder {
                     val nextRate=out.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     val nextChannels=out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     require(nextRate in 8000..96000&&nextChannels in 1..2)
-                    if(count!=0)require(rate==nextRate&&channels==nextChannels)
-                    if(count==0&&rate!=nextRate)mono=FloatArray(nextRate*MAX_SECONDS)
+                    if(totalFrames!=0L)require(rate==nextRate&&channels==nextChannels)
+                    if(count==0&&rate!=nextRate)mono=FloatArray(nextRate*CHUNK_SECONDS)
                     rate=nextRate;channels=nextChannels
                     encoding=if(out.containsKey(MediaFormat.KEY_PCM_ENCODING))out.getInteger(MediaFormat.KEY_PCM_ENCODING)else AudioFormat.ENCODING_PCM_16BIT
                     require(encoding==AudioFormat.ENCODING_PCM_16BIT||encoding==AudioFormat.ENCODING_PCM_FLOAT)
@@ -70,20 +79,29 @@ internal object VoicePcmDecoder {
                                 var sample=0f
                                 repeat(channels){sample+=if(sampleBytes==4)buffer.float else buffer.short/32768f}
                                 mono[count++]=(sample/channels).takeIf{it.isFinite()}?.coerceIn(-1f,1f)?:0f
+                                totalFrames++
+                                if(count==mono.size){ensureActive();flush()}
                             }
                         }
                     }finally{decoder.releaseOutputBuffer(index,false)}
                     ended=info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0
                 }
             }
-            val outputCount=(count.toLong()*16000/rate).toInt()
-            require(outputCount in 1600..960000)
-            FloatArray(outputCount){i->
-                val position=i.toDouble()*rate/16000
-                val base=position.toInt().coerceAtMost(count-1)
-                val frac=(position-base).toFloat()
-                mono[base]*(1-frac)+mono[(base+1).coerceAtMost(count-1)]*frac
-            }
+            flush()
+            require(chunks.isNotEmpty()&&chunks.sumOf{it.size.toLong()}>=1600L){"No usable audio"}
+            chunks
         }finally{codec?.let{runCatching{it.stop()};runCatching{it.release()}};runCatching{extractor.release()}}
+    }
+    /** At most one 30-second source buffer and 10 minutes of resampled PCM. */
+    internal fun resample(mono:FloatArray,count:Int,rate:Int):FloatArray{
+        require(rate in 8000..96000&&count in 0..mono.size&&count<=rate*CHUNK_SECONDS)
+        val outputCount=(count.toLong()*16000/rate).toInt()
+        if(outputCount==0)return FloatArray(0)
+        return FloatArray(outputCount){i->
+            val position=i.toDouble()*rate/16000
+            val base=position.toInt().coerceAtMost(count-1)
+            val frac=(position-base).toFloat()
+            mono[base]*(1-frac)+mono[(base+1).coerceAtMost(count-1)]*frac
+        }
     }
 }
