@@ -934,11 +934,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
-                                    if(ambientEnabled) {
-                                        if(ambientOpening?.anchor==null&&ambientOpening!=null) AmbientBubbles(ambientOpening,fixedTimestamp)
-                                        else Spacer(Modifier.height(0.dp))
-                                    } else if(state.messages.isEmpty()) AksaraChatBubble(Message("welcome","assistant",WelcomeText,fixedTimestamp?:System.currentTimeMillis()),fixedTimestamp=fixedTimestamp,initial=true)
-                                    else AksaraChatBubble(Message("welcome-expanded","assistant",WelcomeText,fixedTimestamp?:state.messages.first().at),fixedTimestamp=fixedTimestamp)
+                                    Spacer(Modifier.height(0.dp))
                                 }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
@@ -975,9 +971,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                         }) else null,
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
-                                    }
-                                    if(ambientEnabled) ambientOpening?.takeIf{it.anchor==message.id}?.let{opening->
-                                        Column(Modifier.fillMaxWidth().padding(top=14.dp)){AmbientBubbles(opening,fixedTimestamp)}
                                     }
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
