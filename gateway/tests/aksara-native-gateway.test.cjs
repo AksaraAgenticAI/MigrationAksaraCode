@@ -29,7 +29,7 @@ test("gateway health does not use Web handler",async()=>{
  assert.equal(data.nativeProtocol,1);
  assert.equal(data.nativeCore,true);
  assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");
- assert.equal(data.providers.length,9);for(const id of ["apisfreellm","kilo"])assert.ok(data.providers.some(p=>p.id===id));
+ assert.equal(data.providers.length,13);for(const id of ["apisfreellm","kilo","ovhcloud","pollinations","grexlabs","llmfaucet"])assert.ok(data.providers.some(p=>p.id===id));
  assert.equal(data.providerHealthRevision,3);
  assert.equal(data.postForgeRepairRevision,1);
  assert.ok(Array.isArray(data.freeModels.models));
@@ -699,4 +699,12 @@ test("optional diagnostic failure preserves a completed response and independent
  assert.equal(Object.hasOwn(result,"citationAudit"),false);
  assert.doesNotMatch(JSON.stringify(result),/private raw|internal exception/);
  assert.equal(Object.hasOwn(G.finalizeNativeDiagnostics(output,{evidenceProfile:()=>({})}),"diagnosticsStatus"),false);
+});
+
+test("additional anonymous routes cannot receive private conversation or document context",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","ovhcloud","pollinations","grexlabs","llmfaucet"],private:false,contextFallback:true};
+ assert.deepEqual(G.validate(req({nativePlan:plan})).providers,plan.providers);
+ const privateRequest=G.validate(req({nativePlan:plan,contextFallback:true,history:[{role:"user",content:"prior context"}]}));
+ assert.deepEqual(privateRequest.providers,["gemini"]);
+ assert.deepEqual(G.validate(req({nativePlan:plan,memoryNotes:"owner note",contextFallback:true})).providers,["gemini"]);
 });
