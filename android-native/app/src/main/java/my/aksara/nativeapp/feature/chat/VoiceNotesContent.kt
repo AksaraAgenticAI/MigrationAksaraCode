@@ -46,7 +46,9 @@ import java.util.Date
             transcriptionJob=scope.launch{
                 status="Transcribing offline"
                 try{
-                    val result=OfflineSpeechModels.transcribe(app,file)
+                    val result=OfflineSpeechModels.transcribe(app,file,onProgress={done,total->
+                        if(generation==transcriptionEpoch)status="Transcribing offline · $done/$total"
+                    })
                     if(generation==transcriptionEpoch){transcript=result;showHistory=false;status="Transcribed offline"}
                 }catch(e:CancellationException){throw e}
                 catch(e:Exception){if(generation==transcriptionEpoch)status=e.message?.take(120)?:"Offline transcription unavailable; audio retained"}
