@@ -702,9 +702,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val localScene=remember { HazeState() }
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
     val margins = aksaraDeviceMargins()
-    val stateColor by animateColorAsState(when(vm.status) {
-        "Ready" -> green; "Error" -> Color(0xFFE07A88); "Stopped" -> muted; else -> gold
-    }, animationSpec=tween(160),label="Cortex status")
+    val stateColor by animateColorAsState(AksaraSemanticColour.status(vm.status), animationSpec=tween(160),label="Cortex status")
     val imeDensity=androidx.compose.ui.platform.LocalDensity.current
     val imeInsets=WindowInsets.ime
     val imeOpen by remember(imeInsets,imeDensity){derivedStateOf{imeInsets.getBottom(imeDensity)>0}}
@@ -1316,13 +1314,7 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
 
 @Composable
 private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
-    val color=when(health) {
-        "Active","Online" -> green
-        "Installing","Checking","Setup" -> Color(0xFFE7B84D)
-        "Error","Degraded","Interrupted","Failed" -> Color(0xFFE07A88)
-        "Installed","Verified","Ready","Standby","Setup Required" -> gold
-        else -> muted
-    }
+    val color=AksaraSemanticColour.status(health)
     val phase=remember { mutableFloatStateOf(0f) }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val motion=aksaraAnimationsEnabled() && CortexAnimationAllowed()
@@ -1850,9 +1842,9 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
                 Column {
                     Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                         Text(label,color=uiTextColor(pale),fontSize=11.sp,modifier=Modifier.weight(1f))
-                        Text(summary,color=if(failed)Color(0xFFE07A88) else if(allPassed&&!running)green else gold,fontSize=10.sp)
+                        Text(summary,color=if(failed)AksaraSemanticColour.error else if(allPassed&&!running)AksaraSemanticColour.success else AksaraSemanticColour.warning,fontSize=10.sp)
                     }
-                    if(expanded) entries.forEach{line->Text(line,color=when{line.startsWith("[FAIL")||line.startsWith("[MISSING]")->Color(0xFFE07A88);else->pale},fontSize=10.sp)}
+                    if(expanded) entries.forEach{line->Text(line,color=when{line.startsWith("[FAIL")||line.startsWith("[MISSING]")->AksaraSemanticColour.error;else->pale},fontSize=10.sp)}
                 }
             }
         }
