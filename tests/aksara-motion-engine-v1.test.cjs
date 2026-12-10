@@ -14,6 +14,11 @@ const checks=[
       "collectIsPressedAsState",
       "AksaraHaptics.play",
       "view.performHapticFeedback(effect)",
+      "Settings.System.HAPTIC_FEEDBACK_ENABLED",
+      "vibrator.areAllPrimitivesSupported",
+      "vibrator.areEnvelopeEffectsSupported()",
+      "VibrationAttributes.USAGE_TOUCH",
+      "playAdvanced(view,event)||view.performHapticFeedback(effect)",
       "view.isHapticFeedbackEnabled",
       "onClick()"
     ]
