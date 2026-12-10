@@ -14,5 +14,11 @@ object SherpaOnnxNative {
     fun linkedOnnxRuntimeVersionOrNull(): String? =
         if (loaded) runCatching { nativeOnnxRuntimeVersion() }.getOrNull() else null
 
+    /** Internal evaluation only; no app activation until complete archive admission and native testing. */
+    internal fun evaluateQwen(root:String,pcm:FloatArray,threads:Int):String? =
+        if(!loaded||pcm.size !in 1600..480000||threads !in 1..4)null else runCatching{
+            nativeTranscribeQwen(root,pcm,threads)?.toString(Charsets.UTF_8)?.trim()?.takeIf{it.isNotBlank()}
+        }.getOrNull()
+    private external fun nativeTranscribeQwen(root:String,pcm:FloatArray,threads:Int):ByteArray?
     private external fun nativeOnnxRuntimeVersion(): String
 }
