@@ -27,7 +27,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Bahasa Santai",
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
-    captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false){
+    captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null){
     val margins=aksaraDeviceMargins()
     val latestVolume by rememberUpdatedState(onVolume)
     val haze=LocalBackdrop.current
@@ -65,7 +65,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                     modifier=Modifier.align(Alignment.Center).fillMaxWidth(.84f).fillMaxHeight())
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=26.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp).graphicsLayer { scaleY=1f+.18f*micPulse },AksaraThemeState.foreground.copy(alpha=.72f))
-                    if(!preview && state.phase=="error")AksaraText(state.message,size=11f,color=AksaraSemanticColour.error)
+                    if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=11f,color=AksaraSemanticColour.error)
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
                         Spacer(Modifier.height(8.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=AksaraGlassTokens.controlRadius,blur=12.dp) {
