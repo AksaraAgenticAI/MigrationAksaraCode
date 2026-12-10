@@ -126,7 +126,7 @@ internal object ChatGptPlanProtocol {
     data class ToolCall(val id:String,val namespace:String,val name:String,val type:String,val input:String){
         fun result(text:String):JSONObject=JSONObject()
             .put("type",if(type=="function_call")"function_call_output" else "custom_tool_call_output")
-            .put("call_id",id).put("namespace",namespace).put("name",name).put("output",text)
+            .put("call_id",id).put("output",text).apply{if(this@ToolCall.type=="function_call"){put("namespace",namespace);put("name",name)}}
     }
     data class Turn(val text:String,val output:JSONArray,val calls:List<ToolCall>,val sources:List<Pair<String,String>>,val webCompleted:Boolean)
 
