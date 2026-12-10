@@ -962,8 +962,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             MediaAction("Text",{addTrackMenu=false;recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
             MediaAction("Image",{addTrackMenu=false;recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
         }
-        val timelineDurationMs=(timelineProject.durationUs/speed/1000L).toFloat().coerceAtLeast(1f)
-        AksaraText("${formatMediaTime(playheadMs)} / ${formatMediaTime(timelineDurationMs.toLong())}",size=11f,tabularNums=true,color=AksaraSemanticColour.secondary)
+        val actualTimelineDurationMs=(timelineProject.durationUs/speed/1000L).toLong().coerceAtLeast(0L)
+        val timelineDurationMs=actualTimelineDurationMs.toFloat().coerceAtLeast(1f)
+        AksaraText("${formatMediaTime(playheadMs)} / ${formatMediaTime(actualTimelineDurationMs)}",size=11f,tabularNums=true,color=AksaraSemanticColour.secondary)
         Slider(value=playheadMs.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={playheadMs=it.toLong();player.seekTo(playheadMs)},valueRange=0f..timelineDurationMs,enabled=timelineProject.durationUs>0L)
         AksaraGlobalSelector(listOf("Edit","Visual","Audio","Export"),editorWorkspace){editorWorkspace=it}
         Spacer(Modifier.height(8.dp))
