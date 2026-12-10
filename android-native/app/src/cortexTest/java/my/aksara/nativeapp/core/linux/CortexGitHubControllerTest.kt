@@ -36,6 +36,25 @@ class CortexGitHubControllerTest {
         assertEquals("Unverified",CortexGitHubStatusParser.repository("not json",0,"owner/repo").state)
     }
     @Test
+    fun parserUsesOnlyActiveAccountAndItsProtocol() {
+        val output="""github.com
+  ✓ Logged in to github.com account first (keyring)
+  - Active account: false
+  - Git operations protocol: ssh
+  ✓ Logged in to github.com account second (keyring)
+  - Active account: true
+  - Git operations protocol: https
+  - Token: secret"""
+        val result=CortexGitHubStatusParser.parse(output,0)
+        assertEquals("Connected",result.state)
+        assertEquals("second",result.login)
+        assertEquals("https",result.gitProtocol)
+        assertTrue(!result.toString().contains("secret"))
+        assertEquals("Unverified",CortexGitHubStatusParser.parse(output.replace("Active account: true","Active account: false"),0).state)
+        assertEquals("Unverified",CortexGitHubStatusParser.parse(output.replace("Active account: false","Active account: true"),0).state)
+    }
+
+    @Test
     fun parserDistinguishesLoginAndLogout() {
         val login = CortexGitHubStatusParser.parse("Logged in to github.com account AksaraAgenticAI (keyring)", 0)
         assertEquals("Connected", login.state)
