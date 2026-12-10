@@ -64,6 +64,7 @@ import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
+import my.aksara.nativeapp.feature.chat.WorkspaceHeaderRow
 import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
@@ -679,8 +680,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier).aksaraModalForeground(focusVisible && !flatTheme).imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Spacer(Modifier.height(5.dp))
-        Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+        WorkspaceHeaderRow {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
             WorkspaceHeaderIcon("search","Tutorial Library",{dialog="Tutorial Library"})
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
