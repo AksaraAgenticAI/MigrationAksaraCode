@@ -160,22 +160,19 @@ internal fun AksaraSettings(
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
                                 "Voice & Audio" -> {
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Communication device","Peranti komunikasi"))}
-                                    AksaraButton(uiLabel("Audio Devices","Peranti Audio"),{expanded="Audio Devices"},
-                                        Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
-                                    Spacer(Modifier.height(8.dp))
+                                    VoiceModelsContent(state.busy)
+                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Microphone Mode","Mod mikrofon"))}
+                                    AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
+                                        pushToTalk=choice=="Push-to-Talk"
+                                        preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
+                                    }
                                     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Captions","Kapsyen"))}
                                     AksaraGlobalSelector(listOf("On","Off"),if(captions)"On" else "Off"){choice->
                                         captions=choice=="On"
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Microphone mode","Mod mikrofon"))}
-                                    AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
-                                        pushToTalk=choice=="Push-to-Talk"
-                                        preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
-                                    }
-                                    AksaraSettingsRow("Voice Models","voice",{expanded="Voice Models"})
-
+                                    AksaraButton(uiLabel("Audio Devices","Peranti Audio"),{expanded="Audio Devices"},
+                                        Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
                                 }
                                 "Memori & Privasi" -> {
                                     val activity=context as? my.aksara.nativeapp.MainActivity
