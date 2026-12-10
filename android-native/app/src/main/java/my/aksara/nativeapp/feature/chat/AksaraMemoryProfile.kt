@@ -40,7 +40,7 @@ internal object AksaraMemoryProfile {
             val age=person.groupValues[2].toIntOrNull()
             if(age!=null&&age in 1..120&&name.split(' ').size<=4&&!Regex("""\b(?:aku|saya|dia|beliau|nama|umur|contoh|jika|kalau|watak|anda)\b""",RegexOption.IGNORE_CASE).containsMatchIn(name)){
                 val key=fact+"Individu "+name+" => "
-                val trailing=if(explicit)q.removePrefix(personInput).trim().removePrefix(",").trim().removePrefix("tahun").trim() else ""
+                val trailing=if(explicit)q.removePrefix(personInput).trim().removePrefix("tahun").trim().trimStart(',', ';', ' ') else ""
                 val details=trailing.takeIf{it.length in 2..180 && !it.contains('[') && !it.contains(']') && !Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(it)}.orEmpty()
                 val entry=key+"Umur "+age+" tahun"+if(details.isNotBlank())"; "+details else ""
                 val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
@@ -50,7 +50,7 @@ internal object AksaraMemoryProfile {
         val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:run {
             // Only explicit declarative notes; do not turn instructions into durable facts.
             if(!explicit||q.contains('[')||q.contains(']')||q.length>280||Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return notes
-            val entry=fact+"Nota eksplisit "+q.take(80)+" => "+q
+            val entry=fact+"Nota eksplisit: "+q
             val next=(notes.lines().filter{it.isNotBlank()&&it!=entry}+entry).joinToString("\n")
             return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
         }
