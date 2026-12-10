@@ -509,6 +509,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
+                // Capture durable, explicit owner statements locally; never learn from model output.
+                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin) {
+                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
+                    if(learned!=savedContext.memoryNotes){
+                        val old=savedContext
+                        savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
+                        try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
+                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
+                    }
+                }
                 // Explicitly enabled SIWC route: ordinary text only, ahead of all
                 // gateway/model calls. No fallback on an attempted plan request.
                 if(planSelected && !publicOnly && effective==null && !hasPlugin && documentText.isBlank() &&
@@ -808,16 +818,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         messages=value.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model="adaptive-learning-v1")else it},
                         lastProvider="aksara_local",lastModel="adaptive-learning-v1",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
-                }
-                // Capture durable, explicit owner statements locally; never learn from model output.
-                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin) {
-                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
-                    if(learned!=savedContext.memoryNotes){
-                        val old=savedContext
-                        savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
-                        try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
-                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
-                    }
                 }
                 // Explicit module facts are authoritative and do not depend on stale cloud identity.
                 val localAnswer=if(!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin)withContext(Dispatchers.IO){
