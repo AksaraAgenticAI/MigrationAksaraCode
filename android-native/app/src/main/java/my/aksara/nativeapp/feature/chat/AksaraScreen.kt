@@ -672,6 +672,7 @@ const val WelcomeText = "Good to see you, curious mind."
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={}) {
+    val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
     val flatTheme=aksaraFlatTheme()
@@ -1160,7 +1161,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                 if(draft.isNotBlank()||hasAttachments) ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
                                     val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
-                                    if(accepted) {draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
+                                    if(accepted) {AksaraHaptics.play(sendHapticView,AksaraHapticEvent.CONFIRM);draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
+                                    else AksaraHaptics.play(sendHapticView,AksaraHapticEvent.REJECT)
                                 }
                             }
                         }
