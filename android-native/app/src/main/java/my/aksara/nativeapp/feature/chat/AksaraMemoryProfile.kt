@@ -13,12 +13,14 @@ internal object AksaraMemoryProfile {
     private fun rule(topic:String,prefix:String,pattern:String)=Rule(topic,prefix,Regex(pattern,RegexOption.IGNORE_CASE))
     private val rules=listOf(
         rule("Identiti",fact,"^(?:nama (?:aku|saya)|nama pena (?:aku|saya))\\s*(?:ialah|adalah|:)\\s*(.+)$"),
-        rule("Peranan",fact,"^(?:aku|saya)\\s+(?:ialah|adalah|bekerja sebagai)\\s+(.+)$"),
+        rule("Peranan",fact,"^(?:aku|saya)\\s+(?:ialah|adalah|bekerja sebagai|seorang)\\s+(.+)$"),
         rule("Bahasa",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:bahasa|guna bahasa)\\s+.+)$"),
         rule("Gaya jawapan",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:jawapan|gaya jawapan)\\s+.+)$"),
         rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Projek utama",fact,"^projek (?:utama )?(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
-        rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat)\\s+(.+)$")
+        rule("Identiti",fact,"^my name is\\s+(.+)$"),
+        rule("Peranan",fact,"^I (?:am a|am an|work as a|work as an)\\s+(.+)$"),
+        rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat|suka)\\s+(.+)$")
     )
     fun learn(notes:String,question:String):String {
         val q=question.trim().trimEnd('.','!')
