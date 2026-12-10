@@ -29,12 +29,20 @@ internal object AdaptiveMenuRoutes {
     const val LOCAL="adaptive-llm"
     const val FREE="adaptive-free"
     const val AGENTIC="adaptive-agentic"
+    const val HYBRID_PRIMARY="hybrid-primary"
+    const val HYBRID_PROVIDERS="hybrid-providers"
+    const val HYBRID_FALLBACK="hybrid-fallback"
+    private const val HYBRID_DETAIL="hybrid-provider:"
+    fun hybridDetail(id:String)=HYBRID_DETAIL+id
+    fun isHybridDetail(id:String)=id.startsWith(HYBRID_DETAIL)
+    fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
+    fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     val groups=listOf(CHATGPT,ALIBABA,LOCAL,FREE,AGENTIC)
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
-    fun parent(id:String)=when{isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
+    fun parent(id:String)=when{isHybridDetail(id)->HYBRID_PROVIDERS;isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
     fun title(id:String):String?=when(id){
         CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
