@@ -338,11 +338,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         selectSlot(candidate)
         automaticEngineering=true
     }
-    internal fun requestEngineering(prompt:String):Boolean{
+    private fun automaticRoute(prompt:String):CortexSlot?{
         val origin=selectedSlot
-        if(!automaticEngineering)return requestNative(origin,"run",prompt)
-        if(origin==CortexSlot.MAIN||raw(origin)||nativeAgents.activeSlots().isNotEmpty()||
-            listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).any{nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null})return false
+        if(status!="Ready"||busy||agentLaunchJob?.isActive==true||origin==CortexSlot.MAIN||raw(origin)||rawActive(origin)||nativeAgents.activeSlots().isNotEmpty()||
+            listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).any{nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null})return null
         val current=nativeAgents.state(origin)
         fun engine(slot:CortexSlot)=EngineeringRoutePolicy.Engine.valueOf(slot.name)
         val eligible=listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).filter{slot->
@@ -351,8 +350,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 (slot==origin||target.session.isBlank()&&target.mode==current.mode&&target.profileId==current.profileId&&target.provider==current.provider)
         }.map(::engine).toSet()
         val pinned=engine(origin).takeIf{current.session.isNotBlank()||current.status in setOf("Interrupted","Outcome Unknown")}
-        val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.preferred(prompt),eligible,pinned)?:return false
-        val target=CortexSlot.valueOf(route.name)
+        val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.preferred(prompt),eligible,pinned)?:return null
+        return CortexSlot.valueOf(route.name)
+    }
+    // Composer readiness and actual dispatch must agree on the same pinned/eligible route.
+    internal fun canRequestEngineering(prompt:String):Boolean{
+        if(automaticEngineering)return automaticRoute(prompt)!=null
+        val slot=selectedSlot
+        return slot!=CortexSlot.MAIN&&status=="Ready"&&!busy&&!rawActive(slot)&&agentLaunchJob?.isActive!=true&&
+            !nativeAgents.isBusy(slot)&&!nativeAgents.queueRunning(slot)&&nativeAgents.state(slot).pending==null&&readyForNativeRun(slot)
+    }
+    internal fun requestEngineering(prompt:String):Boolean{
+        if(!automaticEngineering)return requestNative(selectedSlot,"run",prompt)
+        val target=automaticRoute(prompt)?:return false
         if(!requestNative(target,"run",prompt))return false
         selectSlot(target)
         automaticEngineering=true
@@ -776,7 +786,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         CortexCommandBar(
             value=input,
-            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && !vm.nativeAgents.queueRunning(selectedSlot) && nativeState.pending==null && vm.readyForNativeRun(selectedSlot) else vm.session?.isRunning==true)),
+            enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
             placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             syntaxHighlight=mainSelected,
             adaptive=nativeSelected,
