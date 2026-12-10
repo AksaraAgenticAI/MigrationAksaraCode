@@ -30,7 +30,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** Configuration surfaces only until the common inference/permission integration is verified. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onHybridInfo:(()->Unit)?=null
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onHybridInfo:(()->Unit)?=null,onMode:((String)->Unit)?=null
 ){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
@@ -105,6 +105,15 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             }
         }
         when {
+            expandedId==AdaptiveMenuRoutes.THINKING -> {
+                if(onMode!=null) thinkingModeIds.forEach { id ->
+                    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onMode(id);onExpandedChange("")},radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
+                        Box(Modifier.fillMaxWidth().padding(10.dp),contentAlignment=Alignment.Center){
+                            AksaraText(thinkingModeLabel(id),size=13f,weight=if(state.mode==id)650 else 400,color=AksaraSemanticColour.status(thinkingModeLabel(id)))
+                        }
+                    }
+                }
+            }
             hybridRoute -> Unit
             AdaptiveMenuRoutes.isChatGpt(expandedId) -> ChatGptPlanContent(state.busy,expandedId,onExpandedChange)
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
@@ -125,6 +134,12 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")onExpandedChange("")},
                 hybridSelection=if(tab=="Hybrid")expandedId.takeIf(AdaptiveMenuRoutes::isHybridDetail)?.let(AdaptiveMenuRoutes::hybridProvider).orEmpty() else null,
                 onHybridSelection={id->onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.HYBRID_PROVIDERS else AdaptiveMenuRoutes.hybridDetail(id))})}
+        }
+        if(expandedId.isBlank()&&onMode!=null){
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+                AksaraText("Thinking Mode",Modifier.weight(1f),size=13f,weight=550)
+                AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,color=AksaraSemanticColour.status(thinkingModeLabel(state.mode)))
+            }
         }
     }
 }
