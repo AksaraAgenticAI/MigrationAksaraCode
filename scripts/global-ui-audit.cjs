@@ -22,8 +22,6 @@ function violations(file,line){
       if(file.endsWith("/core/design/AksaraNativeGlassDialog.kt"))return false;
       // Fullscreen camera is a capture surface, not a translucent modal.
       if(file.endsWith("/feature/chat/CameraVisionDialog.kt")&&line.includes("usePlatformDefaultWidth = false"))return false;
-      // Existing Material dialogs may explicitly use the shared native focus hook.
-      if(line.includes("AksaraNativeWindowFocus()"))return false;
     }
     return true;
   }).map(([id])=>id);
