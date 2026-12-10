@@ -57,6 +57,7 @@ internal object StudioGateway {
         StudioRules.cloud(model,ratio,quality,seed)
         val body=JSONObject().put("prompt",prompt.trim()).put("model",model)
             .put("style",style).put("quality",if(model=="horde")"balanced" else quality).put("ratio",ratio).apply { if(seed!=null) put("seed",seed) }
+        if(model!="horde"&&edit==null&&seed==null)body.put("anonymousFallback",true)
         if(edit!=null){require(model=="horde"&&edit.mode in setOf("img2img","inpainting")&&edit.image.length in 1..600000&&((edit.mode=="inpainting"&&edit.mask!=null&&edit.mask.length in 1..600000)||(edit.mode=="img2img"&&edit.mask==null))){"Edit Horde tidak sah."};body.put("hordeEdit",JSONObject().put("mode",edit.mode).put("image",edit.image).apply{edit.mask?.let{put("mask",it)}})}
         val origin=if(edit!=null)BackendRoutes.nativeGatewayOrigin else BackendRoutes.configuredOrigin
         val route=origin+BackendRoutes.STUDIO_IMAGE
@@ -64,6 +65,18 @@ internal object StudioGateway {
             .header("Accept","application/json").header("Origin",origin).build()
         val started=android.os.SystemClock.elapsedRealtime()
         var response=try{client.newCall(request).awaitBoundedText(7_000_000)}catch(e:IOException){throw BackendNetworkErrors.translate(e,origin)}
+        if(response.code==202&&JSONObject(response.text).optString("queueProvider")=="kavel"){
+            val ticket=JSONObject(response.text).optString("ticket")
+            require(ticket.startsWith("kavel.")&&ticket.length<=160){"Tiket Studio tidak sah."}
+            val poll=Request.Builder().url(route)
+                .post(JSONObject().put("studioAction","status").put("ticket",ticket).toString().toRequestBody("application/json".toMediaType()))
+                .header("Accept","application/json").header("Origin",origin).build()
+            while(response.code==202&&android.os.SystemClock.elapsedRealtime()-started<360000){
+                kotlinx.coroutines.delay(10000)
+                response=client.newCall(poll).awaitBoundedText(7_000_000)
+            }
+            if(response.code==202)throw IOException("Queue Kavel belum siap. Cubaan dihentikan; pembatalan upstream tidak tersedia.")
+        }
         if(model=="horde"&&response.code==202){
             val ticket=JSONObject(response.text).optString("ticket")
             require(ticket.isNotBlank()&&ticket.length<=160){"Tiket queue Horde tidak sah."}
