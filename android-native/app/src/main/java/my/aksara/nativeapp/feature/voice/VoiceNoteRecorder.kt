@@ -24,6 +24,7 @@ internal class VoiceNoteRecorder(private val context:Context){
         if(phase!="idle"||file!=null)return
         error=null
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){error="Microphone permission required";return}
+        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return}
         val out=File(context.cacheDir,"voice-note-${UUID.randomUUID()}.m4a")
         try{
             val engine=MediaRecorder(context);recorder=engine
@@ -36,8 +37,8 @@ internal class VoiceNoteRecorder(private val context:Context){
             engine.setMaxFileSize(12L*1024*1024)
             engine.setOutputFile(out.absolutePath)
             file=out
-            engine.setOnErrorListener{_,_,_->cancel();error="Recording failed"}
-            engine.setOnInfoListener{_,what,_->if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)finish()}
+            engine.setOnErrorListener{source,_,_->if(recorder===source){cancel();error="Recording failed"}}
+            engine.setOnInfoListener{source,what,_->if(recorder===source&&(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED))finish()}
             engine.prepare();engine.start()
             accumulated=0L;startedAt=SystemClock.elapsedRealtime();phase="recording"
         }catch(e:Exception){cancel();out.delete();error="Could not start recording"}
@@ -57,12 +58,14 @@ internal class VoiceNoteRecorder(private val context:Context){
         recorder=null
         val success=runCatching{engine.stop()}.isSuccess
         runCatching{engine.release()}
+        VoiceCaptureOwner.lease.release(this)
         phase="idle";accumulated=duration
         if(!success||file?.let{it.isFile&&it.length()>0}!=true){file?.delete();file=null;error="Recording too short or unavailable"}
     }
     fun cancel(){
         val engine=recorder;recorder=null
         engine?.let{runCatching{it.reset()};runCatching{it.release()}}
+        VoiceCaptureOwner.lease.release(this)
         file?.delete();file=null;phase="idle";accumulated=0L
     }
 }
