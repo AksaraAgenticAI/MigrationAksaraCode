@@ -513,13 +513,13 @@ private val reminders=listOf(
             val usd=quote?.usd ?: fallback?.usd
             val change=quote?.change24h ?: fallback?.change24h
             Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraText(asset.name+" ("+asset.symbol+")",Modifier.weight(1f),
                         size=11.5f,weight=650)
                     AksaraText(usd?.let{String.format(Locale.US,
                         if(it<0.01)"$%.6f" else if(it<1)"$%.4f" else "$%.2f",it)}
                         ?: "Harga tiada",size=10f,color=muted)
-                    if(change!=null){Spacer(Modifier.width(8.dp));CryptoChangeText(change)}
+                    if(change!=null)CryptoChangeText(change)
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     AksaraText(TodayShariahReference.status(asset.symbol)+(if(asset.sacDate.isNotBlank())" • SAC "+asset.sacDate else ""),Modifier.weight(1f),size=10.5f,color=muted)
