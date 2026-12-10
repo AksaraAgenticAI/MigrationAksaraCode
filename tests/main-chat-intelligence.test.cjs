@@ -133,8 +133,8 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);
  assert.doesNotMatch(today,/Android ·|commit\.sha|localIsoTime\(commit\.date\)|apkIdentity/);
  assert.doesNotMatch(today,/AksaraIcon\("activity"/);
- assert.match(today,/"Commit Terkini"/);
- assert.match(today,/"Release APK · "\+commit\.ci/);
+ assert.match(today,/"Development Activity"/);
+ assert.match(today,/"Release APK : "\+commit\.releaseApk/);
 
  const hub=read("feature/chat/AksaraHub.kt");
  for(const label of ["HubDestination(\"Sastera\"","HubDestination(\"Image Generation\"","HubDestination(\"Play Station\""]) assert.ok(hub.includes(label));
