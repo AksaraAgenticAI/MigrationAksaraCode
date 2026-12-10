@@ -330,6 +330,7 @@ internal object ChatGptTrialOwner {
 
     /** Free-form custom tool is restricted to the existing static public skill catalogue. */
     suspend fun respondSkill(input:JSONArray):Pair<String,ChatGptPlanProtocol.Turn> =usePlan{active,model->
+        var read=false
         val tools=ChatGptPlanToolLoop.namespace("aksara_public","Static app documentation; no personal or live device data.",
             JSONArray().put(JSONObject().put("type","custom").put("name","skill_reference")
                 .put("description","Read Aksara's public registered skill catalogue. Input must be a short natural-language catalogue question, not code or commands.")
@@ -339,10 +340,10 @@ internal object ChatGptTrialOwner {
             {call->
                 val q=call.input.trim()
                 if(q.length !in 3..180||NativeSemanticRetrieval.isPrivate(q)||q.any{it.isISOControl()})"Public catalogue query rejected."
-                else my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q)?.take(10000)
+                else my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q)?.take(10000)?.also{read=true}
                     ?:"No matching public catalogue entry. Do not infer installed tools or execution status."
             })
-        model to result
+        model to result.copy(localTools=if(read)listOf("aksara_public.skill_reference") else emptyList())
     }
     private suspend fun recordFailure(e:ChatGptPlanFailure){
         if(e.pause.isNotBlank()&&routeSelected&&blocked.isBlank()){
