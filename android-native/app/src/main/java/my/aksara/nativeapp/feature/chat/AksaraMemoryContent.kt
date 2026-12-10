@@ -17,7 +17,7 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     val editable=state.loaded&&!state.busy&&state.memoryEnabled
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
         AksaraText(uiLabel("Memory Summary","Ringkasan Memori"),size=15f,weight=700,family=AksaraTypography.heading)
-        AksaraText(if(!state.loaded)"Memuatkan memori" else if(state.memoryEnabled)"Memori aktif · "+sections.sumOf{it.entries.size}+" entri tersimpan" else "Memori tidak aktif",size=11f,color=AksaraUnifiedGlass.primary)
+        AksaraText(if(!state.loaded)uiLabel("Loading memory","Memuatkan memori") else if(state.memoryEnabled)uiLabel("Active · ","Aktif · ")+sections.sumOf{it.entries.size}+uiLabel(" memory entries"," entri memori") else uiLabel("Inactive","Tidak aktif"),size=11f,color=AksaraUnifiedGlass.primary)
     }
     sections.forEach{section->
         Spacer(Modifier.height(8.dp))
@@ -30,8 +30,8 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
             BasicTextField(draft,{draft=it.take(8000)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary))
         }
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraButton("Batal",{draft=state.memoryNotes;editing=false},Modifier.weight(1f),height=36.dp)
-            AksaraButton("Simpan",{onMemory(state.memoryEnabled,draft);editing=false},Modifier.weight(1f),height=36.dp,enabled=editable)
+            AksaraButton(uiLabel("Cancel","Batal"),{draft=state.memoryNotes;editing=false},Modifier.weight(1f),height=36.dp)
+            AksaraButton(uiLabel("Save","Simpan"),{onMemory(state.memoryEnabled,draft);editing=false},Modifier.weight(1f),height=36.dp,enabled=editable)
         }
     }else AksaraButton(uiLabel("Manage Memory","Urus Memori"),{draft=state.memoryNotes;editing=true},Modifier.fillMaxWidth(),height=36.dp,enabled=editable)
 }
