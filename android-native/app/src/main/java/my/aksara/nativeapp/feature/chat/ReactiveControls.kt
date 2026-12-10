@@ -31,6 +31,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -205,6 +206,8 @@ internal fun ReactiveAdaptiveIcon(
     val tap by rememberUpdatedState(onClick)
     val hold by rememberUpdatedState(onHoldState)
     val finished by rememberUpdatedState(onHoldFinished)
+    val hapticView=LocalView.current
+    val hapticAllowed by rememberUpdatedState(!LocalAksaraMotionLocked.current&&motionVisible)
     var pressed by remember{mutableStateOf(false)}
     val motion=aksaraMotionAllowed()&&motionVisible
     val scale by animateFloatAsState(if(pressed&&motion)AksaraMotionTokens.pressScale else 1f,
@@ -219,14 +222,16 @@ internal fun ReactiveAdaptiveIcon(
                     Pair(true,waitForUpOrCancellation())
                 }
                 if(released!=null){
-                    released.second?.let{it.consume();tap()}
+                    released.second?.let{it.consume();if(hapticAllowed)AksaraHaptics.play(hapticView,AksaraHapticEvent.TAP);tap()}
                 }else{
-                    gesture.start();hold(true,false)
+                    gesture.start();if(hapticAllowed)AksaraHaptics.play(hapticView,AksaraHapticEvent.LONG_PRESS);hold(true,false)
                     while(true){
                         val event=awaitPointerEvent()
                         val change=event.changes.firstOrNull{it.id==down.id}?:break
                         if(change.isConsumed){gesture.cancel();break}
+                        val wasCancelled=gesture.cancelled
                         gesture.drag(change.position.x-change.previousPosition.x)
+                        if(hapticAllowed&&!wasCancelled&&gesture.cancelled)AksaraHaptics.play(hapticView,AksaraHapticEvent.THRESHOLD)
                         hold(true,gesture.cancelled)
                         change.consume()
                         if(!change.pressed){finished(gesture.finish());break}
@@ -236,7 +241,7 @@ internal fun ReactiveAdaptiveIcon(
         }
     }.semantics{
         contentDescription="Voice Menu";stateDescription=status.description;testTag="voice-composer-button"
-        onClick { tap();true }
+        onClick { if(hapticAllowed)AksaraHaptics.play(hapticView,AksaraHapticEvent.TAP);tap();true }
     },contentAlignment=Alignment.Center){
         AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
     }
