@@ -49,6 +49,11 @@ internal class ChatLocalEraseCoordinator(
             ChatGptTrialOwner.erase(app)
             deviceLink.clearLocal()
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(app).clearRegistrations() }
+            withContext(Dispatchers.IO){
+                val notes=java.io.File(app.filesDir,"voice-notes")
+                check(!notes.exists()||notes.deleteRecursively()){"Voice Notes deletion failed"}
+                app.cacheDir.listFiles().orEmpty().filter{it.name.startsWith("voice-note-")&&it.extension=="m4a"}.forEach{check(it.delete()||!it.exists())}
+            }
             workspaceCheckpoint.erase()
             derivedContext.awaitPendingClear()
             derivedContext.clearDerivedContext()
