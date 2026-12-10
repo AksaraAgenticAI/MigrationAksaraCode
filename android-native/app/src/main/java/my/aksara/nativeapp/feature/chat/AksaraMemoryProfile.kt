@@ -36,7 +36,18 @@ internal object AksaraMemoryProfile {
         val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
         return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
     }
-    fun isProfileRecall(q:String)=Regex("^(?:siapa aku|who am i|apa (?:yang )?kau (?:ingat|tahu) (?:tentang|pasal) aku|ringkasan memori(?: aku)?)[?.! ]*$",RegexOption.IGNORE_CASE).matches(q.trim())
+    fun isProfileRecall(q:String)=Regex("^(?:siapa aku|who am i|(?:apa|apakah) (?:yang )?(?:kau|ko|awak) (?:ingat|tahu) (?:tentang|pasal|mengenai) (?:aku|saya)|what do you (?:remember|know) about me|ringkasan memori(?: aku)?)[?.! ]*$",RegexOption.IGNORE_CASE).matches(q.trim())
+    /** Explicit profile recall is rendered locally from canonical notes, never model invention. */
+    fun recall(question:String,notes:String,enabled:Boolean):String? {
+        if(!isProfileRecall(question))return null
+        if(!enabled)return "Memori tidak tersedia."
+        val safeNotes=NativeMemoryIntegrity.consolidate(notes).lines()
+            .filter{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+            .joinToString("\n")
+        val profile=sections(safeNotes).filter{it.title!="Kemahiran Aksara"}
+        if(profile.isEmpty())return "Belum ada maklumat profil tersimpan dalam memori."
+        return profile.joinToString("\n\n"){section->"**"+section.title+"**\n"+section.entries.joinToString("\n"){"- "+it}}
+    }
     fun sections(notes:String):List<Section>{
         val groups=headings.associateWith{mutableListOf<String>()}
         for(line in NativeMemoryIntegrity.consolidate(notes).lines().map{it.trim()}.filter{it.isNotBlank()}){
