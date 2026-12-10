@@ -405,19 +405,6 @@ internal object ChatGptTrialOwner {
     val trial=ChatGptTrialOwner
     LaunchedEffect(context){trial.initialize(context)}
     val idle=trial.job==null&&!trial.inFlight&&!chatBusy&&trial.readable
-    val lifecycle=LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle){
-        var left=false
-        val observer=LifecycleEventObserver{_,event->
-            when(event){
-                Lifecycle.Event.ON_PAUSE->left=true
-                Lifecycle.Event.ON_RESUME->{if(left)trial.browserReturned();left=false}
-                else->Unit
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose{lifecycle.removeObserver(observer)}
-    }
     val active=trial.session
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(page==AdaptiveMenuRoutes.CHATGPT_ACCOUNTS){
