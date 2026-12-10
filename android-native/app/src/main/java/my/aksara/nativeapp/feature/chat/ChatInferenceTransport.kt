@@ -29,7 +29,8 @@ internal class ChatInferenceTransport(
         hasPersonalSession: Boolean, effective: ActiveAttachment?, documentText: String,
         hasPlugin: Boolean, nativeEligible: Boolean, semanticResolved: Boolean,
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
-        isCurrentRequest: () -> Boolean, elapsedMs: () -> Long
+        isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
+        finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null
     ): Outcome {
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
@@ -96,13 +97,17 @@ internal class ChatInferenceTransport(
         }
         // Release the shared inference scheduler before the native bridge makes any further network calls.
         var handoffEvent:ChatEvent.Done?=null
+        var deferredDone:ChatEvent.Done?=null
         withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
             events.collect { incoming ->
                 if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
+                else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
                 else consumeEvent(incoming)
             }
         }
         handoffEvent?.let{consumeEvent(it)}
+        // Provider transport is fully collected before invoking another model; no nested scheduler lock.
+        deferredDone?.let{done->if(isCurrentRequest())consumeEvent(requireNotNull(finalizeDelegated)(done))}
         return Outcome(finishedEvent, news != null)
     }
 }
