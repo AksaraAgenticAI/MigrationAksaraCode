@@ -12,12 +12,14 @@ internal class VoiceNoteStore(context:Context){
         runCatching{
             val obj=JSONObject(file.readText())
             val id=file.nameWithoutExtension
+            require(runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false))
             SavedVoiceNote(id,obj.getLong("createdAt"),obj.optString("transcript"),File(root,"$id.m4a").isFile)
         }.getOrNull()
     }.sortedByDescending{it.createdAt}
     fun save(transcript:String,audio:File?):SavedVoiceNote{
         require(transcript.isNotBlank()||audio?.isFile==true)
         require(list().size<100){"Voice Notes limit reached; delete an old note first"}
+        require(root.listFiles().orEmpty().sumOf{it.length()}+(audio?.length()?:0L)<=128L*1024*1024){"Voice Notes storage limit reached"}
         check(root.isDirectory||root.mkdirs())
         val id=UUID.randomUUID().toString()
         val created=System.currentTimeMillis()
