@@ -4,12 +4,15 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +46,8 @@ internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegist
         key(entry){
             val front=entry===top
             val properties=entry.properties.value
+            val focusRequester=remember{FocusRequester()}
+            LaunchedEffect(front){if(front)focusRequester.requestFocus()}
             BackHandler(enabled=front){if(properties.dismissOnBackPress)entry.dismiss.value()}
             Box(Modifier.fillMaxSize().aksaraModalForeground(!front)
                 .then(if(front)Modifier else Modifier.clearAndSetSemantics{})){
@@ -53,7 +58,7 @@ internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegist
                     val width=if(properties.usePlatformDefaultWidth)Modifier.padding(horizontal=21.dp).widthIn(max=600.dp).fillMaxWidth() else Modifier.fillMaxSize()
                     CompositionLocalProvider(entry.locals.value){
                         CompositionLocalProvider(LocalBackdrop provides backdrop,LocalAksaraModalRegistry provides registry,LocalContentColor provides AksaraUnifiedGlass.primary){
-                            Box(width.heightIn(max=maxHeight).aksaraModalEntrance().pointerInput(Unit){
+                            Box(width.heightIn(max=maxHeight).aksaraModalEntrance().focusRequester(focusRequester).focusable(enabled=front).pointerInput(Unit){
                                 awaitPointerEventScope{while(true)awaitPointerEvent()}
                             }){entry.content.value()}
                         }
