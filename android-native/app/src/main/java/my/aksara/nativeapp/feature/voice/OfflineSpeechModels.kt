@@ -73,6 +73,7 @@ internal object OfflineSpeechModels {
         val artifact=catalog(app).candidates.firstOrNull{it.id==id}?.artifact?:return@withLock "Unavailable"
         if(PinnedModelStore.remove(root(app),artifact))null else "Removal failed"
     }
+    fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","").orEmpty().isNotBlank()
     suspend fun hasSelected(app:Application):Boolean=rows(app).any{it.selected}
     suspend fun transcribe(app:Application,file:File,language:String="ms"):String=mutex.withLock{
         val catalog=catalog(app)
@@ -80,6 +81,7 @@ internal object OfflineSpeechModels {
         val candidate=catalog.candidates.firstOrNull{it.id==id}?:error("Select an offline speech model")
         check(available(catalog,candidate))
         val artifact=candidate.artifact?:error("Model unavailable")
+        require(language.matches(Regex("[a-z]{2,3}")))
         val model=PinnedModelStore.file(root(app),artifact)
         GlobalModelExecution.run{
             check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
