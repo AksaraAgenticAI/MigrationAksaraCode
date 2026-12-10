@@ -230,7 +230,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
     }
     GlassSection("Cuti umum Malaysia • negeri") {
         DetailNote("Tarikh cuti boleh berubah mengikut pengumuman kerajaan.")
-        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(MalaysiaHolidayStates.all.values.toList(),MalaysiaHolidayStates.all[stateCode].orEmpty(),horizontalScroll=true){choice->
+        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(MalaysiaHolidayStates.all.values.toList(),stateCode?.let{MalaysiaHolidayStates.all[it]}.orEmpty(),horizontalScroll=true){choice->
             stateCode=MalaysiaHolidayStates.all.entries.first{it.value==choice}.key
         }
         val state=stateCode

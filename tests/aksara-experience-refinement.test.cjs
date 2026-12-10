@@ -26,3 +26,15 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)/);
  assert.match(settings,/AksaraGlobalSelector\(VoiceLanguageStyles,style,vertical=true\)/);
 });
+
+test('specialized selectors share selection styles and retain disabled options',()=>{
+ const selector=read(chat+'AksaraModeSegments.kt');
+ assert.match(selector,/optionEnabled\(label\)/);
+ assert.match(selector,/aksaraGlobalSelectionRow/);
+ assert.match(read('java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt'),/optionEnabled=\{model=="klein"\|\|it=="1:1"\}/);
+ assert.match(read('java/my/aksara/nativeapp/feature/today/TutorialTools.kt'),/AksaraGlobalSelector\(options,selected/);
+ assert.match(read('java/my/aksara/nativeapp/feature/tools/NativeToolsContent.kt'),/AksaraGlobalSelector\(tabs.map/);
+ const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt','utf8');
+ assert.match(cortex,/AksaraGlobalSelector\(choices,selected,vertical=true\)/);
+ assert.match(cortex,/controller.settings\(slot,workspace,mode,model,provider,session\)/);
+});
