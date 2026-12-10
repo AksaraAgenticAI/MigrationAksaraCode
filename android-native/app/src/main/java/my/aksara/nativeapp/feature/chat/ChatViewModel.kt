@@ -754,6 +754,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             append("\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
                         }
                         ChatEvent.Done(report,"aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(snapshot==null)"native_unavailable" else "native_observation",toolsUsed=listOf("provider.health"),evidenceLevel=if(snapshot==null)"no_external_evidence" else "native_observation")
+                    }else if(planSelected&&personalSession==null&&!nativeAgent&&localCandidate!=null&&
+                        ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&
+                        nativeRequest.requests.toSet()==localCandidate.requests.toSet()&&
+                        ChatGptNativeDelegation.admitted(nativeRequest)&&
+                        withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                        ChatGptTrialOwner.delegateNative(nativeRequest,nativeBridge,progress)
                     }else nativeBridge.executePlan(nativeRequest,progress)
                     ensureActive()
                     if(activeRequestId!=requestId)return@launch
@@ -772,6 +778,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             toolsUsed=result.toolsUsed,evidenceLevel=result.evidenceLevel,studioImageId=result.studioImageId)else it},
                         lastProvider=result.provider,lastModel=result.model,lastResearchStatus=result.researchStatus,
                         lastToolsUsed=result.toolsUsed,lastEvidenceLevel=result.evidenceLevel,
+                        nativeTrace=value.nativeTrace?.let{trace->trace.copy(audit=trace.audit+result.nativeAudit)},
                         lastRequestMs=android.os.SystemClock.elapsedRealtime()-started,
                         learning=AksaraContinuousLearning.snapshot(savedContext),
                         completedRequests=value.completedRequests+1,responsePhase="finalizing")}
