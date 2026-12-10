@@ -251,34 +251,25 @@ class MainActivity : ComponentActivity() {
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
             val showStorage by storagePrompt.collectAsStateWithLifecycle()
-            val storageBackdrop=remember { HazeState() }
             if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{vaultLocked.value=false;refreshEntryPermissions()}}
             else {
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().then(if(showStorage) Modifier.hazeSource(storageBackdrop) else Modifier)) {
-                AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null })
-                    }
-                    if(showStorage) {
-                        BackHandler { closeStoragePrompt(false) }
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f)).clickable(interactionSource=null,indication=null){},
-                            contentAlignment=Alignment.Center) {
-                            CompositionLocalProvider(LocalBackdrop provides storageBackdrop) {
-                                AksaraGlassSurface(Modifier.fillMaxWidth(.88f),radius=24.dp,blur=22.dp,
-                                    brush=Brush.verticalGradient(listOf(Color(0x703A3026),Color(0x80101826)))) {
-                                    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                                        AksaraText("Storage · Aksara Linux",size=18f,weight=700,color=AksaraColors.gold)
-                                        AksaraText("Sambungkan fail Android kepada Cortex secara automatik.",size=13f,line=19f)
-                                        AksaraText("Download, Pictures, Documents dan storan bersama tersedia selepas kau benarkan All files access dalam Tetapan Android. Main Chat dan file picker tetap berfungsi tanpa akses ini.",size=12f,line=18f)
-                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                            AksaraButton("Kemudian",{closeStoragePrompt(false)},Modifier.weight(1f),height=42.dp)
-                                            AksaraButton("Benarkan",{closeStoragePrompt(true)},Modifier.weight(1f),height=42.dp)
-                                        }
+                AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,
+                    onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null },
+                    workspaceModal={
+                        if(showStorage) AksaraNativeGlassDialog(onDismissRequest={closeStoragePrompt(false)}){
+                            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
+                                Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                                    AksaraText("Storage · Aksara Linux",size=18f,weight=700,color=AksaraUnifiedGlass.primary)
+                                    AksaraText("Sambungkan fail Android kepada Cortex secara automatik.",size=13f,line=19f)
+                                    AksaraText("Download, Pictures, Documents dan storan bersama tersedia selepas kau benarkan All files access dalam Tetapan Android. Main Chat dan file picker tetap berfungsi tanpa akses ini.",size=12f,line=18f)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                        AksaraButton("Kemudian",{closeStoragePrompt(false)},Modifier.weight(1f),height=42.dp)
+                                        AksaraButton("Benarkan",{closeStoragePrompt(true)},Modifier.weight(1f),height=42.dp)
                                     }
                                 }
                             }
                         }
-                    }
-                }
+                    })
                 LaunchedEffect(Unit){
                     // Let Chat and its wallpaper complete composition and first draw.
                     withFrameNanos{}
