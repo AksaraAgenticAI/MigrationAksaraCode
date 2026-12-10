@@ -419,8 +419,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
                 suspend fun captureOwnerMemory(){
-                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
-                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,if(localOnly)LocalChatRoute.question(question) else question)
+                if(!localOnly && !publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
+                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
                         savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
