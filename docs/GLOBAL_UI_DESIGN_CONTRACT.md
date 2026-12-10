@@ -6,7 +6,7 @@ Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Da
 
 - Reuse Attachment-style Liquid Glass: shared Floating/Modal optical material, light tint, transparency, minimal nested glass and no hard white outline.
 - Reuse Liquid Glass Focus and AksaraMotion/Spring Motion. Keep the active modal sharp, preserve focus across nested routes, and reverse on dismissal. Default wallpaper mode defocuses the wallpaper only and suppresses inactive foreground drawing without disposing state; Light/Dark restore the original foreground-scene optics so underlying content remains visible. Never sample the active modal into its own optical source. Main directories stay fixed; entered configuration pages and searchable result lists may scroll. Platform-native windows remain subject to Android compositor limits; camera controls use the live viewfinder rather than workspace wallpaper. Respect reduced motion, resource budget and platform blur limitations.
-- Use neutral white/black foreground/accent according to Light/Dark; never gold. Preserve official brand colours and meaningful semantic status colours. Do not alter wallpaper when changing theme.
+- Use neutral white/black foreground/accent according to Light/Dark; never gold, blue or indigo accents. Preserve official brand colours and meaningful semantic status colours. Do not alter wallpaper when changing theme.
 - Use bundled native vector icons and existing AksaraIcon registry, with meaningful accessibility descriptions. No emoji, Unicode glyphs, chevrons or remote URL-based icons as substitutes. Official provider marks share ProviderListIconSize (23dp), retain aspect ratio and native branding.
 - Reuse global typography, header, back navigation, spacing, radius, scroll and sizing. No redundant back buttons or unnecessary explanations. English default; retain necessary permission, safety and data-disclosure text.
 - No second design, blur, or motion engine. Preserve existing functionality, accessibility, consent, input trapping, navigation and lifecycle.
@@ -32,3 +32,7 @@ UI_AUDIT_BASE=$(git merge-base HEAD main) node scripts/global-ui-audit.cjs
 ```
 
 The existing Android Source Checks workflow runs both commands. No additional APK build, Workstation cache change, or release workflow is introduced.
+
+## Global semantic colour and language governance
+
+Default app locale is English; Malay UI strings must follow the user's selected locale. User content and AI conversation language are independent. Use `AksaraSemanticColour.status` for status ink; preserve distinct evidence states and official logo colours, not decorative brand gradients. Data sources remain accessible on demand; stale/error states stay explicit. Keep dialog content compact, retain consent at action boundaries, and never use a status colour as proof of successful runtime execution.
