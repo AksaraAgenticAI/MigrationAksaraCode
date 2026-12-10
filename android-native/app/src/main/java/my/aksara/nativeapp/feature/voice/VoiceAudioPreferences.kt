@@ -5,7 +5,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import my.aksara.nativeapp.core.design.AksaraGlobalSelector
+import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
 import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraSemanticColour
 
