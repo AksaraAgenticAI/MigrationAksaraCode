@@ -93,11 +93,12 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         includeFontPadding=false
         setPadding(0,0,0,0)
         setTextIsSelectable(true)
-        setLinkTextColor(android.graphics.Color.rgb(230,197,139))
+        setLinkTextColor(color.toArgb())
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={view->
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
+        if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
         val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
         if(view.lineHeight!=height)view.setLineHeight(height)
         val content=parsed
