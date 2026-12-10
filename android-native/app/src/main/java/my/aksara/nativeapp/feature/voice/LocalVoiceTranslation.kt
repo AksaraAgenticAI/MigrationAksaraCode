@@ -2,6 +2,8 @@ package my.aksara.nativeapp.feature.voice
 
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -10,13 +12,20 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal object LocalVoiceTranslation {
+    val languages=linkedMapOf("ms" to "Malay","en" to "English","ar" to "Arabic","zh" to "Chinese","ja" to "Japanese","ko" to "Korean","ta" to "Tamil","id" to "Indonesian","fr" to "French","de" to "German")
+    private val manager get()=RemoteModelManager.getInstance()
+    private fun model(code:String):TranslateRemoteModel{require(code in languages);return TranslateRemoteModel.Builder(code).build()}
+    suspend fun installed():Set<String> = manager.getDownloadedModels(TranslateRemoteModel::class.java).awaitResult().map{it.language}.toSet()
+    suspend fun download(code:String){withTimeout(180_000L){manager.download(model(code),DownloadConditions.Builder().requireWifi().build()).awaitResult()}}
+    suspend fun remove(code:String){require(code!="ms");manager.deleteDownloadedModel(model(code)).awaitResult()}
     suspend fun translate(text:String,source:String,target:String,onDownloading:()->Unit):String{
-        require(source in setOf("ms","en")&&target in setOf("ms","en")&&source!=target)
+        require(source in languages&&target in languages&&source!=target)
         require(text.isNotBlank()&&text.length<=20000)
         val client=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
         try{
-            onDownloading()
-            withTimeout(120_000L){client.downloadModelIfNeeded(DownloadConditions.Builder().requireWifi().build()).awaitResult()}
+            val required=setOf(source,target)
+            if("ms" in required && "ms" !in installed()){onDownloading();download("ms")}
+            check(required.all{it in installed()||it=="en"}){"Download language packs in Voice Models"}
             return withTimeout(30_000L){client.translate(text).awaitResult()}.also{check(it.isNotBlank())}
         }finally{client.close()}
     }
