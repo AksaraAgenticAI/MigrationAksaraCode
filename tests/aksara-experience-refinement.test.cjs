@@ -120,3 +120,14 @@ test('Settings shares a single icon column and label baseline across account, Ad
  assert.match(entry,/AksaraIcon\("network",Modifier.size\(20.dp\)/);
  assert.doesNotMatch(entry,/ReactiveAdaptiveIcon/);
 });
+
+test('Dashboard Search migration preserves independent prayer zone input and crypto chart',()=>{
+ const detail=read('java/my/aksara/nativeapp/feature/today/TodayDetailWindows.kt');
+ const prayer=detail.slice(detail.indexOf('fun PrayerDetail('),detail.indexOf('fun MarketPriceChart('));
+ const crypto=detail.slice(detail.indexOf('fun CryptoDetail('),detail.indexOf('fun DevelopmentDetail('));
+ assert.match(prayer,/BasicTextField\(zoneInput/);
+ assert.doesNotMatch(prayer,/AksaraGlobalSearchField\(/);
+ assert.match(detail,/fun MarketPriceChart\(/);
+ assert.match(crypto,/AksaraGlobalSearchField\(search,\{search=it\}/);
+ assert.match(crypto,/MarketPriceChart\(prices\)/);
+});
