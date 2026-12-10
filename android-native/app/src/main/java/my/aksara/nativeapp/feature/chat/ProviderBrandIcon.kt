@@ -34,6 +34,10 @@ internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallba
         "crowllm" -> R.drawable.provider_crowllm
         "apisfreellm" -> R.drawable.provider_apisfreellm
         "kilo" -> R.drawable.provider_kilo
+        "ovhcloud" -> R.drawable.provider_ovhcloud
+        "pollinations" -> R.drawable.provider_pollinations
+        "grexlabs" -> R.drawable.provider_grexlabs
+        "llmfaucet" -> R.drawable.provider_llmfaucet
         "ai_horde" -> R.drawable.provider_ai_horde
         else -> 0
     }
@@ -50,6 +54,10 @@ internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallba
         "crowllm" -> R.bool.provider_favicon_crowllm
         "apisfreellm" -> R.bool.provider_favicon_apisfreellm
         "kilo" -> R.bool.provider_favicon_kilo
+        "ovhcloud" -> R.bool.provider_favicon_ovhcloud
+        "pollinations" -> R.bool.provider_favicon_pollinations
+        "grexlabs" -> R.bool.provider_favicon_grexlabs
+        "llmfaucet" -> R.bool.provider_favicon_llmfaucet
         "ai_horde" -> R.bool.provider_favicon_ai_horde
         else -> 0
     }
