@@ -123,8 +123,9 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   assert.match(voice,/if\(flatTheme && .*Modifier.hazeSource\(voiceScene\)/);
   assert.match(voice,/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(focus,/FLAG_BLUR_BEHIND/);
-  assert.match(focus,/isCrossWindowBlurEnabled/);
-  assert.match(focus,/removeCrossWindowBlurEnabledListener/);
+  assert.match(focus,/clearFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(focus,/LocalBackdrop provides backdrop/);
   assert.match(report,/AksaraNativeGlassDialog\(onDismissRequest/);
   assert.match(studio,/AksaraNativeGlassDialog\(onDismissRequest/);
