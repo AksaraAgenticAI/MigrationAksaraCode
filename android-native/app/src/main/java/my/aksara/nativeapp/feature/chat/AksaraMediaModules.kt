@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
@@ -940,9 +941,37 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 val startDp=(segment.timelineStartUs/1_000_000f*pixelsPerSecond).dp
                                 val lengthDp=((segment.timelineEndUs-segment.timelineStartUs)/1_000_000f*pixelsPerSecond).coerceAtLeast(1f).dp
                                 val label=remember(segment.assetUri,track.kind){queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name}
-                                Box(Modifier.offset(x=startDp,y=(lane*44).dp).width(lengthDp).height(44.dp).padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
-                                    .background(AksaraUnifiedGlass.primary.copy(alpha=if(selected).30f else .13f))
-                                    .aksaraMotionClick(selected=selected){selectTimelineSegment(track.id,segment.id)}.semantics{contentDescription=label},
+                                var dragDp by remember(segment.id,segment.timelineStartUs){mutableFloatStateOf(0f)}
+                                val moveClip by rememberUpdatedState<(Long)->Unit>({target->
+                                    val before=snapshot()
+                                    if(target!=segment.timelineStartUs){
+                                        val moved=runCatching{timelineStore.move(track.id,segment.id,target)}.getOrDefault(false)
+                                        if(moved){
+                                            undoStack.add(before);if(undoStack.size>30)undoStack.removeAt(0);redoStack.clear()
+                                            syncTimeline();selectTimelineSegment(track.id,segment.id)
+                                            AksaraHaptics.play(hapticView,AksaraHapticEvent.CONFIRM)
+                                        }else{
+                                            status="Clip could not be moved"
+                                            AksaraHaptics.play(hapticView,AksaraHapticEvent.REJECT)
+                                        }
+                                    }
+                                })
+                                val dragModifier=if(track.locked)Modifier else Modifier.pointerInput(segment.id,segment.timelineStartUs,pixelsPerSecond){
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart={dragDp=0f;AksaraHaptics.play(hapticView,AksaraHapticEvent.DRAG_START)},
+                                        onDragCancel={dragDp=0f},
+                                        onDragEnd={
+                                            val target=(segment.timelineStartUs+dragDp/pixelsPerSecond*1_000_000.0).toLong().coerceAtLeast(0L)
+                                            dragDp=0f;moveClip(target)
+                                        }
+                                    ){change,amount->
+                                        change.consume()
+                                        dragDp=(dragDp+amount.x/density).coerceIn(-startDp.value,timelineWidth.value-startDp.value)
+                                    }
+                                }
+                                Box(Modifier.offset(x=startDp+dragDp.dp,y=(lane*44).dp).width(lengthDp).height(44.dp).padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(AksaraUnifiedGlass.primary.copy(alpha=if(selected||dragDp!=0f).30f else .13f))
+                                    .then(dragModifier).aksaraMotionClick(selected=selected){selectTimelineSegment(track.id,segment.id)}.semantics{contentDescription=label},
                                     contentAlignment=Alignment.CenterStart){
                                     AksaraText(label,Modifier.padding(horizontal=4.dp),size=10f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
