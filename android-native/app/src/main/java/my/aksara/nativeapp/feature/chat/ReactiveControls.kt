@@ -248,6 +248,6 @@ internal fun ReactiveAdaptiveIcon(
     val short=when(status){"Backend unreachable"->"Unreachable";"Status unavailable"->"Unavailable";else->status}
     AksaraSettingsAlignedRow("Adaptive AI",onClick,value=short.takeIf{showStatus},valueColor=ProviderStatusPalette.color(status),
         modifier=Modifier.semantics{contentDescription="Adaptive AI";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}){
-        AksaraIcon("network",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+        AksaraIcon("adapter",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }
 }

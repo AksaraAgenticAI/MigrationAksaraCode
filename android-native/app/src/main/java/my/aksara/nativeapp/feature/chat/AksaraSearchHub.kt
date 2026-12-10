@@ -95,7 +95,7 @@ internal fun AksaraSearchHub(
     AksaraGlassModal(onClose = {back()}, preferredHeight = 720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             AksaraDialogHeader(
-                if(management)uiLabel("Session","Sesi") else uiLabel("Search","Carian"),
+                if(management)uiLabel("Session","Sesi") else uiLabel("Message","Mesej"),
                 onBack={back()}
             )
             Spacer(Modifier.height(13.dp))

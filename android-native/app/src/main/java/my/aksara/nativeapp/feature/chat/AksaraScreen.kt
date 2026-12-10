@@ -686,6 +686,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     var composerThinkingOpen by remember { mutableStateOf(false) }
     var composerThinkingClosing by remember { mutableStateOf(false) }
+    var composerThinkingPending by remember { mutableStateOf(false) }
     val thinkingMotionAllowed=aksaraMotionAllowed()
     fun dismissComposerThinking(){
         if(thinkingMotionAllowed)composerThinkingClosing=true else composerThinkingOpen=false
@@ -866,7 +867,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(requested: String) {
-        composerThinkingOpen=false;composerThinkingClosing=false
+        composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
         val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
@@ -931,15 +932,22 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
-    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen)
+    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen||composerThinkingPending)
     LaunchedEffect(imeOpen,screenActive){
-        if(!screenActive){composerThinkingOpen=false;composerThinkingClosing=false;composerFocused=false}
+        if(!screenActive){composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false;composerFocused=false}
         else if(previousComposerIme&&!imeOpen){
             if(draft.isEmpty()&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())focus.clearFocus()
         }
         previousComposerIme=imeOpen&&screenActive
     }
-    LaunchedEffect(composerExpanded,overlay){if(!composerExpanded||overlay!=null){composerThinkingOpen=false;composerThinkingClosing=false}}
+    LaunchedEffect(imeOpen,composerThinkingPending,screenActive,overlay){
+        if(!screenActive||overlay!=null)composerThinkingPending=false
+        else if(composerThinkingPending&&!imeOpen){
+            androidx.compose.runtime.withFrameNanos { }
+            composerThinkingOpen=true;composerThinkingPending=false
+        }
+    }
+    LaunchedEffect(composerExpanded,overlay){if(!composerExpanded||overlay!=null){composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false}}
     val composerRadius by androidx.compose.animation.core.animateDpAsState(
         if(composerExpanded)20.dp else 24.dp,
         animationSpec=if(aksaraMotionAllowed())androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=600f) else androidx.compose.animation.core.snap(),label="composer radius")
@@ -968,7 +976,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
                             Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{thinkingAnchorBottom=it.positionInRoot().y+it.size.height}) {
-                            LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            LazyColumn(Modifier.fillMaxSize().aksaraModalForeground(thinkingFocusVisible).testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
@@ -1114,13 +1122,16 @@ const val WelcomeText = "Good to see you, curious mind."
                                 if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
                             }
                             if(composerExpanded) Box{
-                                ComposerThinkingLabel(state.mode,ThinkingActivity.awaitingFirstReply(state)){composerThinkingOpen=!composerThinkingOpen}
+                                ComposerThinkingLabel(state.mode,ThinkingActivity.awaitingFirstReply(state)){
+                                    if(composerThinkingOpen||composerThinkingPending){composerThinkingPending=false;dismissComposerThinking()}
+                                    else {focus.clearFocus();keyboard?.hide();composerThinkingPending=true}
+                                }
                             }
                             }
                         },
                         editor={
                             BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
-                                .onFocusChanged{composerFocused=it.isFocused;if(it.isFocused)autoFollow=true}
+                                .onFocusChanged{composerFocused=it.isFocused;if(it.isFocused){autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false}}
                                 .semantics {contentDescription="Tulis mesej untuk Aksara A.I"}
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
@@ -1234,6 +1245,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
     onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null) {
     val ai=message.role!="user"
+    val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(message.text) else message.text
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
     val actions=if(showActions) buildList {
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
@@ -1250,8 +1262,8 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
-        val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 24.dp,style,
-            wide=studio||video,minimum=if(ai)220.dp else 170.dp)
+        val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
+            wide=studio||video,minimum=if(ai)220.dp else 112.dp)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
@@ -1299,10 +1311,10 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                     if(message.text.isEmpty() && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
                     } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) {
-                        AksaraText(message.text,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
+                        AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
-                            if(message.text.isNotEmpty()) NativeMarkdown(message.text,Modifier.fillMaxWidth())
+                            if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth())
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
                             if(video) AutonomousVideoCard(message.id)
                         }

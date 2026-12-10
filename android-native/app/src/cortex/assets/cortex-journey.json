@@ -49,7 +49,7 @@
   },
   {
     "question": "Apa Itu Adaptive AI Native?",
-    "answer": "Adaptive AI mengurus lapan provider teks built-in: Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live ialah voice, manakala AI Horde ialah image queue berasingan.\n\nBYOK dan Hybrid menambah polisi akses personal pada Brain sama. Ready tidak bermaksud Online; model, kuota, status sambungan dan kemampuan perlu dibuktikan melalui runtime."
+    "answer": "Adaptive AI mengurus laluan provider teks built-in yang layak seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live ialah voice, manakala AI Horde ialah image queue berasingan.\n\nBYOK dan Hybrid menambah polisi akses personal pada Brain sama. Ready tidak bermaksud Online; model, kuota, status sambungan dan kemampuan perlu dibuktikan melalui runtime."
   },
   {
     "question": "Apa Jadi Bila Gemini Gagal?",
@@ -57,7 +57,7 @@
   },
   {
     "question": "Apa Beza Mod Cahaya dan Gelap?",
-    "answer": "**Cahaya** fokus pada penjelasan jelas dan praktikal; **Gelap** mengutamakan kritik, premis, alternatif dan batas bukti. Kedua-duanya menggunakan Adaptive Thinking, bukan High Thinking sepanjang masa.\n\nSoalan mudah menggunakan bajet ringan, soalan teknikal biasa sederhana, dan audit atau research mendalam bajet lebih besar. Tahap sebenar bergantung pada model, jenis tugasan dan kemampuan provider.\n\nMod ini ialah strategi pemikiran, bukan warna wallpaper atau ikon."
+    "answer": "**Quick Thinking** untuk respons ringkas dan pantas; **Autonomous** menyesuaikan strategi berdasarkan niat, konteks dan kerumitan tugasan; **Deep Reasoning** memberi ruang analisis lebih mendalam. Cahaya dan Gelap ialah nama lama mod pemikiran, bukan nama semasa.\n\nSoalan mudah menggunakan bajet ringan, soalan teknikal biasa sederhana, dan audit atau research mendalam boleh menggunakan bajet lebih besar. Tahap sebenar bergantung pada model, kemampuan, kuota dan routing yang layak; mod bukan jaminan reasoning dalaman.\n\nThinking Mode berasingan daripada tema Light/Dark dan polisi akses Adaptive, BYOK atau Hybrid."
   },
   {
     "question": "Macam Mana Aksara Local Berfungsi?",
@@ -89,7 +89,7 @@
   },
   {
     "question": "Macam Mana Native Bridge Berfungsi?",
-    "answer": "**Native System Bridge** menghubungkan chat dengan capability Android yang benar-benar disokong, seperti pemerhatian sistem, Cortex/Linux inventory/probe, workspace dan Studio handoff. Ia bukan akses bebas kepada semua fail atau command.\n\nMCP pula berasingan: pengurusan server berada dalam Adaptive AI, dengan HTTPS, endpoint policy, allowlist, schema validation dan kelulusan jelas bagi setiap tool call. MCP tidak dipindahkan ke Linux."
+    "answer": "**Native System Bridge** menghubungkan chat dengan capability Android yang benar-benar disokong, seperti pemerhatian sistem, Cortex/Linux inventory/probe, workspace dan Studio handoff. Ia bukan akses bebas kepada semua fail atau command.\n\nMCP pula berasingan: pengurusan server berada dalam Attachments, dengan HTTPS, endpoint policy, allowlist, schema validation dan kelulusan jelas bagi setiap tool call. MCP tidak dipindahkan ke Linux."
   },
   {
     "question": "Apa Itu Aksara Intelligence V9?",
@@ -109,7 +109,7 @@
   },
   {
     "question": "Macam Mana Nak Semak Otak Aksara?",
-    "answer": "Evaluation & Benchmark berada dalam Main Chat Settings di bawah Memory & Privacy. Diagnostik melaporkan provider, model, latency, evidence dan request yang benar-benar direkodkan. MCP diurus melalui sambungan Adaptive AI; Skill Plugins dan Documents tersedia dalam attachment menu.\n\nSemak status runtime, bukan sekadar katalog. Penemuan model BYOK tidak membuktikan inferens berjaya."
+    "answer": "Evaluation & Benchmark berada dalam Main Chat Settings di bawah Memory & Privacy. Diagnostik melaporkan provider, model, latency, evidence dan request yang benar-benar direkodkan. MCP Plugins diurus melalui Attachments; Skill Plugins dan Documents tersedia dalam attachment menu.\n\nSemak status runtime, bukan sekadar katalog. Penemuan model BYOK tidak membuktikan inferens berjaya."
   },
   {
     "question": "Apa Fungsi Studio dan Deep Research?",
@@ -149,7 +149,7 @@
   },
   {
     "question": "Apa Itu Adaptive AI?",
-    "answer": "**Adaptive AI** menggabungkan lapan provider teks: Gemini, Groq, Cloudflare Workers AI, OpenRouter, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM. AI Horde ialah provider kesembilan khusus untuk queue imej, bukan streaming chat.\n\nLapan enjin teks berkongsi identiti dan konteks yang dibenarkan melalui Aksara Shared Brain. Model dipilih secara adaptif, bukan semata-mata ikut giliran. Ready bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai."
+    "answer": "**Adaptive AI** menggabungkan laluan provider teks seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM. AI Horde ialah laluan berasingan khusus untuk queue imej, bukan streaming chat.\n\nEnjin teks berkongsi identiti dan konteks yang dibenarkan melalui Aksara Shared Brain. Model dipilih secara adaptif, bukan semata-mata ikut giliran. Ready bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai."
   },
   {
     "question": "Apa Beza Aksara Local Dengan Gemini?",

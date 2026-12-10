@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-07",
+  "updated": "2026-12-10",
   "policy": {
     "scope": "bundled-offline-curated",
     "memory_default": true,
@@ -49,9 +49,9 @@
         "kilo gateway"
       ],
       "facts": [
-        "Adaptive menyediakan lapan provider teks built-in: Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live dan AI Horde bukan provider chat teks.",
+        "Adaptive menyediakan laluan provider teks built-in yang layak seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live dan AI Horde bukan provider chat teks.",
         "Routing ikut kemampuan, akses, kuota, privasi dan bukti runtime. BYOK menggunakan credential personal; Hybrid memilih akses berdasarkan polisi. Ready bukan bukti Online.",
-        "Alibaba Cloud ialah Incoming sahaja; bukan provider berbayar aktif dalam build ini."
+        "Alibaba Cloud ialah Incoming, bukan laluan aktif. ChatGPT Plus ialah sambungan pilihan dengan autentikasi sah; status sebenar perlu disemak daripada runtime. FreeAPILLM ialah endpoint alternatif APIsFreeLLM untuk soalan awam tanpa konteks peribadi; bukan provider atau kuota baharu. Status inferens sebenar mesti berdasarkan bukti runtime."
       ]
     },
     {

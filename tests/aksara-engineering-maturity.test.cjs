@@ -321,7 +321,9 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[^\n]+\)\{open\("voice-menu"\)\}/);
   assert.match(s,/"voice"->open\("voice-permission"\)/);
   const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
-  assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{composerThinkingOpen=!composerThinkingOpen\}/);
+  assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{\s*if\(composerThinkingOpen\|\|composerThinkingPending\)\{composerThinkingPending=false;dismissComposerThinking\(\)\}\s*else \{focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true\}/);
+  assert.match(s,/LaunchedEffect\(imeOpen,composerThinkingPending,screenActive,overlay\)\{\s*if\(!screenActive\|\|overlay!=null\)composerThinkingPending=false\s*else if\(composerThinkingPending&&!imeOpen\)\{\s*androidx\.compose\.runtime\.withFrameNanos \{ \}\s*composerThinkingOpen=true;composerThinkingPending=false/);
+  assert.match(s,/\.onFocusChanged\{composerFocused=it\.isFocused;if\(it\.isFocused\)\{autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false\}\}/);
   assert.match(s,/ComposerThinkingPopover\(state,onRefresh,onDismiss=/);
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
  assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
@@ -367,7 +369,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.equal((c.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  assert.match(c,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  assert.match(c,/enabled=enabled,singleLine=true/);
- assert.match(chat,/adaptiveMessageWidth\(message.text/);
+ assert.match(chat,/adaptiveMessageWidth\(displayText/);
  assert.match(agent,/adaptiveMessageWidth\(value,cap/);
  assert.match(agent,/AksaraGlassSurface\([\s\S]*?role=LiquidGlassRole\.Bubble/);
  assert.match(metrics,/messageNeedsWideLayout/);

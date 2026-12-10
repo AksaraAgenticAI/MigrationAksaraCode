@@ -109,7 +109,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(today,/gestureMessage="Refreshing Data"/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
- for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","Intelligence with Identity.","An adaptive intelligence ecosystem built around creativity, technology and human thinking.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","Adaptive AI","An adaptive intelligence ecosystem built around creativity, technology and human thinking.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
@@ -151,7 +151,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(providers,/filterNot\{it=="ai_horde"\}/);
  assert.match(providers,/reasonText!=summary/);
  const chatBubble=read("feature/chat/AksaraScreen.kt");
- assert.match(chatBubble,/minimum=if\(ai\)220\.dp else 170\.dp/);
+ assert.match(chatBubble,/minimum=if\(ai\)220\.dp else 112\.dp/);
  assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);
  assert.match(providers,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
  assert.match(providers,/AksaraText\("Agentic AI"/);

@@ -1,6 +1,8 @@
 # Aksara AI
 
-**A native Android ecosystem for artificial intelligence, Linux workstations, research, creativity and everyday tools.**
+**A native Android ecosystem for adaptive intelligence, Linux workstations, research, creativity and everyday tools.**
+
+Adaptive AI selects eligible inference routes according to task, context, capability and observed health rather than a fixed number of providers. ChatGPT Plus is optional authenticated access; Alibaba Cloud is Incoming. Local inference depends on installed models and runtime validation. The existing APIsFreeLLM adapter can use its documented alternate domain for eligible standalone public text only after connection failure, without separate quota or provider identity. Studio retains its existing image engines.
 
 Aksara AI brings conversational AI, local intelligence, developer tooling and multimedia into a single Android application, with a dedicated gateway for cloud services. Developed by Shaiful Ridhwan.
 
@@ -10,7 +12,7 @@ Aksara AI brings conversational AI, local intelligence, developer tooling and mu
 
 | Area | Source-level capabilities |
 | --- | --- |
-| Aksara Intelligence | Multi-provider chat, streaming, context management, deep research, local knowledge, history and privacy controls. |
+| Aksara Intelligence | Capability-based adaptive chat, streaming, context management, deep research, local knowledge, history and privacy controls. |
 | Local intelligence | Bundled multilingual E5-Small ONNX embeddings, semantic retrieval and separate local inference, speech and knowledge-graph modules. Local generative and speech runtime availability depends on supported integration, models and verification. |
 | Tools and extensions | Skill Plugins, MCP integration and native Android capabilities, subject to permissions and runtime availability. |
 | Voice and vision | Voice interaction, Camera Vision, Photos (images/video), Documents (documents/audio), Skill Plugins and MCP Plugins. Camera capture still requires physical-device acceptance. |

@@ -50,3 +50,19 @@ test("APIsFreeLLM and Kilo are anonymous OpenAI-compatible chat and SSE routes",
   if(oldFallback===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=oldFallback;
  }
 });
+
+test("APIsFreeLLM alternate endpoint shares provider identity and never retries quota",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const old=process.env.AKSARA_FREE_FALLBACKS, original=global.fetch;
+ try {
+  process.env.AKSARA_FREE_FALLBACKS="true";
+  let urls=[];
+  global.fetch=async(url,opts)=>{urls.push(url);assert.equal(opts.headers.Authorization,undefined);return urls.length===1?new Response("bad gateway",{status:502}):Response.json({model:"free-ai",choices:[{message:{content:"OK"},finish_reason:"stop"}]});};
+  const result=await Router.complete({system:"BM",question:"Public test",history:[],only:["apisfreellm"],nativeTransport:true,allowAlternateEndpoint:true,maxTokens:512,synthetic:false,observeRuntime:false});
+  assert.equal(result.provider,"apisfreellm");
+  assert.deepEqual(urls,["https://api.apisfreellm.com/v1/chat/completions","https://api.freeapillm.com/v1/chat/completions"]);
+  urls=[];global.fetch=async(url)=>{urls.push(url);return new Response("quota",{status:429,headers:{"retry-after":"60"}});};
+  await Router.complete({system:"BM",question:"Public test",history:[],only:["apisfreellm"],nativeTransport:true,allowAlternateEndpoint:true,maxTokens:512,observeRuntime:false});
+  assert.deepEqual(urls,["https://api.apisfreellm.com/v1/chat/completions"]);
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});

@@ -92,14 +92,16 @@ internal object AksaraIntelligenceV8 {
         }
         return buildString{
             append("**Kemampuan Aksara dalam build ini**\n\n")
-            append(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Chat | Linux · Cortex Ubuntu ARM64\n" else "Chat | Linux\n")
+            append(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Chat | Code · Cortex Ubuntu ARM64\n" else "Chat | Code\n")
             append(if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Native Core aktif dalam build.\n\n" else "Native Core tidak diaktifkan dalam build.\n\n")
             append("**Modul yang direkodkan dalam APK**\n")
             entries(raw).filter{it.id!="forge"}.forEach{append("- "+it.title+"\n")}
             append("\n**Provider dan tools (snapshot semasa)**\n")
             if(state.capabilities.isEmpty())append("Manifest gateway belum tersedia.\n")
             else state.capabilities.distinctBy{it.provider to it.name}.forEach{append("- "+it.provider+" · "+it.name+": "+(if(it.configured)"Configured" else "Not enabled")+"\n")}
-            append("\nAlibaba Cloud: Incoming. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
+            append("\nAdaptive AI memilih laluan berdasarkan kemampuan, konteks dan status sebenar, bukan bilangan tetap.\n")
+            state.providers.filter{it.first!="backend"}.distinctBy{it.first}.forEach{(id,status)->append("- "+(ProviderIdentity.of(id)?.name?:id)+": "+status+"\n")}
+            append("\nChatGPT Plus: sambungan pilihan yang memerlukan akses sah. Alibaba Cloud: Incoming. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
         }
     }
     /** Only complete, independent registry questions may bypass provider inference as a batch. */

@@ -5,7 +5,19 @@ import org.json.JSONArray
 
 internal data class LocalJourneyEntry(val question:String,val answer:String,val group:String)
 internal data class PhilosophyQuote(val question:String,val author:String,val work:String,val translation:String,val url:String,val category:String){
-    val answer:String get()="“"+translation+"”\n\n"+author+" · "+work+" · [Source]("+url+")"
+    val answer:String get()="“"+translation+"”\n\n"+author+" • [Source]("+url+")"
+}
+// Compact legacy quote footers on display only; persisted text and source URLs are unchanged.
+internal fun compactPhilosophyAttribution(text:String):String {
+    val split=text.lastIndexOf("\n\n")
+    if(split<0)return text
+    val footer=text.substring(split+2)
+    val source=footer.lastIndexOf(" · [Source](")
+    if(source<0||!footer.endsWith(")"))return text
+    val attribution=footer.substring(0,source)
+    val author=attribution.substringBefore(" · ").trim()
+    if(author.isBlank()||!attribution.contains(" · "))return text
+    return text.substring(0,split+2)+author+" • "+footer.substring(source+3)
 }
 internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     val quotes=JSONArray(context.assets.open("philosophy-journey.json").bufferedReader().use{it.readText()})

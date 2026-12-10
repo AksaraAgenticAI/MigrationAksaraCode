@@ -433,19 +433,34 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
-                suspend fun captureOwnerMemory(){
                 val memoryQuestion=if(localOnly)LocalChatRoute.question(question) else question
+                val explicitMemorySave=!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)
+                var memoryWriteFailed=false
+                suspend fun captureOwnerMemory(){
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(memoryQuestion) && !memoryQuestion.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
                     val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,memoryQuestion)
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
                         savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
                         try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
-                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")}}
+                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old;memoryWriteFailed=true;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")}}
                     }
                 }
                 }
                 captureOwnerMemory()
+                if(explicitMemorySave){
+                    val expected=AksaraMemoryProfile.learn("",memoryQuestion)
+                    val saved=expected.isNotBlank()&&expected.lines().all{it in savedContext.memoryNotes.lines()}
+                    val reply=when {
+                        !contextReadable||!savedContext.memoryEnabled->"Memori tidak tersedia atau dimatikan. Tiada maklumat disimpan."
+                        memoryWriteFailed->"Aku tidak dapat menyimpan memori ini. Cuba semula atau semak Memory & Privacy."
+                        saved->"Disimpan dalam memori Aksara:\n"+expected.lines().joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nHanya butiran yang disahkan oleh penghurai memori disimpan."
+                        else->"Maklumat ini belum disimpan. Gunakan arahan ingatan yang jelas dan maklumat bukan sensitif; maklumat yang tidak disokong tidak disimpan secara automatik."
+                    }
+                    val model="native-profile-capture-v1"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
                 val profileRecall=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
                     AksaraMemoryProfile.recall(if(localOnly)LocalChatRoute.question(question) else question,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
                 if(profileRecall!=null){

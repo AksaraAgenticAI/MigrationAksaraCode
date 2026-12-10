@@ -28,3 +28,6 @@ Root cause first; recursively trace dependencies and call chains; inspect histor
  
 ## Non-negotiable boundaries
 Zero Forge UI/APK footprint. Preserve the existing global UI contract, unified intelligence architecture, Cortex runtime, privacy/consent boundaries and Workstation → Cortex → APK ownership. No new external credentials, network probes, production traffic, third-party tooling, release behavior or permission expansion without justified scope and appropriate approval. Do not add tools solely for their names. No automated mutation of locked policy, auto-merge, or bypassing existing checks. No secrets, private logs or user content in evidence. Keep analysis read-only until implementation is authorized. No blind deletion of fallbacks, JNI/reflection entrypoints, generated assets or vendor code.
+
+## Adaptive AI identity and external routes
+Product identity is Adaptive AI, not a fixed provider count. Runtime knowledge must distinguish configured, verified, unavailable, and planned capabilities; retain historical evidence without presenting it as current. Anonymous additions are fallback-only, require documented permission and verified inference before activation, preserve quotas and provenance, and never introduce a parallel memory or routing engine. Studio experiments preserve watermark, dimensions, privacy and actual provider attribution.
