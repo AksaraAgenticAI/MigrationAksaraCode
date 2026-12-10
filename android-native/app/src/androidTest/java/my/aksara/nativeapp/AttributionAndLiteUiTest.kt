@@ -160,6 +160,23 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithTag("send-glass-button").assertIsEnabled()
     }
 
+    @Test fun thinkingAndProviderPanelsRemainAboveSuggestions() {
+        compose.setContent {
+            AksaraScreen(ChatState(loaded=true,mode="adaptive"),attachmentName="fixture.txt")
+        }
+        compose.onNodeWithTag("thinking-glass-button").performClick()
+        compose.onNodeWithTag("thinking-mode-panel").assertIsDisplayed()
+        compose.onNodeWithTag("thinking-provider-panel").assertIsDisplayed()
+        compose.onNodeWithText("BYOK").assertExists()
+        compose.onNodeWithText("Hybrid").assertExists()
+        compose.onNodeWithText("Automatically adjusts reasoning depth.").assertDoesNotExist()
+        val thinking=compose.onNodeWithTag("thinking-mode-panel").fetchSemanticsNode().boundsInRoot
+        val provider=compose.onNodeWithTag("thinking-provider-panel").fetchSemanticsNode().boundsInRoot
+        val suggestions=compose.onNodeWithTag("thinking-suggestion-row").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("Thinking and provider must be visually separated",thinking.bottom<=provider.top)
+        org.junit.Assert.assertTrue("Provider must not overlap suggestions",provider.bottom<=suggestions.top)
+    }
+
     @Test fun smartComposerIdleAndTypingKeepVoiceAndConditionalSend() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
         val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
