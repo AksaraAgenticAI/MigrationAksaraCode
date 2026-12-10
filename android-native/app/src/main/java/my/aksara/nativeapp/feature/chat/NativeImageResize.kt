@@ -23,6 +23,7 @@ internal object NativeImageResize {
     }
     suspend fun execute(context:Context,id:String,input:AutonomousInlineInput,edge:Int,emit:(String,String)->Unit):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id&&edge in 64..2048)
+        require(NativeResourceGovernor.allowExtraWork(context)){"Device resources restricted"}
         val base=File(context.filesDir,"autonomous-artifacts").apply{mkdirs()}
         require(base.isDirectory&&!Files.isSymbolicLink(base.toPath()))
         val dir=File(base,id);require(dir.mkdir()&&dir.canonicalFile.parentFile==base.canonicalFile)
