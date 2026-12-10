@@ -91,8 +91,6 @@ internal object OfflineSpeechModels {
             chunks.forEachIndexed{index,chunk->
                 currentCoroutineContext().ensureActive()
                 check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
-                // Ignore a sub-100ms tail only after a preceding complete chunk.
-                if(chunk.size<1600&&index>0)return@forEachIndexed
                 val pcm=if(chunk.size<1600)chunk.copyOf(1600)else chunk
                 val flag=AtomicBoolean(false)
                 val text=coroutineScope{
@@ -104,8 +102,10 @@ internal object OfflineSpeechModels {
                         }
                     }
                 }?:error("Offline transcription failed at segment "+(index+1))
-                if(output.isNotEmpty())output.append('\n')
-                output.append(text)
+                if(text.isNotBlank()){
+                    if(output.isNotEmpty())output.append('\n')
+                    output.append(text)
+                }
                 check(output.length<=20000){"Transcript exceeds 20,000 characters"}
                 onProgress(index+1,chunks.size)
             }
