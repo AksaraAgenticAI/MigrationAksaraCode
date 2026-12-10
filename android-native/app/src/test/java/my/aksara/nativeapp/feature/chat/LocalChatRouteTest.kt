@@ -54,6 +54,10 @@ class LocalChatRouteTest {
         assertEquals("gemini",AdaptiveMenuRoutes.detailId(detail))
         assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(detail))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.FREE))
+        assertEquals(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS))
+        assertEquals(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT))
+        assertTrue(AdaptiveMenuRoutes.isChatGpt(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
     }
 
