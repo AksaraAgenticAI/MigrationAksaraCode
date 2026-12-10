@@ -104,3 +104,19 @@ test('Approved UI label removals and centered voice headings remain enforced',()
  }
  assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
 });
+
+test('Quote continuation is visible for restored and newly selected quote messages without creating fake turns',()=>{
+ const screen=read(chat+'AksaraScreen.kt');
+ assert.match(screen,/state.messages.lastOrNull\(\)\?\.model=="local-philosophy-quote"\) "Quote Filsafat" else state.nextJourney/);
+ assert.match(screen,/if\(nextJourney=="Quote Filsafat"\)open\("quote-library"\) else onJourney\(nextJourney\)/);
+});
+test('Settings shares a single icon column and label baseline across account, Adaptive and regular entries',()=>{
+ const settings=read(chat+'AksaraCustomize.kt'),account=read(chat+'AksaraLocalAccount.kt'),adaptive=read(chat+'ReactiveControls.kt');
+ assert.match(settings,/fun AksaraSettingsAlignedRow/);
+ assert.match(settings,/Box\(Modifier.size\(20.dp\),contentAlignment=Alignment.Center\)\{icon\(\)\}/);
+ assert.match(account,/AksaraSettingsAlignedRow\(uiLabel\("Account","Akaun"\)/);
+ const entry=adaptive.slice(adaptive.indexOf('fun AdaptiveEntryRow'));
+ assert.match(entry,/AksaraSettingsAlignedRow\("Adaptive AI"/);
+ assert.match(entry,/AksaraIcon\("network",Modifier.size\(20.dp\)/);
+ assert.doesNotMatch(entry,/ReactiveAdaptiveIcon/);
+});
