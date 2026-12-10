@@ -867,7 +867,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(requested: String) {
-        composerThinkingOpen=false;composerThinkingClosing=false
+        composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
         val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
@@ -976,7 +976,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
                             Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{thinkingAnchorBottom=it.positionInRoot().y+it.size.height}) {
-                            LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            LazyColumn(Modifier.fillMaxSize().aksaraModalForeground(thinkingFocusVisible).testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
