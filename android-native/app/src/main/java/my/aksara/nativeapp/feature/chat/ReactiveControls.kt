@@ -246,11 +246,8 @@ internal fun ReactiveAdaptiveIcon(
 @Composable internal fun AdaptiveEntryRow(state:ChatState,showStatus:Boolean,onClick:()->Unit){
     val status=ProviderConnectionStatus.label(state.providers)
     val short=when(status){"Backend unreachable"->"Unreachable";"Status unavailable"->"Unavailable";else->status}
-    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick)
-        .semantics{contentDescription="Adaptive AI";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}
-        .padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        ReactiveAdaptiveIcon(active=state.providerRefreshing||state.busy,motionVisible=true,modifier=Modifier.size(20.dp))
-        AksaraText("Adaptive AI",Modifier.weight(1f),size=13f,weight=500)
-        if(showStatus)AksaraText(short,size=10.5f,color=ProviderStatusPalette.color(status))
+    AksaraSettingsAlignedRow("Adaptive AI",onClick,value=short.takeIf{showStatus},valueColor=ProviderStatusPalette.color(status),
+        modifier=Modifier.semantics{contentDescription="Adaptive AI";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}){
+        AksaraIcon("network",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }
 }
