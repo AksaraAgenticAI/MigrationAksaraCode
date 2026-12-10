@@ -1013,7 +1013,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     WorkspaceHeaderIcon("menu","Dashboard",{focus.clearFocus();keyboard?.hide();onOpenToday()})
                     WorkspaceHeaderIcon("search","Search",{open("search-hub")})
                     AksaraWorkspaceSwitch(false,Modifier.weight(1f))
-                    WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
+                    WorkspaceHeaderIcon("grid","Aksara HUB",{open("portal")})
                     WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }
                 WorkspaceLiveActivity(false,state,onStop)
