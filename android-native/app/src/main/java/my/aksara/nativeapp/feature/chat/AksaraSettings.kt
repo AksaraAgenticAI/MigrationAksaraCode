@@ -162,7 +162,7 @@ internal fun AksaraSettings(
                                     AksaraButton(uiLabel("Open Voice & select device","Buka Voice & pilih peranti"),onVoice,
                                         Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
                                     Spacer(Modifier.height(8.dp))
-                                    SettingsLabel(uiLabel("Captions","Kapsyen"))
+                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Captions","Kapsyen"))}
                                     AksaraGlobalSelector(listOf("On","Off"),if(captions)"On" else "Off"){choice->
                                         captions=choice=="On"
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
