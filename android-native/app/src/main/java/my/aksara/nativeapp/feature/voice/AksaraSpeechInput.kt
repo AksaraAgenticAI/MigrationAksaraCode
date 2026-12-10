@@ -35,6 +35,7 @@ internal class AksaraSpeechInput(private val context:Context){
         if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){
             error="On-device speech recognition is unavailable on this device";return false
         }
+        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
         val token=++generation
         owner=purpose;partial="";level=0f;stopping=false;result=onResult
         try{
@@ -95,5 +96,6 @@ internal class AksaraSpeechInput(private val context:Context){
         val engine=recognizer;recognizer=null
         owner=null;partial="";level=0f;stopping=false;result=null
         engine?.let{runCatching{it.cancel()};runCatching{it.destroy()}}
+        VoiceCaptureOwner.lease.release(this)
     }
 }
