@@ -65,6 +65,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                     modifier=Modifier.align(Alignment.Center).fillMaxWidth(.84f).fillMaxHeight())
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=26.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp).graphicsLayer { scaleY=1f+.18f*micPulse },AksaraThemeState.foreground.copy(alpha=.72f))
+                    if(!preview && state.phase=="error")AksaraText(state.message,size=11f,color=AksaraSemanticColour.error)
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
                         Spacer(Modifier.height(8.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=AksaraGlassTokens.controlRadius,blur=12.dp) {
@@ -206,12 +207,16 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             voiceDialog=null
                         }
                         Spacer(Modifier.height(6.dp))
+                        var diagnostics by remember{mutableStateOf(false)}
+                        AksaraButton(if(diagnostics)"Hide diagnostics" else "Audio diagnostics",{diagnostics=!diagnostics},Modifier.fillMaxWidth(),height=36.dp)
+                        if(diagnostics){
                         AksaraText("PCM MIC 16 kHz · output 24 kHz · bingkai "+state.captureFrameMs+"ms",
                             size=10f,color=AksaraColors.muted)
                         AksaraText("AEC "+(if(state.echoCancellation)"ON" else "Belum tersedia")+
                             " · Noise "+(if(state.noiseSuppression)"ON" else "Belum tersedia")+
                             " · Aras MIC "+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
+                        }
                     } else if(modePicker){
                         my.aksara.nativeapp.feature.chat.ThinkingModeSelector(mode,onMode=onMode)
                     } else {
