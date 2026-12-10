@@ -52,9 +52,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     AksaraGlobalSearchField(
         value=query,
         onValueChange={query=it.take(100)},
-        placeholder="",
         modifier=Modifier.fillMaxWidth(),
-        height=52.dp,
         contentDescription="Cari karya"
     )
     if(error!=null)AksaraText(error.orEmpty(),size=11f,color=Color(0xffffaa9d))
