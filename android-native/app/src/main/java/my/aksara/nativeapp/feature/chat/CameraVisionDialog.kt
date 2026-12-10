@@ -71,8 +71,7 @@ import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -140,7 +139,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
+    val hapticView=LocalView.current
     val executor = remember(context) { ContextCompat.getMainExecutor(context) }
     var permitted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var mic by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
@@ -802,7 +801,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         if (special != null) {
             if (cameraProvider?.isBound(special) != true) return
         } else if (cameraProvider?.isBound(boundUseCase) != true) return
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        AksaraHaptics.play(hapticView,AksaraHapticEvent.CONFIRM)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
         if (mode == CameraUltimateMode.RAW_BURST) {
             val photo = capture ?: return
