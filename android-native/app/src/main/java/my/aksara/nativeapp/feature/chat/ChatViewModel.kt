@@ -455,7 +455,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         !contextReadable||!savedContext.memoryEnabled->"Memori tidak tersedia atau dimatikan. Tiada maklumat disimpan."
                         memoryWriteFailed->"Aku tidak dapat menyimpan memori ini. Cuba semula atau semak Memory & Privacy."
                         saved->"Disimpan dalam memori Aksara:\n"+expected.lines().joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nHanya butiran yang disahkan oleh penghurai memori disimpan."
-                        else->"Maklumat ini belum disimpan. Gunakan format nama dan umur, nama aku, projek utama atau pilihan bahasa; maklumat yang tidak disokong tidak disimpan secara automatik."
+                        else->"Maklumat ini belum disimpan. Gunakan arahan ingatan yang jelas dan maklumat bukan sensitif; maklumat yang tidak disokong tidak disimpan secara automatik."
                     }
                     val model="native-profile-capture-v1"
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
