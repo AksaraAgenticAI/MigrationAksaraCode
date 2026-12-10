@@ -25,6 +25,13 @@ import android.text.SpannableString
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -861,6 +868,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         var importMenu by remember{mutableStateOf(false)}
         var addTrackMenu by remember{mutableStateOf(false)}
         var scale by remember{mutableStateOf(12f)}
+        var playheadMs by remember{mutableLongStateOf(0L)}
+        var playing by remember{mutableStateOf(player.isPlaying)}
+        val hapticView=LocalView.current
+        LaunchedEffect(player){while(true){playheadMs=player.currentPosition.coerceAtLeast(0L);playing=player.isPlaying;kotlinx.coroutines.delay(if(playing)100L else 250L)}}
         AksaraGlassSurface(Modifier.fillMaxWidth().aspectRatio(16f/9f),radius=18.dp,blur=4.dp,border=Color.Transparent){
             if(timelineProject.durationUs>0L)AndroidView(factory={ctx->PlayerView(ctx).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
             else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){AksaraText("No media",size=13f,color=AksaraSemanticColour.secondary)}
@@ -868,14 +879,14 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Spacer(Modifier.height(9.dp))
         MediaAction("Import Media",{importMenu=!importMenu},Modifier.fillMaxWidth())
         if(importMenu)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            MediaAction("Video",{importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
-            MediaAction("Image",{importTargetTrackId=null;importTargetKind=TrackKind.IMAGE;imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
-            MediaAction("Audio",{importTargetTrackId=null;importTargetKind=TrackKind.AUDIO;audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
+            MediaAction("Video",{importMenu=false;importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
+            MediaAction("Image",{importMenu=false;importTargetTrackId=null;importTargetKind=TrackKind.IMAGE;imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
+            MediaAction("Audio",{importMenu=false;importTargetTrackId=null;importTargetKind=TrackKind.AUDIO;audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             MediaAction("Undo",::undo,Modifier.weight(1f),enabled=undoStack.isNotEmpty())
             MediaAction("Redo",::redo,Modifier.weight(1f),enabled=redoStack.isNotEmpty())
-            MediaAction(if(player.isPlaying)"Pause" else "Play",{if(player.isPlaying)player.pause() else player.play()},Modifier.weight(1f),enabled=timelineProject.durationUs>0L)
+            MediaAction(if(playing)"Pause" else "Play",{if(player.isPlaying)player.pause() else player.play()},Modifier.weight(1f),enabled=timelineProject.durationUs>0L)
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -883,38 +894,77 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             MediaAction("−",{scale=(scale/1.5f).coerceAtLeast(6f)},Modifier.width(44.dp))
             MediaAction("+",{scale=(scale*1.5f).coerceAtMost(48f)},Modifier.width(44.dp))
         }
-        timelineProject.tracks.forEach { track ->
-            Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Column(Modifier.width(96.dp)) {
-                    AksaraText(track.name,size=10f,weight=650,color=AksaraUnifiedGlass.primary)
-                    Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
-                        if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO) AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.muted)"Unmute track" else "Mute track"},icon=if(track.muted)"track-muted" else "speaker",height=44.dp,iconSize=18.dp)
-                        AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.locked)"Unlock track" else "Lock track"},icon=if(track.locked)"track-lock" else "track-unlock",height=44.dp,iconSize=18.dp)
+        // A single horizontally scrolling coordinate system keeps ruler, tracks and playhead aligned.
+        val projectSeconds=(timelineProject.durationUs/1_000_000f).coerceAtLeast(1f)
+        val pixelsPerSecond=minOf(scale,12000f/projectSeconds)
+        val timelineWidth=(projectSeconds*pixelsPerSecond).coerceAtLeast(220f).dp
+        val timelineScroll=rememberScrollState()
+        val rowHeight=76.dp
+        val cursor=(playheadMs*speed/1000f*pixelsPerSecond).coerceIn(0f,timelineWidth.value)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Column(Modifier.width(96.dp)){
+                Box(Modifier.fillMaxWidth().height(32.dp),contentAlignment=Alignment.CenterStart){
+                    AksaraText("Tracks",size=11f,color=AksaraSemanticColour.secondary)
+                }
+                timelineProject.tracks.forEach{track->
+                    Column(Modifier.fillMaxWidth().height(rowHeight).padding(vertical=3.dp),verticalArrangement=Arrangement.Center){
+                        AksaraText(track.name,size=11f,weight=650,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                            if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO)AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.muted)"Unmute track" else "Mute track"},icon=if(track.muted)"track-muted" else "speaker",height=44.dp,iconSize=18.dp)
+                            AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.locked)"Unlock track" else "Lock track"},icon=if(track.locked)"track-lock" else "track-unlock",height=44.dp,iconSize=18.dp)
+                        }
                     }
                 }
-                Row(Modifier.weight(1f).height(48.dp).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
-                    var cursorUs=0L
-                    track.segments.sortedBy{it.timelineStartUs}.forEach { segment ->
-                        val gap=(segment.timelineStartUs-cursorUs).coerceAtLeast(0L)
-                        if(gap>0L) Spacer(Modifier.width((gap/1_000_000f*scale).coerceAtLeast(2f).dp))
-                        val selected=selectedTrackId==track.id&&selectedSegmentId==segment.id
-                        val segmentWidth=((segment.timelineEndUs-segment.timelineStartUs)/1_000_000f*scale).coerceIn(64f,220f)
-                        MediaAction((queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name).take(16),{selectTimelineSegment(track.id,segment.id)},Modifier.width(segmentWidth.dp),enabled=!selected)
-                        cursorUs=segment.timelineEndUs
+            }
+            Box(Modifier.weight(1f).horizontalScroll(timelineScroll)){
+                Column(Modifier.width(timelineWidth)){
+                    val tickSeconds=kotlin.math.ceil(52f/pixelsPerSecond).toInt().coerceAtLeast(1)
+                    Box(Modifier.fillMaxWidth().height(32.dp).pointerInput(timelineProject.durationUs,speed,pixelsPerSecond){
+                        detectTapGestures{point->
+                            val seconds=point.x/density/pixelsPerSecond
+                            val target=(seconds*1000f/speed).toLong().coerceIn(0L,(timelineProject.durationUs/speed/1000L).toLong().coerceAtLeast(0L))
+                            player.seekTo(target);playheadMs=target
+                            AksaraHaptics.play(hapticView,AksaraHapticEvent.SELECTION)
+                        }
+                    }){
+                        for(tick in 0..(projectSeconds/tickSeconds).toInt().coerceAtMost(250)){
+                            AksaraText(formatMediaTime(tick.toLong()*tickSeconds*1000L),Modifier.offset(x=(tick*tickSeconds*pixelsPerSecond).dp),size=9f,color=AksaraSemanticColour.secondary,tabularNums=true)
+                        }
                     }
-                    if(track.segments.isEmpty()) AksaraText("Empty",size=9f,color=AksaraUnifiedGlass.secondary)
+                    timelineProject.tracks.forEach{track->
+                        Box(Modifier.fillMaxWidth().height(rowHeight).padding(vertical=7.dp).clip(RoundedCornerShape(9.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=.05f))){
+                            track.segments.forEach{segment->
+                                val selected=selectedTrackId==track.id&&selectedSegmentId==segment.id
+                                val startDp=(segment.timelineStartUs/1_000_000f*pixelsPerSecond).dp
+                                val lengthDp=((segment.timelineEndUs-segment.timelineStartUs)/1_000_000f*pixelsPerSecond).coerceAtLeast(1f).dp
+                                val label=remember(segment.assetUri,track.kind){queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name}
+                                Box(Modifier.offset(x=startDp).width(lengthDp).fillMaxHeight().padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(AksaraUnifiedGlass.primary.copy(alpha=if(selected).30f else .13f))
+                                    .aksaraMotionClick(selected=selected){selectTimelineSegment(track.id,segment.id)}.semantics{contentDescription=label},
+                                    contentAlignment=Alignment.CenterStart){
+                                    AksaraText(label,Modifier.padding(horizontal=4.dp),size=10f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+                val playheadInk=AksaraSemanticColour.information
+                Canvas(Modifier.matchParentSize()){
+                    val x=cursor.dp.toPx().coerceIn(0f,size.width)
+                    drawLine(playheadInk,Offset(x,0f),Offset(x,size.height),strokeWidth=2.dp.toPx())
                 }
             }
         }
         MediaAction("Add Track",{addTrackMenu=!addTrackMenu},Modifier.fillMaxWidth())
         if(addTrackMenu)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            MediaAction("Video",{recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
-            MediaAction("Audio",{recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
-            MediaAction("Text",{recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
-            MediaAction("Image",{recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
+            MediaAction("Video",{addTrackMenu=false;recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
+            MediaAction("Audio",{addTrackMenu=false;recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
+            MediaAction("Text",{addTrackMenu=false;recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
+            MediaAction("Image",{addTrackMenu=false;recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
         }
         val timelineDurationMs=(timelineProject.durationUs/speed/1000L).toFloat().coerceAtLeast(1f)
-        Slider(value=player.currentPosition.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={player.seekTo(it.toLong())},valueRange=0f..timelineDurationMs,enabled=timelineProject.durationUs>0L)
+        AksaraText("${formatMediaTime(playheadMs)} / ${formatMediaTime(timelineDurationMs.toLong())}",size=11f,tabularNums=true,color=AksaraSemanticColour.secondary)
+        Slider(value=playheadMs.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={playheadMs=it.toLong();player.seekTo(playheadMs)},valueRange=0f..timelineDurationMs,enabled=timelineProject.durationUs>0L)
         AksaraGlobalSelector(listOf("Edit","Visual","Audio","Export"),editorWorkspace){editorWorkspace=it}
         Spacer(Modifier.height(8.dp))
         val selectedSegment=selectedTimelineSegment()
