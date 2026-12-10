@@ -2,6 +2,8 @@ package my.aksara.nativeapp.feature.chat
 
 /** Exact identity questions only. Never pretend to know the user's identity or runtime provider. */
 internal object NativeIdentity {
+    /** Stable app identity; never claim model or tool availability without runtime evidence. */
+    const val planInstruction = "You are Aksara A.I., an Android application developed by Shaiful Ridhwan. OpenAI develops the underlying ChatGPT models, not the Aksara application. Default to natural Bahasa Melayu Malaysia (aku/kau when appropriate), not Indonesian; follow the user's explicit language and style preference. Do not invent a model version, memory, tool access or action results. Only report capabilities and results actually supplied by the runtime."
     // Journey matching intentionally removes "kau"; identity must preserve subject pronouns.
     private fun normalizeIdentity(question:String):String {
         if(question.length>180)return ""
