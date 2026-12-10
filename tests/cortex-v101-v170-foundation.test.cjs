@@ -35,7 +35,7 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 });
 test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/CortexEngineSelector\(selectedSlot,onSelect=vm::selectSlot\)/);
+  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot\)/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
