@@ -36,6 +36,7 @@ internal object VoiceAudioPreferences {
         val device=devices(context).singleOrNull{it.id==id}?:return
         if(devices(context).count{key(it)==key(device)}==1)
             prefs(context).edit().putString(PREF,key(device)).apply()
+        else prefs(context).edit().remove(PREF).apply()
     }
     fun choices(context:Context)=devices(context).groupBy(::key).values.mapNotNull{it.singleOrNull()}
 }
@@ -45,7 +46,8 @@ internal fun VoiceAudioDeviceSettings(){
     var devices by remember{mutableStateOf(VoiceAudioPreferences.choices(context))}
     var saved by remember{mutableStateOf(VoiceAudioPreferences.selected(context))}
     fun refresh(){devices=VoiceAudioPreferences.choices(context);saved=VoiceAudioPreferences.selected(context)}
-    val bluetooth=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refresh()}
+    var bluetoothGranted by remember{mutableStateOf(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED)}
+    val bluetooth=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->bluetoothGranted=granted;refresh()}
     val manager=remember(context){context.getSystemService(AudioManager::class.java)}
     DisposableEffect(manager){
         val callback=object:AudioDeviceCallback(){
@@ -57,7 +59,7 @@ internal fun VoiceAudioDeviceSettings(){
     }
     val options=devices.mapIndexed{index,device->"${device.productName} (${index+1})"}
     val selected=devices.indexOfFirst{it.id==VoiceAudioPreferences.resolve(context)}.let{options.getOrNull(it)?:"Automatic"}
-    if(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)
+    if(!bluetoothGranted)
         AksaraButton("Allow Bluetooth devices",{bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)},Modifier.fillMaxWidth(),height=40.dp)
     AksaraGlobalSelector(listOf("Automatic")+options,selected,vertical=true){choice->
         VoiceAudioPreferences.saveId(context,devices.getOrNull(options.indexOf(choice))?.id);refresh()
