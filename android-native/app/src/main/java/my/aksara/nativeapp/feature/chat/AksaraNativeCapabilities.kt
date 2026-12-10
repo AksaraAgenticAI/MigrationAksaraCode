@@ -222,10 +222,7 @@ internal fun AksaraExplorer() {
         AksaraButton("Naik",{ parts=parts.dropLast(1);selected="";confirmDelete=false },Modifier.weight(1f),height=35.dp,enabled=parts.isNotEmpty()&&!busy)
         AksaraButton("Refresh",{ revision++ },Modifier.weight(1f),height=35.dp,enabled=!busy)
     }
-    AksaraText("Carian nama dalam folder",size=10f,color=AksaraColors.muted)
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
-        BasicTextField(search,{search=it.take(100)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.gold))
-    }
+    AksaraGlobalSearchField(search,{search=it},contentDescription="Search folder",maxLength=100)
     AksaraButton("Import dari Android",{importer.launch(arrayOf("*/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton("Import folder",{treeImport.launch(null)},Modifier.weight(1f),height=35.dp,enabled=!busy)
