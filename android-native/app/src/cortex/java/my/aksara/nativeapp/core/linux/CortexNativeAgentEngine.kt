@@ -371,6 +371,37 @@ internal object CortexNativeAgentEngine {
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
+            "engineering"->listOf("bash","-c","""
+                printf '%s\\n' 'Engineering runtime inventory (presence only; LSP handshake and debugger attach not verified)'
+                for tool in clangd rust-analyzer gopls typescript-language-server pyright-langserver lua-language-server kotlin-language-server gdb lldb debugpy; do
+                  if command -v "${'" >/dev/null 2>&1; then
+                    printf '%s\\t%s\\n' "\$tool" 'Present'
+                  else
+                    printf '%s\\t%s\\n' "\$tool" 'Not installed'
+                  fi
+                done
+                printf '%s\\n' 'Android ptrace restrictions may prevent debugging even with a debugger installed.'
+            """.trimIndent())
+            "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")}tool" >/dev/null 2>&1; then
+                    printf '%s\\t%s\\n' "${'" 'Present'
+                  else
+                    printf '%s\\t%s\\n' "\$tool" 'Not installed'
+                  fi
+                done
+                printf '%s\\n' 'Android ptrace restrictions may prevent debugging even with a debugger installed.'
+            """.trimIndent())
+            "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")}tool" 'Present'
+                  else
+                    printf '%s\\t%s\\n' "${'" 'Not installed'
+                  fi
+                done
+                printf '%s\\n' 'Android ptrace restrictions may prevent debugging even with a debugger installed.'
+            """.trimIndent())
+            "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")}tool" 'Not installed'
+                  fi
+                done
+                printf '%s\\n' 'Android ptrace restrictions may prevent debugging even with a debugger installed.'
+            """.trimIndent())
             "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")
             "tools"->if(id=="hermes")listOf("bash",script,"headless",id,"tools","list") else listOf("bash",script,"headless",id,"tools","--summary")
             "provider"->if(id=="opencode")listOf("bash",script,"headless",id,"auth","list") else listOf("bash",script,"headless",id,"status")
