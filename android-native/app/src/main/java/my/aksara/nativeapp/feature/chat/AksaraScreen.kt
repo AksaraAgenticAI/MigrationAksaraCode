@@ -1245,6 +1245,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
     onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null) {
     val ai=message.role!="user"
+    val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(message.text) else message.text
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
     val actions=if(showActions) buildList {
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
@@ -1261,7 +1262,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
-        val bubbleWidth=adaptiveMessageWidth(message.text,contentWidth,if(ai)26.dp else 30.dp,style,
+        val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
             wide=studio||video,minimum=if(ai)220.dp else 112.dp)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
@@ -1310,10 +1311,10 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                     if(message.text.isEmpty() && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
                     } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) {
-                        AksaraText(message.text,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
+                        AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
-                            if(message.text.isNotEmpty()) NativeMarkdown(message.text,Modifier.fillMaxWidth())
+                            if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth())
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
                             if(video) AutonomousVideoCard(message.id)
                         }

@@ -146,4 +146,6 @@ test('Quote attribution contains author and clickable source but not the work ti
  assert.match(catalog,/author\+" • \[Source\]\("\+url/);
  assert.doesNotMatch(catalog,/author\+" · "\+work/);
  assert.match(catalog,/val work:String/);
+ assert.match(catalog,/fun compactPhilosophyAttribution/);
+ assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(message\.text\)/);
 });
