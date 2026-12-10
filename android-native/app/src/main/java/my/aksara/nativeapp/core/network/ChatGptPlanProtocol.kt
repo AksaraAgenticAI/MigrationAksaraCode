@@ -207,7 +207,7 @@ internal object ChatGptPlanProtocol {
                             if(ann.optString("type")!="url_citation")continue
                             val url=ann.optString("url")
                             val parsed=runCatching{java.net.URI(url)}.getOrNull()
-                            if(parsed?.scheme in setOf("https","http")&&!parsed?.host.isNullOrBlank()&&parsed?.userInfo==null&&url.length<=2048&&sources.size<20)
+                            if(parsed?.scheme=="https"&&!parsed?.host.isNullOrBlank()&&parsed?.userInfo==null&&url.length<=2048&&sources.size<20)
                                 sources[url]=ann.optString("title").take(300).ifBlank{url}
                         }
                     }
