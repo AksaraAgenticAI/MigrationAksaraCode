@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.AksaraGlobalSearchField
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -58,7 +59,7 @@ import java.nio.file.LinkOption
                 return@Column
             }
         }
-        OutlinedTextField(query,{query=it.take(120)},singleLine=true,label={Text("Find in preview",fontSize=11.sp)},modifier=Modifier.fillMaxWidth())
+        AksaraGlobalSearchField(query,{query=it},contentDescription="Find in preview",maxLength=120)
         Row{TextButton(onClick={numbers=!numbers}){Text(if(numbers)"Hide line numbers" else "Line numbers",fontSize=11.sp)}
             if(query.isNotBlank())Text(if(text.contains(query,true))"Match found" else "No match",fontSize=11.sp)}
         SelectionContainer{Text(styled,fontFamily=FontFamily.Monospace,fontSize=11.sp,modifier=Modifier.heightIn(max=240.dp).verticalScroll(rememberScrollState()))}
@@ -131,7 +132,7 @@ import java.nio.file.LinkOption
     var page by remember(nodes,query,closed){mutableIntStateOf(0)}
     val visible=remember(nodes,closed,query){nodes.filter{n->closed.none{n.path.startsWith(it+"/")}&&(query.isBlank()||n.label.contains(query,true)||n.value.contains(query,true))}}
     Column{
-        OutlinedTextField(query,{query=it.take(120)},singleLine=true,label={Text("Search tree")})
+        AksaraGlobalSearchField(query,{query=it},contentDescription="Search tree",maxLength=120)
         Row{TextButton(onClick={page--},enabled=page>0){Text("Previous")};TextButton(onClick={page++},enabled=(page+1)*80<visible.size){Text("Next")}}
         Column(Modifier.heightIn(max=250.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())){
             visible.drop(page*80).take(80).forEach{n->
