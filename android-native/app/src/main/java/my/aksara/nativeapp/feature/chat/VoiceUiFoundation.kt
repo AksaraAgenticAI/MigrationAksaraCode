@@ -55,9 +55,9 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 
 @Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit){
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
-        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
-            Column(Modifier.fillMaxWidth().heightIn(max=400.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Column(Modifier.fillMaxWidth().then(if(notes) Modifier else Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(if(notes) 5.dp else 10.dp)){
             if(notes){
                 VoiceNotesContent(speech,listen,onUseTranscript)
             }else{
