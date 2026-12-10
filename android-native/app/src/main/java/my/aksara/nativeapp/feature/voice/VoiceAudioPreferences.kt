@@ -3,6 +3,17 @@ package my.aksara.nativeapp.feature.voice
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.AudioDeviceCallback
+import android.os.Handler
+import android.os.Looper
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import my.aksara.nativeapp.core.design.AksaraButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
@@ -31,13 +42,26 @@ internal object VoiceAudioPreferences {
 @Composable
 internal fun VoiceAudioDeviceSettings(){
     val context=LocalContext.current
-    val devices=remember{VoiceAudioPreferences.choices(context)}
-    val options=devices.mapIndexed{index,device->"${device.productName} (${index+1})"}
-    var selected by remember{mutableStateOf(devices.indexOfFirst{it.id==VoiceAudioPreferences.resolve(context)}.let{options.getOrNull(it)?:"Automatic"})}
-    AksaraGlobalSelector(listOf("Automatic")+options,selected,vertical=true){choice->
-        VoiceAudioPreferences.saveId(context,devices.getOrNull(options.indexOf(choice))?.id)
-        selected=choice
+    var devices by remember{mutableStateOf(VoiceAudioPreferences.choices(context))}
+    var saved by remember{mutableStateOf(VoiceAudioPreferences.selected(context))}
+    fun refresh(){devices=VoiceAudioPreferences.choices(context);saved=VoiceAudioPreferences.selected(context)}
+    val bluetooth=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refresh()}
+    val manager=remember(context){context.getSystemService(AudioManager::class.java)}
+    DisposableEffect(manager){
+        val callback=object:AudioDeviceCallback(){
+            override fun onAudioDevicesAdded(addedDevices:Array<out AudioDeviceInfo>){refresh()}
+            override fun onAudioDevicesRemoved(removedDevices:Array<out AudioDeviceInfo>){refresh()}
+        }
+        val registered=runCatching{manager.registerAudioDeviceCallback(callback,Handler(Looper.getMainLooper()))}.isSuccess
+        onDispose{if(registered)runCatching{manager.unregisterAudioDeviceCallback(callback)}}
     }
-    if(VoiceAudioPreferences.selected(context)!=null && VoiceAudioPreferences.resolve(context)==null)
+    val options=devices.mapIndexed{index,device->"${device.productName} (${index+1})"}
+    val selected=devices.indexOfFirst{it.id==VoiceAudioPreferences.resolve(context)}.let{options.getOrNull(it)?:"Automatic"}
+    if(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)
+        AksaraButton("Allow Bluetooth devices",{bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)},Modifier.fillMaxWidth(),height=40.dp)
+    AksaraGlobalSelector(listOf("Automatic")+options,selected,vertical=true){choice->
+        VoiceAudioPreferences.saveId(context,devices.getOrNull(options.indexOf(choice))?.id);refresh()
+    }
+    if(saved!=null && VoiceAudioPreferences.resolve(context)==null)
         AksaraText("Saved device unavailable",size=11f,color=AksaraSemanticColour.warning)
 }
