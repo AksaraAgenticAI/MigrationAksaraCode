@@ -426,6 +426,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     // Bundled Latin-script OCR; no dynamic model download required.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation(project(":engine:runtime"))
