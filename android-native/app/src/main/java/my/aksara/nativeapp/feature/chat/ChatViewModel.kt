@@ -418,6 +418,26 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
+                suspend fun captureOwnerMemory(){
+                if(!localOnly && !publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(question) && !question.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
+                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
+                    if(learned!=savedContext.memoryNotes){
+                        val old=savedContext
+                        savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
+                        try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
+                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")}}
+                    }
+                }
+                }
+                captureOwnerMemory()
+                val profileRecall=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
+                    AksaraMemoryProfile.recall(if(localOnly)LocalChatRoute.question(question) else question,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
+                if(profileRecall!=null){
+                    val model="native-profile-recall-v1"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=profileRecall,incomplete=false,provider="aksara_local",model=model)else it},
+                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
                 // Private local inference is dispatched before any transport/session creation,
                 // cloud summary, MCP, reflection, public search or device-link processing.
                 if(localOnly){
@@ -509,17 +529,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                suspend fun captureOwnerMemory(){
-                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin) {
-                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
-                    if(learned!=savedContext.memoryNotes){
-                        val old=savedContext
-                        savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
-                        try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
-                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
-                    }
-                }
-                }
                 // Plan is the primary Adaptive cloud route for supported turns, not a replacement
                 // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
                 val planModel=ChatGptTrialOwner.chosen
@@ -547,7 +556,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
                 var planFallback=false
                 if(planAdmitted){
-                    captureOwnerMemory()
                     val useMemory=savedContext.memoryEnabled&&contextReadable
                     val notes=if(useMemory)ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning) else ""
                     var preferredPlanIds=emptySet<String>()
@@ -924,7 +932,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel="adaptive-learning-v1",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                captureOwnerMemory()
                 // Explicit module facts are authoritative and do not depend on stale cloud identity.
                 val localAnswer=if(!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin)withContext(Dispatchers.IO){
                     runCatching{

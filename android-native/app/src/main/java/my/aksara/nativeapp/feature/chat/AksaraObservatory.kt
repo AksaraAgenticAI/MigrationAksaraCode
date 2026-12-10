@@ -80,9 +80,9 @@ internal object ObservatoryPolicy {
     val ids=ObservatoryPolicy.modules(route)
     val current=state.executionTools.filterKeys{it in ids || route=="research"&&it.startsWith("research.")}
     val events=runtime.recent.filter{it.module in ids}.takeLast(5).asReversed()
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=AksaraModalStyle.border){
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=androidx.compose.ui.graphics.Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraText("LIVE OBSERVATORY",size=10f,weight=700,color=AksaraColors.gold,tracking=.6f)
+            AksaraText("LIVE OBSERVATORY",size=10f,weight=700,color=AksaraUnifiedGlass.primary,tracking=.6f)
             if(ids.isNotEmpty())ObservationFact("Aktiviti terakhir",ObservatoryPolicy.summary(route,state.executionTools,runtime))
             local?.let{ObservationFact("Snapshot setempat",it)}
             when(route){

@@ -64,9 +64,10 @@ internal fun AksaraSettings(
     fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi")
     AksaraGlassModal(onClose = {back()},
-        preferredHeight = when { advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
-        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding)) {
+        preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
+        Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
                 AksaraDialogHeader(
                     when {
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
@@ -86,7 +87,7 @@ internal fun AksaraSettings(
                 )
                 Spacer(Modifier.height(10.dp))
                 key(expanded,privacyPage,evaluationPage,advancedPage,customizePage) {
-                AksaraModalPages(Modifier.weight(1f).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
+                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {

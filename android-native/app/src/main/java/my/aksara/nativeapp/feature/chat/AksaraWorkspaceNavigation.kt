@@ -72,6 +72,11 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     }
 }
 
+/** Fixed header geometry, independent of destination column spacing. */
+@Composable internal fun WorkspaceHeaderRow(modifier:Modifier=Modifier,content:@Composable RowScope.()->Unit) {
+    Row(modifier.fillMaxWidth().padding(top=5.dp).height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
+}
+
 @Composable internal fun WorkspaceHeaderIcon(icon:String,label:String,onClick:()->Unit,modifier:Modifier=Modifier) {
     Box(modifier.size(40.dp).clip(CircleShape).aksaraBouncyClick(onClick=onClick)
         .semantics{contentDescription=label},contentAlignment=Alignment.Center) {

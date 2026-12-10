@@ -80,7 +80,9 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
 
 test('Enter icon has no separate circle, border or background',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
- const enter=dock.slice(dock.lastIndexOf('Box(Modifier.size(44.dp)'));
+ const start=dock.lastIndexOf('Box(Modifier.size(40.dp)');
+ assert.ok(start>=0,'Aligned Enter control must exist');
+ const enter=dock.slice(start);
  assert.match(enter,/AksaraSendGlyph\(/);
  assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
  assert.match(enter,/\.aksaraMotionCombinedClick\(/);
@@ -178,7 +180,7 @@ test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizin
  assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  const command=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
- assert.match(command,/return[\s\S]*height\(54\.dp\)/);
+ assert.match(command,/return[\s\S]*height\(48\.dp\)/);
 });
 test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
  const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
@@ -187,7 +189,7 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
- assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(54\.dp\),radius=27\.dp/);
+ assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
  assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier\.size\(32\.dp\),tint\)/);
  assert.doesNotMatch(thinking,/nous_research_mark/);
@@ -208,7 +210,11 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceLiveActivity(false,state,onStop)')[0];
  const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceLiveActivity(true)')[0];
- assert.match(s,/Spacer\(Modifier\.height\(5\.dp\)\)/);
+ const header=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
+ assert.match(s,/WorkspaceHeaderRow \{/);
+ assert.match(main,/WorkspaceHeaderRow\(Modifier\.testTagCompat\("topbar"\)\)/);
+ assert.match(header,/modifier\.fillMaxWidth\(\)\.padding\(top=5\.dp\)\.height\(58\.dp\)/);
+ assert.doesNotMatch(s,/Spacer\(Modifier\.height\(5\.dp\)\)\s*WorkspaceHeaderRow/);
  assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
  assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);

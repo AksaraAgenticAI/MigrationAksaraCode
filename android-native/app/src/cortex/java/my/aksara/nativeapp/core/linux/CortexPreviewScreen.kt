@@ -64,6 +64,7 @@ import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
+import my.aksara.nativeapp.feature.chat.WorkspaceHeaderRow
 import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
@@ -679,8 +680,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     Column(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier).aksaraModalForeground(focusVisible && !flatTheme).imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Spacer(Modifier.height(5.dp))
-        Row(Modifier.fillMaxWidth().height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+        WorkspaceHeaderRow {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
             WorkspaceHeaderIcon("search","Tutorial Library",{dialog="Tutorial Library"})
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
@@ -1187,11 +1187,11 @@ private fun CortexCommandBar(
         animationSpec=tween(140),label="Command focus")
     if(adaptive) {
         val style=AksaraTypography.style(12f,18f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body)
-        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp),radius=27.dp,blur=1.dp,
+        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp),radius=24.dp,blur=1.dp,
             role=LiquidGlassRole.Floating,border=edge) {
             AdaptiveComposerLayout(draft=value,style=style,animate=aksaraAnimationsEnabled(),
                 attachment={
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                         .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
                         contentAlignment=Alignment.Center) {
                         Icon(painterResource(R.drawable.aksara_cortex_paste),contentDescription=null,
@@ -1205,12 +1205,12 @@ private fun CortexCommandBar(
                         textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiTextColor(pale)),
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
                         decorationBox={inner->Box(contentAlignment=Alignment.CenterStart){
-                            if(value.isEmpty())AksaraComposerPlaceholder(placeholder)
+                            if(value.isEmpty())AksaraComposerPlaceholder(placeholder,fontSize=12f)
                             inner()
                         }})
                 },
                 actions={
-                    Box(Modifier.size(44.dp).semantics{contentDescription=if(canInterrupt)"Enter; long press to interrupt session" else "Enter"}
+                    Box(Modifier.size(40.dp).semantics{contentDescription=if(canInterrupt)"Enter; long press to interrupt session" else "Enter"}
                         .aksaraMotionCombinedClick(enabled=enabled||canInterrupt,onClickLabel="Enter",
                             onLongClickLabel=if(canInterrupt)"Interrupt session" else null,
                             onLongClick=if(canInterrupt)onInterrupt else null,onClick={if(enabled)onEnter()}),
@@ -1219,10 +1219,10 @@ private fun CortexCommandBar(
         }
         return
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(54.dp),radius=27.dp,blur=1.dp,
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(48.dp),radius=24.dp,blur=1.dp,
         role=LiquidGlassRole.Floating,border=edge) {
-        Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+        Row(Modifier.fillMaxSize().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                 .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
                 contentAlignment=Alignment.Center) {
                 Icon(painterResource(R.drawable.aksara_cortex_paste),contentDescription=null,
@@ -1243,8 +1243,8 @@ private fun CortexCommandBar(
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),
                 decorationBox={inner ->
-                    Box(Modifier.fillMaxSize().padding(horizontal=11.dp),contentAlignment=Alignment.CenterStart) {
-                        if(value.isEmpty()) AksaraComposerPlaceholder(placeholder)
+                    Box(Modifier.fillMaxSize().padding(horizontal=7.dp),contentAlignment=Alignment.CenterStart) {
+                        if(value.isEmpty()) AksaraComposerPlaceholder(placeholder,fontSize=12f)
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Box(Modifier.weight(1f)){inner()}
                             if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),color=muted.copy(alpha=.8f),fontSize=12.sp,fontFamily=FluidityTypography.mono,maxLines=1,overflow=TextOverflow.Ellipsis,
@@ -1252,7 +1252,7 @@ private fun CortexCommandBar(
                         }
                     }
                 })
-            Box(Modifier.size(44.dp)
+            Box(Modifier.size(40.dp)
                 .semantics { contentDescription=if(canInterrupt) "Enter; long press to interrupt session" else "Enter" }
                 .aksaraMotionCombinedClick(enabled=enabled || canInterrupt,onClickLabel="Enter",
                     onLongClickLabel=if(canInterrupt) "Interrupt session" else null,

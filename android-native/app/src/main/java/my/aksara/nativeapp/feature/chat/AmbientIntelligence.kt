@@ -285,7 +285,7 @@ internal class AmbientController(private val app:Application) {
         val en=language=="en"
         val cached=libraries[language]
         val (snapshot,rows)=withContext(Dispatchers.IO){
-            val context=AmbientContextReader.read(app,false,false,profile)
+            val context=try{AmbientContextReader.read(app,false,false,profile)}catch(e:CancellationException){throw e}catch(_:Exception){AmbientSnapshot(ZonedDateTime.now(),null,null,null,false,false,profile)}
             val catalog=cached?:runCatching{app.assets.open("ambient/sentences-$language.tsv").bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}}.getOrDefault(emptyList())
             context to catalog
         }
