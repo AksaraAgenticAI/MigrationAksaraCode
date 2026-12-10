@@ -80,6 +80,7 @@ jobs:
           tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           "$tool/llvm-readelf" -h "$lib" | grep AArch64
           "$tool/llvm-readelf" -lW "$lib" > "$RUNNER_TEMP/voice-report/elf.txt"
+          grep -q "LOAD" "$RUNNER_TEMP/voice-report/elf.txt"
           while read -r alignment; do ((alignment>=0x4000)); done < <(awk '$1=="LOAD"{print $NF}' "$RUNNER_TEMP/voice-report/elf.txt")
           "$tool/llvm-nm" -D --defined-only "$lib" > "$RUNNER_TEMP/voice-report/symbols.txt"
           grep 'Java_my_aksara_engine_speechlocal_WhisperNative_nativeTranscribe' "$RUNNER_TEMP/voice-report/symbols.txt"
