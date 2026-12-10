@@ -524,14 +524,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
                 val planModel=ChatGptTrialOwner.chosen
                 val planEpisode=NativeEpisodicMemory.request(question,previous.isEmpty())
+                val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
+                    documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.isPrivate(question)&&
+                    withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                    val hits=withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,
+                        (previous.map{it.id}+user.id+assistant.id).toSet(),planEpisode.topic,cloud=true,checkCancelled={ensureActive()})}
+                    if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.isPrivate(it)}.orEmpty()
+                }else ""
                 val planAttachment=if(planSelected&&!hasPlugin)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
                 val planWeb=planSelected&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(question,planModel)
                 val planNative=if(planSelected&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
                     ChatGptPlanRouting.publicNative(question,planModel) else null
                 val planSkill=planSelected&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED&&
                     ChatGptPlanRouting.enhancedModel(planModel)&&ChatGptPlanRouting.skillQuestion(question)
-                val planAdmitted=planSelected&&!publicOnly&&!hasPlugin&&planEpisode==null&&
-                    ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null)&&
+                val planAdmitted=planSelected&&!publicOnly&&!hasPlugin&&(planEpisode==null||explicitPlanArchive.isNotBlank())&&
+                    ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null||explicitPlanArchive.isNotBlank())&&
                     !AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)&&
                     !McpChatTools.explicitRequest(question)&&
                     AksaraAdaptiveLearning.command(question,savedContext.memoryEnabled,savedContext.memoryNotes)==null&&
@@ -543,10 +550,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     captureOwnerMemory()
                     val useMemory=savedContext.memoryEnabled&&contextReadable
                     val notes=if(useMemory)ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning) else ""
-                    var planHistory=previous
+                    var preferredPlanIds=emptySet<String>()
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
-                    if(useMemory&&!planWeb&&planNative==null&&planAttachment==null&&previous.size>=4&&
+                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&previous.size>=4&&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
                             derivedContext.awaitPendingClear()
@@ -555,26 +562,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 val began=android.os.SystemClock.elapsedRealtime()
                                 val retrieval=derivedContext.retrieve(engine,previous,question,contextFingerprint(previous),16000,24)
                                 val ids=retrieval.history.map{it.id}.toSet()
-                                // Restore full original adjacency before applying the plan privacy filter.
-                                val ranked=previous.zipWithNext().filter{(a,b)->a.role=="user"&&b.role=="assistant"&&(a.id in ids||b.id in ids)}
-                                    .flatMap{listOf(it.first,it.second)}.map{it.id}.toSet()
-                                planHistory=previous.filter{it.id in ranked}
-                                if(planHistory.isEmpty())planHistory=previous
+                                preferredPlanIds=ids
                                 mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
                                     lastSemanticMatches=retrieval.semanticMatches.size,lastGraphMatches=retrieval.graphMatches.size)}
                             }
                         }catch(e:CancellationException){throw e}
-                        catch(_:Exception){derivedContext.resetEngine();planHistory=previous}
-                        catch(_:LinkageError){derivedContext.resetEngine();planHistory=previous}
+                        catch(_:Exception){derivedContext.resetEngine();preferredPlanIds=emptySet()}
+                        catch(_:LinkageError){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                     }
-                    val input=ChatGptPlanRouting.input(question,planHistory,notes,useMemory,state.value.mode,
+                    val input=ChatGptPlanRouting.input(question,previous,notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
-                        capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "")
+                        capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive)
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
                     val fallbackPrefs=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)
-                    val allowPlanFallback=planAttachment==null&&planNative==null&&!planSkill&&
+                    val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
                         fallbackPrefs.getBoolean("context_fallback",true)&&
                         (previous.isEmpty()&&notes.isBlank()||fallbackPrefs.contains("context_fallback"))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
