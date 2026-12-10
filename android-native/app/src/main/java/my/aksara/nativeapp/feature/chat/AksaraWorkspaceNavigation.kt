@@ -82,6 +82,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 /** Status-only bridge. An open but idle terminal is not a running task. */
 internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
+internal val LocalWorkspaceAmbient=staticCompositionLocalOf<String?>{null}
 internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
@@ -177,10 +178,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     var expanded by remember { mutableStateOf(false) }
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
-    val active=operations.isNotEmpty()
+    val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
+    val active=operations.isNotEmpty()||ambient!=null
+    val interactive=operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
-    val primary=extra.firstOrNull() ?: if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()
-    SideEffect{if(primary!=null)lastPrimary=primary;if(!active)expanded=false}
+    val primary=extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: ambient?.let{WorkspaceActivity("Ambient",it)}
+    SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visible=active,
         enter=if(motion) expandVertically(expandFrom=Alignment.Top,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
@@ -192,9 +195,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             .then(if(motion)Modifier.animateContentSize() else Modifier),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.aksaraBouncyClick(enabled=active) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(if(expanded&&active)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=11f,weight=550)
+                        AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=11f,weight=550)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                     if(active&&!expanded&&operations.size==1){

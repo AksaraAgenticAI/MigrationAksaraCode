@@ -15,25 +15,36 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 internal object AdaptiveMenuRoutes {
     const val CHATGPT="adaptive-chatgpt"
+    const val CHATGPT_ACCOUNTS="adaptive-chatgpt-accounts"
+    const val CHATGPT_DIAGNOSTICS="adaptive-chatgpt-diagnostics"
+    fun isChatGpt(id:String)=id in setOf(CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS)
     const val ALIBABA="adaptive-alibaba"
     const val LOCAL="adaptive-llm"
     const val FREE="adaptive-free"
     const val AGENTIC="adaptive-agentic"
+    const val HYBRID_PRIMARY="hybrid-primary"
+    const val HYBRID_PROVIDERS="hybrid-providers"
+    const val HYBRID_FALLBACK="hybrid-fallback"
+    private const val HYBRID_DETAIL="hybrid-provider:"
+    fun hybridDetail(id:String)=HYBRID_DETAIL+id
+    fun isHybridDetail(id:String)=id.startsWith(HYBRID_DETAIL)
+    fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
+    fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     val groups=listOf(CHATGPT,ALIBABA,LOCAL,FREE,AGENTIC)
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
-    fun parent(id:String)=if(isFreeDetail(id))FREE else ""
+    fun parent(id:String)=when{isHybridDetail(id)->HYBRID_PROVIDERS;isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
     fun title(id:String):String?=when(id){
-        CHATGPT->"ChatGPT Plus"
+        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
         LOCAL->"Aksara AI LLM"
         FREE->"Aksara AI Free"
@@ -78,41 +89,70 @@ internal object AdaptiveMenuRoutes {
     }
 }
 
-/** Model weights are fetched only by a user gesture. The single runtime owner
- * handles installation, selection and removal, with a cancellable UI scope. */
-@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean,adaptiveActive:Boolean){
-    val app=LocalContext.current.applicationContext as Application
-    val scope=rememberCoroutineScope()
-    var rows by remember{mutableStateOf<List<LocalModelUiRow>>(emptyList())}
-    var details by remember{mutableStateOf("")}
-    var workingId by remember{mutableStateOf("")}
-    var operation by remember{mutableStateOf("")}
-    var error by remember{mutableStateOf("")}
-    var refresh by remember{mutableIntStateOf(0)}
-    var job by remember{mutableStateOf<Job?>(null)}
-    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Model",job!=null){job?.cancel()}
-    val progressFlow=remember{MutableStateFlow<Pair<Long,Long>?>(null)}
-    val progress by progressFlow.collectAsState()
-    LaunchedEffect(progress,operation,workingId){
-        val bytes=progress
-        val percent=if(operation=="Download"&&workingId.isNotBlank()&&bytes!=null&&bytes.second>0) ((bytes.first.toDouble()/bytes.second)*100).toInt().coerceIn(0,100).toString() else "idle"
-        NativeRuntimeBus.publish("model.progress",percent)
-    }
-    LaunchedEffect(app,refresh){
+/** Single process owner for user-initiated model operations. Navigation only observes it. */
+internal object LocalModelOperationOwner {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    var rows by mutableStateOf<List<LocalModelUiRow>>(emptyList());private set
+    var workingId by mutableStateOf("");private set
+    var operation by mutableStateOf("");private set
+    var error by mutableStateOf("");private set
+    var job by mutableStateOf<Job?>(null);private set
+    val progress=MutableStateFlow<Pair<Long,Long>?>(null)
+    suspend fun refresh(app:Application){
+        if(job!=null)return
         try{rows=LocalChatRuntime.models(app)}
         catch(e:CancellationException){throw e}
         catch(_:Exception){error="Model catalog unavailable"}
     }
-    fun run(id:String,action:String,block:suspend ()->String?){
-        if(workingId.isNotBlank()||chatBusy)return
-        workingId=id;operation=action;error="";progressFlow.value=null
-        job=scope.launch{
-            NativeRuntimeBus.publish("model.operation",when(action){"Download"->"downloading";else->action.lowercase()})
+    fun start(app:Application,id:String,action:String,block:suspend ()->String?){
+        if(job!=null)return
+        workingId=id;operation=action;error="";progress.value=null
+        val next=scope.launch(start=CoroutineStart.LAZY){
             try{error=block().orEmpty()}
             catch(e:CancellationException){throw e}
             catch(_:Exception){error="Model operation failed"}
-            finally{NativeRuntimeBus.publish("model.operation","idle");NativeRuntimeBus.publish("model.progress","idle");workingId="";operation="";progressFlow.value=null;job=null;refresh++}
         }
+        job=next
+        NativeRuntimeBus.cancellations.register("Model",next){next.cancel()}
+        NativeRuntimeBus.publish("model.operation",if(action=="Download")"downloading" else action.lowercase())
+        if(action=="Download")NativeRuntimeBus.publish("model.progress","0")
+        next.invokeOnCompletion{
+            scope.launch{
+                if(job===next){
+                    NativeRuntimeBus.cancellations.unregister("Model",next)
+                    NativeRuntimeBus.publish("model.operation","idle")
+                    NativeRuntimeBus.publish("model.progress","idle")
+                    workingId="";operation="";progress.value=null;job=null
+                    refresh(app)
+                }
+            }
+        }
+        next.start()
+    }
+    fun report(done:Long,total:Long){
+        progress.value=done to total
+        if(total>0){
+            val percent=((done.toDouble()/total)*100).toInt().coerceIn(0,100).toString()
+            if(NativeRuntimeBus.state.value.latest["model.progress"]?.status!=percent)NativeRuntimeBus.publish("model.progress",percent)
+        }
+    }
+    fun cancel(){job?.cancel()}
+    suspend fun cancelAndJoin(){job?.cancelAndJoin()}
+}
+
+/** Model weights are fetched only by a user gesture; navigation does not own the job. */
+@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean,adaptiveActive:Boolean){
+    val app=LocalContext.current.applicationContext as Application
+    val owner=LocalModelOperationOwner
+    val rows=owner.rows
+    var details by remember{mutableStateOf("")}
+    val workingId=owner.workingId
+    val operation=owner.operation
+    val error=owner.error
+    val progress by owner.progress.collectAsState()
+    LaunchedEffect(app){owner.refresh(app)}
+    fun run(id:String,action:String,block:suspend ()->String?){
+        if(!chatBusy)owner.start(app,id,action,block)
     }
     val idle=workingId.isBlank()&&!chatBusy
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -140,14 +180,14 @@ internal object AdaptiveMenuRoutes {
                     row.installed->AksaraText("Installed",size=10f,color=AksaraUnifiedGlass.secondary)
                     else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
                         AksaraButton("Download",{
-                            run(model.id,"Download"){LocalChatRuntime.download(app,model.id){done,total->progressFlow.value=done to total}}
+                            run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
                         },height=34.dp,size=10f,enabled=idle&&row.available)
                         if(!row.available)AksaraText(row.status.ifBlank{"Unavailable"},size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
             }
             if(working&&operation=="Download"){
-                AksaraButton("Cancel",{job?.cancel()},Modifier.fillMaxWidth(),height=32.dp)
+                AksaraButton("Cancel",{owner.cancel()},Modifier.fillMaxWidth(),height=32.dp)
             }
             if(details==model.id&&row.installed&&!working){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){

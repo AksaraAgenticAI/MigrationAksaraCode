@@ -23,9 +23,88 @@ class ChatGptPlanRoutingTest {
         assertTrue(input.contains("a quiet morning"))
         assertTrue(input.contains("careful"))
     }
+    @Test fun identityAndLocalToolPrivacyArePreserved(){
+        val history=listOf(row("1","user","device status"),row("2","assistant","local-device-marker").copy(provider="aksara_local"),
+            row("3","user","Ingat kod ujian aku: AKSARA-7291."),row("4","assistant","Baik, kod itu diterima."),
+            row("5","user","Kenapa manusia bermimpi?"),row("6","assistant","Otak masih aktif semasa tidur."))
+        val input=ChatGptPlanRouting.input("Apakah kod ujian yang aku berikan tadi?",history,"",true,"adaptive").toString()
+        assertTrue(input.contains("Shaiful Ridhwan"))
+        assertTrue(input.contains("Bahasa Melayu Malaysia"))
+        assertTrue(input.contains("AKSARA-7291"))
+        assertFalse(input.contains("local-device-marker"))
+        assertFalse(input.contains("device status"))
+    }
+    @Test fun explicitArchiveRecallDoesNotUsePlanTextRoute(){
+        assertFalse(ChatGptPlanRouting.eligible("ingat sesi lama: kod ujian"))
+        val natural="Apakah kod ujian yang aku minta kau ingat dalam perbualan sebelum ini?"
+        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(natural))
+        assertFalse(ChatGptPlanRouting.eligible(natural))
+    }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()
         assertFalse(input.contains("hidden-note"));assertFalse(input.contains("other-note"))
         assertTrue(input.contains("concisely"))
+    }
+
+    @Test fun modelCapabilityAndReasoningAreConservative(){
+        val known="gpt-6.2-sol"
+        assertTrue(ChatGptPlanRouting.enhancedModel(known))
+        assertFalse(ChatGptPlanRouting.enhancedModel("unknown-model"))
+        assertNull(ChatGptPlanRouting.effort("unknown-model","gelap","Explain rain"))
+        assertEquals("low",ChatGptPlanRouting.effort(known,"cahaya","Explain rain"))
+        assertEquals("high",ChatGptPlanRouting.effort(known,"gelap","Explain rain"))
+        assertTrue(ChatGptPlanRouting.capabilityFacts("unknown-model",false).contains("text only"))
+    }
+    @Test fun publicSearchDoesNotExportSessionOrNotes(){
+        val model="gpt-6.2-sol"
+        val q="cari web berita terkini"
+        assertTrue(ChatGptPlanRouting.publicWeb(q,model))
+        assertFalse(ChatGptPlanRouting.publicWeb(q,"unknown-model"))
+        assertFalse(ChatGptPlanRouting.publicWeb("cari web my password",model))
+        val input=ChatGptPlanRouting.input(q,listOf(row("1","user","old-message"),row("2","assistant","old-answer")),
+            "saved-note",true,"adaptive",web=true,model=model).toString()
+        assertFalse(input.contains("old-message"))
+        assertFalse(input.contains("old-answer"))
+        assertFalse(input.contains("saved-note"))
+    }
+    @Test fun freshChatRecallUsesLocalArchiveIntent(){
+        val q="Apakah kod ujian yang aku berikan tadi?"
+        assertNull(NativeEpisodicMemory.request(q))
+        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(q,true))
+    }
+
+
+    @Test fun naturalArchiveRecallRemainsLocalAndConsentIsExplicit(){
+        assertEquals(NativeEpisodicMemory.Request("relativiti masa",false),
+            NativeEpisodicMemory.request("Apa yang kita bincang tentang relativiti masa dalam sesi lepas?"))
+        val q="rujuk sesi lama: relativiti masa"
+        val payload=ChatGptPlanRouting.input(q,listOf(row("1","user","unrelated-secret"),row("2","assistant","unrelated-answer")),
+            "unrelated-note",true,"adaptive",archiveContext="Historical observation: relativiti masa").toString()
+        assertTrue(payload.contains("Historical observation"))
+        assertFalse(payload.contains("unrelated-answer"))
+        assertFalse(payload.contains("unrelated-note"))
+        assertTrue(runCatching{ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",archiveContext="Historical observation")}.isFailure)
+    }
+    @Test fun delegatedAttachmentRequiresExplicitChatGptRequestAndNoProtectedText(){
+        val model="gpt-6.2-sol"
+        assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","gemini",model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis","my password is secret","gemini",model))
+    }
+    @Test fun redactedNativeToolRequestsDoNotRevealArgumentsOrPrivateResults(){
+        val plan=NativeRuntimePlanner.Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.MONITOR,"PRIVATE-ARG"),
+            NativeToolRouter.Request(NativeToolRouter.Tool.EXPLORER,"PRIVATE-PATH")))
+        val payload=ChatGptNativeDelegation.input(plan).toString()
+        assertTrue(payload.contains("system.monitor"))
+        assertFalse(payload.contains("PRIVATE-ARG"))
+        assertFalse(payload.contains("PRIVATE-PATH"))
+        val result=my.aksara.nativeapp.core.network.ChatEvent.Done("PRIVATE-RESULT","aksara_local",emptyList(),researchStatus="native_observation")
+        assertFalse(ChatGptNativeDelegation.receipt(result).contains("PRIVATE-RESULT"))
+        assertFalse(ChatGptNativeDelegation.admitted(NativeRuntimePlanner.Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE)))))
+        val call=my.aksara.nativeapp.core.network.ChatGptPlanProtocol.ToolCall("call_1","aksara_local","observe","function_call","{\"index\":0}")
+        assertEquals(0,ChatGptNativeDelegation.index(call,2,emptySet()))
+        assertNull(ChatGptNativeDelegation.index(call,2,setOf(0)))
+        assertNull(ChatGptNativeDelegation.index(call.copy(input="{\"index\":0,\"command\":\"bad\"}"),2,emptySet()))
     }
 }

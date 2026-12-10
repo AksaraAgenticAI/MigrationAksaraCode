@@ -82,4 +82,86 @@ class ChatGptPlanProtocolTest {
         assertEquals("Usage limit reached",(e as ChatGptPlanFailure).pause)
         assertFalse(e.message.orEmpty().contains("private details"))
     }
+
+    private fun complete(vararg items:JSONObject):String="data: "+JSONObject().put("type","response.completed")
+        .put("response",JSONObject().put("status","completed").put("output",JSONArray().apply{items.forEach{put(it)}}))
+    private fun function(id:String="call_1",namespace:String="aksara_native"):JSONObject=JSONObject()
+        .put("type","function_call").put("call_id",id).put("namespace",namespace).put("name","observe")
+        .put("status","completed").put("arguments","{}")
+    @Test fun onlyCompletedNamespacedCallsAreAdmitted(){
+        val item=function()
+        val turn=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(item)))
+        assertEquals("call_1",turn.calls.single().id)
+        val result=turn.calls.single().result("real observation")
+        assertEquals("function_call_output",result.getString("type"))
+        assertEquals("call_1",result.getString("call_id"))
+        assertEquals("aksara_native",result.getString("namespace"))
+        assertEquals("real observation",result.getString("output"))
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf("data: "+JSONObject().put("type","response.output_item.done").put("item",item)))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(complete(item,item)))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function(namespace=""))))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function().put("status","in_progress"))))}.isFailure)
+    }
+    @Test fun customCallReturnsTypedResult(){
+        val item=JSONObject().put("type","custom_tool_call").put("call_id","call_custom")
+            .put("namespace","aksara_public").put("name","skill_reference").put("input","camera").put("status","completed")
+        val call=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(item))).calls.single()
+        assertEquals("camera",call.input)
+        assertEquals("custom_tool_call_output",call.result("catalogue").getString("type"))
+        assertEquals("call_custom",call.result("catalogue").getString("call_id"))
+    }
+    @Test fun webEvidenceComesFromCompletedItems(){
+        val annotations=JSONArray().put(JSONObject().put("type","url_citation").put("url","https://example.org/article").put("title","Article"))
+            .put(JSONObject().put("type","url_citation").put("url","http://example.org/unsafe"))
+        val message=JSONObject().put("type","message").put("content",JSONArray().put(JSONObject()
+            .put("type","output_text").put("text","Answer").put("annotations",annotations)))
+        val turn=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(JSONObject().put("type","web_search_call").put("status","completed"),message)))
+        assertTrue(turn.webCompleted)
+        assertEquals(listOf("Article" to "https://example.org/article"),turn.sources)
+        val unverified=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(message)))
+        assertFalse(unverified.webCompleted)
+    }
+    @Test fun requestIncludesNamespaceAndReasoningWithoutStoredContext(){
+        val tools=ChatGptPlanToolLoop.namespace("aksara_native","Public observation",JSONArray())
+        val payload=ChatGptPlanProtocol.request("test-model",JSONArray(),tools,"high")
+        assertFalse(payload.getBoolean("store"))
+        assertTrue(payload.getBoolean("stream"))
+        assertFalse(payload.getBoolean("parallel_tool_calls"))
+        assertEquals("high",payload.getJSONObject("reasoning").getString("effort"))
+        assertEquals("namespace",payload.getJSONArray("tools").getJSONObject(0).getString("type"))
+        assertFalse(payload.has("previous_response_id"))
+    }
+    @Test fun toolDialogueRejectsRepeatedOrUnapprovedCalls(){
+        val turn=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function())))
+        val dialogue=ChatGptPlanToolLoop.Dialogue(JSONArray())
+        assertTrue(runCatching{dialogue.accept(turn){false}}.isFailure)
+        assertEquals("call_1",dialogue.accept(turn){it.namespace=="aksara_native"}?.id)
+        dialogue.resolve("actual result")
+        val replay=dialogue.requestInput()
+        assertEquals("function_call",replay.getJSONObject(0).getString("type"))
+        assertEquals("actual result",replay.getJSONObject(1).getString("output"))
+        assertTrue(runCatching{dialogue.accept(turn){true}}.isFailure)
+    }
+    @Test fun toolLoopRunsExecutorOnceAndAggregatesUsage()=kotlinx.coroutines.runBlocking{
+        val first=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function()))).copy(usage=mapOf("total_tokens" to 10))
+        val final=ChatGptPlanProtocol.Turn("finished",JSONArray(),emptyList(),emptyList(),false,mapOf("total_tokens" to 15))
+        var exchanges=0
+        var executions=0
+        val result=ChatGptPlanToolLoop.run(JSONArray(),{it.namespace=="aksara_native"},
+            {input,_->if(exchanges++==0)first else {assertEquals("observed",input.getJSONObject(1).getString("output"));final}},
+            {executions++;"observed"})
+        assertEquals(1,executions)
+        assertEquals(2,exchanges)
+        assertEquals("finished",result.text)
+        assertEquals(25,result.usage["total_tokens"])
+    }
+    @Test fun toolCancellationDoesNotStartAnotherExchange()=kotlinx.coroutines.runBlocking{
+        val first=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function())))
+        var exchanges=0
+        val error=runCatching{ChatGptPlanToolLoop.run(JSONArray(),{true},{_,_->exchanges++;first},
+            {throw kotlinx.coroutines.CancellationException("cancelled")})}.exceptionOrNull()
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(1,exchanges)
+    }
+
 }

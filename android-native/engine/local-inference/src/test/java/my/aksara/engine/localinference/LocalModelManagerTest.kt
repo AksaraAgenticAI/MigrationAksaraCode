@@ -61,4 +61,50 @@ class LocalModelManagerTest {
         }
         assertTrue(LocalModelCatalog(emptyList()).available().isEmpty())
     }
+
+    @Test fun validatesResumeRangesAndRejectsUnexpectedPartialResponse(){
+        assertEquals(10L,LocalModelDownload.acceptedOffset(206,10L,40L,"bytes 10-39/40",30L))
+        assertEquals(0L,LocalModelDownload.acceptedOffset(200,10L,40L,null,40L))
+        for(range in listOf("bytes 11-39/40","bytes 10-38/40","bytes 10-39/41",null)){
+            assertThrows(java.io.IOException::class.java){LocalModelDownload.acceptedOffset(206,10L,40L,range,30L)}
+        }
+        assertThrows(java.io.IOException::class.java){LocalModelDownload.acceptedOffset(206,0L,40L,"bytes 0-39/40",40L)}
+        assertThrows(java.io.IOException::class.java){LocalModelDownload.acceptedOffset(200,10L,40L,null,30L)}
+    }
+
+    @Test fun interruptedTransferResumesAfterNewStoreAndVerifiesAllBytes()=runBlocking{
+        val root=java.nio.file.Files.createTempDirectory("aksara-resume").toFile()
+        try{
+            val first=LocalModelStore(root).downloadApproved(fixture,{_,_->}){
+                LocalModelDownload.Transfer(ByteArrayInputStream(bytes.copyOf(20)),0)
+            }
+            assertTrue(first is LocalInferenceResult.Failure)
+            val partial=File(root,".partial-$sha.gguf")
+            assertEquals(20L,partial.length())
+            assertFalse(File(root,"$sha.gguf").exists())
+            val second=LocalModelStore(root).downloadApproved(fixture,{_,_->}){offset->
+                assertEquals(20L,offset)
+                LocalModelDownload.Transfer(ByteArrayInputStream(bytes.copyOfRange(offset.toInt(),bytes.size)),offset)
+            }
+            assertTrue(second is LocalInferenceResult.Success)
+            assertArrayEquals(bytes,File(root,"$sha.gguf").readBytes())
+            assertFalse(partial.exists())
+        }finally{root.deleteRecursively()}
+        Unit
+    }
+
+    @Test fun corruptPartialNeverBecomesInstalled()=runBlocking{
+        val root=java.nio.file.Files.createTempDirectory("aksara-bad-resume").toFile()
+        try{
+            val partial=File(root,".partial-$sha.gguf")
+            partial.writeBytes(ByteArray(20))
+            val result=LocalModelStore(root).downloadApproved(fixture,{_,_->}){offset->
+                LocalModelDownload.Transfer(ByteArrayInputStream(bytes.copyOfRange(offset.toInt(),bytes.size)),offset)
+            }
+            assertTrue(result is LocalInferenceResult.Failure)
+            assertFalse(partial.exists())
+            assertFalse(File(root,"$sha.gguf").exists())
+        }finally{root.deleteRecursively()}
+        Unit
+    }
 }

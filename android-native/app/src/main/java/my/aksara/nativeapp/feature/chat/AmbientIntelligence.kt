@@ -17,6 +17,11 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.aksaraMotionEntrance
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.today.TodayParsers
+import my.aksara.nativeapp.feature.today.TodayRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import my.aksara.nativeapp.feature.today.TodayRefreshCoordinator
 import my.aksara.nativeapp.feature.today.hasTodayLocationPermission
 import java.time.LocalTime
@@ -65,7 +70,8 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
 
 internal data class AmbientSentence(val id:String,val category:String,val gate:String,val topic:String,val question:Boolean,val text:String)
 internal data class AmbientSnapshot(val now:ZonedDateTime,val weather:String?,val prayer:String?,val battery:Int?,
-    val memoryAllowed:Boolean,val hasHistory:Boolean,val profile:AmbientProfile=AmbientProfile()) {
+    val memoryAllowed:Boolean,val hasHistory:Boolean,val profile:AmbientProfile=AmbientProfile(),
+    val prayerMinutes:Long?=null,val prayerKey:String?=null,val rainChance:Int?=null,val rainNow:Boolean=false) {
     val dayPart:String get()=when(now.hour){in 0..4->"late";in 5..11->"morning";in 12..13->"noon";in 14..18->"afternoon";in 19..21->"evening";else->"night"}
     val timeLabel:String get()=if(profile.language=="en") now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",Locale.US)) else
         "pukul "+now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm",Locale.US))+" "+when(dayPart){"late","morning"->"pagi";"noon"->"tengah hari";"afternoon"->"petang";else->"malam"}
@@ -121,6 +127,14 @@ internal object AmbientSelection {
     private fun weight(row:AmbientSentence,snapshot:AmbientSnapshot):Int=
         (when(row.category){"prayer"->12;"device"->9;"temporal"->8;"weather"->6;"continuity"->4;"session"->4;else->2})+
         (if(row.category in snapshot.profile.preferredCategories)6 else 0)
+    /** Compact non-conversational notification, never a question expecting chat context. */
+    fun islandSentence(rows:List<AmbientSentence>,snapshot:AmbientSnapshot,recent:List<String>,random:Random=Random.Default):AmbientSentence? {
+        val candidates=rows.filter{!it.question&&it.category !in setOf("prayer","weather","device","memory","continuity","session")&&eligible(it,snapshot)&&render(it,snapshot).length<=90}
+        val fresh=candidates.filter{it.id !in recent}.ifEmpty{candidates}
+        if(fresh.isEmpty())return null
+        val preferred=fresh.filter{it.category in snapshot.profile.preferredCategories||it.category=="temporal"}
+        return (if(preferred.isNotEmpty()&&random.nextBoolean())preferred else fresh).random(random)
+    }
     internal fun similar(first:String,second:String):Boolean {
         val a=ContextPolicy.conceptTokens(first)
         val b=ContextPolicy.conceptTokens(second)
@@ -158,8 +172,34 @@ internal object AmbientSelection {
     }
 }
 
-/** No location request or network I/O: use only fresh existing Dashboard data and authorized context. */
+/** Cache reader plus foreground-only refresh via the existing Dashboard repository. */
 internal object AmbientContextReader {
+    /** Reuse Dashboard transport and TTLs. No new permission, active GPS or unrelated feeds. */
+    suspend fun refresh(context:Context)=coroutineScope {
+        val repository=TodayRepository(context)
+        val manual=context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE)
+            .getString("manual_zone",null)?.takeIf{it.matches(Regex("[A-Z]{3}0[1-9]"))}
+        val location=withContext(Dispatchers.IO){
+            if(!hasTodayLocationPermission(context))return@withContext null
+            val manager=context.getSystemService(android.location.LocationManager::class.java)?:return@withContext null
+            val now=System.currentTimeMillis()
+            val candidates=listOf(android.location.LocationManager.NETWORK_PROVIDER,android.location.LocationManager.GPS_PROVIDER)
+                .mapNotNull{provider->runCatching{if(manager.isProviderEnabled(provider))manager.getLastKnownLocation(provider)else null}.getOrNull()}
+            val last=candidates.filter{now-it.time in 0L..TodayRefreshCoordinator.LOCATION_TTL_MS&&
+                it.latitude in -90.0..90.0&&it.longitude in -180.0..180.0}.maxByOrNull{it.time}
+            if(last!=null&&hasTodayLocationPermission(context)){
+                context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE).edit()
+                    .putString("latitude",String.format(Locale.US,"%.3f",last.latitude))
+                    .putString("longitude",String.format(Locale.US,"%.3f",last.longitude)).putLong("at",last.time).apply()
+                last
+            }else null
+        }
+        val weather=async{if(location!=null&&hasTodayLocationPermission(context))repository.weather(location);Unit}
+        val prayer=async{if(manual!=null)repository.prayerByZone(manual)
+            else if(location!=null&&hasTodayLocationPermission(context))repository.prayer(location);Unit}
+        weather.await();prayer.await()
+        Unit
+    }
     fun read(context:Context,memory:Boolean,hasHistory:Boolean,profile:AmbientProfile=AmbientProfile()):AmbientSnapshot {
         val now=ZonedDateTime.now()
         val clock=System.currentTimeMillis()
@@ -173,11 +213,12 @@ internal object AmbientContextReader {
         }
         val lat=location.getString("latitude",null)
         val lon=location.getString("longitude",null)
-        val weather=if(locationFresh&&lat!=null&&lon!=null)runCatching {
+        val weatherFeed=if(locationFresh&&lat!=null&&lon!=null)runCatching {
             fresh("weather:$lat:$lon",TodayRefreshCoordinator.WEATHER_TTL_MS)?.let(TodayParsers::weather)
                 ?.takeIf{it.celsius.isFinite()&&it.celsius in -90.0..65.0}
-                ?.let{String.format(Locale.US,"%.0f°C",it.celsius)+(if(it.code in 51..67||it.code in 80..82||it.code in 95..99) if(profile.language=="en")" with reported rain" else " dengan hujan yang dilaporkan" else "")}
         }.getOrNull()else null
+        val rainNow=weatherFeed?.code?.let{it in 51..67||it in 80..82||it in 95..99}==true
+        val weather=weatherFeed?.let{String.format(Locale.US,"%.0f°C",it.celsius)+(if(rainNow)if(profile.language=="en")" with reported rain" else " dengan hujan yang dilaporkan" else "")}
         val manual=context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE).getString("manual_zone",null)
         val automaticZone=if(locationFresh)runCatching {
             val manager=context.getSystemService(android.location.LocationManager::class.java)
@@ -187,6 +228,10 @@ internal object AmbientContextReader {
                 else -> null
             }
             val last=provider?.let{manager?.getLastKnownLocation(it)}
+                ?.takeIf{String.format(Locale.US,"%.3f",it.latitude)==lat&&String.format(Locale.US,"%.3f",it.longitude)==lon}
+                ?:listOf(android.location.LocationManager.NETWORK_PROVIDER,android.location.LocationManager.GPS_PROVIDER)
+                    .mapNotNull{p->runCatching{if(manager?.isProviderEnabled(p)==true)manager.getLastKnownLocation(p)else null}.getOrNull()}
+                    .filter{String.format(Locale.US,"%.3f",it.latitude)==lat&&String.format(Locale.US,"%.3f",it.longitude)==lon}.maxByOrNull{it.time}
             if(last==null||clock-last.time !in 0L..TodayRefreshCoordinator.LOCATION_TTL_MS) null
             else {
                 val preciseLat=String.format(Locale.US,"%.4f",last.latitude)
@@ -197,14 +242,21 @@ internal object AmbientContextReader {
         val zone=manual?.takeIf{it.matches(Regex("[A-Z]{3}0[1-9]"))} ?: automaticZone
         // No active GPS request: only a fresh, exact cache-key match may supply an automatic zone.
         val kl=now.withZoneSameInstant(ZoneId.of("Asia/Kuala_Lumpur"))
-        val prayer=zone?.let{z->runCatching{
+        val prayerFeed=zone?.let{z->runCatching{
             fresh("prayer-v3:manual:$z:${kl.toLocalDate()}",TodayRefreshCoordinator.PRAYER_TTL_MS)
                 ?.let{TodayParsers.prayer(it,z,kl.toLocalDate())}
-                ?.times?.mapNotNull{(name,time)->val minutes=ChronoUnit.MINUTES.between(kl.toLocalTime(),LocalTime.parse(time))
-                    name.takeIf{minutes in 1..30}}?.firstOrNull()
         }.getOrNull()}
+        val prayer=prayerFeed?.let{feed->
+            val times=feed.times.map{(name,time)->Triple(name,kl.toLocalDate(),LocalTime.parse(time))}+
+                listOfNotNull(feed.nextDaySubuh?.let{Triple("Subuh",kl.toLocalDate().plusDays(1),LocalTime.parse(it))})
+            times.mapNotNull{(name,date,time)->
+                val seconds=ChronoUnit.SECONDS.between(kl.toLocalDateTime(),date.atTime(time))
+                if(seconds in 1..1800)Triple(name,(seconds+59)/60,"$zone:$date:$name")else null
+            }.minByOrNull{it.second}
+        }
         val battery=NativeResourceGovernor.batteryPercent(context)
-        return AmbientSnapshot(now,weather,prayer,battery,memory,hasHistory,profile)
+        return AmbientSnapshot(now,weather,prayer?.first,battery,memory,hasHistory,profile,prayer?.second,prayer?.third,
+            weatherFeed?.rainNext3Hours?.takeIf{it in 0..100},rainNow)
     }
 }
 
@@ -214,6 +266,66 @@ internal class AmbientController(private val app:Application) {
     val state=mutable.asStateFlow()
     private val libraries=mutableMapOf<String,List<AmbientSentence>>()
     private var latestEpoch=0L
+    private var lastIslandEpoch=0L
+    private var lastIslandAt:Long?=null
+    private var lastDashboardAttempt:Long?=null
+    suspend fun refreshDashboardIfDue(){
+        val elapsed=android.os.SystemClock.elapsedRealtime()
+        if(lastDashboardAttempt?.let{elapsed-it<300_000L}==true)return
+        lastDashboardAttempt=elapsed
+        try{withTimeoutOrNull(25_000L){AmbientContextReader.refresh(app)}}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){/* Fresh cache or no reminder; never substitute a guess. */}
+    }
+    /** Read fresh authorized Dashboard cache only. No chat, memory writes, cloud inference or new GPS request. */
+    suspend fun nextIsland(epoch:Long,profile:AmbientProfile):String? {
+        if(epoch<=0)return null
+        val generation=invalidation
+        val language=if(profile.language=="en")"en" else "ms"
+        val en=language=="en"
+        val cached=libraries[language]
+        val (snapshot,rows)=withContext(Dispatchers.IO){
+            val context=AmbientContextReader.read(app,false,false,profile)
+            val catalog=cached?:runCatching{app.assets.open("ambient/sentences-$language.tsv").bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}}.getOrDefault(emptyList())
+            context to catalog
+        }
+        if(generation!=invalidation)return null
+        libraries[language]=rows
+        val elapsed=android.os.SystemClock.elapsedRealtime()
+        val wall=System.currentTimeMillis()
+        val prayerKey=snapshot.prayerKey
+        val prayerMinutes=snapshot.prayerMinutes
+        val prayer=snapshot.prayer
+        val sentPrayer=prefs.getString("island-prayers","").orEmpty().split(",").filter{it.isNotBlank()}
+        val rainAt=prefs.getLong("island-rain-at",0L)
+        val batteryAt=prefs.getLong("island-battery-at",0L)
+        val text=when {
+            prayerKey!=null&&prayerMinutes!=null&&prayer!=null&&prayerKey !in sentPrayer->{
+                prefs.edit().putString("island-prayers",(sentPrayer+prayerKey).takeLast(24).joinToString(",")).apply()
+                if(en)"$prayer prayer in $prayerMinutes min." else "Waktu $prayer dalam $prayerMinutes minit."
+            }
+            (snapshot.rainNow||(snapshot.rainChance?:0)>=70)&&wall-rainAt>=3L*60*60_000->{
+                prefs.edit().putLong("island-rain-at",wall).apply()
+                if(snapshot.rainNow)if(en)"Rain reported nearby." else "Hujan dilaporkan di kawasan kau."
+                else if(en)"Rain chance ${snapshot.rainChance}% within 3 hours." else "Peluang hujan ${snapshot.rainChance}% dalam 3 jam."
+            }
+            snapshot.battery?.let{it in 0..15}==true&&wall-batteryAt>=60L*60_000->{
+                prefs.edit().putLong("island-battery-at",wall).apply()
+                if(en)"Battery low · ${snapshot.battery}%" else "Bateri rendah · ${snapshot.battery}%"
+            }
+            epoch>lastIslandEpoch||lastIslandAt?.let{elapsed-it>=300_000L}==true||lastIslandAt==null->{
+                val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
+                val chosen=AmbientSelection.islandSentence(rows,snapshot,recent)
+                if(chosen!=null){
+                    prefs.edit().putString("recent",(recent.filterNot{it==chosen.id}+chosen.id).takeLast(180).joinToString(",")).apply()
+                    AmbientSelection.render(chosen,snapshot)
+                }else if(en)"Welcome back." else "Selamat datang kembali."
+            }
+            else->null
+        }
+        if(text!=null){lastIslandEpoch=epoch;lastIslandAt=elapsed}
+        return text
+    }
     private var invalidation=0L
     // Only in-memory, bounded by size and lifetime. Never stored in preferences or transcript.
     private val replyContexts=linkedMapOf<String,Pair<Long,String>>()
@@ -283,6 +395,8 @@ internal class AmbientController(private val app:Application) {
         latestEpoch=maxOf(latestEpoch,AmbientAppEntry.epoch.value)
         mutable.value=null
         replyContexts.clear()
+        lastIslandEpoch=AmbientAppEntry.epoch.value
+        lastIslandAt=android.os.SystemClock.elapsedRealtime()
         prefs.edit().clear().apply()
     }
 }

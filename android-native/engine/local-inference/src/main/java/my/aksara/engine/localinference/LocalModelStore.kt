@@ -107,4 +107,79 @@ class LocalModelStore(private val root: File) {
                 finally { staging?.delete() }
             }
         }
+    /** Only user-initiated pinned downloads may keep an incomplete content-addressed file.
+     * Never select a partial; explicit cancellation deletes it. A new gesture resumes
+     * after network/process interruption, and final admission rehashes every byte. */
+    internal suspend fun downloadApproved(manifest:LocalModelManifest,onProgress:(Long,Long)->Unit,
+        open:(Long)->LocalModelDownload.Transfer):LocalInferenceResult<LocalModelDescriptor> = importLock.withLock {
+        withContext(Dispatchers.IO){
+            if(!manifest.valid()||!LocalModelDownload.isPinnedSource(manifest))
+                return@withContext LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
+            val canonical=root.canonicalFile
+            if(!canonical.isDirectory&&!canonical.mkdirs())
+                return@withContext LocalInferenceResult.Failure(LocalInferenceError.INTERNAL)
+            val hash=manifest.sha256.lowercase(Locale.ROOT)
+            val target=File(canonical,"$hash.gguf")
+            val partial=File(canonical,".partial-$hash.gguf")
+            val descriptor=LocalModelDescriptor(target.path,hash,manifest.contextTokens)
+            fun invalid():LocalInferenceResult<LocalModelDescriptor>{
+                partial.delete()
+                return LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
+            }
+            try{
+                if(target.canonicalFile!=target.absoluteFile||partial.canonicalFile!=partial.absoluteFile||
+                    partial.exists()&&!partial.isFile)return@withContext LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
+                if(target.exists()){
+                    if(LocalModelAdmission.verify(canonical,descriptor){ensureActive()}?.bytes!=manifest.bytes)
+                        return@withContext LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
+                    partial.delete();onProgress(manifest.bytes,manifest.bytes)
+                    return@withContext LocalInferenceResult.Success(descriptor)
+                }
+                var total=partial.length()
+                if(total>manifest.bytes)return@withContext invalid()
+                if(canonical.usableSpace<manifest.bytes-total+128L*1024*1024)
+                    return@withContext LocalInferenceResult.Failure(LocalInferenceError.INSUFFICIENT_MEMORY,"Insufficient model storage")
+                onProgress(total,manifest.bytes)
+                if(total<manifest.bytes){
+                    val transfer=open(total)
+                    transfer.stream.use{source->
+                        require(transfer.offset==0L||transfer.offset==total)
+                        if(transfer.offset==0L)total=0L
+                        if(canonical.usableSpace<manifest.bytes-total+128L*1024*1024)
+                            return@withContext LocalInferenceResult.Failure(LocalInferenceError.INSUFFICIENT_MEMORY,"Insufficient model storage")
+                        FileOutputStream(partial,transfer.offset>0).use{dest->
+                            var reported=total
+                            val buffer=ByteArray(128*1024)
+                            onProgress(total,manifest.bytes)
+                            while(true){
+                                ensureActive()
+                                val n=source.read(buffer)
+                                if(n<0)break
+                                if(n==0||n.toLong()>manifest.bytes-total)return@withContext invalid()
+                                dest.write(buffer,0,n);total+=n
+                                if(total-reported>=1024L*1024||total==manifest.bytes){
+                                    onProgress(total,manifest.bytes);reported=total
+                                }
+                            }
+                            dest.fd.sync()
+                        }
+                    }
+                }
+                if(total!=manifest.bytes)return@withContext LocalInferenceResult.Failure(LocalInferenceError.INTERNAL,"Transfer incomplete. Download again to resume.")
+                if(LocalModelAdmission.verify(canonical,descriptor.copy(absolutePath=partial.path)){ensureActive()}?.bytes!=manifest.bytes)
+                    return@withContext invalid()
+                ensureActive()
+                if(target.exists())return@withContext invalid()
+                Files.move(partial.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE)
+                LocalInferenceResult.Success(descriptor)
+            }catch(e:kotlinx.coroutines.CancellationException){partial.delete();throw e}
+            catch(_:java.io.IOException){
+                try{ensureActive()}catch(e:kotlinx.coroutines.CancellationException){partial.delete();throw e}
+                LocalInferenceResult.Failure(LocalInferenceError.INTERNAL,"Transfer interrupted. Download again to resume.")
+            }
+            catch(_:SecurityException){invalid()}
+            catch(_:IllegalArgumentException){invalid()}
+        }
+    }
+
 }

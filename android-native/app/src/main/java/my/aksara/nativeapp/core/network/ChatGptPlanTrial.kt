@@ -196,11 +196,18 @@ internal object ChatGptPlanTrial {
     }
     suspend fun respond(session:Session,model:String,input:JSONArray,onDelta:(String)->Unit={}):String {
         require(session.models.any{it.slug==model})
-        val payload=ChatGptPlanProtocol.request(model,input)
+        val turn=respondTurn(session,model,input,onDelta=onDelta)
+        if(turn.calls.isNotEmpty()||turn.text.isBlank())throw ChatGptStreamFailure("Unexpected tool call")
+        return turn.text
+    }
+    suspend fun respondTurn(session:Session,model:String,input:JSONArray,tools:JSONArray?=null,effort:String?=null,
+                            onDelta:(String)->Unit={}):ChatGptPlanProtocol.Turn {
+        require(session.models.any{it.slug==model})
+        val payload=ChatGptPlanProtocol.request(model,input,tools,effort)
         return call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/responses")
             .header("Authorization","Bearer "+session.bearer()).post(payload.toString().toRequestBody("application/json".toMediaType())).build()){response->
             val source=requireNotNull(response.body).source()
-            ChatGptPlanProtocol.completedText(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)},onDelta)
+            ChatGptPlanProtocol.completedTurn(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)},onDelta)
         }
     }
 }

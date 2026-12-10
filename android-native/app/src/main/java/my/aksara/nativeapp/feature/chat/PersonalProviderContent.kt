@@ -39,17 +39,19 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var tab by remember{mutableStateOf("Adaptive")}
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
-    var configureHybrid by remember(tab){mutableStateOf(false)}
-    var primaryPage by remember(tab){mutableStateOf(false)}
-    var fallbackPage by remember(tab){mutableStateOf(false)}
+    val hybridRoute=AdaptiveMenuRoutes.isHybrid(expandedId)
+    val configureHybrid=expandedId==AdaptiveMenuRoutes.HYBRID_PROVIDERS||AdaptiveMenuRoutes.isHybridDetail(expandedId)
+    val primaryPage=expandedId==AdaptiveMenuRoutes.HYBRID_PRIMARY
+    val fallbackPage=expandedId==AdaptiveMenuRoutes.HYBRID_FALLBACK
     var fallbackConsent by remember(tab){mutableStateOf(false)}
     var fallbackError by remember(tab){mutableStateOf(false)}
+    LaunchedEffect(expandedId){if(!fallbackPage){fallbackConsent=false;fallbackError=false}}
     fun saveFallback(enabled:Boolean){
         if(access.mode!="Hybrid"||changing||state.busy)return
         changing=true;fallbackError=false
         val next=access.copy(billingFallback=enabled,transientFallback=enabled)
         scope.launch {
-            try{withContext(Dispatchers.IO){vault.activate(next)};access=next;fallbackConsent=false;fallbackPage=false}
+            try{withContext(Dispatchers.IO){vault.activate(next)};access=next;fallbackConsent=false;onExpandedChange("")}
             catch(e:CancellationException){throw e}
             catch(_:Exception){fallbackError=true}
             finally{changing=false}
@@ -63,9 +65,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     val pageScroll=key(tab,expandedId){rememberScrollState()}
     Column(Modifier.fillMaxWidth().then(if(tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
         verticalArrangement=Arrangement.spacedBy(6.dp)){
-        if(expandedId.isBlank()){
+        if(expandedId.isBlank()||hybridRoute){
             val modes=listOf("Adaptive","BYOK","Hybrid")
-            AksaraModeSegments(modes,tab,!state.busy){tab=it}
+            AksaraModeSegments(modes,tab,!state.busy){tab=it;onExpandedChange("")}
         }
         if(expandedId.isBlank()&&tab=="Adaptive"&&access.mode!="Adaptive"){
             AksaraButton("Use Adaptive",{
@@ -79,19 +81,16 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             },Modifier.fillMaxWidth(),height=34.dp,enabled=!state.busy&&!changing&&accessReadable)
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText("Personal vault not available",size=10f,color=AksaraColors.muted)
-        if(tab=="Hybrid"&&expandedId.isBlank()){
+        if(tab=="Hybrid"&&(expandedId.isBlank()||hybridRoute)){
             if(primaryPage){
                 HybridOption("Automatic",if(access.mode=="Hybrid")"Default" else "",enabled=!state.busy&&!changing){
-                    primaryPage=false
-                    if(access.mode!="Hybrid")configureHybrid=true
+                    onExpandedChange(if(access.mode!="Hybrid")AdaptiveMenuRoutes.HYBRID_PROVIDERS else "")
                 }
-                AksaraButton("Back",{primaryPage=false},Modifier.fillMaxWidth(),height=32.dp)
             } else if(fallbackPage){
-                AksaraButton("Back",{fallbackConsent=false;fallbackPage=false},Modifier.fillMaxWidth(),height=32.dp,enabled=!changing)
-                if(access.mode!="Hybrid") AksaraButton("Configure",{fallbackPage=false;configureHybrid=true},Modifier.fillMaxWidth(),height=36.dp)
+                if(access.mode!="Hybrid") AksaraButton("Configure",{onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)},Modifier.fillMaxWidth(),height=36.dp)
                 else {
-                    HybridOption("Automatic",if(access.transientFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.transientFallback)fallbackConsent=true else fallbackPage=false}
-                    HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else fallbackPage=false}
+                    HybridOption("Automatic",if(access.transientFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.transientFallback)fallbackConsent=true else onExpandedChange("")}
+                    HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else onExpandedChange("")}
                     if(fallbackConsent){
                         AksaraText("Before output, HTTP 402, 429, 502, 503, 504 or a connection failure or timeout may route eligible text and bounded non-sensitive history to Adaptive. The first request may still incur charges. Protected context stays local.",size=10f,color=AksaraColors.muted)
                         AksaraButton("Confirm",{saveFallback(true)},Modifier.fillMaxWidth(),height=36.dp,enabled=!changing&&!state.busy)
@@ -99,13 +98,14 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     if(fallbackError)AksaraText("Configuration not saved",size=10f,color=AksaraColors.muted)
                 }
             } else if(!configureHybrid) {
-                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){primaryPage=true}
-                HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){configureHybrid=true}
-                HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){fallbackPage=true}
-            } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
+                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PRIMARY)}
+                HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)}
+                HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_FALLBACK)}
+            }
         }
         when {
-            expandedId==AdaptiveMenuRoutes.CHATGPT -> ChatGptPlanContent(state.busy)
+            hybridRoute -> Unit
+            AdaptiveMenuRoutes.isChatGpt(expandedId) -> ChatGptPlanContent(state.busy,expandedId,onExpandedChange)
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText("Incoming",size=15f,weight=600)
             }
@@ -120,8 +120,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
-        if(expandedId.isBlank()&&(tab=="BYOK"||tab=="Hybrid"&&configureHybrid)){
-            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")configureHybrid=false})}
+        if(expandedId.isBlank()&&tab=="BYOK"||tab=="Hybrid"&&configureHybrid){
+            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")onExpandedChange("")},
+                hybridSelection=if(tab=="Hybrid")expandedId.takeIf(AdaptiveMenuRoutes::isHybridDetail)?.let(AdaptiveMenuRoutes::hybridProvider).orEmpty() else null,
+                onHybridSelection={id->onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.HYBRID_PROVIDERS else AdaptiveMenuRoutes.hybridDetail(id))})}
         }
     }
 }
@@ -133,12 +135,14 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary)
     }
 }
-@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={}){
+@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={},hybridSelection:String?=null,onHybridSelection:(String)->Unit={}){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<PersonalProviderVault.Profile>>(emptyList())}
-    var selected by remember{mutableStateOf("")}
+    var localSelected by remember{mutableStateOf("")}
+    val selected=hybridSelection?:localSelected
+    fun select(id:String){if(hybridSelection!=null)onHybridSelection(id)else localSelected=id}
     var secret by remember{mutableStateOf("")}
     var models by remember{mutableStateOf<List<PersonalProviderCatalog.Model>>(emptyList())}
     var model by remember{mutableStateOf("")}
@@ -159,14 +163,15 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(e:CancellationException){throw e}
         catch(_:Exception){status="Encrypted vault unavailable"}
     }
+    LaunchedEffect(hybridSelection){if(hybridSelection!=null){secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;model=profiles.firstOrNull{it.provider==hybridSelection}?.model.orEmpty()}}
     // Draft keys are not rememberSaveable and are cleared on provider changes and successful save.
-    fun reset(){selected="";secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
+    fun reset(){select("");secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(selected.isBlank()){
             PersonalProviderCatalog.providers.forEach { p ->
                 val saved=profiles.firstOrNull{it.provider==p.id}
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!busy&&readable){
-                    reset();selected=p.id;model=saved?.model.orEmpty()
+                    secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;select(p.id);model=saved?.model.orEmpty()
                 }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                     AksaraText(p.name,Modifier.weight(1f),size=13f,weight=550)
@@ -190,7 +195,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
-                AksaraButton("Back",{reset()},height=30.dp,enabled=!busy)
+                if(hybridSelection==null)AksaraButton("Back",{reset()},height=30.dp,enabled=!busy)
             }
             PersonalProviderField("API Key",secret,{
                 secret=it;models=emptyList();checkedKey=false;model="";status="";confirm=false

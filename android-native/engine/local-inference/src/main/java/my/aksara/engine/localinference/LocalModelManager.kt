@@ -71,7 +71,28 @@ class LocalModelManager(private val root: File, private val catalog: LocalModelC
 
     suspend fun download(modelId: String, onProgress: (Long, Long) -> Unit = { _, _ -> }):
         LocalInferenceResult<LocalModelDescriptor> =
-        install(modelId, onProgress) { manifest -> LocalModelDownload.open(manifest) }
+        lock.withLock {
+            val manifest=catalog.find(modelId)?:return@withLock LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
+            val store=LocalModelStore(directory)
+            suspend fun transfer()=store.downloadApproved(manifest,onProgress){offset->LocalModelDownload.openRange(manifest,offset)}
+            try{
+                var result=transfer()
+                repeat(2){attempt->
+                    val failure=result as? LocalInferenceResult.Failure
+                    if(failure?.message?.startsWith("Transfer interrupted.")!=true&&failure?.message?.startsWith("Transfer incomplete.")!=true)
+                        return@withLock result
+                    kotlinx.coroutines.delay(1000L*(attempt+1))
+                    result=transfer()
+                }
+                result
+            }catch(e:CancellationException){
+                withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){
+                    val partial=File(directory,".partial-"+manifest.sha256.lowercase(Locale.ROOT)+".gguf")
+                    if(partial.canonicalFile==partial.absoluteFile)partial.delete()
+                }
+                throw e
+            }
+        }
 
     // Internal injection is used only by deterministic JVM tests. Network callers
     // use the pinned, restricted HTTPS implementation above.
@@ -138,6 +159,9 @@ class LocalModelManager(private val root: File, private val catalog: LocalModelC
                 val target = File(descriptor(manifest).absolutePath)
                 if (target.canonicalFile != target.absoluteFile)
                     return@withContext LocalInferenceResult.Failure(LocalInferenceError.INVALID_MODEL)
+                val partial=File(directory,".partial-"+manifest.sha256.lowercase(Locale.ROOT)+".gguf")
+                if(partial.canonicalFile!=partial.absoluteFile||partial.exists()&&!partial.delete())
+                    return@withContext LocalInferenceResult.Failure(LocalInferenceError.INTERNAL)
                 if (!target.exists() || target.isFile && target.delete()) LocalInferenceResult.Success(Unit)
                 else LocalInferenceResult.Failure(LocalInferenceError.INTERNAL)
             } catch (_: java.io.IOException) { LocalInferenceResult.Failure(LocalInferenceError.INTERNAL) }

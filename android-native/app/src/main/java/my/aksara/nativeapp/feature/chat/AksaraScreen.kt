@@ -98,7 +98,6 @@ const val WelcomeText = "Good to see you, curious mind."
 }
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val ambientOpening by vm.ambient.state.collectAsStateWithLifecycle()
     val ambientEpoch by AmbientAppEntry.epoch.collectAsStateWithLifecycle()
     val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
@@ -375,22 +374,21 @@ const val WelcomeText = "Good to see you, curious mind."
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
     val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val ambientAnchor=state.messages.lastOrNull()?.id
-    var ambientReplyVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(ambientEpoch,state.loaded,state.busy,ambientAnchor,state.memoryEnabled,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp,pendingRemoteSelection.isNotEmpty(),attachmentLoading) {
-        if(currentPage!=chatPage||todayOpen||overlayVisible||islandOpen||cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading){
-            vm.ambient.freezeVisible(ambientEpoch)
-            return@LaunchedEffect
-        }
-        if(ambientEpoch<=0L||!state.loaded||state.busy)return@LaunchedEffect
-        ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            vm.ambient.prepare(ambientEpoch,ambientAnchor,state.memoryEnabled,state.messages.isNotEmpty()||state.archive.isNotEmpty(),AmbientProfile.derive(state))
-            while(vm.ambient.state.value?.let{it.epoch==ambientEpoch&&it.anchor==ambientAnchor&&it.typing}==true) {
-                kotlinx.coroutines.delay(420L)
-                vm.ambient.reveal(ambientEpoch)
+    // OAuth browser return follows the Activity, not the authentication dialog.
+    DisposableEffect(ambientLifecycle){
+        var left=false
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            when(event){
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE->left=true
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME->{if(left)ChatGptTrialOwner.browserReturned();left=false}
+                else->Unit
             }
         }
+        ambientLifecycle.addObserver(observer)
+        onDispose{ambientLifecycle.removeObserver(observer)}
     }
+    var ambientIsland by remember { mutableStateOf<String?>(null) }
+    val ambientProfile=AmbientProfile.derive(state)
     val dashboardFocus by aksaraModalFocusProgress(todayOpen)
     val dashboardFocusVisible=todayOpen || dashboardFocus>.001f
     // Do not recompose the whole pager for each IME animation pixel.
@@ -399,6 +397,25 @@ const val WelcomeText = "Good to see you, curious mind."
     val pagerImeInsets=WindowInsets.ime
     val keyboardOpen by remember(imeDensity,pagerImeInsets) {
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
+    }
+    LaunchedEffect(ambientEpoch,state.loaded,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp!=null,pendingRemoteSelection.isNotEmpty(),attachmentLoading,keyboardOpen,liveActivity.isEmpty(),ambientProfile) {
+        ambientIsland=null
+        if(ambientEpoch<=0L||!state.loaded||currentPage!=chatPage||todayOpen||overlayVisible||islandOpen||
+            cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading||keyboardOpen||liveActivity.isNotEmpty())return@LaunchedEffect
+        ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            try{
+                while(true){
+                    val message=vm.ambient.nextIsland(ambientEpoch,ambientProfile)
+                    if(message!=null){
+                        ambientIsland=message
+                        kotlinx.coroutines.delay(6_000L)
+                        ambientIsland=null
+                    }
+                    vm.ambient.refreshDashboardIfDue()
+                    kotlinx.coroutines.delay(15_000L)
+                }
+            }finally{ambientIsland=null}
+        }
     }
     val motionLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val motionBudget by produceState(false,context,motionLifecycle){
@@ -415,7 +432,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen&&!islandOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland.takeIf{liveActivity.isEmpty()&&!overlayVisible&&!keyboardOpen},LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen&&!islandOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -456,11 +473,9 @@ const val WelcomeText = "Good to see you, curious mind."
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
-        val opening=vm.ambient.state.value
-        val ambientReply=if(ambientReplyVisible&&!overlayVisible&&opening?.epoch==ambientEpoch&&attachments.isEmpty()&&guide.isBlank())opening?.replyContext(vm.state.value.messages.lastOrNull()?.id,q).orEmpty()else ""
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,ambientContext=ambientReply)
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide)
         if (accepted) {
-            opening?.let{vm.ambient.consume(it.epoch)}
+            ambientIsland=null
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
             attachments = emptyList()
@@ -520,7 +535,6 @@ const val WelcomeText = "Good to see you, curious mind."
         onOpenLinux={navigation.linux()},
         onOpenToday={navigateDashboard(todayPage)},
         screenActive=currentPage==chatPage && !todayOpen,
-        ambientEnabled=true,ambientOpening=ambientOpening?.takeIf{it.epoch==ambientEpoch},onAmbientReplyVisible={ambientReplyVisible=it},
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })

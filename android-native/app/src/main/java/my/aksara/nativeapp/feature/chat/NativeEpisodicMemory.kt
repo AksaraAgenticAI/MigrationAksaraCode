@@ -9,12 +9,24 @@ import java.time.format.DateTimeFormatter
 internal object NativeEpisodicMemory {
     data class Request(val topic:String,val cloud:Boolean)
     data class Hit(val at:Long,val user:String,val answer:String,val score:Int)
-    fun request(question:String):Request?{
+    fun request(question:String,newSession:Boolean=false):Request?{
         val q=LiveExecutionIntent.memoryQuestion(question).trim()
         val prefix=when{
             q.startsWith("ingat sesi lama:",true)->"ingat sesi lama:"
             q.startsWith("rujuk sesi lama:",true)->"rujuk sesi lama:"
-            else->return null
+            else->{
+                // Natural, explicitly historical recall remains local, just like "ingat sesi lama".
+                // No cloud disclosure is implied by asking about a prior chat.
+                val match=Regex("""^(?:apa|apakah|what is|what was)\s+(.{3,120}?)\s+(?:yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|berikan|sebut|beritahu)\s+(?:dalam\s+)?(?:perbualan|sesi|chat)\s+(?:sebelum ini|sebelum ni|terdahulu|lepas)|(?:i told you|i asked you to remember) in (?:a |the )?(?:previous|earlier) (?:chat|conversation|session))[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
+                if(match!=null)return Request(match.groupValues[1].trim(),false)
+                val topic=Regex("""^(?:ingat(?:\s+lagi|\s+semula)?|recall|remember)\s+(?:apa\s+yang\s+)?(?:kita\s+(?:bincang(?:kan)?|sembang|discussed)\s+(?:tentang\s+|pasal\s+|about\s+)?)?(.{3,120}?)\s+(?:dalam\s+)?(?:sesi|chat|perbualan|conversation)\s+(?:lepas|lama|sebelum ini|sebelum ni|terdahulu|ago|before)[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
+                if(topic!=null)return Request(topic.groupValues[1].trim(),false)
+                val discussion=Regex("""^(?:apa|apakah)\s+yang\s+kita\s+(?:bincang(?:kan)?|sembang|sebut)\s+(?:tentang|pasal|mengenai)\s+(.{3,120}?)\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:lepas|lama|sebelum ini|sebelum ni|terdahulu)[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
+                if(discussion!=null)return Request(discussion.groupValues[1].trim(),false)
+                if(!newSession)return null
+                val implicit=Regex("""^(?:apa|apakah)\s+(.{3,120}?)\s+yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|berikan|sebut|beritahu)\s+tadi[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
+                return implicit?.groupValues?.get(1)?.trim()?.let{Request(it,false)}
+            }
         }
         return Request(q.substringAfter(':').trim().take(300),prefix.startsWith("rujuk"))
     }
