@@ -26,7 +26,7 @@ class TodayParsersTest {
         apk.put("size",0)
         assertEquals("Belum disahkan",check())
         apk.put("size",1024)
-        assertEquals("Diterbitkan",check())
+        assertEquals("Lulus",check())
     }
 
 
