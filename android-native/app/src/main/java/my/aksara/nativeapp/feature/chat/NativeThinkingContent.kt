@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,14 +72,14 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         if(expandedId.isBlank()){
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+            AksaraGlassSurface(Modifier.fillMaxWidth().testTag("thinking-mode-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
                 Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     AksaraText("Thinking Mode",Modifier.align(Alignment.CenterHorizontally),size=13f,weight=650)
                     ThinkingModeSelector(state.mode,!state.busy,onMode)
                 }
             }
         }
-        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(expandedId.isNotBlank()){
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
