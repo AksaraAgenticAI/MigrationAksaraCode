@@ -29,7 +29,10 @@ import java.util.Locale
     val context=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val scope=rememberCoroutineScope()
-    var reversed by remember{mutableStateOf(false)}
+    var leftCode by remember{mutableStateOf("ms")}
+    var rightCode by remember{mutableStateOf("en")}
+    var languageChoices by remember{mutableStateOf(listOf("ms","en"))}
+    LaunchedEffect(Unit){try{val installed=LocalVoiceTranslation.installed();languageChoices=LocalVoiceTranslation.languages.keys.filter{it in installed||it=="ms"||it=="en"}}catch(e:CancellationException){throw e}catch(_:Exception){}}
     var picker by remember{mutableIntStateOf(0)}
     var original by remember{mutableStateOf("")}
     var translation by remember{mutableStateOf("")}
@@ -47,10 +50,10 @@ import java.util.Locale
         epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false
         task?.cancel();task=null;speech.cancel();listen.stop();status=""
     }
-    fun translate(text:String,fromEnglish:Boolean){
+    fun translate(text:String,fromRight:Boolean){
         val generation=++epoch
-        original=text;translation="";target=if(fromEnglish)"ms" else "en";error=null
-        val source=if(fromEnglish)"en" else "ms"
+        original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null
+        val source=if(fromRight)rightCode else leftCode
         val outputLanguage=target
         task=scope.launch{
             try{
@@ -58,8 +61,8 @@ import java.util.Locale
                 if(epoch!=generation)return@launch
                 translation=answer;status=""
                 if(automatic){
-                    nextDirection=!fromEnglish
-                    listen.toggle("translation",answer,Locale.forLanguageTag(if(outputLanguage=="ms")"ms-MY" else "en-US"),localOnly=true)
+                    nextDirection=!fromRight
+                    listen.toggle("translation",answer,voiceLocale(outputLanguage),localOnly=true)
                     if(listen.activeId!=null)awaitingPlayback=true else {automatic=false;nextDirection=null;error=listen.error}
                 }
             }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;error="Translation timed out";status=""}}
@@ -68,11 +71,11 @@ import java.util.Locale
             finally{if(epoch==generation)task=null}
         }
     }
-    fun start(fromEnglish:Boolean){
+    fun start(fromRight:Boolean){
         if(speech.owner!=null||task?.isActive==true||listen.activeId!=null)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
         error=null;status=""
-        if(!speech.start("translation",if(fromEnglish)"en-US" else "ms-MY"){text->translate(text,fromEnglish)})automatic=false
+        if(!speech.start("translation",voiceLocale(if(fromRight)rightCode else leftCode).toLanguageTag()){text->translate(text,fromRight)})automatic=false
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         val direction=pendingDirection;pendingDirection=null
@@ -98,15 +101,16 @@ import java.util.Locale
             else if(automatic&&direction!=null){val generation=epoch;delay(450L);if(automatic&&epoch==generation)start(direction)}
         }
     }
-    val left=if(reversed)"English" else "Malay"
-    val right=if(reversed)"Malay" else "English"
+    val left=LocalVoiceTranslation.languages.getValue(leftCode)
+    val right=LocalVoiceTranslation.languages.getValue(rightCode)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton(left,{picker=if(picker==1)0 else 1},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
-        AksaraButton("",{reversed=!reversed;picker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
+        AksaraButton("",{val old=leftCode;leftCode=rightCode;rightCode=old;picker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
         AksaraButton(right,{picker=if(picker==2)0 else 2},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
     }
-    if(picker!=0)AksaraGlobalSelector(listOf("Malay","English"),if(picker==1)left else right){choice->
-        reversed=if(picker==1)choice=="English" else choice=="Malay";picker=0
+    if(picker!=0)AksaraGlobalSelector(languageChoices.filter{it!=(if(picker==1)rightCode else leftCode)}.map{LocalVoiceTranslation.languages.getValue(it)},if(picker==1)left else right){choice->
+        val code=LocalVoiceTranslation.languages.entries.firstOrNull{it.value==choice}?.key
+        if(code!=null){if(picker==1)leftCode=code else rightCode=code};picker=0
     }
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -121,7 +125,7 @@ import java.util.Locale
             if(translation.isNotBlank()){
                 AksaraText("Powered by Google Translate",size=10f,color=AksaraSemanticColour.secondary)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton("Read Aloud",{listen.toggle("translation",translation,Locale.forLanguageTag(if(target=="ms")"ms-MY" else "en-US"),localOnly=true)},Modifier.weight(1f),height=36.dp,enabled=speech.owner==null&&task?.isActive!=true&&!automatic)
+                    AksaraButton("Read Aloud",{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},Modifier.weight(1f),height=36.dp,enabled=speech.owner==null&&task?.isActive!=true&&!automatic)
                     AksaraButton("Copy",{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Translation",translation))},height=36.dp)
                 }
             }
@@ -130,10 +134,12 @@ import java.util.Locale
     if(status.isNotBlank())AksaraText(status,size=11f,color=AksaraSemanticColour.information)
     (error?:speech.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton(left,{request(reversed)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
-        AksaraButton(right,{request(!reversed)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
+        AksaraButton(left,{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
+        AksaraButton(right,{request(true)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
     }
     if(speech.owner=="translation")AksaraButton("Done",speech::finish,Modifier.fillMaxWidth(),height=36.dp,enabled=!speech.stopping)
     if(busy||automatic)AksaraButton("Stop",::stop,Modifier.fillMaxWidth(),height=36.dp)
-    else AksaraButton("Auto Conversation",{automatic=true;request(reversed)},Modifier.fillMaxWidth(),height=36.dp)
+    else AksaraButton("Auto Conversation",{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)
 }
+
+private fun voiceLocale(code:String)=Locale.forLanguageTag(when(code){"ms"->"ms-MY";"en"->"en-US";"zh"->"zh-CN";"ta"->"ta-IN";else->code})
