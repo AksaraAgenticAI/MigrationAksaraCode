@@ -68,14 +68,20 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
                 }
             }else{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraText(if(reversed)"English" else "Malay",Modifier.weight(1f),size=14f)
+                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
+                        AksaraText(if(reversed)"English" else "Malay",size=14f,weight=550)
+                    }
                     AksaraButton("Swap",{reversed=!reversed},height=36.dp)
-                    AksaraText(if(reversed)"Malay" else "English",Modifier.weight(1f),size=14f)
+                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
+                        AksaraText(if(reversed)"Malay" else "English",size=14f,weight=550)
+                    }
                 }
-                AksaraText("Original",size=13f,weight=550)
-                Spacer(Modifier.height(32.dp))
-                AksaraText("Translation",size=13f,weight=550)
-                Spacer(Modifier.height(32.dp))
+                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
+                    AksaraText("Original",Modifier.padding(12.dp),size=13f,weight=550)
+                }
+                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
+                    AksaraText("Translation",Modifier.padding(12.dp),size=13f,weight=550)
+                }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     AksaraButton(if(reversed)"English" else "Malay",{},Modifier.weight(1f),icon="mic",height=40.dp,enabled=false)
                     AksaraButton(if(reversed)"Malay" else "English",{},Modifier.weight(1f),icon="mic",height=40.dp,enabled=false)
