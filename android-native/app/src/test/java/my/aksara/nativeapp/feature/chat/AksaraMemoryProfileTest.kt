@@ -60,4 +60,13 @@ class AksaraMemoryProfileTest{
     @Test fun avoidsQuestionsSecretsAndUnrelatedRequests(){
         for(q in listOf("Nama aku ialah siapa?","Nama aku ialah password rahsia","buatkan projek Kotlin","Aku minat \"contoh\"","Aku minat https://example.com"))assertEquals(q,"nota",AksaraMemoryProfile.learn("nota",q))
     }
+
+    @Test fun explicitNamedPersonMemoryUsesCanonicalNotes(){
+        val learned=AksaraMemoryProfile.learn("","ingat details ni nama Mira umur 24 tahun")
+        assertTrue(learned.contains("Individu Mira => Umur 24 tahun"))
+        assertTrue(AksaraMemoryProfile.sections(learned).isNotEmpty())
+        assertTrue(AksaraMemoryProfile.recall("berapa umur Mira",learned,true)?.contains("24") == true)
+        assertTrue(AksaraMemoryProfile.recall("berapa umur Mira",learned,false)==null)
+        assertTrue(AksaraMemoryProfile.learn("","ingat details ni password secret").isBlank())
+    }
 }
