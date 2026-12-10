@@ -59,11 +59,9 @@ class VisualParityTest {
             compose.runOnIdle {screen=name}
             compose.waitForIdle()
             if(name=="voice") {
-                val capsule=compose.onNodeWithTag("voice-status-pill").getUnclippedBoundsInRoot()
-                val end=compose.onNodeWithTag("voice-end-session").getUnclippedBoundsInRoot()
-                assertTrue("LIVE timer clipped below 110dp: $capsule",(capsule.right.value - capsule.left.value) >= 110f)
-                assertTrue("LIVE capsule overlaps End Session",capsule.right<=end.left)
-                compose.onNodeWithText("00:00").assertExists()
+                compose.onNodeWithTag("voice-status-pill").assertDoesNotExist()
+                compose.onNodeWithTag("voice-end-session").assertIsDisplayed()
+                compose.onNodeWithText("00:00").assertDoesNotExist()
             }
             if(name=="chat") {
                 // Ordinary bubble surface is intentionally free of action metadata.
