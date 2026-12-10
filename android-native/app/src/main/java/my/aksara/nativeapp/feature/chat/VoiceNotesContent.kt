@@ -75,6 +75,7 @@ import java.util.Date
         else{pending=mode;permission.launch(Manifest.permission.RECORD_AUDIO)}
     }
     fun refresh(){scope.launch{history=withContext(Dispatchers.IO){store.list()}}}
+    RegisterWorkspaceCancellation("Voice Notes",recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null,::stopAll)
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)stopAll()}
         lifecycle.addObserver(observer)
