@@ -959,7 +959,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                         }
                                     }
                                 })
-                                val dragModifier=if(track.locked)Modifier else Modifier.pointerInput(segment.id,segment.timelineStartUs,pixelsPerSecond){
+                                val dragModifier=if(track.locked)Modifier else Modifier.pointerInput(segment.id,segment.timelineStartUs,pixelsPerSecond,snapEdges,timelineWidth){
                                     detectDragGesturesAfterLongPress(
                                         onDragStart={dragDp=0f;snappedEdge=null;AksaraHaptics.play(hapticView,AksaraHapticEvent.DRAG_START)},
                                         onDragCancel={dragDp=0f;snappedEdge=null},
