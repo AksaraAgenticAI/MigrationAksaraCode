@@ -21,6 +21,10 @@ internal class AutonomousInlineInput(private val json:String,private val documen
             runCatching{Files.walk(input).use{paths->paths.sorted(java.util.Comparator.reverseOrder()).forEach{Files.deleteIfExists(it)}}}
         }
     }
+    fun extractedDocument():String {
+        require(json=="[]"&&documentText.isNotBlank()&&documentText.length<=100_000){"Attach extracted text (up to 100,000 characters), without binary inputs."}
+        return documentText
+    }
     fun stage(workspace:File){
         require(json.length in 2..20_000_000)
         val list=JSONArray(json)
