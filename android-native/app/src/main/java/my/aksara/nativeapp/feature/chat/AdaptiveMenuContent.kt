@@ -90,7 +90,7 @@ internal object AdaptiveMenuRoutes {
                     providerStatus in setOf("Interrupted","Unavailable") -> AksaraSemanticColour.warning
                     else -> AksaraSemanticColour.secondary
                 }
-                AksaraText(providerStatus,size=10f,color=statusColour)
+                AksaraText(providerStatus,size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour)
             }
         }
     }
