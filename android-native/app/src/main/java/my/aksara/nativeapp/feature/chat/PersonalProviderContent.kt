@@ -30,7 +30,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** Configuration surfaces only until the common inference/permission integration is verified. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onHybridInfo:(()->Unit)?=null
 ){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
@@ -101,6 +101,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PRIMARY)}
                 HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)}
                 HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_FALLBACK)}
+                if(expandedId.isBlank()&&onHybridInfo!=null)AksaraButton("Apa Itu Hybrid AI?",onHybridInfo,Modifier.fillMaxWidth(),height=36.dp,enabled=!state.busy)
             }
         }
         when {
