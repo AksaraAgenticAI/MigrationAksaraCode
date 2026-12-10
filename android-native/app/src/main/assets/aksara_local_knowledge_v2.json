@@ -320,7 +320,7 @@
         "aksara-browser"
       ],
       "facts": [
-        "Aksara Hub membuka shared WebView secara langsung; Cortex menggunakan command aksara-browser. Toolbar dan dock mengapit viewport web.",
+        "Aksara HUB membuka shared WebView secara langsung; Cortex menggunakan command aksara-browser. Toolbar dan dock mengapit viewport web.",
         "SSL error dibatalkan dan mixed content disekat. Browser bukan Web Reader AI."
       ]
     },
@@ -333,7 +333,7 @@
         "radio"
       ],
       "facts": [
-        "Aksara Hub menyediakan pemain muzik dan editor video. Playback dan export bergantung pada sumber, codec, runtime dan izin.",
+        "Aksara HUB menyediakan pemain muzik dan editor video. Playback dan export bergantung pada sumber, codec, runtime dan izin.",
         "Video prosedural melalui FFmpeg bukan penjanaan video AI fotorealistik."
       ]
     },
@@ -356,11 +356,14 @@
       "aliases": [
         "autonomous core",
         "agent execution",
-        "artifact engine"
+        "artifact engine",
+        "unified execution engine",
+        "aksara unified execution engine"
       ],
       "facts": [
         "Autonomous Core menyusun tugasan dokumen, kod, data, video prosedural dan projek agent melalui runtime tersedia.",
-        "Artifak dan tindakan memerlukan bukti sebenar. Cloud video premium belum lengkap."
+        "Artifak dan tindakan memerlukan bukti sebenar. Cloud video premium belum lengkap.",
+        "Aksara Unified Execution Engine menyatukan laluan sedia ada melalui dispatcher, journal, cancellation dan artifact store; resize satu imej JPEG/PNG/WebP tempatan ke PNG ialah pelaksanaan sumber Android berhad, belum disahkan pada peranti. Cortex Ubuntu ARM64 Native ELF Loader kekal berasingan daripada kerja Android; OpenCode dan Hermes tidak dibuang sebelum pariti disahkan. ChatGPT Plus OAuth mengikut keupayaan sebenar; Aksara Fallback ialah kumpulan provider percuma. Alibaba Paid Core digugurkan. Whisper Base Q5 kekal Evaluating sehingga bukti runtime dan kelulusan calon. Music Player dan Video Editor kekal."
       ]
     },
     {
