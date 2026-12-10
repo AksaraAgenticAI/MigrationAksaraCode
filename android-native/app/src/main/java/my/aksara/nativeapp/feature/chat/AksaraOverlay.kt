@@ -145,7 +145,7 @@ import my.aksara.nativeapp.feature.tools.*
                         AksaraButton(uiLabel("Enable Microphone","Aktifkan Mikrofon"),{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
                     }
                 } else {
-                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"Play Station";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
+                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"Play Station";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Adaptive AI";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(kind=="literary-notice") {
                         // Preserve literary layout and dismissal; use the shared visual typography.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -239,7 +239,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                             AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")})
+                                onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")},onMode=onMode)
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
@@ -277,10 +277,9 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
-                            if(AdaptiveMenuRoutes.title(expandedProviderId)==null) NativeThinkingContent(state,onMode)
                             Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                                 AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                    onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")})
+                                    onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")},onMode=onMode)
                             }
                         }
                         "attachments" -> {
