@@ -17,6 +17,11 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.aksaraMotionEntrance
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.today.TodayParsers
+import my.aksara.nativeapp.feature.today.TodayRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import my.aksara.nativeapp.feature.today.TodayRefreshCoordinator
 import my.aksara.nativeapp.feature.today.hasTodayLocationPermission
 import java.time.LocalTime
@@ -169,6 +174,32 @@ internal object AmbientSelection {
 
 /** No location request or network I/O: use only fresh existing Dashboard data and authorized context. */
 internal object AmbientContextReader {
+    /** Reuse Dashboard transport and TTLs. No new permission, active GPS or unrelated feeds. */
+    suspend fun refresh(context:Context)=coroutineScope {
+        val repository=TodayRepository(context)
+        val manual=context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE)
+            .getString("manual_zone",null)?.takeIf{it.matches(Regex("[A-Z]{3}0[1-9]"))}
+        val location=withContext(Dispatchers.IO){
+            if(!hasTodayLocationPermission(context))return@withContext null
+            val manager=context.getSystemService(android.location.LocationManager::class.java)?:return@withContext null
+            val now=System.currentTimeMillis()
+            val candidates=listOf(android.location.LocationManager.NETWORK_PROVIDER,android.location.LocationManager.GPS_PROVIDER)
+                .mapNotNull{provider->runCatching{if(manager.isProviderEnabled(provider))manager.getLastKnownLocation(provider)else null}.getOrNull()}
+            val last=candidates.filter{now-it.time in 0L..TodayRefreshCoordinator.LOCATION_TTL_MS&&
+                it.latitude in -90.0..90.0&&it.longitude in -180.0..180.0}.maxByOrNull{it.time}
+            if(last!=null&&hasTodayLocationPermission(context)){
+                context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE).edit()
+                    .putString("latitude",String.format(Locale.US,"%.3f",last.latitude))
+                    .putString("longitude",String.format(Locale.US,"%.3f",last.longitude)).putLong("at",last.time).apply()
+                last
+            }else null
+        }
+        val weather=async{if(location!=null&&hasTodayLocationPermission(context))repository.weather(location)}
+        val prayer=async{if(manual!=null)repository.prayerByZone(manual)
+            else if(location!=null&&hasTodayLocationPermission(context))repository.prayer(location)}
+        weather.await();prayer.await()
+        Unit
+    }
     fun read(context:Context,memory:Boolean,hasHistory:Boolean,profile:AmbientProfile=AmbientProfile()):AmbientSnapshot {
         val now=ZonedDateTime.now()
         val clock=System.currentTimeMillis()
@@ -197,6 +228,10 @@ internal object AmbientContextReader {
                 else -> null
             }
             val last=provider?.let{manager?.getLastKnownLocation(it)}
+                ?.takeIf{String.format(Locale.US,"%.3f",it.latitude)==lat&&String.format(Locale.US,"%.3f",it.longitude)==lon}
+                ?:listOf(android.location.LocationManager.NETWORK_PROVIDER,android.location.LocationManager.GPS_PROVIDER)
+                    .mapNotNull{p->runCatching{if(manager?.isProviderEnabled(p)==true)manager.getLastKnownLocation(p)else null}.getOrNull()}
+                    .filter{String.format(Locale.US,"%.3f",it.latitude)==lat&&String.format(Locale.US,"%.3f",it.longitude)==lon}.maxByOrNull{it.time}
             if(last==null||clock-last.time !in 0L..TodayRefreshCoordinator.LOCATION_TTL_MS) null
             else {
                 val preciseLat=String.format(Locale.US,"%.4f",last.latitude)
@@ -233,6 +268,15 @@ internal class AmbientController(private val app:Application) {
     private var latestEpoch=0L
     private var lastIslandEpoch=0L
     private var lastIslandAt:Long?=null
+    private var lastDashboardAttempt:Long?=null
+    suspend fun refreshDashboardIfDue(){
+        val elapsed=android.os.SystemClock.elapsedRealtime()
+        if(lastDashboardAttempt?.let{elapsed-it<300_000L}==true)return
+        lastDashboardAttempt=elapsed
+        try{withTimeoutOrNull(25_000L){AmbientContextReader.refresh(app)}}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){/* Fresh cache or no reminder; never substitute a guess. */}
+    }
     /** Read fresh authorized Dashboard cache only. No chat, memory writes, cloud inference or new GPS request. */
     suspend fun nextIsland(epoch:Long,profile:AmbientProfile):String? {
         if(epoch<=0)return null
