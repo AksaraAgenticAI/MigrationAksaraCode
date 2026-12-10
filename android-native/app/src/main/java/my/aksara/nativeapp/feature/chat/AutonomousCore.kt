@@ -29,7 +29,7 @@ internal object AutonomousCore {
         REPORT("output.md","text/markdown"), CODE("output.py","text/x-python"), TEXT("output.txt","text/plain"),
         CSV("output.csv","text/csv"), JSON("output.json","application/json"), HTML("output.html","text/html"),
         XLSX("output.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), PPTX("output.pptx","application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-        IMAGE("output.png","image/png"), ZIP("output.zip","application/zip")
+        IMAGE("output.png","image/png"), AUDIO("output.m4a","audio/mp4"), ZIP("output.zip","application/zip")
     }
     enum class Agent { GATEWAY,HERMES,OPENCODE,AUTO,LOCAL,AGENTIC_AUTO,PYTHON,MEDIA_AGENT,PROJECT,PROJECT_RESUME,PROJECT_AGENT,PROJECT_TEAM,SETUP,BENCHMARK,QUEUE,QUEUE_RESUME }
     data class Task(val kind:Kind?,val agent:Agent,val objective:String,val backgroundArtifactId:String?=null,val inlineInput:AutonomousInlineInput?=null,val personalMedia:PersonalMediaRequest?=null)
@@ -82,6 +82,7 @@ internal object AutonomousCore {
     fun statusMode(text:String)=objective(text).lowercase()
     fun parse(text:String):Task{
         val q=objective(text)
+        NativeExecutionIntent.mediaKind(q)?.let{return Task(it,Agent.LOCAL,q)}
         NativeExecutionIntent.documentKind(q)?.let{return Task(it,Agent.LOCAL,q)}
         NativeImageResize.edge(q)?.let{edge->require(edge in 64..2048){"Image size must be 64–2048 px."};return Task(Kind.IMAGE,Agent.LOCAL,q)}
         require(q.isNotBlank()){"Contoh: /agent buat PDF tentang Aksara AI · /agent guna Hermes untuk analisis · /agent status"}
@@ -154,7 +155,7 @@ internal object AutonomousCore {
         val name=json.getString("kind").uppercase()
         require(name!="UNSUPPORTED"){"Jenis tugasan ini belum disokong. Tiada pelaksanaan dilakukan."}
         val kind=Kind.valueOf(name)
-        require(kind !in setOf(Kind.ZIP,Kind.IMAGE)){"Gunakan arahan projek atau imej secara jelas."}
+        require(kind !in setOf(Kind.ZIP,Kind.IMAGE,Kind.AUDIO)){"Gunakan arahan projek atau imej secara jelas."}
         // Model cannot authorize external agents, change the user's objective or execute code.
         require(json.keys().asSequence().all{it=="kind"})
         return Task(kind,if(kind==Kind.VIDEO)Agent.LOCAL else Agent.GATEWAY,objective)
@@ -279,6 +280,16 @@ internal object AutonomousCore {
             val staged=resumeId?.let{withContext(Dispatchers.IO){AutonomousJournal.staged(context,it)}}
             val kind=staged?.first?:requireNotNull(planned.kind)
             val pdfPages=if(kind==Kind.PDF)requestedPdfPages(planned.objective)else null
+            if(planned.agent==Agent.LOCAL&&NativeExecutionIntent.mediaKind(planned.objective)==kind){
+                val input=requireNotNull(planned.inlineInput){"Attach local media for native execution."}
+                AutonomousJournal.write(context,id,"running",null)
+                try{
+                    val file=NativeMediaRemux.execute(context,id,input,kind,emit)
+                    AutonomousJournal.write(context,id,"complete",null)
+                    return@coroutineScope file
+                }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
+                catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
+            }
             if(planned.agent==Agent.LOCAL&&NativeExecutionIntent.documentKind(planned.objective)==kind){
                 val input=requireNotNull(planned.inlineInput){"Attach extracted text for native export."}
                 AutonomousJournal.write(context,id,"running",null)
@@ -719,7 +730,7 @@ internal object AutonomousArtifacts {
                     ZipFile(output).use{require(it.getEntry("word/document.xml")!=null&&it.getEntry("[Content_Types].xml")!=null)}
                 }
                 AutonomousCore.Kind.CSV,AutonomousCore.Kind.JSON,AutonomousCore.Kind.HTML,AutonomousCore.Kind.XLSX,AutonomousCore.Kind.PPTX->AutonomousExtraFormats.write(kind,content,output)
-                AutonomousCore.Kind.ZIP,AutonomousCore.Kind.IMAGE->error("Format ini memerlukan engine khusus.")
+                AutonomousCore.Kind.ZIP,AutonomousCore.Kind.IMAGE,AutonomousCore.Kind.AUDIO->error("Format ini memerlukan engine khusus.")
                 AutonomousCore.Kind.CODE->{
                     val cleaned=content.trim().removePrefix("```python").removePrefix("```").removeSuffix("```").trim()
                     require(cleaned.isNotBlank());output.writeText(cleaned)
