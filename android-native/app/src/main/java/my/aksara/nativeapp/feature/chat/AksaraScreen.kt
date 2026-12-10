@@ -911,6 +911,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(requested: String) {
+        if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
         val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
         val value=when {
@@ -1211,7 +1212,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                             val text=heldResult
                                             if(text!=null){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}
                                             else if(speech.owner=="hold")speech.finish()
-                                            else{holdRequested=false;holdReleased=false}
+                                            else{speech.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()};holdRequested=false;holdReleased=false}
                                         }else{speech.cancel();heldResult=null;holdRequested=false;holdReleased=false}
                                     }){open("voice-menu")}
                                     if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
