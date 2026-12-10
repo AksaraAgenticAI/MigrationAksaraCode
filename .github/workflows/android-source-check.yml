@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
-  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' }}
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' }}
 jobs:
   source-check:
     runs-on: ubuntu-latest
@@ -334,7 +334,7 @@ jobs:
           retention-days: 30
 
   performance-cortex-compile:
-    if: github.event_name == 'pull_request' && github.head_ref == 'engineering/aksara-performance-engineering'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'engineering/aksara-performance-engineering' || github.head_ref == 'feature/aksara-unified-execution-engine')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -358,7 +358,7 @@ jobs:
       - name: Compile real Cortex source set and test exact script comparator
         working-directory: android-native
         run: |
-          ./gradlew --no-daemon --stacktrace -PenableCortexPreview=true -PaksaraNativeCore=true :app:compileDebugKotlin :app:testDebugUnitTest --tests '*FoundationScriptContentTest'
+          ./gradlew --no-daemon --stacktrace -PenableCortexPreview=true -PaksaraNativeCore=true :app:compileDebugKotlin :app:testDebugUnitTest --tests '*FoundationScriptContentTest' --tests '*CortexSessionCheckpointTest' --tests '*CortexGitHubControllerTest' --tests '*EngineeringRoutePolicyTest'
       - name: Record scope
         run: echo "Cortex-enabled compilation and comparator JVM test only; no Workstation build, APK release or physical runtime claim." >> "$GITHUB_STEP_SUMMARY"
 
