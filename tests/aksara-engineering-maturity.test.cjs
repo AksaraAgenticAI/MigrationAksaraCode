@@ -365,7 +365,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(metrics,/messageNeedsWideLayout/);
  assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
  assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
- assert.match(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
+ assert.doesNotMatch(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
  assert.match(c,/onInterrupt=\{vm.interrupt\(\)\}/);
 });
 
