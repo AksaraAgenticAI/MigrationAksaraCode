@@ -259,6 +259,9 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   const island=fs.readFileSync(path.join(src,"AksaraWorkspaceNavigation.kt"),"utf8");
   assert.doesNotMatch(ambient,/ChatApi|api\.post|SessionStore|indexCompletedTurn|rebuildIndex/);
   assert.doesNotMatch(screen,/ambientEnabled=true,ambientOpening=/);
+  assert.doesNotMatch(screen,/AksaraChatBubble\(Message\("welcome/);
+  assert.doesNotMatch(screen,/AmbientBubbles\(/);
+  assert.match(screen,/vm\.ambient\.nextIsland\(ambientEpoch,latestAmbientProfile\)/);
   assert.doesNotMatch(screen,/opening\?\.replyContext\(/);
   const effect=screen.slice(screen.indexOf("LaunchedEffect(ambientEpoch,state.loaded"),screen.indexOf("val motionLifecycle="));
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.nextIsland\(/);
