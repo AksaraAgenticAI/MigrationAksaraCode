@@ -65,6 +65,8 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/OfficialPluginsDialog.kt','chat/AksaraNativeCapabilities.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TutorialScreen.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
+ const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
+ assert.equal((artifact.match(/AksaraGlobalSearchField\(/g)||[]).length,2);
  const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
  assert.match(cortex,/AksaraGlobalSearchField\(/);
  assert.doesNotMatch(cortex,/Text\(tutorial\.level/);
@@ -72,7 +74,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
    const path=dir+'/'+entry.name;
    if(entry.isDirectory())audit(path);
-   else if(entry.name.endsWith('.kt'))assert.doesNotMatch(fs.readFileSync(path,'utf8'),/BasicTextField\(\s*(?:value\s*=\s*)?(?:query|search|searchTerm)\s*,/,path);
+   else if(entry.name.endsWith('.kt'))assert.doesNotMatch(fs.readFileSync(path,'utf8'),/(?:BasicTextField|OutlinedTextField|TextField)\(\s*(?:value\s*=\s*)?(?:query|search|searchTerm)\s*,/,path);
   }
  }
  audit('android-native/app/src/main/java');
