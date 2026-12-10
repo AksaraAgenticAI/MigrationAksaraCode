@@ -246,12 +246,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp),radius=14.dp,blur=5.dp,border=AksaraModalStyle.border) {
-                    Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
-                        if(query.isBlank()) AksaraText("Search tracks, artists or stations",size=12f,color=AksaraUnifiedGlass.secondary)
-                        BasicTextField(value=query,onValueChange={query=it},singleLine=true,textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp),modifier=Modifier.fillMaxWidth())
-                    }
-                }
+                AksaraGlobalSearchField(query,{query=it},contentDescription="Search tracks, artists or stations")
                 Spacer(Modifier.height(7.dp))
                 MediaAction(
                     if(searching) "Searching…" else if(provider==AksaraStreamProvider.RADIO_BROWSER) "Find radio stations" else "Search",
