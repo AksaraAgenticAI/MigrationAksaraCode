@@ -64,7 +64,9 @@ test("media modules use dedicated workspaces and a single horizontal video timel
  const source=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
  for(const label of ["Now Playing","Discover","Queue","Edit","Visual","Audio","Export"]) assert.ok(source.includes('"'+label+'"'));
  assert.match(source,/horizontalScroll\(rememberScrollState\(\)\)/);
- assert.match(source,/height\(270\.dp\)/);
+ assert.match(source,/aspectRatio\(16f\/9f\)/);
+ assert.match(source,/horizontalScroll\(timelineScroll\)/);
+ assert.match(source,/val cursor=\(playheadMs\*speed/);
  assert.doesNotMatch(source,/TIMELINE · \$\{clips\.size\} CLIPS/);
  assert.doesNotMatch(source,/AksaraText\("♫"/);
 });
