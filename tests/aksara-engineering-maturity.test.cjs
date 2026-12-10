@@ -328,7 +328,8 @@ test("V39 removes second header and moves voice and adaptive entry points withou
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
  assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
   assert.match(s,/"connection"->connectionParent.also/);
-  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
+  assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
+  assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
   const account=u.split('AksaraAccountEntry { expanded="account" }')[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
@@ -408,7 +409,9 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
  const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
- assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
+ assert.doesNotMatch(thinking,/NativeThinkingContent\(state,onMode\)/);
+ assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
+ assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
