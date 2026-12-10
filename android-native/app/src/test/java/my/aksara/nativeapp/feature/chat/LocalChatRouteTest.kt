@@ -79,6 +79,18 @@ class LocalChatRouteTest {
         assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent resize image: 1024 px").kind)
     }
 
+    @Test fun nativeRotationPreservesPixelsAndRejectsOversizedInputs(){
+        assertEquals(90,NativeImageResize.rotation("rotate image by 90 degrees"))
+        assertEquals(270,NativeImageResize.rotation("putar gambar ni sebanyak 270 darjah"))
+        assertNull(NativeImageResize.rotation("how to rotate image by 90 degrees"))
+        assertNull(NativeImageResize.rotation("rotate image by 45 degrees"))
+        assertEquals(400 to 800,NativeImageResize.rotatedDimensions(800,400,90))
+        assertEquals(800 to 400,NativeImageResize.rotatedDimensions(800,400,180))
+        assertTrue(runCatching{NativeImageResize.rotatedDimensions(3000,1000,90)}.isFailure)
+        assertTrue(NativeExecutionIntent.matches("/agent rotate image by 90 degrees"))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent rotate image by 90 degrees").agent)
+    }
+
     @Test fun deterministicNativeOperationsNeverEnterCloudHistory(){
         assertTrue(NativeExecutionIntent.matches("/agent resize image: 1024 px"))
         assertTrue(NativeExecutionIntent.matches("export attached text as pdf"))
