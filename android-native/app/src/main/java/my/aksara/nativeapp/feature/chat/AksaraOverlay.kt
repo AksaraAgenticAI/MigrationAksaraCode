@@ -239,7 +239,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                             AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                onExpandedChange={expandedProviderId=it})
+                                onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")})
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
@@ -280,7 +280,7 @@ import my.aksara.nativeapp.feature.tools.*
                             if(AdaptiveMenuRoutes.title(expandedProviderId)==null) NativeThinkingContent(state,onMode)
                             Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                                 AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                    onExpandedChange={expandedProviderId=it})
+                                    onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")})
                             }
                         }
                         "attachments" -> {
