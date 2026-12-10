@@ -328,6 +328,43 @@ internal object ChatGptTrialOwner {
             model to done
         }
 
+    /** Redacted intent-only delegation for explicitly authorized native observations.
+     * A model failure cannot replay a completed local tool or erase its evidence. */
+    suspend fun delegateNative(plan:NativeRuntimePlanner.Plan,bridge:AksaraNativeSystemBridge,
+        progress:(String,String)->Unit):my.aksara.nativeapp.core.network.ChatEvent.Done {
+        require(ChatGptNativeDelegation.admitted(plan))
+        val results=linkedMapOf<Int,my.aksara.nativeapp.core.network.ChatEvent.Done>()
+        var selectedModel=""
+        var selectedCount=0
+        try{
+            usePlan{active,model->
+                selectedModel=model
+                val tools=ChatGptNativeDelegation.tools()
+                ChatGptPlanToolLoop.run(ChatGptNativeDelegation.input(plan),
+                    {call->ChatGptNativeDelegation.index(call,plan.requests.size,results.keys)!=null},
+                    {context,more->ChatGptPlanTrial.respondTurn(active,model,context,if(more&&results.size<plan.requests.size)tools else null)},
+                    {call->
+                        val index=requireNotNull(ChatGptNativeDelegation.index(call,plan.requests.size,results.keys))
+                        val result=bridge.execute(plan.requests[index],progress)
+                        results[index]=result
+                        selectedCount++
+                        ChatGptNativeDelegation.receipt(result)
+                    })
+            }
+        }catch(e:CancellationException){throw e}
+        catch(_:Exception){/* Exact local planner remains authoritative for explicitly requested reads. */}
+        // Finish only the untouched, already authorized operations; never replay completed calls.
+        for(index in plan.requests.indices){
+            currentCoroutineContext().ensureActive()
+            if(index !in results)results[index]=bridge.execute(plan.requests[index],progress)
+        }
+        val actual=bridge.combineObservations(plan,plan.requests.indices.map{results.getValue(it)})
+        return actual.copy(nativeAudit=actual.nativeAudit+mapOf(
+            "Intent model" to if(selectedCount>0)selectedModel else "Local planner",
+            "Model-selected observations" to selectedCount.toString(),
+            "Private tool results" to "Local only"))
+    }
+
     /** Free-form custom tool is restricted to the existing static public skill catalogue. */
     suspend fun respondSkill(input:JSONArray):Pair<String,ChatGptPlanProtocol.Turn> =usePlan{active,model->
         var read=false
