@@ -122,4 +122,15 @@ class AmbientIntelligenceTest {
         assertEquals("ambient-request-only",fresh.single().id)
         assertEquals(emptyList<my.aksara.nativeapp.core.storage.Message>(),WebBrainBridge.ambientHistory(emptyList(),"",1000,24))
     }
+    @Test fun islandSelectsOneCompactNonConversationalSentence(){
+        val rows=catalog()
+        val first=requireNotNull(AmbientSelection.islandSentence(rows,snapshot,emptyList(),Random(5)))
+        val second=requireNotNull(AmbientSelection.islandSentence(rows,snapshot,listOf(first.id),Random(5)))
+        assertNotEquals(first.id,second.id)
+        for(row in listOf(first,second)){
+            assertFalse(row.question)
+            assertTrue(AmbientSelection.render(row,snapshot).length<=90)
+            assertFalse(row.category in setOf("prayer","weather","device","memory","continuity","session"))
+        }
+    }
 }
