@@ -1010,7 +1010,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             }
                             }
                             if(state.messages.isEmpty()) FlowRow(
-                                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
+                                Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
