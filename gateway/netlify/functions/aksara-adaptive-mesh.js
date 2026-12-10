@@ -1,6 +1,18 @@
 "use strict";
 // No extra model call: classify a turn locally, retain explicit deep requests.
 const CHAT_PROVIDERS=Object.freeze(["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
+// New anonymous routes are fallback-only and disabled until operator review and live probes.
+const ANONYMOUS_FALLBACKS=Object.freeze([
+ {id:"ovhcloud",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:"AKSARA_OVHCLOUD_ANONYMOUS_VERIFIED",url:"https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",model:"gpt-oss-20b",fallbackOnly:true},
+ {id:"pollinations",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:"AKSARA_POLLINATIONS_CLASSIC_VERIFIED",url:"https://text.pollinations.ai/v1/chat/completions",model:"openai-fast",fallbackOnly:true,maxInputChars:16000,maxOutputTokens:1500},
+ {id:"grexlabs",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:"AKSARA_GREXLABS_ANONYMOUS_VERIFIED",url:"https://www.grexlabs.in/api/v1/chat/completions",model:"auto:free",fallbackOnly:true},
+ // LLMFaucet's documented automatic upstream list includes restricted services.
+ // Keep it a blocked candidate until an explicitly permitted upstream allowlist is proved.
+ {id:"llmfaucet",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:"AKSARA_LLMFAUCET_ANONYMOUS_VERIFIED",url:"https://api.llmfaucet.dev/v1/chat/completions",model:"auto",fallbackOnly:true,blocked:true}
+]);
+const ALL_CHAT_PROVIDERS=Object.freeze([...CHAT_PROVIDERS,...ANONYMOUS_FALLBACKS.map(p=>p.id)]);
+function fallbackOnly(id){return ANONYMOUS_FALLBACKS.some(p=>p.id===id);}
+function orderFallbackLast(ids){return [...ids.filter(id=>!fallbackOnly(id)),...ids.filter(id=>fallbackOnly(id))];}
 const SEA_REASONING="aisingapore/Llama-SEA-LION-v3.5-70B-R";
 const SEA_INSTRUCT="aisingapore/Qwen-SEA-LION-v4.5-27B-IT";
 function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_INSTRUCT:SEA_REASONING;}
@@ -55,4 +67,4 @@ async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
  }catch(_){}
  priceCache.set(model,{at:now,allowed});return allowed;
 }
-module.exports={CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,prior,crowZeroPrice,crowFree};
+module.exports={CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,ALL_CHAT_PROVIDERS,ANONYMOUS_FALLBACKS,fallbackOnly,orderFallbackLast,NEW_PROVIDERS,effort,budget,applyBody,prior,crowZeroPrice,crowFree};
