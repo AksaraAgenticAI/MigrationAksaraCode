@@ -18,6 +18,13 @@ class AksaraMemoryProfileTest{
         val recall=ContextPolicy.selectMemory(notes,"siapa aku")
         assertTrue(recall.contains("Ridhwan"));assertTrue(recall.contains("Kotlin"))
     }
+    @Test fun naturalFirstMessageCreatesProfileWithoutRememberCommand(){
+        val first=AksaraMemoryProfile.learn("", "Aku seorang penulis puisi gaya bebas")
+        assertTrue(first.contains("penulis puisi gaya bebas"))
+        assertTrue(ContextPolicy.selectMemory(first,"siapa aku").contains("penulis puisi gaya bebas"))
+        assertTrue(AksaraMemoryProfile.learn("", "My name is Ridhwan").contains("Ridhwan"))
+        assertEquals("", AksaraMemoryProfile.learn("", "Apa itu falsafah?"))
+    }
     @Test fun avoidsQuestionsSecretsAndUnrelatedRequests(){
         for(q in listOf("Nama aku ialah siapa?","Nama aku ialah password rahsia","buatkan projek Kotlin","Aku minat \"contoh\"","Aku minat https://example.com"))assertEquals(q,"nota",AksaraMemoryProfile.learn("nota",q))
     }
