@@ -173,7 +173,10 @@ class LocalModelStore(private val root: File) {
                 Files.move(partial.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE)
                 LocalInferenceResult.Success(descriptor)
             }catch(e:kotlinx.coroutines.CancellationException){partial.delete();throw e}
-            catch(_:java.io.IOException){ensureActive();LocalInferenceResult.Failure(LocalInferenceError.INTERNAL,"Transfer interrupted. Download again to resume.")}
+            catch(_:java.io.IOException){
+                try{ensureActive()}catch(e:kotlinx.coroutines.CancellationException){partial.delete();throw e}
+                LocalInferenceResult.Failure(LocalInferenceError.INTERNAL,"Transfer interrupted. Download again to resume.")
+            }
             catch(_:SecurityException){invalid()}
             catch(_:IllegalArgumentException){invalid()}
         }
