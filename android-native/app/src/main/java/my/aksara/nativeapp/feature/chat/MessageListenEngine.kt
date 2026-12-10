@@ -83,10 +83,30 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             finally{if(generation==token){release();activeId=null;job=null;NativeRuntimeBus.publish("message.listen","idle")}}
         }
     }
+    /** Play an explicit private note through the same audio focus and release owner. */
+    fun toggleFile(id:String,file:File){
+        if(activeId==id){stop();return}
+        stop();error=null
+        if(!file.isFile){error="Audio unavailable";return}
+        val token=generation
+        val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs).setOnAudioFocusChangeListener{change->if(change<0)scope.launch{if(generation==token)stop()}}.build()
+        if(manager?.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){error="Audio focus unavailable";return}
+        focus=request;activeId=id;NativeRuntimeBus.publish("message.listen","running")
+        job=scope.launch{
+            try{playFile(file)}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){if(generation==token)error="Audio playback failed"}
+            finally{if(generation==token){release();activeId=null;job=null;NativeRuntimeBus.publish("message.listen","idle")}}
+        }
+    }
     private suspend fun playWav(bytes:ByteArray) {
         val output=File.createTempFile("aksara-listen-",".wav",app.cacheDir)
         temp=output
         withContext(Dispatchers.IO){output.writeBytes(bytes)}
+        playFile(output)
+    }
+    private suspend fun playFile(output:File){
         suspendCancellableCoroutine<Unit>{continuation->
             val p=MediaPlayer();player=p
             p.setAudioAttributes(attrs);p.setDataSource(output.absolutePath)
