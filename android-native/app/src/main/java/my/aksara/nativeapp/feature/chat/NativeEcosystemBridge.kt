@@ -40,6 +40,9 @@ internal object NativeEcosystemBridge {
             return "Cadangan diagnostik disediakan: `"+p.command+"`. Buka Aksara Linux, salin cadangan dalam masa dua minit dan jalankan sendiri jika sesuai. Tiada arahan telah dilaksanakan."
         }
         if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW && q.trimEnd('?','!','.') in setOf("apa itu cortex engine","apa itu cortex","cortex engine","apa itu aksara linux","apa itu native elf loader")) return LinuxMigrationContext.runtimeInstruction(context)
+        if(q.trimEnd('?','!','.') in setOf("apa itu aksara unified execution engine","aksara unified execution engine","unified execution engine","status unified execution engine")){
+            return "Aksara Unified Execution Engine menggunakan pemilik tugasan, journal, artifact dan cancellation sedia ada. Native Android mempunyai laluan resize imej berhad; Cortex Ubuntu dan cloud kekal laluan berasingan mengikut kemampuan serta izin. OpenCode/Hermes belum disahkan setara dan tidak dibuang. Whisper Base Q5 kekal Evaluating sehingga kelulusan model dan bukti runtime ARM64. Tiada dakwaan pengaktifan penuh."
+        }
         if(q=="status linux"){
             if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) return LinuxMigrationContext.runtimeInstruction(context)+" Semak Runtime dan Doctor untuk bacaan sebenar."
             val rows=LinuxMonitorSnapshot.sessions.value
