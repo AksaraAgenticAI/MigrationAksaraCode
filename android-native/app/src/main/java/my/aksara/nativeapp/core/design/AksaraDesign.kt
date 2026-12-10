@@ -111,15 +111,15 @@ object AksaraSemanticColour {
     fun status(label:String):Color {
         val s=label.trim().lowercase(java.util.Locale.ROOT)
         return when {
-            s=="active" || s=="online" || s=="connected" || s.endsWith(" online")->success
-            s=="ready" || s.endsWith(" ready")->information
+            s in setOf("active","online","connected","verified","completed","completed before stop") || s.endsWith(" online")->success
+            s in setOf("ready","standby") || s.endsWith(" ready")->information
             s=="installed" || s.startsWith("installed ·") || s=="deep reasoning"->ink(0xFF72D6CB,0xFF176B63)
             s=="default"->ink(0xFFE0E0E0,0xFF505050)
-            s=="not installed" || s=="setup required"->warning
-            s=="evaluating"->ink(0xFFE8A9E9,0xFF85327D)
+            s in setOf("not installed","setup required","setup","partial / unverified","resource restricted","agent busy")->warning
+            s in setOf("evaluating","outcome unknown","interrupted")->ink(0xFFE8A9E9,0xFF85327D)
             s=="downloading" || s.startsWith("downloading ·") || s=="quick thinking"->ink(0xFFF1A9BB,0xFF953950)
-            s=="verifying" || s=="autonomous"->ink(0xFFD8BDEB,0xFF684181)
-            s=="failed" || s=="error" || s=="offline" || s=="private" || s=="auth error"->error
+            s in setOf("verifying","autonomous","running","installing","checking","cancelling")->ink(0xFFD8BDEB,0xFF684181)
+            s in setOf("failed","error","offline","private","auth error","degraded","failed before stop","runtime / dependency failure")->error
             s=="unsupported" || s=="unavailable" || s=="unverified"->ink(0xFFB7B7B7,0xFF666666)
             else->secondary
         }
