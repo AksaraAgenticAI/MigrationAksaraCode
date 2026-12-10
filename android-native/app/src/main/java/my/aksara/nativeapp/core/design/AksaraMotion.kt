@@ -15,8 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.ui.platform.LocalView
+import java.util.WeakHashMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -45,6 +48,24 @@ internal fun aksaraMotionAllowed():Boolean {
     return !LocalAksaraMotionLocked.current && LocalAksaraMotionBudget.current && aksaraAnimationsEnabled()
 }
 
+/** Native UI feedback: Android chooses the supported motor effect and honors system preferences. */
+internal enum class AksaraHapticEvent { TAP, SELECTION, LONG_PRESS, CONFIRM, REJECT }
+internal object AksaraHaptics {
+    private val lastPulse=WeakHashMap<View,Long>()
+    fun play(view:View,event:AksaraHapticEvent){
+        if(!view.isHapticFeedbackEnabled || !view.isAttachedToWindow)return
+        val now=SystemClock.uptimeMillis()
+        if(now-(lastPulse[view]?:-1000L)<45L)return
+        val effect=when(event){
+            AksaraHapticEvent.TAP -> HapticFeedbackConstants.CONTEXT_CLICK
+            AksaraHapticEvent.SELECTION -> if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
+            AksaraHapticEvent.LONG_PRESS -> HapticFeedbackConstants.LONG_PRESS
+            AksaraHapticEvent.CONFIRM -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
+            AksaraHapticEvent.REJECT -> if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+        }
+        if(view.performHapticFeedback(effect))lastPulse[view]=now
+    }
+}
 /** Preserve the existing API and click semantics for all shared controls. */
 @Composable
 fun Modifier.aksaraBouncyClick(enabled:Boolean=true,onClick:()->Unit):Modifier =
@@ -72,7 +93,7 @@ internal fun Modifier.aksaraMotionClick(
     val pressed by interaction.collectIsPressedAsState()
     val locked=LocalAksaraMotionLocked.current
     val motion=aksaraMotionAllowed()
-    val haptic=LocalHapticFeedback.current
+    val hapticView=LocalView.current
     val target=if(enabled&&pressed&&(motion||locked&&aksaraAnimationsEnabled())) {
         if(locked).965f else AksaraMotionTokens.pressScale
     } else 1f
@@ -87,7 +108,7 @@ internal fun Modifier.aksaraMotionClick(
         label="aksara-press-scale"
     )
     val activate:()->Unit = {
-        if(!locked&&hapticFeedback&&selected!=true)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if(!locked&&hapticFeedback&&selected!=true)AksaraHaptics.play(hapticView,if(selected==null)AksaraHapticEvent.TAP else AksaraHapticEvent.SELECTION)
         onClick()
     }
     val pressLayer=graphicsLayer { scaleX=scale;scaleY=scale }
