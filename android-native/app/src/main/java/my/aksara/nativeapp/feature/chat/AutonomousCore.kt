@@ -69,7 +69,7 @@ internal object AutonomousCore {
     private val legacy=Regex("""^/autonomous(?:\s+|$)""",RegexOption.IGNORE_CASE)
     fun isRequest(text:String):Boolean{
         val q=text.trim()
-        return entry.containsMatchIn(q)&&!q.startsWith("/agent native:",true)
+        return NativeImageResize.edge(q)!=null || entry.containsMatchIn(q)&&!q.startsWith("/agent native:",true)
     }
     fun isLegacy(text:String)=legacy.containsMatchIn(text.trim())
     private fun objective(text:String):String{
@@ -82,6 +82,7 @@ internal object AutonomousCore {
     fun statusMode(text:String)=objective(text).lowercase()
     fun parse(text:String):Task{
         val q=objective(text)
+        NativeImageResize.edge(q)?.let{edge->require(edge in 64..2048){"Image size must be 64–2048 px."};return Task(Kind.IMAGE,Agent.LOCAL,q)}
         require(q.isNotBlank()){"Contoh: /agent buat PDF tentang Aksara AI · /agent guna Hermes untuk analisis · /agent status"}
         require(!noRun.containsMatchIn(q)){"Tiada pelaksanaan apabila pengguna meminta jangan jalankan."}
         if(q.startsWith("queue resume:",true))return Task(Kind.TEXT,Agent.QUEUE_RESUME,q.substringAfter(":").trim())
@@ -278,6 +279,16 @@ internal object AutonomousCore {
             val kind=staged?.first?:requireNotNull(planned.kind)
             val pdfPages=if(kind==Kind.PDF)requestedPdfPages(planned.objective)else null
             if(kind==Kind.IMAGE){
+                NativeImageResize.edge(planned.objective)?.let{edge->
+                    val input=requireNotNull(planned.inlineInput){"Attach one image for native resize."}
+                    AutonomousJournal.write(context,id,"running",null)
+                    try{
+                        val result=NativeImageResize.execute(context,id,input,edge,emit)
+                        AutonomousJournal.write(context,id,"complete",null)
+                        return@coroutineScope result
+                    }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
+                    catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
+                }
                 AutonomousJournal.write(context,id,"running",null)
                 try{
                     val file=AutonomousStudioArtifact.create(context,api,id,planned.objective,emit)
