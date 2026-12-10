@@ -195,3 +195,12 @@ test('Cortex persists recovery metadata before dispatch and treats post-dispatch
   assert.match(checkpoint,/fun needsRecovery\(status:String\).*"Outcome Unknown"/);
   assert.doesNotMatch(checkpoint,/put\("(prompt|answer|logs|credential|pending)"/);
 });
+
+test('Engineering inspector checks clangd initialize evidence and preserves other capability boundaries',()=>{
+  const inspection=section(engine,'"engineering"->','"skill-audit"->');
+  for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','"method":"initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
+  assert.match(inspection,/deadline = time\.monotonic\(\) \+ 8/);
+  assert.match(inspection,/Initialize response verified/);
+  assert.match(screen,/AksaraSemanticColour\.status\(health\)/);
+  assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
+});
