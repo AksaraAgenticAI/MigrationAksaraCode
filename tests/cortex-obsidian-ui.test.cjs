@@ -80,7 +80,9 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
 
 test('Enter icon has no separate circle, border or background',()=>{
  const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
- const enter=dock.slice(dock.lastIndexOf('Box(Modifier.size(44.dp)'));
+ const start=dock.lastIndexOf('Box(Modifier.size(40.dp)');
+ assert.ok(start>=0,'Aligned Enter control must exist');
+ const enter=dock.slice(start);
  assert.match(enter,/AksaraSendGlyph\(/);
  assert.doesNotMatch(enter,/\.(background|border|clip)\(/);
  assert.match(enter,/\.aksaraMotionCombinedClick\(/);
