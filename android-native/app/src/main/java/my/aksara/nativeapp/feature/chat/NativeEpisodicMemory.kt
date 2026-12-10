@@ -14,7 +14,12 @@ internal object NativeEpisodicMemory {
         val prefix=when{
             q.startsWith("ingat sesi lama:",true)->"ingat sesi lama:"
             q.startsWith("rujuk sesi lama:",true)->"rujuk sesi lama:"
-            else->return null
+            else->{
+                // Natural, explicitly historical recall remains local, just like "ingat sesi lama".
+                // No cloud disclosure is implied by asking about a prior chat.
+                val match=Regex("""^(?:apa|apakah|what is|what was)\s+(.{3,120}?)\s+(?:yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|berikan|sebut|beritahu)\s+(?:dalam\s+)?(?:perbualan|sesi|chat)\s+(?:sebelum ini|sebelum ni|terdahulu|lepas)|(?:i told you|i asked you to remember) in (?:a |the )?(?:previous|earlier) (?:chat|conversation|session))[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
+                return match?.groupValues?.get(1)?.trim()?.let{Request(it,false)}
+            }
         }
         return Request(q.substringAfter(':').trim().take(300),prefix.startsWith("rujuk"))
     }
