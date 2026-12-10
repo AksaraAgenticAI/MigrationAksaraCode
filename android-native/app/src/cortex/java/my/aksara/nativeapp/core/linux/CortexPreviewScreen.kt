@@ -78,6 +78,7 @@ import my.aksara.nativeapp.feature.chat.LocalAccountSettings
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeJournal
 import my.aksara.nativeapp.feature.chat.AksaraSelfDiagnostic
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
+import my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -150,6 +151,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal var mainDraft by mutableStateOf("")
     internal var openDraft by mutableStateOf("")
     internal var hermesDraft by mutableStateOf("")
+    internal var automaticDraft by mutableStateOf("")
+    internal var automaticEngineering by mutableStateOf(false)
+        private set
     internal val mainHistory=mutableStateListOf<String>()
     internal var selectedSlot by mutableStateOf(CortexSlot.MAIN)
         private set
@@ -316,6 +320,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     internal fun selectSlot(slot:CortexSlot) {
+        automaticEngineering=false
         selectedSlot = slot
         if(slot!=CortexSlot.MAIN) refreshAgents()
         sessions[slot]?.let { next ->
@@ -324,6 +329,35 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
 
+    // Automatic is a route choice, not a new agent, session store or execution owner.
+    internal fun selectAutomaticEngineering(){
+        val candidate=selectedSlot.takeIf{it!=CortexSlot.MAIN&&!raw(it)}
+            ?:listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).firstOrNull{!raw(it)&&readyForNativeRun(it)}
+            ?:listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).firstOrNull{!raw(it)}
+            ?:return
+        selectSlot(candidate)
+        automaticEngineering=true
+    }
+    internal fun requestEngineering(prompt:String):Boolean{
+        val origin=selectedSlot
+        if(!automaticEngineering)return requestNative(origin,"run",prompt)
+        if(origin==CortexSlot.MAIN||raw(origin)||nativeAgents.activeSlots().isNotEmpty()||
+            listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).any{nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null})return false
+        val current=nativeAgents.state(origin)
+        fun engine(slot:CortexSlot)=EngineeringRoutePolicy.Engine.valueOf(slot.name)
+        val eligible=listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).filter{slot->
+            val target=nativeAgents.state(slot)
+            !raw(slot)&&!rawActive(slot)&&readyForNativeRun(slot)&&target.workspace==current.workspace&&
+                (slot==origin||target.session.isBlank()&&target.mode==current.mode&&target.profileId==current.profileId&&target.provider==current.provider)
+        }.map(::engine).toSet()
+        val pinned=engine(origin).takeIf{current.session.isNotBlank()||current.status in setOf("Interrupted","Outcome Unknown")}
+        val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.preferred(prompt),eligible,pinned)?:return false
+        val target=CortexSlot.valueOf(route.name)
+        if(!requestNative(target,"run",prompt))return false
+        selectSlot(target)
+        automaticEngineering=true
+        return true
+    }
     internal fun resumeHermesApproval(){
         val slot=CortexSlot.HERMES
         val session=nativeAgents.state(slot).session
@@ -594,8 +628,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val mainSelected=selectedSlot==CortexSlot.MAIN
     val nativeSelected=!mainSelected && !vm.raw(selectedSlot)
     val nativeState=vm.nativeAgents.state(selectedSlot)
-    val input=when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
-    fun setInput(value:String){when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
+    val input=if(vm.automaticEngineering)vm.automaticDraft else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
+    fun setInput(value:String){if(vm.automaticEngineering)vm.automaticDraft=value else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<CortexMessageSelection?>(null) }
     var dialogOrigin by remember { mutableStateOf("") }
@@ -693,7 +727,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                CortexEngineSelector(selectedSlot,onSelect=vm::selectSlot)
+                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot)
                 Spacer(Modifier.weight(1f))
                 if(!mainSelected && vm.raw(selectedSlot)) {
                     Text("Native UI",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
@@ -745,13 +779,13 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         CortexCommandBar(
             value=input,
             enabled=(!vm.busy && (mainSelected || if(nativeSelected) vm.status=="Ready" && !vm.rawActive(selectedSlot) && !vm.nativeAgents.isBusy(selectedSlot) && !vm.nativeAgents.queueRunning(selectedSlot) && nativeState.pending==null && vm.readyForNativeRun(selectedSlot) else vm.session?.isRunning==true)),
-            placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
+            placeholder=if(mainSelected) "Type a Command…" else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             syntaxHighlight=mainSelected,
             adaptive=nativeSelected,
             suggestion=if(mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
             onValueChange={setInput(it)},
             onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);confirmClearClipboard=false;dialog="Smart Clipboard"},
-            onEnter={val value=input;if(nativeSelected){if(vm.requestNative(selectedSlot,"run",value))setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.submit(value)}},
+            onEnter={val value=input;if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.submit(value)}},
             onInterrupt={vm.interrupt()},
             canInterrupt=if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true
         )
@@ -1087,6 +1121,7 @@ private fun CortexEngineLogo(slot:CortexSlot,modifier:Modifier=Modifier) {
 private fun CortexEngineSelector(
     selectedSlot:CortexSlot,
     modifier:Modifier=Modifier,
+    automatic:Boolean=false,onAutomatic:()->Unit={},
     onSelect:(CortexSlot)->Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -1104,7 +1139,7 @@ private fun CortexEngineSelector(
             ) {
                 CortexEngineLogo(selectedSlot,Modifier.size(20.dp))
                 Text(
-                    if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else selectedSlot.navigationLabel,
+                    if(automatic) "Automatic" else if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else selectedSlot.navigationLabel,
                     color=uiTextColor(pale),
                     fontSize=12.sp,
                     fontFamily=FluidityTypography.heading,
@@ -1132,8 +1167,11 @@ private fun CortexEngineSelector(
                     Modifier.fillMaxWidth().padding(6.dp),
                     verticalArrangement=Arrangement.spacedBy(3.dp)
                 ) {
+                    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text("Automatic",color=uiTextColor(pale),fontSize=12.sp,fontWeight=if(automatic)FontWeight.SemiBold else FontWeight.Medium)
+                    }
                     CortexSlot.entries.forEach { slot ->
-                        val selected=slot==selectedSlot
+                        val selected=!automatic&&slot==selectedSlot
                         Row(
                             Modifier.fillMaxWidth().height(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
