@@ -57,7 +57,7 @@ internal object StudioGateway {
         StudioRules.cloud(model,ratio,quality,seed)
         val body=JSONObject().put("prompt",prompt.trim()).put("model",model)
             .put("style",style).put("quality",if(model=="horde")"balanced" else quality).put("ratio",ratio).apply { if(seed!=null) put("seed",seed) }
-        if(model!="horde"&&edit==null&&seed==null)body.put("anonymousFallback",true)
+        if(model!="horde"&&edit==null&&seed==null&&BackendRoutes.configuredOrigin==BackendRoutes.nativeGatewayOrigin)body.put("anonymousFallback",true)
         if(edit!=null){require(model=="horde"&&edit.mode in setOf("img2img","inpainting")&&edit.image.length in 1..600000&&((edit.mode=="inpainting"&&edit.mask!=null&&edit.mask.length in 1..600000)||(edit.mode=="img2img"&&edit.mask==null))){"Edit Horde tidak sah."};body.put("hordeEdit",JSONObject().put("mode",edit.mode).put("image",edit.image).apply{edit.mask?.let{put("mask",it)}})}
         val origin=if(edit!=null)BackendRoutes.nativeGatewayOrigin else BackendRoutes.configuredOrigin
         val route=origin+BackendRoutes.STUDIO_IMAGE
