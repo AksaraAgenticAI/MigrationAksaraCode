@@ -942,6 +942,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 val lengthDp=((segment.timelineEndUs-segment.timelineStartUs)/1_000_000f*pixelsPerSecond).coerceAtLeast(1f).dp
                                 val label=remember(segment.assetUri,track.kind){queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name}
                                 var dragDp by remember(segment.id,segment.timelineStartUs){mutableFloatStateOf(0f)}
+                                var snappedEdge by remember(segment.id){mutableStateOf<Long?>(null)}
+                                val snapEdges=remember(timelineProject.tracks,segment.id){(listOf(0L)+timelineProject.tracks.flatMap{it.segments}.filter{it.id!=segment.id}.flatMap{listOf(it.timelineStartUs,it.timelineEndUs)}).distinct()}
+                                val snapToleranceUs=(6f/pixelsPerSecond*1_000_000f).toLong().coerceIn(20_000L,250_000L)
                                 val moveClip by rememberUpdatedState<(Long)->Unit>({target->
                                     val before=snapshot()
                                     if(target!=segment.timelineStartUs){
@@ -958,18 +961,22 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                 })
                                 val dragModifier=if(track.locked)Modifier else Modifier.pointerInput(segment.id,segment.timelineStartUs,pixelsPerSecond){
                                     detectDragGesturesAfterLongPress(
-                                        onDragStart={dragDp=0f;AksaraHaptics.play(hapticView,AksaraHapticEvent.DRAG_START)},
-                                        onDragCancel={dragDp=0f},
+                                        onDragStart={dragDp=0f;snappedEdge=null;AksaraHaptics.play(hapticView,AksaraHapticEvent.DRAG_START)},
+                                        onDragCancel={dragDp=0f;snappedEdge=null},
                                         onDragEnd={
-                                            val target=(segment.timelineStartUs+dragDp/pixelsPerSecond*1_000_000.0).toLong().coerceAtLeast(0L)
-                                            dragDp=0f;moveClip(target)
+                                            val target=snappedEdge?: (segment.timelineStartUs+dragDp/pixelsPerSecond*1_000_000.0).toLong().coerceAtLeast(0L)
+                                            dragDp=0f;snappedEdge=null;moveClip(target)
                                         }
                                     ){change,amount->
                                         change.consume()
                                         dragDp=(dragDp+amount.x/density).coerceIn(-startDp.value,timelineWidth.value-startDp.value)
+                                        val raw=(segment.timelineStartUs+dragDp/pixelsPerSecond*1_000_000.0).toLong().coerceAtLeast(0L)
+                                        val edge=snapEdges.minByOrNull{kotlin.math.abs(it-raw)}?.takeIf{kotlin.math.abs(it-raw)<=snapToleranceUs}
+                                        if(edge!=null&&edge!=snappedEdge)AksaraHaptics.play(hapticView,AksaraHapticEvent.SLIDER_TICK)
+                                        snappedEdge=edge
                                     }
                                 }
-                                Box(Modifier.offset(x=startDp+dragDp.dp,y=(lane*44).dp).width(lengthDp).height(44.dp).padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
+                                Box(Modifier.offset(x=snappedEdge?.let{(it/1_000_000f*pixelsPerSecond).dp}?: (startDp+dragDp.dp),y=(lane*44).dp).width(lengthDp).height(44.dp).padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
                                     .background(AksaraUnifiedGlass.primary.copy(alpha=if(selected||dragDp!=0f).30f else .13f))
                                     .then(dragModifier).aksaraMotionClick(selected=selected){selectTimelineSegment(track.id,segment.id)}.semantics{contentDescription=label},
                                     contentAlignment=Alignment.CenterStart){
