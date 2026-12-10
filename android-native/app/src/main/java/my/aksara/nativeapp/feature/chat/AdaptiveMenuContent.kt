@@ -178,15 +178,15 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(transfer==100)"Verifying" else "$transfer%",size=10f,color=AksaraUnifiedGlass.secondary)
-                    working->AksaraText(operation,size=10f,color=AksaraUnifiedGlass.secondary)
-                    row.selected->AksaraText("Default",size=10f,color=AksaraUnifiedGlass.primary)
-                    row.installed->AksaraText("Installed",size=10f,color=AksaraUnifiedGlass.secondary)
+                    working&&operation=="Download"->AksaraText(if(transfer==100)"Verifying" else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
+                    working->AksaraText(operation,size=10f,color=AksaraSemanticColour.status(operation))
+                    row.selected->AksaraText("Default",size=10f,color=AksaraSemanticColour.status("Default"))
+                    row.installed->AksaraText("Installed",size=10f,color=AksaraSemanticColour.status("Installed"))
                     else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
                         AksaraButton("Download",{
                             run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
                         },height=34.dp,size=10f,enabled=idle&&row.available)
-                        if(!row.available)AksaraText(row.status.ifBlank{"Unavailable"},size=10f,color=AksaraUnifiedGlass.secondary)
+                        if(!row.available)AksaraText(row.status.ifBlank{"Unavailable"},size=10f,color=AksaraSemanticColour.status(row.status.ifBlank{"Unavailable"}))
                     }
                 }
             }
