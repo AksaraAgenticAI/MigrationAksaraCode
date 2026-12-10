@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun namedPersonAgeIsNotOwnerIdentity(){
+        val learned=AksaraMemoryProfile.learn("","Nama dia Mira, umur dia 25 tahun")
+        assertTrue(learned.contains("Individu Mira => Umur 25 tahun"))
+        assertFalse(learned.contains("Identiti =>"))
+        assertEquals(learned,AksaraMemoryProfile.learn(learned,"Nama dia Mira, umur dia 25 tahun?"))
+        val updated=AksaraMemoryProfile.learn(learned,"Mira berumur 26 tahun")
+        assertTrue(updated.contains("Umur 26 tahun"))
+        assertFalse(updated.contains("Umur 25 tahun"))
+    }
     @Test fun profileLearnsExplicitStatementsAndUpdatesSameTopic(){
         val first=AksaraMemoryProfile.learn("nota manual","Nama aku ialah Aksara")
         val next=AksaraMemoryProfile.learn(first,"Nama aku ialah Ridhwan")

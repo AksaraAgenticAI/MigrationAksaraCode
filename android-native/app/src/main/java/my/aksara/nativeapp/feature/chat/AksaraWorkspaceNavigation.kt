@@ -196,8 +196,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     ){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
-        AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else Modifier.widthIn(max=300.dp))
-            .then(if(motion)Modifier.animateContentSize() else Modifier),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else if(display.label=="Ambient")Modifier.widthIn(max=360.dp) else Modifier.widthIn(max=300.dp))
+            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -251,11 +251,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
 }
 
-/** Compact neutral glass control; use only when the real operation can stop. */
+/** Compact glass control with red stop affordance; use only when the real operation can stop. */
 @Composable private fun WorkspaceStopControl(onStop:()->Unit){
     Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onStop).semantics{contentDescription="Hentikan respons"},contentAlignment=Alignment.Center){
         AksaraGlassSurface(Modifier.size(28.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Floating,border=Color.Transparent){
-            Box(Modifier.align(Alignment.Center).size(10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(AksaraUnifiedGlass.primary))
+            Box(Modifier.align(Alignment.Center).size(10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(Color(0xFFEF4444)))
         }
     }
 }

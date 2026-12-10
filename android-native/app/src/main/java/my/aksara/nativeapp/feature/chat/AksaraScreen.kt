@@ -409,7 +409,9 @@ const val WelcomeText = "Good to see you, curious mind."
                     val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile)
                     if(message!=null){
                         ambientIsland=message
-                        kotlinx.coroutines.delay(6_000L)
+                        kotlinx.coroutines.delay(1_000L)
+                        vm.ambient.markIslandDisplayed(ambientEpoch)
+                        kotlinx.coroutines.delay(AmbientReadingDuration.millis(message)-1_000L)
                         ambientIsland=null
                     }
                     vm.ambient.refreshDashboardIfDue()
@@ -966,9 +968,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                             selectedResponseId=message.id
                                             open("response-details")
                                         }) else null,
-                                        onBranch=if(!state.busy && !message.incomplete) ({
-                                            if(onBranch(message.id)) { editingId=null;draft="";autoFollow=true }
-                                        }) else null,
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
                                             ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
                                     }
@@ -1085,8 +1084,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(contentAlignment=Alignment.CenterStart) {
-                                    Box(Modifier.alpha(if(voiceHolding)0f else 1f)) {
-                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything","Tanya Aksara Apa Sahaja"),fontSize=12f)
+                                    Box(Modifier.alpha(if(voiceHolding)0f else 1f),contentAlignment=Alignment.CenterStart) {
+                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
                                     if(voiceHolding) AksaraText(if(voiceCancelling)"Cancel" else "Slide to Cancel",size=11f,color=AksaraUnifiedGlass.secondary)
@@ -1189,7 +1188,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
         if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
         if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
-        if(onBranch!=null)add(MessageContextAction("Branch","git-branch",onBranch))
         if(ai&&onRetry!=null)add(MessageContextAction("Regenerate","refresh",onRetry))
         if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
         if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))

@@ -27,6 +27,18 @@ internal object AksaraMemoryProfile {
         val q=question.trim().trimEnd('.','!')
         if(q.length !in 8..420||q.contains('?')||q.contains('\n')||q.contains('\r')||q.contains('"')||q.contains(96.toChar())||q.contains("=>")||
             NativeSemanticRetrieval.isPrivate(q)||!NativeMemoryIntegrity.eligibleNote(q))return notes
+        // A narrowly scoped named-person statement is not the owner\u0027s identity.
+        val person=Regex("""^(?:nama (?:dia|beliau) (?:ialah |adalah )?)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur (?:dia |beliau )?|berumur )([0-9]{1,3})(?:\s+tahun)?$""",RegexOption.IGNORE_CASE).matchEntire(q)
+        if(person!=null){
+            val name=person.groupValues[1].trim()
+            val age=person.groupValues[2].toIntOrNull()
+            if(age!=null&&age in 1..120&&name.split(' ').size<=4&&!Regex("""\b(?:aku|saya|dia|beliau|nama|umur|contoh|jika|kalau|watak|anda)\b""",RegexOption.IGNORE_CASE).containsMatchIn(name)){
+                val key=fact+"Individu "+name+" => "
+                val entry=key+"Umur "+age+" tahun"
+                val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
+                return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+            }
+        }
         val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:return notes
         val (r,value)=match
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes

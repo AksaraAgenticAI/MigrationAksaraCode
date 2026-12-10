@@ -260,6 +260,10 @@ internal object AmbientContextReader {
     }
 }
 
+internal object AmbientReadingDuration {
+    fun millis(text:String):Long=(12_000L+text.trim().length*80L).coerceIn(12_000L,20_000L)
+}
+
 /** Process-owned transient state; the only persisted information is recent sentence IDs. */
 internal class AmbientController(private val app:Application) {
     private val mutable=MutableStateFlow<AmbientOpening?>(null)
@@ -299,7 +303,16 @@ internal class AmbientController(private val app:Application) {
         val sentPrayer=prefs.getString("island-prayers","").orEmpty().split(",").filter{it.isNotBlank()}
         val rainAt=prefs.getLong("island-rain-at",0L)
         val batteryAt=prefs.getLong("island-battery-at",0L)
+        fun randomMessage():String {
+            val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
+            val chosen=AmbientSelection.islandSentence(rows,snapshot,recent)
+            return if(chosen!=null){
+                prefs.edit().putString("recent",(recent.filterNot{it==chosen.id}+chosen.id).takeLast(180).joinToString(",")).apply()
+                AmbientSelection.render(chosen,snapshot)
+            }else if(en)"Welcome back." else "Selamat datang kembali."
+        }
         val text=when {
+            epoch>lastIslandEpoch->randomMessage()
             prayerKey!=null&&prayerMinutes!=null&&prayer!=null&&prayerKey !in sentPrayer->{
                 prefs.edit().putString("island-prayers",(sentPrayer+prayerKey).takeLast(24).joinToString(",")).apply()
                 if(en)"$prayer prayer in $prayerMinutes min." else "Waktu $prayer dalam $prayerMinutes minit."
@@ -313,19 +326,14 @@ internal class AmbientController(private val app:Application) {
                 prefs.edit().putLong("island-battery-at",wall).apply()
                 if(en)"Battery low · ${snapshot.battery}%" else "Bateri rendah · ${snapshot.battery}%"
             }
-            epoch>lastIslandEpoch||lastIslandAt?.let{elapsed-it>=300_000L}==true||lastIslandAt==null->{
-                val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
-                val chosen=AmbientSelection.islandSentence(rows,snapshot,recent)
-                if(chosen!=null){
-                    prefs.edit().putString("recent",(recent.filterNot{it==chosen.id}+chosen.id).takeLast(180).joinToString(",")).apply()
-                    AmbientSelection.render(chosen,snapshot)
-                }else if(en)"Welcome back." else "Selamat datang kembali."
-            }
+            lastIslandAt?.let{elapsed-it>=300_000L}==true||lastIslandAt==null->randomMessage()
             else->null
         }
-        if(text!=null){lastIslandEpoch=epoch;lastIslandAt=elapsed}
+        if(text!=null)lastIslandAt=elapsed
         return text
     }
+    /** A launch greeting is eligible again if the presentation was interrupted before its hold. */
+    fun markIslandDisplayed(epoch:Long){lastIslandEpoch=maxOf(lastIslandEpoch,epoch)}
     private var invalidation=0L
     // Only in-memory, bounded by size and lifetime. Never stored in preferences or transcript.
     private val replyContexts=linkedMapOf<String,Pair<Long,String>>()
