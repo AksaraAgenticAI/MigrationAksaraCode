@@ -325,6 +325,8 @@ const val WelcomeText = "Good to see you, curious mind."
     var currentPage by rememberSaveable { mutableStateOf(chatPage) }
     var todayOpen by rememberSaveable { mutableStateOf(false) }
     val workspaceBackdrop=remember { HazeState() }
+    val modalRegistry=remember { AksaraModalRegistry() }
+    val registeredFocus by aksaraModalFocusProgress(modalRegistry.active)
     val flatTheme=aksaraFlatTheme()
     val flatTodayBackdrop=remember { HazeState() }
     val flatWorkspaceScene=remember { HazeState() }
@@ -435,6 +437,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
+    CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland.takeIf{liveActivity.isEmpty()&&!overlayVisible&&!keyboardOpen&&!state.busy},LocalWorkspaceAmbientDisplayed provides {vm.ambient.markIslandDisplayed(ambientEpoch)},LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides (!overlayVisible&&!linuxDialogVisible&&!todayOpen&&!islandOpen),LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
@@ -588,6 +591,7 @@ const val WelcomeText = "Good to see you, curious mind."
       }
       }
     }
+    AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
     }
 
     }
@@ -595,8 +599,6 @@ const val WelcomeText = "Good to see you, curious mind."
 
     pendingMcp?.let { proposal ->
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
-            val localBackdrop = remember { HazeState() }
-            CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AksaraText("MCP Approval", size = 16f, weight = 650)
@@ -613,7 +615,6 @@ const val WelcomeText = "Good to see you, curious mind."
                         }
                     }
                 }
-            }
         }
     }
 
@@ -621,8 +622,6 @@ const val WelcomeText = "Good to see you, curious mind."
     // files to a remote provider. Obtain a second explicit approval first.
     if(pendingRemoteSelection.isNotEmpty()) {
         AksaraNativeGlassDialog(onDismissRequest={cancelPendingAttachments()}) {
-            val localBackdrop=remember{HazeState()}
-            CompositionLocalProvider(LocalBackdrop provides localBackdrop) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         AksaraText(uiLabel("Review attachments","Semak lampiran"),size=17f,weight=650)
@@ -645,8 +644,8 @@ const val WelcomeText = "Good to see you, curious mind."
                         }
                     }
                 }
-            }
         }
+    }
     }
 }
 
