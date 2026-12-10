@@ -180,3 +180,18 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);
  assert.match(panel,/scroll.scrollTo\(next\)/);
 });
+
+test('Cortex persists recovery metadata before dispatch and treats post-dispatch failures as uncertain',()=>{
+  const launch=section(controller,'var executionDispatched=false','val result=CortexNativeAgentEngine.execute');
+  const receipt=launch.indexOf('CortexSessionCheckpoint.encode(state(slot),true)');
+  const persisted=launch.indexOf('checkpoints.edit().putString(slot.name,dispatchCheckpoint).commit()');
+  const dispatched=launch.indexOf('executionDispatched=true');
+  assert.ok(receipt>=0&&persisted>receipt&&dispatched>persisted);
+  assert.match(launch,/check\(withContext\(Dispatchers.IO\)/);
+  assert.match(launch,/ensureActive\(\)\s*executionDispatched=true/);
+  assert.match(controller,/val failureStatus=if\(executionDispatched\)"Outcome Unknown" else "Failed"/);
+  assert.match(controller,/CortexNativeTurn\(old.workspace,req.prompt,s.answer,failureStatus,/);
+  const checkpoint=read(kotlin+'CortexSessionCheckpoint.kt');
+  assert.match(checkpoint,/fun needsRecovery\(status:String\).*"Outcome Unknown"/);
+  assert.doesNotMatch(checkpoint,/put\("(prompt|answer|logs|credential|pending)"/);
+});
