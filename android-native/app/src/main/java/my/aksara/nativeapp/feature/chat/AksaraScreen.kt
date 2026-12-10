@@ -970,7 +970,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
-            "media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "library","novel","literary-notice","media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null
@@ -1152,7 +1152,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 if(listeningMode)Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     AksaraIcon("headphones",Modifier.size(16.dp),AksaraSemanticColour.primary)
                     AksaraText("Listening Mode",Modifier.weight(1f),size=11f,color=AksaraSemanticColour.primary)
-                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=30.dp,size=10f)
+                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=40.dp,size=12f)
                 }
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
@@ -1343,35 +1343,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(ai) {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraBrandAvatar()
-                            AksaraText("Aksara A.I",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
-                            if(!initial && message.id!="welcome-expanded") {
-                                val provider=ProviderIdentity.of(message.provider)
-                                val providerColor=when(provider?.id) {
-                                    "gemini"->Color(0xff96baff)
-                                    "groq"->Color(0xfff5b97e)
-                                    "workers_ai"->Color(0xffffb57c)
-                                    "openrouter"->Color(0xffc3acf4)
-                                    "apisfreellm"->Color(0xffd9c28c)
-                                    "kilo"->Color(0xffaebce8)
-                                    else->Color(0xffd5d9e3)
-                                }
-                                AksaraIcon("aksara-provider-arrow",Modifier.size(14.dp).semantics {
-                                    contentDescription="Aksara A.I provider route"
-                                },AksaraUnifiedGlass.secondary)
-                                if(message.toolsUsed.contains("studio.generate") && message.studioImageId!=null) {
-                                    AksaraText("Studio Antara · Cloud",size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
-                                } else if(provider!=null) {
-                                    ProviderBrandIcon(provider.id,Modifier.size(13.dp).semantics {
-                                        contentDescription="Melalui "+provider.name+" AI provider"
-                                    },providerColor)
-                                    AksaraText(provider.name,size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
-                                } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraUnifiedGlass.secondary)
-                            }
-                        }
-                    } else {
+                    if(!ai) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             LocalAccountAvatar(Modifier.size(13.dp))
                             AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary)
