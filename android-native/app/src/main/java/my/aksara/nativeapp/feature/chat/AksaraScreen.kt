@@ -877,12 +877,12 @@ const val WelcomeText = "Good to see you, curious mind."
         focus.clearFocus(); keyboard?.hide()
         if(value.startsWith("literary-notice:")){
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
-            overlay="literary-notice"
+            overlay="library"
             return
         }
         if(value=="novel"){overlay="library";return}
         if(value=="browser"){context.startActivity(Intent(context,AksaraBrowserActivity::class.java));return}
-        if(value=="literary-notice")literarySearchId=-1
+        if(value=="literary-notice"){literarySearchId=-1;overlay="library";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
@@ -1169,10 +1169,9 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             }
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
-                val anchorHeight=with(LocalDensity.current){(thinkingAnchorBottom-thinkingRootTop).coerceAtLeast(0f).toDp()}
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
-                    Column(Modifier.fillMaxWidth().height(anchorHeight.coerceAtMost(viewportHeight)).padding(horizontal=margins.horizontal).padding(top=margins.top,bottom=8.dp),verticalArrangement=Arrangement.Bottom){
+                    Column(Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal),verticalArrangement=Arrangement.Center){
                         ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode={onMode(it);dismissComposerThinking()},modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing)
                     }
                 }
@@ -1304,7 +1303,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     } else {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            LocalAccountAvatar(Modifier.size(22.dp))
+                            LocalAccountAvatar(Modifier.size(13.dp))
                             AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary)
                         }
                     }
@@ -1328,7 +1327,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
 @Composable private fun AksaraBrandAvatar() {
     val shape=CircleShape
-    Box(Modifier.size(29.dp).clip(shape)) {
+    Box(Modifier.size(13.dp).clip(shape)) {
         Image(painter=painterResource(R.drawable.aksara_icon_transparent),
             contentDescription="Aksara A.I circular avatar",modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
