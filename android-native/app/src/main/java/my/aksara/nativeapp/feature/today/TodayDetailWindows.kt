@@ -133,7 +133,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         else -> null
                     }
                     if(kind in setOf("clock","weather","prayer","crypto","development")) {
-                        AksaraButton(if(showDiagnostics)"Hide data information" else "Data information",{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
+                        AksaraButton(if(showDiagnostics)uiLabel("Hide data information","Sembunyikan maklumat data") else uiLabel("Data information","Maklumat data"),{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
                     }
                     if(activeFeed?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale data","Data lama"),size=11f,color=AksaraSemanticColour.warning)
                     if(showDiagnostics && kind in setOf("clock","weather","prayer","crypto","development")) {
@@ -149,17 +149,17 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                             if(kind=="weather")DetailNote("Open-Meteo forecast; not an official METMalaysia warning.")
                             if(kind=="clock")DetailNote("Holiday dates may change; verify official announcements.")
                             if(kind!="clock")WindowLine(uiLabel("Status","Status"),when(activeFeed?.freshness) {
-                                TodayFreshness.LIVE -> "Diterima daripada sumber"
-                                TodayFreshness.CACHED -> "Cache masih segar"
-                                TodayFreshness.STALE -> "Data lama, refresh gagal"
-                                else -> "Tidak tersedia"
+                                TodayFreshness.LIVE -> uiLabel("Received from source","Diterima daripada sumber")
+                                TodayFreshness.CACHED -> uiLabel("Fresh cache","Cache masih segar")
+                                TodayFreshness.STALE -> uiLabel("Stale data; refresh failed","Data lama, refresh gagal")
+                                else -> uiLabel("Unavailable","Tidak tersedia")
                             })
                             if(kind!="clock")WindowLine(uiLabel("Last updated","Kemas kini terakhir"),activeFeed?.updatedAt?.let {
                                 Instant.ofEpochMilli(it).atZone(kl).format(
                                     DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm",ms))
-                            } ?: "Tidak diketahui")
+                            } ?: uiLabel("Unknown","Tidak diketahui"))
                             activeFeed?.error?.takeIf { it.isNotBlank() }?.let {
-                                DetailNote("Ralat sumber: "+it)
+                                DetailNote(uiLabel("Source error: ","Ralat sumber: ")+it)
                             }
                         }
                     }
@@ -199,7 +199,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
             size=38f,weight=650,tabularNums=true)
         AksaraText(clock.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",locale)),
             size=12f,color=muted)
-        DetailNote("Waktu peranti • "+clock.zone.id)
+        DetailNote(uiLabel("Device time · ","Waktu peranti • ")+clock.zone.id)
         if(!hijri.isNullOrBlank())AksaraText(formatDashboardHijri(hijri),size=13f,weight=550,color=muted)
     }
     GlassSection(uiLabel("Monthly Calendar","Kalendar bulanan")) {
@@ -241,15 +241,15 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         DetailNote(uiLabel("Selected: ","Dipilih: ")+selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale)))
     }
     GlassSection(uiLabel("Public Holidays","Cuti umum Malaysia • negeri")) {
-        DetailNote("Tarikh cuti boleh berubah mengikut pengumuman kerajaan.")
+        DetailNote(uiLabel("Holiday dates may change.","Tarikh cuti boleh berubah mengikut pengumuman kerajaan."))
         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(MalaysiaHolidayStates.all.values.toList(),stateCode?.let{MalaysiaHolidayStates.all[it]}.orEmpty(),horizontalScroll=true){choice->
             stateCode=MalaysiaHolidayStates.all.entries.first{it.value==choice}.key
         }
         val state=stateCode
         when {
-            state==null -> DetailNote("Pilih negeri untuk memaparkan cuti umum.")
-            holidays==null -> DetailNote("Memuatkan cuti "+(MalaysiaHolidayStates.all[state] ?: state)+"…")
-            holidays!!.entries.isEmpty() -> DetailNote("Tiada data cuti yang diterbitkan untuk tahun dan negeri ini.")
+            state==null -> DetailNote(uiLabel("Choose a state.","Pilih negeri untuk memaparkan cuti umum."))
+            holidays==null -> DetailNote(uiLabel("Loading holidays for ","Memuatkan cuti ")+(MalaysiaHolidayStates.all[state] ?: state)+"…")
+            holidays!!.entries.isEmpty() -> DetailNote(uiLabel("No published holiday data for this state and year.","Tiada data cuti yang diterbitkan untuk tahun dan negeri ini."))
             else -> {
                 val onDay=holidays!!.entries.filter { it.date==selected }
                 if(onDay.isNotEmpty()) {
@@ -257,13 +257,13 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         AksaraText(item.name+" • "+selected.format(
                             DateTimeFormatter.ofPattern("d MMMM yyyy",locale)),
                             size=11f,weight=650,color=AksaraSemanticColour.primary)
-                        if(item.tentative)DetailNote("Tarikh tertakluk pada perubahan.")
+                        if(item.tentative)DetailNote(uiLabel("Tentative date.","Tarikh tertakluk pada perubahan."))
                     }
-                } else DetailNote("Tiada cuti umum pada tarikh dipilih.")
+                } else DetailNote(uiLabel("No public holiday on the selected date.","Tiada cuti umum pada tarikh dipilih."))
                 val inMonth=holidays!!.entries.filter { YearMonth.from(it.date)==month }
                 inMonth.take(20).forEach { item ->
                     WindowLine(item.date.format(DateTimeFormatter.ofPattern("d MMM",locale)),
-                        item.name+(if(item.tentative)" (tentatif)" else ""))
+                        item.name+(if(item.tentative)uiLabel(" (tentative)"," (tentatif)") else ""))
                 }
             }
         }
@@ -337,7 +337,7 @@ internal fun formatDashboardHijri(raw:String):String {
     city:String?,hasLocation:Boolean,onOpenMap:()->Unit
 ) {
     GlassSection(uiLabel("Current Weather","Cuaca setempat")) {
-        AksaraText(city ?: "Nama kawasan tidak tersedia",size=13f,weight=650)
+        AksaraText(city ?: uiLabel("Area name unavailable","Nama kawasan tidak tersedia"),size=13f,weight=650)
         if(current?.value!=null) {
             AksaraText(formatNumber(current.value.celsius)+"°C",size=36f,weight=650,color=AksaraSemanticColour.primary,tabularNums=true)
             current.value.feelsLike?.let{WindowLine("Feels like",formatNumber(it)+"°C")}
@@ -348,14 +348,14 @@ internal fun formatDashboardHijri(raw:String):String {
             current.value.temperatureTrend3Hours?.let {
                 WindowLine(uiLabel("3-hour temperature change","Perubahan suhu 3 jam"),String.format(Locale.US,"%+.1f°C",it))
             }
-        } else DetailNote(if(!hasLocation)"Lokasi belum dibenarkan." else "Bacaan semasa belum tersedia.")
+        } else DetailNote(if(!hasLocation)uiLabel("Location permission required.","Lokasi belum dibenarkan.") else uiLabel("Current readings unavailable.","Bacaan semasa belum tersedia."))
 
     }
     val data=forecast?.value
     if(data==null) {
         GlassSection(uiLabel("Forecast","Ramalan")) {
-            DetailNote(if(!hasLocation)"Benarkan lokasi di dashboard untuk mendapatkan ramalan."
-                else if(forecast==null)"Memuatkan ramalan sebenar…" else "Ramalan tidak tersedia. Cuba semula kemudian.")
+            DetailNote(if(!hasLocation)uiLabel("Allow Dashboard location access for forecasts.","Benarkan lokasi di dashboard untuk mendapatkan ramalan.")
+                else if(forecast==null)uiLabel("Loading forecast…","Memuatkan ramalan sebenar…") else uiLabel("Forecast unavailable.","Ramalan tidak tersedia. Cuba semula kemudian."))
         }
         return
     }
@@ -489,8 +489,8 @@ private val reminders=listOf(
     }
     GlassSection(uiLabel("BTC · 24H","Graf BTC 24 jam")) {
         val prices=trend?.value
-        if(prices==null)DetailNote(if(trend==null)"Memuatkan sejarah harga CoinGecko…"
-            else "Sejarah harga tidak tersedia. Graf tidak direka secara sintetik.")
+        if(prices==null)DetailNote(if(trend==null)uiLabel("Loading BTC history…","Memuatkan sejarah harga CoinGecko…")
+            else uiLabel("Price history unavailable.","Sejarah harga tidak tersedia. Graf tidak direka secara sintetik."))
         else {
             MarketPriceChart(prices)
 
@@ -505,7 +505,7 @@ private val reminders=listOf(
             (!onlySc || TodayShariahReference.status(it.symbol).startsWith("Patuh"))
     }
     GlassSection(uiLabel("Digital Assets","Aset digital")+" ("+all.size+")") {
-        if(all.isEmpty())DetailNote("Tiada aset sepadan dengan carian.")
+        if(all.isEmpty())DetailNote(uiLabel("No matching assets.","Tiada aset sepadan dengan carian."))
         all.forEach { asset ->
             val quote=market?.quotes?.get(asset.symbol)
             val fallback=coins?.value?.firstOrNull { it.symbol==asset.symbol }
@@ -521,9 +521,10 @@ private val reminders=listOf(
                     if(change!=null)CryptoChangeText(change)
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraText(TodayShariahReference.status(asset.symbol)+(if(asset.sacDate.isNotBlank())" • SAC "+asset.sacDate else ""),Modifier.weight(1f),size=10.5f,color=muted)
+                    val status=TodayShariahReference.status(asset.symbol)
+                    AksaraText(if(status.startsWith("Patuh"))uiLabel("Shariah Compliant","Patuh Syariah") else uiLabel("Not verified","Belum disahkan"),Modifier.weight(1f),size=10.5f,color=muted)
                 }
-                if(asset.symbol=="MATIC")DetailNote("Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC.")
+                if(asset.symbol=="MATIC")DetailNote(uiLabel("MATIC and POL require separate status verification.","Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC."))
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -534,49 +535,49 @@ private val reminders=listOf(
 @Composable private fun DevelopmentDetail(
     current:TodayFeed<TodayCommit>?,development:TodayDevelopment?
 ) {
-    GlassSection(uiLabel("Installed APK","APK dipasang pada peranti")) {
+    val commits=uiLabel("Commits","Komit")
+    val releases=uiLabel("Releases","Keluaran")
+    var showReleases by remember { mutableStateOf(false) }
+    val selected=if(showReleases)releases else commits
+    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf(commits,releases),selected){showReleases=it==releases}
+    GlassSection(uiLabel("Installed APK","APK dipasang")){
         WindowLine(uiLabel("Version","Versi"),BuildConfig.VERSION_NAME.take(50))
         val knownSha=BuildConfig.SOURCE_COMMIT_SHA
-        WindowLine(uiLabel("Source SHA","SHA sumber"),if(knownSha.isBlank())"Tidak dilaporkan" else knownSha.take(10))
-        if(knownSha.isNotBlank() && current?.value!=null) {
-            DetailNote(if(knownSha.equals(current.value.sha,ignoreCase=true))
-                "SHA APK sama dengan commit branch pembangunan terkini."
-                else "SHA APK berbeza daripada commit terkini; build pratonton dan branch mungkin berlainan.")
-        } else DetailNote("Tiada inferens versi terkini dibuat tanpa SHA sumber APK.")
+        WindowLine(uiLabel("Source SHA","SHA sumber"),knownSha.take(10).ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
+        if(knownSha.isNotBlank()&&current?.value!=null)
+            WindowLine(uiLabel("Source match","Padanan sumber"),if(knownSha.equals(current.value.sha,ignoreCase=true))uiLabel("Current commit","Komit semasa") else uiLabel("Different commit","Komit berbeza"))
     }
-    GlassSection(uiLabel("Latest Android commit","Commit Android terbaru")) {
-        if(current?.value==null)DetailNote("Belum dapat mengesahkan commit terkini.")
-        else {
-            AksaraText(current.value.displayMessage,size=12f,weight=650)
-            if(current.value.displayMessage!=current.value.message)DetailNote(current.value.message)
-            WindowLine("SHA",current.value.sha.take(10))
-            WindowLine("CI (SHA sama)",current.value.ci)
-            WindowLine("Release APK",current.value.releaseApk)
-            DetailNote(uiLabel("Author: ","Penulis: ")+(current.value.author ?: "Tidak tersedia"))
+    if(!showReleases){
+        GlassSection(uiLabel("Latest Android commit","Komit Android terkini")){
+            val row=current?.value
+            if(row==null)DetailNote(uiLabel("Not verified","Belum disahkan"))
+            else{
+                AksaraText(row.displayMessage,size=12f,weight=650)
+                WindowLine("SHA",row.sha.take(10))
+                WindowLine(uiLabel("CI (same SHA)","CI (SHA sama)"),row.ci)
+                WindowLine("Release APK",row.releaseApk)
+                DetailNote(row.author?:uiLabel("Author unavailable","Penulis tidak tersedia"))
+            }
         }
-    }
-    if(development==null) {
-        GlassSection("Sejarah pembangunan") { DetailNote("Memuatkan sejarah GitHub…") }
-        return
-    }
-    GlassSection(uiLabel("Android · development branch","Android • branch pembangunan")) {
-        if(development.android.isEmpty())DetailNote("Sejarah commit tidak tersedia.")
-        development.android.distinctBy{it.sha}.sortedByDescending{it.date}.forEach { rev ->
-            AksaraText(rev.message,size=11.5f,weight=600)
-            DetailNote(rev.sha.take(8)+" • "+rev.author+" • "+readableDate(rev.date))
-            Spacer(Modifier.height(5.dp))
+        GlassSection(uiLabel("Android commits","Komit Android")){
+            if(development==null)DetailNote(uiLabel("Loading…","Memuatkan…"))
+            else if(development.android.isEmpty())DetailNote(uiLabel("No commit history available","Sejarah komit tidak tersedia"))
+            else development.android.distinctBy{it.sha}.sortedByDescending{it.date}.forEach { rev ->
+                AksaraText(rev.message,size=11.5f,weight=600)
+                DetailNote(rev.sha.take(8)+" · "+rev.author+" · "+readableDate(rev.date))
+                Spacer(Modifier.height(5.dp))
+            }
         }
-    }
-    GlassSection("GitHub Releases & APK") {
-        if(development.releases.isEmpty())DetailNote("Senarai releases tidak tersedia.")
-        development.releases.distinctBy{it.tag}.sortedByDescending{it.date}.forEach { release ->
-            AksaraText(release.title,size=11.5f,weight=650)
-            DetailNote(release.tag+" • "+readableDate(release.date)+
-                (if(release.prerelease)" • Pratonton" else " • Release"))
-            DetailNote(if(release.apkPublished)"Aset .apk diterbitkan"
-                else "Tiada fail .apk dalam release ini")
-            Spacer(Modifier.height(5.dp))
+    }else{
+        GlassSection(uiLabel("GitHub Releases & APK","Keluaran GitHub & APK")){
+            if(development==null)DetailNote(uiLabel("Loading…","Memuatkan…"))
+            else if(development.releases.isEmpty())DetailNote(uiLabel("No releases available","Tiada keluaran tersedia"))
+            else development.releases.distinctBy{it.tag}.sortedByDescending{it.date}.forEach { release ->
+                AksaraText(release.title,size=11.5f,weight=650)
+                DetailNote(release.tag+" · "+readableDate(release.date)+" · "+if(release.prerelease)uiLabel("Prerelease","Pratonton") else uiLabel("Release","Keluaran"))
+                AksaraText(if(release.apkPublished)uiLabel("APK published","APK diterbitkan") else uiLabel("No APK asset","Tiada aset APK"),size=10.5f,color=AksaraSemanticColour.status(if(release.apkPublished)"Ready" else "Unverified"))
+                Spacer(Modifier.height(5.dp))
+            }
         }
-
     }
 }
