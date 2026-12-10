@@ -40,6 +40,20 @@ import java.util.Date
     val idle=recorder.phase=="idle"&&speech.owner==null&&!saving&&transcriptionJob==null&&pendingAudio==null
     fun stopAll(){pending=null;pendingAudio=null;transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;recorder.cancel();speech.cancel();listen.stop()}
     fun transcribeFile(file:java.io.File){
+        val app=context.applicationContext as android.app.Application
+        if(OfflineSpeechModels.selectionRequested(app)){
+            listen.stop();val generation=++transcriptionEpoch
+            transcriptionJob=scope.launch{
+                status="Transcribing offline"
+                try{
+                    val result=OfflineSpeechModels.transcribe(app,file)
+                    if(generation==transcriptionEpoch){transcript=result;showHistory=false;status="Transcribed offline"}
+                }catch(e:CancellationException){throw e}
+                catch(e:Exception){if(generation==transcriptionEpoch)status=e.message?.take(120)?:"Offline transcription unavailable; audio retained"}
+                finally{if(generation==transcriptionEpoch)transcriptionJob=null}
+            }
+            return
+        }
         if(!VoiceFileTranscription.eligible(file)){status="Cloud transcription unavailable or file exceeds 3.6 MB";return}
         listen.stop();pendingAudio=file
     }
