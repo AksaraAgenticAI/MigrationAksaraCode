@@ -919,8 +919,7 @@ const val WelcomeText = "Good to see you, curious mind."
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground(focusVisible && !flatTheme)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
-                Spacer(Modifier.height(5.dp))
-                Row(Modifier.fillMaxWidth().height(58.dp).testTagCompat("topbar"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                WorkspaceHeaderRow(Modifier.testTagCompat("topbar")) {
                     WorkspaceHeaderIcon("menu","Dashboard",{focus.clearFocus();keyboard?.hide();onOpenToday()})
                     WorkspaceHeaderIcon("search","Search",{open("search-hub")})
                     AksaraWorkspaceSwitch(false,Modifier.weight(1f))
