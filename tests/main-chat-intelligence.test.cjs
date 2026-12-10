@@ -160,8 +160,8 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  const jumpIndex=chat.indexOf("Jump to latest message");
  const actionsIndex=chat.indexOf("actions={");
  assert.ok(jumpIndex>=0 && jumpIndex<actionsIndex,"Jump to Latest sits in the suggested-question row above composer actions");
- assert.match(chat,/state\.nextJourney!=null \|\| \(!autoFollow && list\.canScrollForward\)/);
- assert.match(chat,/if\(state\.nextJourney!=null\) AksaraButton\(state\.nextJourney/);
+ assert.match(chat,/nextJourney!=null \|\| \(!autoFollow && list\.canScrollForward\)/);
+ assert.match(chat,/if\(nextJourney!=null\) AksaraButton\(nextJourney/);
  assert.doesNotMatch(chat,/Modifier\.align\(Alignment\.BottomEnd\)[\s\S]{0,180}chat-jump-latest/);
 
 });
