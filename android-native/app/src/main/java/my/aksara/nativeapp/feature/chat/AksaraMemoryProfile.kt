@@ -24,11 +24,14 @@ internal object AksaraMemoryProfile {
         rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat|suka)\\s+(.+)$")
     )
     fun learn(notes:String,question:String):String {
-        val q=question.trim().trimEnd('.','!')
+        val raw=question.trim().trimEnd('.','!')
+        val explicit=Regex("""^(?:tolong\\s+)?(?:ingat(?:kan)?|simpan|remember)\\s+(?:(?:details?|butiran|maklumat)\\s+(?:ni|ini|this)\\s*[:,-]?\\s*)?(.+)$""",RegexOption.IGNORE_CASE).matchEntire(raw)
+        val q=explicit?.groupValues?.get(1)?.trim()?:raw
         if(q.length !in 8..420||q.contains('?')||q.contains('\n')||q.contains('\r')||q.contains('"')||q.contains(96.toChar())||q.contains("=>")||
             NativeSemanticRetrieval.isPrivate(q)||!NativeMemoryIntegrity.eligibleNote(q))return notes
         // A narrowly scoped named-person statement is not the owner’s identity.
-        val person=Regex("""^(?:nama\s+(?:(?:dia|beliau)\s+)?(?:(?:ialah|adalah)\s+)?)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur (?:dia |beliau )?|berumur )([0-9]{1,3})(?:\s+tahun)?$""",RegexOption.IGNORE_CASE).matchEntire(q)
+        val personInput=if(explicit!=null)q.replace(Regex("""(\b(?:umur|berumur)\s+[0-9]{1,3})(?:\s+tahun)?\s+.+$""",RegexOption.IGNORE_CASE),"$1") else q
+        val person=Regex("""^(?:nama\s+(?:(?:dia|beliau)\s+)?(?:(?:ialah|adalah)\s+)?)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur (?:dia |beliau )?|berumur )([0-9]{1,3})(?:\s+tahun)?$""",RegexOption.IGNORE_CASE).matchEntire(personInput)
         if(person!=null){
             val name=person.groupValues[1].trim()
             val age=person.groupValues[2].toIntOrNull()
