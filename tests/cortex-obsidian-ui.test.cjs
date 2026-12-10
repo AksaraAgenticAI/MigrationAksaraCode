@@ -178,7 +178,7 @@ test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizin
  assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  const command=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
- assert.match(command,/return[\s\S]*height\(54\.dp\)/);
+ assert.match(command,/return[\s\S]*height\(48\.dp\)/);
 });
 test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
  const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
@@ -187,7 +187,7 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
- assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(54\.dp\),radius=27\.dp/);
+ assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
  assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier\.size\(32\.dp\),tint\)/);
  assert.doesNotMatch(thinking,/nous_research_mark/);
