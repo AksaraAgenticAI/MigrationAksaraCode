@@ -6,7 +6,7 @@ const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src");
 const read=(source,p)=>fs.readFileSync(path.join(root,source,p),"utf8");
 
-test("Aksara Hub opens the shared browser directly as item one",()=>{
+test("Aksara HUB opens the shared browser directly as item one",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat","AksaraHub.kt");
  const website=hub.indexOf('HubDestination("Laman Utama"');
  const browser=hub.indexOf('HubDestination("Browser"');
@@ -18,9 +18,9 @@ test("Aksara Hub opens the shared browser directly as item one",()=>{
  assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });
 
-test("Cortex Hub hides Browser without removing terminal browser capability",()=>{
+test("Cortex HUB hides Browser without removing terminal browser capability",()=>{
  const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexPreviewScreen.kt");
- const hub=cortex.slice(cortex.indexOf('"Cortex Hub" -> AksaraSettingsCluster'),cortex.indexOf('"Command Library" -> CortexCommandLibrary'));
+ const hub=cortex.slice(cortex.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),cortex.indexOf('"Command Library" -> CortexCommandLibrary'));
  const github=hub.indexOf('AksaraSettingsRow("GitHub"');
  const browser=hub.indexOf('AksaraSettingsRow("Browser"');
  const packages=hub.indexOf('AksaraSettingsRow("Packages"');
