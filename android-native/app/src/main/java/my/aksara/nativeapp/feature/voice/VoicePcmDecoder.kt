@@ -13,7 +13,7 @@ import java.nio.ByteOrder
 internal object VoicePcmDecoder {
     const val MAX_SECONDS=600
     const val CHUNK_SECONDS=30
-    suspend fun decode(file:File):List<FloatArray>=withContext(Dispatchers.IO){
+    suspend fun decode(file:File):List<FloatArray> = withContext(Dispatchers.IO){
         require(file.isFile&&file.length() in 1..(12L*1024*1024))
         val extractor=MediaExtractor()
         var codec:MediaCodec?=null
