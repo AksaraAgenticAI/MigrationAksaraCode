@@ -97,7 +97,7 @@ internal fun publishedApkStatus(root:JSONObject,sha:String,ci:String):String {
         for(j in 0 until assets.length()){
             val asset=assets.optJSONObject(j)?:continue
             if(asset.optString("name").endsWith(".apk",ignoreCase=true)&&asset.optString("state")=="uploaded"&&asset.optLong("size")>0L)
-                return "Diterbitkan"
+                return "Lulus"
         }
     }
     return if(ci=="Sedang berjalan")"Sedang berjalan" else "Belum disahkan"
