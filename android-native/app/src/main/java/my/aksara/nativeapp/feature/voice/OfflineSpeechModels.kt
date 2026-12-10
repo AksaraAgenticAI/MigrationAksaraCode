@@ -18,7 +18,7 @@ import kotlin.coroutines.resume
  * reviewed manifest change AND a packaged, supported native runtime. */
 internal object OfflineSpeechModels {
     private val mutex=Mutex()
-    data class Candidate(val id:String,val name:String,val tier:String,val bytes:Long,val artifact:PinnedModelStore.Artifact?)
+    data class Candidate(val id:String,val name:String,val tier:String,val bytes:Long,val artifact:PinnedModelStore.Artifact?,val approved:Boolean=false)
     data class Catalog(val approved:Boolean,val candidates:List<Candidate>)
     data class Row(val candidate:Candidate,val installed:Boolean,val selected:Boolean,val available:Boolean,val status:String)
     private fun root(app:Application)=File(app.noBackupFilesDir,"speech-models-v1")
@@ -36,20 +36,20 @@ internal object OfflineSpeechModels {
                 val revision=row.getString("revision")
                 PinnedModelStore.Artifact("https://huggingface.co/${row.getString("repo")}/resolve/$revision/${row.getString("file")}",revision,".bin",row.getString("sha256"),bytes).also{require(it.valid())}
             }else null
-            Candidate(id,row.getString("name"),row.getString("tier"),bytes,artifact)
+            Candidate(id,row.getString("name"),row.getString("tier"),bytes,artifact,row.optString("status","evaluation-only")=="approved")
         }
         require(rows.map{it.id}==listOf("whisper-base-q5","whisper-small-q5","qwen3-asr-06b-int8"))
         return Catalog(status=="approved",rows)
     }
     private suspend fun catalog(app:Application)=withContext(Dispatchers.IO){app.assets.open("voice-model-candidates.json").bufferedReader().use{parse(it.readText())}}
-    private fun available(catalog:Catalog,c:Candidate)=catalog.approved&&c.artifact!=null&&Build.SUPPORTED_ABIS.contains("arm64-v8a")&&WhisperNative.available()
+    private fun available(catalog:Catalog,c:Candidate)=catalog.approved&&c.approved&&c.artifact!=null&&Build.SUPPORTED_ABIS.contains("arm64-v8a")&&WhisperNative.available()
     suspend fun rows(app:Application):List<Row> = mutex.withLock{
         val catalog=catalog(app)
         val selected=prefs(app).getString("selected_speech","")
         withContext(Dispatchers.IO){catalog.candidates.map{c->
             val canRun=available(catalog,c)
             val file=c.artifact?.let{PinnedModelStore.file(root(app),it)}
-            val installed=file?.let{it.canonicalFile==it.absoluteFile&&it.isFile&&it.length()==c.bytes}==true
+            val installed=file?.let{f->f.canonicalFile==f.absoluteFile&&f.isFile&&f.length()==c.bytes&&c.artifact?.let{PinnedModelStore.verify(f,it)}==true}==true
             Row(c,installed,canRun&&installed&&selected==c.id,canRun,if(!canRun)"Evaluating" else if(installed)"Installed" else "Not installed")
         }}
     }
