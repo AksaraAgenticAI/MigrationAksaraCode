@@ -48,9 +48,15 @@ internal object NativeRuntimeBus {
         }
         publish("cortex.agent."+agent,normalized,elapsedMs,count=normalized in setOf("ok","partial","failed","cancelled","unknown"))
     }
-    fun agentReport():String = listOf("opencode","hermes").joinToString("\n"){id->
-        val signal=state.value.latest["cortex.agent."+id]
-        id+" · "+(signal?.status?:"not observed")+(signal?.let{" · "+it.elapsedMs+" ms"}?:"")
+    fun publishHeadlessState(agent:String,status:String,elapsedMs:Long=0){
+        if(agent !in setOf("opencode","hermes","python")||status !in setOf("running","ok","failed","cancelled","partial"))return
+        publish("execution.headless."+agent,status,elapsedMs,count=status!="running")
+    }
+    fun agentReport():String = listOf("opencode","hermes","python").joinToString("\n"){id->
+        val interactive=state.value.latest["cortex.agent."+id]
+        val headless=state.value.latest["execution.headless."+id]
+        fun format(signal:Signal?)=(signal?.status?:"not observed")+(signal?.let{" · "+it.elapsedMs+" ms"}?:"")
+        id+" · Code: "+format(interactive)+" · Main Chat: "+format(headless)
     }
     fun clearSkillMetrics(){mutable.update{old->old.copy(latest=old.latest.filterKeys{!it.startsWith("skill.v9.")},metrics=old.metrics.filterKeys{!it.startsWith("skill.v9.")},recent=old.recent.filterNot{it.module.startsWith("skill.v9.")})}}
     fun reset(){mutable.value=Snapshot()}
