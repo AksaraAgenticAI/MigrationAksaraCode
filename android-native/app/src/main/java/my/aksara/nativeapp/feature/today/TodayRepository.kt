@@ -51,12 +51,20 @@ internal data class TodayCoin(val symbol:String,val usd:Double,val change24h:Dou
 internal data class TodayCommit(
     val sha:String,val message:String,val date:String,val url:String,val ci:String,val ciUrl:String?,
     val author:String?,val pushedBy:String?,val pushCount:Int?,val pushedAt:String?,
-    val pullRequest:TodayPullRequest?=null
+    val pullRequest:TodayPullRequest?=null,val releaseApk:String="Belum disahkan"
 ) {
     val displayMessage:String get()=pullRequest?.displayMessage ?: message
+    val dashboardMessage:String get()=pullRequest?.dashboardMessage ?: message
 }
 
 internal data class TodayPullRequest(val number:Int,val author:String?,val merger:String?,val approvers:List<String>) {
+    val dashboardMessage:String get()=buildString {
+        append("PR #").append(number)
+        val names=approvers.map(::todayGitHubDisplayName).distinct()
+        val mergedBy=merger?.let(::todayGitHubDisplayName)
+        if(names.isNotEmpty()) append(" • ").append(names.joinToString(", ")).append(" approved")
+        if(mergedBy!=null) append(" • ").append(mergedBy).append(" merged")
+    }
     val displayMessage:String get()=buildString {
         append("PR #").append(number)
         author?.let { append(" · ").append(todayGitHubDisplayName(it)) }
@@ -73,8 +81,26 @@ internal data class TodayPullRequest(val number:Int,val author:String?,val merge
 
 private fun todayGitHubDisplayName(login:String):String=when(login.lowercase(Locale.ROOT)) {
     "aksaraagenticai", "shaifulridhwan-aksara-ai.dev" -> "Aksara Agent"
-    "shaifulridhwan-penulispuisigayabebas" -> "Shaiful Ridhwan"
+    "shaifulridhwan-penulispuisigayabebas", "shaifulridhwan" -> "Shaiful Ridhwan"
     else -> login
+}
+
+/** Never equate a green CI check with a published APK. Only the exact SHA-tagged release qualifies. */
+internal fun publishedApkStatus(root:JSONObject,sha:String,ci:String):String {
+    val releases=root.optJSONArray("releases")
+    if(releases!=null)for(i in 0 until releases.length()){
+        val release=releases.optJSONObject(i)?:continue
+        val tag=release.optString("tag_name")
+        if(release.optBoolean("draft")||release.optString("target_commitish")!=sha||
+            !tag.startsWith("cortex-qa-$sha-")||release.optString("published_at").isBlank()||release.isNull("published_at"))continue
+        val assets=release.optJSONArray("assets")?:continue
+        for(j in 0 until assets.length()){
+            val asset=assets.optJSONObject(j)?:continue
+            if(asset.optString("name").endsWith(".apk",ignoreCase=true)&&asset.optString("state")=="uploaded"&&asset.optLong("size")>0L)
+                return "Lulus"
+        }
+    }
+    return if(ci=="Sedang berjalan")"Sedang berjalan" else "Belum disahkan"
 }
 
 private fun todayPullRequestNumber(message:String):Int?=Regex("^Merge pull request #([0-9]+)(?:\\s|$)")
@@ -248,7 +274,7 @@ internal object TodayParsers {
             pushedAt=eventAt
         }
         return TodayCommit(sha,message,date,commit.optString("html_url"),ci,ciUrl,
-            author,pushedBy,pushCount,pushedAt,parsePullRequest(root,sha,message))
+            author,pushedBy,pushCount,pushedAt,parsePullRequest(root,sha,message),publishedApkStatus(root,sha,ci))
     }
 
     private fun parsePullRequest(root:JSONObject,sha:String,message:String):TodayPullRequest? {
@@ -488,6 +514,12 @@ internal class TodayRepository(context:Context) {
             }.getOrDefault(JSONArray())
             val payload=JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs).put("events",events)
             val head=commits.getJSONObject(0)
+            if(branch==TodayDevelopmentSource.ANDROID_BRANCH){
+                val releases=try { JSONArray(request(base+"/releases?per_page=30")) }
+                    catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+                    catch(_:Exception){null}
+                if(releases!=null)payload.put("releases",releases)
+            }
             val message=head.optJSONObject("commit")?.optString("message").orEmpty().lineSequence().firstOrNull().orEmpty()
             todayPullRequestNumber(message)?.let { number ->
                 val pr=try { JSONObject(request(base+"/pulls/"+number)) }

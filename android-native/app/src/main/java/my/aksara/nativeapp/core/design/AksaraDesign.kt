@@ -70,9 +70,10 @@ object AksaraGlassTokens {
 }
 object AksaraColors {
     val text get()=if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
-    val gold get()=if(AksaraThemeState.isDefault)Color(0xFFE6C58B) else AksaraThemeState.foreground
+    // Compatibility accessor for existing consumers; the actual palette is neutral.
+    val gold get()=AksaraThemeState.foreground
     val muted get()=if(AksaraThemeState.isDefault)Color(0xFFB9C1CD) else AksaraThemeState.secondary
-    val border get()=if(AksaraThemeState.isDefault)Color(244,225,192,79) else AksaraThemeState.edge.copy(alpha=.42f)
+    val border get()=if(AksaraThemeState.isDefault)Color(190,201,214,55) else AksaraThemeState.edge.copy(alpha=.42f)
 }
 /** Default restores the original Liquid Glass palette; Light and Dark are monochrome alternatives. */
 object AksaraUnifiedGlass {
@@ -96,10 +97,35 @@ object AksaraTypography {
         color = color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), textMotion=TextMotion.Animated,
         platformStyle = PlatformTextStyle(includeFontPadding = false),lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.None))
 }
+/** Semantic ink is independent of decorative accent and resolves against the active theme. */
+object AksaraSemanticColour {
+    val primary get()=AksaraUnifiedGlass.primary
+    val secondary get()=AksaraUnifiedGlass.secondary
+    val tertiary get()=AksaraUnifiedGlass.muted
+    private val lightInk get()=AksaraUnifiedGlass.primary.luminance()>.5f
+    val success get()=if(lightInk)Color(0xFF87D6AD) else Color(0xFF176B43)
+    val error get()=if(lightInk)Color(0xFFF1A5A1) else Color(0xFFA52D32)
+    val warning get()=if(lightInk)Color(0xFFFFC5A8) else Color(0xFF9A461C)
+    val information get()=if(lightInk)Color(0xFFA7C9FF) else Color(0xFF255CA3)
+    val disabled get()=secondary.copy(alpha=.65f)
+}
+/** Shared roles for new and migrated screens; explicit screen typography and literary locks are retained. */
+internal enum class AksaraTypeRole(val size:Float,val line:Float,val weight:Int) {
+    DIALOG_TITLE(19f,24.7f,600),
+    SECTION_TITLE(13f,18f,600),
+    BODY(14f,22.4f,400),
+    METADATA(10.5f,16f,400),
+    STATUS(10f,14f,500),
+    METRIC(19f,25f,650)
+}
+@Composable internal fun AksaraRoleText(text:String,role:AksaraTypeRole,modifier:Modifier=Modifier,
+    color:Color=AksaraSemanticColour.primary,tabularNums:Boolean=false){
+    AksaraText(text,modifier,size=role.size,line=role.line,weight=role.weight,color=color,tabularNums=tabularNums)
+}
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 4.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
-    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip) {
+    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false) {
     val fluid=LocalFluidityEnabled.current
     val locked=LocalAksaraMotionLocked.current
     val selectedFamily=if(fluid && family==AksaraTypography.heading) {
@@ -112,10 +138,10 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         else -> color
     }
     val resolved=uiTextColor(ink)
-    val contrastShadow=if(readable) androidx.compose.ui.graphics.Shadow(
+    val contrastShadow=if(readable||(!locked&&AksaraThemeState.isDefault)) androidx.compose.ui.graphics.Shadow(
         color=if(resolved.luminance()<.32f) Color.White.copy(alpha=.70f) else Color.Black.copy(alpha=.72f),
-        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=2.5f) else null
-    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=if(readable)2.5f else 1.5f) else null
+    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.
@@ -231,6 +257,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.background(AksaraThemeState.background))
 }
 private val iconPaths = mapOf(
+    "track-lock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0v4","M12 14v3"),
+    "track-unlock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0","M12 14v3"),
+    "track-muted" to listOf("M3 9h4l5-4v14l-5-4H3Z","M16 9l5 6m0-6-5 6"),
     "fusion-core" to emptyList<String>(),
     "headphones" to listOf("M3 14v-2a9 9 0 0 1 18 0v2","M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z","M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"),
     "live-translation" to listOf("M3 5h12M9 2v3M5 5c1 6 4 9 9 11M13 5c-1 6-4 9-9 11","M13 21l4-11 4 11M15 17h4"),

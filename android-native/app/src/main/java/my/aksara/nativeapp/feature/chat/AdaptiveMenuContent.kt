@@ -83,7 +83,14 @@ internal object AdaptiveMenuRoutes {
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus},size=10f,color=AksaraUnifiedGlass.secondary)
+                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
+                val statusColour=when {
+                    providerStatus.endsWith(" online") || providerStatus=="Installed" || providerStatus=="Default" || providerStatus.startsWith("Installed ·") -> AksaraSemanticColour.success
+                    providerStatus in setOf("Incoming","Checking") || providerStatus.endsWith(" ready") -> AksaraSemanticColour.information
+                    providerStatus in setOf("Interrupted","Unavailable") -> AksaraSemanticColour.warning
+                    else -> AksaraSemanticColour.secondary
+                }
+                AksaraText(providerStatus,size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour)
             }
         }
     }

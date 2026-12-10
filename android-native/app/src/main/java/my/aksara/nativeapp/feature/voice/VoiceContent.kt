@@ -113,7 +113,11 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     LaunchedEffect(client,policy){client.updateIdentity(policy)}
     LaunchedEffect(client){client.setPushToTalk(startPtt)}
     val state by client.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
+    fun startVoice(){
+        if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
+        client.start()
+    }
+    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
     var permissionError by remember {mutableStateOf<String?>(null)}
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
@@ -121,7 +125,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking"),endSession)
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
-            client.start()
+            startVoice()
             client.refreshAudioRoute()
             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
                 results[Manifest.permission.BLUETOOTH_CONNECT]==false)
@@ -134,7 +138,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         val observer=LifecycleEventObserver{_,event->
             when(event){
                 Lifecycle.Event.ON_STOP -> {client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
-                Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)client.start()
+                Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice()
                 Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){client.close();permissionError="Izin mikrofon diperlukan."}
                 else -> Unit
             }
@@ -153,9 +157,9 @@ private fun voiceStyleInstruction(style:String):String=when(style){
                 preferences.edit().putBoolean("bluetooth_permission_requested",true).apply()
             }
         }
-        if(!ended){if(required.isEmpty())client.start() else permission.launch(required.toTypedArray())}
+        if(!ended){if(required.isEmpty())startVoice() else permission.launch(required.toTypedArray())}
     }
-    VoiceScreen(state.copy(message=permissionError?:state.message),onClose=endSession,onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute=client::selectAudioDevice,initialRoutePicker=initialRoutePicker,
+    VoiceScreen(state,onClose=endSession,actionableError=permissionError,onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()

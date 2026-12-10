@@ -672,6 +672,7 @@ const val WelcomeText = "Good to see you, curious mind."
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={}) {
+    val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
     val flatTheme=aksaraFlatTheme()
@@ -877,12 +878,12 @@ const val WelcomeText = "Good to see you, curious mind."
         focus.clearFocus(); keyboard?.hide()
         if(value.startsWith("literary-notice:")){
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
-            overlay="literary-notice"
+            overlay="library"
             return
         }
         if(value=="novel"){overlay="library";return}
         if(value=="browser"){context.startActivity(Intent(context,AksaraBrowserActivity::class.java));return}
-        if(value=="literary-notice")literarySearchId=-1
+        if(value=="literary-notice"){literarySearchId=-1;overlay="library";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
@@ -1032,7 +1033,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     }
                                 }
                             }
-                            val nextJourney=if(state.messages.lastOrNull()?.model=="local-philosophy-quote") "Quote Filsafat" else state.nextJourney
+                            val nextJourney=if(state.messages.lastOrNull()?.model=="local-philosophy-quote") "Quote Filsafat" else state.nextJourney?.takeUnless{it=="Apa Itu Hybrid AI?"}
                             if(state.messages.isNotEmpty() && (nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
@@ -1160,7 +1161,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                 if(draft.isNotBlank()||hasAttachments) ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
                                     val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
-                                    if(accepted) {draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
+                                    if(accepted) {AksaraHaptics.play(sendHapticView,AksaraHapticEvent.CONFIRM);draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
+                                    else AksaraHaptics.play(sendHapticView,AksaraHapticEvent.REJECT)
                                 }
                             }
                         }
@@ -1169,11 +1171,10 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             }
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
-                val anchorHeight=with(LocalDensity.current){(thinkingAnchorBottom-thinkingRootTop).coerceAtLeast(0f).toDp()}
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
-                    Column(Modifier.fillMaxWidth().height(anchorHeight.coerceAtMost(viewportHeight)).padding(horizontal=margins.horizontal).padding(top=margins.top,bottom=8.dp),verticalArrangement=Arrangement.Bottom){
-                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode={onMode(it);dismissComposerThinking()},modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing)
+                    Column(Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal),verticalArrangement=Arrangement.Center){
+                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode={onMode(it);dismissComposerThinking()},modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
                     }
                 }
             }
@@ -1304,7 +1305,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     } else {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            LocalAccountAvatar(Modifier.size(22.dp))
+                            LocalAccountAvatar(Modifier.size(13.dp))
                             AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary)
                         }
                     }
@@ -1328,7 +1329,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
 @Composable private fun AksaraBrandAvatar() {
     val shape=CircleShape
-    Box(Modifier.size(29.dp).clip(shape)) {
+    Box(Modifier.size(13.dp).clip(shape)) {
         Image(painter=painterResource(R.drawable.aksara_icon_transparent),
             contentDescription="Aksara A.I circular avatar",modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)

@@ -10,8 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -28,11 +27,11 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
 }
 
 @Composable internal fun ThinkingModeSelector(mode:String,enabled:Boolean=true,onMode:(String)->Unit){
-    val haptic=LocalHapticFeedback.current
+    val hapticView=LocalView.current
     val active=thinkingModeIds.indexOf(mode).takeIf{it>=0}?:1
     fun select(index:Int){
         if(enabled && index!=active){
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            AksaraHaptics.play(hapticView,AksaraHapticEvent.SELECTION)
             onMode(thinkingModeIds[index])
         }
     }
@@ -64,7 +63,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
 /** Two distinct glass panels, sharing the existing provider configuration and modal focus. */
 @Composable internal fun ComposerThinkingPopover(
     state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
-    modifier:Modifier=Modifier,closing:Boolean=false
+    modifier:Modifier=Modifier,closing:Boolean=false,onHybridInfo:(()->Unit)?=null
 ){
     var expandedId by remember { mutableStateOf("") }
     fun back(){if(expandedId.isNotBlank())expandedId=AdaptiveMenuRoutes.parent(expandedId) else onDismiss()}
@@ -84,7 +83,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
                 if(expandedId.isNotBlank()){
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
                 }
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true)
+                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo)
             }
         }
     }

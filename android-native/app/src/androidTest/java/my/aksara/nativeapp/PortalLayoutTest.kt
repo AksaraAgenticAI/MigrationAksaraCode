@@ -11,20 +11,20 @@ import org.junit.Test
 
 class PortalLayoutTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Test fun literaryNoticeAppearsBeforeLibraryAndKeepsReadingAccessible(){
+    @Test fun sasteraOpensReadOnlyLibraryDirectly(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithText("Sastera").performScrollTo().performClick()
-        compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertExists()
-        compose.onNodeWithText("PERMANENT READ-ONLY · ACCESS DENIED").assertExists()
-        compose.onNodeWithText("Saya Faham · Masuk Perpustakaan").performScrollTo().performClick()
+        compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
+        compose.onNodeWithText("PERMANENT READ-ONLY · ACCESS DENIED").assertDoesNotExist()
         compose.onNodeWithText("Perpustakaan AKSARA · Native").assertExists()
         compose.onNodeWithText("Baca novel · Antara Cahaya dan Gelap").assertExists()
     }
 
-    @Test fun literaryNoticeCanBeClosedWithoutEnteringLibrary(){
+    @Test fun literaryLibraryCanBeClosed(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithText("Sastera").performScrollTo().performClick()
-        compose.onNodeWithText("Kembali").performScrollTo().performClick()
+        compose.onNodeWithText("Perpustakaan AKSARA · Native").assertExists()
+        compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Perpustakaan AKSARA · Native").assertDoesNotExist()
     }
 

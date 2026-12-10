@@ -448,12 +448,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                     AksaraText(coin.symbol,size=10.5f,line=14f,weight=600)
                                 }
                                 AksaraText(money(coin.usd),Modifier.weight(.48f),
-                                    size=11f,line=15f,weight=600)
+                                    size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
                                 AksaraText(String.format(Locale.US,"%+.2f%%",coin.change24h),
                                     Modifier.weight(.30f),size=10.4f,line=14f,
-                                    color=if(coin.change24h>=0)Color(0xFF87D6AD)
-                                        else Color(0xFFF1A5A1),
-                                    weight=600)
+                                    color=if(coin.change24h>=0)AksaraSemanticColour.success else AksaraSemanticColour.error,
+                                    weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
                             }
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
@@ -468,21 +467,21 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Row(Modifier.fillMaxWidth(),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText("Commit Terkini",Modifier.weight(1f),
+                            AksaraText("Development Activity",Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                         }
                         if(dashboard.github?.value!=null) {
                             val commit=dashboard.github!!.value!!
-                            AksaraText(commit.displayMessage,Modifier.fillMaxWidth(),
+                            AksaraText(commit.dashboardMessage,Modifier.fillMaxWidth(),
                                  size=10.8f,line=14f,weight=600,maxLines=1,softWrap=false,
                                  overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            val ciColor=when(commit.ci) {
-                                "Lulus" -> Color(0xFF87D6AD)
-                                "Gagal" -> Color(0xFFF1A5A1)
-                                "Sedang berjalan" -> todayGold
+                            val ciColor=when(commit.releaseApk) {
+                                "Lulus" -> AksaraSemanticColour.success
+                                "Gagal" -> AksaraSemanticColour.error
+                                "Sedang berjalan" -> AksaraSemanticColour.information
                                 else -> todayMuted
                             }
-                            AksaraText("Release APK · "+commit.ci,
+                            AksaraText("Release APK : "+commit.releaseApk,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }

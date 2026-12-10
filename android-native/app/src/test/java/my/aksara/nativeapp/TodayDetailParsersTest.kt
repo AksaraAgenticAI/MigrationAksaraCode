@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TodayDetailParsersTest {
+    @Test fun suppliedHijriDateIsFormattedWithoutCalendarInference(){
+        val format:(String)->String={my.aksara.nativeapp.feature.today.formatDashboardHijri(it)}
+        assertEquals("10 Ramadan 1448 H",format("1448-09-10"))
+        assertEquals("10 Ramadan 1448 H",format("10/09/1448"))
+        assertEquals("unknown",format("unknown"))
+        assertEquals("1448-13-10",format("1448-13-10"))
+    }
+
     @Test fun readsRealHourlyAndDailyForecastFields() {
         val raw="""{
             "hourly":{"time":["2026-11-11T09:00","2026-11-11T10:00"],

@@ -9,6 +9,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TodayParsersTest {
+    @Test fun releaseApkNeedsPublishedAssetAndExactSha(){
+        val sha="abcdef123456789"
+        val root=org.json.JSONObject()
+        val check={my.aksara.nativeapp.feature.today.publishedApkStatus(root,sha,"Lulus")}
+        assertEquals("Belum disahkan",check())
+        val release=org.json.JSONObject().put("tag_name","cortex-qa-$sha-123-1").put("target_commitish",sha)
+            .put("published_at","2026-12-10T00:00:00Z").put("draft",true)
+        val apk=org.json.JSONObject().put("name","Basic.apk").put("size",1024).put("state","uploaded")
+        release.put("assets",org.json.JSONArray().put(apk))
+        root.put("releases",org.json.JSONArray().put(release))
+        assertEquals("Belum disahkan",check())
+        release.put("draft",false).put("target_commitish","different")
+        assertEquals("Belum disahkan",check())
+        release.put("target_commitish",sha)
+        apk.put("size",0)
+        assertEquals("Belum disahkan",check())
+        apk.put("size",1024)
+        assertEquals("Lulus",check())
+    }
+
 
     @Test fun mergedPullRequestUsesVerifiedActorsAndNeverInventsApproval() {
         val root=org.json.JSONObject("""{
