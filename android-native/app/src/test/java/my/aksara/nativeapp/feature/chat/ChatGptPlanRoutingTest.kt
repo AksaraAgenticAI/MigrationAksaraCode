@@ -73,4 +73,38 @@ class ChatGptPlanRoutingTest {
         assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(q,true))
     }
 
+
+    @Test fun naturalArchiveRecallRemainsLocalAndConsentIsExplicit(){
+        assertEquals(NativeEpisodicMemory.Request("relativiti masa",false),
+            NativeEpisodicMemory.request("Apa yang kita bincang tentang relativiti masa dalam sesi lepas?"))
+        val q="rujuk sesi lama: relativiti masa"
+        val payload=ChatGptPlanRouting.input(q,listOf(row("1","user","unrelated-secret"),row("2","assistant","unrelated-answer")),
+            "unrelated-note",true,"adaptive",archiveContext="Historical observation: relativiti masa").toString()
+        assertTrue(payload.contains("Historical observation"))
+        assertFalse(payload.contains("unrelated-answer"))
+        assertFalse(payload.contains("unrelated-note"))
+        assertTrue(runCatching{ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",archiveContext="Historical observation")}.isFailure)
+    }
+    @Test fun delegatedAttachmentRequiresExplicitChatGptRequestAndNoProtectedText(){
+        val model="gpt-6.2-sol"
+        assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","gemini",model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis","my password is secret","gemini",model))
+    }
+    @Test fun redactedNativeToolRequestsDoNotRevealArgumentsOrPrivateResults(){
+        val plan=NativeRuntimePlanner.Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.MONITOR,"PRIVATE-ARG"),
+            NativeToolRouter.Request(NativeToolRouter.Tool.EXPLORER,"PRIVATE-PATH")))
+        val payload=ChatGptNativeDelegation.input(plan).toString()
+        assertTrue(payload.contains("system.monitor"))
+        assertFalse(payload.contains("PRIVATE-ARG"))
+        assertFalse(payload.contains("PRIVATE-PATH"))
+        val result=my.aksara.nativeapp.core.network.ChatEvent.Done("PRIVATE-RESULT","aksara_local",emptyList(),researchStatus="native_observation")
+        assertFalse(ChatGptNativeDelegation.receipt(result).contains("PRIVATE-RESULT"))
+        assertFalse(ChatGptNativeDelegation.admitted(NativeRuntimePlanner.Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE)))))
+        val call=my.aksara.nativeapp.core.network.ChatGptPlanProtocol.ToolCall("call_1","aksara_local","observe","function_call","{\"index\":0}")
+        assertEquals(0,ChatGptNativeDelegation.index(call,2,emptySet()))
+        assertNull(ChatGptNativeDelegation.index(call,2,setOf(0)))
+        assertNull(ChatGptNativeDelegation.index(call.copy(input="{\"index\":0,\"command\":\"bad\"}"),2,emptySet()))
+    }
 }
