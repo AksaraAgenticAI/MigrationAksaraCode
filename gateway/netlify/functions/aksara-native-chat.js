@@ -379,7 +379,7 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
  const available=configuredProviders.map(p=>p.id);
  const pool=Pool.snapshot(process.env,modelFor("low"));
  const now=Date.now(),routerHealth=Router.availability(ai);
- const providers=PROVIDERS.map(id=>resolveProviderHealth({
+ const providers=PROVIDERS.map(id=>Mesh.fallbackOnly(id)&&!available.includes(id)?{id,status:"unverified",reason:Mesh.ANONYMOUS_FALLBACKS.find(p=>p.id===id)?.blocked?"upstream_not_permitted":"fallback_unverified"}:resolveProviderHealth({
   id,enabled:id==="ai_horde"?Horde.configured():id==="gemini"?pool.length>0:available.includes(id),old:recent.get(id),observed:Runtime.get(id,now),
   cooldown:Math.max(0,Math.ceil((Runtime.get(id,now).until-now)/1000),routerHealth.find(p=>p.provider===id)?.retryAfterSeconds||0),
   pool,probe:probes.find(p=>p.id===id),now,model:id==="gemini"?modelFor("low"):recent.get(id)?.model||configuredProviders.find(p=>p.id===id)?.model
