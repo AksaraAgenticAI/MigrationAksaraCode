@@ -32,7 +32,7 @@ internal class AksaraSpeechInput(private val context:Context){
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             error="Microphone permission required";return false
         }
-        if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){
+        if(!runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(context)}.getOrDefault(false)){
             error="On-device speech recognition is unavailable on this device";return false
         }
         if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
@@ -45,7 +45,7 @@ internal class AksaraSpeechInput(private val context:Context){
                 private fun current()=generation==token&&owner==purpose
                 override fun onReadyForSpeech(params:Bundle?){}
                 override fun onBeginningOfSpeech(){}
-                override fun onRmsChanged(rmsdB:Float){if(current())level=((rmsdB+2f)/12f).coerceIn(0f,1f)}
+                override fun onRmsChanged(rmsdB:Float){if(current())level=if(rmsdB.isFinite())((rmsdB+2f)/12f).coerceIn(0f,1f)else 0f}
                 override fun onBufferReceived(buffer:ByteArray?){}
                 override fun onEndOfSpeech(){if(current()){level=0f;stopping=true;armTimeout(token,8000L)}}
                 override fun onPartialResults(results:Bundle?){if(current())partial=best(results)}
