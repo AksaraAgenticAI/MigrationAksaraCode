@@ -91,7 +91,7 @@ test('Thinking uses two distinct panels, original icons, shared provider access 
  assert.match(screen,/aksaraModalFocusProgress\(composerThinkingOpen\)/);
  assert.match(screen,/AksaraModalFocusLayer\(backdrop,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
  assert.match(screen,/thinkingAnchorBottom=it.positionInRoot\(\).y\+it.size.height/);
- assert.match(screen,/height\(anchorHeight.coerceAtMost\(viewportHeight\)\)/);
+ assert.match(screen,/Column\(Modifier\.align\(Alignment\.Center\)\.fillMaxWidth\(\)\.heightIn\(max=\(viewportHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
 test('Approved UI label removals and centered voice headings remain enforced',()=>{
