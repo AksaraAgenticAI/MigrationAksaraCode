@@ -344,11 +344,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false
         }
         val hasPlugin=pluginContext.isNotBlank()
-        val localOnly=forceLocal||LocalChatRoute.requested(question)||LocalModelUiCatalog.adaptiveSelected(getApplication<Application>())
+        val resizeRequested=NativeImageResize.edge(question)!=null||NativeImageResize.edge(question.trim().replaceFirst(Regex("^/agent\\s+",RegexOption.IGNORE_CASE),""))!=null
+        val localOnly=forceLocal||LocalChatRoute.requested(question)||(!resizeRequested&&LocalModelUiCatalog.adaptiveSelected(getApplication<Application>()))
         if(localOnly && (LocalChatRoute.question(question).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
             mutable.update { it.copy(error="/local memerlukan soalan teks sahaja, tanpa lampiran atau plugin.") }; return false
         }
-        if(hasPlugin && (question.trim().startsWith("/agent",true)||question.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(question))){
+        if(hasPlugin && (AutonomousCore.isRequest(question)||question.trim().startsWith("/agent",true)||question.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(question))){
             mutable.update{it.copy(error="Buang plugin aktif sebelum menggunakan arahan runtime atau /umum.")};return false
         }
         if(!localOnly&&AutonomousTaskQueue.isControl(question)&&AutonomousMediaService.activeId()!=null&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0){
