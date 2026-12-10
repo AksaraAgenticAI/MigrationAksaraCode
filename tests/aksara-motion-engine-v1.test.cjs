@@ -12,7 +12,9 @@ const checks=[
       "pressMs=95",
       "pressScale=.96f",
       "collectIsPressedAsState",
-      "HapticFeedbackType.TextHandleMove",
+      "AksaraHaptics.play",
+      "view.performHapticFeedback(effect)",
+      "view.isHapticFeedbackEnabled",
       "onClick()"
     ]
   ],
