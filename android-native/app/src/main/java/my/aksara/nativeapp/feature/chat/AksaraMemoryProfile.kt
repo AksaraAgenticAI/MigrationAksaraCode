@@ -7,6 +7,8 @@ internal object AksaraMemoryProfile {
     private const val fact="[Pengetahuan pengguna] "
     private const val preference="[Pilihan pengguna] "
     private const val skill="[Kemahiran Aksara] "
+    private val explicitSavePrefix=Regex("""^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|remember)\s+(?:(?:details?|butiran|maklumat)\s+(?:ni|ini|this)\s*[:,-]?\s*|bahawa\s+|that\s+|(?:nota|note)\s*:\s*)""",RegexOption.IGNORE_CASE)
+    private val explicitNamedSave=Regex("""^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|remember)\s+(?=(?:nama|projek|gaya penulisan|my name|aku|saya)\b)""",RegexOption.IGNORE_CASE)
     private val headings=listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Puisi dan Penulisan","Projek dan Teknologi","Minat dan Pilihan","Pengetahuan Pengguna","Nota Pemilik","Kemahiran Aksara")
     data class Section(val title:String,val entries:List<String>)
     private data class Rule(val topic:String,val prefix:String,val pattern:Regex)
@@ -23,27 +25,35 @@ internal object AksaraMemoryProfile {
         rule("Peranan",fact,"^I (?:am a|am an|work as a|work as an)\\s+(.+)$"),
         rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat|suka)\\s+(.+)$")
     )
-    fun isExplicitSave(question:String):Boolean = Regex("""^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|remember)\s+(?:(?:details?|butiran|maklumat)\s+(?:ni|ini|this)\b|(?:nama|projek|gaya penulisan|my name|aku|saya)\b)""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
+    fun isExplicitSave(question:String):Boolean = explicitSavePrefix.containsMatchIn(question.trim()) || explicitNamedSave.containsMatchIn(question.trim())
     fun learn(notes:String,question:String):String {
         val raw=question.trim().trimEnd('.','!')
-        val explicit=Regex("""^(?:tolong\\s+)?(?:ingat(?:kan)?|simpan|remember)\\s+(?:(?:details?|butiran|maklumat)\\s+(?:ni|ini|this)\\s*[:,-]?\\s*)?(.+)$""",RegexOption.IGNORE_CASE).matchEntire(raw)
-        val q=explicit?.groupValues?.get(1)?.trim()?:raw
+        val explicit=isExplicitSave(raw)
+        val q=if(explicit)raw.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim() else raw
         if(q.length !in 8..420||q.contains('?')||q.contains('\n')||q.contains('\r')||q.contains('"')||q.contains(96.toChar())||q.contains("=>")||
             NativeSemanticRetrieval.isPrivate(q)||!NativeMemoryIntegrity.eligibleNote(q))return notes
         // A narrowly scoped named-person statement is not the owner’s identity.
-        val personInput=if(explicit!=null)q.replace(Regex("""(\b(?:umur|berumur)\s+[0-9]{1,3})(?:\s+tahun)?\s+.+$""",RegexOption.IGNORE_CASE),"$1") else q
+        val personInput=if(explicit)q.replace(Regex("""(\b(?:umur|berumur)\s+[0-9]{1,3})(?:\s+tahun)?\s+.+$""",RegexOption.IGNORE_CASE),"$1") else q
         val person=Regex("""^(?:nama\s+(?:(?:dia|beliau)\s+)?(?:(?:ialah|adalah)\s+)?)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur (?:dia |beliau )?|berumur )([0-9]{1,3})(?:\s+tahun)?$""",RegexOption.IGNORE_CASE).matchEntire(personInput)
         if(person!=null){
             val name=person.groupValues[1].trim()
             val age=person.groupValues[2].toIntOrNull()
             if(age!=null&&age in 1..120&&name.split(' ').size<=4&&!Regex("""\b(?:aku|saya|dia|beliau|nama|umur|contoh|jika|kalau|watak|anda)\b""",RegexOption.IGNORE_CASE).containsMatchIn(name)){
                 val key=fact+"Individu "+name+" => "
-                val entry=key+"Umur "+age+" tahun"
+                val trailing=if(explicit)q.removePrefix(personInput).trim().removePrefix(",").trim().removePrefix("tahun").trim() else ""
+                val details=trailing.takeIf{it.length in 2..180 && !it.contains('[') && !it.contains(']') && !Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(it)}.orEmpty()
+                val entry=key+"Umur "+age+" tahun"+if(details.isNotBlank())"; "+details else ""
                 val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
                 return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
             }
         }
-        val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:return notes
+        val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:run {
+            // Only explicit declarative notes; do not turn instructions into durable facts.
+            if(!explicit||q.contains('[')||q.contains(']')||q.length>280||Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return notes
+            val entry=fact+"Nota eksplisit "+q.take(80)+" => "+q
+            val next=(notes.lines().filter{it.isNotBlank()&&it!=entry}+entry).joinToString("\n")
+            return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+        }
         val (r,value)=match
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
         val entry=r.prefix+r.topic+" => "+value
@@ -66,7 +76,7 @@ internal object AksaraMemoryProfile {
                 if(!enabled)return null
                 val key=fact+"Individu "+name+" => "
                 val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{it.startsWith(key,true)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)}
-                if(saved!=null)return "Dalam memori, "+name+" dinyatakan "+saved.substringAfter(" => ").lowercase(Locale.ROOT)+"."
+                if(saved!=null)return "Dalam memori, "+name+" dinyatakan "+saved.substringAfter(" => ").substringBefore(";").lowercase(Locale.ROOT)+"."
             }
         }
         if(!isExplicitRecall(question))return null
