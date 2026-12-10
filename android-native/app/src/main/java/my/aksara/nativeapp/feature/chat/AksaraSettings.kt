@@ -195,6 +195,7 @@ internal fun AksaraSettings(
                                             }
                                             MemoryNavigationRow(uiLabel("Memory Summary","Ringkasan Memori"),{memoryPage="summary"})
                                             MemoryNavigationRow(uiLabel("Memory Settings","Tetapan Memori"),{memoryPage="settings"})
+                                            MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)
                                             MemoryNavigationRow(uiLabel("Privacy Settings","Tetapan Privasi"),{privacyPage=true})
                                             MemoryNavigationRow(uiLabel("Access Lock","Kunci Akses"),{memoryPage="lock"})
                                             MemoryNavigationRow(uiLabel("Clear Memory","Kosongkan Memori"),{confirmClearMemory=true},enabled=canEdit,destructive=true)
