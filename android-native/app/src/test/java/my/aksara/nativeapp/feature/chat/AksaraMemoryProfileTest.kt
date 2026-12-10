@@ -32,6 +32,16 @@ class AksaraMemoryProfileTest{
         assertEquals("Memori tidak tersedia.",AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",persisted,false))
         assertFalse(AksaraMemoryProfile.recall("Ringkasan memori","",true)!!.contains("penulis"))
         assertNull(AksaraMemoryProfile.recall("Apa itu falsafah?",persisted,true))
+        assertNull(AksaraMemoryProfile.recall("Siapa Aku?",persisted,true))
+        assertTrue(AksaraMemoryProfile.learn("", "Aku sedang membangunkan Aksara").contains("Aksara"))
+        val canonical=my.aksara.nativeapp.core.storage.SavedConversationContext(memoryNotes=persisted,sessionFirstId="old",summary="old summary")
+        val newSession=canonical.copy(sessionFirstId="",summary="",summarizedThrough=0,thoughtLedger=emptyList())
+        assertEquals(persisted,newSession.memoryNotes)
+        assertTrue(AksaraMemoryProfile.recall("Ringkasan memori",newSession.memoryNotes,newSession.memoryEnabled)!!.contains("penulis"))
+        val user=my.aksara.nativeapp.core.storage.Message("u","user","Ringkasan memori")
+        val answer=my.aksara.nativeapp.core.storage.Message("a","assistant","Private profile",provider="aksara_local",model="native-profile-recall-v1")
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user,answer)).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user)).isEmpty())
     }
     @Test fun avoidsQuestionsSecretsAndUnrelatedRequests(){
         for(q in listOf("Nama aku ialah siapa?","Nama aku ialah password rahsia","buatkan projek Kotlin","Aku minat \"contoh\"","Aku minat https://example.com"))assertEquals(q,"nota",AksaraMemoryProfile.learn("nota",q))
