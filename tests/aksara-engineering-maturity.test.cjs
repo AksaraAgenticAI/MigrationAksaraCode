@@ -318,7 +318,7 @@ test("Composer preserves one editor, focus-driven Main Chat and Cortex measured 
 test("V39 removes second header and moves voice and adaptive entry points without engine changes",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),u=read(main+"feature/chat/AksaraSettings.kt"),r=read(main+"feature/chat/ReactiveControls.kt");
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
-  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[^\n]+\)\{open\("voice-menu"\)\}/);
+  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[\s\S]*?onHoldFinished=[\s\S]*?\)\{open\("voice-menu"\)\}/);
   assert.match(s,/"voice"->open\("voice-permission"\)/);
   const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
   assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{\s*if\(composerThinkingOpen\|\|composerThinkingPending\)\{composerThinkingPending=false;dismissComposerThinking\(\)\}\s*else \{focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true\}/);
@@ -421,7 +421,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
- assert.match(s,/listen.stop\(\);voiceIndicator=VoiceLinkState.CONNECTING/);
+ assert.match(s,/cancelSpeech\(\);listen\.stop\(\);listeningMode=false/);
  assert.ok(search.indexOf('AksaraButton(uiLabel("New Chat"')>search.indexOf('AksaraFixedLazyPages('));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
