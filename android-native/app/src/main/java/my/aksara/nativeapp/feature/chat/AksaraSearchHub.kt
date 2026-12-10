@@ -105,9 +105,7 @@ internal fun AksaraSearchHub(
                     value=query,
                     onValueChange={query=it},
                     modifier=Modifier.fillMaxWidth(),
-                    placeholder="",
                     contentDescription="Cari mesej, tajuk atau sesi",
-                    height=52.dp,
                     maxLength=160
                 )
                 Spacer(Modifier.height(12.dp))
