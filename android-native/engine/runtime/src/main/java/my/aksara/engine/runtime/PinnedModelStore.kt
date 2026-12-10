@@ -19,6 +19,7 @@ object PinnedModelStore {
     enum class Status { INSTALLED, INVALID, NO_SPACE, INTERRUPTED }
     suspend fun verify(file:File,artifact:Artifact):Boolean=withContext(Dispatchers.IO){
         if(!artifact.valid()||file.canonicalFile!=file.absoluteFile||!file.isFile||file.length()!=artifact.bytes)return@withContext false
+        val modified=file.lastModified()
         val hash=MessageDigest.getInstance("SHA-256")
         var total=0L
         file.inputStream().use{input->
@@ -31,7 +32,7 @@ object PinnedModelStore {
                 hash.update(buffer,0,count);total+=count
             }
         }
-        total==artifact.bytes&&hash.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==artifact.sha256
+        total==artifact.bytes&&file.length()==artifact.bytes&&file.lastModified()==modified&&file.canonicalFile==file.absoluteFile&&hash.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==artifact.sha256
     }
     fun file(root:File,artifact:Artifact):File{
         require(artifact.valid())
@@ -86,7 +87,7 @@ object PinnedModelStore {
                 Files.move(partial.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE)
                 Status.INSTALLED
             }catch(e:CancellationException){partial.delete();throw e}
-            catch(_:IOException){ensureActive();Status.INTERRUPTED}
+            catch(_:IOException){try{ensureActive()}catch(e:CancellationException){partial.delete();throw e};Status.INTERRUPTED}
             catch(_:SecurityException){invalid()}
             catch(_:IllegalArgumentException){invalid()}
         }
