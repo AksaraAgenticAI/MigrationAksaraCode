@@ -88,7 +88,7 @@ internal fun ReactiveThinkingButton(
 
 @Composable
 internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
-    Box(Modifier.size(controlSize).aksaraBouncyClick(enabled=enabled,onClick=onClick).semantics {
+    Box(Modifier.size(controlSize).aksaraMotionClick(enabled=enabled,hapticFeedback=false,onClick=onClick).semantics {
         contentDescription = "Hantar soalan"
         testTag = "send-glass-button"
     },contentAlignment=Alignment.Center) {
@@ -231,7 +231,7 @@ internal fun ReactiveAdaptiveIcon(
                         if(change.isConsumed){gesture.cancel();break}
                         val wasCancelled=gesture.cancelled
                         gesture.drag(change.position.x-change.previousPosition.x)
-                        if(hapticAllowed&&!wasCancelled&&gesture.cancelled)AksaraHaptics.play(hapticView,AksaraHapticEvent.THRESHOLD)
+                        if(hapticAllowed&&!wasCancelled&&gesture.cancelled)AksaraHaptics.play(hapticView,AksaraHapticEvent.THRESHOLD_CANCEL)
                         hold(true,gesture.cancelled)
                         change.consume()
                         if(!change.pressed){finished(gesture.finish());break}
