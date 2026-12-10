@@ -82,6 +82,11 @@ class LocalChatRouteTest {
     @Test fun deterministicNativeOperationsNeverEnterCloudHistory(){
         assertTrue(NativeExecutionIntent.matches("/agent resize image: 1024 px"))
         assertTrue(NativeExecutionIntent.matches("export attached text as pdf"))
+        assertEquals(AutonomousCore.Kind.VIDEO,AutonomousCore.parse("/agent mute video").kind)
+        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.parse("extract audio as m4a").kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("buang audio video").agent)
+        assertFalse(NativeExecutionIntent.matches("how to mute video"))
+        assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"AUDIO"}""","generate music")}.isFailure)
         assertEquals(AutonomousCore.Kind.DOCX,AutonomousCore.parse("/agent export extracted text as docx").kind)
         assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("export attached text as pdf").agent)
         assertFalse(NativeExecutionIntent.matches("how to export attached text as pdf"))
