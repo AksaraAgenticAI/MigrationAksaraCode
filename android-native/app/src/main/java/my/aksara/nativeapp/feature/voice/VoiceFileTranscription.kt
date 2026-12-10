@@ -26,7 +26,12 @@ internal object VoiceFileTranscription {
     suspend fun transcribe(file:File,consented:Boolean):String{
         require(consented&&eligible(file)){"Audio is not eligible for explicit transcription"}
         val request=withContext(Dispatchers.IO){
-            val bytes=file.inputStream().use{it.readNBytes(MAX_BYTES+1)}
+            val bytes=file.inputStream().use{input->
+                val output=java.io.ByteArrayOutputStream()
+                val chunk=ByteArray(8192)
+                while(true){val count=input.read(chunk);if(count<0)break;require(output.size()+count<=MAX_BYTES);output.write(chunk,0,count)}
+                output.toByteArray()
+            }
             require(bytes.size in 1..MAX_BYTES)
             payload(Base64.encodeToString(bytes,Base64.NO_WRAP))
         }
