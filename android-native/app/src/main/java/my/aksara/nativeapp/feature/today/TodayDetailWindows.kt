@@ -41,7 +41,6 @@ import java.util.Locale
 import kotlin.random.Random
 import android.location.Location
 
-private val gold get()=AksaraUnifiedGlass.accent
 private val muted get()=AksaraUnifiedGlass.secondary
 private val ms=Locale("ms","MY")
 private val kl=ZoneId.of("Asia/Kuala_Lumpur")
@@ -228,7 +227,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         radius=10.dp,role=LiquidGlassRole.Row,border=Color.Transparent,
                         surfaceTint=if(date==selected)AksaraUnifiedGlass.primary.copy(alpha=.20f) else null) {
                         if(day>0)AksaraText(day.toString(),Modifier.align(Alignment.Center),
-                            size=11f,color=if(date==selected)gold else AksaraColors.text)
+                            size=11f,color=if(date==selected)AksaraSemanticColour.primary else AksaraColors.text)
                         if(holiday)Box(Modifier.align(Alignment.BottomCenter).padding(bottom=3.dp).size(4.dp).background(AksaraSemanticColour.success,RoundedCornerShape(50)))
                     }
                 }
@@ -252,7 +251,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                     onDay.forEach { item ->
                         AksaraText(item.name+" • "+selected.format(
                             DateTimeFormatter.ofPattern("d MMMM yyyy",ms)),
-                            size=11f,weight=650,color=gold)
+                            size=11f,weight=650,color=AksaraSemanticColour.primary)
                         if(item.tentative)DetailNote("Tarikh tertakluk pada perubahan.")
                     }
                 } else DetailNote("Tiada cuti umum pada tarikh dipilih.")
@@ -295,7 +294,7 @@ internal fun formatDashboardHijri(raw:String):String {
     val low=values.minOrNull()?:return
     val high=values.maxOrNull()?:return
     val span=(high-low).coerceAtLeast(0.000001)
-    val ink=AksaraUnifiedGlass.accent
+    val ink=AksaraSemanticColour.primary
     val marker=AksaraSemanticColour.information
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
         AksaraButton("",{selected=(selected-1).coerceAtLeast(0)},Modifier.size(44.dp).semantics{contentDescription="Previous sample"},icon="arrow-left",enabled=selected>0)
@@ -337,7 +336,7 @@ internal fun formatDashboardHijri(raw:String):String {
     GlassSection("Cuaca setempat") {
         AksaraText(city ?: "Nama kawasan tidak tersedia",size=13f,weight=650)
         if(current?.value!=null) {
-            AksaraText(formatNumber(current.value.celsius)+"°C",size=36f,weight=650,color=gold,tabularNums=true)
+            AksaraText(formatNumber(current.value.celsius)+"°C",size=36f,weight=650,color=AksaraSemanticColour.primary,tabularNums=true)
             current.value.feelsLike?.let{WindowLine("Feels like",formatNumber(it)+"°C")}
             current.value.humidity?.let{WindowLine("Humidity","$it%")}
             WindowLine("Angin",formatNumber(current.value.windKmh)+" km/j")
@@ -413,7 +412,7 @@ private val reminders=listOf(
             data.times.forEach { (name,time)->WindowLine(name,time) }
             prayerTimelineProgress(data,now)?.let { fraction ->
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x443D5470))) {
-                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(gold))
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(AksaraSemanticColour.primary))
                 }
             }
             DetailNote("Sumber: "+data.source)
@@ -427,7 +426,7 @@ private val reminders=listOf(
             BasicTextField(zoneInput,{zoneInput=it.uppercase(Locale.US).take(5)},
                 Modifier.fillMaxSize().padding(12.dp),singleLine=true,
                 textStyle=AksaraTypography.style(12f,17f).copy(fontFamily=FluidityTypography.body,color=uiTextColor(AksaraUnifiedGlass.primary)),
-                cursorBrush=SolidColor(gold),
+                cursorBrush=SolidColor(AksaraSemanticColour.primary),
                 decorationBox={inner->Box {
                     if(zoneInput.isBlank())AksaraText(uiLabel("JAKIM zone code","Kod zon JAKIM"),size=11f,color=muted)
                     inner()
@@ -461,7 +460,7 @@ private val reminders=listOf(
             else if(month==null)"Mendapatkan jadual bulanan…" else "Jadual bulanan belum tersedia daripada sumber.")
         else {
             (if(allDays)entries else entries.take(7)).forEach { entry ->
-                AksaraText(entry.date+" • "+formatDashboardHijri(entry.hijri),size=10.5f,color=gold)
+                AksaraText(entry.date+" • "+formatDashboardHijri(entry.hijri),size=10.5f,color=AksaraSemanticColour.primary)
                 AksaraText(entry.times.joinToString("   ") { it.first+": "+it.second },
                     size=9.5f,line=15f)
             }
