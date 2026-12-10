@@ -425,11 +425,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         val old=savedContext
                         savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learned),"owner")
                         try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
-                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
+                        catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")}}
                     }
                 }
                 }
                 captureOwnerMemory()
+                val profileRecall=if(!localOnly&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
+                    AksaraMemoryProfile.recall(question,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
+                if(profileRecall!=null){
+                    val model="native-profile-recall-v1"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=profileRecall,incomplete=false,provider="aksara_local",model=model)else it},
+                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    return@launch
+                }
                 // Private local inference is dispatched before any transport/session creation,
                 // cloud summary, MCP, reflection, public search or device-link processing.
                 if(localOnly){
