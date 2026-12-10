@@ -608,10 +608,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         confirmClearClipboard=false
         dialog=when {
             dialog in setOf("Runtime Event Journal","Self-Diagnostic") ->
-                if(dialogOrigin=="Cortex Hub") "Doctor" else "Settings:Doctor"
-            dialogOrigin=="Cortex Hub" && dialog in setOf("GitHub","Packages","Doctor","Storage") -> {
+                if(dialogOrigin=="Cortex HUB") "Doctor" else "Settings:Doctor"
+            dialogOrigin=="Cortex HUB" && dialog in setOf("GitHub","Packages","Doctor","Storage") -> {
                 dialogOrigin=""
-                "Cortex Hub"
+                "Cortex HUB"
             }
             dialog.startsWith("Settings:") -> "Settings"
             else -> {
@@ -686,7 +686,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
             WorkspaceHeaderIcon("search","Tutorial Library",{dialog="Tutorial Library"})
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
-            WorkspaceHeaderIcon("grid","Cortex Hub",{dialog="Cortex Hub"})
+            WorkspaceHeaderIcon("grid","Cortex HUB",{dialog="Cortex HUB"})
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
         WorkspaceLiveActivity(true)
@@ -798,19 +798,19 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             when(dialog) {
                 "Settings:Runtime" -> "System Monitor"
                 "Tutorial Library" -> "Tutorial Library"
-                "Cortex Hub" -> "Cortex Hub"
+                "Cortex HUB" -> "Cortex HUB"
                 else -> it
             }
         },
         onClose={closeDialog()}
     ) {
             when(dialog.removePrefix("Settings:")) {
-                "Cortex Hub" -> AksaraSettingsCluster {
-                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex Hub";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
+                "Cortex HUB" -> AksaraSettingsCluster {
+                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
 
-                    AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex Hub";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex Hub";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex Hub";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
                 "Tutorial Library" -> CortexTutorialLibrary()
                 "Settings" -> {
@@ -952,7 +952,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                 }
                 "Doctor" -> {
-                    CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog=if(dialogOrigin=="Cortex Hub")"Cortex Hub" else "";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
+                    CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog=if(dialogOrigin=="Cortex HUB")"Cortex HUB" else "";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
                     CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
                 }
@@ -1316,7 +1316,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     val preferred = when(title) {
         "Settings","System Monitor" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
-        "Cortex Hub" -> 260.dp
+        "Cortex HUB" -> 260.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
@@ -1330,7 +1330,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
                 "System Monitor","Settings" -> Modifier.fillMaxWidth()
-                "Cortex Hub" -> Modifier.weight(1f,fill=false)
+                "Cortex HUB" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
