@@ -112,20 +112,63 @@ internal object ChatGptPlanProtocol {
             require(MessageDigest.isEqual(expected.toByteArray(),encoded(digest.copyOfRange(0,16)).toByteArray()))
         }
     }
-    fun request(model:String,input:JSONArray):JSONObject=JSONObject().put("model",model).put("input",input).put("store",false).put("stream",true)
-    /** Accept only a real completed Responses text stream. EOF, partial output,
-     * failure and unsupported completion never produce verified status. */
+    fun request(model:String,input:JSONArray,tools:JSONArray?=null,effort:String?=null):JSONObject=
+        JSONObject().put("model",model).put("input",input).put("store",false).put("stream",true).apply{
+            if(tools!=null&&tools.length()>0){
+                put("tools",tools)
+                put("parallel_tool_calls",false)
+                if((0 until tools.length()).any{tools.getJSONObject(it).optString("type")=="namespace"})
+                    put("include",JSONArray().put("reasoning.encrypted_content"))
+            }
+            if(effort in setOf("low","medium","high"))put("reasoning",JSONObject().put("effort",effort))
+        }
+
+    data class ToolCall(val id:String,val namespace:String,val name:String,val type:String,val input:String){
+        fun result(text:String):JSONObject=JSONObject()
+            .put("type",if(type=="function_call")"function_call_output" else "custom_tool_call_output")
+            .put("call_id",id).put("namespace",namespace).put("name",name).put("output",text)
+    }
+    data class Turn(val text:String,val output:JSONArray,val calls:List<ToolCall>,val sources:List<Pair<String,String>>,val webCompleted:Boolean)
+
     fun completedText(lines:Sequence<String>,onDelta:(String)->Unit={}):String {
+        val turn=completedTurn(lines,onDelta)
+        if(turn.calls.isNotEmpty()||turn.text.isBlank())throw ChatGptStreamFailure("Completed response contained no final text")
+        return turn.text
+    }
+
+    /** Completed items, not streaming argument fragments, are execution authority. */
+    private fun toolCall(item:JSONObject):ToolCall{
+        val type=item.getString("type")
+        val id=item.getString("call_id")
+        val namespace=item.optString("namespace")
+        val name=item.getString("name")
+        val value=item.getString(if(type=="function_call")"arguments" else "input")
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,64}"))&&namespace.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+            name.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&value.length<=12000)
+        require(item.optString("status","completed")=="completed")
+        require(!item.optBoolean("async")&&(item.optJSONObject("caller")?.optString("type")?:"direct")=="direct")
+        return ToolCall(id,namespace,name,type,value)
+    }
+
+    fun completedTurn(lines:Sequence<String>,onDelta:(String)->Unit={}):Turn {
         val output=StringBuilder()
         var completed=false
+        var items=JSONArray()
+        var events=0
         for(line in lines){
             if(!line.startsWith("data:"))continue
             val data=line.removePrefix("data:").trim()
             if(data=="[DONE]")break
+            require(++events<=100000&&data.length<=262144)
             val event=JSONObject(data)
             when(event.optString("type")){
                 "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=40000);if(delta.isNotEmpty())onDelta(delta)}
-                "response.completed"->{completed=true;break}
+                "response.completed"->{
+                    val response=event.optJSONObject("response")
+                    require(response==null||response.optString("status","completed")=="completed")
+                    items=response?.optJSONArray("output")?:JSONArray()
+                    completed=true;break
+                }
                 "response.failed","error"->{
                     val detail=event.optJSONObject("response")?.optJSONObject("error")?:event.optJSONObject("error")?:event
                     val failure=ChatGptPlanFailure.parse(200,JSONObject().put("error",detail),"")
@@ -135,7 +178,41 @@ internal object ChatGptPlanProtocol {
             }
         }
         if(!completed)throw ChatGptStreamFailure("Stream ended before completion")
-        if(output.isBlank())throw ChatGptStreamFailure("Completed response contained no text")
-        return output.toString()
+        require(items.length()<=64&&items.toString().length<=240000)
+        val calls=mutableListOf<ToolCall>()
+        val sources=linkedMapOf<String,String>()
+        var web=false
+        val finalText=StringBuilder()
+        for(i in 0 until items.length()){
+            val item=items.getJSONObject(i)
+            when(item.optString("type")){
+                "function_call","custom_tool_call"->calls.add(toolCall(item))
+                "web_search_call"->if(item.optString("status")=="completed")web=true
+                "message"->{
+                    val parts=item.optJSONArray("content")?:JSONArray()
+                    for(j in 0 until parts.length()){
+                        val part=parts.getJSONObject(j)
+                        if(part.optString("type")!="output_text")continue
+                        finalText.append(part.optString("text"))
+                        val annotations=part.optJSONArray("annotations")?:JSONArray()
+                        for(k in 0 until annotations.length()){
+                            val ann=annotations.getJSONObject(k)
+                            if(ann.optString("type")!="url_citation")continue
+                            val url=ann.optString("url")
+                            val parsed=runCatching{java.net.URI(url)}.getOrNull()
+                            if(parsed?.scheme in setOf("https","http")&&!parsed?.host.isNullOrBlank()&&parsed?.userInfo==null&&url.length<=2048&&sources.size<20)
+                                sources[url]=ann.optString("title").take(300).ifBlank{url}
+                        }
+                    }
+                }
+                "reasoning"->Unit
+                else->throw ChatGptStreamFailure("Unsupported response output")
+            }
+        }
+        require(calls.size<=4&&calls.map{it.id}.distinct().size==calls.size)
+        val text=finalText.toString().ifBlank{output.toString()}
+        require(text.length<=40000)
+        if(text.isBlank()&&calls.isEmpty())throw ChatGptStreamFailure("Completed response contained no text or tool call")
+        return Turn(text,items,calls,sources.map{(url,title)->title to url},web)
     }
 }
