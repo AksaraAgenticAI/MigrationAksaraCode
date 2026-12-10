@@ -53,7 +53,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     }
 }
 
-@Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,onUseTranscript:(String)->Unit){
+@Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit){
     val context=LocalContext.current
     var transcript by remember{mutableStateOf("")}
     var permissionDenied by remember{mutableStateOf(false)}
@@ -61,8 +61,6 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted&&notes)startNote()else permissionDenied=true}
     fun recordNote(){permissionDenied=false;if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)startNote()else permission.launch(android.Manifest.permission.RECORD_AUDIO)}
     DisposableEffect(speech){onDispose{speech.cancel()}}
-    var reversed by remember { mutableStateOf(false) }
-    var languagePicker by remember { mutableStateOf(0) }
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(12.dp)){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
@@ -88,30 +86,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
                     AksaraButton("History",{},Modifier.weight(1f),height=36.dp,enabled=false)
                 }
             }else{
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        AksaraButton(if(reversed)"English" else "Malay",{languagePicker=if(languagePicker==1)0 else 1},Modifier.fillMaxWidth(),height=40.dp)
-                    }
-                    AksaraButton("",{reversed=!reversed;languagePicker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp)
-                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        AksaraButton(if(reversed)"Malay" else "English",{languagePicker=if(languagePicker==2)0 else 2},Modifier.fillMaxWidth(),height=40.dp)
-                    }
-                }
-                if(languagePicker!=0)AksaraGlobalSelector(listOf("Malay","English"),if((languagePicker==1)==reversed)"English" else "Malay"){choice->
-                    reversed=if(languagePicker==1)choice=="English" else choice=="Malay";languagePicker=0
-                }
-                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
-                    AksaraText("Original",Modifier.padding(12.dp),size=13f,weight=550)
-                }
-                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
-                    AksaraText("Translation",Modifier.padding(12.dp),size=13f,weight=550)
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraButton(if(reversed)"English" else "Malay",{},Modifier.weight(1f),icon="mic",height=40.dp,enabled=false)
-                    AksaraButton(if(reversed)"Malay" else "English",{},Modifier.weight(1f),icon="mic",height=40.dp,enabled=false)
-                }
-                AksaraButton("Read Aloud",{},Modifier.fillMaxWidth(),height=36.dp,enabled=false)
-                AksaraButton("Auto Conversation",{},Modifier.fillMaxWidth(),height=36.dp,enabled=false)
+                LocalConversationTranslation(speech,listen)
             }
             }
         }
