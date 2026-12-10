@@ -54,9 +54,17 @@ internal data class TodayCommit(
     val pullRequest:TodayPullRequest?=null
 ) {
     val displayMessage:String get()=pullRequest?.displayMessage ?: message
+    val dashboardMessage:String get()=pullRequest?.dashboardMessage ?: message
 }
 
 internal data class TodayPullRequest(val number:Int,val author:String?,val merger:String?,val approvers:List<String>) {
+    val dashboardMessage:String get()=buildString {
+        append("PR #").append(number)
+        val names=approvers.map(::todayGitHubDisplayName).distinct()
+        val mergedBy=merger?.let(::todayGitHubDisplayName)
+        if(names.isNotEmpty()) append(" • ").append(names.joinToString(", ")).append(" approved")
+        if(mergedBy!=null) append(" • ").append(mergedBy).append(" merged")
+    }
     val displayMessage:String get()=buildString {
         append("PR #").append(number)
         author?.let { append(" · ").append(todayGitHubDisplayName(it)) }
@@ -73,7 +81,7 @@ internal data class TodayPullRequest(val number:Int,val author:String?,val merge
 
 private fun todayGitHubDisplayName(login:String):String=when(login.lowercase(Locale.ROOT)) {
     "aksaraagenticai", "shaifulridhwan-aksara-ai.dev" -> "Aksara Agent"
-    "shaifulridhwan-penulispuisigayabebas" -> "Shaiful Ridhwan"
+    "shaifulridhwan-penulispuisigayabebas", "shaifulridhwan" -> "Shaiful Ridhwan"
     else -> login
 }
 
