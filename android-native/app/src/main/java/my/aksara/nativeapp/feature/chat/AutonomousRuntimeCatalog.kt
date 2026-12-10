@@ -97,6 +97,7 @@ internal object AutonomousRuntimeCatalog {
         }
     }
     fun setupWarning(context:Context,task:AutonomousCore.Task):String? {
+        if(task.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(task.objective))return null
         val linux=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))
         fun detected(id:String)=linux&&skills.firstOrNull{it.id==id}?.let{available(context,it)}==true
         return setupWarning(task,linux,detected("hermes"),detected("opencode"),detected("python"),detected("ffmpeg"))
