@@ -322,9 +322,9 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/"voice"->open\("voice-permission"\)/);
   const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
   assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{composerThinkingOpen=!composerThinkingOpen\}/);
-  assert.match(s,/ComposerThinkingPopover\(state\.mode,!state\.busy,onDismiss=\{composerThinkingOpen=false\},onMode=\{onMode\(it\);composerThinkingOpen=false\}\)/);
-  assert.match(thinking,/PopupProperties\(focusable=false/);
-  assert.match(thinking,/ThinkingModeSelector\(mode,enabled,onMode,textOnly=true\)/);
+  assert.match(s,/ComposerThinkingPopover\(state,onRefresh,onDismiss=/);
+ assert.match(thinking,/aksaraAttachmentEntrance\(/);
+ assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
