@@ -79,6 +79,23 @@ class LocalChatRouteTest {
         assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent resize image: 1024 px").kind)
     }
 
+    @Test fun deterministicNativeOperationsNeverEnterCloudHistory(){
+        assertTrue(NativeExecutionIntent.matches("/agent resize image: 1024 px"))
+        assertTrue(NativeExecutionIntent.matches("export attached text as pdf"))
+        assertEquals(AutonomousCore.Kind.DOCX,AutonomousCore.parse("/agent export extracted text as docx").kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("export attached text as pdf").agent)
+        assertFalse(NativeExecutionIntent.matches("how to export attached text as pdf"))
+        assertFalse(NativeExecutionIntent.matches("/local export attached text as pdf"))
+        val u=Message("native","user","export attached text as pdf",model=NativeExecutionIntent.MODEL)
+        val a=Message("reply","assistant","private output",provider="aksara_local",model=NativeExecutionIntent.MODEL)
+        val ordinary=Message("ordinary","user","public question")
+        assertTrue(LocalChatRoute.cloudSafeHistory(listOf(u)).isEmpty())
+        assertEquals(listOf(ordinary),LocalChatRoute.cloudSafeHistory(listOf(u,a,ordinary)))
+        assertEquals(listOf(ordinary),NativeEpisodicMemory.cloudHistory(listOf(u,a,ordinary)))
+        assertTrue(LocalChatRoute.privateReplay(u,listOf(u,a)))
+        assertFalse(LocalChatRoute.prompt("follow up",listOf(u,a),"",false).contains("private output"))
+    }
+
     @Test fun privateReplaySurvivesProviderChangeAndEditedPrefix(){
         val plain=Message("u1","user","private question",model=LocalChatRoute.MODEL)
         val legacy=Message("u2","user","legacy question")
