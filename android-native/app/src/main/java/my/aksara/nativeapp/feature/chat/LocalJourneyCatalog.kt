@@ -24,7 +24,7 @@ internal fun loadLocalJourneys(context:Context,cortex:Boolean):List<LocalJourney
         val row=quotes.getJSONObject(i)
         val author=row.getString("author")
         val title=if(i==0)"Quote Filsafat" else "Quote Filsafat "+(i+1)+" · "+author
-        entries+=LocalJourneyEntry(title,"“"+row.getString("translation")+"”\n\n"+author+" · "+row.getString("work")+", "+row.getString("section")+"\nTerjemahan Bahasa Melayu\n"+row.getString("url"),"philosophy")
+        entries+=LocalJourneyEntry(title,"“"+row.getString("translation")+"”\n\n"+author+" · "+row.getString("work")+" · [Source]("+row.getString("url")+")","philosophy")
     }
     val poems=read("karya-index.json")
     var index=0
