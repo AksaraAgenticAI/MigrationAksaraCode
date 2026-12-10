@@ -353,11 +353,11 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
  assert.ok(composer.indexOf("editor={")<composer.indexOf("ReactiveThinkingButton("));
  assert.ok(composer.indexOf("ReactiveThinkingButton(")<composer.indexOf("ComposerVoiceButton("));
- assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder\)/g)||[]).length,2);
+ assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder,fontSize=12f\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=nativeSelected/);
  assert.equal((c.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
- assert.match(c,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(54\.dp\),radius=27\.dp/);
+ assert.match(c,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  assert.match(c,/enabled=enabled,singleLine=true/);
  assert.match(chat,/adaptiveMessageWidth\(message.text/);
  assert.match(agent,/adaptiveMessageWidth\(value,cap/);
