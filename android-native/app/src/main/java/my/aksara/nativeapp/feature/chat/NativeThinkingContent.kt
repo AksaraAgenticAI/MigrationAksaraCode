@@ -64,7 +64,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
 /** Two distinct glass panels, sharing the existing provider configuration and modal focus. */
 @Composable internal fun ComposerThinkingPopover(
     state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
-    modifier:Modifier=Modifier,closing:Boolean=false
+    modifier:Modifier=Modifier,closing:Boolean=false,onHybridInfo:(()->Unit)?=null
 ){
     var expandedId by remember { mutableStateOf("") }
     fun back(){if(expandedId.isNotBlank())expandedId=AdaptiveMenuRoutes.parent(expandedId) else onDismiss()}
@@ -84,7 +84,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
                 if(expandedId.isNotBlank()){
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
                 }
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true)
+                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo)
             }
         }
     }
