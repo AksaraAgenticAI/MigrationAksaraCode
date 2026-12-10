@@ -22,13 +22,18 @@ internal object CortexGitHubStatusParser {
         if (exitCode != 0) {
             return CortexGitHubStatus("Disconnected", detail = "GitHub CLI authentication check failed (exit $exitCode)")
         }
-        val login = Regex("""(?im)^\s*(?:[✓*]\s*)?Logged in to github\.com (?:account|as) ([A-Za-z0-9-]{1,39})(?:\s|$)""")
-            .find(output)?.groupValues?.get(1).orEmpty()
-        val protocol = Regex("""(?im)^\s*(?:[-*]\s*)?Git operations protocol: (https|ssh)\s*$""")
-            .find(output)?.groupValues?.get(1).orEmpty()
-        return if (login.isNotBlank()) {
-            CortexGitHubStatus("Connected", login, protocol, "GitHub CLI reported an authenticated account")
-        } else CortexGitHubStatus("Disconnected", detail = "GitHub auth did not return a verified account")
+        val accounts=Regex("""(?im)^[ \t]*(?:[✓*][ \t]*)?Logged in to github\.com (?:account|as) ([A-Za-z0-9-]{1,39})(?:[ \t]|$)""").findAll(output).toList()
+        if(accounts.isEmpty())return CortexGitHubStatus("Disconnected",detail="GitHub auth did not return a verified account")
+        val candidates=accounts.mapIndexed{index,match->
+            val block=output.substring(match.range.first,accounts.getOrNull(index+1)?.range?.first?:output.length)
+            val active=Regex("""(?im)^[ \t]*(?:[-*][ \t]*)?Active account:[ \t]*(true|false)[ \t]*$""").find(block)?.groupValues?.get(1)?.lowercase(java.util.Locale.ROOT)
+            val protocol=Regex("""(?im)^[ \t]*(?:[-*][ \t]*)?Git operations protocol:[ \t]*(https|ssh)[ \t]*$""").find(block)?.groupValues?.get(1).orEmpty()
+            Triple(match.groupValues[1],active,protocol)
+        }
+        val selected=candidates.filter{it.second=="true"}.singleOrNull()
+            ?:candidates.singleOrNull()?.takeIf{it.second==null}
+            ?:return CortexGitHubStatus("Unverified",detail="GitHub CLI did not identify a unique active account")
+        return CortexGitHubStatus("Connected",selected.first,selected.third,"GitHub CLI reported an authenticated account")
     }
 
     fun validPart(value:String):Boolean =
