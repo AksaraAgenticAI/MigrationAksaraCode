@@ -15,8 +15,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.voice.AksaraSpeechInput
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.BasicTextField
 
-/** Gesture state is UI-only; PR2 supplies the recording/send callbacks. */
+/** Gesture acceptance is separate from the speech input lifetime. */
 internal class VoiceHoldGesture(private val cancelDistance:Float){
     private var offset=0f
     var holding=false;private set
@@ -27,25 +32,35 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     fun cancel(){holding=false;cancelled=false;offset=0f}
 }
 
-/** PR1 presentation only. PR2 must bind permission, audio state and real callbacks.
- * No recorder, synthesized transcript, playback or network call is started by these surfaces. */
-@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton("Cancel",onCancel,height=36.dp)
-        AksaraIcon(if(kind=="microphone")"mic" else "headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-        if(kind=="microphone") VoiceIdleWaveform(Modifier.weight(1f).height(20.dp))
-        else AksaraText("Listening Mode",Modifier.weight(1f),size=13f)
-        AksaraButton(if(kind=="microphone")"Done" else "Off",onCancel,height=36.dp)
+/** The composer receives only a finalized transcript; no direct submission on Done. */
+@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
+    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraButton("Cancel",onCancel,height=36.dp)
+            AksaraIcon("mic",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+            VoiceInputWaveform(Modifier.weight(1f).height(20.dp),speech.level)
+            AksaraButton(if(speech.owner==null)"Retry" else "Done",onDone,height=36.dp,enabled=!speech.stopping)
+        }
+        if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,maxLines=2)
+        speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+    }
+}
+@Composable private fun VoiceInputWaveform(modifier:Modifier,level:Float=0f){
+    val ink=AksaraUnifiedGlass.secondary
+    Canvas(modifier){
+        if(level<=0f)drawLine(ink,Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)
+        else drawLine(ink,Offset(0f,center.y),Offset(size.width*level,center.y),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
     }
 }
 
-/** Zero-amplitude baseline until PR2 supplies real audio levels. */
-@Composable private fun VoiceIdleWaveform(modifier:Modifier){
-    val ink=AksaraUnifiedGlass.secondary
-    Canvas(modifier){drawLine(ink,Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)}
-}
-
-@Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit){
+@Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,onUseTranscript:(String)->Unit){
+    val context=LocalContext.current
+    var transcript by remember{mutableStateOf("")}
+    var permissionDenied by remember{mutableStateOf(false)}
+    fun startNote(){speech.start("notes"){text->transcript=listOf(transcript.trimEnd(),text).filter{it.isNotBlank()}.joinToString("\n").take(20000)}}
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted&&notes)startNote()else permissionDenied=true}
+    fun recordNote(){permissionDenied=false;if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)startNote()else permission.launch(android.Manifest.permission.RECORD_AUDIO)}
+    DisposableEffect(speech){onDispose{speech.cancel()}}
     var reversed by remember { mutableStateOf(false) }
     var languagePicker by remember { mutableStateOf(0) }
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
@@ -53,17 +68,20 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
             Column(Modifier.fillMaxWidth().heightIn(max=400.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(notes){
-                AksaraText("00:00",size=30f,weight=600)
-                VoiceIdleWaveform(Modifier.fillMaxWidth().height(24.dp))
+                AksaraText(if(speech.owner=="notes")"Listening" else "Voice Notes",size=18f,weight=600)
+                 VoiceInputWaveform(Modifier.fillMaxWidth().height(24.dp),speech.level)
                 AksaraText("Transcript",size=14f,weight=550)
-                Spacer(Modifier.height(56.dp))
+                BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary))
+                 if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
+                 speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+                 if(permissionDenied)AksaraText("Microphone permission denied",size=11f,color=AksaraSemanticColour.error)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraButton("Record",{},Modifier.weight(1f),height=40.dp,enabled=false)
+                    AksaraButton("Record",::recordNote,Modifier.weight(1f),height=40.dp,enabled=speech.owner==null)
                     AksaraButton("Pause",{},Modifier.weight(1f),height=40.dp,enabled=false)
-                    AksaraButton("Stop",{},Modifier.weight(1f),height=40.dp,enabled=false)
+                    AksaraButton("Stop",speech::finish,Modifier.weight(1f),height=40.dp,enabled=speech.owner=="notes"&&!speech.stopping)
                 }
                 AksaraButton("Save",{},Modifier.fillMaxWidth(),height=40.dp,enabled=false)
-                AksaraButton("Send to Chat",{},Modifier.fillMaxWidth(),height=40.dp,enabled=false)
+                AksaraButton("Send to Chat",{onUseTranscript(transcript)},Modifier.fillMaxWidth(),height=40.dp,enabled=transcript.isNotBlank()&&speech.owner==null)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     AksaraButton("Summary",{},Modifier.weight(1f),height=36.dp,enabled=false)
                     AksaraButton("Key Points",{},Modifier.weight(1f),height=36.dp,enabled=false)
