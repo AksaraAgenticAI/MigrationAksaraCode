@@ -71,7 +71,6 @@ import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -801,7 +800,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         if (special != null) {
             if (cameraProvider?.isBound(special) != true) return
         } else if (cameraProvider?.isBound(boundUseCase) != true) return
-        AksaraHaptics.play(hapticView,AksaraHapticEvent.CONFIRM)
+        AksaraHaptics.play(hapticView,AksaraHapticEvent.TAP)
         val folder = File(context.cacheDir, "camera-vision").apply { mkdirs() }
         if (mode == CameraUltimateMode.RAW_BURST) {
             val photo = capture ?: return
