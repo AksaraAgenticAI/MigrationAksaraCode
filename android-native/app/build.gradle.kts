@@ -431,6 +431,7 @@ dependencies {
     implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation(project(":engine:runtime"))
     implementation(project(":engine:knowledge-graph"))
+    implementation(project(":engine:speech-local"))
     if (enableLocalGenerative) implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
     implementation(project(":engine:avatar"))
