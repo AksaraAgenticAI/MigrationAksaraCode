@@ -61,11 +61,20 @@
         "voice live",
         "voice chat",
         "bahasa santai",
-        "aoede"
+        "aoede",
+        "microphone",
+        "voice notes",
+        "listening mode",
+        "live translation",
+        "hold to send"
       ],
       "facts": [
         "Voice Chat menggunakan integrasi Gemini Live, bukan simulasi text-to-speech biasa.",
-        "Bahasa Santai ialah label pengalaman suara Aksara. Sambungan, volume, audio routing dan reconnect perlu diuji pada peranti."
+        "Bahasa Santai ialah label pengalaman suara Aksara. Sambungan, volume, audio routing dan reconnect perlu diuji pada peranti.",
+        "Microphone dan Hold-to-Send menggunakan pengenalan pertuturan Android pada peranti jika tersedia; tiada fallback rangkaian automatik.",
+        "Voice Notes merakam dan menyimpan audio secara privat hanya atas tindakan pengguna. Transkripsi fail melalui Groq memerlukan izin khusus fail; transkrip boleh disunting sebelum dihantar.",
+        "Listening Mode menggunakan engine Listen sedia ada. Live Translation menggunakan ML Kit setempat Melayu–English selepas muat turun model, dengan pertukaran giliran selepas playback. Sokongan model bahasa, TTS, routing dan kualiti perlu disahkan pada peranti.",
+        "Sherpa-ONNX masih probe keserasian, bukan model ASR aktif. Memori suara eksplisit menggunakan stor kanonik Chat."
       ]
     },
     {
