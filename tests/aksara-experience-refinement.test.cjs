@@ -38,3 +38,18 @@ test('specialized selectors share selection styles and retain disabled options',
  assert.match(cortex,/AksaraGlobalSelector\(choices,selected,vertical=true\)/);
  assert.match(cortex,/controller.settings\(slot,workspace,mode,model,provider,session\)/);
 });
+
+test('smart composer shares one editor, conditionally expands, and preserves canonical mode IDs',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),layout=read(chat+'AdaptiveComposerLayout.kt'),thinking=read(chat+'NativeThinkingContent.kt');
+ const composer=screen.slice(screen.indexOf('testTagCompat("composer-form")'),screen.indexOf('AksaraModalFocusLayer(scene,modalFocus'));
+ assert.equal((composer.match(/BasicTextField\(/g)||[]).length,1);
+ assert.match(screen,/composerExpanded=screenActive&&\(composerFocused\|\|imeOpen\|\|draft.isNotEmpty\(\)/);
+ assert.match(composer,/forceExpanded=composerExpanded/);
+ assert.match(composer,/if\(draft.isNotBlank\(\)\|\|hasAttachments\) ReactiveSendButton/);
+ assert.doesNotMatch(composer,/ReactiveThinkingButton\(/);
+ assert.match(layout,/currentExpansion.value \?:/);
+ assert.match(thinking,/thinkingModeIds=listOf\("cahaya","adaptive","gelap"\)/);
+ assert.match(thinking,/"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"/);
+ assert.match(thinking,/PopupProperties\(focusable=false/);
+ assert.match(thinking,/ThinkingModeSelector\(mode,enabled,onMode,textOnly=true\)/);
+});

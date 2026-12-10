@@ -691,6 +691,9 @@ const val WelcomeText = "Good to see you, curious mind."
     var voiceCancelling by remember { mutableStateOf(false) }
     BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){voiceFoundation=null}
     var draft by rememberSaveable { mutableStateOf("") }
+    var composerFocused by remember { mutableStateOf(false) }
+    var composerThinkingOpen by remember { mutableStateOf(false) }
+    var previousComposerIme by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tutorialDraft){
@@ -844,6 +847,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(requested: String) {
+        composerThinkingOpen=false
         val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
@@ -908,6 +912,17 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
+    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding)
+    LaunchedEffect(imeOpen,screenActive){
+        if(!screenActive){composerThinkingOpen=false;composerFocused=false}
+        else if(previousComposerIme&&!imeOpen){
+            composerThinkingOpen=false
+            if(draft.isEmpty()&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())focus.clearFocus()
+        }
+        previousComposerIme=imeOpen&&screenActive
+    }
+    LaunchedEffect(composerExpanded,overlay){if(!composerExpanded||overlay!=null)composerThinkingOpen=false}
+    BackHandler(enabled=screenActive&&composerThinkingOpen){composerThinkingOpen=false}
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
         // Only the actual content (and open overlays) follows the keyboard inset.
@@ -1062,10 +1077,11 @@ const val WelcomeText = "Good to see you, curious mind."
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
-                    radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                    radius=if(composerExpanded)20.dp else 24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
-                        draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),inlineOnly=true,
+                        draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),forceExpanded=composerExpanded,
                         attachment={
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
                                 Box(Modifier.fillMaxSize().clip(CircleShape)
                                     .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
@@ -1074,15 +1090,22 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }
                                 if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
                             }
+                            if(composerExpanded) Box{
+                                ComposerThinkingLabel(state.mode,ThinkingActivity.awaitingFirstReply(state)){composerThinkingOpen=!composerThinkingOpen}
+                                if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
+                                    ComposerThinkingPopover(state.mode,!state.busy,onDismiss={composerThinkingOpen=false},onMode={onMode(it);composerThinkingOpen=false})
+                                }
+                            }
+                            }
                         },
                         editor={
                             BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
-                                .onFocusChanged{if(it.isFocused)autoFollow=true}
+                                .onFocusChanged{composerFocused=it.isFocused;if(it.isFocused)autoFollow=true}
                                 .semantics {contentDescription="Tulis mesej untuk Aksara A.I"}
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
-                                cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(contentAlignment=Alignment.CenterStart) {
-                                    Box(Modifier.alpha(if(voiceHolding)0f else 1f),contentAlignment=Alignment.CenterStart) {
+                                cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(Modifier.fillMaxWidth(),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
+                                    Box(Modifier.fillMaxWidth().alpha(if(voiceHolding)0f else 1f),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
                                         if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
@@ -1091,7 +1114,6 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                ReactiveThinkingButton(processing=ThinkingActivity.awaitingFirstReply(state),mode=state.mode,controlSize=40.dp,onClick={open("thinking")})
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->voiceHolding=holding;voiceCancelling=cancelling}){open("voice-menu")}
                                     if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
@@ -1104,10 +1126,10 @@ const val WelcomeText = "Good to see you, curious mind."
                                         })
                                     }
                                 }
-                                ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
+                                if(draft.isNotBlank()||hasAttachments) ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
                                     val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
-                                    if(accepted) {draft="";editingId=null;autoFollow=true}
+                                    if(accepted) {draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
                                 }
                             }
                         }

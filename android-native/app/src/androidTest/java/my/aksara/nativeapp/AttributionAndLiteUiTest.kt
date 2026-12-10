@@ -135,41 +135,45 @@ class AttributionAndLiteUiTest {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
         compose.onNodeWithText("Siapa Aku").assertExists()
         compose.onNodeWithText("The Coder Poet").assertDoesNotExist()
-        compose.onNodeWithTag("thinking-glass-button").assertExists()
-        compose.onNodeWithTag("send-glass-button").assertExists()
+        compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
+        compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
         compose.onNodeWithText("Tanya atau lampirkan fail").assertDoesNotExist()
     }
 
 
-    @Test fun thinkingModeIconFollowsChosenMode() {
+    @Test fun composerThinkingLabelKeepsEditorAndExistingModeIds() {
         val selected = androidx.compose.runtime.mutableStateOf("cahaya")
         compose.setContent {
-            AksaraScreen(ChatState(loaded=true,mode=selected.value),
-                onMode={ selected.value=it })
+            AksaraScreen(ChatState(loaded=true,mode=selected.value),onMode={ selected.value=it })
         }
-        compose.onNodeWithTag("thinking-glass-button").assertExists()
-        compose.onNodeWithContentDescription("Thinking Mode").assert(
+        val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
+        compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
+        editor.performClick().assertIsFocused()
+        editor.performTextInput("Draft retained")
+        compose.onNodeWithTag("thinking-glass-button").assertExists().performClick()
+        compose.onNodeWithText("Deep Reasoning",substring=false).performClick()
+        compose.runOnIdle { assertEquals("gelap",selected.value) }
+        editor.assertIsFocused()
+        compose.onNodeWithTag("thinking-glass-button").assert(
             androidx.compose.ui.test.SemanticsMatcher.expectValue(
-                androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Cahaya · Sedia"))
-        compose.onNodeWithContentDescription("Thinking Mode").performClick()
-        compose.onNodeWithText("Gelap",substring=false).performClick()
-        compose.onNodeWithContentDescription("Thinking Mode").assert(
-            androidx.compose.ui.test.SemanticsMatcher.expectValue(
-                androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Gelap · Sedia"))
-        compose.onNodeWithContentDescription("Thinking Mode").performClick()
-        compose.onNodeWithText("Mod dipilih").assertExists()
-        compose.onAllNodesWithText("Gelap",substring=false).assertCountEquals(2)
+                androidx.compose.ui.semantics.SemanticsProperties.StateDescription,"Deep Reasoning · Sedia"))
+        compose.onNodeWithTag("send-glass-button").assertIsEnabled()
     }
 
-    @Test fun composerGlassControlsHaveMatchingTargetsAndIdleSendIsDisabled() {
+    @Test fun smartComposerIdleAndTypingKeepVoiceAndConditionalSend() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        compose.onNodeWithTag("thinking-glass-button")
-            .assertWidthIsEqualTo(44.dp).assertHeightIsEqualTo(44.dp)
-        compose.onNodeWithTag("send-glass-button")
-            .assertWidthIsEqualTo(44.dp).assertHeightIsEqualTo(44.dp)
-            .assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Voice Chat").assertExists()
-        compose.onNodeWithTag("voice-status-chip").assertExists()
+        val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
+        compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
+        compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
+        compose.onNodeWithTag("voice-composer-button").assertExists()
+        editor.performClick().assertIsFocused()
+        compose.onNodeWithTag("thinking-glass-button").assertExists()
+        compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
+        editor.performTextInput("First line\nSecond line")
+        compose.onNodeWithTag("send-glass-button").assertIsEnabled()
+        editor.performTextClearance()
+        compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
+        editor.assertIsFocused()
     }
 
     @Test fun nativeMenusUseSharedLiquidGlassModalChrome() {

@@ -348,11 +348,14 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(fontSize,18f/);
- assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything","Tanya Aksara Apa Sahaja"\),fontSize=12f\)/);
+ assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
  const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
- assert.ok(composer.indexOf("editor={")<composer.indexOf("ReactiveThinkingButton("));
- assert.ok(composer.indexOf("ReactiveThinkingButton(")<composer.indexOf("ComposerVoiceButton("));
+ assert.ok(composer.indexOf("ComposerThinkingLabel(")<composer.indexOf("editor={"));
+ assert.ok(composer.indexOf("editor={")<composer.indexOf("ComposerVoiceButton("));
+ assert.match(composer,/forceExpanded=composerExpanded/);
+ assert.match(composer,/if\(draft\.isNotBlank\(\)\|\|hasAttachments\) ReactiveSendButton/);
+ assert.doesNotMatch(composer,/ReactiveThinkingButton\(/);
  assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder,fontSize=12f\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=nativeSelected/);
