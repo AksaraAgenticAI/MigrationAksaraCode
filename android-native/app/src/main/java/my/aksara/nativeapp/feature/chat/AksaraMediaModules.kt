@@ -33,6 +33,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -856,12 +858,17 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     }
 
     MediaModuleFrame("Video Editor",onBack){
-        AksaraGlassSurface(Modifier.fillMaxWidth().height(270.dp),radius=18.dp,blur=4.dp,border=Color.Transparent){
-            AndroidView(factory={ctx->PlayerView(ctx).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
+        var importMenu by remember{mutableStateOf(false)}
+        var addTrackMenu by remember{mutableStateOf(false)}
+        var scale by remember{mutableStateOf(12f)}
+        AksaraGlassSurface(Modifier.fillMaxWidth().aspectRatio(16f/9f),radius=18.dp,blur=4.dp,border=Color.Transparent){
+            if(timelineProject.durationUs>0L)AndroidView(factory={ctx->PlayerView(ctx).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
+            else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){AksaraText("No media",size=13f,color=AksaraSemanticColour.secondary)}
         }
         Spacer(Modifier.height(9.dp))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            MediaAction("Import video",{importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
+        MediaAction("Import Media",{importMenu=!importMenu},Modifier.fillMaxWidth())
+        if(importMenu)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            MediaAction("Video",{importTargetTrackId=null;importTargetKind=TrackKind.VIDEO;videoPicker.launch(arrayOf("video/*"))},Modifier.weight(1f))
             MediaAction("Image",{importTargetTrackId=null;importTargetKind=TrackKind.IMAGE;imagePicker.launch(arrayOf("image/*"))},Modifier.weight(1f))
             MediaAction("Audio",{importTargetTrackId=null;importTargetKind=TrackKind.AUDIO;audioPicker.launch(arrayOf("audio/*"))},Modifier.weight(1f))
         }
@@ -871,16 +878,18 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             MediaAction(if(player.isPlaying)"Pause" else "Play",{if(player.isPlaying)player.pause() else player.play()},Modifier.weight(1f),enabled=timelineProject.durationUs>0L)
         }
         Spacer(Modifier.height(10.dp))
-        AksaraText("Timeline",size=14f,weight=700,color=AksaraUnifiedGlass.primary)
-        val scale=12f
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraText("Timeline",Modifier.weight(1f),size=14f,weight=700,color=AksaraUnifiedGlass.primary)
+            MediaAction("−",{scale=(scale/1.5f).coerceAtLeast(6f)},Modifier.width(44.dp))
+            MediaAction("+",{scale=(scale*1.5f).coerceAtMost(48f)},Modifier.width(44.dp))
+        }
         timelineProject.tracks.forEach { track ->
             Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Column(Modifier.width(76.dp)) {
+                Column(Modifier.width(96.dp)) {
                     AksaraText(track.name,size=10f,weight=650,color=AksaraUnifiedGlass.primary)
-                    AksaraText(track.kind.name,size=8f,color=AksaraUnifiedGlass.secondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
-                        if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO) MediaAction(if(track.muted)"Unmute" else "Mute",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(38.dp))
-                        MediaAction(if(track.locked)"Unlock" else "Lock",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(38.dp))
+                        if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO) AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.muted)"Unmute track" else "Mute track"},icon=if(track.muted)"track-muted" else "speaker",height=44.dp,iconSize=18.dp)
+                        AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,locked=!track.locked);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.locked)"Unlock track" else "Lock track"},icon=if(track.locked)"track-lock" else "track-unlock",height=44.dp,iconSize=18.dp)
                     }
                 }
                 Row(Modifier.weight(1f).height(48.dp).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
@@ -897,22 +906,21 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            MediaAction("Video track",{recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
-            MediaAction("Audio track",{recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
-            MediaAction("Text track",{recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
-            MediaAction("Image track",{recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
+        MediaAction("Add Track",{addTrackMenu=!addTrackMenu},Modifier.fillMaxWidth())
+        if(addTrackMenu)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            MediaAction("Video",{recordUndo();addTimelineTrack(TrackKind.VIDEO)},Modifier.weight(1f))
+            MediaAction("Audio",{recordUndo();addTimelineTrack(TrackKind.AUDIO)},Modifier.weight(1f))
+            MediaAction("Text",{recordUndo();addTimelineTrack(TrackKind.TEXT)},Modifier.weight(1f))
+            MediaAction("Image",{recordUndo();addTimelineTrack(TrackKind.IMAGE)},Modifier.weight(1f))
         }
         val timelineDurationMs=(timelineProject.durationUs/speed/1000L).toFloat().coerceAtLeast(1f)
         Slider(value=player.currentPosition.toFloat().coerceIn(0f,timelineDurationMs),onValueChange={player.seekTo(it.toLong())},valueRange=0f..timelineDurationMs,enabled=timelineProject.durationUs>0L)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            listOf("Edit","Visual","Audio","Export").forEach{page->MediaAction(page,{editorWorkspace=page},Modifier.weight(1f),enabled=editorWorkspace!=page)}
-        }
+        AksaraGlobalSelector(listOf("Edit","Visual","Audio","Export"),editorWorkspace){editorWorkspace=it}
         Spacer(Modifier.height(8.dp))
         val selectedSegment=selectedTimelineSegment()
         val selectedTrackLocked=selectedSegment?.let{pair->timelineProject.tracks.firstOrNull{it.id==pair.first}?.locked}?:true
         when(editorWorkspace){
-            "Edit" -> {
+            "Edit" -> if(selectedSegment!=null) {
                 AksaraText(title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
                 AksaraText("${formatMediaTime(startMs)} / ${formatMediaTime(endMs)}",size=10f,color=AksaraUnifiedGlass.secondary)
                 Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
@@ -927,6 +935,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     MediaAction("Move +1s",{moveSelectedSegment(1_000_000L)},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
                 }
             }
+            else AksaraText("Select a clip",size=11f,color=AksaraSemanticColour.secondary)
             "Visual" -> {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Original","16:9","9:16","1:1").forEach{v->MediaAction(v,{recordUndo();aspect=v;refreshPreview()},Modifier.weight(1f),enabled=aspect!=v)}}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
