@@ -48,8 +48,10 @@ class LocalChatRouteTest {
     }
 
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf("ChatGPT Plus","Alibaba Cloud","Aksara AI LLM","Aksara AI Free","Agentic AI Free"),
+        assertEquals(listOf("ChatGPT Plus","Aksara Fallback","Aksara AI LLM","Agentic AI Free"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
+        assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))
         val detail=AdaptiveMenuRoutes.freeDetail("gemini")
         assertEquals("gemini",AdaptiveMenuRoutes.detailId(detail))
         assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(detail))
@@ -66,6 +68,15 @@ class LocalChatRouteTest {
         assertEquals("openai",AdaptiveMenuRoutes.hybridProvider(hybrid))
         assertEquals(AdaptiveMenuRoutes.HYBRID_PROVIDERS,AdaptiveMenuRoutes.parent(hybrid))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
+    }
+
+    @Test fun nativeResizeIsExplicitBoundedAndPreservesAspect(){
+        assertEquals(1024,NativeImageResize.edge("resize image to 1024 pixels"))
+        assertEquals(512,NativeImageResize.edge("kecilkan gambar ni kepada 512 piksel"))
+        assertNull(NativeImageResize.edge("how to resize image to 1024 pixels"))
+        assertEquals(1024 to 512,NativeImageResize.dimensions(4000,2000,1024))
+        assertEquals(100 to 80,NativeImageResize.dimensions(100,80,1024))
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent resize image: 1024 px").kind)
     }
 
     @Test fun privateReplaySurvivesProviderChangeAndEditedPrefix(){
