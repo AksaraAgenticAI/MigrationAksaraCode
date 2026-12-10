@@ -15,7 +15,7 @@ Aksara AI brings conversational AI, local intelligence, developer tooling and mu
 | Aksara Intelligence | Capability-based adaptive chat, streaming, context management, deep research, local knowledge, history and privacy controls. |
 | Local intelligence | Bundled multilingual E5-Small ONNX embeddings, semantic retrieval and separate local inference, speech and knowledge-graph modules. Local generative and speech runtime availability depends on supported integration, models and verification. |
 | Tools and extensions | Skill Plugins, MCP integration and native Android capabilities, subject to permissions and runtime availability. |
-| Voice and vision | Voice interaction, Camera Vision, Photos (images/video), Documents (documents/audio), Skill Plugins and MCP Plugins. Camera capture still requires physical-device acceptance. |
+| Voice and vision | On-device dictation and hold-to-send where supported, existing Gemini Live Voice Chat, private Voice Notes recording/history, Listening Mode, and Malay–English local text translation with turn-taking. Recorded-file transcription uses the existing Groq gateway only after file-specific consent. Camera Vision and all voice hardware/language capabilities require device acceptance. |
 | Cortex Workstation | ARM64 Ubuntu workstation delivery with OpenCode and Hermes; separate in-app Kali Linux runtime. |
 | Aksara Hub | Shared browser, literary content, games, cloud image generation, music player and video editor. Online media depends on provider capabilities, availability and playback rights. |
 | Aksara Today | Dashboard and system utilities. |
