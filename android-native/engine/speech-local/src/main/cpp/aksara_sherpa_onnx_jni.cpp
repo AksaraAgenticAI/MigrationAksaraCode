@@ -25,14 +25,17 @@ Java_my_aksara_engine_speechlocal_SherpaOnnxNative_nativeTranscribeQwen(
         if(!raw)return nullptr;
         std::string dir(raw);env->ReleaseStringUTFChars(root,raw);
         const std::string frontend=dir+"/conv_frontend.onnx",encoder=dir+"/encoder.int8.onnx",
-            decoder=dir+"/decoder.int8.onnx",tokenizer=dir+"/tokenizer",tokens=dir+"/tokens.txt";
+            decoder=dir+"/decoder.int8.onnx",tokenizer=dir+"/tokenizer";
         for(auto* name:{&frontend,&encoder,&decoder})if(!std::ifstream(*name).good())return nullptr;
         SherpaOnnxOfflineRecognizerConfig config{};
         config.feat_config.sample_rate=16000;
         config.feat_config.feature_dim=80;
         config.model_config.provider="cpu";
         config.model_config.num_threads=threads;
-        config.model_config.tokens=tokens.c_str();
+        // Qwen uses its tokenizer directory; the upstream model has no tokens.txt.
+        config.model_config.tokens="";
+        for(const auto* leaf:{"merges.txt","tokenizer_config.json","vocab.json"})
+            if(!std::ifstream(tokenizer+"/"+leaf).good())return nullptr;
         config.model_config.qwen3_asr.conv_frontend=frontend.c_str();
         config.model_config.qwen3_asr.encoder=encoder.c_str();
         config.model_config.qwen3_asr.decoder=decoder.c_str();
