@@ -50,3 +50,17 @@ test("APIsFreeLLM and Kilo are anonymous OpenAI-compatible chat and SSE routes",
   if(oldFallback===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=oldFallback;
  }
 });
+
+test("new anonymous providers remain gated, text-only and last in routing order",()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const flags=["AKSARA_FREE_FALLBACKS",...M.ANONYMOUS_FALLBACKS.map(p=>p.allow)];
+ const old=Object.fromEntries(flags.map(k=>[k,process.env[k]]));
+ try{
+  process.env.AKSARA_FREE_FALLBACKS="true";
+  for(const p of M.ANONYMOUS_FALLBACKS){delete process.env[p.allow];assert.equal(p.key,null);assert.equal(p.authMode,"anonymous");assert.equal(p.fallbackOnly,true);assert.ok(M.ALL_CHAT_PROVIDERS.includes(p.id));}
+  assert.ok(Router.configured().every(p=>!M.fallbackOnly(p.id)));
+  assert.deepEqual(M.orderFallbackLast(["pollinations","groq","ovhcloud","apisfreellm"]),["groq","apisfreellm","pollinations","ovhcloud"]);
+  for(const p of M.ANONYMOUS_FALLBACKS)process.env[p.allow]="true";
+  assert.ok(!Router.configured().some(p=>p.id==="llmfaucet"));
+ }finally{for(const k of flags){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}}
+});
