@@ -139,7 +139,11 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(mcp,/if\(customOpen\) Modifier\.weight\(1f\) else Modifier/);
   assert.ok(mcp.includes('filterNot { it.id == "public-huggingface" }'));
   assert.ok(mcp.includes('status != "Connected"'));
-  assert.ok(settings.includes('Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)'));
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
+  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
+  assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)"On" else "Off",enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
   assert.ok(skills.includes('OfficialSkillLibrary.organizations.forEach'));
