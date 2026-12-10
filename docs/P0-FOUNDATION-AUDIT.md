@@ -32,7 +32,7 @@ This document records the P0 internal-engineering foundation review and the chan
 
 ### Native Intelligence boundary
 
-The current implementation is an integration layer, not yet the full proposed future architecture named “10 AI · 1 Otak”.
+The current implementation is an integration layer, not yet the full proposed future architecture named “Adaptive AI”.
 
 - `NativeToolRouter` classifies explicit, bounded native requests into a finite tool enum. It rejects long or multiline text from its explicit shortcut path.
 - `AksaraNativeSystemBridge` executes those requests, reports tool status, uses resource-aware parallelism and limits safe read retries. A failed or partial observation is not represented as verified external truth.
