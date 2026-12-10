@@ -107,7 +107,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         when {
             expandedId==AdaptiveMenuRoutes.THINKING -> {
                 if(onMode!=null) thinkingModeIds.forEach { id ->
-                    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onMode(id);onExpandedChange("")},radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
+                    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onMode(id);onExpandedChange("")},radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent,surfaceTint=if(state.mode==id)AksaraUnifiedGlass.primary.copy(alpha=.16f) else androidx.compose.ui.graphics.Color.Transparent){
                         Box(Modifier.fillMaxWidth().padding(10.dp),contentAlignment=Alignment.Center){
                             AksaraText(thinkingModeLabel(id),size=13f,weight=if(state.mode==id)650 else 400,color=AksaraSemanticColour.status(thinkingModeLabel(id)))
                         }
@@ -137,6 +137,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(expandedId.isBlank()&&onMode!=null){
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+                if(tab=="Adaptive")Spacer(Modifier.width(ProviderListIconSize+10.dp))
                 AksaraText("Thinking Mode",Modifier.weight(1f),size=13f,weight=550)
                 AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,color=AksaraSemanticColour.status(thinkingModeLabel(state.mode)))
             }
