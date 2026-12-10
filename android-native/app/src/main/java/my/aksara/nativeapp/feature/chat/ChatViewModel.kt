@@ -262,7 +262,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
     fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
-    fun journey(question: String) {
+    fun selectQuote(question:String):Boolean {
+        if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable)return false
+        journey(question,quoteOnly=true)
+        return true
+    }
+    fun journey(question:String) = journey(question,quoteOnly=false)
+    private fun journey(question: String,quoteOnly:Boolean) {
         if(state.value.busy || !state.value.loaded||archiveMutation)return
         val original=state.value.messages.map{it.id}
         val generation=++journeyGeneration
@@ -272,6 +278,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             catch(e:CancellationException){throw e}
             catch(_:Exception){mutable.update{it.copy(error="Local Journey tidak dapat dibaca.")};return@launch}
             val questions = rows.map { it.question }
+            if(quoteOnly){
+                val quote=rows.firstOrNull{it.group=="philosophy"&&it.question==question}?:return@launch
+                if(state.value.busy||archiveMutation||epoch!=eraseEpoch||generation!=journeyGeneration||state.value.messages.map{it.id}!=original)return@launch
+                val prior=state.value.messages
+                val message=Message(UUID.randomUUID().toString(),"assistant",quote.answer,provider="aksara_local",model="local-philosophy-quote")
+                mutable.update{it.copy(messages=prior+message,sessionStarts=if(prior.isEmpty())(it.sessionStarts+message.id).distinct() else it.sessionStarts,resumedFromHistory=false,nextJourney=null)}
+                try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
+                return@launch
+            }
             val corrected = LocalReasoningEngine.correctionQuery(question)
             val previousUser = state.value.messages.lastOrNull { it.role == "user" }?.text
             val contextual = LocalReasoningEngine.contextualQuery(question, previousUser)
@@ -419,7 +434,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
                 suspend fun captureOwnerMemory(){
-                if(!localOnly && !publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(question) && !question.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
+                if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(question) && !question.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
                     val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
@@ -1190,6 +1205,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Regeneration creates an independent answer to the original user question. */
     fun regenerateFrom(answerId: String): Boolean {
+        val target=state.value.messages.lastOrNull()
+        if(target?.id==answerId&&target.model=="local-philosophy-quote"){
+            if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable)return false
+            val generation=++journeyGeneration
+            val epoch=eraseEpoch
+            viewModelScope.launch {
+                val rows=try{withContext(Dispatchers.IO){loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW)}}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote tidak dapat dibaca.")};return@launch}
+                val next=rows.filter{it.group=="philosophy"&&it.answer!=target.text}.randomOrNull()?:return@launch
+                if(generation!=journeyGeneration||epoch!=eraseEpoch||archiveMutation||state.value.busy||state.value.messages.lastOrNull()!=target)return@launch
+                mutable.update{it.copy(messages=it.messages.dropLast(1)+target.copy(text=next.answer),nextJourney=null)}
+                try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
+            }
+            return true
+        }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {
             mutable.update { it.copy(error = "Jawapan ini tidak boleh dijana semula tanpa lampiran asal. Muat naik lampiran sekali lagi.") }

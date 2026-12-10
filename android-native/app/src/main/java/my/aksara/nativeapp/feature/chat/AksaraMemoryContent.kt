@@ -16,7 +16,7 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     var draft by remember(state.memoryNotes){mutableStateOf(state.memoryNotes)}
     val editable=state.loaded&&!state.busy&&state.memoryEnabled
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
-        AksaraText("Ringkasan Memori",size=17f,weight=700,family=AksaraTypography.heading)
+        AksaraText(uiLabel("Memory Summary","Ringkasan Memori"),size=15f,weight=700,family=AksaraTypography.heading)
         AksaraText(if(!state.loaded)"Memuatkan memori" else if(state.memoryEnabled)"Memori aktif · "+sections.sumOf{it.entries.size}+" entri tersimpan" else "Memori tidak aktif",size=11f,color=AksaraUnifiedGlass.primary)
     }
     sections.forEach{section->
@@ -26,7 +26,7 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     }
     Spacer(Modifier.height(8.dp))
     if(editing){
-        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=130.dp,max=280.dp),radius=13.dp){
+        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=130.dp,max=280.dp),radius=13.dp,border=androidx.compose.ui.graphics.Color.Transparent){
             BasicTextField(draft,{draft=it.take(8000)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary))
         }
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

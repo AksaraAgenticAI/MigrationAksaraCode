@@ -277,12 +277,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
                         my.aksara.nativeapp.feature.chat.ThinkingModeSelector(mode,onMode=onMode)
                     } else {
                         Spacer(Modifier.height(16.dp))
-                        VoiceLanguageStyles.forEach{choice->
-                            AksaraButton((if(stylePicker&&choice==style)"✓  " else "")+choice,{
-                                onStyle(choice)
-                                voiceDialog=null
-                            },Modifier.fillMaxWidth(),height=42.dp,radius=16.dp)
-                            Spacer(Modifier.height(8.dp))
+                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoiceLanguageStyles,style,vertical=true){choice->
+                            onStyle(choice)
+                            voiceDialog=null
                         }
                     }
                 }
