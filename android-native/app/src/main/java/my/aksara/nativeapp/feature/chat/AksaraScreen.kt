@@ -1004,10 +1004,9 @@ const val WelcomeText = "Good to see you, curious mind."
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app").onGloballyPositioned{thinkingRootTop=it.positionInRoot().y}) {
             val viewportHeight = maxHeight
             // Flat themes retain the foreground scene; wallpaper mode keeps it out of the optical source.
-            Box(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(flatTheme && (focusVisible||thinkingFocusVisible)) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
-            AksaraModalFocusLayer(backdrop,thinkingFocus,Modifier.fillMaxSize())
-            Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground(focusVisible && !flatTheme)
+            Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground((focusVisible||thinkingFocusVisible) && !flatTheme)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 WorkspaceHeaderRow(Modifier.testTagCompat("topbar")) {
@@ -1238,6 +1237,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
             }
             }
+            AksaraModalFocusLayer(scene,thinkingFocus,Modifier.fillMaxSize())
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
