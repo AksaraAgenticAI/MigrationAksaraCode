@@ -41,6 +41,8 @@ class VisualParityTest {
         }
         device.waitForIdle();dismissSystemEducation()
         compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").assertIsNotFocused()
+        compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
+        compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
         compose.onNodeWithContentDescription("Code Engine").assertDoesNotExist()
         compose.onNodeWithContentDescription("Terminal").assertDoesNotExist()
         val context=InstrumentationRegistry.getInstrumentation().targetContext
@@ -82,7 +84,8 @@ class VisualParityTest {
                 bubbleFor("a").performTouchInput { longClick() }
                 compose.waitForIdle()
                 compose.onNodeWithTag("aksara-glass-modal").assertExists()
-                for(label in listOf("Listen","Copy","Branch","Regenerate","Details","Delete")) {
+                compose.onNodeWithText("Branch",useUnmergedTree=true).assertDoesNotExist()
+                for(label in listOf("Listen","Copy","Regenerate","Details","Delete")) {
                     val node=compose.onNodeWithText(label,useUnmergedTree=true)
                     node.assertExists()
                     val bounds=node.getUnclippedBoundsInRoot()
@@ -94,7 +97,13 @@ class VisualParityTest {
                 compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
             }
             if(name=="composer-focused") {
-                compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").performTextInput("Terangkan relativiti.")
+                val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
+                editor.performClick().assertIsFocused()
+                compose.onNodeWithTag("thinking-glass-button").assertExists()
+                compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
+                editor.performTextInput("Terangkan relativiti.")
+                compose.onNodeWithTag("send-glass-button").assertIsEnabled()
+                editor.assertIsFocused()
                 compose.runOnIdle {androidx.core.view.WindowCompat.getInsetsController(compose.activity.window,compose.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())}
             }
             // Haze draws source/effect in separate render frames.

@@ -117,8 +117,7 @@ internal object LiveExecutionIntent {
     val context=LocalContext.current
     val feedback=remember(context){NativeQualityFeedback(context)}
     var selected by remember(trace.requestId){mutableStateOf(feedback.rows().firstOrNull{it.id==trace.requestId.take(64)}?.good)}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        AksaraButton(if(selected==true)"✓ Berguna" else "Berguna",{selected=feedback.record(trace,true).firstOrNull{it.id==trace.requestId.take(64)}?.good},Modifier.weight(1f),height=30.dp,size=9.5f)
-        AksaraButton(if(selected==false)"✓ Perlu baiki" else "Perlu baiki",{selected=feedback.record(trace,false).firstOrNull{it.id==trace.requestId.take(64)}?.good},Modifier.weight(1f),height=30.dp,size=9.5f)
+    AksaraGlobalSelector(listOf("Berguna","Perlu baiki"),when(selected){true->"Berguna";false->"Perlu baiki";null->""}){choice->
+        selected=feedback.record(trace,choice=="Berguna").firstOrNull{it.id==trace.requestId.take(64)}?.good
     }
 }

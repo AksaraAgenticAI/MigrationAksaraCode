@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.studio
 
+import my.aksara.nativeapp.feature.chat.aksaraGlobalSelectionRow
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -388,13 +390,14 @@ fun StudioContent() {
         else->{
             StudioSectionHeader("Settings")
             listOf(Triple("klein","FLUX.2 Klein","Nisbah fleksibel · seed"),Triple("schnell","FLUX.1 Schnell","Pantas · 1:1"),Triple("ovh","OVH Beta","Eksperimen · 1:1"),Triple("horde","AI Horde","Queue sukarelawan · 512×512")).forEach{(id,label,note)->
-                AksaraGlassSurface(Modifier.fillMaxWidth().clickable{selectModel(id)},radius=13.dp,border=if(model==id)AksaraColors.gold else AksaraColors.border){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){AksaraText(label,size=13f,weight=650);AksaraText(note,size=10f,color=AksaraColors.muted)};if(model==id)AksaraText("✓",color=AksaraColors.gold)}};Spacer(Modifier.height(6.dp))
+                AksaraGlassSurface(Modifier.fillMaxWidth().aksaraGlobalSelectionRow(model==id){selectModel(id)},radius=13.dp,border=Color.Transparent){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){AksaraText(label,size=13f,weight=650);AksaraText(note,size=10f,color=AksaraColors.muted)}}};Spacer(Modifier.height(6.dp))
             }
             StudioSectionHeader("Nisbah")
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("1:1","4:5","9:16","16:9","3:2").forEach{r->AksaraButton(r,{ratio=r;prefs.edit().putString("ratio",r).apply()},Modifier.weight(1f),height=35.dp,size=9f,enabled=model=="klein"||r=="1:1",contentColor=if(r==ratio)AksaraColors.gold else AksaraColors.text)}}
+            my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("1:1","4:5","9:16","16:9","3:2"),ratio,optionEnabled={model=="klein"||it=="1:1"}){r->ratio=r;prefs.edit().putString("ratio",r).apply()}
             Spacer(Modifier.height(10.dp))
             StudioSectionHeader("Kualiti")
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail").forEach{(id,label)->AksaraButton(label,{quality=id;prefs.edit().putString("quality",id).apply()},Modifier.weight(1f),height=35.dp,size=10f,enabled=model!="horde",contentColor=if(quality==id)AksaraColors.gold else AksaraColors.text)}}
+            val qualityOptions=listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail")
+            my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(qualityOptions.map{it.second},qualityOptions.firstOrNull{it.first==quality}?.second.orEmpty(),enabled=model!="horde"){choice->quality=qualityOptions.first{it.second==choice}.first;prefs.edit().putString("quality",quality).apply()}
             if(model=="klein"){
                 Spacer(Modifier.height(10.dp))
                 StudioSectionHeader("Seed")

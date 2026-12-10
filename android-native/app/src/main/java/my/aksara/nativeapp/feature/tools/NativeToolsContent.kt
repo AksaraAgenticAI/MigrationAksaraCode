@@ -45,11 +45,8 @@ import java.util.concurrent.TimeUnit
     AksaraText("Pusat Pengetahuan & Rujukan",size=13f,weight=650)
     AksaraText("Karya asal ada dalam Perpustakaan offline. Rujukan awam dihantar kepada Aksara melalui chat.",size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        listOf("wiki" to "Wikipedia","url" to "URL","calc" to "Kira").forEach{(id,name)->
-            AksaraButton((if(tab==id)"✓ " else "")+name,{tab=id;result=""},Modifier.weight(1f),size=10f,height=38.dp)
-        }
-    }
+    val tabs=listOf("wiki" to "Wikipedia","url" to "URL","calc" to "Kira")
+    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(tabs.map{it.second},tabs.firstOrNull{it.first==tab}?.second.orEmpty()){choice->tab=tabs.first{it.second==choice}.first;result=""}
     Spacer(Modifier.height(12.dp))
     NativeInput(topic,{topic=it},when(tab){"wiki"->"Contoh: relativiti khas";"url"->"https://example.com/artikel";else->"(12+8)*3"},1600)
     Spacer(Modifier.height(10.dp))

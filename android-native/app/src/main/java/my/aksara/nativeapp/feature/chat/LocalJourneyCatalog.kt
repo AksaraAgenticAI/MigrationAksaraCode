@@ -4,6 +4,17 @@ import android.content.Context
 import org.json.JSONArray
 
 internal data class LocalJourneyEntry(val question:String,val answer:String,val group:String)
+internal data class PhilosophyQuote(val question:String,val author:String,val work:String,val translation:String,val url:String,val category:String){
+    val answer:String get()="“"+translation+"”\n\n"+author+" · "+work+" · [Source]("+url+")"
+}
+internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
+    val quotes=JSONArray(context.assets.open("philosophy-journey.json").bufferedReader().use{it.readText()})
+    return (0 until quotes.length()).map{i->
+        val row=quotes.getJSONObject(i)
+        val author=row.getString("author")
+        PhilosophyQuote(if(i==0)"Quote Filsafat" else "Quote Filsafat "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"),row.getString("category"))
+    }
+}
 
 internal fun localJourneyNext(rows:List<LocalJourneyEntry>,index:Int):String? {
     val current=rows.getOrNull(index)?:return null
@@ -19,13 +30,7 @@ internal fun loadLocalJourneys(context:Context,cortex:Boolean):List<LocalJourney
         val row=identity.getJSONObject(i)
         entries+=LocalJourneyEntry(row.getString("question"),row.getString("answer"),if(i<30)"identity" else "legacy")
     }
-    val quotes=read("philosophy-journey.json")
-    for(i in 0 until quotes.length()) {
-        val row=quotes.getJSONObject(i)
-        val author=row.getString("author")
-        val title=if(i==0)"Quote Filsafat" else "Quote Filsafat "+(i+1)+" · "+author
-        entries+=LocalJourneyEntry(title,"“"+row.getString("translation")+"”\n\n"+author+" · "+row.getString("work")+" · [Source]("+row.getString("url")+")","philosophy")
-    }
+    loadPhilosophyQuotes(context).forEach{quote->entries+=LocalJourneyEntry(quote.question,quote.answer,"philosophy")}
     val poems=read("karya-index.json")
     var index=0
     for(i in 0 until poems.length()) {

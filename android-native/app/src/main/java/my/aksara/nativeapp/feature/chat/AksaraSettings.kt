@@ -64,7 +64,7 @@ internal fun AksaraSettings(
     fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi")
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi","Voice & Audio")
     AksaraGlassModal(onClose = {back()},
         preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
@@ -159,36 +159,34 @@ internal fun AksaraSettings(
                                 }
                                 "Voice & Audio" -> {
                                     SettingsLabel(uiLabel("Communication device","Peranti komunikasi"))
-                                    Spacer(Modifier.height(5.dp))
                                     AksaraButton(uiLabel("Open Voice & select device","Buka Voice & pilih peranti"),onVoice,
                                         Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
-                                    Spacer(Modifier.height(9.dp))
-                                    SettingsLabel(uiLabel("Language style","Gaya bahasa"))
-                                    VoiceLanguageStyles.forEach { item ->
-                                        AksaraButton((if(style==item)"✓  " else "")+item,{
-                                            style=item
-                                            preferences.edit().putString("language_style",item).apply()
-                                        },Modifier.fillMaxWidth(),height=32.dp,size=10.5f)
-                                        Spacer(Modifier.height(4.dp))
-                                    }
-                                    Spacer(Modifier.height(7.dp))
-                                    AksaraButton(if(captions)"✓ Kapsyen Live: ON" else "Kapsyen Live: OFF",{
-                                        captions=!captions
+                                    Spacer(Modifier.height(8.dp))
+                                    SettingsLabel(uiLabel("Captions","Kapsyen"))
+                                    AksaraGlobalSelector(listOf("On","Off"),if(captions)"On" else "Off"){choice->
+                                        captions=choice=="On"
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
-                                    },Modifier.fillMaxWidth(),height=35.dp,size=10.5f)
-                                    Spacer(Modifier.height(7.dp))
-                                    AksaraButton(if(pushToTalk)"✓ Push-to-Talk: ON" else "Hands-free: ON",{
-                                        pushToTalk=!pushToTalk
+                                    }
+                                    SettingsLabel(uiLabel("Microphone mode","Mod mikrofon"))
+                                    AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
+                                        pushToTalk=choice=="Push-to-Talk"
                                         preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
-                                    },Modifier.fillMaxWidth(),height=35.dp,size=10.5f)
-                                    
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    SettingsLabel(uiLabel("Language style","Gaya bahasa"))
+                                    AksaraGlobalSelector(VoiceLanguageStyles,style,vertical=true){choice->
+                                        style=choice
+                                        preferences.edit().putString("language_style",style).apply()
+                                    }
                                 }
                                 "Memori & Privasi" -> {
                                     val activity=context as? my.aksara.nativeapp.MainActivity
                                     val canEdit=state.loaded&&!state.busy
-                                    AksaraButton(if(state.memoryEnabled)"Matikan memori" else "Aktifkan memori",{
-                                        onMemory(!state.memoryEnabled,state.memoryNotes)
-                                    },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
+                                    SettingsLabel(uiLabel("Memory","Memori"))
+                                    AksaraGlobalSelector(listOf("On","Off"),if(state.memoryEnabled)"On" else "Off",enabled=canEdit){choice->
+                                        onMemory(choice=="On",state.memoryNotes)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
                                     AksaraMemoryContent(state,onMemory)
                                     Spacer(Modifier.height(8.dp))
                                     AksaraButton(uiLabel("Session","Sesi"),onSessions,

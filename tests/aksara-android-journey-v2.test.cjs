@@ -168,7 +168,8 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(settings,/JSON eksport ialah teks biasa/);
   const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
-  assert.match(voice,/onAudioRoute\(device.id\)/);
+  assert.match(voice,/AksaraGlobalSelector\(labels,selected,vertical=true\)/);
+  assert.match(voice,/onAudioRoute\(devices.firstOrNull\{it.first==choice\}\?\.second\)/);
   assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
   assert.match(voice,/AksaraDialogHeader\(/);
   assert.match(voice,/onBack=\{voiceDialog=null\}/);
@@ -267,7 +268,9 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.nextIsland\(/);
   assert.match(effect,/liveActivity\.isNotEmpty\(\)\)return@LaunchedEffect/);
   assert.match(effect,/keyboardOpen/);
-  assert.match(effect,/delay\(6_000L\)/);
+  assert.match(screen,/LocalWorkspaceAmbientDisplayed provides \{vm\.ambient\.markIslandDisplayed\(ambientEpoch\)\}/);
+  assert.match(island,/LaunchedEffect\(ambient\)/);
+  assert.match(effect,/AmbientReadingDuration\.millis\(message\)/);
   assert.match(ambient,/elapsed-it>=300_000L/);
   assert.match(ambient,/seconds in 1\.\.1800/);
   assert.match(ambient,/rainNext3Hours/);

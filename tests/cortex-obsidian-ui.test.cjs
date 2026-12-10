@@ -203,7 +203,7 @@ test('First journey prompts stand alone without glass or shadow',()=>{
  assert.match(prompts,/AksaraText\("↗",size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.gold\)/);
  assert.match(prompts,/AksaraText\(title,size=11\.5f,line=16\.1f,weight=500,color=AksaraColors\.text\)/);
  assert.doesNotMatch(prompts,/Modifier\.shadow|\.shadow\(/);
- assert.match(prompts,/aksaraBouncyClick \{ onJourney\(question\) \}/);
+ assert.match(prompts,/aksaraBouncyClick \{ if\(title=="Quote Filsafat"\)open\("quote-library"\) else onJourney\(question\) \}/);
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
 test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{

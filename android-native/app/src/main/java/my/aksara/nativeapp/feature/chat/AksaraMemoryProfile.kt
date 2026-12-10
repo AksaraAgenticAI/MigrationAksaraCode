@@ -27,6 +27,18 @@ internal object AksaraMemoryProfile {
         val q=question.trim().trimEnd('.','!')
         if(q.length !in 8..420||q.contains('?')||q.contains('\n')||q.contains('\r')||q.contains('"')||q.contains(96.toChar())||q.contains("=>")||
             NativeSemanticRetrieval.isPrivate(q)||!NativeMemoryIntegrity.eligibleNote(q))return notes
+        // A narrowly scoped named-person statement is not the owner’s identity.
+        val person=Regex("""^(?:nama\s+(?:(?:dia|beliau)\s+)?(?:(?:ialah|adalah)\s+)?)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur (?:dia |beliau )?|berumur )([0-9]{1,3})(?:\s+tahun)?$""",RegexOption.IGNORE_CASE).matchEntire(q)
+        if(person!=null){
+            val name=person.groupValues[1].trim()
+            val age=person.groupValues[2].toIntOrNull()
+            if(age!=null&&age in 1..120&&name.split(' ').size<=4&&!Regex("""\b(?:aku|saya|dia|beliau|nama|umur|contoh|jika|kalau|watak|anda)\b""",RegexOption.IGNORE_CASE).containsMatchIn(name)){
+                val key=fact+"Individu "+name+" => "
+                val entry=key+"Umur "+age+" tahun"
+                val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
+                return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+            }
+        }
         val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:return notes
         val (r,value)=match
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
@@ -43,6 +55,16 @@ internal object AksaraMemoryProfile {
         isProfileRecall(question)&&!Regex("^(?:siapa aku|who am i)[?.! ]*$",RegexOption.IGNORE_CASE).matches(question.trim())
     /** Explicit profile recall is rendered locally from canonical notes, never model invention. */
     fun recall(question:String,notes:String,enabled:Boolean):String? {
+        val personAge=Regex("""^(?:berapa(?:kah)? umur |umur )([\p{L}][\p{L} '-]{1,48})(?:\s+berapa(?:kah)?)?[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(question.trim())
+        if(personAge!=null&&!NativeSemanticRetrieval.isPrivate(question)){
+            val name=personAge.groupValues[1].trim().removeSuffix(" sekarang").trim()
+            if(name.lowercase(Locale.ROOT) !in setOf("aku","saya","dia","beliau","kau","awak","anda")){
+                if(!enabled)return null
+                val key=fact+"Individu "+name+" => "
+                val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{it.startsWith(key,true)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)}
+                if(saved!=null)return "Dalam memori, "+name+" dinyatakan "+saved.substringAfter(" => ").lowercase(Locale.ROOT)+"."
+            }
+        }
         if(!isExplicitRecall(question))return null
         if(!enabled)return "Memori tidak tersedia."
         val safeNotes=NativeMemoryIntegrity.consolidate(notes).lines()

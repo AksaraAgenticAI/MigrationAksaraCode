@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.core.linux
 
+import my.aksara.nativeapp.feature.chat.aksaraGlobalSelectionRow
+
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -1042,14 +1044,13 @@ private fun CortexStorageBrowser(
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
                         val active = selected?.relative == entry.relative
-                        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { if(entry.directory) onFolder(entry.relative) else selected=entry },radius=13.dp,role=LiquidGlassRole.Row,border=if(active)uiAccent() else Color.Transparent) {
+                        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraGlobalSelectionRow(active) { if(entry.directory) onFolder(entry.relative) else selected=entry },radius=13.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
                         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(entry.name,color=uiTextColor(pale),fontSize=13.sp,maxLines=2)
                                 Text(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),color=uiAccent(),fontSize=11.sp)
                                 if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=uiTextColor(muted),fontSize=10.sp)
                             }
-                            if(!entry.directory) Text(if(active) "✓" else "·",color=uiAccent())
                         }
                         }
                     }

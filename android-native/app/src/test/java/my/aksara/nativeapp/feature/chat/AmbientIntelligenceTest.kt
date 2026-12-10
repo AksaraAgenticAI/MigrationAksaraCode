@@ -7,6 +7,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AmbientIntelligenceTest {
+    @Test fun readingHoldIsBoundedAndLengthAware(){
+        assertEquals(12_000L,AmbientReadingDuration.millis(""))
+        assertTrue(AmbientReadingDuration.millis("A longer greeting")>AmbientReadingDuration.millis("Hi"))
+        assertEquals(20_000L,AmbientReadingDuration.millis("a".repeat(200)))
+    }
     private val snapshot=AmbientSnapshot(ZonedDateTime.parse("2026-12-08T13:00:00+08:00[Asia/Kuala_Lumpur]"),null,null,null,false,false)
 
     private fun catalog():List<AmbientSentence> {

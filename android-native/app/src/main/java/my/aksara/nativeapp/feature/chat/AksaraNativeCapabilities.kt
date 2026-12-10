@@ -233,11 +233,12 @@ internal fun AksaraExplorer() {
     }
     AksaraText(notice,size=10f,color=AksaraColors.muted)
     entries.filter { it.name.contains(search,ignoreCase=true) }.forEach { entry ->
-        AksaraButton((if(selected==entry.name)"✓ " else "")+entry.name+
-            if(entry.directory)"" else " · "+bytesLabel(entry.bytes),{
+        Box(Modifier.fillMaxWidth().heightIn(min=35.dp).aksaraGlobalSelectionRow(!entry.directory&&selected==entry.name,enabled=!busy){
             if(entry.directory){parts=parts+entry.name;selected=""}else{selected=entry.name;name=entry.name}
             confirmDelete=false
-        },Modifier.fillMaxWidth(),height=35.dp,size=11f,enabled=!busy)
+        }.padding(8.dp),contentAlignment=androidx.compose.ui.Alignment.CenterStart){
+            AksaraText(entry.name+(if(entry.directory)"" else " · "+bytesLabel(entry.bytes)),size=11f)
+        }
     }
     AksaraText("Nama folder baharu / nama fail baharu",size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){

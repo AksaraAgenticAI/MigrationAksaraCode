@@ -298,15 +298,16 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(design,/val accent get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
-test("Composer preserves one editor, Main Chat inline controls and Cortex expanded geometry",()=>{
+test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),c=read(main+"feature/chat/AdaptiveComposerLayout.kt");
-  const form=s.split('testTagCompat("composer-form")')[1].split('if(overlay!=null && overlay!="attachments")')[0];
+  const form=s.slice(s.indexOf('testTagCompat("composer-form")'),s.indexOf('AksaraModalFocusLayer(scene,modalFocus'));
   assert.match(s,/heightIn\(min=48.dp,max=164.dp\).testTagCompat\("composer-form"\)/);
-  assert.match(form,/radius=24.dp/);
+  assert.match(form,/radius=composerRadius/);
+  assert.match(s,/if\(composerExpanded\)20.dp else 24.dp/);
   assert.equal((form.match(/BasicTextField\(/g)||[]).length,1);
   assert.match(form,/singleLine=false,minLines=1,maxLines=Int.MAX_VALUE/);
-  assert.match(form,/inlineOnly=true/);
-  assert.match(c,/val expanded=!inlineOnly&&draft.isNotEmpty\(\)/);
+  assert.match(form,/forceExpanded=composerExpanded/);
+  assert.match(c,/val expanded=currentExpansion.value \?: \(!inlineOnly&&draft.isNotEmpty\(\)/);
   assert.match(c,/val inlineWidth=/);
   assert.match(c,/it.lineCount>1\|\|it.hasVisualOverflow/);
   assert.match(c,/if\(expanded\)w else inlineWidth/);
@@ -319,7 +320,11 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[^\n]+\)\{open\("voice-menu"\)\}/);
   assert.match(s,/"voice"->open\("voice-permission"\)/);
-  assert.match(s,/controlSize=40.dp,onClick=\{open\("thinking"\)\}/);
+  const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
+  assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{composerThinkingOpen=!composerThinkingOpen\}/);
+  assert.match(s,/ComposerThinkingPopover\(state\.mode,!state\.busy,onDismiss=\{composerThinkingOpen=false\},onMode=\{onMode\(it\);composerThinkingOpen=false\}\)/);
+  assert.match(thinking,/PopupProperties\(focusable=false/);
+  assert.match(thinking,/ThinkingModeSelector\(mode,enabled,onMode,textOnly=true\)/);
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
@@ -348,11 +353,14 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(fontSize,18f/);
- assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything","Tanya Aksara Apa Sahaja"\),fontSize=12f\)/);
+ assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
  const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
- assert.ok(composer.indexOf("editor={")<composer.indexOf("ReactiveThinkingButton("));
- assert.ok(composer.indexOf("ReactiveThinkingButton(")<composer.indexOf("ComposerVoiceButton("));
+ assert.ok(composer.indexOf("ComposerThinkingLabel(")<composer.indexOf("editor={"));
+ assert.ok(composer.indexOf("editor={")<composer.indexOf("ComposerVoiceButton("));
+ assert.match(composer,/forceExpanded=composerExpanded/);
+ assert.match(composer,/if\(draft\.isNotBlank\(\)\|\|hasAttachments\) ReactiveSendButton/);
+ assert.doesNotMatch(composer,/ReactiveThinkingButton\(/);
  assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder,fontSize=12f\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=nativeSelected/);
@@ -404,8 +412,9 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
  assert.match(p,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
  const action=s.slice(s.indexOf('val actions=if(showActions) buildList'),s.indexOf('if(ai&&onRetry!=null)')+30);
- assert.ok(action.includes('MessageContextAction')&&action.includes('onListen')&&action.includes('onCopy')&&action.includes('onBranch'));
- assert.ok(action.indexOf('onListen')<action.indexOf('onCopy')&&action.indexOf('onCopy')<action.indexOf('onBranch'));
+ assert.ok(action.includes('MessageContextAction')&&action.includes('onListen')&&action.includes('onCopy'));
+ assert.doesNotMatch(action,/MessageContextAction\("Branch"/);
+ assert.ok(action.indexOf('onListen')<action.indexOf('onCopy'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
  assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
  assert.match(listen,/TextToSpeech\(app\)/);
