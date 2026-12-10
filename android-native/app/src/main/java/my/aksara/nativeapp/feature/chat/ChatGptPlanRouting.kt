@@ -39,7 +39,7 @@ internal object ChatGptPlanRouting {
     fun capabilityQuestion(question:String):Boolean=Regex("""\b(?:tools?|fungsi|keupayaan|capabilities|kemampuan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)&&
         Regex("""\b(?:kau|awak|aksara|kamu|anda|you|your)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
     fun capabilityFacts(model:String,nativeCore:Boolean):String {
-        val native=if(nativeCore) " The app has a local native tool registry; only permission-approved routes execute it. The plan can request a public market observation and read the static skill catalogue when supported. Device diagnostics, private files and workspace actions remain local." else " Native core is not enabled in this build."
+        val native=if(nativeCore) " The app has a local native tool registry; only permission-approved routes execute it. The plan can request public market observations, read the static skill catalogue, and select explicit read-only local observations when supported. Private observations remain local; only bounded status receipts return. Workspace mutation is not authorized." else " Native core is not enabled in this build."
         val enhanced=if(enhancedModel(model)) " This catalogued model may use reasoning controls, public web search, selected images/document text and bounded tools; availability is verified per request." else " This model is admitted for text only; enhanced capabilities are not assumed."
         return enhanced+native+" Registered MCP servers require actual discovery and approval. No installed server, tool success or remaining subscription quota is inferred."
     }
