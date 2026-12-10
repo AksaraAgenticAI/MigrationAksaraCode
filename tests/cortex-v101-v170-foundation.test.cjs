@@ -196,11 +196,13 @@ test('Cortex persists recovery metadata before dispatch and treats post-dispatch
   assert.doesNotMatch(checkpoint,/put\("(prompt|answer|logs|credential|pending)"/);
 });
 
-test('Engineering inspector checks clangd initialize evidence and preserves other capability boundaries',()=>{
+test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves other capability boundaries',()=>{
   const inspection=section(engine,'"engineering"->','"skill-audit"->');
   for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','"method":"initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
-  assert.match(inspection,/deadline = time\.monotonic\(\) \+ 8/);
+  assert.match(inspection,/deadline = time\.monotonic\(\) \+ 4/);
   assert.match(inspection,/Initialize response verified/);
+  for(const token of ['"gopls", ["serve"]','"rust-analyzer", []','"typescript-language-server", ["--stdio"]','"pyright-langserver", ["--stdio"]','"--interpreter=mi2"','1-gdb-version','1^done','MI version response verified'])assert.ok(inspection.includes(token),token);
+  assert.match(engine,/kind=="engineering"\)45000/);
   assert.match(screen,/AksaraSemanticColour\.status\(health\)/);
   assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
 });
