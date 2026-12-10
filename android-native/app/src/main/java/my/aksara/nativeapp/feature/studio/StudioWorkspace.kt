@@ -266,7 +266,7 @@ fun StudioContent() {
         job=scope.launch{
             val began=SystemClock.elapsedRealtime()
             try{
-                val result=StudioGateway.generate(clean,selected,st,q,r,seed,edit)
+                val result=StudioGateway.generate(clean,selected,st,q,r,seed,edit,allowAnonymousFallback=true)
                 val elapsed=SystemClock.elapsedRealtime()-began
                 val resultLabel=result.model+(edit?.let{" · "+it.mode}?:"")
                 preview=StudioPreview(result.bitmap,StudioEngine.CLOUD,resultLabel,clean,elapsed,r,q,seed,st)
