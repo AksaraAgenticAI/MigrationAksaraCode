@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -23,13 +22,11 @@ fun AksaraGlobalSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "",
-    contentDescription: String = placeholder.ifBlank { "Search" },
-    height: Dp = 52.dp,
+    contentDescription: String = "Search",
     maxLength: Int = 160
 ) {
     AksaraGlassSurface(
-        modifier.fillMaxWidth().height(height),
+        modifier.fillMaxWidth().height(52.dp),
         radius = 14.dp,
         border = Color.Transparent
     ) {
@@ -38,7 +35,9 @@ fun AksaraGlobalSearchField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AksaraIcon("search", Modifier.size(18.dp), AksaraUnifiedGlass.primary)
+            Box(Modifier.size(30.dp),contentAlignment=Alignment.Center) {
+                AksaraIcon("search", Modifier.size(18.dp), AksaraUnifiedGlass.primary)
+            }
             BasicTextField(
                 value = value,
                 onValueChange = { onValueChange(it.take(maxLength.coerceAtLeast(1))) },
@@ -49,11 +48,11 @@ fun AksaraGlobalSearchField(
                 textStyle = AksaraTypography.style(
                     12f, 19f, color = uiTextColor(AksaraUnifiedGlass.primary)
                 ).copy(fontFamily = FluidityTypography.body),
-                cursorBrush = SolidColor(AksaraColors.gold),
+                cursorBrush = SolidColor(AksaraUnifiedGlass.primary),
                 decorationBox = { inner ->
-                    Box {
-                        if (value.isBlank() && placeholder.isNotBlank()) {
-                            AksaraText(placeholder, size = 11f, color = AksaraUnifiedGlass.muted)
+                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            AksaraText("Search",Modifier.align(Alignment.Center),size=11f,color=AksaraUnifiedGlass.muted)
                         }
                         inner()
                     }
@@ -68,7 +67,7 @@ fun AksaraGlobalSearchField(
                 ) {
                     AksaraIcon("close", Modifier.size(15.dp), AksaraUnifiedGlass.primary)
                 }
-            }
+            } else Spacer(Modifier.size(30.dp))
         }
     }
 }
