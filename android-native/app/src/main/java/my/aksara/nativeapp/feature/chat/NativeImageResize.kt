@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 /** Bounded, deterministic Android execution, using the existing task, artifact and cancellation owners. */
 internal object NativeImageResize {
     private val intent=Regex("""^(?:resize (?:the |this )?image(?: to)?|resize image:|kecilkan gambar(?: ini| ni)?(?: kepada| ke)?)[ ]+([0-9]{1,4})(?:[ ]*(?:px|pixels?|piksel))?[.!]?$""",RegexOption.IGNORE_CASE)
-    private val rotateIntent=Regex("""^(?:rotate (?:the |this )?image(?: by)?|putar gambar(?: ini| ni)?(?: sebanyak)?)\\s+(90|180|270)(?:\\s*(?:degrees?|darjah|°))?[.!]?$""",RegexOption.IGNORE_CASE)
+    private val rotateIntent=Regex("""^(?:rotate (?:the |this )?image(?: by)?|putar gambar(?: ini| ni)?(?: sebanyak)?)\s+(90|180|270)(?:\s*(?:degrees?|darjah|°))?[.!]?$""",RegexOption.IGNORE_CASE)
     fun rotation(text:String):Int?=rotateIntent.matchEntire(text.trim())?.groupValues?.get(1)?.toIntOrNull()
     fun rotatedDimensions(width:Int,height:Int,degrees:Int):Pair<Int,Int>{
         require(width in 1..2048&&height in 1..2048&&degrees in setOf(90,180,270))
