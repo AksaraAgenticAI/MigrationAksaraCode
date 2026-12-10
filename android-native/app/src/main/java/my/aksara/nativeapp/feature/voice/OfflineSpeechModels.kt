@@ -75,7 +75,7 @@ internal object OfflineSpeechModels {
     }
     fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","").orEmpty().isNotBlank()
     suspend fun hasSelected(app:Application):Boolean=rows(app).any{it.selected}
-    suspend fun transcribe(app:Application,file:File,language:String="ms"):String=mutex.withLock{
+    suspend fun transcribe(app:Application,file:File,language:String="ms",onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
         val catalog=catalog(app)
         val id=prefs(app).getString("selected_speech","")
         val candidate=catalog.candidates.firstOrNull{it.id==id}?:error("Select an offline speech model")
@@ -86,18 +86,31 @@ internal object OfflineSpeechModels {
         GlobalModelExecution.run{
             check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
             check(PinnedModelStore.verify(model,artifact)){"Model verification failed"}
-            val pcm=VoicePcmDecoder.decode(file)
-            val flag=AtomicBoolean(false)
-            val text=coroutineScope{
-                suspendCancellableCoroutine<String?>{continuation->
-                    continuation.invokeOnCancellation{flag.set(true)}
-                    launch(Dispatchers.Default){
-                        val result=WhisperNative.transcribe(model.absolutePath,pcm,language,2,flag)
-                        if(continuation.isActive)continuation.resume(result)
+            val chunks=VoicePcmDecoder.decode(file)
+            val output=StringBuilder()
+            chunks.forEachIndexed{index,chunk->
+                currentCoroutineContext().ensureActive()
+                check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
+                // Ignore a sub-100ms tail only after a preceding complete chunk.
+                if(chunk.size<1600&&index>0)return@forEachIndexed
+                val pcm=if(chunk.size<1600)chunk.copyOf(1600)else chunk
+                val flag=AtomicBoolean(false)
+                val text=coroutineScope{
+                    suspendCancellableCoroutine<String?>{continuation->
+                        continuation.invokeOnCancellation{flag.set(true)}
+                        launch(Dispatchers.Default){
+                            val result=WhisperNative.transcribe(model.absolutePath,pcm,language,2,flag)
+                            if(continuation.isActive)continuation.resume(result)
+                        }
                     }
-                }
+                }?:error("Offline transcription failed at segment "+(index+1))
+                if(output.isNotEmpty())output.append('\n')
+                output.append(text)
+                check(output.length<=20000){"Transcript exceeds 20,000 characters"}
+                onProgress(index+1,chunks.size)
             }
-            text?.take(20000)?:error("Offline transcription unavailable")
+            output.toString().trim().also{check(it.isNotBlank()){"No speech recognized"}}
+
         }
     }
 }
