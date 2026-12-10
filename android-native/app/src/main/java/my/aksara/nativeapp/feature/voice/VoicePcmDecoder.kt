@@ -1,0 +1,89 @@
+package my.aksara.nativeapp.feature.voice
+
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.os.SystemClock
+import kotlinx.coroutines.*
+import java.io.File
+import java.nio.ByteOrder
+
+/** Bounded private AAC/PCM decoding. No microphone, external command or upload. */
+internal object VoicePcmDecoder {
+    const val MAX_SECONDS=60
+    suspend fun decode(file:File):FloatArray=withContext(Dispatchers.IO){
+        require(file.isFile&&file.length() in 1..(12L*1024*1024))
+        val extractor=MediaExtractor()
+        var codec:MediaCodec?=null
+        try{
+            extractor.setDataSource(file.absolutePath)
+            val track=(0 until extractor.trackCount).firstOrNull{i->
+                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true
+            }?:error("Audio track unavailable")
+            val format=extractor.getTrackFormat(track)
+            if(format.containsKey(MediaFormat.KEY_DURATION))require(format.getLong(MediaFormat.KEY_DURATION)<=MAX_SECONDS*1_000_000L){"Offline transcription limit is 60 seconds"}
+            extractor.selectTrack(track)
+            val mime=format.getString(MediaFormat.KEY_MIME)?:error("Audio format unavailable")
+            val decoder=MediaCodec.createDecoderByType(mime);codec=decoder
+            decoder.configure(format,null,null,0);decoder.start()
+            var rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var encoding=AudioFormat.ENCODING_PCM_16BIT
+            require(rate in 8000..96000&&channels in 1..2)
+            var mono=FloatArray(rate*MAX_SECONDS)
+            var count=0;var ended=false;var inputEnded=false
+            val info=MediaCodec.BufferInfo()
+            val deadline=SystemClock.elapsedRealtime()+30_000L
+            while(!ended){
+                ensureActive();check(SystemClock.elapsedRealtime()<deadline){"Audio decoding timed out"}
+                if(!inputEnded){
+                    val index=decoder.dequeueInputBuffer(10_000)
+                    if(index>=0){
+                        val input=decoder.getInputBuffer(index)?:error("Input buffer unavailable")
+                        input.clear()
+                        val size=extractor.readSampleData(input,0)
+                        if(size<0){decoder.queueInputBuffer(index,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEnded=true}
+                        else{decoder.queueInputBuffer(index,0,size,extractor.sampleTime.coerceAtLeast(0L),0);extractor.advance()}
+                    }
+                }
+                val index=decoder.dequeueOutputBuffer(info,10_000)
+                if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
+                    val out=decoder.outputFormat
+                    val nextRate=out.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    val nextChannels=out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    require(nextRate in 8000..96000&&nextChannels in 1..2)
+                    if(count!=0)require(rate==nextRate&&channels==nextChannels)
+                    if(count==0&&rate!=nextRate)mono=FloatArray(nextRate*MAX_SECONDS)
+                    rate=nextRate;channels=nextChannels
+                    encoding=if(out.containsKey(MediaFormat.KEY_PCM_ENCODING))out.getInteger(MediaFormat.KEY_PCM_ENCODING)else AudioFormat.ENCODING_PCM_16BIT
+                    require(encoding==AudioFormat.ENCODING_PCM_16BIT||encoding==AudioFormat.ENCODING_PCM_FLOAT)
+                }else if(index>=0){
+                    try{
+                        val buffer=decoder.getOutputBuffer(index)
+                        if(buffer!=null&&info.size>0){
+                            buffer.position(info.offset);buffer.limit(info.offset+info.size);buffer.order(ByteOrder.LITTLE_ENDIAN)
+                            val sampleBytes=if(encoding==AudioFormat.ENCODING_PCM_FLOAT)4 else 2
+                            val frameBytes=sampleBytes*channels
+                            while(buffer.remaining()>=frameBytes){
+                                require(count<mono.size){"Offline transcription limit is 60 seconds"}
+                                var sample=0f
+                                repeat(channels){sample+=if(sampleBytes==4)buffer.float else buffer.short/32768f}
+                                mono[count++]=(sample/channels).takeIf{it.isFinite()}?.coerceIn(-1f,1f)?:0f
+                            }
+                        }
+                    }finally{decoder.releaseOutputBuffer(index,false)}
+                    ended=info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0
+                }
+            }
+            val outputCount=(count.toLong()*16000/rate).toInt()
+            require(outputCount in 1600..960000)
+            FloatArray(outputCount){i->
+                val position=i.toDouble()*rate/16000
+                val base=position.toInt().coerceAtMost(count-1)
+                val frac=(position-base).toFloat()
+                mono[base]*(1-frac)+mono[(base+1).coerceAtMost(count-1)]*frac
+            }
+        }finally{codec?.let{runCatching{it.stop()};runCatching{it.release()}};runCatching{extractor.release()}}
+    }
+}
