@@ -509,7 +509,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                // Capture durable, explicit owner statements locally; never learn from model output.
+                suspend fun captureOwnerMemory(){
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin) {
                     val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,question)
                     if(learned!=savedContext.memoryNotes){
@@ -519,13 +519,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
                     }
                 }
+                }
                 // Explicitly enabled SIWC route: ordinary text only, ahead of all
                 // gateway/model calls. No fallback on an attempted plan request.
                 if(planSelected && !publicOnly && effective==null && !hasPlugin && documentText.isBlank() &&
                     ChatGptPlanRouting.eligible(question) &&
                     !AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)&&
+                    !McpChatTools.explicitRequest(question)&&
+                    AksaraAdaptiveLearning.command(question,savedContext.memoryEnabled,savedContext.memoryNotes)==null&&
+                    AksaraContinuousLearning.command(question,savedContext)==null&&AksaraReflection.command(question,savedContext)==null&&
                     NativeRuntimePlanner.plan(question,previous)==null &&
                     withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                    captureOwnerMemory()
                     val useMemory=savedContext.memoryEnabled&&contextReadable
                     val notes=if(useMemory)ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning) else ""
                     val input=ChatGptPlanRouting.input(question,previous,notes,useMemory,state.value.mode)
@@ -689,8 +694,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // MCP extends the existing native path after local tool precedence.
                 if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/") &&
                     (personalSession == null || personalSession.publicResearchAllowed)) {
+                    val planMcp=planSelected&&personalSession==null&&McpChatTools.explicitRequest(question)&&
+                        withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
                     val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
                         approve = { proposal -> awaitMcpApproval(proposal) },
+                        planSelection = if(planMcp) { instructions, data -> ChatGptTrialOwner.selectMcp(instructions,data) } else null,
                         progress = { tool, status ->
                             if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
                         })
@@ -819,6 +827,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel="adaptive-learning-v1",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
+                captureOwnerMemory()
                 // Explicit module facts are authoritative and do not depend on stale cloud identity.
                 val localAnswer=if(!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin)withContext(Dispatchers.IO){
                     runCatching{
