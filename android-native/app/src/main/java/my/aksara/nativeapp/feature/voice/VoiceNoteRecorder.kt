@@ -11,7 +11,7 @@ import java.util.UUID
 
 /** Private, explicit raw recording. It never runs concurrently with speech recognition.
  * Uncommitted clips are removed when the owning modal is disposed. */
-internal class VoiceNoteRecorder(private val context:Context){
+internal class VoiceNoteRecorder(private val context:Context,private val maxDurationMs:Int=600_000){
     private var recorder:MediaRecorder?=null
     private var startedAt=0L
     private var accumulated=0L
@@ -33,7 +33,7 @@ internal class VoiceNoteRecorder(private val context:Context){
             engine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             engine.setAudioSamplingRate(44100)
             engine.setAudioEncodingBitRate(64000)
-            engine.setMaxDuration(600_000)
+            engine.setMaxDuration(maxDurationMs)
             engine.setMaxFileSize(12L*1024*1024)
             engine.setOutputFile(out.absolutePath)
             file=out
