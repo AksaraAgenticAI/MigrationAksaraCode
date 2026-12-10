@@ -37,15 +37,16 @@ function rankProviders(available,task,prefer="",qualityFirst=false){
  const policy={task,thinking:qualityFirst?"high":"low",prefer,last:preferredProvider};
  // Adaptive AI: provider health and task determine the primary order.
  // Backup preference or an earlier success cannot outrank primaries.
- return [...Registry.select(available.filter(p=>p.id!=="openrouter"),policy),
-   ...Registry.select(available.filter(p=>p.id==="openrouter"),policy)];
+ return [...Registry.select(available.filter(p=>p.id!=="openrouter"&&!p.fallbackOnly),policy),
+   ...Registry.select(available.filter(p=>p.id==="openrouter"),policy),
+   ...Registry.select(available.filter(p=>p.fallbackOnly),policy)];
 }
 
 const PROVIDERS=[
  {id:"groq",key:"GROQ_API_KEY",allow:"GROQ_FREE_CONFIRMED",url:"https://api.groq.com/openai/v1/chat/completions",model:"openai/gpt-oss-120b"},
  {id:"workers_ai",key:null,allow:null,url:null,model:"@cf/zai-org/glm-4.7-flash"},
  {id:"openrouter",key:"OPENROUTER_API_KEY",allow:null,url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"},
- ...Mesh.NEW_PROVIDERS
+ ...Mesh.NEW_PROVIDERS,...Mesh.ANONYMOUS_FALLBACKS
 ];
 // OpenRouter chooses from its current free chat-model pool; no stale hardcoded model list.
 const classifierModel=model=>/(?:guard|moderation|classifier|safety)/i.test(String(model||""));
@@ -105,9 +106,9 @@ async function runWorkersAI(ai,model,body,signal){
 function envEnabled(name){return String(process.env[name]||"").trim().toLowerCase()==="true";}
 function configured(cloudflareAI=null){
  if(!envEnabled("AKSARA_FREE_FALLBACKS"))return [];
- return PROVIDERS.filter(p=>p.id==="workers_ai"
+ return PROVIDERS.filter(p=>!p.blocked&&(p.id==="workers_ai"
   ? !!(cloudflareAI&&typeof cloudflareAI.run==="function")
-  : (p.key===null||!!process.env[p.key])&&(p.allow===null||process.env[p.allow]==="true"));
+  : (p.key===null||!!process.env[p.key])&&(p.allow===null||process.env[p.allow]==="true")));
 }
 function enabled(cloudflareAI=null){return configured(cloudflareAI).length>0;}
 function quotaKind(message){
@@ -157,6 +158,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  // Prefer the provider that recently completed a real answer. Preserve default order otherwise.
  const ordered=rankProviders(available,task,prefer,reasoningLevel==="high").filter(p=>
   (!images.length||Potential.imageProvider(p.id))&&
+  (!p.fallbackOnly||nativeTransport&&(synthetic||(!images.length&&!functionTask&&format!=="json"&&!webIntent?.search&&!webIntent?.hasLink&&!webIntent?.privateContext)))&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
@@ -171,6 +173,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const pendingBackup=provider.id!=="openrouter"&&ordered.some(p=>p.id==="openrouter")&&
     !skip.includes("openrouter")&&Date.now()>=(cooldown.get("openrouter")||0);
   const backupReserve=pendingBackup?Math.min(3500,Math.max(0,remaining-1000)):0;
+  if(provider.maxInputChars&&messages.reduce((n,m)=>n+(typeof m.content==="string"?m.content.length:provider.maxInputChars+1),0)>provider.maxInputChars)continue;
+  if(provider.id==="pollinations"&&reasoningLevel==="high")continue;
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining-backupReserve)),signal);
   let emitted=false;
@@ -227,7 +231,21 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      body.include_reasoning=false;
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
-   const send=()=>provider.id==="workers_ai"?runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal):fetch(provider.url,{method:"POST",headers,body:JSON.stringify(body),signal:control.signal});
+   if(provider.maxOutputTokens)body.max_tokens=Math.min(body.max_tokens,provider.maxOutputTokens);
+   const send=async()=>{
+    if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
+    const opts={method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(provider.authMode==="anonymous"?{redirect:"error"}:{})};
+    let response;
+    try{response=await fetch(provider.url,opts);}catch(e){
+      if(provider.id!=="apisfreellm"||!nativeTransport||!envEnabled("AKSARA_FREEAPILLM_ALTERNATE_VERIFIED")||control.signal.aborted||!["ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ENETUNREACH"].includes(e?.cause?.code))throw e;
+      return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
+    }
+    if(provider.id==="apisfreellm"&&nativeTransport&&envEnabled("AKSARA_FREEAPILLM_ALTERNATE_VERIFIED")&&!control.signal.aborted&&[502,503,504].includes(response.status)){
+      if(response.body?.cancel)await response.body.cancel().catch(()=>{});
+      return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
+    }
+    return response;
+   };
    if(provider.id==="crowllm"&&!await Mesh.crowFree(model,{signal:control.signal}))throw Object.assign(Error("CrowLLM zero price not verified"),{status:503,reason:"free_price_unverified",retryAfterSeconds:60});
    const res=await send();
    if(!res.ok){
@@ -349,7 +367,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
 async function crossReview({question,reply,originalProvider,task="general",timeoutMs=3500,signal}){
  if(process.env.AKSARA_CROSS_REVIEW!=="true"||!["technical","explain","critique"].includes(task))return null;
  if(!question||!reply||question.length>2500||reply.length>5000)return null;
- const reviewer=configured().find(p=>p.id!==originalProvider&&p.id!=="workers_ai"&&
+ const reviewer=configured().find(p=>p.id!==originalProvider&&p.id!=="workers_ai"&&!p.fallbackOnly&&
   (process.env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&Date.now()>=(cooldown.get(p.id)||0));
  if(!reviewer)return null;
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeoutMs);
