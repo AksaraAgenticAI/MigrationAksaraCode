@@ -299,6 +299,35 @@ internal object ChatGptTrialOwner {
             JSONObject().put("provider","chatgpt_plan").put("model",model).put("reply",reply.toString())
         }
     }
+    /** Public read-only native observations reuse the typed request chosen by Aksara.
+     * Private device, location, Linux, file, media and mutable actions are not exported. */
+    suspend fun respondPublicNative(input:JSONArray,request:NativeToolRouter.Request,
+                    bridge:AksaraNativeSystemBridge,progress:(String,String)->Unit):Pair<String,my.aksara.nativeapp.core.network.ChatEvent.Done> =
+        usePlan{active,model->
+            check(request.tool==NativeToolRouter.Tool.CRYPTO)
+            val tools=ChatGptPlanToolLoop.namespace("aksara_native","Aksara public market data reader, scoped to the user's explicit request.",
+                JSONArray().put(JSONObject().put("type","function").put("name","market_observation")
+                    .put("description","Retrieve the already requested public market observation. No trade or personal data.")
+                    .put("strict",true).put("parameters",JSONObject("""{"type":"object","properties":{},"required":[],"additionalProperties":false}"""))))
+            var actual:my.aksara.nativeapp.core.network.ChatEvent.Done?=null
+            val turn=ChatGptPlanToolLoop.run(input,{it.namespace=="aksara_native"&&it.name=="market_observation"&&it.type=="function_call"&&actual==null},
+                {context,more->ChatGptPlanTrial.respondTurn(active,model,context,if(more&&actual==null)tools else null)},
+                {call->
+                    require(JSONObject(call.input).length()==0)
+                    val observation=bridge.execute(request,progress)
+                    actual=observation
+                    // Public market only. Preserve canonical native data and sources in final result.
+                    JSONObject().put("status",observation.researchStatus).put("data",observation.reply.take(10000)).toString()
+                })
+            val evidence=actual
+            val done=if(evidence==null)my.aksara.nativeapp.core.network.ChatEvent.Done(
+                "Data pasaran tidak disahkan oleh tool. Tiada harga akan diteka.","chatgpt_plan",emptyList(),
+                model=model,researchStatus="native_unavailable")
+            else if(evidence.researchStatus=="native_unavailable")evidence
+            else evidence.copy(reply=turn.text+"\n\n"+evidence.reply,provider="chatgpt_plan",model=model)
+            model to done
+        }
+
     /** Free-form custom tool is restricted to the existing static public skill catalogue. */
     suspend fun respondSkill(input:JSONArray):Pair<String,ChatGptPlanProtocol.Turn> =usePlan{active,model->
         val tools=ChatGptPlanToolLoop.namespace("aksara_public","Static app documentation; no personal or live device data.",
