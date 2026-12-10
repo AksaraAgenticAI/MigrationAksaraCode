@@ -60,7 +60,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     }
 }
 
-/** Two distinct glass panels, sharing the existing provider configuration and modal focus. */
+/** One glass panel, sharing provider configuration and global thinking selection. */
 @Composable internal fun ComposerThinkingPopover(
     state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
     modifier:Modifier=Modifier,closing:Boolean=false,onHybridInfo:(()->Unit)?=null
@@ -70,20 +70,14 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     androidx.activity.compose.BackHandler { if(!closing)back() }
     Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(expandedId.isBlank()){
-            AksaraGlassSurface(Modifier.fillMaxWidth().testTag("thinking-mode-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-                Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    AksaraText("Thinking Mode",Modifier.align(Alignment.CenterHorizontally),size=13f,weight=650)
-                    ThinkingModeSelector(state.mode,!state.busy,onMode)
-                }
-            }
-        }
         AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                if(expandedId.isNotBlank()){
+                if(expandedId.isBlank()){
+                    AksaraText("Adaptive AI",Modifier.align(Alignment.CenterHorizontally),size=15f,weight=650)
+                }else{
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
                 }
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo)
+                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo,onMode=onMode)
             }
         }
     }
