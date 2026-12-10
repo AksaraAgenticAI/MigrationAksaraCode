@@ -58,6 +58,13 @@ class LocalChatRouteTest {
         assertEquals(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT))
         assertTrue(AdaptiveMenuRoutes.isChatGpt(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PRIMARY))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_FALLBACK))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PROVIDERS))
+        val hybrid=AdaptiveMenuRoutes.hybridDetail("openai")
+        assertTrue(AdaptiveMenuRoutes.isHybrid(hybrid))
+        assertEquals("openai",AdaptiveMenuRoutes.hybridProvider(hybrid))
+        assertEquals(AdaptiveMenuRoutes.HYBRID_PROVIDERS,AdaptiveMenuRoutes.parent(hybrid))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
     }
 
