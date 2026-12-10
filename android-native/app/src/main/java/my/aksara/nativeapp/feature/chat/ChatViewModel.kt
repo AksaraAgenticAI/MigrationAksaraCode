@@ -698,7 +698,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
                     val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
                         approve = { proposal -> awaitMcpApproval(proposal) },
-                        planSelection = if(planMcp) { instructions, data -> ChatGptTrialOwner.selectMcp(instructions,data) } else null,
+                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
                         progress = { tool, status ->
                             if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
                         })
