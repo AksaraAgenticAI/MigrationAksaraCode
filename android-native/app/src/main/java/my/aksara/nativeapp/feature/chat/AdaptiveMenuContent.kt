@@ -27,6 +27,7 @@ internal object AdaptiveMenuRoutes {
     fun isChatGpt(id:String)=id in setOf(CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS)
     const val ALIBABA="adaptive-alibaba"
     const val LOCAL="adaptive-llm"
+    const val THINKING="adaptive-thinking"
     const val FREE="adaptive-free"
     const val AGENTIC="adaptive-agentic"
     const val HYBRID_PRIMARY="hybrid-primary"
@@ -47,6 +48,7 @@ internal object AdaptiveMenuRoutes {
         CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
         LOCAL->"Aksara AI LLM"
+        THINKING->"Thinking Mode"
         FREE->"Aksara Fallback"
         AGENTIC->"Agentic AI Free"
         else->if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
@@ -84,12 +86,7 @@ internal object AdaptiveMenuRoutes {
                 }
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
                 val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
-                val statusColour=when {
-                    providerStatus.endsWith(" online") || providerStatus=="Installed" || providerStatus=="Default" || providerStatus.startsWith("Installed ·") -> AksaraSemanticColour.success
-                    providerStatus in setOf("Incoming","Checking") || providerStatus.endsWith(" ready") -> AksaraSemanticColour.information
-                    providerStatus in setOf("Interrupted","Unavailable") -> AksaraSemanticColour.warning
-                    else -> AksaraSemanticColour.secondary
-                }
+                val statusColour=AksaraSemanticColour.status(providerStatus)
                 AksaraText(providerStatus,size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour)
             }
         }
