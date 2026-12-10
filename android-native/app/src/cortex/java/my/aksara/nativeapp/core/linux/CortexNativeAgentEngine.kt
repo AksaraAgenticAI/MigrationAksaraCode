@@ -371,16 +371,74 @@ internal object CortexNativeAgentEngine {
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
-            "engineering"->listOf("bash","-c","""
-                printf '%s\n' 'Engineering runtime inventory (presence only; LSP handshake and debugger attach not verified)'
-                for tool in clangd rust-analyzer gopls typescript-language-server pyright-langserver lua-language-server kotlin-language-server gdb lldb debugpy; do
-                  if command -v "${'$'}tool" >/dev/null 2>&1; then
-                    printf '%s\t%s\n' "${'$'}tool" 'Present'
-                  else
-                    printf '%s\t%s\n' "${'$'}tool" 'Not installed'
-                  fi
-                done
-                printf '%s\n' 'Android ptrace restrictions may prevent debugging even with a debugger installed.'
+            "engineering"->listOf("python3","-I","-c","""
+                import json, os, select, shutil, subprocess, tempfile, time
+
+                tools = ("clangd", "rust-analyzer", "gopls", "typescript-language-server", "pyright-langserver", "lua-language-server", "kotlin-language-server", "gdb", "lldb", "debugpy")
+                print("Engineering runtime inventory (presence is not capability parity)")
+                for tool in tools:
+                    print(tool + "\t" + ("Present" if shutil.which(tool) else "Not installed"))
+
+                def clangd_probe():
+                    path = shutil.which("clangd")
+                    if not path:
+                        return "Not installed"
+                    proc = None
+                    try:
+                        with tempfile.TemporaryDirectory(prefix="aksara-lsp-") as work:
+                            # No project/config loading, source files, credentials or provider inference.
+                            proc = subprocess.Popen([path, "--enable-config=false", "--background-index=false"], cwd=work,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                            message = json.dumps({"jsonrpc":"2.0", "id":1, "method":"initialize",
+                                "params":{"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}}).encode()
+                            proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode() + message)
+                            proc.stdin.flush()
+                            deadline = time.monotonic() + 8
+                            buffer = b""
+                            received = 0
+                            while time.monotonic() < deadline:
+                                ready, _, _ = select.select([proc.stdout], [], [], max(0, deadline-time.monotonic()))
+                                if not ready:
+                                    break
+                                data = os.read(proc.stdout.fileno(), 4096)
+                                if not data:
+                                    break
+                                received += len(data)
+                                if received > 262144:
+                                    return "Unverified (output limit)"
+                                buffer += data
+                                while b"\r\n\r\n" in buffer:
+                                    header, payload = buffer.split(b"\r\n\r\n", 1)
+                                    lengths = [line.split(b":", 1)[1].strip() for line in header.split(b"\r\n")
+                                        if line.lower().startswith(b"content-length:")]
+                                    if len(lengths) != 1:
+                                        return "Unverified (invalid LSP framing)"
+                                    length = int(lengths[0])
+                                    if not 0 < length <= 262144:
+                                        return "Unverified (invalid LSP length)"
+                                    if len(payload) < length:
+                                        break
+                                    reply = json.loads(payload[:length])
+                                    buffer = payload[length:]
+                                    if isinstance(reply, dict) and reply.get("id") == 1:
+                                        result = reply.get("result")
+                                        if reply.get("jsonrpc") == "2.0" and "error" not in reply and isinstance(result, dict) and isinstance(result.get("capabilities"), dict):
+                                            return "Initialize response verified"
+                                        return "Unverified (initialize rejected)"
+                            return "Unverified (no initialize response)"
+                    except Exception:
+                        return "Unverified (probe could not complete)"
+                    finally:
+                        if proc is not None:
+                            try:
+                                proc.kill()
+                                proc.wait(timeout=2)
+                            except Exception:
+                                pass
+
+                print("clangd LSP: " + clangd_probe())
+                print("Other LSP servers: presence only; debugger attach not verified.")
+                print("Android ptrace restrictions may prevent debugging even with a debugger installed.")
             """.trimIndent())
             "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")
             "tools"->if(id=="hermes")listOf("bash",script,"headless",id,"tools","list") else listOf("bash",script,"headless",id,"tools","--summary")
