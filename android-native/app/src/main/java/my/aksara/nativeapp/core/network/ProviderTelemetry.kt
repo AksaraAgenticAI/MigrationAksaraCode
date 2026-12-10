@@ -60,7 +60,7 @@ internal data class ProviderTelemetryRow(
 internal object ProviderTelemetry{
     private val mutable=MutableStateFlow<Map<String,ProviderTelemetryRow>>(emptyMap())
     val state=mutable.asStateFlow()
-    private val ids=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde","byok_openai","byok_anthropic","byok_gemini","byok_deepseek","byok_openrouter","byok_groq","byok_mistral")
+    private val ids=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ovhcloud","pollinations","grexlabs","llmfaucet", "ai_horde","byok_openai","byok_anthropic","byok_gemini","byok_deepseek","byok_openrouter","byok_groq","byok_mistral")
     private val lock=Any()
     private var prefs:SharedPreferences?=null
     fun initialize(context:Context)=synchronized(lock){
