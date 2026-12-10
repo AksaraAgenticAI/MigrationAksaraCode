@@ -131,9 +131,13 @@ internal object LocalModelOperationOwner {
     }
     fun report(done:Long,total:Long){
         progress.value=done to total
-        if(total>0)NativeRuntimeBus.publish("model.progress",((done.toDouble()/total)*100).toInt().coerceIn(0,100).toString())
+        if(total>0){
+            val percent=((done.toDouble()/total)*100).toInt().coerceIn(0,100).toString()
+            if(NativeRuntimeBus.state.value.latest["model.progress"]?.status!=percent)NativeRuntimeBus.publish("model.progress",percent)
+        }
     }
     fun cancel(){job?.cancel()}
+    suspend fun cancelAndJoin(){job?.cancelAndJoin()}
 }
 
 /** Model weights are fetched only by a user gesture; navigation does not own the job. */
