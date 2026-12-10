@@ -1,16 +1,16 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.ui.graphics.Color
-import my.aksara.nativeapp.core.design.AksaraUnifiedGlass
+import my.aksara.nativeapp.core.design.AksaraSemanticColour
 
 /** Provider evidence states: READY is not proof that an inference request succeeded. */
 internal object ProviderStatusPalette {
-    val online = Color(0xff55dba2)
-    val ready = AksaraUnifiedGlass.ready
-    val waiting = Color(0xffe8bd69)
-    val offline = Color(0xffff7f86)
-    val privateStatus = Color(0xffff626d)
-    val unknown = Color(0xffaab3c4)
+    val online get() = AksaraSemanticColour.success
+    val ready get() = AksaraSemanticColour.information
+    val waiting get() = AksaraSemanticColour.warning
+    val offline get() = AksaraSemanticColour.error
+    val privateStatus get() = AksaraSemanticColour.error
+    val unknown get() = AksaraSemanticColour.status("Unverified")
 
     fun color(status: String): Color = when (status.trim().lowercase()) {
         "private", "terhad", "privasi" -> privateStatus
