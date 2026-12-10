@@ -373,8 +373,7 @@ internal object AutonomousHeadlessAgent {
             CortexAgentRuntime.detected(context,if(agent==AutonomousCore.Agent.HERMES) "hermes" else "opencode")
         else binary(root,agent)!=null
     fun preferred(task:AutonomousCore.Task):AutonomousCore.Agent =
-        if(task.kind==AutonomousCore.Kind.CODE||Regex("""\b(kod|coding|code|python|program|debug|kalkulator|aplikasi|script|website|dashboard|game|javascript|kotlin|java|rust|bash|sql|api)\b""",RegexOption.IGNORE_CASE).containsMatchIn(task.objective))
-            AutonomousCore.Agent.OPENCODE else AutonomousCore.Agent.HERMES
+        AutonomousCore.Agent.valueOf(EngineeringRoutePolicy.preferred(task.objective,task.kind==AutonomousCore.Kind.CODE).name)
 
     suspend fun runMedia(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit):File {
         run(context,task,progress,mediaId=id)
@@ -412,11 +411,10 @@ internal object AutonomousHeadlessAgent {
         if(projectId!=null)require(UUID.fromString(projectId).toString()==projectId)
         val selected=if(task.agent==AutonomousCore.Agent.AGENTIC_AUTO||media||project){
             val first=if(media||teamPlan!=null)AutonomousCore.Agent.OPENCODE else preferred(selectionTask)
-            val other=if(first==AutonomousCore.Agent.HERMES)AutonomousCore.Agent.OPENCODE else AutonomousCore.Agent.HERMES
-            if(teamPlan!=null){
-                require(available(context,root,AutonomousCore.Agent.OPENCODE)){"Team builder OpenCode tidak tersedia. Tiada fallback senyap."}
-                AutonomousCore.Agent.OPENCODE
-            }else listOf(first,other).firstOrNull{available(context,root,it)}?:error("Hermes dan OpenCode belum dipasang. Launch melalui Agentic AI dahulu.")
+            val eligible=EngineeringRoutePolicy.Engine.entries.filter{available(context,root,AutonomousCore.Agent.valueOf(it.name))}.toSet()
+            val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.Engine.valueOf(first.name),eligible,requirePreferred=teamPlan!=null)
+                ?:error(if(teamPlan!=null)"Team builder OpenCode tidak tersedia. Tiada fallback senyap." else "Hermes dan OpenCode belum dipasang. Launch melalui Agentic AI dahulu.")
+            AutonomousCore.Agent.valueOf(route.name)
         }else task.agent
         val hermes=selected==AutonomousCore.Agent.HERMES
         val python=selected==AutonomousCore.Agent.PYTHON
