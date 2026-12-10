@@ -79,6 +79,9 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
                         AksaraButton(if(reversed)"Malay" else "English",{languagePicker=if(languagePicker==2)0 else 2},Modifier.fillMaxWidth(),height=40.dp)
                     }
                 }
+                if(languagePicker!=0)AksaraGlobalSelector(listOf("Malay","English"),if((languagePicker==1)==reversed)"English" else "Malay"){choice->
+                    reversed=if(languagePicker==1)choice=="English" else choice=="Malay";languagePicker=0
+                }
                 AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
                     AksaraText("Original",Modifier.padding(12.dp),size=13f,weight=550)
                 }
