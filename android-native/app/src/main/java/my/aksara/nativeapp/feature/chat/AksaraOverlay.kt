@@ -165,7 +165,7 @@ import my.aksara.nativeapp.feature.tools.*
                             "metrics"->uiLabel("AI Performance","Prestasi A.I.")
                             else->title
                         }
-                        AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId) ?: if(kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
+                        AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId) ?: if(AdaptiveMenuRoutes.isHybrid(expandedProviderId)||kind=="thinking")localizedTitle else if(isAgenticPanel)"Agentic AI" else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else localizedTitle,onBack=requestClose)
                     }
                     when(kind) {
                         "external-home" -> {
