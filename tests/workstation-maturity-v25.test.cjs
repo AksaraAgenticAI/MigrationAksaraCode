@@ -9,7 +9,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  const c=read(cortex+'CortexPreviewScreen.kt');
  assert.ok(c.includes('AksaraAccountEntry { dialog="Settings:Account" }'));
  for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
- assert.ok(c.includes('"Cortex Hub" -> AksaraSettingsCluster'));
+ assert.ok(c.includes('"Cortex HUB" -> AksaraSettingsCluster'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
   assert.ok(c.includes('fun event(action:Int)=KeyEvent('));
@@ -20,7 +20,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('"System Monitor","Settings" -> Modifier.fillMaxWidth()'));
- assert.ok(c.includes('"Cortex Hub" -> Modifier.weight(1f,fill=false)'));
+ assert.ok(c.includes('"Cortex HUB" -> Modifier.weight(1f,fill=false)'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
  assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
  assert.ok(c.includes('clipboardItems.forEachIndexed { index,item ->'));
