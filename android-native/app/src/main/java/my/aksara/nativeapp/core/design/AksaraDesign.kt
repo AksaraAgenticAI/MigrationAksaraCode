@@ -219,14 +219,14 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
         else Modifier
-    val elevation = if(optical && depth==0 && !ime) 5.dp else 0.dp
+    val elevation = if(material==LiquidGlassRole.Floating && depth==0 && !ime && AksaraThemeState.isDefault) 5.dp else 0.dp
     Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
         if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
             } else Modifier
-            Box(Modifier.matchParentSize().then(opticalLayer).hazeEffect(haze,effectStyle))
+            Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         Box(Modifier.matchParentSize().background(tone))

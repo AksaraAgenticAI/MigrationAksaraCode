@@ -24,6 +24,7 @@ internal object NativeResourceGovernor{
     // The shared admission check already includes the low-battery predicate.
     fun parallelism(context:Context):Int=if(allowExtraWork(context))2 else 1
     fun allowExtraWork(context:Context):Boolean=allowWork(context,384L*1024*1024)
+    fun allowModelWork(context:Context,requiredAvailableBytes:Long):Boolean=requiredAvailableBytes>0&&allowWork(context,requiredAvailableBytes)
     private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
         val am=context.getSystemService(ActivityManager::class.java)
         val power=context.getSystemService(PowerManager::class.java)

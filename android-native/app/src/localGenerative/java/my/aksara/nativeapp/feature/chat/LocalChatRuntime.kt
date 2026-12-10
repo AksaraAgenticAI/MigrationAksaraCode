@@ -47,7 +47,7 @@ internal object LocalChatRuntime {
     }
 
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
-        owner.withLock {
+        GlobalModelExecution.run { owner.withLock {
             val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
             if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
                 return@withLock LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
@@ -72,5 +72,5 @@ internal object LocalChatRuntime {
                     CpuLocalInferenceEngine.unloadModel()
                 }
             }
-        }
+        } }
 }

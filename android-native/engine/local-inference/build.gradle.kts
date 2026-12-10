@@ -27,6 +27,7 @@ android {
     }
 }
 dependencies {
+    implementation(project(":engine:runtime"))
     testImplementation("junit:junit:4.13.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }

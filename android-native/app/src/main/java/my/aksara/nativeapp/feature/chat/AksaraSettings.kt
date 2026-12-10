@@ -59,10 +59,10 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded=="Audio Devices"->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi","Voice & Audio","Audio Devices")
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi","Voice & Audio","Audio Devices","Voice Models")
     AksaraGlassModal(onClose = {back()},
         preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
@@ -155,6 +155,7 @@ internal fun AksaraSettings(
                                         }
                                     }
                                 }
+                                "Voice Models" -> { VoiceModelsContent(state.busy) }
                                 "Audio Devices" -> {
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
@@ -173,6 +174,7 @@ internal fun AksaraSettings(
                                         pushToTalk=choice=="Push-to-Talk"
                                         preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
                                     }
+                                    AksaraSettingsRow("Voice Models","voice",{expanded="Voice Models"})
 
                                 }
                                 "Memori & Privasi" -> {

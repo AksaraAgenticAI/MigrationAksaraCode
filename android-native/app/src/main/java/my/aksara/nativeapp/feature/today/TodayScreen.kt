@@ -440,19 +440,16 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         if(coins.isEmpty())TodayPending(uiLabel("Prices unavailable.","Harga belum tersedia."))
                         else coins.take(3).forEach { coin ->
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                Row(Modifier.weight(.22f),
+                                Row(Modifier.weight(1f),
                                     verticalAlignment=Alignment.CenterVertically,
                                     horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                     AksaraText(todayCoinGlyph(coin.symbol),size=13f,
                                         line=16f,weight=700,color=todayGold)
                                     AksaraText(coin.symbol,size=10.5f,line=14f,weight=600)
                                 }
-                                AksaraText(money(coin.usd),Modifier.weight(.48f),
-                                    size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
-                                AksaraText(String.format(Locale.US,"%+.2f%%",coin.change24h),
-                                    Modifier.weight(.30f),size=10.4f,line=14f,
-                                    color=if(coin.change24h>=0)AksaraSemanticColour.success else AksaraSemanticColour.error,
-                                    weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
+                                AksaraText(money(coin.usd),size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
+                                Spacer(Modifier.width(8.dp))
+                                CryptoChangeText(coin.change24h,Modifier.widthIn(min=40.dp),size=10.4f)
                             }
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,

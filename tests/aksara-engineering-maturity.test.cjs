@@ -318,7 +318,7 @@ test("Composer preserves one editor, focus-driven Main Chat and Cortex measured 
 test("V39 removes second header and moves voice and adaptive entry points without engine changes",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),u=read(main+"feature/chat/AksaraSettings.kt"),r=read(main+"feature/chat/ReactiveControls.kt");
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
-  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[^\n]+\)\{open\("voice-menu"\)\}/);
+  assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[\s\S]*?onHoldFinished=[\s\S]*?\)\{open\("voice-menu"\)\}/);
   assert.match(s,/"voice"->open\("voice-permission"\)/);
   const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
   assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{\s*if\(composerThinkingOpen\|\|composerThinkingPending\)\{composerThinkingPending=false;dismissComposerThinking\(\)\}\s*else \{focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true\}/);
@@ -394,7 +394,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.doesNotMatch(repo,/indexed.singleOrNull/);
  assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
  assert.match(voice,/onClose=endSession/);
- assert.match(voice,/if\(!ended\)\{ended=true;client.close\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
+ assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
  assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking"\),endSession\)/);
  assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
  assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)/);
@@ -421,7 +421,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
- assert.match(s,/listen.stop\(\);voiceIndicator=VoiceLinkState.CONNECTING/);
+ assert.match(s,/cancelSpeech\(\);listen\.stop\(\);listeningMode=false/);
  assert.ok(search.indexOf('AksaraButton(uiLabel("New Chat"')>search.indexOf('AksaraFixedLazyPages('));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
@@ -478,15 +478,21 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 
-// The generative runtime is opt-in only; speech remains standalone.
-test("local inference is explicitly gated and speech remains outside app runtime dependency graph",()=>{
+// The app exposes the speech contract; the native Whisper library remains opt-in.
+test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
   const modules=["runtime","voice","knowledge-graph","avatar","chess"];
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
   assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);
   const gate='    if (enableLocalGenerative) implementation(project(":engine:local-inference"))';
   assert.equal(gradle.split(gate).length,2);
-  assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
+  assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:local-inference["']/);
+  assert.match(gradle,/implementation\(project\(":engine:speech-local"\)\)/);
+  const speech=read("android-native/engine/speech-local/build.gradle.kts");
+  assert.match(speech,/providers\.gradleProperty\("aksaraWhisperSource"\)\.orNull/);
+  assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
+  const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
+  assert.equal(manifest.status,"evaluation-only");
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
   for(const m of modules){
     assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);

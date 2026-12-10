@@ -711,7 +711,6 @@ const val WelcomeText = "Good to see you, curious mind."
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
     var voiceHolding by remember { mutableStateOf(false) }
     var voiceCancelling by remember { mutableStateOf(false) }
-    BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){voiceFoundation=null}
     var draft by rememberSaveable { mutableStateOf("") }
     var composerFocused by remember { mutableStateOf(false) }
     var previousComposerIme by remember { mutableStateOf(false) }
@@ -736,13 +735,57 @@ const val WelcomeText = "Good to see you, curious mind."
     val context = LocalContext.current
     val listenScope=rememberCoroutineScope()
     val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
+    val speech=remember(context){my.aksara.nativeapp.feature.voice.AksaraSpeechInput(context)}
+    var listeningMode by remember{mutableStateOf(false)}
+    var lastSpokenMessage by remember{mutableStateOf<String?>(null)}
+    var heldResult by remember{mutableStateOf<String?>(null)}
+    var holdReleased by remember{mutableStateOf(false)}
+    var holdRequested by remember{mutableStateOf(false)}
+    val currentSend by rememberUpdatedState(onSend)
+    val activeScreen by rememberUpdatedState(screenActive)
+    val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&!pluginLoading&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())
+    fun appendSpeech(text:String){
+        draft=listOf(draft.trimEnd(),text).filter{it.isNotBlank()}.joinToString(" ").take(20000)
+    }
+    fun commitHeld(text:String){
+        if(holdMaySend&&draft.isBlank()&&editingId==null&&currentSend(text))return
+        appendSpeech(text)
+    }
+    fun cancelSpeech(){speech.cancel();heldResult=null;holdReleased=false;holdRequested=false;voiceFoundation=null}
+    fun beginDictation(){
+        listen.stop();listeningMode=false
+        voiceFoundation="microphone"
+        speech.start("dictation"){text->appendSpeech(text);voiceFoundation=null}
+    }
+    val microphonePermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted&&activeScreen&&voiceFoundation=="microphone")beginDictation()
+        else if(!granted&&voiceFoundation=="microphone")voiceFoundation=null
+    }
+    fun requestDictation(){
+        if(speech.owner!=null)return
+        voiceFoundation="microphone"
+        if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)beginDictation()
+        else microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
+    }
+    BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){cancelSpeech()}
+    LaunchedEffect(screenActive){if(!screenActive){cancelSpeech();listeningMode=false;listen.stop()}}
+    LaunchedEffect(listeningMode,state.busy,state.messages.lastOrNull()?.id){
+        val latest=state.messages.lastOrNull()
+        if(listeningMode&&!state.busy&&latest?.role=="assistant"&&!latest.incomplete&&latest.id!=lastSpokenMessage){
+            lastSpokenMessage=latest.id
+            if(speech.owner==null)listen.toggle(latest.id,latest.text)
+        }
+    }
+    LaunchedEffect(speech.error){if(speech.error!=null&&holdReleased){holdReleased=false;holdRequested=false;heldResult=null}}
+    RegisterWorkspaceCancellation("Microphone",speech.owner!=null,::cancelSpeech)
+    DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
     LaunchedEffect(listen.error){listen.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()}}
     LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(listen,listenLifecycle){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)listen.stop()
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){listen.stop();cancelSpeech();listeningMode=false}
         }
         listenLifecycle.addObserver(observer)
         onDispose{listenLifecycle.removeObserver(observer);listen.stop()}
@@ -868,6 +911,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(requested: String) {
+        if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
         val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
         val value=when {
@@ -900,7 +944,8 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             return
         }
-        if(value in setOf("voice","voice-audio")) {listen.stop();voiceIndicator=VoiceLinkState.CONNECTING}
+        if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();listen.stop();listeningMode=false}
+        if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
         overlay = value
@@ -959,10 +1004,9 @@ const val WelcomeText = "Good to see you, curious mind."
         BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app").onGloballyPositioned{thinkingRootTop=it.positionInRoot().y}) {
             val viewportHeight = maxHeight
             // Flat themes retain the foreground scene; wallpaper mode keeps it out of the optical source.
-            Box(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(if(flatTheme && (focusVisible||thinkingFocusVisible)) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
-            AksaraModalFocusLayer(backdrop,thinkingFocus,Modifier.fillMaxSize())
-            Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground(focusVisible && !flatTheme)
+            Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground((focusVisible||thinkingFocusVisible) && !flatTheme)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
                 WorkspaceHeaderRow(Modifier.testTagCompat("topbar")) {
@@ -990,7 +1034,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
-                                        onListen=if(message.role=="assistant" && !message.incomplete) ({listen.toggle(message.id,message.text)}) else null,
+                                        onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I",message.text))
@@ -1105,12 +1149,17 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
+                if(listeningMode)Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    AksaraIcon("headphones",Modifier.size(16.dp),AksaraSemanticColour.primary)
+                    AksaraText("Listening Mode",Modifier.weight(1f),size=11f,color=AksaraSemanticColour.primary)
+                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=30.dp,size=10f)
+                }
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
                     radius=composerRadius,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-                    if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
+                    if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={cancelSpeech()},speech=speech,onDone={if(speech.owner=="dictation")speech.finish() else requestDictation()}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),forceExpanded=composerExpanded,
                         attachment={
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -1141,18 +1190,36 @@ const val WelcomeText = "Good to see you, curious mind."
                                         if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
-                                    if(voiceHolding) AksaraText(if(voiceCancelling)"Cancel" else "Slide to Cancel",size=11f,color=AksaraUnifiedGlass.secondary)
+                                    if(voiceHolding) AksaraText(if(voiceCancelling)"Cancel" else speech.partial.ifBlank{speech.error?:"Slide to Cancel"},size=11f,color=AksaraUnifiedGlass.secondary)
                                 }})
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Box {
-                                    ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->voiceHolding=holding;voiceCancelling=cancelling}){open("voice-menu")}
+                                    ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
+                                        voiceHolding=holding;voiceCancelling=cancelling
+                                        if(holding&&!cancelling&&!holdRequested&&speech.owner==null){
+                                            holdRequested=true;holdReleased=false;heldResult=null
+                                            listen.stop();listeningMode=false
+                                            speech.start("hold"){text->if(holdReleased){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}else heldResult=text}
+                                        }
+                                        if(cancelling){speech.cancel();heldResult=null}
+                                        if(!holding&&!holdReleased){speech.cancel();heldResult=null;holdRequested=false}
+                                    },onHoldFinished={send->
+                                        if(send&&holdRequested){
+                                            holdReleased=true
+                                            val text=heldResult
+                                            if(text!=null){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}
+                                            else if(speech.owner=="hold")speech.finish()
+                                            else{speech.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()};holdRequested=false;holdReleased=false}
+                                        }else{speech.cancel();heldResult=null;holdRequested=false;holdReleased=false}
+                                    }){open("voice-menu")}
                                     if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
                                         VoicePopover(onDismiss={overlay=null},onSelect={kind->
                                             when(kind){
                                                 "voice"->open("voice-permission")
-                                                "microphone","listen"->{overlay=null;voiceFoundation=kind}
+                                                "microphone"->{overlay=null;requestDictation()}
+                                                "listen"->{overlay=null;listeningMode=!listeningMode;lastSpokenMessage=state.messages.lastOrNull()?.id;if(!listeningMode)listen.stop()}
                                                 "notes","translation"->open("voice-foundation-"+kind)
                                             }
                                         })
@@ -1170,6 +1237,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
             }
             }
+            AksaraModalFocusLayer(scene,thinkingFocus,Modifier.fillMaxSize())
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
@@ -1195,7 +1263,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     overlay=null;messageActions=emptyList();messageActionId=null
                     if(valid)action.run()
                 })
-                else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()})
+                else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()},speech=speech,listen=listen,onUseTranscript={text->appendSpeech(text);dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.gold)
@@ -1206,7 +1274,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             AksaraButton(uiLabel("Replace","Gantikan"),{pendingTutorialDraft?.let{draft=it;editingId=null};pendingTutorialDraft=null;overlay=null},Modifier.weight(1f),height=38.dp)
                         }
                     }
-                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore=onRestore,onRestoreSession=onRestoreSession,onClear=onClear,onNewMessage={
+                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onRestore={cancelSpeech();listen.stop();listeningMode=false;onRestore()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},onClear={cancelSpeech();listen.stop();listeningMode=false;onClear()},onNewMessage={
                         if(!startingNewSession && state.loaded && !state.busy) {
                             startingNewSession=true
                             jumpScope.launch {

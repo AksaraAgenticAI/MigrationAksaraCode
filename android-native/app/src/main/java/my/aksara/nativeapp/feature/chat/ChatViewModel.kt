@@ -181,6 +181,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         // Gemini callbacks arrive off the main thread. Never store raw audio or
         // unfinished fragments; completed transcript turns are ordinary session history.
         val epoch=eraseEpoch
+        val session=state.value.sessionStarts.lastOrNull()
         viewModelScope.launch(Dispatchers.Main.immediate) {
             val messages = turns.filter { it.role in setOf("user", "assistant") && it.content.isNotBlank() }
                 .map { Message(UUID.randomUUID().toString(), it.role, it.content,
@@ -188,13 +189,27 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if (messages.isEmpty()) return@launch
             state.first { it.loaded }
             while(archiveMutation)delay(25)
-            if(epoch!=eraseEpoch)return@launch
+            if(epoch!=eraseEpoch||session!=state.value.sessionStarts.lastOrNull()||!storageReadable)return@launch
             if(BuildConfig.NATIVE_CORE_ENABLED)NativeEcosystemBridge.voiceCompleted(messages.size)
             mutable.update { it.copy(messages = it.messages + messages,
                 sessionStarts = if (it.messages.isEmpty()) (it.sessionStarts + messages.first().id).distinct() else it.sessionStarts,
                 resumedFromHistory = false) }
+            derivedContext.invalidateFingerprint()
             try { withContext(NonCancellable) { persistArchive() } }
-            catch (_: Exception) { mutable.update { it.copy(error = "Transkrip suara belum berjaya disimpan. Teks kekal di skrin.") } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { mutable.update { it.copy(error = "Transkrip suara belum berjaya disimpan. Teks kekal di skrin.") };return@launch }
+            // Only explicit owner statements, never assistant output or raw recording.
+            if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
+                val old=savedContext
+                val learned=messages.filter{it.role=="user"&&AksaraMemoryProfile.isExplicitSave(it.text)&&!NativeSemanticRetrieval.isPrivate(it.text)}
+                    .fold(old.memoryNotes){notes,message->AksaraMemoryProfile.learn(notes,message.text)}
+                if(learned!=old.memoryNotes){
+                    savedContext=AksaraContinuousLearning.sync(old.copy(memoryNotes=learned),"owner")
+                    try{persistContext();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext))}}
+                    catch(e:CancellationException){savedContext=old;throw e}
+                    catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
+                }
+            }
         }
     }
     fun setMemory(enabled: Boolean, notes: String) {

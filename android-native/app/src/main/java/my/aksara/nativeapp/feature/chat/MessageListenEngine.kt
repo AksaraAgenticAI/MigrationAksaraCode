@@ -51,7 +51,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         temp?.delete();temp=null
         focus?.let{runCatching{manager?.abandonAudioFocusRequest(it)}};focus=null
     }
-    fun toggle(id:String,source:String) {
+    fun toggle(id:String,source:String,locale:Locale=Locale("ms","MY"),localOnly:Boolean=false) {
         if(activeId==id){stop();return}
         stop();error=null
         val text=listenText(source)
@@ -70,16 +70,33 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             try {
                 // Gateway's existing Aoede endpoint has a 200-character limit.
                 // Prefer local speech for long responses to avoid dozens of cloud requests.
-                if(text.length<=200) {
+                if(!localOnly&&locale.language=="ms"&&text.length<=200) {
                     try {
                         val audio=StudioGateway.speech(text,"gemini","ms")
                         playWav(audio.bytes)
                     }catch(e:CancellationException){throw e}
-                    catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;speakLocal(text)}
-                }else speakLocal(text)
+                    catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;speakLocal(text,locale,localOnly)}
+                }else speakLocal(text,locale,localOnly)
             }catch(e:TimeoutCancellationException){if(generation==token)error="Speech engine initialization timed out"}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token)error=e.message?:"Listen unavailable"}
+            finally{if(generation==token){release();activeId=null;job=null;NativeRuntimeBus.publish("message.listen","idle")}}
+        }
+    }
+    /** Play an explicit private note through the same audio focus and release owner. */
+    fun toggleFile(id:String,file:File){
+        if(activeId==id){stop();return}
+        stop();error=null
+        if(!file.isFile){error="Audio unavailable";return}
+        val token=generation
+        val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs).setOnAudioFocusChangeListener{change->if(change<0)scope.launch{if(generation==token)stop()}}.build()
+        if(manager?.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){error="Audio focus unavailable";return}
+        focus=request;activeId=id;NativeRuntimeBus.publish("message.listen","running")
+        job=scope.launch{
+            try{playFile(file)}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){if(generation==token)error="Audio playback failed"}
             finally{if(generation==token){release();activeId=null;job=null;NativeRuntimeBus.publish("message.listen","idle")}}
         }
     }
@@ -87,6 +104,9 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         val output=File.createTempFile("aksara-listen-",".wav",app.cacheDir)
         temp=output
         withContext(Dispatchers.IO){output.writeBytes(bytes)}
+        playFile(output)
+    }
+    private suspend fun playFile(output:File){
         suspendCancellableCoroutine<Unit>{continuation->
             val p=MediaPlayer();player=p
             p.setAudioAttributes(attrs);p.setDataSource(output.absolutePath)
@@ -96,14 +116,19 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             p.prepareAsync()
         }
     }
-    private suspend fun speakLocal(text:String) {
+    private suspend fun speakLocal(text:String,locale:Locale,localOnly:Boolean) {
         val status=withTimeout(15_000L){suspendCancellableCoroutine<Int>{continuation->
             tts=TextToSpeech(app){result->if(continuation.isActive)continuation.resume(result)}
         }}
         val engine=tts?:error("Speech engine unavailable")
         check(status==TextToSpeech.SUCCESS){"Speech engine unavailable"}
         engine.setAudioAttributes(attrs)
-        check(engine.setLanguage(Locale("ms","MY"))>=TextToSpeech.LANG_AVAILABLE){"Malay speech voice unavailable"}
+        check(engine.setLanguage(locale)>=TextToSpeech.LANG_AVAILABLE){"Speech voice unavailable for "+locale.language}
+        if(localOnly){
+            val voice=engine.voices.orEmpty().filter{!it.isNetworkConnectionRequired&&it.locale.language==locale.language}.maxByOrNull{if(it.locale==locale)Int.MAX_VALUE else it.quality}
+                ?:error("Offline speech voice unavailable for "+locale.language)
+            check(engine.setVoice(voice)==TextToSpeech.SUCCESS){"Offline speech voice unavailable"}
+        }
         val limit=TextToSpeech.getMaxSpeechInputLength().coerceAtLeast(1)
         val chunks=text.chunked(limit)
         suspendCancellableCoroutine<Unit>{continuation->

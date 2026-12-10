@@ -1,0 +1,4 @@
+{
+  global: Java_my_aksara_engine_speechlocal_WhisperNative_*;
+  local: *;
+};

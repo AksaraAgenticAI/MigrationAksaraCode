@@ -79,7 +79,8 @@ test("In-app modal optics preserve wallpaper-only focus and restore flat theme s
   assert.match(chat,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
   assert.match(chat,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
   assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible && !flatTheme\)/);
-  assert.match(chat,/aksaraModalForeground\(focusVisible && !flatTheme\)/);
+  assert.match(chat,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
+  assert.match(chat,/AksaraModalFocusLayer\(scene,thinkingFocus/);
   assert.match(dashboard,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
   assert.match(cortex,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
   assert.match(voice,/val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);

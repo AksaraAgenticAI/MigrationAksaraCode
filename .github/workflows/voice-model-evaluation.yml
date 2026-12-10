@@ -1,0 +1,129 @@
+name: Voice Model Evaluation
+on:
+  pull_request:
+    paths:
+      - 'android-native/engine/speech-local/**'
+      - 'android-native/app/src/main/assets/voice-model-candidates.json'
+      - '.github/workflows/voice-model-evaluation.yml'
+      - 'android-native/ci/evaluate_qwen_voice_artifacts.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: voice-model-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  whisper-cpu-evaluation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: 2eeeba56e9edd762b4b38467bab96c2517163158
+          path: .native-src/whisper.cpp
+          persist-credentials: false
+      - name: Verify native source and build real host inference
+        run: |
+          set -euo pipefail
+          test "$(git -C .native-src/whisper.cpp rev-parse HEAD)" = "2eeeba56e9edd762b4b38467bab96c2517163158"
+          cmake -S android-native/engine/speech-local/src/main/cpp/whisper -B "$RUNNER_TEMP/whisper-host" -DWHISPER_SOURCE_DIR="$GITHUB_WORKSPACE/.native-src/whisper.cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/whisper-host" --target aksara_whisper_smoke --parallel 2
+      - name: Download and verify exact multilingual models
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/voice-models" "$RUNNER_TEMP/voice-report"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"voice-models"
+          manifest=json.loads(pathlib.Path("android-native/app/src/main/assets/voice-model-candidates.json").read_text())
+          for row in manifest["models"]:
+              if row["runtime"]!="whisper.cpp": continue
+              assert row["repo"]=="ggerganov/whisper.cpp" and row["file"] in {"ggml-base-q5_1.bin","ggml-small-q5_1.bin"}
+              assert len(row["revision"])==40 and len(row["sha256"])==64
+              url=f'https://huggingface.co/{row["repo"]}/resolve/{row["revision"]}/{row["file"]}'
+              dest=root/row["file"]
+              subprocess.run(["curl","--fail","--location","--proto","=https","--proto-redir","=https","--retry","3","--max-filesize",str(row["bytes"]),"--output",str(dest),url],check=True)
+              assert dest.stat().st_size==row["bytes"]
+              with dest.open("rb") as f: assert hashlib.file_digest(f,"sha256").hexdigest()==row["sha256"]
+          PY
+      - name: Actual CPU transcription and cancellation smoke
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+          ffmpeg -v error -i .native-src/whisper.cpp/samples/jfk.wav -ar 16000 -ac 1 -f s16le "$RUNNER_TEMP/voice-models/en.pcm"
+          espeak-ng -v ms -s 145 -w "$RUNNER_TEMP/voice-models/ms.wav" "Selamat pagi. Hari ini saya sedang menguji pengenalan suara bahasa Melayu."
+          ffmpeg -v error -i "$RUNNER_TEMP/voice-models/ms.wav" -ar 16000 -ac 1 -f s16le "$RUNNER_TEMP/voice-models/ms.pcm"
+          for model in "$RUNNER_TEMP"/voice-models/*.bin; do
+            id="$(basename "$model")"
+            /usr/bin/time -v "$RUNNER_TEMP/whisper-host/aksara_whisper_smoke" "$model" "$RUNNER_TEMP/voice-models/en.pcm" en > "$RUNNER_TEMP/voice-report/$id.en.txt" 2> "$RUNNER_TEMP/voice-report/$id.en.metrics.txt"
+            grep -Ei 'country' "$RUNNER_TEMP/voice-report/$id.en.txt"
+            /usr/bin/time -v "$RUNNER_TEMP/whisper-host/aksara_whisper_smoke" "$model" "$RUNNER_TEMP/voice-models/ms.pcm" ms > "$RUNNER_TEMP/voice-report/$id.ms.txt" 2> "$RUNNER_TEMP/voice-report/$id.ms.metrics.txt"
+            test -s "$RUNNER_TEMP/voice-report/$id.ms.txt"
+          done
+          printf '%s\n' 'Host fixture only. Malay synthetic fixture is not a device or accuracy certification. No model activation or publication.' > "$RUNNER_TEMP/voice-report/SCOPE.txt"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;29.0.13113456 cmake;3.22.1"
+      - name: Cross-compile isolated JNI for Android ARM64
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/29.0.13113456"
+          cmake -S android-native/engine/speech-local/src/main/cpp/whisper -B "$RUNNER_TEMP/whisper-arm64" -DWHISPER_SOURCE_DIR="$GITHUB_WORKSPACE/.native-src/whisper.cpp" -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/whisper-arm64" --target aksara_whisper_jni --parallel 2
+          lib="$RUNNER_TEMP/whisper-arm64/libaksara_whisper_jni.so"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$tool/llvm-readelf" -h "$lib" | grep AArch64
+          "$tool/llvm-readelf" -lW "$lib" > "$RUNNER_TEMP/voice-report/elf.txt"
+          grep -q "LOAD" "$RUNNER_TEMP/voice-report/elf.txt"
+          while read -r alignment; do ((alignment>=0x4000)); done < <(awk '$1=="LOAD"{print $NF}' "$RUNNER_TEMP/voice-report/elf.txt")
+          "$tool/llvm-nm" -D --defined-only "$lib" > "$RUNNER_TEMP/voice-report/symbols.txt"
+          grep 'Java_my_aksara_engine_speechlocal_WhisperNative_nativeTranscribe' "$RUNNER_TEMP/voice-report/symbols.txt"
+          if grep -E ' [TW] (ggml_|whisper_)' "$RUNNER_TEMP/voice-report/symbols.txt"; then exit 1; fi
+          "$tool/llvm-readelf" -d "$lib" > "$RUNNER_TEMP/voice-report/dependencies.txt"
+          if grep -E 'NEEDED.*(libggml|libwhisper|libllama)' "$RUNNER_TEMP/voice-report/dependencies.txt"; then exit 1; fi
+          sha256sum "$lib" > "$RUNNER_TEMP/voice-report/native-sha256.txt"
+          cp .native-src/whisper.cpp/LICENSE "$RUNNER_TEMP/voice-report/WHISPER-LICENSE.txt"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: Verify opt-in Android speech library packaging
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon -PaksaraWhisperSource="$GITHUB_WORKSPACE/.native-src/whisper.cpp" :engine:speech-local:assembleDebug
+          aar="engine/speech-local/build/outputs/aar/speech-local-debug.aar"
+          test -s "$aar"
+          python3 - "$aar" "$RUNNER_TEMP/voice-report/aar-contents.txt" <<'PY'
+          import sys, zipfile, pathlib
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=z.namelist()
+              assert "jni/arm64-v8a/libaksara_whisper_jni.so" in names
+              assert not any(n.endswith((".onnx",".gguf",".bin")) for n in names)
+              pathlib.Path(sys.argv[2]).write_text("\n".join(names)+"\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: voice-model-evaluation-report
+          path: ${{ runner.temp }}/voice-report/
+
+  qwen-artifact-evaluation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Recheck pinned Qwen bytes and capture tokenizer evidence
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qwen-evidence"
+          python3 android-native/ci/evaluate_qwen_voice_artifacts.py "$RUNNER_TEMP/qwen-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: qwen-voice-artifact-evidence
+          path: ${{ runner.temp }}/qwen-evidence/

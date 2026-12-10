@@ -1,0 +1,145 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.voice.AksaraSpeechInput
+import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
+import java.util.Locale
+
+@Composable internal fun LocalConversationTranslation(speech:AksaraSpeechInput,listen:MessageListenEngine){
+    val context=LocalContext.current
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    val scope=rememberCoroutineScope()
+    var leftCode by remember{mutableStateOf("ms")}
+    var rightCode by remember{mutableStateOf("en")}
+    var languageChoices by remember{mutableStateOf(listOf("ms","en"))}
+    LaunchedEffect(Unit){try{val installed=LocalVoiceTranslation.installed();languageChoices=LocalVoiceTranslation.languages.keys.filter{it in installed||it=="ms"||it=="en"}}catch(e:CancellationException){throw e}catch(_:Exception){}}
+    var picker by remember{mutableIntStateOf(0)}
+    var original by remember{mutableStateOf("")}
+    var translation by remember{mutableStateOf("")}
+    var target by remember{mutableStateOf("en")}
+    var status by remember{mutableStateOf("")}
+    var error by remember{mutableStateOf<String?>(null)}
+    var automatic by remember{mutableStateOf(false)}
+    var pendingDirection by remember{mutableStateOf<Boolean?>(null)}
+    var nextDirection by remember{mutableStateOf<Boolean?>(null)}
+    var task by remember{mutableStateOf<Job?>(null)}
+    var epoch by remember{mutableLongStateOf(0L)}
+    var awaitingPlayback by remember{mutableStateOf(false)}
+    val busy=speech.owner!=null||task?.isActive==true||listen.activeId!=null
+    fun stop(){
+        epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false
+        task?.cancel();task=null;speech.cancel();listen.stop();status=""
+    }
+    fun translate(text:String,fromRight:Boolean){
+        val generation=++epoch
+        original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null
+        val source=if(fromRight)rightCode else leftCode
+        val outputLanguage=target
+        task=scope.launch{
+            try{
+                val answer=LocalVoiceTranslation.translate(text,source,outputLanguage){status="Preparing language model"}
+                if(epoch!=generation)return@launch
+                translation=answer;status=""
+                if(automatic){
+                    nextDirection=!fromRight
+                    listen.toggle("translation",answer,voiceLocale(outputLanguage),localOnly=true)
+                    if(listen.activeId!=null)awaitingPlayback=true else {automatic=false;nextDirection=null;error=listen.error}
+                }
+            }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;error="Translation timed out";status=""}}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){if(epoch==generation){automatic=false;error="Translation unavailable. First model download requires Wi-Fi.";status=""}}
+            finally{if(epoch==generation)task=null}
+        }
+    }
+    fun start(fromRight:Boolean){
+        if(speech.owner!=null||task?.isActive==true||listen.activeId!=null)return
+        if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
+        error=null;status=""
+        if(!speech.start("translation",voiceLocale(if(fromRight)rightCode else leftCode).toLanguageTag()){text->translate(text,fromRight)})automatic=false
+    }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        val direction=pendingDirection;pendingDirection=null
+        if(granted&&direction!=null)start(direction) else {automatic=false;error="Microphone permission denied"}
+    }
+    fun request(direction:Boolean){
+        if(busy)return
+        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)start(direction)
+        else{pendingDirection=direction;permission.launch(Manifest.permission.RECORD_AUDIO)}
+    }
+    RegisterWorkspaceCancellation("Live Translation",busy||automatic,::stop)
+    DisposableEffect(lifecycle){
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)stop()}
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer);stop()}
+    }
+    LaunchedEffect(speech.error){if(speech.error!=null){automatic=false;nextDirection=null}}
+    LaunchedEffect(listen.activeId,awaitingPlayback){
+        if(awaitingPlayback&&listen.activeId==null){
+            awaitingPlayback=false
+            val direction=nextDirection;nextDirection=null
+            if(listen.error!=null){automatic=false;error=listen.error}
+            else if(automatic&&direction!=null){val generation=epoch;delay(450L);if(automatic&&epoch==generation)start(direction)}
+        }
+    }
+    val left=LocalVoiceTranslation.languages.getValue(leftCode)
+    val right=LocalVoiceTranslation.languages.getValue(rightCode)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraButton(left,{picker=if(picker==1)0 else 1},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
+        AksaraButton("",{val old=leftCode;leftCode=rightCode;rightCode=old;picker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
+        AksaraButton(right,{picker=if(picker==2)0 else 2},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
+    }
+    if(picker!=0)AksaraGlobalSelector(languageChoices.filter{it!=(if(picker==1)rightCode else leftCode)}.map{LocalVoiceTranslation.languages.getValue(it)},if(picker==1)left else right){choice->
+        val code=LocalVoiceTranslation.languages.entries.firstOrNull{it.value==choice}?.key
+        if(code!=null){if(picker==1)leftCode=code else rightCode=code};picker=0
+    }
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraText("Original",size=12f,weight=550,color=AksaraSemanticColour.secondary)
+            AksaraText(if(speech.owner=="translation")speech.partial else original,size=14f)
+        }
+    }
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraText("Translation",size=12f,weight=550,color=AksaraSemanticColour.secondary)
+            AksaraText(translation,size=16f,weight=550)
+            if(translation.isNotBlank()){
+                AksaraText("Powered by Google Translate",size=10f,color=AksaraSemanticColour.secondary)
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    AksaraButton("Read Aloud",{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},Modifier.weight(1f),height=36.dp,enabled=speech.owner==null&&task?.isActive!=true&&!automatic)
+                    AksaraButton("Copy",{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Translation",translation))},height=36.dp)
+                }
+            }
+        }
+    }
+    if(status.isNotBlank())AksaraText(status,size=11f,color=AksaraSemanticColour.information)
+    (error?:speech.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraButton(left,{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
+        AksaraButton(right,{request(true)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
+    }
+    if(speech.owner=="translation")AksaraButton("Done",speech::finish,Modifier.fillMaxWidth(),height=36.dp,enabled=!speech.stopping)
+    if(busy||automatic)AksaraButton("Stop",::stop,Modifier.fillMaxWidth(),height=36.dp)
+    else AksaraButton("Auto Conversation",{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)
+}
+
+private fun voiceLocale(code:String)=Locale.forLanguageTag(when(code){"ms"->"ms-MY";"en"->"en-US";"zh"->"zh-CN";"ta"->"ta-IN";else->code})

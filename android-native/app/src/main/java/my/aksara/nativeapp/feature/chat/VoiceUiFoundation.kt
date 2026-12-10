@@ -15,8 +15,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.voice.AksaraSpeechInput
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.BasicTextField
 
-/** Gesture state is UI-only; PR2 supplies the recording/send callbacks. */
+/** Gesture acceptance is separate from the speech input lifetime. */
 internal class VoiceHoldGesture(private val cancelDistance:Float){
     private var offset=0f
     var holding=false;private set
@@ -27,73 +32,36 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     fun cancel(){holding=false;cancelled=false;offset=0f}
 }
 
-/** PR1 presentation only. PR2 must bind permission, audio state and real callbacks.
- * No recorder, synthesized transcript, playback or network call is started by these surfaces. */
-@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton("Cancel",onCancel,height=36.dp)
-        AksaraIcon(if(kind=="microphone")"mic" else "headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-        if(kind=="microphone") VoiceIdleWaveform(Modifier.weight(1f).height(20.dp))
-        else AksaraText("Listening Mode",Modifier.weight(1f),size=13f)
-        AksaraButton(if(kind=="microphone")"Done" else "Off",onCancel,height=36.dp)
+/** The composer receives only a finalized transcript; no direct submission on Done. */
+@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
+    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraButton("Cancel",onCancel,height=36.dp)
+            AksaraIcon("mic",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+            VoiceInputWaveform(Modifier.weight(1f).height(20.dp),speech.level)
+            AksaraButton(if(speech.owner==null)"Retry" else "Done",onDone,height=36.dp,enabled=!speech.stopping)
+        }
+        if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,maxLines=2)
+        speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+    }
+}
+@Composable internal fun VoiceInputWaveform(modifier:Modifier,level:Float=0f){
+    val ink=AksaraUnifiedGlass.secondary
+    Canvas(modifier){
+        if(level<=0f)drawLine(ink,Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)
+        else drawLine(ink,Offset(0f,center.y),Offset(size.width*level,center.y),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
     }
 }
 
-/** Zero-amplitude baseline until PR2 supplies real audio levels. */
-@Composable private fun VoiceIdleWaveform(modifier:Modifier){
-    val ink=AksaraUnifiedGlass.secondary
-    Canvas(modifier){drawLine(ink,Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)}
-}
-
-@Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit){
-    var reversed by remember { mutableStateOf(false) }
-    var languagePicker by remember { mutableStateOf(0) }
+@Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit){
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(12.dp)){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
             Column(Modifier.fillMaxWidth().heightIn(max=400.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(notes){
-                AksaraText("00:00",size=30f,weight=600)
-                VoiceIdleWaveform(Modifier.fillMaxWidth().height(24.dp))
-                AksaraText("Transcript",size=14f,weight=550)
-                Spacer(Modifier.height(56.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraButton("Record",{},Modifier.weight(1f),height=40.dp,enabled=false)
-                    AksaraButton("Pause",{},Modifier.weight(1f),height=40.dp,enabled=false)
-                    AksaraButton("Stop",{},Modifier.weight(1f),height=40.dp,enabled=false)
-                }
-                AksaraButton("Save",{},Modifier.fillMaxWidth(),height=40.dp,enabled=false)
-                AksaraButton("Send to Chat",{},Modifier.fillMaxWidth(),height=40.dp,enabled=false)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton("Summary",{},Modifier.weight(1f),height=36.dp,enabled=false)
-                    AksaraButton("Key Points",{},Modifier.weight(1f),height=36.dp,enabled=false)
-                    AksaraButton("History",{},Modifier.weight(1f),height=36.dp,enabled=false)
-                }
+                VoiceNotesContent(speech,listen,onUseTranscript)
             }else{
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        AksaraButton(if(reversed)"English" else "Malay",{languagePicker=if(languagePicker==1)0 else 1},Modifier.fillMaxWidth(),height=40.dp)
-                    }
-                    AksaraButton("",{reversed=!reversed;languagePicker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp)
-                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        AksaraButton(if(reversed)"Malay" else "English",{languagePicker=if(languagePicker==2)0 else 2},Modifier.fillMaxWidth(),height=40.dp)
-                    }
-                }
-                if(languagePicker!=0)AksaraGlobalSelector(listOf("Malay","English"),if((languagePicker==1)==reversed)"English" else "Malay"){choice->
-                    reversed=if(languagePicker==1)choice=="English" else choice=="Malay";languagePicker=0
-                }
-                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
-                    AksaraText("Original",Modifier.padding(12.dp),size=13f,weight=550)
-                }
-                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
-                    AksaraText("Translation",Modifier.padding(12.dp),size=13f,weight=550)
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraButton(if(reversed)"English" else "Malay",{},Modifier.weight(1f),icon="mic",height=40.dp,enabled=false)
-                    AksaraButton(if(reversed)"Malay" else "English",{},Modifier.weight(1f),icon="mic",height=40.dp,enabled=false)
-                }
-                AksaraButton("Read Aloud",{},Modifier.fillMaxWidth(),height=36.dp,enabled=false)
-                AksaraButton("Auto Conversation",{},Modifier.fillMaxWidth(),height=36.dp,enabled=false)
+                LocalConversationTranslation(speech,listen)
             }
             }
         }

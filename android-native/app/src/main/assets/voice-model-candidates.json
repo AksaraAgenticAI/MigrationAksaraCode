@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "status": "evaluation-only",
+  "models": [
+    {
+      "id": "whisper-base-q5",
+      "name": "Whisper Base Q5",
+      "tier": "Low End · 4–8 GB RAM",
+      "runtime": "whisper.cpp",
+      "revision": "c521a4b02f422512d734391fdf08bb08c0862f68",
+      "file": "ggml-base-q5_1.bin",
+      "repo": "ggerganov/whisper.cpp",
+      "bytes": 59707625,
+      "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+      "license": "MIT"
+    },
+    {
+      "id": "whisper-small-q5",
+      "name": "Whisper Small Q5",
+      "tier": "Mid Range · 6–8 GB RAM",
+      "runtime": "whisper.cpp",
+      "revision": "c521a4b02f422512d734391fdf08bb08c0862f68",
+      "file": "ggml-small-q5_1.bin",
+      "repo": "ggerganov/whisper.cpp",
+      "bytes": 190085487,
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+      "license": "MIT"
+    },
+    {
+      "id": "qwen3-asr-06b-int8",
+      "name": "Qwen3-ASR 0.6B INT8",
+      "tier": "Flagship · 8–12 GB RAM",
+      "runtime": "sherpa-onnx",
+      "estimatedBytes": 1000000000,
+      "source": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2",
+      "status": "evaluation-only",
+      "blocker": "Immutable revision byte recheck, tokenizer digests, conversion license and actual runtime acceptance pending",
+      "reviewSource": {
+        "repository": "csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
+        "revision": "68818b2313fe77bd06f6a7c5068ff3ef59d02b8a",
+        "status": "observed-main-pointers-immutable-recheck-required",
+        "artifacts": [
+          {
+            "file": "conv_frontend.onnx",
+            "bytes": 44148281,
+            "sha256": "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e"
+          },
+          {
+            "file": "decoder.int8.onnx",
+            "bytes": 755914231,
+            "sha256": "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771"
+          },
+          {
+            "file": "encoder.int8.onnx",
+            "bytes": 182491662,
+            "sha256": "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9"
+          }
+        ],
+        "requiredTokenizer": [
+          "tokenizer/merges.txt",
+          "tokenizer/tokenizer_config.json",
+          "tokenizer/vocab.json"
+        ],
+        "upstreamBaseLicense": "Apache-2.0",
+        "licenseStatus": "export and tokenizer redistribution review pending"
+      }
+    }
+  ],
+  "runtimePins": {
+    "whisper.cpp": "2eeeba56e9edd762b4b38467bab96c2517163158",
+    "sherpa-onnx": "38016c6e0622e90bf417c35e8b47e0eb805af417"
+  }
+}

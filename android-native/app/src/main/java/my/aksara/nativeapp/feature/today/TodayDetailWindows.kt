@@ -513,16 +513,16 @@ private val reminders=listOf(
             val usd=quote?.usd ?: fallback?.usd
             val change=quote?.change24h ?: fallback?.change24h
             Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraText(asset.name+" ("+asset.symbol+")",Modifier.weight(1f),
                         size=11.5f,weight=650)
                     AksaraText(usd?.let{String.format(Locale.US,
                         if(it<0.01)"$%.6f" else if(it<1)"$%.4f" else "$%.2f",it)}
                         ?: "Harga tiada",size=10f,color=muted)
+                    if(change!=null)CryptoChangeText(change)
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     AksaraText(TodayShariahReference.status(asset.symbol)+(if(asset.sacDate.isNotBlank())" • SAC "+asset.sacDate else ""),Modifier.weight(1f),size=10.5f,color=muted)
-                    if(change!=null) AksaraText(String.format(Locale.US,"%+.2f%%",change),size=11f,color=if(change>=0)AksaraSemanticColour.success else AksaraSemanticColour.error,tabularNums=true,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                 }
                 if(asset.symbol=="MATIC")DetailNote("Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC.")
             }

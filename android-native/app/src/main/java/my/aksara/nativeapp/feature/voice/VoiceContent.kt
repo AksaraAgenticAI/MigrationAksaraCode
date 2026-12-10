@@ -113,19 +113,23 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     LaunchedEffect(client,policy){client.updateIdentity(policy)}
     LaunchedEffect(client){client.setPushToTalk(startPtt)}
     val state by client.state.collectAsStateWithLifecycle()
-    fun startVoice(){
-        if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
-        client.start()
+    var permissionError by remember {mutableStateOf<String?>(null)}
+    fun closeLive(){try{client.close()}finally{VoiceCaptureOwner.lease.release(client)}}
+    fun startVoice():Boolean{
+        if(!VoiceCaptureOwner.lease.acquire(client)){permissionError="Microphone is in use";return false}
+        return try{
+            if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
+            client.start();true
+        }catch(e:Exception){closeLive();permissionError="Could not start voice session";false}
     }
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
-    var permissionError by remember {mutableStateOf<String?>(null)}
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
-    val endSession:()->Unit={if(!ended){ended=true;client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
+    val endSession:()->Unit={if(!ended){ended=true;closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
     my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking"),endSession)
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
-            startVoice()
+            if(!startVoice())return@rememberLauncherForActivityResult
             client.refreshAudioRoute()
             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
                 results[Manifest.permission.BLUETOOTH_CONNECT]==false)
@@ -137,14 +141,14 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     DisposableEffect(owner,client){
         val observer=LifecycleEventObserver{_,event->
             when(event){
-                Lifecycle.Event.ON_STOP -> {client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
+                Lifecycle.Event.ON_STOP -> {closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
                 Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice()
-                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){client.close();permissionError="Izin mikrofon diperlukan."}
+                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){closeLive();permissionError="Izin mikrofon diperlukan."}
                 else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose{owner.lifecycle.removeObserver(observer);client.close();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
+        onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
     }
     LaunchedEffect(client){
         val required=buildList {
