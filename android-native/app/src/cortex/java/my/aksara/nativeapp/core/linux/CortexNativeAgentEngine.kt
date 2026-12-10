@@ -379,21 +379,21 @@ internal object CortexNativeAgentEngine {
                 for tool in tools:
                     print(tool + "\t" + ("Present" if shutil.which(tool) else "Not installed"))
 
-                def clangd_probe():
-                    path = shutil.which("clangd")
+                def lsp_probe(tool, args):
+                    path = shutil.which(tool)
                     if not path:
                         return "Not installed"
                     proc = None
                     try:
                         with tempfile.TemporaryDirectory(prefix="aksara-lsp-") as work:
                             # No project/config loading, source files, credentials or provider inference.
-                            proc = subprocess.Popen([path, "--enable-config=false", "--background-index=false"], cwd=work,
+                            proc = subprocess.Popen([path] + args, cwd=work,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                             message = json.dumps({"jsonrpc":"2.0", "id":1, "method":"initialize",
                                 "params":{"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}}).encode()
                             proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode() + message)
                             proc.stdin.flush()
-                            deadline = time.monotonic() + 8
+                            deadline = time.monotonic() + 4
                             buffer = b""
                             received = 0
                             while time.monotonic() < deadline:
@@ -432,11 +432,58 @@ internal object CortexNativeAgentEngine {
                         if proc is not None:
                             try:
                                 proc.kill()
-                                proc.wait(timeout=2)
+                                proc.wait(timeout=1)
                             except Exception:
                                 pass
 
-                print("clangd LSP: " + clangd_probe())
+                servers = (
+                    ("clangd", ["--enable-config=false", "--background-index=false"]),
+                    ("gopls", ["serve"]),
+                    ("rust-analyzer", []),
+                    ("typescript-language-server", ["--stdio"]),
+                    ("pyright-langserver", ["--stdio"]),
+                )
+                for tool, args in servers:
+                    print(tool + " LSP: " + lsp_probe(tool, args), flush=True)
+
+                def debugger_probe():
+                    path = shutil.which("gdb")
+                    if not path:
+                        return "Not installed"
+                    proc = None
+                    try:
+                        with tempfile.TemporaryDirectory(prefix="aksara-debug-") as work:
+                            # MI startup only: no target, attach, executable, or project commands.
+                            proc = subprocess.Popen([path, "--nx", "--quiet", "--interpreter=mi2"],
+                                cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                            proc.stdin.write(b"1-gdb-version\n2-gdb-exit\n")
+                            proc.stdin.flush()
+                            deadline = time.monotonic() + 4
+                            buffer = b""
+                            while time.monotonic() < deadline:
+                                ready, _, _ = select.select([proc.stdout], [], [], max(0, deadline-time.monotonic()))
+                                if not ready:
+                                    break
+                                data = os.read(proc.stdout.fileno(), 4096)
+                                if not data:
+                                    break
+                                buffer += data
+                                if len(buffer) > 65536:
+                                    return "Unverified (output limit)"
+                                if b"1^done" in buffer.splitlines():
+                                    return "MI version response verified"
+                            return "Unverified (no MI response)"
+                    except Exception:
+                        return "Unverified (probe could not complete)"
+                    finally:
+                        if proc is not None:
+                            try:
+                                proc.kill()
+                                proc.wait(timeout=1)
+                            except Exception:
+                                pass
+
+                print("gdb MI: " + debugger_probe(), flush=True)
                 print("Other LSP servers: presence only; debugger attach not verified.")
                 print("Android ptrace restrictions may prevent debugging even with a debugger installed.")
             """.trimIndent())
@@ -452,7 +499,7 @@ internal object CortexNativeAgentEngine {
             val running=CortexAgentRuntime.builder(context,folder,command).redirectErrorStream(true).redirectOutput(out).start()
             p=running;running.outputStream.close()
             val start=SystemClock.elapsedRealtime()
-            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
+            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
             val content=out.inputStream().use{String(it.readNBytes(64*1024),Charsets.UTF_8)}
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
             else if(running.exitValue()!=0)listOf("Inspector exit "+running.exitValue()+". Use official terminal for details.")
