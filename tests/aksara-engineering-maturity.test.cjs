@@ -478,15 +478,21 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 
-// The generative runtime is opt-in only; speech remains standalone.
-test("local inference is explicitly gated and speech remains outside app runtime dependency graph",()=>{
+// The app exposes the speech contract; the native Whisper library remains opt-in.
+test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
   const modules=["runtime","voice","knowledge-graph","avatar","chess"];
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
   assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);
   const gate='    if (enableLocalGenerative) implementation(project(":engine:local-inference"))';
   assert.equal(gradle.split(gate).length,2);
-  assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
+  assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:local-inference["']/);
+  assert.match(gradle,/implementation\(project\(":engine:speech-local"\)\)/);
+  const speech=read("android-native/engine/speech-local/build.gradle.kts");
+  assert.match(speech,/providers\.gradleProperty\("aksaraWhisperSource"\)\.orNull/);
+  assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
+  const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
+  assert.equal(manifest.status,"evaluation-only");
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
   for(const m of modules){
     assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
