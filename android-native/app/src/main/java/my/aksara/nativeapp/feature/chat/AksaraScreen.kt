@@ -684,12 +684,25 @@ const val WelcomeText = "Good to see you, curious mind."
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     var composerThinkingOpen by remember { mutableStateOf(false) }
+    var composerThinkingClosing by remember { mutableStateOf(false) }
+    val thinkingMotionAllowed=aksaraMotionAllowed()
+    fun dismissComposerThinking(){
+        if(thinkingMotionAllowed)composerThinkingClosing=true else composerThinkingOpen=false
+    }
+    LaunchedEffect(composerThinkingClosing){
+        if(composerThinkingClosing){
+            kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong())
+            composerThinkingOpen=false
+            composerThinkingClosing=false
+        }
+    }
     var thinkingAnchorBottom by remember { mutableFloatStateOf(0f) }
     var thinkingRootTop by remember { mutableFloatStateOf(0f) }
     val thinkingFocus by aksaraModalFocusProgress(composerThinkingOpen)
     val modalFocus by aksaraModalFocusProgress(overlay!=null)
     val focusVisible=overlay!=null || modalFocus>.001f
-    LaunchedEffect(focusVisible,composerThinkingOpen) { onOverlayVisibilityChange(focusVisible||composerThinkingOpen) }
+    val thinkingFocusVisible=composerThinkingOpen||thinkingFocus>.001f
+    LaunchedEffect(focusVisible,thinkingFocusVisible) { onOverlayVisibilityChange(focusVisible||thinkingFocusVisible) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
@@ -852,7 +865,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     fun open(requested: String) {
-        composerThinkingOpen=false
+        composerThinkingOpen=false;composerThinkingClosing=false
         val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
@@ -919,17 +932,17 @@ const val WelcomeText = "Good to see you, curious mind."
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
     val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen)
     LaunchedEffect(imeOpen,screenActive){
-        if(!screenActive){composerThinkingOpen=false;composerFocused=false}
+        if(!screenActive){composerThinkingOpen=false;composerThinkingClosing=false;composerFocused=false}
         else if(previousComposerIme&&!imeOpen){
             if(draft.isEmpty()&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())focus.clearFocus()
         }
         previousComposerIme=imeOpen&&screenActive
     }
-    LaunchedEffect(composerExpanded,overlay){if(!composerExpanded||overlay!=null)composerThinkingOpen=false}
+    LaunchedEffect(composerExpanded,overlay){if(!composerExpanded||overlay!=null){composerThinkingOpen=false;composerThinkingClosing=false}}
     val composerRadius by androidx.compose.animation.core.animateDpAsState(
         if(composerExpanded)20.dp else 24.dp,
         animationSpec=if(aksaraMotionAllowed())androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=600f) else androidx.compose.animation.core.snap(),label="composer radius")
-    BackHandler(enabled=screenActive&&composerThinkingOpen){composerThinkingOpen=false}
+    BackHandler(enabled=screenActive&&composerThinkingOpen){dismissComposerThinking()}
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
         // Only the actual content (and open overlays) follows the keyboard inset.
@@ -1145,9 +1158,9 @@ const val WelcomeText = "Good to see you, curious mind."
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
                 val anchorHeight=with(LocalDensity.current){(thinkingAnchorBottom-thinkingRootTop).coerceAtLeast(0f).toDp()}
                 Box(Modifier.fillMaxSize()){
-                    Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){composerThinkingOpen=false})
+                    Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
                     Column(Modifier.fillMaxWidth().height(anchorHeight.coerceAtMost(viewportHeight)).padding(horizontal=margins.horizontal).padding(top=margins.top,bottom=8.dp),verticalArrangement=Arrangement.Bottom){
-                        ComposerThinkingPopover(state,onRefresh,onDismiss={composerThinkingOpen=false},onMode={onMode(it);composerThinkingOpen=false},modifier=Modifier.fillMaxWidth())
+                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode={onMode(it);dismissComposerThinking()},modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing)
                     }
                 }
             }
