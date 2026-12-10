@@ -568,7 +568,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(_:LinkageError){derivedContext.resetEngine();planHistory=previous}
                     }
                     val input=ChatGptPlanRouting.input(question,planHistory,notes,useMemory,state.value.mode,
-                        web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null)
+                        web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
+                        capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "")
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
@@ -603,14 +604,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
                                         else ChatGptTrialOwner.respondTurn(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
-                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);deltas.trySend(delta)}})
+                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);if(!planWeb)deltas.trySend(delta)}})
                                         val turn=response.second
                                         check(turn.calls.isEmpty()){"Unexpected unfinished tool exchange"}
                                         val webVerified=planWeb&&turn.webCompleted&&turn.sources.isNotEmpty()
-                                        val unavailable=planWeb&&!webVerified
+                                        val unavailable=planWeb&&!webVerified||planSkill&&!planWeb&&turn.localTools.isEmpty()
                                         val audit=mapOf("Access mode" to "ChatGPT Plus","Reasoning request" to (effort?:"model default"))+
                                             turn.usage.mapKeys{(key,_)->"Usage "+key}.mapValues{(_,value)->value.toString()}
-                                        ChatEvent.Done(if(unavailable)"Carian web tidak disahkan. Tiada sumber akan direka." else turn.text,
+                                        ChatEvent.Done(if(unavailable)if(planWeb)"Carian web tidak disahkan. Tiada sumber akan direka." else "Katalog kemahiran belum dapat disahkan." else turn.text,
                                             "chatgpt_plan",if(webVerified)turn.sources else emptyList(),model=response.first,
                                             researchStatus=if(unavailable)"native_unavailable" else if(webVerified)"web_search" else "",
                                             toolsUsed=turn.localTools+if(webVerified)listOf("openai_web_search") else emptyList(),
@@ -779,7 +780,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // MCP extends the existing native path after local tool precedence.
                 if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/") &&
                     (personalSession == null || personalSession.publicResearchAllowed)) {
-                    val planMcp=planSelected&&personalSession==null&&McpChatTools.explicitRequest(question)&&
+                    val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&McpChatTools.explicitRequest(question)&&
                         withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
                     val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
                         approve = { proposal -> awaitMcpApproval(proposal) },
@@ -1021,7 +1022,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId)
-                if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.copy(audit=v.nativeTrace.audit+("Fallback from" to "ChatGPT Plus")))}
+                if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "connecting") }
@@ -1034,7 +1035,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted })
                 val finished=transportOutcome.finished
                 if(planFallback&&finished!=null&&activeRequestId==requestId)mutable.update{v->v.copy(messages=v.messages.map{m->
-                    if(m.id==assistant.id)m.copy(fallbackUsed=true)else m})}
+                    if(m.id==assistant.id)m.copy(fallbackUsed=true)else m},nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
                     contextReadable && !publicOnly && effective == null && documentText.isBlank() &&
                     !hasPlugin && episode == null && activeRequestId == requestId) {
