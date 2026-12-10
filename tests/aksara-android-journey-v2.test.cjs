@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Ekosistem Aksara"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "a4b457f7";
-const cortexChapterFingerprint = "10424f84";
+const chapterFingerprint = "9a28f510";
+const cortexChapterFingerprint = "93bebe25";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -72,8 +72,8 @@ test("Android Journey retains Shared Brain V14 30 chapter titles, revised maturi
   assert.match(rows[6].answer,/aksara-browser/);
   assert.ok(rows[0].answer.includes("Shaiful Ridhwan"));
   assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
-  assert.match(rows[14].answer,/Adaptive Thinking/);
-  assert.match(rows[14].answer,/bukan High Thinking/);
+  for(const name of ["Quick Thinking","Autonomous","Deep Reasoning"]) assert.ok(rows[14].answer.includes(name),name);
+  assert.match(rows[14].answer,/nama lama mod pemikiran/);
   assert.match(rows[28].answer,/Web Reader/);
   assert.match(rows[28].answer,/Crawler/);
   assert.match(rows[28].answer,/AI Horde queue/);
