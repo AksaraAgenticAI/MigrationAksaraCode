@@ -1023,12 +1023,13 @@ const val WelcomeText = "Good to see you, curious mind."
                                     }
                                 }
                             }
-                            if(state.messages.isNotEmpty() && (state.nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
+                            val nextJourney=if(state.messages.lastOrNull()?.model=="local-philosophy-quote") "Quote Filsafat" else state.nextJourney
+                            if(state.messages.isNotEmpty() && (nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalAlignment=Alignment.CenterVertically
                             ) {
-                                if(state.nextJourney!=null) AksaraButton(state.nextJourney,{onJourney(state.nextJourney)},
+                                if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)},
                                     Modifier.weight(1f),size=11f,height=37.dp,radius=999.dp,leadingText="↗")
                                 else Spacer(Modifier.weight(1f))
                                 if(!autoFollow && list.canScrollForward) AksaraButton(
