@@ -20,6 +20,22 @@ class CortexGitHubControllerTest {
     }
 
     @Test
+    fun rejectsFalsePositiveAndDoesNotEchoCredentialOutput() {
+        assertEquals("Disconnected",CortexGitHubStatusParser.parse("not Logged in to github.com account fake",0).state)
+        val failure=CortexGitHubStatusParser.parse("token SECRET",1)
+        assertTrue(!failure.detail.contains("SECRET"))
+        assertEquals("Disconnected",CortexGitHubStatusParser.parse("Logged in to github.com",0).state)
+        assertTrue(!CortexGitHubStatusParser.validPart("--help"))
+        assertTrue(!CortexGitHubStatusParser.validPart(".."))
+    }
+    @Test
+    fun repositoryRequiresMatchingEvidence() {
+        val result="""{"nameWithOwner":"owner/repo","visibility":"PUBLIC","viewerPermission":"READ"}"""
+        assertEquals("Connected",CortexGitHubStatusParser.repository(result,0,"owner/repo").state)
+        assertEquals("Unverified",CortexGitHubStatusParser.repository(result,0,"owner/other").state)
+        assertEquals("Unverified",CortexGitHubStatusParser.repository("not json",0,"owner/repo").state)
+    }
+    @Test
     fun parserDistinguishesLoginAndLogout() {
         val login = CortexGitHubStatusParser.parse("Logged in to github.com account AksaraAgenticAI (keyring)", 0)
         assertEquals("Connected", login.state)
