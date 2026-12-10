@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 
 @Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit){
     var reversed by remember { mutableStateOf(false) }
+    var languagePicker by remember { mutableStateOf(0) }
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(12.dp)){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
@@ -69,11 +72,11 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             }else{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        AksaraText(if(reversed)"English" else "Malay",size=14f,weight=550)
+                        AksaraButton(if(reversed)"English" else "Malay",{languagePicker=if(languagePicker==1)0 else 1},Modifier.fillMaxWidth(),height=40.dp)
                     }
-                    AksaraButton("Swap",{reversed=!reversed},height=36.dp)
+                    AksaraButton("",{reversed=!reversed;languagePicker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp)
                     Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        AksaraText(if(reversed)"Malay" else "English",size=14f,weight=550)
+                        AksaraButton(if(reversed)"Malay" else "English",{languagePicker=if(languagePicker==2)0 else 2},Modifier.fillMaxWidth(),height=40.dp)
                     }
                 }
                 AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
