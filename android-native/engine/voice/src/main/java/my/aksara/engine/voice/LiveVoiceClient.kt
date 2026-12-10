@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.*
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.media.audiofx.AutomaticGainControl
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -49,6 +50,7 @@ data class VoiceState(
     val micLevel: Float = 0f,
     val echoCancellation: Boolean = false,
     val noiseSuppression: Boolean = false,
+    val automaticGainControl: Boolean = false,
     val captureFrameMs: Int = 40
 )
 
@@ -110,6 +112,7 @@ class LiveVoiceClient(
     private var outputTrack: AudioTrack? = null
     private var echo: AcousticEchoCanceler? = null
     private var noise: NoiseSuppressor? = null
+    private var gain: AutomaticGainControl? = null
     private val manager = context.getSystemService(AudioManager::class.java)
     private var focus: AudioFocusRequest? = null
     private var previousMode: Int? = null
@@ -145,7 +148,7 @@ class LiveVoiceClient(
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
             microphoneDevice = "Belum disahkan", outputDevice = "Belum disahkan", routeWarning = "",
             routes = emptyList(), selectedRouteId = null, talkHeld = false, micLevel = 0f,
-            echoCancellation = false, noiseSuppression = false)
+            echoCancellation = false, noiseSuppression = false, automaticGainControl = false)
         connect()
     }
 
@@ -536,8 +539,13 @@ class LiveVoiceClient(
         preferMatchedMicrophone()
         if (AcousticEchoCanceler.isAvailable()) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
         if (NoiseSuppressor.isAvailable()) noise = runCatching { NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
+        if (AutomaticGainControl.isAvailable()) gain = runCatching {
+            AutomaticGainControl.create(input.audioSessionId)?.also { effect ->
+                try { effect.enabled = true } catch (e: Exception) { effect.release(); throw e }
+            }
+        }.getOrNull()
         mutable.value = mutable.value.copy(echoCancellation = echo?.enabled == true,
-            noiseSuppression = noise?.enabled == true)
+            noiseSuppression = noise?.enabled == true, automaticGainControl = gain?.enabled == true)
         val minOutput = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minOutput > 0) { "PCM 24 kHz tidak disokong." }
         val playbackAttrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -676,6 +684,8 @@ class LiveVoiceClient(
         runCatching { recorder?.stop() }; runCatching { recorder?.release() }; recorder = null
         runCatching { echo?.release() }; echo = null
         runCatching { noise?.release() }; noise = null
+        runCatching { gain?.release() }; gain = null
+        mutable.value = mutable.value.copy(echoCancellation=false,noiseSuppression=false,automaticGainControl=false,micLevel=0f)
         playbackGeneration.incrementAndGet()
         packetQueue.close()
         playbackJob?.cancel(); playbackJob = null
@@ -927,6 +937,6 @@ class LiveVoiceClient(
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
             microphoneDevice="Belum disahkan",outputDevice="Belum disahkan",routeWarning="",
             routes=emptyList(),selectedRouteId=null,talkHeld=false,micLevel=0f,
-            echoCancellation=false,noiseSuppression=false)
+            echoCancellation=false,noiseSuppression=false,automaticGainControl=false)
     }
 }
