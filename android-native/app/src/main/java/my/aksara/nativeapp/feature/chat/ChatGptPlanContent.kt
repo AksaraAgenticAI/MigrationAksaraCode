@@ -168,13 +168,14 @@ internal object ChatGptTrialOwner {
             val active=current()
             val ready=ChatGptPlanTrial.refreshModels(active)
             val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
-            val retain=enabled&&model==chosen&&model.isNotBlank()
+            val previousModel=chosen
+            val retain=enabled&&model==previousModel&&model.isNotBlank()
             // Do not silently change the active model if it disappears from the catalog.
             if(enabled&&!retain){
                 save(snapshot.replace(ready,model,false,"Selected model unavailable"))
             }else {
                 save(snapshot.replace(ready,model,retain,blocked))
-                if(blocked.isNotBlank()&&model.isNotBlank()&&model==chosen&&ready.permitted)
+                if(blocked.isNotBlank()&&model.isNotBlank()&&model==previousModel&&ready.permitted)
                     validateAndActivate(ready,model)
             }
         }
