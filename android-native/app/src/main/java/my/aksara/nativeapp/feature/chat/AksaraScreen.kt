@@ -389,6 +389,7 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     var ambientIsland by remember { mutableStateOf<String?>(null) }
     val ambientProfile=AmbientProfile.derive(state)
+    val latestAmbientProfile by rememberUpdatedState(ambientProfile)
     val dashboardFocus by aksaraModalFocusProgress(todayOpen)
     val dashboardFocusVisible=todayOpen || dashboardFocus>.001f
     // Do not recompose the whole pager for each IME animation pixel.
@@ -398,14 +399,14 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboardOpen by remember(imeDensity,pagerImeInsets) {
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
-    LaunchedEffect(ambientEpoch,state.loaded,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp!=null,pendingRemoteSelection.isNotEmpty(),attachmentLoading,keyboardOpen,liveActivity.isEmpty(),ambientProfile) {
+    LaunchedEffect(ambientEpoch,state.loaded,currentPage,todayOpen,overlayVisible,islandOpen,cameraVisionOpen,pendingMcp!=null,pendingRemoteSelection.isNotEmpty(),attachmentLoading,keyboardOpen,liveActivity.isEmpty()) {
         ambientIsland=null
         if(ambientEpoch<=0L||!state.loaded||currentPage!=chatPage||todayOpen||overlayVisible||islandOpen||
             cameraVisionOpen||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||attachmentLoading||keyboardOpen||liveActivity.isNotEmpty())return@LaunchedEffect
         ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             try{
                 while(true){
-                    val message=vm.ambient.nextIsland(ambientEpoch,ambientProfile)
+                    val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile)
                     if(message!=null){
                         ambientIsland=message
                         kotlinx.coroutines.delay(6_000L)
