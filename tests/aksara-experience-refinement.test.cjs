@@ -82,11 +82,14 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  audit('android-native/app/src/main/java');
  audit('android-native/app/src/cortex/java');
 });
-test('Thinking uses two distinct panels, original icons, shared provider access and wallpaper focus',()=>{
+test('Thinking uses one shared provider panel, nested mode selection and wallpaper focus',()=>{
  const thinking=read(chat+'NativeThinkingContent.kt'),screen=read(chat+'AksaraScreen.kt');
  const popup=thinking.slice(thinking.indexOf('fun ComposerThinkingPopover'));
- assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,2);
- assert.match(popup,/AksaraText\("Thinking Mode",Modifier.align\(Alignment.CenterHorizontally\)/);
+ assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,1);
+ assert.match(popup,/AksaraText\("Adaptive AI",Modifier.align\(Alignment.CenterHorizontally\)/);
+ const access=read(chat+"PersonalProviderContent.kt");
+ assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
+ assert.match(access,/onMode\(id\);onExpandedChange\(""\)/);
  assert.match(popup,/AdaptiveAccessContent\(state,onRefresh,expandedId/);
  assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier.size\(32.dp\),tint\)/);
  assert.doesNotMatch(thinking,/thinkingModeDescription|AksaraGlobalSelector|textOnly/);
@@ -102,10 +105,12 @@ test('Approved UI label removals and centered voice headings remain enforced',()
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
  assert.match(quote,/AksaraButton\(name,\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
- for(const label of ['Communication device','Captions','Microphone mode']){
+ for(const label of ['Captions','Microphone Mode']){
   assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("'+label+'"'),label);
  }
  assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
+ assert.match(settings,/"Audio Devices" -> \{\s*my\.aksara\.nativeapp\.feature\.voice\.VoiceAudioDeviceSettings\(\)/);
+ assert.match(settings,/"Voice & Audio" -> \{\s*VoiceModelsContent\(state\.busy\)/);
 });
 
 test('Quote continuation is visible for restored and newly selected quote messages without creating fake turns',()=>{
