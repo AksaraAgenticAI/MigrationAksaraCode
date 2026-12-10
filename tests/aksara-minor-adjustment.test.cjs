@@ -46,7 +46,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(customize, /controller\.theme\("dark"\)/);
   assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
   assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
-  assert.match(design, /Color\(0x661C2632\)/);
+  assert.match(design, /Color\(0x66262626\)/);
   assert.match(design, /Color\(255,247,224,9\)/);
 });
 
