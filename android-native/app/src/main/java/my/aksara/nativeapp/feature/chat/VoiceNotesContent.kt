@@ -32,10 +32,32 @@ import java.util.Date
     var pending by remember{mutableStateOf<String?>(null)}
     var status by remember{mutableStateOf<String?>(null)}
     var saving by remember{mutableStateOf(false)}
+    var transcriptionJob by remember{mutableStateOf<Job?>(null)}
+    var pendingAudio by remember{mutableStateOf<java.io.File?>(null)}
+    var transcriptionEpoch by remember{mutableLongStateOf(0L)}
     var elapsed by remember{mutableLongStateOf(0L)}
     var level by remember{mutableFloatStateOf(0f)}
-    val idle=recorder.phase=="idle"&&speech.owner==null&&!saving
-    fun stopAll(){pending=null;recorder.cancel();speech.cancel();listen.stop()}
+    val idle=recorder.phase=="idle"&&speech.owner==null&&!saving&&transcriptionJob==null&&pendingAudio==null
+    fun stopAll(){pending=null;pendingAudio=null;transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;recorder.cancel();speech.cancel();listen.stop()}
+    fun transcribeFile(file:java.io.File){
+        if(!VoiceFileTranscription.eligible(file)){status="Cloud transcription unavailable or file exceeds 3.6 MB";return}
+        listen.stop();pendingAudio=file
+    }
+    fun confirmTranscription(){
+        val file=pendingAudio?:return
+        pendingAudio=null
+        val generation=++transcriptionEpoch
+        transcriptionJob=scope.launch{
+            status="Transcribing with Groq"
+            try{
+                val result=VoiceFileTranscription.transcribe(file,consented=true)
+                if(generation==transcriptionEpoch){transcript=result;showHistory=false;status="Transcribed by Groq"}
+            }catch(e:TimeoutCancellationException){if(generation==transcriptionEpoch)status="Transcription timed out"}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){if(generation==transcriptionEpoch)status="Transcription unavailable; audio retained"}
+            finally{if(generation==transcriptionEpoch)transcriptionJob=null}
+        }
+    }
     fun begin(mode:String){
         if(recorder.phase!="idle"||speech.owner!=null||saving)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return
@@ -61,6 +83,19 @@ import java.util.Date
     LaunchedEffect(recorder.phase){
         while(true){elapsed=recorder.elapsedMs;level=recorder.level;if(recorder.phase!="recording")break;delay(100L)}
     }
+    if(pendingAudio!=null){
+        AksaraText("Send this audio file to the Aksara gateway and Groq for transcription? The file leaves your device. No chat history or memory is included.",size=13f)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraButton("Cancel",{pendingAudio=null},Modifier.weight(1f),height=40.dp)
+            AksaraButton("Allow & Transcribe",::confirmTranscription,Modifier.weight(1f),height=40.dp)
+        }
+        return
+    }
+    if(transcriptionJob!=null){
+        AksaraText(status?:"Transcribing",size=13f)
+        AksaraButton("Cancel",{transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
+        return
+    }
     if(showHistory){
         AksaraButton("Back to Note",{listen.stop();showHistory=false},height=36.dp)
         if(history.isEmpty())AksaraText("No saved notes",size=12f,color=AksaraSemanticColour.secondary)
@@ -70,6 +105,7 @@ import java.util.Date
                 if(note.transcript.isNotBlank())AksaraText(note.transcript,size=12f,maxLines=4)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)"Stop" else "Play",{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
+                    if(note.hasAudio)AksaraButton("Transcribe",{store.audio(note)?.let(::transcribeFile)},height=36.dp)
                     if(note.transcript.isNotBlank())AksaraButton("Use",{listen.stop();transcript=note.transcript;showHistory=false},height=36.dp)
                     AksaraButton("Delete",{listen.stop();scope.launch{withContext(Dispatchers.IO){store.delete(note)};refresh()}},height=36.dp)
                 }
@@ -90,6 +126,7 @@ import java.util.Date
             AksaraButton("Discard audio",{listen.stop();recorder.cancel()},height=36.dp,enabled=!saving)
         }
     }
+    if(recorder.file!=null&&recorder.phase=="idle")AksaraButton("Transcribe audio",{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     AksaraText("Transcript",size=14f,weight=550)
     BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=!saving)
     AksaraButton("Dictate transcript",{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
