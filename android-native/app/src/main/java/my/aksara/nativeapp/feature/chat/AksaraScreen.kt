@@ -398,6 +398,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         kotlinx.coroutines.delay(6_000L)
                         ambientIsland=null
                     }
+                    vm.ambient.refreshDashboardIfDue()
                     kotlinx.coroutines.delay(15_000L)
                 }
             }finally{ambientIsland=null}
