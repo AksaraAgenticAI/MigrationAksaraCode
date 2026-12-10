@@ -37,7 +37,7 @@ internal val AksaraHubDestinations=listOf(
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){
         Box(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding)){
             AksaraModalPages(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp),enabled=false){
-                AksaraDialogHeader("Aksara Hub",onClose)
+                AksaraDialogHeader("Aksara HUB",onClose)
                 Spacer(Modifier.height(10.dp))
                 AksaraSettingsCluster {
                     AksaraHubDestinations.forEach{destination->
