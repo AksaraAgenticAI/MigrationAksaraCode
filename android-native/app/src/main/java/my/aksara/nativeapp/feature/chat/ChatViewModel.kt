@@ -1043,7 +1043,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     publicOnly, personalSession != null, effective, documentText, hasPlugin, nativeEligible,
                     semanticResolved, episode != null, assistant.id, pending,
                     isCurrentRequest = { activeRequestId == requestId },
-                    elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted })
+                    elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
+                    finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
+                        ChatGptTrialOwner.blocked.isBlank()&&withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                        { observation ->
+                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.isEmpty()&&
+                                observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
+                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen)else null
+                            if(handoff==null)observation else try{
+                                mutable.update{it.copy(responsePhase="connecting")}
+                                val (model,turn)=withTimeoutOrNull(35_000L){ChatGptTrialOwner.respondTurn(handoff)}?:throw java.io.IOException("Synthesis timed out")
+                                if(turn.calls.isNotEmpty()||turn.text.isBlank())observation else observation.copy(reply=turn.text+
+                                    "\n\nBerdasarkan analisis lampiran daripada "+observation.provider+".",
+                                    provider="chatgpt_plan",model=model,nativeAudit=observation.nativeAudit+
+                                        mapOf("Access mode" to "ChatGPT Plus","Delegated observation provider" to observation.provider,
+                                            "Delegated observation model" to observation.model,"Raw attachment shared with ChatGPT" to "No"))
+                            }catch(e:CancellationException){throw e}catch(_:Exception){observation}
+                        }
+                    }else null)
                 val finished=transportOutcome.finished
                 if(planFallback&&finished!=null&&activeRequestId==requestId)mutable.update{v->v.copy(messages=v.messages.map{m->
                     if(m.id==assistant.id)m.copy(fallbackUsed=true)else m},nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
