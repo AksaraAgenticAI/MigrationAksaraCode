@@ -439,6 +439,9 @@ internal object AutonomousHeadlessAgent {
             if(python)listOf("-I","-u","-c",task.objective)else if(hermes)listOf("-z",prompt)else listOf("run","--agent",if(media||project||buildAllowed)"build" else "plan")+formatArgs+listOf(prompt)
         var process:Process?=null
         val step=if(python)"autonomous.python" else if(hermes)"autonomous.hermes" else "autonomous.opencode"
+        val engineId=step.substringAfterLast('.')
+        val executionStart=SystemClock.elapsedRealtime()
+        var outcome="failed"
         try{
             if(task.inlineInput!=null&&(project||media)){
                 progress("autonomous.input","running")
@@ -455,6 +458,7 @@ internal object AutonomousHeadlessAgent {
                 put("PROOT_L2S_DIR",l2s.absolutePath);put("TMPDIR","/tmp")
             }
             val running=AutonomousProcessSupervisor.track(pb.start(),if(python)"Python" else if(hermes)"Hermes" else "OpenCode");process=running;running.outputStream.close()
+            NativeRuntimeBus.publishHeadlessState(engineId,"running")
             val start=SystemClock.elapsedRealtime()
             var resourceChecked=start
             val events=if(observeOpenCode)AutonomousOpenCodeProgress()else null
@@ -504,6 +508,7 @@ internal object AutonomousHeadlessAgent {
                 progress("autonomous.project.bundle","running")
                 AutonomousAgentBundle.export(context,requireNotNull(projectId),folder,task.objective,reviewPassed)
                 progress("autonomous.project.bundle",if(reviewPassed==false)"partial" else "returned")
+                outcome=if(reviewPassed==false)"partial" else "ok"
                 return@withContext if(reviewPassed==false)"Bundle projek tersedia, tetapi review agent belum lulus." else "Bundle projek disahkan secara struktur."
             }
             if(media){
@@ -511,16 +516,19 @@ internal object AutonomousHeadlessAgent {
                 progress("autonomous.verify","running")
                 importMedia(context,requireNotNull(mediaId),folder,task.objective)
                 progress("autonomous.verify","returned")
+                outcome="ok"
                 return@withContext "MP4 disahkan."
             }
             val result=stdout.readText().trim().ifBlank{if(python)"Python selesai (exit 0); tiada stdout." else error("Agent tidak mengembalikan hasil.")}
             require(result.isNotBlank()&&result.length<=100_000)
             progress(step,"returned")
+            outcome="ok"
             result
-        }catch(e:CancellationException){progress(step,"cancelled");throw e}
+        }catch(e:CancellationException){outcome="cancelled";progress(step,"cancelled");throw e}
         catch(e:Exception){progress(step,"unavailable");throw e}
         finally{
             AutonomousProcessSupervisor.release(process)
+            if(process!=null)NativeRuntimeBus.publishHeadlessState(engineId,outcome,SystemClock.elapsedRealtime()-executionStart)
             stdout.delete();stderr.delete()
             if(task.inlineInput!=null&&(project||media))AutonomousInlineInput.clean(folder)
             // Agent-created files are deliberately kept in its own workspace, never implicitly imported.
