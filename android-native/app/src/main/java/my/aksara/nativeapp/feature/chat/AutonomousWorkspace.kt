@@ -144,7 +144,7 @@ internal object AutonomousWorkspace {
         val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
         val installed=if(cortex)my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context) else my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.installed(context)
         return buildString{
-            append("Aksara Unified Execution Engine · existing Autonomous Workspace\nNative image resize: /agent resize image: 1024 px (one local JPEG/PNG/WebP; no Cortex or model inference required). Runtime acceptance pending.\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
+            append("Aksara Unified Execution Engine · existing Autonomous Workspace\nNative image resize: /agent resize image: 1024 px (one local JPEG/PNG/WebP; no Cortex or model inference required). Local extracted-document export: /agent export attached text as pdf (or docx/txt); text only, no layout fidelity or full-document extraction claim. Runtime acceptance pending.\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
             append(if(cortex)"Cortex Ubuntu: " else "Kali: ").append(if(installed)"installed" else "not installed").append("\n")
             append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
             append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
