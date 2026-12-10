@@ -23,6 +23,20 @@ class ChatGptPlanRoutingTest {
         assertTrue(input.contains("a quiet morning"))
         assertTrue(input.contains("careful"))
     }
+    @Test fun identityAndLocalToolPrivacyArePreserved(){
+        val history=listOf(row("1","user","device status"),row("2","assistant","local-device-marker").copy(provider="aksara_local"),
+            row("3","user","Ingat kod ujian aku: AKSARA-7291."),row("4","assistant","Baik, kod itu diterima."),
+            row("5","user","Kenapa manusia bermimpi?"),row("6","assistant","Otak masih aktif semasa tidur."))
+        val input=ChatGptPlanRouting.input("Apakah kod ujian yang aku berikan tadi?",history,"",true,"adaptive").toString()
+        assertTrue(input.contains("Shaiful Ridhwan"))
+        assertTrue(input.contains("Bahasa Melayu Malaysia"))
+        assertTrue(input.contains("AKSARA-7291"))
+        assertFalse(input.contains("local-device-marker"))
+        assertFalse(input.contains("device status"))
+    }
+    @Test fun explicitArchiveRecallDoesNotUsePlanTextRoute(){
+        assertFalse(ChatGptPlanRouting.eligible("ingat sesi lama: kod ujian"))
+    }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()
         assertFalse(input.contains("hidden-note"));assertFalse(input.contains("other-note"))
