@@ -172,7 +172,7 @@ internal object AmbientSelection {
     }
 }
 
-/** No location request or network I/O: use only fresh existing Dashboard data and authorized context. */
+/** Cache reader plus foreground-only refresh via the existing Dashboard repository. */
 internal object AmbientContextReader {
     /** Reuse Dashboard transport and TTLs. No new permission, active GPS or unrelated feeds. */
     suspend fun refresh(context:Context)=coroutineScope {
@@ -194,9 +194,9 @@ internal object AmbientContextReader {
                 last
             }else null
         }
-        val weather=async{if(location!=null&&hasTodayLocationPermission(context))repository.weather(location)}
+        val weather=async{if(location!=null&&hasTodayLocationPermission(context))repository.weather(location);Unit}
         val prayer=async{if(manual!=null)repository.prayerByZone(manual)
-            else if(location!=null&&hasTodayLocationPermission(context))repository.prayer(location)}
+            else if(location!=null&&hasTodayLocationPermission(context))repository.prayer(location);Unit}
         weather.await();prayer.await()
         Unit
     }
