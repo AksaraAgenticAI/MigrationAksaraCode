@@ -49,7 +49,7 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V13 30 chapter titles, revised maturity answers and ten native-only extras", () => {
+test("Android Journey retains Shared Brain V14 30 chapter titles, revised maturity answers and ten native-only extras", () => {
   const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
   assert.equal(rows.length,40);
   assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
@@ -203,7 +203,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
 });
 
-test("Shared Brain V13 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
+test("Shared Brain V14 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  assert.match(brain,/const REVISION=13/);
@@ -216,12 +216,12 @@ test("Shared Brain V13 matches the live Adaptive AI roster and merged P2.5 capab
  assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
 });
 
-test("Gemini Live voice assets inherit Shared Brain V13 without inheriting chat tool permissions",()=>{
+test("Gemini Live voice assets inherit Shared Brain V14 without inheriting chat tool permissions",()=>{
  const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
  assert.match(script,/aksara-shared-brain/);
  for(const mode of ["cahaya","gelap"]){
   const voice=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/voice-web-brain-"+mode+".txt"),"utf8");
-  assert.match(voice,/AKSARA SHARED BRAIN V13/);
+  assert.match(voice,/AKSARA SHARED BRAIN V14/);
   assert.match(voice,/BATAS VOICE GEMINI LIVE/);
   assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
  }
