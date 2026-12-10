@@ -105,7 +105,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             } else AksaraButton("Back",{configureHybrid=false},Modifier.fillMaxWidth(),height=32.dp)
         }
         when {
-            expandedId==AdaptiveMenuRoutes.CHATGPT -> ChatGptPlanContent(state.busy)
+            AdaptiveMenuRoutes.isChatGpt(expandedId) -> ChatGptPlanContent(state.busy,expandedId,onExpandedChange)
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText("Incoming",size=15f,weight=600)
             }
