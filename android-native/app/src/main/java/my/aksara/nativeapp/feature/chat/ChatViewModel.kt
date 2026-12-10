@@ -344,8 +344,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false
         }
         val hasPlugin=pluginContext.isNotBlank()
+        val nativeDeterministic=NativeExecutionIntent.matches(question)
         val localOnly=forceLocal||LocalChatRoute.requested(question)||LocalModelUiCatalog.adaptiveSelected(getApplication<Application>())
-        if(localOnly && (LocalChatRoute.question(question).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
+        if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
+            mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
+        }
+        if(localOnly && !nativeDeterministic && (LocalChatRoute.question(question).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
             mutable.update { it.copy(error="/local memerlukan soalan teks sahaja, tanpa lampiran atau plugin.") }; return false
         }
         if(hasPlugin && (AutonomousCore.isRequest(question)||question.trim().startsWith("/agent",true)||question.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(question))){
@@ -387,7 +391,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val historicalNames = previous.asReversed().firstOrNull { it.role=="user" && it.text.contains("[Lampiran: ") }
             ?.text?.substringAfter("[Lampiran: ")?.substringBefore("]")?.split(", ") ?: emptyList()
         val available = activeAttachment
-        val usesOld = !localOnly && !publicOnly && !newAttachment &&
+        val usesOld = !localOnly && !nativeDeterministic && !publicOnly && !newAttachment &&
             (available?.let { AttachmentContinuity.references(question,it.names) } == true ||
                 (available==null && historicalNames.isNotEmpty() &&
                     AttachmentContinuity.references(question,historicalNames)))
@@ -408,10 +412,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Gabungan dokumen dan plugin melebihi bajet konteks.")};return false
         }
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
+        val privateModel=if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
         val user = Message(UUID.randomUUID().toString(), "user", question+note,
-            provider=if(localOnly)"aksara_local" else null,model=if(localOnly)LocalChatRoute.MODEL else null)
+            provider=if(privateModel!=null)"aksara_local" else null,model=privateModel)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
-            provider = if(localOnly) "aksara_local" else null, model = if(localOnly) LocalChatRoute.MODEL else null)
+            provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
         val acceptedAmbient=if(!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
             !question.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
         ambient.rememberReply(user.id,acceptedAmbient)
@@ -448,6 +453,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
+                if(nativeDeterministic){
+                    observedAutonomousId=assistant.id
+                    val ctx=getApplication<Application>()
+                    val progress:(String,String)->Unit={step,status->
+                        if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(step to status))}
+                    }
+                    mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("autonomous.plan" to "queued"))}
+                    val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,question,false,effective,documentText,
+                        hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
+                        progress=progress,markUnavailable={
+                            if(activeRequestId==requestId)mutable.update{v->v.copy(executionTools=v.executionTools.mapValues{(_,status)->if(status in setOf("queued","running"))"unavailable" else status})}
+                        })
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.text,incomplete=false,provider="aksara_local",model=NativeExecutionIntent.MODEL,researchStatus=if(result.success)"native_observation" else "native_unavailable",toolsUsed=if(result.responseTool=="autonomous.artifact"&&!result.success)emptyList() else listOf(result.responseTool))else it},lastProvider="aksara_local",lastModel=NativeExecutionIntent.MODEL,completedRequests=v.completedRequests+(if(result.success)1 else 0),failedRequests=v.failedRequests+(if(result.success)0 else 1),error=null,responsePhase="finalizing")}
+                    return@launch
+                }
                 val memoryQuestion=if(localOnly)LocalChatRoute.question(question) else question
                 val explicitMemorySave=!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)
                 var memoryWriteFailed=false
