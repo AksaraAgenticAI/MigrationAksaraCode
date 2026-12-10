@@ -70,9 +70,10 @@ object AksaraGlassTokens {
 }
 object AksaraColors {
     val text get()=if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
-    val gold get()=if(AksaraThemeState.isDefault)Color(0xFFE6C58B) else AksaraThemeState.foreground
+    // Compatibility accessor for existing consumers; the actual palette is neutral.
+    val gold get()=AksaraThemeState.foreground
     val muted get()=if(AksaraThemeState.isDefault)Color(0xFFB9C1CD) else AksaraThemeState.secondary
-    val border get()=if(AksaraThemeState.isDefault)Color(244,225,192,79) else AksaraThemeState.edge.copy(alpha=.42f)
+    val border get()=if(AksaraThemeState.isDefault)Color(190,201,214,55) else AksaraThemeState.edge.copy(alpha=.42f)
 }
 /** Default restores the original Liquid Glass palette; Light and Dark are monochrome alternatives. */
 object AksaraUnifiedGlass {
