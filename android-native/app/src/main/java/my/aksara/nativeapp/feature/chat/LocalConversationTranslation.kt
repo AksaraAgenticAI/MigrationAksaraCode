@@ -83,6 +83,7 @@ import java.util.Locale
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)start(direction)
         else{pendingDirection=direction;permission.launch(Manifest.permission.RECORD_AUDIO)}
     }
+    RegisterWorkspaceCancellation("Live Translation",busy||automatic,::stop)
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)stop()}
         lifecycle.addObserver(observer)
@@ -94,7 +95,7 @@ import java.util.Locale
             awaitingPlayback=false
             val direction=nextDirection;nextDirection=null
             if(listen.error!=null){automatic=false;error=listen.error}
-            else if(automatic&&direction!=null){delay(450L);if(automatic)start(direction)}
+            else if(automatic&&direction!=null){val generation=epoch;delay(450L);if(automatic&&epoch==generation)start(direction)}
         }
     }
     val left=if(reversed)"English" else "Malay"
