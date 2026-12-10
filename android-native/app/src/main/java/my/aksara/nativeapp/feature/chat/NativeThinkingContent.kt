@@ -19,7 +19,7 @@ import my.aksara.nativeapp.core.design.*
 
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
 internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"}
-internal fun thinkingModeDescription(mode:String)=when(mode){
+@Composable internal fun thinkingModeDescription(mode:String)=when(mode){
     "cahaya"->uiLabel("Fast and direct responses.","Respons pantas dan langsung.")
     "gelap"->uiLabel("Extended reasoning for complex tasks.","Pemikiran mendalam untuk tugasan kompleks.")
     else->uiLabel("Automatically adjusts reasoning depth.","Melaras kedalaman pemikiran secara automatik.")
@@ -83,7 +83,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     }}
     androidx.compose.ui.window.Popup(popupPositionProvider=position,onDismissRequest=onDismiss,
         properties=androidx.compose.ui.window.PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=true)){
-        AksaraGlassSurface(Modifier.widthIn(max=304.dp).aksaraAttachmentEntrance(false,0f),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.width(304.dp).aksaraAttachmentEntrance(false,0f),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 AksaraText("Thinking Mode",size=13f,weight=650)
                 ThinkingModeSelector(mode,enabled,onMode,textOnly=true)

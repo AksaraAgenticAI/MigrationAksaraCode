@@ -298,15 +298,16 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(design,/val accent get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
-test("Composer preserves one editor, Main Chat inline controls and Cortex expanded geometry",()=>{
+test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),c=read(main+"feature/chat/AdaptiveComposerLayout.kt");
-  const form=s.split('testTagCompat("composer-form")')[1].split('if(overlay!=null && overlay!="attachments")')[0];
+  const form=s.slice(s.indexOf('testTagCompat("composer-form")'),s.indexOf('AksaraModalFocusLayer(scene,modalFocus'));
   assert.match(s,/heightIn\(min=48.dp,max=164.dp\).testTagCompat\("composer-form"\)/);
-  assert.match(form,/radius=24.dp/);
+  assert.match(form,/radius=composerRadius/);
+  assert.match(s,/if\(composerExpanded\)20.dp else 24.dp/);
   assert.equal((form.match(/BasicTextField\(/g)||[]).length,1);
   assert.match(form,/singleLine=false,minLines=1,maxLines=Int.MAX_VALUE/);
-  assert.match(form,/inlineOnly=true/);
-  assert.match(c,/val expanded=!inlineOnly&&draft.isNotEmpty\(\)/);
+  assert.match(form,/forceExpanded=composerExpanded/);
+  assert.match(c,/val expanded=currentExpansion.value \?: \(!inlineOnly&&draft.isNotEmpty\(\)/);
   assert.match(c,/val inlineWidth=/);
   assert.match(c,/it.lineCount>1\|\|it.hasVisualOverflow/);
   assert.match(c,/if\(expanded\)w else inlineWidth/);

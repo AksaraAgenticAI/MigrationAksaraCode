@@ -922,6 +922,9 @@ const val WelcomeText = "Good to see you, curious mind."
         previousComposerIme=imeOpen&&screenActive
     }
     LaunchedEffect(composerExpanded,overlay){if(!composerExpanded||overlay!=null)composerThinkingOpen=false}
+    val composerRadius by androidx.compose.animation.core.animateDpAsState(
+        if(composerExpanded)20.dp else 24.dp,
+        animationSpec=if(aksaraMotionAllowed())androidx.compose.animation.core.spring(dampingRatio=.85f,stiffness=600f) else androidx.compose.animation.core.snap(),label="composer radius")
     BackHandler(enabled=screenActive&&composerThinkingOpen){composerThinkingOpen=false}
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
@@ -1077,7 +1080,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
-                    radius=if(composerExpanded)20.dp else 24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                    radius=composerRadius,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={voiceFoundation=null}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),forceExpanded=composerExpanded,
                         attachment={
