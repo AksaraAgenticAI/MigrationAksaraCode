@@ -6,7 +6,7 @@
     {
       "id": "qwen35-08b",
       "name": "Qwen 3.5 0.8B",
-      "tier": "Low-End · 6–8 GB RAM Phone",
+      "tier": "Low End · 4–8 GB RAM",
       "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
       "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
       "revision": "7925ccdc665d4efdb1034791e6b553e11128e6f8",
@@ -18,7 +18,7 @@
     {
       "id": "qwen35-2b",
       "name": "Qwen 3.5 2B",
-      "tier": "Mid-Range · 8–12 GB RAM Phone",
+      "tier": "Mid Range · 6–8 GB RAM",
       "repo": "lmstudio-community/Qwen3.5-2B-GGUF",
       "file": "Qwen3.5-2B-Q4_K_M.gguf",
       "revision": "56333c501c47bc68882166afadf207cb14b2275e",
@@ -30,7 +30,7 @@
     {
       "id": "sealion-v5-e2b",
       "name": "SEA-LION v5 E2B",
-      "tier": "Flagship · 12–16 GB RAM Phone",
+      "tier": "Flagship · 8–12 GB RAM",
       "repo": "aisingapore/Gemma-SEA-LION-v5-E2B-GGUF",
       "file": "Gemma-SEA-LION-v5-E2B-Q4_K_M.gguf",
       "revision": "159dcc2fe2b9d998339dd36fc5721abe2f28c3a5",
