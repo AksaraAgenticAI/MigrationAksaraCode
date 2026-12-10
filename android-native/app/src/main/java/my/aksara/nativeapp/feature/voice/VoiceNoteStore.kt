@@ -1,0 +1,39 @@
+package my.aksara.nativeapp.feature.voice
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+internal data class SavedVoiceNote(val id:String,val createdAt:Long,val transcript:String,val hasAudio:Boolean)
+internal class VoiceNoteStore(context:Context){
+    private val root=File(context.filesDir,"voice-notes")
+    fun list():List<SavedVoiceNote> = root.listFiles().orEmpty().filter{it.extension=="json"}.mapNotNull{file->
+        runCatching{
+            val obj=JSONObject(file.readText())
+            val id=file.nameWithoutExtension
+            SavedVoiceNote(id,obj.getLong("createdAt"),obj.optString("transcript"),File(root,"$id.m4a").isFile)
+        }.getOrNull()
+    }.sortedByDescending{it.createdAt}
+    fun save(transcript:String,audio:File?):SavedVoiceNote{
+        require(transcript.isNotBlank()||audio?.isFile==true)
+        require(list().size<100){"Voice Notes limit reached; delete an old note first"}
+        check(root.isDirectory||root.mkdirs())
+        val id=UUID.randomUUID().toString()
+        val created=System.currentTimeMillis()
+        val target=File(root,"$id.m4a")
+        val meta=File(root,"$id.json")
+        val temp=File(root,"$id.tmp")
+        try{
+            if(audio!=null)audio.copyTo(target,overwrite=false)
+            temp.writeText(JSONObject().put("createdAt",created).put("transcript",transcript.take(20000)).toString())
+            check(temp.renameTo(meta))
+            return SavedVoiceNote(id,created,transcript.take(20000),target.isFile)
+        }catch(e:Exception){target.delete();temp.delete();meta.delete();throw e}
+    }
+    fun audio(note:SavedVoiceNote):File?=File(root,"${note.id}.m4a").takeIf{it.isFile}
+    fun delete(note:SavedVoiceNote){
+        File(root,"${note.id}.m4a").delete()
+        File(root,"${note.id}.json").delete()
+    }
+}
