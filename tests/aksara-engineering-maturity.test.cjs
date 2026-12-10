@@ -394,7 +394,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.doesNotMatch(repo,/indexed.singleOrNull/);
  assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
  assert.match(voice,/onClose=endSession/);
- assert.match(voice,/if\(!ended\)\{ended=true;client.close\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
+ assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
  assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking"\),endSession\)/);
  assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
  assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)/);
