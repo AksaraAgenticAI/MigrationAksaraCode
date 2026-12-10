@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
+import my.aksara.nativeapp.feature.voice.OfflineSpeechModels
+import java.util.Locale
 
 @Composable internal fun VoiceModelsContent(chatBusy:Boolean){
     val app=LocalContext.current.applicationContext as Application
@@ -20,8 +22,15 @@ import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
     var installed by remember{mutableStateOf<Set<String>>(emptySet())}
     var statusKnown by remember{mutableStateOf(false)}
     var problem by remember{mutableStateOf("")}
+    var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
+    val progress by owner.progress.collectAsState()
     val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
     LaunchedEffect(tab,owner.job){
+        if(tab=="Speech"&&owner.job==null){
+            try{speechRows=OfflineSpeechModels.rows(app);problem=""}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){problem="Speech catalog unavailable"}
+        }
         if(tab=="Translation"&&owner.job==null){
             try{
                 installed=LocalVoiceTranslation.installed()
@@ -36,10 +45,37 @@ import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
     }
     AksaraGlobalSelector(listOf("Speech","Translation"),tab){tab=it}
     if(tab=="Speech"){
-        ModelTextRow("Android Speech","System Engine",if(available)"Default" else "Unavailable")
-        ModelTextRow("Whisper Base Q5","Low End · 4–8 GB RAM · ~60 MB","Evaluating")
-        ModelTextRow("Whisper Small Q5","Mid Range · 6–8 GB RAM · ~190 MB","Evaluating")
-        ModelTextRow("Qwen3-ASR 0.6B INT8","Flagship · 8–12 GB RAM · ~1 GB","Evaluating")
+        val selected=speechRows.any{it.selected}
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){
+                AksaraText("Android Speech",size=14f,weight=600)
+                AksaraText("System Engine",size=11f,color=AksaraSemanticColour.secondary)
+            }
+            if(selected&&available)AksaraButton("Use",{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
+            else AksaraText(if(available)"Default" else "Unavailable",size=11f,color=AksaraSemanticColour.secondary)
+        }
+        speechRows.forEach{row->
+            val c=row.candidate
+            val size=if(c.bytes>=1000000000L)String.format(Locale.ROOT,"~%.1f GB",c.bytes/1000000000.0)else String.format(Locale.ROOT,"%.0f MB",c.bytes/1000000.0)
+            val working=owner.workingId=="speech:"+c.id
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    AksaraText(c.name,size=14f,weight=600)
+                    AksaraText(c.tier,size=11f,color=AksaraSemanticColour.secondary)
+                    AksaraText(size,size=11f,color=AksaraSemanticColour.secondary)
+                    if(working&&owner.operation=="Download")progress?.let{(done,total)->AksaraText("Downloading · "+(done*100/total.coerceAtLeast(1))+"%",size=11f)}
+                }
+                if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp),icon="close",height=40.dp)
+                else if(!row.available)AksaraText(row.status,size=11f,color=AksaraSemanticColour.secondary)
+                else if(row.selected)AksaraText("Default",size=11f,color=AksaraSemanticColour.secondary)
+                else if(row.installed){
+                    AksaraButton("Use",{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
+                    AksaraButton("",{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.size(40.dp),icon="trash",height=40.dp,enabled=owner.job==null&&!chatBusy)
+                }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp),icon="download",height=40.dp,enabled=owner.job==null&&!chatBusy)
+            }
+        }
+        if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
+        if(owner.error.isNotBlank())AksaraText(owner.error,size=11f,color=AksaraSemanticColour.error)
     }else{
         LocalVoiceTranslation.languages.forEach{(code,name)->
             val ready=code=="en"||code in installed
@@ -64,14 +100,5 @@ import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
         }
         if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
         if(owner.error.isNotBlank())AksaraText(owner.error,size=11f,color=AksaraSemanticColour.error)
-    }
-}
-@Composable private fun ModelTextRow(name:String,metadata:String,status:String){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            AksaraText(name,size=14f,weight=600)
-            AksaraText(metadata,size=11f,color=AksaraSemanticColour.secondary)
-        }
-        AksaraText(status,size=11f,color=AksaraSemanticColour.secondary)
     }
 }
