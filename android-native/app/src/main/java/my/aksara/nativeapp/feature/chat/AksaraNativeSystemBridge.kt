@@ -124,7 +124,12 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
                 execute(request,progress)
             }else result
         }
-        if(results.size==1)return@coroutineScope results.first()
+        combineObservations(plan,results)
+    }
+    /** Shared projection for local execution and model-selected read-only observations. */
+    suspend fun combineObservations(plan:NativeRuntimePlanner.Plan,results:List<ChatEvent.Done>):ChatEvent.Done {
+        require(results.size==plan.requests.size&&results.isNotEmpty())
+        if(results.size==1)return results.first()
         val ok=results.count{it.researchStatus=="native_observation"}
         val any=results.any{it.researchStatus!="native_unavailable"}
         val summary=if(plan.readiness)withContext(Dispatchers.IO){
@@ -135,7 +140,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
             val assessment=when{!installed||!gcc||!cpp->"Belum sedia: Linux/GCC/G++ belum disahkan.";NativeResourceGovernor.heavyWorkBatteryWarning(context)->"Tangguh kompilasi berat: bateri di bawah 20% dan tidak dicas.";!resources->"Tangguh kompilasi berat: sumber peranti di bawah ambang kerja tambahan.";else->"Sedia untuk ujian kompilasi kecil; saiz projek besar masih perlu diukur."}
             "## Penilaian kesiapsiagaan\n"+assessment+"\nIni saringan sumber, bukan benchmark."
         }else "## Semakan rentas modul"
-        ChatEvent.Done(summary+"\n\n"+results.joinToString("\n\n---\n\n"){it.reply},"aksara_local",results.flatMap{it.sources}.distinctBy{it.second},
+        return ChatEvent.Done(summary+"\n\n"+results.joinToString("\n\n---\n\n"){it.reply},"aksara_local",results.flatMap{it.sources}.distinctBy{it.second},
             model="native-system-bridge-v6",researchStatus=if(ok==results.size)"native_observation" else if(!any)"native_unavailable" else "native_partial",
             toolsUsed=results.flatMap{it.toolsUsed}.distinct(),evidenceLevel=if(any)"native_observation" else "no_external_evidence")
     }
