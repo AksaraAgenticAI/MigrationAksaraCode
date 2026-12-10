@@ -45,4 +45,32 @@ class ChatGptPlanRoutingTest {
         assertFalse(input.contains("hidden-note"));assertFalse(input.contains("other-note"))
         assertTrue(input.contains("concisely"))
     }
+
+    @Test fun modelCapabilityAndReasoningAreConservative(){
+        val known="gpt-6.2-sol"
+        assertTrue(ChatGptPlanRouting.enhancedModel(known))
+        assertFalse(ChatGptPlanRouting.enhancedModel("unknown-model"))
+        assertNull(ChatGptPlanRouting.effort("unknown-model","gelap","Explain rain"))
+        assertEquals("low",ChatGptPlanRouting.effort(known,"cahaya","Explain rain"))
+        assertEquals("high",ChatGptPlanRouting.effort(known,"gelap","Explain rain"))
+        assertTrue(ChatGptPlanRouting.capabilityFacts("unknown-model",false).contains("text only"))
+    }
+    @Test fun publicSearchDoesNotExportSessionOrNotes(){
+        val model="gpt-6.2-sol"
+        val q="cari web berita terkini"
+        assertTrue(ChatGptPlanRouting.publicWeb(q,model))
+        assertFalse(ChatGptPlanRouting.publicWeb(q,"unknown-model"))
+        assertFalse(ChatGptPlanRouting.publicWeb("cari web my password",model))
+        val input=ChatGptPlanRouting.input(q,listOf(row("1","user","old-message"),row("2","assistant","old-answer")),
+            "saved-note",true,"adaptive",web=true,model=model).toString()
+        assertFalse(input.contains("old-message"))
+        assertFalse(input.contains("old-answer"))
+        assertFalse(input.contains("saved-note"))
+    }
+    @Test fun freshChatRecallUsesLocalArchiveIntent(){
+        val q="Apakah kod ujian yang aku berikan tadi?"
+        assertNull(NativeEpisodicMemory.request(q))
+        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(q,true))
+    }
+
 }
