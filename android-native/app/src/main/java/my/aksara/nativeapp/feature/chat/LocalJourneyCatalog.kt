@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 
 internal data class LocalJourneyEntry(val question:String,val answer:String,val group:String)
-internal data class PhilosophyQuote(val question:String,val author:String,val work:String,val translation:String,val url:String){
+internal data class PhilosophyQuote(val question:String,val author:String,val work:String,val translation:String,val url:String,val category:String){
     val answer:String get()="“"+translation+"”\n\n"+author+" · "+work+" · [Source]("+url+")"
 }
 internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
@@ -12,7 +12,7 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     return (0 until quotes.length()).map{i->
         val row=quotes.getJSONObject(i)
         val author=row.getString("author")
-        PhilosophyQuote(if(i==0)"Quote Filsafat" else "Quote Filsafat "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"))
+        PhilosophyQuote(if(i==0)"Quote Filsafat" else "Quote Filsafat "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"),row.getString("category"))
     }
 }
 
