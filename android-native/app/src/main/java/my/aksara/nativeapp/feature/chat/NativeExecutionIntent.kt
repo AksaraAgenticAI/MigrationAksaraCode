@@ -12,5 +12,10 @@ internal object NativeExecutionIntent {
         "txt"->AutonomousCore.Kind.TEXT
         else->null
     }
-    fun matches(text:String)=NativeImageResize.edge(objective(text))!=null||documentKind(text)!=null
+    fun mediaKind(text:String):AutonomousCore.Kind?=when(objective(text).trimEnd('.','!').lowercase(java.util.Locale.ROOT)){
+        "mute video","mute attached video","buang audio video"->AutonomousCore.Kind.VIDEO
+        "extract audio as m4a","extract audio from attached video","ekstrak audio sebagai m4a"->AutonomousCore.Kind.AUDIO
+        else->null
+    }
+    fun matches(text:String)=NativeImageResize.edge(objective(text))!=null||documentKind(text)!=null||mediaKind(text)!=null
 }
