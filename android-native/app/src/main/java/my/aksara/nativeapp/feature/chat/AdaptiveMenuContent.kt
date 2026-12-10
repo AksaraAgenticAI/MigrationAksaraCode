@@ -38,7 +38,7 @@ internal object AdaptiveMenuRoutes {
     fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
-    val groups=listOf(CHATGPT,ALIBABA,LOCAL,FREE,AGENTIC)
+    val groups=listOf(CHATGPT,FREE,LOCAL,AGENTIC)
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
@@ -47,7 +47,7 @@ internal object AdaptiveMenuRoutes {
         CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
         LOCAL->"Aksara AI LLM"
-        FREE->"Aksara AI Free"
+        FREE->"Aksara Fallback"
         AGENTIC->"Agentic AI Free"
         else->if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
     }
