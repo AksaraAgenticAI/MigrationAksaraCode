@@ -36,6 +36,9 @@ class ChatGptPlanRoutingTest {
     }
     @Test fun explicitArchiveRecallDoesNotUsePlanTextRoute(){
         assertFalse(ChatGptPlanRouting.eligible("ingat sesi lama: kod ujian"))
+        val natural="Apakah kod ujian yang aku minta kau ingat dalam perbualan sebelum ini?"
+        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(natural))
+        assertFalse(ChatGptPlanRouting.eligible(natural))
     }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()
