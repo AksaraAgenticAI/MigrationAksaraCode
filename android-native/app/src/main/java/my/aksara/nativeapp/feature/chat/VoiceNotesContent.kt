@@ -103,11 +103,15 @@ import java.util.Date
             Column(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 AksaraText(DateFormat.getDateTimeInstance().format(Date(note.createdAt)),size=12f,weight=550)
                 if(note.transcript.isNotBlank())AksaraText(note.transcript,size=12f,maxLines=4)
-                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)"Stop" else "Play",{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
                     if(note.hasAudio)AksaraButton("Transcribe",{store.audio(note)?.let(::transcribeFile)},height=36.dp)
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.transcript.isNotBlank())AksaraButton("Use",{listen.stop();transcript=note.transcript;showHistory=false},height=36.dp)
                     AksaraButton("Delete",{listen.stop();scope.launch{withContext(Dispatchers.IO){store.delete(note)};refresh()}},height=36.dp)
+                    }
                 }
             }
         }
