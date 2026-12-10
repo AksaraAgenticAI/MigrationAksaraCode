@@ -14,7 +14,7 @@ P1 contains five modular workstreams:
 4. Context Intelligence.
 5. Model Capability Profiler.
 
-Architecture target: **10 AI · 1 Otak**. Reuse the existing shared memory, provider routing and execution contracts. No duplicate inference engine, no parallel canonical memory store, no unnecessary UI changes.
+Architecture target: **Adaptive AI**. Reuse the existing shared memory, provider routing and execution contracts. No duplicate inference engine, no parallel canonical memory store, no unnecessary UI changes.
 
 ## Existing implementation to preserve and extend
 
