@@ -232,6 +232,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    if(provider.maxOutputTokens)body.max_tokens=Math.min(body.max_tokens,provider.maxOutputTokens);
+   if(provider.maxInputChars&&body.messages.reduce((n,m)=>n+(typeof m.content==="string"?m.content.length:provider.maxInputChars+1),0)>provider.maxInputChars)throw Object.assign(Error("Provider input limit"),{status:413,reason:"input_limit"});
    const send=async()=>{
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(provider.authMode==="anonymous"?{redirect:"error"}:{})};
@@ -259,9 +260,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // No upstream reset promise: back off instead of hammering provider.
     }
     if(res.status===503||res.status===408)e.retryAfterSeconds=retrySeconds(res,15);
+    if(provider.id==="pollinations"&&res.status===402){e.reason="rate_limit";e.retryAfterSeconds=Math.max(45,Math.min(86400,retrySeconds(res,45)));}
     if(res.status===429){
       e.quotaKind=quotaKind(message);
-      e.retryAfterSeconds=retrySeconds(res,e.quotaKind==="daily"?3600:30);
+      e.retryAfterSeconds=Math.max(provider.id==="pollinations"?45:1,Math.min(86400,retrySeconds(res,e.quotaKind==="daily"?3600:30)));
       const values=message.match(/Limit[: ]+(\d+).*?Used[: ]+([\d.]+).*?Requested[: ]+(\d+)/i);
       if(values)e.quota={limit:Number(values[1]),used:Number(values[2]),requested:Number(values[3])};
     }
@@ -351,7 +353,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const circuit=synthetic?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=Math.max(standardWait,circuit.retryMs);
-   if(!synthetic){
+   if(!synthetic&&err.reason!=="input_limit"){
     if(observeRuntime)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
