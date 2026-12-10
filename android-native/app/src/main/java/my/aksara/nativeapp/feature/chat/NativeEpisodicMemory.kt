@@ -90,7 +90,7 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||q.startsWith("diagnostik linux:")||q in localStatusQuestions
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")
