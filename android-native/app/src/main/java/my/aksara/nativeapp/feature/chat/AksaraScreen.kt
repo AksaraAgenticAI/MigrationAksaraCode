@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -681,9 +683,13 @@ const val WelcomeText = "Good to see you, curious mind."
     var messageActionId by remember { mutableStateOf<String?>(null) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
+    var composerThinkingOpen by remember { mutableStateOf(false) }
+    var thinkingAnchorBottom by remember { mutableFloatStateOf(0f) }
+    var thinkingRootTop by remember { mutableFloatStateOf(0f) }
+    val thinkingFocus by aksaraModalFocusProgress(composerThinkingOpen)
     val modalFocus by aksaraModalFocusProgress(overlay!=null)
     val focusVisible=overlay!=null || modalFocus>.001f
-    LaunchedEffect(focusVisible) { onOverlayVisibilityChange(focusVisible) }
+    LaunchedEffect(focusVisible,composerThinkingOpen) { onOverlayVisibilityChange(focusVisible||composerThinkingOpen) }
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
@@ -692,7 +698,6 @@ const val WelcomeText = "Good to see you, curious mind."
     BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){voiceFoundation=null}
     var draft by rememberSaveable { mutableStateOf("") }
     var composerFocused by remember { mutableStateOf(false) }
-    var composerThinkingOpen by remember { mutableStateOf(false) }
     var previousComposerIme by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
@@ -912,11 +917,10 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
-    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding)
+    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen)
     LaunchedEffect(imeOpen,screenActive){
         if(!screenActive){composerThinkingOpen=false;composerFocused=false}
         else if(previousComposerIme&&!imeOpen){
-            composerThinkingOpen=false
             if(draft.isEmpty()&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())focus.clearFocus()
         }
         previousComposerIme=imeOpen&&screenActive
@@ -929,11 +933,12 @@ const val WelcomeText = "Good to see you, curious mind."
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
         // Only the actual content (and open overlays) follows the keyboard inset.
-        BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
+        BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app").onGloballyPositioned{thinkingRootTop=it.positionInRoot().y}) {
             val viewportHeight = maxHeight
             // Flat themes retain the foreground scene; wallpaper mode keeps it out of the optical source.
             Box(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
             if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+            AksaraModalFocusLayer(backdrop,thinkingFocus,Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground(focusVisible && !flatTheme)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom)) {
@@ -948,7 +953,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
-                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{thinkingAnchorBottom=it.positionInRoot().y+it.size.height}) {
                             LazyColumn(Modifier.fillMaxSize().testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
@@ -1095,9 +1100,6 @@ const val WelcomeText = "Good to see you, curious mind."
                             }
                             if(composerExpanded) Box{
                                 ComposerThinkingLabel(state.mode,ThinkingActivity.awaitingFirstReply(state)){composerThinkingOpen=!composerThinkingOpen}
-                                if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
-                                    ComposerThinkingPopover(state.mode,!state.busy,onDismiss={composerThinkingOpen=false},onMode={onMode(it);composerThinkingOpen=false})
-                                }
                             }
                             }
                         },
@@ -1139,6 +1141,15 @@ const val WelcomeText = "Good to see you, curious mind."
                     )
                 }
             }
+            }
+            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
+                val anchorHeight=with(LocalDensity.current){(thinkingAnchorBottom-thinkingRootTop).coerceAtLeast(0f).toDp()}
+                Box(Modifier.fillMaxSize()){
+                    Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){composerThinkingOpen=false})
+                    Column(Modifier.fillMaxWidth().height(anchorHeight.coerceAtMost(viewportHeight)).padding(horizontal=margins.horizontal).padding(top=margins.top,bottom=8.dp),verticalArrangement=Arrangement.Bottom){
+                        ComposerThinkingPopover(state,onRefresh,onDismiss={composerThinkingOpen=false},onMode={onMode(it);composerThinkingOpen=false},modifier=Modifier.fillMaxWidth())
+                    }
+                }
             }
             AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
             if(overlay!=null && overlay !in setOf("attachments","voice-menu")) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false) {
