@@ -899,7 +899,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val pixelsPerSecond=minOf(scale,12000f/projectSeconds)
         val timelineWidth=(projectSeconds*pixelsPerSecond).coerceAtLeast(220f).dp
         val timelineScroll=rememberScrollState()
-        val rowHeight=76.dp
+        val lanesByTrack=remember(timelineProject.tracks){timelineProject.tracks.associate{it.id to timelinePresentationLanes(it.segments)}}
+        fun trackHeight(id:String)=maxOf(76,(1+(lanesByTrack[id]?.values?.maxOrNull()?:0))*44+14).dp
         val cursor=(playheadMs*speed/1000f*pixelsPerSecond).coerceIn(0f,timelineWidth.value)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Column(Modifier.width(96.dp)){
@@ -907,7 +908,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     AksaraText("Tracks",size=11f,color=AksaraSemanticColour.secondary)
                 }
                 timelineProject.tracks.forEach{track->
-                    Column(Modifier.fillMaxWidth().height(rowHeight).padding(vertical=3.dp),verticalArrangement=Arrangement.Center){
+                    Column(Modifier.fillMaxWidth().height(trackHeight(track.id)).padding(vertical=3.dp),verticalArrangement=Arrangement.Center){
                         AksaraText(track.name,size=11f,weight=650,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
                             if(track.kind==TrackKind.AUDIO||track.kind==TrackKind.VIDEO)AksaraButton("",{recordUndo();timelineStore.updateTrack(track.id,muted=!track.muted);syncTimeline()},Modifier.width(44.dp).semantics{contentDescription=if(track.muted)"Unmute track" else "Mute track"},icon=if(track.muted)"track-muted" else "speaker",height=44.dp,iconSize=18.dp)
@@ -928,17 +929,18 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         }
                     }){
                         for(tick in 0..(projectSeconds/tickSeconds).toInt().coerceAtMost(250)){
-                            AksaraText(formatMediaTime(tick.toLong()*tickSeconds*1000L),Modifier.offset(x=(tick*tickSeconds*pixelsPerSecond).dp),size=9f,color=AksaraSemanticColour.secondary,tabularNums=true)
+                            AksaraText(formatMediaTime((tick.toLong()*tickSeconds*1000L/speed).toLong()),Modifier.offset(x=(tick*tickSeconds*pixelsPerSecond).dp),size=9f,color=AksaraSemanticColour.secondary,tabularNums=true)
                         }
                     }
                     timelineProject.tracks.forEach{track->
                         Box(Modifier.fillMaxWidth().height(rowHeight).padding(vertical=7.dp).clip(RoundedCornerShape(9.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=.05f))){
                             track.segments.forEach{segment->
                                 val selected=selectedTrackId==track.id&&selectedSegmentId==segment.id
+                                val lane=lanesByTrack[track.id]?.get(segment.id)?:0
                                 val startDp=(segment.timelineStartUs/1_000_000f*pixelsPerSecond).dp
                                 val lengthDp=((segment.timelineEndUs-segment.timelineStartUs)/1_000_000f*pixelsPerSecond).coerceAtLeast(1f).dp
                                 val label=remember(segment.assetUri,track.kind){queryDisplayName(context,Uri.parse(segment.assetUri))?:track.kind.name}
-                                Box(Modifier.offset(x=startDp).width(lengthDp).fillMaxHeight().padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
+                                Box(Modifier.offset(x=startDp,y=(lane*44).dp).width(lengthDp).height(44.dp).padding(vertical=3.dp).clip(RoundedCornerShape(6.dp))
                                     .background(AksaraUnifiedGlass.primary.copy(alpha=if(selected).30f else .13f))
                                     .aksaraMotionClick(selected=selected){selectTimelineSegment(track.id,segment.id)}.semantics{contentDescription=label},
                                     contentAlignment=Alignment.CenterStart){
