@@ -357,7 +357,7 @@ fun StudioContent() {
             val gallery=page==StudioPage.GALLERY.name
             AksaraText(if(gallery)"Galeri Studio" else "Sejarah penjanaan",size=14f,weight=650,family=AksaraTypography.heading)
             Spacer(Modifier.height(8.dp))
-            AksaraGlobalSearchField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),placeholder="",contentDescription=if(gallery)"Carian Galeri Studio" else "Carian Sejarah Studio",height=39.dp,maxLength=100)
+            AksaraGlobalSearchField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),contentDescription=if(gallery)"Carian Galeri Studio" else "Carian Sejarah Studio",maxLength=100)
             Spacer(Modifier.height(8.dp))
             val found=records.filter{search.isBlank()||it.prompt.contains(search,true)||it.model.contains(search,true)}
             // One continuous, virtualized list: no page counters or navigation arrows.
