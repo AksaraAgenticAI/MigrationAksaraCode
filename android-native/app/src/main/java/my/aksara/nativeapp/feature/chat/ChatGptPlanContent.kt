@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatGptPlanTrial
@@ -42,6 +45,25 @@ internal object ChatGptTrialOwner {
     var diagnostic by mutableStateOf("")
         private set
     private var initializing=false
+    var awaitingBrowser by mutableStateOf(false)
+        private set
+    private var returnCheck:Job?=null
+    /** Only cancel the unresolved browser phase, never token exchange or model verification. */
+    fun browserReturned(){
+        val pending=job?:return
+        if(!awaitingBrowser)return
+        returnCheck?.cancel()
+        returnCheck=scope.launch{
+            delay(3000)
+            if(job===pending&&awaitingBrowser)pending.cancel()
+        }
+    }
+    fun refreshConnection(){
+        if(awaitingBrowser){job?.cancel();return}
+        if(job!=null||inFlight)return
+        if(session?.hasCredentials()==true&&session?.permitted==true)refreshCatalog()
+        else {diagnostic="";status=describe()}
+    }
     private fun describe():String=when{
         !readable->"Storage unavailable"
         blocked.isNotBlank()->blocked
@@ -90,6 +112,8 @@ internal object ChatGptTrialOwner {
             scope.launch{
                 if(job===next){
                     job=null
+                    awaitingBrowser=false
+                    returnCheck?.cancel();returnCheck=null
                     status=describe()
                     NativeRuntimeBus.cancellations.unregister("ChatGPT Plus",owner)
                     NativeRuntimeBus.publish("chatgpt.plan","idle")
@@ -113,7 +137,11 @@ internal object ChatGptTrialOwner {
         if(prior==null&&accounts.size>=8)return
         val app=context.applicationContext
         run("signing-in"){
-            val next=ChatGptPlanTrial.signIn(app,{url->app.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))},{phase->
+            val next=ChatGptPlanTrial.signIn(app,{url->
+                awaitingBrowser=true
+                app.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            },{phase->
+                if(phase!="signing-in"){awaitingBrowser=false;returnCheck?.cancel();returnCheck=null}
                 NativeRuntimeBus.publish("chatgpt.plan",phase)
             },prior)
             // Only an issued client ID identifies a registration; never merge on email.
@@ -245,16 +273,27 @@ internal object ChatGptTrialOwner {
     }
 }
 
-@Composable internal fun ChatGptPlanContent(chatBusy:Boolean=false){
+@Composable internal fun ChatGptPlanContent(chatBusy:Boolean=false,page:String=AdaptiveMenuRoutes.CHATGPT,onPage:(String)->Unit={}){
     val context=LocalContext.current
     val trial=ChatGptTrialOwner
     LaunchedEffect(context){trial.initialize(context)}
     val idle=trial.job==null&&!trial.inFlight&&!chatBusy&&trial.readable
-    var page by remember{mutableStateOf("main")}
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle){
+        var left=false
+        val observer=LifecycleEventObserver{_,event->
+            when(event){
+                Lifecycle.Event.ON_PAUSE->left=true
+                Lifecycle.Event.ON_RESUME->{if(left)trial.browserReturned();left=false}
+                else->Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer)}
+    }
     val active=trial.session
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        if(page=="accounts"){
-            AksaraButton("Back",{page="main"},Modifier.fillMaxWidth(),height=34.dp)
+        if(page==AdaptiveMenuRoutes.CHATGPT_ACCOUNTS){
             trial.accounts.forEach{account->
                 val selected=account.clientId==active?.clientId
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=idle){trial.switch(account,context)},
@@ -268,8 +307,7 @@ internal object ChatGptTrialOwner {
                 else AksaraButton("Remove local registration",{trial.removeSignedOut(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
             }
             if(trial.accounts.size<8)AksaraButton("Use another account",{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
-        }else if(page=="diagnostics"){
-            AksaraButton("Back",{page="main"},Modifier.fillMaxWidth(),height=34.dp)
+        }else if(page==AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS){
             AksaraText(trial.status,size=12f)
             if(trial.diagnostic.isNotBlank())AksaraText(trial.diagnostic,size=11f,color=AksaraUnifiedGlass.secondary)
             if(active?.hasCredentials()==true){
@@ -295,10 +333,11 @@ internal object ChatGptTrialOwner {
                     }
                 }
             }
-            AksaraButton("Manage Accounts",{page="accounts"},Modifier.fillMaxWidth(),height=38.dp)
+            AksaraButton("Refresh",{trial.refreshConnection()},Modifier.fillMaxWidth(),height=32.dp,enabled=!chatBusy&&!trial.inFlight&&(idle||trial.awaitingBrowser))
+            AksaraButton("Manage Accounts",{onPage(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS)},Modifier.fillMaxWidth(),height=38.dp)
             AksaraButton("Manage Usage",{runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage?tab=overview")))}},Modifier.fillMaxWidth(),height=38.dp)
             if(active?.hasCredentials()==true)AksaraButton("Disconnect",{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
-            if(trial.diagnostic.isNotBlank()||active?.hasCredentials()==true&&!trial.enabled)AksaraButton("Diagnostics",{page="diagnostics"},Modifier.fillMaxWidth(),height=36.dp)
+            if(trial.diagnostic.isNotBlank()||active?.hasCredentials()==true&&!trial.enabled)AksaraButton("Diagnostics",{onPage(AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS)},Modifier.fillMaxWidth(),height=36.dp)
         }
     }
 }
