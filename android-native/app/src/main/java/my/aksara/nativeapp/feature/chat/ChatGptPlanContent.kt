@@ -172,7 +172,11 @@ internal object ChatGptTrialOwner {
             // Do not silently change the active model if it disappears from the catalog.
             if(enabled&&!retain){
                 save(snapshot.replace(ready,model,false,"Selected model unavailable"))
-            }else save(snapshot.replace(ready,model,retain,blocked))
+            }else {
+                save(snapshot.replace(ready,model,retain,blocked))
+                if(blocked.isNotBlank()&&model.isNotBlank()&&model==chosen&&ready.permitted)
+                    validateAndActivate(ready,model)
+            }
         }
     }
     fun switch(account:ChatGptPlanTrial.Session,context:Context){
