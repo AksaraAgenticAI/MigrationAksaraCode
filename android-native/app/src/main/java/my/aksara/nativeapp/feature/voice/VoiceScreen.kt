@@ -214,6 +214,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             size=10f,color=AksaraColors.muted)
                         AksaraText("AEC "+(if(state.echoCancellation)"ON" else "Belum tersedia")+
                             " · Noise "+(if(state.noiseSuppression)"ON" else "Belum tersedia")+
+                            " · AGC "+(if(state.automaticGainControl)"ON" else "Unavailable")+
                             " · Aras MIC "+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
                         }
