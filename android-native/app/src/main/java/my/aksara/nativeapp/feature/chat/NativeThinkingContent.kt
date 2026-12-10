@@ -63,12 +63,12 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
 /** Two distinct glass panels, sharing the existing provider configuration and modal focus. */
 @Composable internal fun ComposerThinkingPopover(
     state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
-    modifier:Modifier=Modifier
+    modifier:Modifier=Modifier,closing:Boolean=false
 ){
     var expandedId by remember { mutableStateOf("") }
     fun back(){if(expandedId.isNotBlank())expandedId=AdaptiveMenuRoutes.parent(expandedId) else onDismiss()}
-    androidx.activity.compose.BackHandler { back() }
-    Column(modifier.aksaraAttachmentEntrance(false,.5f),
+    androidx.activity.compose.BackHandler { if(!closing)back() }
+    Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         if(expandedId.isBlank()){
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
