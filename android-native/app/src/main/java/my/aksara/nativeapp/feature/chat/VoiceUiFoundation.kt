@@ -45,7 +45,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
         speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
     }
 }
-@Composable private fun VoiceInputWaveform(modifier:Modifier,level:Float=0f){
+@Composable internal fun VoiceInputWaveform(modifier:Modifier,level:Float=0f){
     val ink=AksaraUnifiedGlass.secondary
     Canvas(modifier){
         if(level<=0f)drawLine(ink,Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)
@@ -54,37 +54,12 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 }
 
 @Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit){
-    val context=LocalContext.current
-    var transcript by remember{mutableStateOf("")}
-    var permissionDenied by remember{mutableStateOf(false)}
-    fun startNote(){speech.start("notes"){text->transcript=listOf(transcript.trimEnd(),text).filter{it.isNotBlank()}.joinToString("\n").take(20000)}}
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted&&notes)startNote()else permissionDenied=true}
-    fun recordNote(){permissionDenied=false;if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)startNote()else permission.launch(android.Manifest.permission.RECORD_AUDIO)}
-    DisposableEffect(speech){onDispose{speech.cancel()}}
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(12.dp)){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
             Column(Modifier.fillMaxWidth().heightIn(max=400.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(notes){
-                AksaraText(if(speech.owner=="notes")"Listening" else "Voice Notes",size=18f,weight=600)
-                 VoiceInputWaveform(Modifier.fillMaxWidth().height(24.dp),speech.level)
-                AksaraText("Transcript",size=14f,weight=550)
-                BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary))
-                 if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
-                 speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
-                 if(permissionDenied)AksaraText("Microphone permission denied",size=11f,color=AksaraSemanticColour.error)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraButton("Record",::recordNote,Modifier.weight(1f),height=40.dp,enabled=speech.owner==null)
-                    AksaraButton("Pause",{},Modifier.weight(1f),height=40.dp,enabled=false)
-                    AksaraButton("Stop",speech::finish,Modifier.weight(1f),height=40.dp,enabled=speech.owner=="notes"&&!speech.stopping)
-                }
-                AksaraButton("Save",{},Modifier.fillMaxWidth(),height=40.dp,enabled=false)
-                AksaraButton("Send to Chat",{onUseTranscript(transcript)},Modifier.fillMaxWidth(),height=40.dp,enabled=transcript.isNotBlank()&&speech.owner==null)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton("Summary",{},Modifier.weight(1f),height=36.dp,enabled=false)
-                    AksaraButton("Key Points",{},Modifier.weight(1f),height=36.dp,enabled=false)
-                    AksaraButton("History",{},Modifier.weight(1f),height=36.dp,enabled=false)
-                }
+                VoiceNotesContent(speech,listen,onUseTranscript)
             }else{
                 LocalConversationTranslation(speech,listen)
             }
