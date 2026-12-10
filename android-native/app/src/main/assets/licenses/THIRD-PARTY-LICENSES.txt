@@ -2,7 +2,7 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 259
+Resolved components: 266
 Distinct embedded license texts: 8
 Upstream terms references without embedded text: 13
 
@@ -32,16 +32,18 @@ USED BY:
 - annotations 23.0.0 | pkg:maven/org.jetbrains/annotations@23.0.0?type=jar
 - appcompat 1.6.1 | pkg:maven/androidx.appcompat/appcompat@1.6.1?type=aar
 - appcompat-resources 1.6.1 | pkg:maven/androidx.appcompat/appcompat-resources@1.6.1?type=aar
-- atomicfu 0.23.2 | pkg:maven/org.jetbrains.kotlinx/atomicfu@0.23.2?type=pom
-- atomicfu-jvm 0.23.2 | pkg:maven/org.jetbrains.kotlinx/atomicfu-jvm@0.23.2?type=jar
+- atomicfu 0.28.0 | pkg:maven/org.jetbrains.kotlinx/atomicfu@0.28.0?type=pom
+- atomicfu-jvm 0.28.0 | pkg:maven/org.jetbrains.kotlinx/atomicfu-jvm@0.28.0?type=jar
 - auto-value-annotations 1.6.3 | pkg:maven/com.google.auto.value/auto-value-annotations@1.6.3?type=jar
 - autofill 1.0.0 | pkg:maven/androidx.autofill/autofill@1.0.0?type=aar
-- camera-camera2 1.5.3 | pkg:maven/androidx.camera/camera-camera2@1.5.3?type=aar
-- camera-core 1.5.3 | pkg:maven/androidx.camera/camera-core@1.5.3?type=aar
-- camera-extensions 1.5.3 | pkg:maven/androidx.camera/camera-extensions@1.5.3?type=aar
-- camera-lifecycle 1.5.3 | pkg:maven/androidx.camera/camera-lifecycle@1.5.3?type=aar
-- camera-video 1.5.3 | pkg:maven/androidx.camera/camera-video@1.5.3?type=aar
-- camera-view 1.5.3 | pkg:maven/androidx.camera/camera-view@1.5.3?type=aar
+- camera-camera2 1.7.0 | pkg:maven/androidx.camera/camera-camera2@1.7.0?type=aar
+- camera-camera2-pipe 1.7.0 | pkg:maven/androidx.camera/camera-camera2-pipe@1.7.0?type=aar
+- camera-common 1.7.0 | pkg:maven/androidx.camera/camera-common@1.7.0?type=aar
+- camera-core 1.7.0 | pkg:maven/androidx.camera/camera-core@1.7.0?type=aar
+- camera-extensions 1.7.0 | pkg:maven/androidx.camera/camera-extensions@1.7.0?type=aar
+- camera-lifecycle 1.7.0 | pkg:maven/androidx.camera/camera-lifecycle@1.7.0?type=aar
+- camera-video 1.7.0 | pkg:maven/androidx.camera/camera-video@1.7.0?type=aar
+- camera-view 1.7.0 | pkg:maven/androidx.camera/camera-view@1.7.0?type=aar
 - collection 1.5.0 | pkg:maven/androidx.collection/collection@1.5.0?type=pom
 - collection 1.7.3 | pkg:maven/org.jetbrains.compose.collection-internal/collection@1.7.3?type=pom
 - collection-jvm 1.5.0 | pkg:maven/androidx.collection/collection-jvm@1.5.0?type=jar
@@ -56,6 +58,7 @@ USED BY:
 - core 1.13.1 | pkg:maven/androidx.core/core@1.13.1?type=aar
 - core 3.5.4 | pkg:maven/com.google.zxing/core@3.5.4?type=jar
 - core 4.6.2 | pkg:maven/io.noties.markwon/core@4.6.2?type=aar
+- core-backported-fixes 1.0.0 | pkg:maven/androidx.core/core-backported-fixes@1.0.0?type=aar
 - core-common 2.2.0 | pkg:maven/androidx.arch.core/core-common@2.2.0?type=jar
 - core-ktx 1.13.1 | pkg:maven/androidx.core/core-ktx@1.13.1?type=aar
 - core-runtime 2.2.0 | pkg:maven/androidx.arch.core/core-runtime@2.2.0?type=aar
@@ -63,6 +66,7 @@ USED BY:
 - cursoradapter 1.0.0 | pkg:maven/androidx.cursoradapter/cursoradapter@1.0.0?type=aar
 - customview 1.0.0 | pkg:maven/androidx.customview/customview@1.0.0?type=aar
 - customview-poolingcontainer 1.0.0 | pkg:maven/androidx.customview/customview-poolingcontainer@1.0.0?type=aar
+- dagger 2.59 | pkg:maven/com.google.dagger/dagger@2.59?type=jar
 - drawerlayout 1.0.0 | pkg:maven/androidx.drawerlayout/drawerlayout@1.0.0?type=aar
 - emoji2 1.4.0 | pkg:maven/androidx.emoji2/emoji2@1.4.0?type=aar
 - emoji2-views-helper 1.4.0 | pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0?type=aar
@@ -70,7 +74,7 @@ USED BY:
 - exifinterface 1.4.2 | pkg:maven/androidx.exifinterface/exifinterface@1.4.2?type=aar
 - ext-tables 4.6.2 | pkg:maven/io.noties.markwon/ext-tables@4.6.2?type=aar
 - failureaccess 1.0.2 | pkg:maven/com.google.guava/failureaccess@1.0.2?type=jar
-- featurecombinationquery 1.5.3 | pkg:maven/androidx.camera.featurecombinationquery/featurecombinationquery@1.5.3?type=aar
+- featurecombinationquery 1.7.0 | pkg:maven/androidx.camera.featurecombinationquery/featurecombinationquery@1.7.0?type=aar
 - filament-android 1.56.0 | pkg:maven/com.google.android.filament/filament-android@1.56.0?type=aar
 - filament-utils-android 1.56.0 | pkg:maven/com.google.android.filament/filament-utils-android@1.56.0?type=aar
 - firebase-annotations 16.0.0 | pkg:maven/com.google.firebase/firebase-annotations@16.0.0?type=jar
@@ -95,13 +99,14 @@ USED BY:
 - haze-android 1.5.4 | pkg:maven/dev.chrisbanes.haze/haze-android@1.5.4?type=aar
 - interpolator 1.0.0 | pkg:maven/androidx.interpolator/interpolator@1.0.0?type=aar
 - j2objc-annotations 3.0.0 | pkg:maven/com.google.j2objc/j2objc-annotations@3.0.0?type=jar
+- jakarta.inject-api 2.0.1 | pkg:maven/jakarta.inject/jakarta.inject-api@2.0.1?type=jar
 - javax.inject 1 | pkg:maven/javax.inject/javax.inject@1?type=jar
 - jspecify 1.0.0 | pkg:maven/org.jspecify/jspecify@1.0.0?type=jar
 - jsr305 3.0.2 | pkg:maven/com.google.code.findbugs/jsr305@3.0.2?type=jar
 - kotlin-stdlib 2.1.21 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.1.21?type=jar
-- kotlin-stdlib 2.2.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.2.10?type=jar
+- kotlin-stdlib 2.2.20 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.2.20?type=jar
 - kotlin-stdlib-common 2.1.21 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.1.21?type=pom
-- kotlin-stdlib-common 2.2.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.2.10?type=pom
+- kotlin-stdlib-common 2.2.20 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.2.20?type=pom
 - kotlin-stdlib-jdk7 1.9.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@1.9.10?type=jar
 - kotlin-stdlib-jdk7 2.0.21 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@2.0.21?type=jar
 - kotlin-stdlib-jdk8 1.9.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@1.9.10?type=jar
@@ -199,8 +204,9 @@ USED BY:
 - tasks-core 0.10.32 | pkg:maven/com.google.mediapipe/tasks-core@0.10.32?type=aar
 - tasks-vision 0.10.32 | pkg:maven/com.google.mediapipe/tasks-vision@0.10.32?type=aar
 - timber 5.0.1 | pkg:maven/com.jakewharton.timber/timber@5.0.1?type=aar
-- tracing 1.2.0 | pkg:maven/androidx.tracing/tracing@1.2.0?type=aar
-- tracing-ktx 1.2.0 | pkg:maven/androidx.tracing/tracing-ktx@1.2.0?type=aar
+- tracing 1.3.0 | pkg:maven/androidx.tracing/tracing@1.3.0?type=pom
+- tracing-android 1.3.0 | pkg:maven/androidx.tracing/tracing-android@1.3.0?type=aar
+- tracing-ktx 1.3.0 | pkg:maven/androidx.tracing/tracing-ktx@1.3.0?type=aar
 - transport-api 3.0.0 | pkg:maven/com.google.android.datatransport/transport-api@3.0.0?type=aar
 - transport-backend-cct 3.1.0 | pkg:maven/com.google.android.datatransport/transport-backend-cct@3.1.0?type=aar
 - transport-runtime 3.1.0 | pkg:maven/com.google.android.datatransport/transport-runtime@3.1.0?type=aar
@@ -232,6 +238,7 @@ USED BY:
 - vectordrawable 1.1.0 | pkg:maven/androidx.vectordrawable/vectordrawable@1.1.0?type=aar
 - vectordrawable-animated 1.1.0 | pkg:maven/androidx.vectordrawable/vectordrawable-animated@1.1.0?type=aar
 - versionedparcelable 1.1.1 | pkg:maven/androidx.versionedparcelable/versionedparcelable@1.1.1?type=aar
+- viewfinder-core 1.5.1 | pkg:maven/androidx.camera.viewfinder/viewfinder-core@1.5.1?type=aar
 - viewpager 1.0.0 | pkg:maven/androidx.viewpager/viewpager@1.0.0?type=aar
 - webkit 1.12.1 | pkg:maven/androidx.webkit/webkit@1.12.1?type=aar
 - work-runtime 2.10.1 | pkg:maven/androidx.work/work-runtime@2.10.1?type=aar
@@ -400,6 +407,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ==============================================================================
 LICENSE: BSD-3-Clause
 USED BY:
+- camera-core 1.7.0 | pkg:maven/androidx.camera/camera-core@1.7.0?type=aar
 - protobuf-javalite 4.26.1 | pkg:maven/com.google.protobuf/protobuf-javalite@4.26.1?type=jar
 
 FULL LICENSE TEXT:
@@ -419,7 +427,6 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 LICENSE: BSD-4-Clause
 USED BY:
 - android-sdk-opengl 13.7.1 | pkg:maven/org.maplibre.gl/android-sdk-opengl@13.7.1?type=aar
-- camera-core 1.5.3 | pkg:maven/androidx.camera/camera-core@1.5.3?type=aar
 - maplibre-android-gestures 0.0.4 | pkg:maven/org.maplibre.gl/maplibre-android-gestures@0.0.4?type=aar
 
 FULL LICENSE TEXT:
