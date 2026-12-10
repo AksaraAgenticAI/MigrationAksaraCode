@@ -22,7 +22,7 @@ test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote ic
   assert.deepEqual(violations(ui,'AksaraIcon("settings",color=AksaraUnifiedGlass.primary)'),[]);
   assert.deepEqual(violations(ui,'AksaraNativeGlassDialog(onDismissRequest=onClose)'),[]);
   assert.deepEqual(violations(ui,'Text("Open https://example.org")'),[]);
-  assert.deepEqual(violations(ui,'AlertDialog(title={AksaraNativeWindowFocus();Text("Approval")})'),[]);
+  assert.ok(violations(ui,'AlertDialog(title={AksaraNativeWindowFocus();Text("Approval")})').includes("raw-dialog"));
   assert.deepEqual(violations(main+"core/design/AksaraNativeGlassDialog.kt",'Dialog(onDismissRequest=onDismissRequest)'),[]);
 });
 test("Attachment and modal surfaces share optical material and borderless policy",()=>{
@@ -49,7 +49,10 @@ test("Focus and spring motion remain global across Chat, Dashboard, Voice, Corte
   assert.match(read(main+"feature/today/TodayScreen.kt"),/AksaraModalFocusLayer\(scene,detailFocus/);
   assert.match(read(main+"feature/voice/VoiceScreen.kt"),/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
-  assert.match(read(main+"core/design/AksaraNativeGlassDialog.kt"),/FLAG_BLUR_BEHIND/);
+  const focus=read(main+"core/design/AksaraNativeGlassDialog.kt");
+  assert.match(focus,/clearFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/LocalModalDismiss/);
 });
 test("Official provider icons use one shared optical size and local assets",()=>{
