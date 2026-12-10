@@ -20,6 +20,10 @@ PROVIDERS = {
     "crowllm": "https://crowllm.com",
     "apisfreellm": "https://apisfreellm.com",
     "kilo": "https://kilo.ai",
+    "ovhcloud": "https://www.ovhcloud.com",
+    "pollinations": "https://pollinations.ai",
+    "grexlabs": "https://www.grexlabs.in",
+    "llmfaucet": "https://llmfaucet.dev",
     "ai_horde": "https://stablehorde.net",
 }
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
