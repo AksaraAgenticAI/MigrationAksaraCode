@@ -126,7 +126,7 @@ internal object CortexArtifacts {
 }
 
 @Composable
-internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onClose:()->Unit,onExport:()->Unit){
+internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onClose:()->Unit,onExport:()->Unit,initialPosition:Pair<Int,Int>?=null,onRelated:((CortexPreviewRuntime.StorageEntry,Pair<Int,Int>)->Unit)?=null){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val name=relative.substringAfterLast('/')
@@ -159,10 +159,17 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val busyWarning=uiLabel("Workspace engine is busy.","Engine workspace sedang sibuk.")
     val invalidSource=uiLabel("Source is not bounded UTF-8 text.","Sumber bukan teks UTF-8 dalam had.")
     val saveFailure=uiLabel("Revision could not be saved.","Revisi tidak dapat disimpan.")
+    val navigationFailure=uiLabel("Definition file or location is no longer available.","Fail atau lokasi definisi tidak lagi tersedia.")
     var savedName by remember(relative){mutableStateOf("")}
     var saving by remember(relative){mutableStateOf(false)}
     var debugConsent by remember(relative){mutableStateOf(false)}
-    fun closeEditor(){if(!checking&&!saving){if(editing&&draft!=original){error=closeWarning}else onClose()}}
+    var projectConsent by remember(relative){mutableStateOf(false)}
+    var liveSession by remember(relative){mutableStateOf<CortexInspectorSession?>(null)}
+    var sessionKind by remember(relative){mutableStateOf("")}
+    DisposableEffect(liveSession){val owned=liveSession;onDispose{owned?.close()}}
+    val sessionActive=liveSession?.let{!it.finished}==true
+    fun endSession(){liveSession?.close();liveSession=null;sessionKind="";inspectedDraft=null;inspectedCursor=null;results=emptyList()}
+    fun closeEditor(){if(!checking&&!saving){if(editing&&draft!=original){error=closeWarning}else{endSession();onClose()}}}
     LaunchedEffect(relative,pdfPage){
         loading=true
         try{
@@ -172,6 +179,11 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 text=withContext(Dispatchers.IO){ArtifactReadPreview.archive(f)}
             }else if(CortexArtifacts.isText(name)){
                 text=withContext(Dispatchers.IO){ArtifactReadPreview.readText(f)}
+                if(initialPosition!=null&&editorSlot!=null&&suffix!=null){
+                    original=CortexArtifacts.readSource(context,relative)
+                    val offset=requireNotNull(CortexArtifacts.sourceOffset(original,initialPosition.first,initialPosition.second))
+                    editorValue=androidx.compose.ui.text.input.TextFieldValue(original,selection=androidx.compose.ui.text.TextRange(offset));editing=true
+                }
             }else if(mime.startsWith("image/")&&mime!="image/gif"){
                 image=withContext(Dispatchers.IO){ArtifactReadPreview.image(f)}
             }else if(mime=="application/pdf"){
@@ -198,9 +210,9 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
                 else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
                 else if(editing){
-                    androidx.compose.foundation.text.BasicTextField(value=editorValue,onValueChange={if(it.text.toByteArray(Charsets.UTF_8).size<=65536){editorValue=it}},enabled=!checking&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(accent))
+                    androidx.compose.foundation.text.BasicTextField(value=editorValue,onValueChange={if(it.text.toByteArray(Charsets.UTF_8).size<=65536){editorValue=it}},enabled=!checking&&!saving&&!(sessionActive&&sessionKind=="debug"),modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(accent))
                     if(inspectedDraft!=null&&(inspectedDraft!=draft||inspectedCursor?.let{it!=editorValue.selection.end}==true))Text(uiLabel("Results are from an older buffer.","Hasil daripada buffer terdahulu."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    if(!sessionActive)Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         listOf("workspace-diagnostics" to uiLabel("Diagnostics","Diagnostik"),"workspace-symbols" to uiLabel("Symbols","Simbol")).forEach{(kind,label)->
                             TextButton(enabled=!checking&&!saving&&editorSlot!=null,onClick={
                                 val slot=editorSlot?:return@TextButton
@@ -211,7 +223,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                             }){Text(label,color=accent)}
                         }
                     }
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    if(!sessionActive)Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         listOf("hover" to uiLabel("Hover","Maklumat"),"completion" to uiLabel("Complete","Cadangan"),"definition" to uiLabel("Definition","Definisi")).forEach{(query,label)->
                             TextButton(enabled=!checking&&!saving&&editorSlot!=null,onClick={
                                 val slot=editorSlot?:return@TextButton
@@ -226,10 +238,27 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                             }){Text(label,color=accent)}
                         }
                     }
-                    if(suffix in setOf(".c",".cpp",".cc",".cxx")&&editorSlot!=null){
+                    if(!sessionActive&&editorSlot!=null){
+                        if(!projectConsent)TextButton(enabled=!checking&&!saving,onClick={projectConsent=true}){Text(uiLabel("Project LSP","LSP Projek"),color=accent)}
+                        else{
+                            Text(uiLabel("Allow the installed language server to inspect this workspace and its project configuration. This is not an extra sandbox.","Benarkan language server terpasang memeriksa ruang kerja dan konfigurasi projek. Ini bukan sandbox tambahan."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                            Row{
+                                TextButton(enabled=!checking&&!saving,onClick={
+                                    val slot=editorSlot?:return@TextButton
+                                    val ext=suffix?:return@TextButton
+                                    val owned=CortexInspectorSession(relative.split('/').drop(2).joinToString("/"))
+                                    if(vm.nativeAgents.inspect(slot,"workspace-symbols",ext to draft,interaction=owned)){
+                                        liveSession=owned;sessionKind="lsp";results=emptyList();inspectedDraft=null;projectConsent=false
+                                    }else error=busyWarning
+                                }){Text(uiLabel("Start LSP","Mula LSP"),color=accent)}
+                                TextButton(onClick={projectConsent=false}){Text(uiLabel("Cancel","Batal"),color=accent)}
+                            }
+                        }
+                    }
+                    if(!sessionActive&&suffix in setOf(".c",".cpp",".cc",".cxx")&&editorSlot!=null){
                         if(!debugConsent)TextButton(enabled=!checking&&!saving,onClick={debugConsent=true}){Text(uiLabel("Debug at Cursor","Debug di Kursor"),color=accent)}
                         else{
-                            Text(uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. Stops after one source step.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Berhenti selepas satu langkah sumber."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                            Text(uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. The session holds the workspace until closed.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Sesi memegang ruang kerja sehingga ditutup."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
                             Row{
                                 TextButton(enabled=!checking&&!saving,onClick={
                                     val slot=editorSlot?:return@TextButton
@@ -237,20 +266,48 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     val snapshot=draft
                                     val offset=editorValue.selection.end.coerceIn(0,snapshot.length)
                                     val line=snapshot.substring(0,offset).count{it=='\n'}
-                                    debugConsent=false;checking=true;results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
-                                    if(!vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple("breakpoint",line,0)){rows->results=rows;checking=false}){checking=false;error=busyWarning}
+                                    val owned=CortexInspectorSession()
+                                    if(vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple("breakpoint",line,0),interaction=owned)){
+                                        debugConsent=false;liveSession=owned;sessionKind="debug";results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
+                                    }else error=busyWarning
                                 }){Text(uiLabel("Confirm Debug","Sahkan Debug"),color=accent)}
                                 TextButton(onClick={debugConsent=false}){Text(uiLabel("Cancel","Batal"),color=accent)}
                             }
                         }
                     }
+                    liveSession?.let{owned->
+                        if(!owned.ready&&!owned.finished)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
+                        if(sessionKind=="debug"&&!owned.finished){
+                            listOf(listOf("next" to uiLabel("Step Over","Langkah Atas"),"step" to uiLabel("Step Into","Langkah Masuk"),"finish" to uiLabel("Step Out","Langkah Keluar")),
+                                listOf("continue" to uiLabel("Continue","Teruskan"),"locals" to uiLabel("Locals","Pemboleh Ubah"),"backtrace" to uiLabel("Stack","Tindan"))).forEach{group->
+                                Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                                    group.forEach{(action,label)->TextButton(enabled=owned.ready,onClick={owned.send(action)}){Text(label,color=accent,fontSize=11.sp)}}
+                                }
+                            }
+                        }else if(sessionKind=="lsp"&&!owned.finished){
+                            listOf(listOf("diagnostics" to uiLabel("Diagnostics","Diagnostik"),"symbols" to uiLabel("Symbols","Simbol")),
+                                listOf("hover" to uiLabel("Hover","Maklumat"),"completion" to uiLabel("Complete","Cadangan"),"definition" to uiLabel("Definition","Definisi"))).forEach{group->
+                                Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                                    group.forEach{(action,label)->TextButton(enabled=owned.ready,onClick={
+                                        val offset=editorValue.selection.end.coerceIn(0,draft.length)
+                                        val before=draft.substring(0,offset)
+                                        val line=before.count{it=='\n'}
+                                        val column=before.length-(before.lastIndexOf('\n')+1)
+                                        if(owned.send(action,draft,line,column)){inspectedDraft=draft;inspectedCursor=offset}
+                                    }){Text(label,color=accent,fontSize=11.sp)}}
+                                }
+                            }
+                        }
+                        if(owned.rows.isNotEmpty())SelectionContainer{Text(owned.rows.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))}
+                        TextButton(onClick={if(owned.finished)endSession() else if(owned.ready)owned.send("close") else owned.close()}){Text(uiLabel("Close Session","Tutup Sesi"),color=accent)}
+                    }
                     if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
                     if(results.isNotEmpty())SelectionContainer{Text(results.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()))}
-                    if(!checking&&!saving&&inspectedDraft==draft&&inspectedCursor==editorValue.selection.end){
-                        val definition=results.firstOrNull{it.startsWith("Editor buffer: Definition: ")}
+                    if(!checking&&!saving&&inspectedDraft==draft&&inspectedCursor==editorValue.selection.end&&(liveSession?.ready!=false)){
+                        val definition=(liveSession?.rows?:results).firstOrNull{it.startsWith("Editor buffer: Definition: ")}
                         if(definition!=null){
-                            val targets=Regex("""line (\d+), column (\d+)""").findAll(definition)
-                                .mapNotNull{match->
+                            val locations=definition.removePrefix("Editor buffer: Definition: ").split(" | ")
+                            val targets=locations.mapNotNull{Regex("""^line (\d+), column (\d+)$""").matchEntire(it)}.mapNotNull{match->
                                     val line=match.groupValues[1].toIntOrNull()?:return@mapNotNull null
                                     val column=match.groupValues[2].toIntOrNull()?:return@mapNotNull null
                                     CortexArtifacts.sourceOffset(draft,line,column)?.let{Triple(line,column,it)}
@@ -260,18 +317,46 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     Text(uiLabel("Go to","Pergi ke")+" "+line+":"+column,color=accent)
                                 }
                             }
+                            if(onRelated!=null&&workspace!=null&&sessionKind=="lsp"){
+                                val related=locations.mapNotNull{Regex("""^([A-Za-z0-9_./ -]{1,180}):([1-9]\d{0,8}):([1-9]\d{0,8})$""").matchEntire(it)}
+                                    .mapNotNull{m->
+                                        val path=m.groupValues[1]
+                                        if(path.split('/').any{it.isBlank()||it.startsWith(".")}||CortexArtifacts.sourceSuffix(path)==null)return@mapNotNull null
+                                        val line=m.groupValues[2].toIntOrNull()?:return@mapNotNull null
+                                        val column=m.groupValues[3].toIntOrNull()?:return@mapNotNull null
+                                        Triple(path,line,column)
+                                    }.distinct().take(5)
+                                related.forEach{(path,line,column)->
+                                    TextButton(enabled=draft==original&&!saving,onClick={
+                                        saving=true;error=""
+                                        scope.launch{
+                                            try{
+                                                val target="aksara-agent-workspace/"+workspace+"/"+path
+                                                val entry=withContext(Dispatchers.IO){
+                                                    val f=CortexPreviewRuntime.exportSource(context,target)
+                                                    val source=CortexArtifacts.readSource(context,target)
+                                                    require(CortexArtifacts.sourceOffset(source,line,column)!=null)
+                                                    CortexPreviewRuntime.StorageEntry(f.name,target,false,f.length(),f.lastModified())
+                                                }
+                                                endSession();onRelated(entry,line to column)
+                                            }catch(ex:CancellationException){throw ex}catch(_:Exception){error=navigationFailure}finally{saving=false}
+                                        }
+                                    }){Text(uiLabel("Open Definition","Buka Definisi")+" · "+path+":"+line,color=accent,maxLines=2)}
+                                }
+                                if(related.isNotEmpty()&&draft!=original)Text(uiLabel("Save a copy or discard edits before opening another file.","Simpan salinan atau buang edit sebelum membuka fail lain."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                            }
                         }
                     }
                     if(savedName.isNotEmpty())Text(savedName,fontSize=11.sp,color=AksaraUnifiedGlass.primary)
                     Row{
-                        TextButton(enabled=!checking&&!saving&&draft!=original,onClick={
+                        TextButton(enabled=!checking&&!saving&&!sessionActive&&draft!=original,onClick={
                             val revision=draft;saving=true;error=""
                             scope.launch{try{savedName=CortexArtifacts.saveSourceRevision(context,relative,revision);original=revision}catch(e:CancellationException){throw e}catch(_:Exception){error=saveFailure}finally{saving=false}}
                         }){Text(uiLabel("Save Copy","Simpan Salinan"),color=accent)}
                         TextButton(enabled=!checking&&!saving,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=accent)}
-                        TextButton(enabled=!checking&&!saving,onClick={editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;debugConsent=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
+                        TextButton(enabled=!checking&&!saving&&!sessionActive,onClick={endSession();editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;debugConsent=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
                     }
-                    Text(uiLabel("Isolated analysis; Save Copy creates a separate revision. The original file is unchanged.","Analisis terasing; Simpan Salinan mencipta revisi berasingan. Fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                    Text(uiLabel("Save Copy creates a separate revision. The original file is unchanged.","Simpan Salinan mencipta revisi berasingan. Fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                 }
                 else if(text!=null){
                     if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)uiLabel("View Source","Lihat Sumber") else uiLabel("Static HTML Preview","Pratonton HTML Statik"),color=accent)}

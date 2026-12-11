@@ -172,6 +172,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     val queueRunning=controller.queueRunning(slot)
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
+    var previewPosition by remember(slot){mutableStateOf<Pair<Int,Int>?>(null)}
     s.approval?.let{approval->
         my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={},
             title={Text(slot.label+" · Approval Required",color=uiAccent())},
@@ -193,12 +194,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},title={Text(uiLabel("Task Artifacts","Artifak Tugasan"),color=uiAccent())},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
                 Text(uiLabel("New or changed files detected in the workspace.","Fail baharu atau berubah yang dikesan dalam workspace."),color=uiTextColor(agentMuted),fontSize=11.sp)
-                s.artifacts.forEach{entry->CortexArtifactCard(entry){controller.dismissArtifactNotice(slot);previewArtifact=entry.relative}}
+                s.artifacts.forEach{entry->CortexArtifactCard(entry){controller.dismissArtifactNotice(slot);previewPosition=null;previewArtifact=entry.relative}}
                 if(s.artifactPartial)Text(uiLabel("Scan limited; check Storage for other files.","Imbasan terhad; semak Storage untuk fail lain."),color=uiTextColor(agentMuted),fontSize=11.sp)
             }
         },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text(uiLabel("Close","Tutup"),color=uiAccent())}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts()}){Text(uiLabel("Storage","Storan"),color=uiAccent())}})
     }
-    previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null},onExport={previewArtifact=null;onArtifacts()})}
+    previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null;previewPosition=null},onExport={previewArtifact=null;previewPosition=null;onArtifacts()},initialPosition=previewPosition,onRelated={entry,position->previewPosition=position;previewArtifact=entry.relative})}
     val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
         else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Native Core & Maintenance","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
     val completed=stages.count{s.stages[it.first]=="completed"}
@@ -306,10 +307,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(!busy&&s.artifacts.isNotEmpty()){
             Text("Task Artifacts · "+s.artifacts.size,color=uiAccent(),fontSize=12.sp,fontWeight=FontWeight.Medium)
-            s.artifacts.take(3).forEach{entry->CortexArtifactCard(entry){previewArtifact=entry.relative}}
+            s.artifacts.take(3).forEach{entry->CortexArtifactCard(entry){previewPosition=null;previewArtifact=entry.relative}}
             if(s.artifacts.size>3)TextButton(onClick={controller.showArtifactNotice(slot)}){Text(uiLabel("View All Artifacts","Lihat Semua Artifak"),color=uiAccent())}
         }
-        if(!busy&&s.artifactPartial)Text("Artifact scan limited; verify files in Storage.",color=uiTextColor(agentMuted),fontSize=10.sp)
+        if(!busy&&s.artifactPartial)Text(uiLabel("Artifact scan limited; verify files in Storage.","Imbasan artifak terhad; semak fail dalam Storan."),color=uiTextColor(agentMuted),fontSize=10.sp)
         if(s.toolEvidence.isNotEmpty()){
             TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else listOfNotNull("Evidence · "+s.toolEvidence.size+" records",s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=uiAccent())}
             if(showToolEvidence){
@@ -335,7 +336,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text(uiLabel("Close Details","Tutup Butiran"),color=uiAccent())}
         }
         if(queueRunning){
-            Text("Task Queue · Running",color=uiAccent(),fontSize=12.sp)
+            Text(uiLabel("Task Queue · Running","Giliran Tugasan · Berjalan"),color=uiAccent(),fontSize=12.sp)
             queue?.let{q->Text("${q.tasks.count{it.state=="Completed"}} / ${q.tasks.size} completed",color=uiTextColor(agentMuted),fontSize=11.sp)}
             if(!busy)AgentButton(uiLabel("Stop Queue","Henti Giliran")){controller.cancel(slot)}
             return@content
@@ -358,8 +359,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(!showSettings)return@content
         if(s.logs.isNotEmpty()){
-            TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)"Hide Logs" else "View Logs",color=uiAccent())}
-            if(showLogs){Text("Private diagnostic output; common credential patterns are masked, but review before sharing.",color=uiTextColor(agentMuted),fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=uiTextColor(agentMuted),fontSize=10.sp)}}
+            TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)uiLabel("Hide Logs","Sembunyi Log") else uiLabel("View Logs","Lihat Log"),color=uiAccent())}
+            if(showLogs){Text(uiLabel("Private diagnostic output; common credential patterns are masked, but review before sharing.","Output diagnostik peribadi; corak kelayakan biasa disamarkan, tetapi semak sebelum berkongsi."),color=uiTextColor(agentMuted),fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=uiTextColor(agentMuted),fontSize=10.sp)}}
         }
         val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}?.substringAfter(" model=","").orEmpty() else s.model
         if(lastModel.isNotBlank())AgentLine("Model",lastModel)
@@ -367,7 +368,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentLine(uiLabel("Last operation","Operasi terakhir"),s.durationMs?.let(::cortexElapsedLabel) ?: "Not reported")
             val reportedPython=remember(s.toolEvidence){s.toolEvidence.asReversed().firstNotNullOfOrNull{Regex("""\bPython\s+(\d+\.\d+(?:\.\d+)?)\b""").find(it)?.groupValues?.get(1)}}
             AgentLine("Python · reported",reportedPython ?: "Not reported")
-            Text("Duration includes engine startup, routing, inference and tools; stage timings are not reported separately.",color=uiTextColor(agentMuted),fontSize=10.sp)
+            Text(uiLabel("Duration includes engine startup, routing, inference and tools; stage timings are not reported separately.","Tempoh merangkumi permulaan engine, routing, inferens dan tool; tempoh setiap tahap tidak dilaporkan berasingan."),color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         HorizontalDivider(color=agentEdge)
         AgentLine(uiLabel("Workspace","Ruang kerja"),s.workspace)
@@ -397,7 +398,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 }
             }
             AgentLine("Model",model.ifBlank{"Engine Default"})
-            TextButton(onClick={editModel=!editModel}){Text(if(editModel)"Hide Model Override" else "Change Model (Optional)",color=uiAccent(),fontSize=11.sp)}
+            TextButton(onClick={editModel=!editModel}){Text(if(editModel)uiLabel("Hide Model Override","Sembunyi Model Override") else uiLabel("Change Model (Optional)","Tukar Model (Pilihan)"),color=uiAccent(),fontSize=11.sp)}
             if(editModel){
                 AgentField(uiLabel("Model ID","ID Model"),model){model=it}
                 TextButton(onClick={model=CortexAgentProviders.defaultModel(slot,selected)}){Text(uiLabel("Use Default Model","Guna Model Lalai"),color=uiAccent())}
@@ -438,7 +439,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 CortexQueuePanel(queue,controller.queueAvailable(slot),queue?.matches(s)?:true,
                     onStart={vm.startNativeQueue(slot,it)},onDiscard={controller.discardQueue(slot)})
             }
-            AgentButton(if(advanced)"Hide Advanced Settings" else "Advanced Settings"){advanced=!advanced}
+            AgentButton(if(advanced)uiLabel("Hide Advanced Settings","Sembunyi Tetapan Lanjutan") else uiLabel("Advanced Settings","Tetapan Lanjutan")){advanced=!advanced}
             if(advanced){
             AgentButton(uiLabel("Workspace, Model & Session","Ruang Kerja, Model & Sesi")){settings=true}
             AgentButton(uiLabel("Select Existing Workspace","Pilih Ruang Kerja Sedia Ada")){controller.inspect(slot,"workspaces")}
@@ -448,14 +449,13 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton(uiLabel("Clear Session Credential","Padam Kelayakan Sesi")){controller.clearSessionCredential(slot)}
             }
             if(slot==CortexSlot.OPENCODE)AgentButton(uiLabel("Official Provider Wizard (CLI fallback)","Wizard Provider Rasmi (CLI fallback)")){vm.showRaw(slot,"provider")}
-            if(slot==CortexSlot.OPENCODE)AgentButton(uiLabel("Provider Status","Status Provider")){controller.inspect(slot,"provider")}
+            AgentButton(uiLabel("Provider Status","Status Provider")){controller.inspect(slot,"provider")}
             AgentButton(uiLabel("Engine Session History","Sejarah Sesi Engine")){controller.inspect(slot,"history")}
-            TextButton(onClick={showControls=!showControls}){Text(if(showControls)"Hide Agent Tools" else "Agent Tools & Diagnostics",color=uiAccent())}
+            TextButton(onClick={showControls=!showControls}){Text(if(showControls)uiLabel("Hide Agent Tools","Sembunyi Tool Agent") else uiLabel("Agent Tools & Diagnostics","Tool Agent & Diagnostik"),color=uiAccent())}
             if(showControls){
-            if(slot==CortexSlot.OPENCODE){
-                AgentButton(uiLabel("Files Changed","Fail Berubah")){controller.inspect(slot,"changes")}
-                AgentButton("Git Diff"){controller.inspect(slot,"diff")}
-            }else{
+            AgentButton(uiLabel("Files Changed","Fail Berubah")){controller.inspect(slot,"changes")}
+            AgentButton("Git Diff"){controller.inspect(slot,"diff")}
+            if(slot==CortexSlot.HERMES){
                 AgentButton(uiLabel("Memory Explorer","Peneroka Memori")){controller.inspect(slot,"memory")}
                 AgentButton(uiLabel("Local Skills","Skill Tempatan")){controller.inspect(slot,"skills")}
                 AgentButton(uiLabel("Tool Configuration Summary","Ringkasan Konfigurasi Tool")){controller.inspect(slot,"tools")}

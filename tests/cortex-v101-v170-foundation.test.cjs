@@ -220,7 +220,7 @@ test('Automatic Code composer and dispatch use identical pinned route eligibilit
   assert.match(screen,/if\(nativeSelected\) vm\.canRequestEngineering\(input\)/);
 });
 
-test('Workspace diagnostics are bounded and debugger launch is owned synthetic only',()=>{
+test('Workspace diagnostics are bounded and debugger processes use the workspace supervisor',()=>{
  assert.match(engine,/os\.fwalk\("\.", follow_symlinks=False\)/);
  assert.match(engine,/os\.O_NOFOLLOW\|os\.O_NONBLOCK/);
  assert.match(engine,/scanned>512/);
@@ -233,7 +233,7 @@ test('Workspace diagnostics are bounded and debugger launch is owned synthetic o
  assert.match(engine,/Owned synthetic executable only; no attach/);
  assert.match(panel,/controller\.inspect\(slot,"workspace-diagnostics"\)/);
  assert.match(panel,/controller\.inspect\(slot,"debugger-target"\)/);
- assert.match(engine,/setOf\("workspace-diagnostics","workspace-symbols","debugger-target"\)\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py","--workspace",folder\.absolutePath,"--"\)/);
+ assert.match(engine,/setOf\("workspace-diagnostics","workspace-symbols","debugger-target","debugger-source"\)\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py","--workspace",folder\.absolutePath,"--"\)/);
 });
 
 
@@ -335,7 +335,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
- assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery)'));
+ assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction)'));
 });
 
 test('User-selected C or C++ debugger uses owned snapshot and explicit approval',()=>{
@@ -370,9 +370,14 @@ test('Debugger source MI requires matching breakpoint, locals and source step',t
     '    elif cmd=="-exec-run":',
     '        print(token+"^running",flush=True)',
     '        print(\'*stopped,reason="breakpoint-hit",bkptno="1",frame={line="2"}\',flush=True)',
-    '    elif cmd=="-exec-next":',
+    '    elif cmd in ("-exec-next","-exec-step","-exec-finish"):',
     '        print(token+"^running",flush=True)',
     '        print(\'*stopped,reason="end-stepping-range",frame={line="3"}\',flush=True)',
+    '    elif cmd=="-exec-continue":',
+    '        print(token+"^running",flush=True)',
+    '        print(\'*stopped,reason="exited-normally"\',flush=True)',
+    '    elif cmd.startswith("-stack-list-frames"):',
+    '        print(token+\'^done,stack=[frame={level="0"}]\',flush=True)',
     '    elif cmd.startswith("-stack-list-variables"):',
     '        print(token+\'^done,variables=[{name="value",value="42"}]\',flush=True)',
     '    elif cmd=="-gdb-exit":',
@@ -384,6 +389,17 @@ test('Debugger source MI requires matching breakpoint, locals and source step',t
    const run=extra=>spawnSync('python3',['-I','-c',script],{cwd:tmp,env:{...env,...extra},input,encoding:'utf8',timeout:10000});
    const good=run({});assert.equal(good.status,0,good.stderr);assert.match(good.stdout,/Breakpoint, locals and step verified/);
    const moved=run({RELOCATE:'1'});assert.equal(moved.status,0,moved.stderr);assert.match(moved.stdout,/Breakpoint relocated/);assert.doesNotMatch(moved.stdout,/locals and step verified/);
+   const actions=['next','step','finish','locals','backtrace','continue'];
+   const requests=[JSON.parse(input),...actions.map((action,i)=>({seq:i+1,action}))].map(x=>JSON.stringify(x)).join('\n')+'\n';
+   const interactive=spawnSync('python3',['-I','-c',script,'session'],{cwd:tmp,env,input:requests,encoding:'utf8',timeout:15000});
+   assert.equal(interactive.status,0,interactive.stderr);
+   const events=interactive.stdout.split('\n').filter(x=>x.startsWith('@AKSARA_INSPECT:')).map(x=>JSON.parse(x.slice('@AKSARA_INSPECT:'.length)));
+   assert.deepEqual(events.map(x=>x.seq),[0,1,2,3,4,5,6]);
+   assert.ok(events.slice(0,-1).every(x=>x.state==='ready'));
+   assert.match(events[5].rows[0],/Stack:/);assert.match(events[6].rows[0],/Target exit:/);assert.equal(events[6].state,'closed');
+   const bad=spawnSync('python3',['-I','-c',script,'session'],{cwd:tmp,env,input:input+'\n'+JSON.stringify({seq:2,action:'next'})+'\n',encoding:'utf8',timeout:15000});
+   assert.equal(bad.status,0,bad.stderr);assert.match(bad.stdout,/Debugger request sequence/);
+
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
 
@@ -403,4 +419,54 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
  assert.ok(paid.includes('throw AgentOutcomeUnverified("Paid media outcome unknown.'));
+});
+
+test('Persistent engineering sessions retain the existing controller and workspace supervisor',()=>{
+ const artifact=read(kotlin+'CortexArtifacts.kt');
+ assert.ok(engine.includes('internal class CortexInspectorSession'));
+ assert.ok(engine.includes('textDocument/didChange'));
+ assert.ok(engine.includes('params.get("version")==version'));
+ assert.ok(engine.includes('workspaceFolders'));
+ assert.ok(engine.includes('session_input()'));
+ assert.ok(engine.includes('for expected in range(1,33)'));
+ assert.ok(engine.includes('-exec-finish'));
+ assert.ok(engine.includes('-stack-list-frames 0 15'));
+ assert.ok(artifact.includes('Project LSP'));
+ assert.ok(artifact.includes('DisposableEffect(liveSession)'));
+ assert.ok(artifact.includes('interaction=owned'));
+ assert.ok(artifact.includes('owned.send(action,draft,line,column)'));
+});
+
+test('Persistent real clangd uses project root, document versions and cross-file definition',t=>{
+ const {spawnSync}=require('node:child_process'),os=require('node:os'),path=require('node:path');
+ if(spawnSync('clangd',['--version'],{encoding:'utf8',timeout:5000}).status!==0){t.skip('clangd unavailable');return;}
+ const start=engine.indexOf('            "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c","""');
+ const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind,',bodyStart);
+ const script=engine.slice(bodyStart,bodyEnd).split('\n').map(line=>line.replace(/^ {16}/,'')).join('\n').trim();
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-project-lsp-'));
+ try{
+   const source='#include "value.h"\nint main(){return value();}\n';
+   fs.writeFileSync(path.join(root,'value.h'),'inline int value(){return 42;}\n');
+   fs.writeFileSync(path.join(root,'main.cpp'),source);
+   fs.symlinkSync(path.join(root,'main.cpp'),path.join(root,'ignored.cpp'));
+   const initial={suffix:'.cpp',text:source,projectFile:'main.cpp'};
+   const requests=[['diagnostics',source,0,0],['definition',source,1,19],['symbols',source,0,0],['diagnostics',source.replace('return value()','return missing_aksara_symbol'),0,0],['hover',source,1,19],['close',source,0,0]];
+   function run(rows){
+     const input=rows.map(x=>JSON.stringify(x)).join('\n')+'\n';
+     const result=spawnSync('python3',['-I','-c',script,'workspace-symbols','buffer','session'],{cwd:root,input,encoding:'utf8',timeout:55000});
+     assert.equal(result.status,0,result.stderr);
+     return result.stdout.split('\n').filter(line=>line.startsWith('@AKSARA_INSPECT:')).map(line=>JSON.parse(line.slice("@AKSARA_INSPECT:".length)));
+   }
+   const events=run([initial,...requests.map(([action,text,line,character],i)=>({seq:i+1,action,text,line,character}))]);
+   assert.deepEqual(events.map(x=>x.seq),[0,1,2,3,4,5,6]);
+   assert.match(events[1].rows[0],/0 errors, 0 warnings/);
+   assert.match(events[2].rows[0],/value\.h:1:/);
+   assert.match(events[3].rows[0],/main @ 2/);
+   assert.match(events[4].rows[0],/1 errors, 0 warnings/);
+   assert.match(events[5].rows[0],/Hover:/);
+   assert.equal(events[6].state,'closed');
+   assert.equal(fs.readFileSync(path.join(root,'main.cpp'),'utf8'),source);
+   const symlink=run([{...initial,projectFile:'ignored.cpp'}]);
+   assert.equal(symlink[0].state,'closed');assert.match(symlink[0].rows[0],/not a regular workspace member/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

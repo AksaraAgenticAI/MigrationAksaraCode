@@ -2,6 +2,8 @@ package my.aksara.nativeapp.core.linux
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import org.json.JSONArray
@@ -14,6 +16,49 @@ import java.util.UUID
 internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
+/** A single UI-owned engineering session using the existing controller job and workspace supervisor. */
+internal class CortexInspectorSession(val projectFile:String?=null) {
+    private val commands=kotlinx.coroutines.channels.Channel<JSONObject>(1)
+    private val stopped=java.util.concurrent.atomic.AtomicBoolean(false)
+    var ready by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var finished by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var rows by androidx.compose.runtime.mutableStateOf(emptyList<String>())
+        private set
+    private var sequence=0
+    private var delivered=-1
+    private var terminalSeen=false
+    fun send(action:String,text:String?=null,line:Int=0,column:Int=0):Boolean {
+        if(!ready||finished||stopped.get())return false
+        val next=sequence+1
+        val row=JSONObject().put("seq",next).put("action",action).put("line",line).put("character",column)
+        text?.let{row.put("text",it)}
+        if(!commands.trySend(row).isSuccess)return false
+        sequence=next;ready=false
+        return true
+    }
+    fun close(){stopped.set(true);commands.close();ready=false}
+    internal fun closed()=stopped.get()
+    internal fun poll()=commands.tryReceive().getOrNull()
+    internal fun accept(event:JSONObject){
+        val seq=event.optInt("seq",-1)
+        val state=event.optString("state")
+        require(seq==sequence&&seq>delivered&&state in setOf("ready","closed")){"Invalid inspector response sequence"}
+        val data=requireNotNull(event.optJSONArray("rows"))
+        require(data.length()<=24)
+        rows=(0 until data.length()).map{data.getString(it).take(4000)}
+        delivered=seq
+        ready=state=="ready"&&!stopped.get()
+        terminalSeen=state=="closed"
+    }
+    internal fun finish(fallback:List<String>){
+        if(fallback.isNotEmpty())rows=(rows.take(20)+fallback.take(4))
+        else if(!terminalSeen&&!stopped.get())rows=listOf("Engineering session ended without terminal evidence")
+        ready=false;finished=true;stopped.set(true);commands.close()
+    }
+}
+
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
     private const val chunk=256*1024
@@ -337,7 +382,9 @@ internal object CortexNativeAgentEngine {
         }finally{temp.delete()}
     }
 
-    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null):List<String> = withContext(Dispatchers.IO) {
+    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null):List<String> = withContext(Dispatchers.IO) {
+        require(interaction==null||(sourceSnapshot!=null&&kind in setOf("workspace-symbols","debugger-source")))
+        require(interaction?.projectFile==null||kind=="workspace-symbols")
         require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))
         require(cursorQuery==null||(sourceSnapshot!=null&&cursorQuery.second>=0&&cursorQuery.third>=0&&((kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition"))||(kind=="debugger-source"&&cursorQuery.first=="breakpoint"))))
         require(kind!="debugger-source"||(sourceSnapshot!=null&&cursorQuery!=null))
@@ -382,6 +429,11 @@ internal object CortexNativeAgentEngine {
             }
             return@withContext skills.sorted().ifEmpty{listOf("No local SKILL.md entries detected.")}
         }
+        val projectFile=interaction?.projectFile?.let{relative->
+            val source=CortexPreviewRuntime.exportSource(context,"aksara-agent-workspace/"+folder.name+"/"+relative)
+            require(source.toPath().startsWith(folder.toPath())&&source.isFile)
+            relative
+        }
         val command=when(kind) {
             "diff"->listOf("git","--no-pager","diff","--no-ext-diff","--no-textconv","HEAD","--")
             "changes"->listOf("git","status","--short","--untracked-files=normal")
@@ -395,174 +447,246 @@ internal object CortexNativeAgentEngine {
                 for tool in tools:
                     print(tool + "\t" + ("Present" if shutil.which(tool) else "Not installed"))
 
-                def lsp_probe(tool, args, source=None, symbols=False, query=None, position=None):
+                def session_emit(seq,state,rows):
+                    print("@AKSARA_INSPECT:"+json.dumps({"seq":seq,"state":state,"rows":[str(x)[:4000] for x in rows[:24]]},ensure_ascii=True),flush=True)
+                def session_input(limit=400000):
+                    raw=sys.stdin.buffer.readline(limit+1)
+                    if not raw:raise EOFError("Editor session closed")
+                    if len(raw)>limit or not raw.endswith(b"\n"):raise ValueError("Editor request limit")
+                    row=json.loads(raw)
+                    if not isinstance(row,dict):raise ValueError("Invalid editor request")
+                    return row
+                def lsp_probe(tool, args, source=None, symbols=False, query=None, position=None, persistent=False, project_file=None):
                     path = shutil.which(tool)
                     if not path:
                         return "Not installed"
                     proc = None
+                    seq = 0
                     try:
                         with tempfile.TemporaryDirectory(prefix="aksara-lsp-") as work:
-                            # Isolated HOME and config; no project build configuration or provider calls.
                             env = dict(os.environ, HOME=work, XDG_CONFIG_HOME=work, XDG_CACHE_HOME=work, XDG_DATA_HOME=work, GOPROXY="off", GOSUMDB="off", GOTOOLCHAIN="local")
-                            snapshot = pathlib.Path(work, "aksara-probe"+(source[0] if source else ".cpp"))
-                            fixture = source[1] if source else "int main() { return missing_aksara_symbol; }\n"
-                            if source is not None:
-                                snapshot.write_text(fixture, encoding="utf-8")
-                            launch = [path] + args + (["--compile-commands-dir="+work] if tool=="clangd" else [])
-                            proc = subprocess.Popen(launch, cwd=work, env=env,
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-                            def send(method, params, ident=None):
-                                row = {"jsonrpc":"2.0", "method":method, "params":params}
-                                if ident is not None:
-                                    row["id"] = ident
-                                message = json.dumps(row).encode()
-                                proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode() + message)
+                            root=pathlib.Path.cwd().resolve() if project_file else pathlib.Path(work)
+                            if project_file:
+                                parts=pathlib.PurePosixPath(project_file).parts
+                                if not parts or any(part in ("..",".","/") or part.startswith(".") for part in parts):
+                                    raise ValueError("Invalid project file")
+                                snapshot=root.joinpath(*parts)
+                                if snapshot.resolve()!=snapshot or not snapshot.is_file() or not snapshot.is_relative_to(root):
+                                    raise ValueError("Project file is not a regular workspace member")
+                                if snapshot.suffix.lower()!=source[0]:raise ValueError("Source suffix mismatch")
+                            else:
+                                snapshot=pathlib.Path(work,"aksara-probe"+(source[0] if source else ".cpp"))
+                            fixture=source[1] if source else "int main() { return missing_aksara_symbol; }\n"
+                            if source is not None and not project_file:
+                                snapshot.write_text(fixture,encoding="utf-8")
+                            launch=[path]+args+(["--compile-commands-dir="+work] if tool=="clangd" and not project_file else [])
+                            proc=subprocess.Popen(launch,cwd=root,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+                            uri=snapshot.as_uri()
+                            buffer=b""
+                            received=0
+                            request_id=0
+                            version=1
+                            cached=None
+                            def send(method,params,ident=None):
+                                row={"jsonrpc":"2.0","method":method,"params":params}
+                                if ident is not None:row["id"]=ident
+                                wire(row)
+                            def wire(row):
+                                message=json.dumps(row).encode()
+                                if len(message)>400000:raise ValueError("LSP request limit")
+                                proc.stdin.write(("Content-Length: %d\r\n\r\n"%len(message)).encode()+message)
                                 proc.stdin.flush()
-                            send("initialize", {"processId":None,"rootUri":None,"capabilities":{"general":{"positionEncodings":["utf-16"]}},"workspaceFolders":None}, 1)
-                            deadline = time.monotonic() + 4
-                            initialized = False
-                            uri = snapshot.as_uri()
-                            buffer = b""
-                            received = 0
-                            while time.monotonic() < deadline:
-                                ready, _, _ = select.select([proc.stdout], [], [], max(0, deadline-time.monotonic()))
-                                if not ready:
-                                    break
-                                data = os.read(proc.stdout.fileno(), 4096)
-                                if not data:
-                                    break
-                                received += len(data)
-                                if received > 262144:
-                                    return "Unverified (output limit)"
-                                buffer += data
-                                while b"\r\n\r\n" in buffer:
-                                    header, payload = buffer.split(b"\r\n\r\n", 1)
-                                    lengths = [line.split(b":", 1)[1].strip() for line in header.split(b"\r\n")
-                                        if line.lower().startswith(b"content-length:")]
-                                    if len(lengths) != 1:
-                                        return "Unverified (invalid LSP framing)"
-                                    length = int(lengths[0])
-                                    if not 0 < length <= 262144:
-                                        return "Unverified (invalid LSP length)"
-                                    if len(payload) < length:
-                                        break
-                                    reply = json.loads(payload[:length])
-                                    buffer = payload[length:]
-                                    if isinstance(reply, dict) and reply.get("jsonrpc") == "2.0" and "method" in reply and "id" in reply:
-                                        # Never honor server requests to execute commands, edit files or fetch resources.
-                                        answer = {"jsonrpc":"2.0","id":reply["id"]}
-                                        params = reply.get("params")
-                                        if reply["method"] == "workspace/configuration" and isinstance(params,dict) and isinstance(params.get("items"),list) and len(params["items"])<=64:
-                                            answer["result"] = [None]*len(params["items"])
-                                        else:
-                                            answer["error"] = {"code":-32601,"message":"Unsupported client request"}
-                                        message=json.dumps(answer).encode()
-                                        proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode()+message)
-                                        proc.stdin.flush()
+                            def read(deadline):
+                                nonlocal buffer,received,cached
+                                while True:
+                                    if time.monotonic()>=deadline:raise TimeoutError("LSP response timeout")
+                                    if b"\r\n\r\n" in buffer:
+                                        header,payload=buffer.split(b"\r\n\r\n",1)
+                                        lengths=[line.split(b":",1)[1].strip() for line in header.split(b"\r\n") if line.lower().startswith(b"content-length:")]
+                                        if len(lengths)!=1:raise ValueError("Invalid LSP framing")
+                                        length=int(lengths[0])
+                                        if not 0<length<=262144:raise ValueError("Invalid LSP length")
+                                        if len(payload)>=length:
+                                            reply=json.loads(payload[:length])
+                                            buffer=payload[length:]
+                                            if not isinstance(reply,dict) or reply.get("jsonrpc")!="2.0":raise ValueError("Invalid LSP response")
+                                            if "method" in reply and "id" in reply:
+                                                answer={"jsonrpc":"2.0","id":reply["id"]}
+                                                params=reply.get("params")
+                                                if reply["method"]=="workspace/configuration" and isinstance(params,dict) and isinstance(params.get("items"),list) and len(params["items"])<=64:
+                                                    answer["result"]=[None]*len(params["items"])
+                                                else:answer["error"]={"code":-32601,"message":"Unsupported client request"}
+                                                wire(answer)
+                                                continue
+                                            if reply.get("method")=="textDocument/publishDiagnostics":
+                                                params=reply.get("params")
+                                                if isinstance(params,dict) and params.get("uri")==uri and isinstance(params.get("diagnostics"),list):
+                                                    # A stale unversioned diagnostic is not proof for an edited buffer.
+                                                    if params.get("version")==version or (version==1 and params.get("version") is None):
+                                                        cached=params["diagnostics"]
+                                            return reply
+                                    if len(buffer)>270000:raise ValueError("LSP buffer limit")
+                                    ready,_,_=select.select([proc.stdout],[],[],max(0,deadline-time.monotonic()))
+                                    if not ready:raise TimeoutError("LSP response timeout")
+                                    data=os.read(proc.stdout.fileno(),4096)
+                                    if not data:raise EOFError("Language server exited")
+                                    received+=len(data)
+                                    if received>(2097152 if persistent else 262144):raise ValueError("LSP output limit")
+                                    buffer+=data
+                            def request(method,params):
+                                nonlocal request_id
+                                request_id+=1
+                                ident=request_id
+                                send(method,params,ident)
+                                deadline=time.monotonic()+8
+                                while True:
+                                    reply=read(deadline)
+                                    if type(reply.get("id")) is int and reply["id"]==ident and "method" not in reply:
+                                        if "error" in reply or "result" not in reply:raise ValueError("LSP request rejected: "+method)
+                                        return reply["result"]
+                            capabilities={"general":{"positionEncodings":["utf-16"]},"textDocument":{"publishDiagnostics":{"versionSupport":True}}}
+                            init=request("initialize",{"processId":None,"rootUri":root.as_uri() if project_file else None,"capabilities":capabilities,"workspaceFolders":[{"uri":root.as_uri(),"name":root.name}] if project_file else None})
+                            if not isinstance(init,dict) or not isinstance(init.get("capabilities"),dict):raise ValueError("Invalid initialize result")
+                            caps=init["capabilities"]
+                            if tool!="clangd" and source is None:return "Initialize response verified"
+                            if caps.get("positionEncoding","utf-16")!="utf-16":return "Unverified (unsupported position encoding)"
+                            send("initialized",{})
+                            send("textDocument/didOpen",{"textDocument":{"uri":uri,"languageId":source[2] if source else "cpp","version":version,"text":fixture}})
+                            def diagnostic_rows(rows):
+                                rows=[item for item in rows if isinstance(item,dict)]
+                                counts={i:sum(item.get("severity")==i for item in rows) for i in (1,2)}
+                                detail=[]
+                                for item in rows[:4]:
+                                    span=item.get("range")
+                                    start=span.get("start") if isinstance(span,dict) else None
+                                    line=start.get("line") if isinstance(start,dict) else None
+                                    if type(line) is int and line>=0:
+                                        detail.append("line "+str(line+1)+": "+str(item.get("message","")).replace("\n"," ").replace("\r"," ")[:140])
+                                return "%d errors, %d warnings"%(counts[1],counts[2])+(" | "+" | ".join(detail) if detail else "")
+                            def diagnostics():
+                                if isinstance(caps.get("diagnosticProvider"),dict):
+                                    report=request("textDocument/diagnostic",{"textDocument":{"uri":uri}})
+                                    if isinstance(report,dict) and report.get("kind")=="full" and isinstance(report.get("items"),list):
+                                        return report["items"]
+                                deadline=time.monotonic()+8
+                                while cached is None:read(deadline)
+                                return cached
+                            def format_result(action,pos):
+                                if action=="diagnostics":
+                                    rows=diagnostics()
+                                    if source is None:
+                                        return "Initialize response verified; synthetic diagnostics verified" if any(isinstance(item,dict) and item.get("severity")==1 and "missing_aksara_symbol" in str(item.get("message","")) for item in rows) else "Initialize response verified; diagnostics unverified"
+                                    return diagnostic_rows(rows)
+                                cap={"symbols":"documentSymbolProvider","hover":"hoverProvider","completion":"completionProvider","definition":"definitionProvider"}[action]
+                                if caps.get(cap) is None or caps.get(cap) is False:return action.capitalize()+" unavailable (server capability not advertised)"
+                                params={"textDocument":{"uri":uri}}
+                                if action!="symbols":params["position"]=pos
+                                value=request("textDocument/"+("documentSymbol" if action=="symbols" else action),params)
+                                if value is None:return action.capitalize()+": None reported"
+                                if action=="hover":
+                                    if not isinstance(value,dict):return "Hover unverified"
+                                    contents=value.get("contents")
+                                    items=contents if isinstance(contents,list) else [contents]
+                                    rows=[]
+                                    for item in items[:8]:
+                                        entry=item if isinstance(item,str) else item.get("value") if isinstance(item,dict) else None
+                                        if isinstance(entry,str):rows.append(entry[:500])
+                                    return "Hover: "+(" | ".join(rows) if rows else "None reported")
+                                if action=="completion":
+                                    items=value.get("items") if isinstance(value,dict) else value
+                                    if not isinstance(items,list):return "Completion unverified"
+                                    rows=[item["label"][:100] for item in items[:20] if isinstance(item,dict) and isinstance(item.get("label"),str)]
+                                    return "Completion: "+(" | ".join(rows) if rows else "None reported")
+                                if action=="symbols":
+                                    if not isinstance(value,list):return "Symbols unverified"
+                                    items=[]
+                                    queue=list(value[:40])
+                                    while queue and len(items)<20:
+                                        item=queue.pop(0)
+                                        if not isinstance(item,dict):continue
+                                        name=item.get("name")
+                                        if not isinstance(name,str) or not name.strip():continue
+                                        location=item.get("location")
+                                        if isinstance(location,dict) and location.get("uri")!=uri:continue
+                                        span=item.get("selectionRange") or (location.get("range") if isinstance(location,dict) else None) or item.get("range")
+                                        pos=span.get("start",{}) if isinstance(span,dict) else {}
+                                        line=pos.get("line") if isinstance(pos,dict) else None
+                                        if type(line) is int and line>=0:items.append(name.replace("\n"," ").replace("\r"," ")[:80]+" @ "+str(line+1))
+                                        children=item.get("children")
+                                        if isinstance(children,list) and len(queue)<40:queue.extend(children[:40-len(queue)])
+                                    return "Symbols: "+(" | ".join(items) if items else "None reported")
+                                items=value if isinstance(value,list) else [value]
+                                rows=[]
+                                outside=0
+                                from urllib.parse import urlsplit,unquote
+                                for item in items[:20]:
+                                    if not isinstance(item,dict):continue
+                                    target=item.get("targetUri",item.get("uri"))
+                                    span=item.get("targetSelectionRange",item.get("range"))
+                                    pos=span.get("start") if isinstance(span,dict) else None
+                                    if not isinstance(pos,dict) or type(pos.get("line")) is not int or type(pos.get("character")) is not int or pos["line"]<0 or pos["character"]<0:continue
+                                    location="line %d, column %d"%(pos["line"]+1,pos["character"]+1)
+                                    if target==uri:rows.append(location)
+                                    elif project_file and isinstance(target,str):
+                                        parsed=urlsplit(target)
+                                        candidate=pathlib.Path(unquote(parsed.path))
+                                        if parsed.scheme=="file" and not parsed.netloc and candidate.is_absolute() and candidate.resolve()==candidate and candidate.is_relative_to(root) and candidate.is_file():
+                                            relative=candidate.relative_to(root)
+                                            if not any(part.startswith(".") for part in relative.parts):
+                                                rows.append(str(relative)[:180]+":"+str(pos["line"]+1)+":"+str(pos["character"]+1))
+                                            else:outside+=1
+                                        else:outside+=1
+                                    else:outside+=1
+                                return "Definition: "+(" | ".join(rows) if rows else "No local definition reported")+(" | External locations omitted" if outside else "")
+                            if not persistent:
+                                return format_result(query or ("symbols" if symbols else "diagnostics"),position)
+                            session_emit(0,"ready",["Project language server ready" if project_file else "Isolated language server ready"])
+                            for expected in range(1,33):
+                                row=session_input()
+                                seq=expected
+                                if type(row.get("seq")) is not int or row["seq"]!=expected:raise ValueError("Editor request sequence")
+                                action=row.get("action")
+                                if action=="close":
+                                    send("textDocument/didClose",{"textDocument":{"uri":uri}})
+                                    request("shutdown",None)
+                                    send("exit",None)
+                                    session_emit(seq,"closed",["Language server closed"])
+                                    return ""
+                                if action not in ("diagnostics","symbols","hover","completion","definition"):raise ValueError("Unsupported editor action")
+                                updated=row.get("text")
+                                if not isinstance(updated,str) or len(updated.encode("utf-8"))>65536 or "\0" in updated:raise ValueError("Invalid editor buffer")
+                                if updated!=fixture:
+                                    sync=caps.get("textDocumentSync")
+                                    mode=sync.get("change") if isinstance(sync,dict) else sync
+                                    if mode not in (1,2):
+                                        session_emit(seq,"ready",["Document changes unsupported by server; reopen session"])
                                         continue
-                                    if isinstance(reply, dict) and type(reply.get("id")) is int and reply.get("id") == 1:
-                                        result = reply.get("result")
-                                        if reply.get("jsonrpc") == "2.0" and "error" not in reply and isinstance(result, dict) and isinstance(result.get("capabilities"), dict):
-                                            if tool != "clangd" and source is None:
-                                                return "Initialize response verified"
-                                            if initialized:
-                                                return "Unverified (duplicate initialize)"
-                                            initialized = True
-                                            send("initialized", {})
-                                            send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":source[2] if source else "cpp","version":1,"text":fixture}})
-                                            if query:
-                                                caps=result["capabilities"]
-                                                if caps.get("positionEncoding","utf-16")!="utf-16":
-                                                    return "Unverified (unsupported position encoding)"
-                                                cap={"hover":"hoverProvider","completion":"completionProvider","definition":"definitionProvider"}[query]
-                                                if caps.get(cap) is None or caps.get(cap) is False:
-                                                    return query.capitalize()+" unavailable (server capability not advertised)"
-                                                send("textDocument/"+query,{"textDocument":{"uri":uri},"position":position},2)
-                                            elif symbols:
-                                                if not result["capabilities"].get("documentSymbolProvider"):
-                                                    return "Symbols unavailable (server capability not advertised)"
-                                                send("textDocument/documentSymbol", {"textDocument":{"uri":uri}}, 2)
-                                            deadline = time.monotonic() + 4
-                                        else:
-                                            return "Unverified (initialize rejected)"
-                                    if query and initialized and isinstance(reply,dict) and type(reply.get("id")) is int and reply["id"]==2:
-                                        if reply.get("jsonrpc")!="2.0" or "error" in reply or "result" not in reply:
-                                            return query.capitalize()+" unverified"
-                                        value=reply["result"]
-                                        if value is None:return query.capitalize()+": None reported"
-                                        if query=="hover":
-                                            if not isinstance(value,dict):return "Hover unverified"
-                                            contents=value.get("contents")
-                                            items=contents if isinstance(contents,list) else [contents]
-                                            rows=[]
-                                            for item in items[:8]:
-                                                entry=item if isinstance(item,str) else item.get("value") if isinstance(item,dict) else None
-                                                if isinstance(entry,str):rows.append(entry[:500])
-                                            return "Hover: "+(" | ".join(rows) if rows else "None reported")
-                                        if query=="completion":
-                                            items=value.get("items") if isinstance(value,dict) else value
-                                            if not isinstance(items,list):return "Completion unverified"
-                                            rows=[item["label"][:100] for item in items[:20] if isinstance(item,dict) and isinstance(item.get("label"),str)]
-                                            return "Completion: "+(" | ".join(rows) if rows else "None reported")
-                                        items=value if isinstance(value,list) else [value]
-                                        rows=[]
-                                        outside=0
-                                        for item in items[:20]:
-                                            if not isinstance(item,dict):continue
-                                            if item.get("targetUri",item.get("uri"))!=uri:
-                                                outside+=1;continue
-                                            span=item.get("targetSelectionRange",item.get("range"))
-                                            start=span.get("start") if isinstance(span,dict) else None
-                                            if isinstance(start,dict) and type(start.get("line")) is int and type(start.get("character")) is int and start["line"]>=0 and start["character"]>=0:
-                                                rows.append("line %d, column %d"%(start["line"]+1,start["character"]+1))
-                                        return "Definition: "+(" | ".join(rows) if rows else "No local definition reported")+(" | External locations omitted" if outside else "")
-                                    if symbols and not query and initialized and isinstance(reply,dict) and type(reply.get("id")) is int and reply["id"]==2:
-                                        result=reply.get("result")
-                                        if reply.get("jsonrpc")!="2.0" or "error" in reply or not isinstance(result,list):
-                                            return "Symbols unverified"
-                                        items=[]
-                                        queue=list(result[:40])
-                                        while queue and len(items)<20:
-                                            item=queue.pop(0)
-                                            if not isinstance(item,dict):continue
-                                            name=item.get("name")
-                                            if not isinstance(name,str) or not name.strip():continue
-                                            location=item.get("location")
-                                            if isinstance(location,dict) and location.get("uri")!=uri:continue
-                                            span=item.get("selectionRange") or (location.get("range") if isinstance(location,dict) else None) or item.get("range")
-                                            pos=span.get("start",{}) if isinstance(span,dict) else {}
-                                            line=pos.get("line") if isinstance(pos,dict) else None
-                                            if type(line) is int and line>=0:
-                                                items.append(name.replace("\n"," ").replace("\r"," ")[:80]+" @ "+str(line+1))
-                                            children=item.get("children")
-                                            if isinstance(children,list) and len(queue)<40:
-                                                queue.extend(children[:40-len(queue)])
-                                        return "Symbols: "+(" | ".join(items) if items else "None reported")
-                                    if not symbols and not query and initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
-                                        params = reply.get("params")
-                                        if isinstance(params, dict) and params.get("uri") == uri and isinstance(params.get("diagnostics"), list):
-                                            if source is not None:
-                                                rows = [item for item in params["diagnostics"] if isinstance(item,dict)]
-                                                counts = {i:sum(item.get("severity")==i for item in rows) for i in (1,2)}
-                                                detail = []
-                                                for item in rows[:4]:
-                                                    start = item.get("range",{}).get("start",{})
-                                                    line = start.get("line")
-                                                    if type(line) is int and line>=0:
-                                                        detail.append("line "+str(line+1)+": "+str(item.get("message","")).replace("\n"," ").replace("\r"," ")[:140])
-                                                return "%d errors, %d warnings" % (counts[1],counts[2])+(" | "+" | ".join(detail) if detail else "")
-                                            if any(isinstance(item, dict) and item.get("severity") == 1 and "missing_aksara_symbol" in str(item.get("message","")) for item in params["diagnostics"]):
-                                                return "Initialize response verified; synthetic diagnostics verified"
-                            return ((query.capitalize()+" unverified (no response)") if query else "Symbols unverified (no response)" if symbols else "Initialize response verified; diagnostics unverified") if initialized else "Unverified (no initialize response)"
-                    except Exception:
+                                    change={"text":updated}
+                                    if mode==2:
+                                        old=fixture.split("\n")
+                                        change["range"]={"start":{"line":0,"character":0},"end":{"line":len(old)-1,"character":len(old[-1].encode("utf-16-le"))//2}}
+                                    version+=1
+                                    cached=None
+                                    send("textDocument/didChange",{"textDocument":{"uri":uri,"version":version},"contentChanges":[change]})
+                                    fixture=updated
+                                line,character=row.get("line"),row.get("character")
+                                lines=fixture.split("\n")
+                                if action in ("hover","completion","definition") and (type(line) is not int or type(character) is not int or not 0<=line<len(lines) or not 0<=character<=len(lines[line].encode("utf-16-le"))//2):raise ValueError("Invalid cursor position")
+                                result=format_result(action,{"line":line,"character":character})
+                                session_emit(seq,"closed" if expected==32 else "ready",["Editor buffer: "+result])
+                                if expected==32:return ""
+                            return ""
+                    except Exception as exc:
+                        if persistent:
+                            session_emit(seq,"closed",["Language server unverified: "+str(exc)[:500]])
+                            return ""
                         return "Unverified (probe could not complete)"
                     finally:
                         if proc is not None:
                             try:
-                                proc.kill()
+                                if proc.poll() is None:proc.kill()
                                 proc.wait(timeout=1)
-                            except Exception:
-                                pass
+                            except Exception:pass
 
                 servers = (
                     ("clangd", ["--enable-config=false", "--background-index=false"]),
@@ -581,9 +705,12 @@ internal object CortexNativeAgentEngine {
                         ".go":("gopls","go"), ".ts":("typescript-language-server","typescript"), ".tsx":("typescript-language-server","typescriptreact"),
                         ".js":("typescript-language-server","javascript"), ".jsx":("typescript-language-server","javascriptreact")}
                     if len(sys.argv)>2 and sys.argv[2]=="buffer":
-                        raw=sys.stdin.buffer.read(400001)
-                        if len(raw)>400000:raise ValueError("Buffer input limit")
-                        row=json.loads(raw)
+                        persistent=len(sys.argv)>3 and sys.argv[3]=="session"
+                        if persistent:row=session_input()
+                        else:
+                            raw=sys.stdin.buffer.read(400001)
+                            if len(raw)>400000:raise ValueError("Buffer input limit")
+                            row=json.loads(raw)
                         suffix=row.get("suffix")
                         source=row.get("text")
                         if suffix not in language_by_suffix or not isinstance(source,str) or len(source.encode("utf-8"))>65536 or "\0" in source:
@@ -598,7 +725,11 @@ internal object CortexNativeAgentEngine {
                             lines=source.split("\n")
                             if type(line) is not int or type(character) is not int or not 0<=line<len(lines) or not 0<=character<=len(lines[line].encode("utf-16-le"))//2:
                                 raise ValueError("Invalid cursor position")
-                        print("Editor buffer: "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols,query=query,position=position),flush=True)
+                        if persistent:
+                            result=lsp_probe(tool,commands[tool],(suffix,source,language),persistent=True,project_file=row.get("projectFile"))
+                            if result:session_emit(0,"closed",[result])
+                        else:
+                            print("Editor buffer: "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols,query=query,position=position),flush=True)
                         sys.exit(0)
                     unavailable=set()
                     count = 0
@@ -683,11 +814,24 @@ internal object CortexNativeAgentEngine {
             """.trimIndent(),kind,if(sourceSnapshot==null)"workspace" else "buffer")
             "debugger-source"->listOf("python3","-I","-c","""
                 import json, os, pathlib, re, select, shutil, subprocess, sys, tempfile, time
-
-                def main():
-                    raw=sys.stdin.buffer.read(400001)
-                    if len(raw)>400000:raise ValueError("Input limit")
+                persistent=len(sys.argv)>1 and sys.argv[1]=="session"
+                seq=0
+                def session_emit(seq,state,rows):
+                    print("@AKSARA_INSPECT:"+json.dumps({"seq":seq,"state":state,"rows":[str(x)[:4000] for x in rows[:24]]},ensure_ascii=True),flush=True)
+                def session_input(limit=400000):
+                    raw=sys.stdin.buffer.readline(limit+1)
+                    if not raw:raise EOFError("Editor session closed")
+                    if len(raw)>limit or not raw.endswith(b"\n"):raise ValueError("Editor request limit")
                     row=json.loads(raw)
+                    if not isinstance(row,dict):raise ValueError("Invalid editor request")
+                    return row
+                def main():
+                    global seq
+                    if persistent:row=session_input()
+                    else:
+                        raw=sys.stdin.buffer.read(400001)
+                        if len(raw)>400000:raise ValueError("Input limit")
+                        row=json.loads(raw)
                     suffix=row.get("suffix")
                     source=row.get("text")
                     position=row.get("position")
@@ -701,7 +845,8 @@ internal object CortexNativeAgentEngine {
                     gdb=shutil.which("gdb")
                     cc=shutil.which("cc" if suffix==".c" else "c++") or shutil.which("clang" if suffix==".c" else "clang++")
                     if not gdb or not cc:
-                        print("Debugger: Not installed (GDB and matching compiler required)")
+                        if persistent:session_emit(0,"closed",["Debugger: Not installed (GDB and matching compiler required)"])
+                        else:print("Debugger: Not installed (GDB and matching compiler required)")
                         return
                     with tempfile.TemporaryDirectory(prefix="aksara-debug-source-") as work:
                         env=dict(os.environ,HOME=work,XDG_CONFIG_HOME=work,XDG_CACHE_HOME=work,LC_ALL="C",LANG="C",DEBUGINFOD_URLS="")
@@ -714,8 +859,11 @@ internal object CortexNativeAgentEngine {
                             build=subprocess.run([cc,"-g","-O0",str(file),"-o",str(target)],cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,timeout=10)
                             if build.returncode!=0:
                                 log.seek(0)
-                                print("Debugger: Compile failed")
-                                print(log.read(8192).decode("utf-8","replace"))
+                                message=log.read(8192).decode("utf-8","replace")
+                                if persistent:session_emit(0,"closed",["Debugger: Compile failed",message])
+                                else:
+                                    print("Debugger: Compile failed")
+                                    print(message)
                                 return
                         proc=subprocess.Popen([gdb,"--nx","--quiet","--interpreter=mi2","-iex","set auto-load off","-iex","set disable-randomization off"],cwd=work,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
                         pending=b""
@@ -731,7 +879,7 @@ internal object CortexNativeAgentEngine {
                                 data=os.read(proc.stdout.fileno(),4096)
                                 if not data:raise EOFError("Debugger exited")
                                 total+=len(data)
-                                if total>65536:raise ValueError("Debugger output limit")
+                                if total>(524288 if persistent else 65536):raise ValueError("Debugger output limit")
                                 pending+=data
                             result,pending=pending.split(b"\n",1)
                             return result.decode("utf-8","replace").rstrip("\r")
@@ -768,6 +916,31 @@ internal object CortexNativeAgentEngine {
                                 raise ValueError("Requested breakpoint not reached: "+stop[:500])
                             if 'line="'+str(line+1)+'"' not in stop:
                                 raise ValueError("Breakpoint stop line not verified")
+                            if persistent:
+                                session_emit(0,"ready",["Breakpoint reached: "+stop[:1800],"Locals: "+command("-stack-list-variables --simple-values")[:3000]])
+                                for expected in range(1,33):
+                                    row=session_input(8192)
+                                    seq=expected
+                                    if type(row.get("seq")) is not int or row["seq"]!=seq:raise ValueError("Debugger request sequence")
+                                    action=row.get("action")
+                                    deadline=time.monotonic()+16
+                                    if action=="close":
+                                        session_emit(seq,"closed",["Debugger stopped; owned target cleanup requested"])
+                                        return
+                                    if action=="locals":rows=["Locals: "+command("-stack-list-variables --simple-values")[:3000]]
+                                    elif action=="backtrace":rows=["Stack: "+command("-stack-list-frames 0 15")[:3500]]
+                                    elif action in ("next","step","finish","continue"):
+                                        stopped=command({"next":"-exec-next","step":"-exec-step","finish":"-exec-finish","continue":"-exec-continue"}[action],expected="running",stop=True)
+                                        reason=re.search(r'reason="([^"]+)"',stopped)
+                                        if not reason:raise ValueError("Missing debugger stop reason")
+                                        if reason.group(1) in ("exited","exited-normally","exited-signalled"):
+                                            session_emit(seq,"closed",["Target exit: "+stopped[:1800]])
+                                            return
+                                        rows=["Stop: "+stopped[:1800],"Locals: "+command("-stack-list-variables --simple-values")[:3000]]
+                                    else:raise ValueError("Unsupported debugger action")
+                                    session_emit(seq,"closed" if seq==32 else "ready",rows)
+                                    if seq==32:return
+                                return
                             print("Breakpoint reached: "+stop[:1800],flush=True)
                             print("Locals: "+command("-stack-list-variables --simple-values")[:3000],flush=True)
                             stepped=command("-exec-next",expected="running",stop=True)
@@ -787,7 +960,8 @@ internal object CortexNativeAgentEngine {
                 try:
                     main()
                 except (ValueError,OSError,EOFError,TimeoutError,subprocess.TimeoutExpired) as exc:
-                    print("Debugger: Unverified ("+str(exc)[:800]+")")
+                    if persistent:session_emit(seq,"closed",["Debugger: Unverified ("+str(exc)[:800]+")"])
+                    else:print("Debugger: Unverified ("+str(exc)[:800]+")")
             """.trimIndent())
             "debugger-target"->listOf("python3","-I","-c","""
                 import os, re, shutil, subprocess, tempfile
@@ -828,16 +1002,48 @@ internal object CortexNativeAgentEngine {
         try {
             val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
                 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target","debugger-source"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
-            val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
+            val running=CortexAgentRuntime.builder(context,folder,supervised+if(interaction!=null)listOf("session") else emptyList()).redirectErrorStream(true).redirectOutput(out).start()
             p=running
             if(sourceSnapshot==null)running.outputStream.close() else {
                 val row=JSONObject().put("suffix",sourceSnapshot.first).put("text",sourceSnapshot.second)
                 cursorQuery?.let{row.put("query",it.first).put("position",JSONObject().put("line",it.second).put("character",it.third))}
-                val payload=row.toString().toByteArray(Charsets.UTF_8)
+                projectFile?.let{row.put("projectFile",it)}
+                val payload=(row.toString()+if(interaction!=null)"\n" else "").toByteArray(Charsets.UTF_8)
                 require(payload.size<=400000)
-                withTimeout(8000){runInterruptible{running.outputStream.use{it.write(payload);it.flush()}}}
+                withTimeout(8000){runInterruptible{if(interaction==null)running.outputStream.use{it.write(payload);it.flush()} else {running.outputStream.write(payload);running.outputStream.flush()}}}
             }
             val start=SystemClock.elapsedRealtime()
+            if(interaction!=null){
+                var consumed=0
+                var lastActivity=start
+                fun frames():List<JSONObject>{
+                    require(out.length()<=512*1024){"Inspector session output limit"}
+                    val all=out.readText(Charsets.UTF_8)
+                    val last=all.lastIndexOf('\n')
+                    if(last<consumed)return emptyList()
+                    val lines=all.substring(consumed,last+1).lineSequence().filter{it.startsWith("@AKSARA_INSPECT:")}.map{JSONObject(it.removePrefix("@AKSARA_INSPECT:"))}.toList()
+                    consumed=last+1
+                    return lines
+                }
+                while(!interaction.closed()){
+                    ensureActive()
+                    frames().forEach{event->withContext(Dispatchers.Main){interaction.accept(event)};lastActivity=SystemClock.elapsedRealtime()}
+                    if(!running.isAlive){
+                        frames().forEach{event->withContext(Dispatchers.Main){interaction.accept(event)}}
+                        break
+                    }
+                    interaction.poll()?.let{row->
+                        val payload=(row.toString()+"\n").toByteArray(Charsets.UTF_8)
+                        require(payload.size<=400000)
+                        withTimeout(8000){runInterruptible{running.outputStream.write(payload);running.outputStream.flush()}}
+                        lastActivity=SystemClock.elapsedRealtime()
+                    }
+                    val now=SystemClock.elapsedRealtime()
+                    if(now-start>300000||now-lastActivity>60000)error("Inspector session timed out")
+                    delay(100)
+                }
+                return@withContext if(interaction.closed()||running.exitValue()==0)emptyList() else listOf("Engineering session exit "+running.exitValue()+"; cleanup or result unverified")
+            }
             while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
             val content=out.inputStream().use{String(it.readNBytes(64*1024),Charsets.UTF_8)}
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
@@ -849,11 +1055,14 @@ internal object CortexNativeAgentEngine {
             } else if(kind=="provider")clean(content).lines().filter{it.isNotBlank()}.take(120).map(::redactLog)
             else clean(content).lines().filter{it.isNotBlank()}.take(180).ifEmpty{listOf("No entries.")}
         }finally{withContext(NonCancellable){
-            p?.takeIf{it.isAlive}?.let{owned->
-                owned.destroy()
-                if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target","debugger-source")&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
-            }
-            out.delete()
+            try{
+                var forced=false
+                p?.takeIf{it.isAlive}?.let{owned->
+                    owned.destroy()
+                    if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target","debugger-source")&&!owned.waitFor(6,TimeUnit.SECONDS)){forced=true;owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
+                }
+                if(interaction!=null&&(forced||p?.let{it.isAlive||it.exitValue()==76}==true))error("Owned engineering session cleanup unverified")
+            }finally{out.delete()}
         }}
     }
 }

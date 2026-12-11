@@ -1053,7 +1053,8 @@ private fun CortexStorageBrowser(
     var loading by remember(folder) { mutableStateOf(true) }
     var selected by remember(folder) { mutableStateOf<CortexPreviewRuntime.StorageEntry?>(null) }
     var preview by remember(folder){mutableStateOf<CortexPreviewRuntime.StorageEntry?>(null)}
-    preview?.let{entry->CortexArtifactPreview(entry.relative,vm,onClose={preview=null},onExport={preview=null;onExport(entry)})}
+    var previewPosition by remember(folder){mutableStateOf<Pair<Int,Int>?>(null)}
+    preview?.let{entry->CortexArtifactPreview(entry.relative,vm,onClose={preview=null;previewPosition=null},onExport={preview=null;previewPosition=null;onExport(entry)},initialPosition=previewPosition,onRelated={related,position->previewPosition=position;preview=related})}
     var query by remember(folder) { mutableStateOf("") }
     val resume = CortexResumeTick()
     LaunchedEffect(folder,resume) {
@@ -1068,15 +1069,15 @@ private fun CortexStorageBrowser(
     }
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick={onFolder("")}) { Text("Home",color=uiAccent()) }
+            TextButton(onClick={onFolder("")}) { Text(uiLabel("Home","Utama"),color=uiAccent()) }
             Text(if(folder.isEmpty()) "/home" else "/$folder",color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text("Up",color=uiAccent()) }
+            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text(uiLabel("Up","Ke Atas"),color=uiAccent()) }
         }
         CortexSearchField(query,{query=it})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick=onImport) { Text("Import",color=uiAccent()) }
-            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected?.let{it.bytes<=256L*1024*1024}==true) { Text("Export",color=if(selected!=null)uiAccent() else muted) }
-            TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text("Download",color=uiAccent()) }
+            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected?.let{it.bytes<=256L*1024*1024}==true) { Text(uiLabel("Export","Eksport"),color=if(selected!=null)uiAccent() else muted) }
+            TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text(uiLabel("Download","Muat Turun"),color=uiAccent()) }
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
@@ -1104,7 +1105,7 @@ private fun CortexStorageBrowser(
         if(file!=null && !loading) {
             Text("Selected: " + file.name,color=uiTextColor(pale),fontSize=12.sp,maxLines=2)
             if(file.bytes > 256L*1024*1024) Text("Had eksport 256 MiB.",color=uiAccent(),fontSize=12.sp)
-            TextButton(onClick={preview=file}){Text("Open / Preview",color=uiAccent())}
+            TextButton(onClick={previewPosition=null;preview=file}){Text("Open / Preview",color=uiAccent())}
             if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text("Attach to Chat",color=uiAccent())}
         }
     }
