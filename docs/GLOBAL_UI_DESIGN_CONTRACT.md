@@ -36,3 +36,5 @@ The existing Android Source Checks workflow runs both commands. No additional AP
 ## Global semantic colour and language governance
 
 Default app locale is English; Malay UI strings must follow the user's selected locale. User content and AI conversation language are independent. Use `AksaraSemanticColour.status` for status ink; preserve distinct evidence states and official logo colours, not decorative brand gradients. Data sources remain accessible on demand; stale/error states stay explicit. Keep dialog content compact, retain consent at action boundaries, and never use a status colour as proof of successful runtime execution.
+
+Status labels at migrated provider, model, voice and Cortex boundaries use `uiStatusLabel(raw)` for display only and `AksaraSemanticColour.status(raw)` for ink. Online, installed, verified, ready, degraded and private are distinct evidence families. Do not translate internal route IDs, operation identifiers, official names or user content. New translations and theme-dependent colours require source and device review; legacy screens outside the migrated boundaries remain subject to the same contract.
