@@ -19,7 +19,8 @@ internal object ChatAutonomousTurnRunner {
         documentText: String,
         hasInlineMediaOrUploads: Boolean,
         progress: (String, String) -> Unit,
-        markUnavailable: () -> Unit
+        markUnavailable: () -> Unit,
+        approve: (suspend (McpChatTools.Approval)->Boolean)?=null
     ): Outcome {
         var responseTool="autonomous.status"
         var unavailableOutcome=false
@@ -54,7 +55,12 @@ internal object ChatAutonomousTurnRunner {
                 val requested=AutonomousCore.parse(question)
                 val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&!hasInlineMediaOrUploads
                 val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
-                val binaryProject=localInput!=null&&requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT)
+                val deterministic=requested.personalMedia==null&&requested.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(requested.objective)
+                val paidEdit=requested.personalMedia?.requiresImage==true
+                if(paidEdit)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local image for the explicitly authorized paid media operation."}
+                if(requested.personalMedia!=null&&!paidEdit)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
+                val binaryProject=localInput!=null&&(paidEdit||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
+                if(deterministic)require(binaryProject){"Attach local input; cloud file receipts are not supported for native execution."}
                 require(nativeEligible||textProject||binaryProject){"Lampiran inline disokong untuk projek execution dan media. Resit fail cloud memerlukan muat naik semula atau laluan analisis biasa."}
                 val task=if(binaryProject)requested.copy(inlineInput=AutonomousInlineInput(requireNotNull(localInput).mediaJson,localInput.documentText))else if(textProject){
                     val sourceText=effective?.documentText?:documentText
@@ -76,7 +82,7 @@ internal object ChatAutonomousTurnRunner {
                         "Selesai: "+report.completed+" · Separa: "+report.partial+" · Tidak tersedia: "+report.unavailable+"\n\n"+report.text to !unavailableOutcome
                 }else{
                 responseTool="autonomous.artifact"
-                val file=AutonomousCore.execute(ctx,api,assistantId,task,progress)
+                val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,approve=approve)
                 val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")"Kod sumber sahaja, tidak dijalankan.\n" else ""
                 val partial=detail.startsWith("Projek separa siap")
                 val download=if(AutonomousDownload.requested(task.objective)){
@@ -97,8 +103,9 @@ internal object ChatAutonomousTurnRunner {
         }catch(e:Exception){
             if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e
             markUnavailable()
-            progress("autonomous.task","unavailable")
-            "**Aksara Autonomous · gagal**\n\n"+(e.message?.take(200)?:"Runtime tidak tersedia.")+"\nID: "+assistantId to false
+            val unknown=e is AgentOutcomeUnverified
+            progress("autonomous.task",if(unknown)"partial" else "unavailable")
+            (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else "**Aksara Autonomous · gagal**")+"\n\n"+(e.message?.take(200)?:"Runtime tidak tersedia.")+"\nID: "+assistantId to false
         }
         return Outcome(result.first, result.second, responseTool)
     }

@@ -61,7 +61,7 @@ test("Agent input and previews use bounded isolated paths and actual engine reco
  assert.match(c,/task.inlineInput.stage\(folder\)/);assert.match(c,/AutonomousInlineInput.clean\(folder\)/);
  assert.match(p,/javaScriptEnabled=false/);assert.match(p,/blockNetworkLoads=true/);assert.match(p,/allowFileAccess=false/);
  assert.match(i,/require\(safeMember\(name\)\)/);assert.match(i,/member.size in 1\.\.limit/);
- assert.match(e,/if\(!ended\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
+ assert.match(e,/if\(!ended&&!final\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
 });
 
 test("provider benchmark uses normalized deduplicated evidence and avoids known cooldowns",()=>{
@@ -74,7 +74,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(notification,/notificationChannels/);
  assert.doesNotMatch(notification,/Enabled|Disabled|importanceLabel|\bManage\b|Refresh/);
  const settings=read("feature/chat/AksaraSettings.kt");
- assert.match(settings,/AksaraSettingsRow\("Notification"/);
+ assert.match(settings,/AksaraSettingsRow\(uiLabel\("Notification","Notifikasi"\)/);
  assert.doesNotMatch(settings,/Notification Settings/);
 
  const report=read("feature/chat/AksaraReportIssue.kt");
@@ -302,4 +302,38 @@ test("media engine uses the selected existing runtime and retains bounded fixed 
  assert.match(e,/if\(cortex\) CortexAgentRuntime\.builder\(context,folder,arguments\) else/);
  assert.match(e,/"-protocol_whitelist","file,pipe"/);assert.match(e,/"-format_whitelist"/);
  assert.match(e,/WorkspaceOperations\.copyBounded/);assert.match(e,/waitFor\(120,TimeUnit\.SECONDS\)/);assert.match(e,/destroyForcibly\(\)/);
+});
+
+test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
+ const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
+ assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
+ assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(observeHermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
+ assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)&&approvalNonce\.isEmpty\(\)/);
+ assert.match(events,/pending\[call\]=key/);
+ assert.match(events,/EngineeringRoutePolicy\.completedOpenCodeStep\(reason\)/);
+});
+
+test("Main Chat and Code share finite Hermes stream arguments and verified receipt contract",()=>{
+ const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
+ assert.match(core,/EngineeringRoutePolicy\.hermesStreamArgs\(folder\.absolutePath\)/);
+ assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
+ assert.match(core,/running\.outputStream\.use\{if\(observeHermes\)it\.write/);
+ assert.match(events,/hermesResultSeen\|\|identity\?\.accepts\(session\)!=true/);
+ assert.match(events,/EngineeringRoutePolicy\.completedHermesResult\(j\.opt\("exit_code"\)\)/);
+ assert.match(policy,/exitCode is Int&&exitCode==0/);
+});
+
+test("Main Chat and Code share dispatch identity and refuse unrelated bridge receipts",()=>{
+ const events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
+ assert.match(events,/EngineeringReceiptIdentity\(it,expectedSession\)/);
+ assert.match(policy,/fun accepts\(sessionId:String\):Boolean=!invalid&&session\.isNotEmpty\(\)&&admission\.isNotEmpty\(\)&&sessionId==session/);
+});
+
+test("Cortex finite OpenCode uses private bridge identity without implicit approval",()=>{
+ const core=read("feature/chat/AutonomousCore.kt"),events=read("feature/chat/AutonomousOpenCodeProgress.kt");
+ assert.match(core,/environment\(\)\["AKSARA_NATIVE_FINITE"\]="1"/);
+ assert.match(core,/AutonomousOpenCodeProgress\(hermesJob,openCodeJob,interactive=approve!=null\)/);
+ assert.match(events,/identity\?\.accepts\(job,session,admission\)!=true/);
+ assert.match(events,/cortex_opencode_permission_required/);
 });

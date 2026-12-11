@@ -139,6 +139,93 @@ internal class AksaraAppearanceController(context:Context) {
 }
 @Composable internal fun uiLabel(english:String,malay:String):String =
     if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
+/** Presentation-only translation: never feed localized text into routing or evidence checks. */
+@Composable internal fun uiStatusLabel(raw:String):String {
+    if(uiLabel("en","ms")=="en")return raw
+    val parts=raw.split(" · ",limit=2)
+    val key=parts[0].trim().trimEnd('…').lowercase(java.util.Locale.ROOT)
+    val localized=when(key){
+        "partially ready"->"Separa sedia"
+        "not checked"->"Belum disemak"
+        "install interrupted"->"Pemasangan terganggu"
+        "status unavailable"->"Status tidak tersedia"
+        "active"->"Aktif"
+        "online"->"Dalam talian"
+        "connected"->"Disambungkan"
+        "verified"->"Disahkan"
+        "completed"->"Selesai"
+        "ready"->"Sedia"
+        "standby"->"Siaga"
+        "installed"->"Dipasang"
+        "default"->"Lalai"
+        "not installed"->"Belum dipasang"
+        "setup required"->"Perlu persediaan"
+        "setup"->"Persediaan"
+        "resource restricted"->"Sumber terhad"
+        "agent busy"->"Agent sibuk"
+        "rate limited"->"Permintaan terhad"
+        "cooldown"->"Tempoh bertenang"
+        "timeout"->"Tamat masa"
+        "partial"->"Separa"
+        "partial / unverified"->"Separa / belum disahkan"
+        "degraded"->"Terganggu"
+        "evaluating"->"Dalam penilaian"
+        "outcome unknown"->"Hasil tidak diketahui"
+        "interrupted"->"Terganggu"
+        "downloading"->"Memuat turun"
+        "verifying"->"Mengesahkan"
+        "running"->"Sedang berjalan"
+        "installing"->"Memasang"
+        "checking"->"Menyemak"
+        "cancelling"->"Membatalkan"
+        "removing"->"Membuang"
+        "failed"->"Gagal"
+        "error"->"Ralat"
+        "offline"->"Luar talian"
+        "auth error"->"Ralat pengesahan"
+        "private"->"Peribadi"
+        "configured"->"Dikonfigurasi"
+        "available / not enabled"->"Tersedia / tidak diaktifkan"
+        "unsupported"->"Tidak disokong"
+        "unavailable"->"Tidak tersedia"
+        "unverified"->"Belum disahkan"
+        "unknown"->"Tidak diketahui"
+        "not run"->"Belum dijalankan"
+        "skipped"->"Dilangkau"
+        "pending"->"Menunggu"
+        "incoming"->"Akan datang"
+        "cancelled"->"Dibatalkan"
+        "inactive"->"Tidak aktif"
+        "saved"->"Disimpan"
+        "transcribing"->"Mentranskripsi"
+        "transcribing offline"->"Mentranskripsi luar talian"
+        "transcribing with groq"->"Mentranskripsi dengan Groq"
+        "transcribed offline"->"Ditranskripsi luar talian"
+        "transcribed by groq"->"Ditranskripsi oleh Groq"
+        "misconfigured"->"Konfigurasi tidak sah"
+        "backend unreachable"->"Pelayan tidak dapat dicapai"
+        "completed before stop"->"Selesai sebelum dihenti"
+        "failed before stop"->"Gagal sebelum dihenti"
+        "approval required"->"Kelulusan diperlukan"
+        "permission / approval required"->"Kebenaran / kelulusan diperlukan"
+        "hermes approval required"->"Kelulusan Hermes diperlukan"
+        "approval / policy block"->"Disekat oleh kelulusan / polisi"
+        "provider authentication failed"->"Pengesahan provider gagal"
+        "model / provider configuration"->"Konfigurasi model / provider"
+        "provider billing / credits"->"Bil / kredit provider"
+        "native runtime / dependency failure"->"Kegagalan runtime native / kebergantungan"
+        "timeout or output limit"->"Tamat masa atau had output"
+        "unsupported or incomplete stream"->"Strim tidak disokong atau tidak lengkap"
+        "no engine event / startup timeout"->"Tiada peristiwa engine / tamat masa permulaan"
+        else->when{
+            key.endsWith(" online")->parts[0].substringBeforeLast(' ')+" dalam talian"
+            key.endsWith(" ready")->parts[0].substringBeforeLast(' ')+" sedia"
+            else->parts[0]
+        }
+    }
+    return if(parts.size==2)localized+" · "+parts[1] else localized+if(parts[0].endsWith("…"))"…" else ""
+}
+
 @Composable internal fun uiAccent():Color {
     if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
     val hex=LocalAksaraAppearance.current?.state?.accentHex

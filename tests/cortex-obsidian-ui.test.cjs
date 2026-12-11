@@ -134,7 +134,7 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
 
 test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()=>{
  assert.match(s,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
- assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex Hub"/);
+ assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex HUB"/);
  assert.match(s,/WorkspaceHeaderIcon\("settings","Settings"/);
  assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
  const navigation=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
@@ -143,8 +143,8 @@ test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()
  assert.doesNotMatch(s,/CortexAction\(item,icon/);
 });
 
-test('Cortex Hub owns GitHub, Packages, Doctor and Storage',()=>{
- assert.match(s,/"Cortex Hub" -> AksaraSettingsCluster/);
+test('Cortex HUB owns GitHub, Packages, Doctor and Storage',()=>{
+ assert.match(s,/"Cortex HUB" -> AksaraSettingsCluster/);
  for(const label of ["GitHub","Packages","Doctor","Storage"]) assert.match(s,new RegExp('AksaraSettingsRow\\("' + label + '"'));
  const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage","cortex-folder"/);
@@ -164,12 +164,12 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
  assert.match(s,/CortexTutorialStep\("8 · Advanced: inspect remote"/);
  assert.doesNotMatch(s,/CortexCommandLibrary|cortexCommandLibrary|CortexCommandEntry/);
  assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
- assert.match(s,/dialogOrigin=="Cortex Hub"/);
+ assert.match(s,/dialogOrigin=="Cortex HUB"/);
 });
 test('Smart Clipboard selects individual entries, pastes without sending and can clear',()=>{
  assert.match(s,/clipboardItems=vm\.clipboard\(\)\.map/);
  assert.match(s,/setInput\(item\);closeDialog\(\)/);
- assert.match(s,/Text\("Clear",color=uiAccent\(\)\)/);
+ assert.match(s,/Text\(uiLabel\("Clear","Kosongkan"\),color=uiAccent\(\)\)/);
  assert.match(s,/remove\("clipboard_history"\)/);
  assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\("", ""\)\)/);
  assert.match(s,/Tap to paste · not sent/);
@@ -264,7 +264,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,onSelect=vm::selectSlot\)/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot\)/);
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });

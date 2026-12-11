@@ -16,6 +16,7 @@ internal class ChatMcpApprovalCoordinator(private val timeoutMs: Long = 120_000L
         mcpApprovalState.value = null
     }
     suspend fun await(approval: McpChatTools.Approval): Boolean {
+        if(mcpApprovalDecision!=null)return false
         val decision = CompletableDeferred<Boolean>()
         mcpApprovalDecision = decision
         mcpApprovalState.value = approval

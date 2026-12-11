@@ -11,6 +11,8 @@ const ui=main+"feature/chat/NewFeature.kt";
 test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote icons and unshared dialogs",()=>{
   for(const [line,rule] of [
     ['AksaraText("Title",color=AksaraColors.gold)',"gold-accent"],
+    ['val accent=Color(0xFF6366F1)',"blue-indigo-accent"],
+    ['AksaraIcon("settings",tint=Color(0xFF3B82F6))',"blue-indigo-accent"],
     ['AksaraGlassSurface(border=Color.White)',"white-outline"],
     ['Text("⚙")',"symbol-icon"],
     ['AksaraButton("✓ Settings",onClick)',"symbol-icon"],
@@ -139,7 +141,11 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(mcp,/if\(customOpen\) Modifier\.weight\(1f\) else Modifier/);
   assert.ok(mcp.includes('filterNot { it.id == "public-huggingface" }'));
   assert.ok(mcp.includes('status != "Connected"'));
-  assert.ok(settings.includes('Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)'));
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
+  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
+  assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)"On" else "Off",enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
   assert.ok(skills.includes('OfficialSkillLibrary.organizations.forEach'));
@@ -184,4 +190,23 @@ test("App-owned native modals register with the workspace and never enable cross
     assert.match(source,/AksaraGlassAlertDialog\(/);
     assert.doesNotMatch(source,/\bAksaraNativeWindowFocus\(\)|\bAlertDialog\(/);
   }
+});
+
+
+test("Migrated semantic surfaces keep raw status identity separate from localized display",()=>{
+  const design=read(main+"core/design/AksaraDesign.kt");
+  const appearance=read(main+"core/design/AksaraAppearance.kt");
+  const providers=read(main+"feature/chat/ProviderStatusPalette.kt");
+  const adaptive=read(main+"feature/chat/AdaptiveMenuContent.kt");
+  const voice=read(main+"feature/chat/VoiceModelsContent.kt");
+  const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+  assert.match(appearance,/fun uiStatusLabel\(raw:String\)/);
+  assert.match(appearance,/if\(uiLabel\("en","ms"\)=="en"\)return raw/);
+  assert.match(design,/"active","online","connected"/);
+  assert.match(design,/"verified","completed"/);
+  assert.match(design,/s=="installed" \|\| s.startsWith\("installed ·"\)/);
+  assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
+  assert.match(adaptive,/AksaraText\(uiStatusLabel\(providerStatus\)/);
+  assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);
+  assert.match(cortex,/Text\(uiStatusLabel\(s.status\),color=aksaraMotionColor\(AksaraSemanticColour.status\(s.status\)\)/);
 });

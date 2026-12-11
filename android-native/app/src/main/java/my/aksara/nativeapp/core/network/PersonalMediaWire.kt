@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.core.network
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,13 +14,19 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false
 ){
     val video get()=provider=="gemini"
+    val requiresImage get()=edit||referenceVideo
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun parse(mode:String,objective:String):PersonalMediaRequest {
-            val separator=if(mode=="premiumvideo"){
+            if(mode=="recovervideo"){
+                val id=objective.trim()
+                require(runCatching{java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)){"Specify the original local task UUID."}
+                return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=id)
+            }
+            val separator=if(mode in setOf("premiumvideo","premiumanimate")){
                 val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
                 match.range.last
@@ -29,25 +36,47 @@ internal data class PersonalMediaRequest(
             val prompt=objective.substring(separator+1).trim()
             require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
             return when(mode){
-                "premiumimage"->{
+                "premiumimage","premiumedit"->{
                     require(spec.size==3&&spec[0].matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))&&
                         spec[1] in setOf("1024x1024","1536x1024","1024x1536")&&spec[2] in setOf("low","medium","high")){
-                        "Use /agent run premiumimage: MODEL SIZE QUALITY: prompt"
+                        "Use /agent run premiumimage or premiumedit: MODEL SIZE QUALITY: prompt"
                     }
-                    PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2])
+                    PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2],edit=mode=="premiumedit")
                 }
-                "premiumvideo"->{
+                "premiumvideo","premiumanimate"->{
                     val duration=spec.getOrNull(1)?.toIntOrNull()
                     require(spec.size==4&&spec[0]=="gemini-omni-1.2-flash"&&duration!=null&&duration in 3..15&&
                         spec[2] in setOf("360p","720p","1080p")&&spec[3] in setOf("16:9","9:16")){
                         "Use /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt"
                     }
-                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2],spec[3],requireNotNull(duration))
+                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2],spec[3],requireNotNull(duration),referenceVideo=mode=="premiumanimate")
                 }
                 else->error("Unknown premium media operation")
             }
         }
     }
+}
+/** A private receipt binds a known provider operation to the exact credential used at dispatch. */
+internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String){
+    init{
+        require(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        require(credentialFingerprint.matches(Regex("[a-f0-9]{64}")))
+    }
+    override fun toString()="[Private video receipt redacted]"
+    companion object{
+        fun fingerprint(key:String):String=java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8)).joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+    }
+}
+internal class PersonalImageInput(val mime:String,val bytes:ByteArray){
+    init{
+        require(bytes.size in 12..3_600_000)
+        val png=bytes.copyOfRange(0,8).contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+        val jpeg=bytes[0]==0xff.toByte()&&bytes[1]==0xd8.toByte()&&bytes[2]==0xff.toByte()
+        val webp=String(bytes,0,4,Charsets.US_ASCII)=="RIFF"&&String(bytes,8,4,Charsets.US_ASCII)=="WEBP"
+        require(when(mime){"image/png"->png;"image/jpeg"->jpeg;"image/webp"->webp;else->false}){"Image attachment type does not match its signature."}
+    }
+    override fun toString()="[Private edit image redacted]"
 }
 internal object PersonalMediaWire {
     private val jsonType="application/json".toMediaType()
@@ -57,9 +86,22 @@ internal object PersonalMediaWire {
     private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(240,TimeUnit.SECONDS).callTimeout(300,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
-    fun request(task:PersonalMediaRequest,key:String):Request {
+    fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null):Request {
+        require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
-        val body=if(task.video)JSONObject().put("model",task.model).put("input",task.prompt)
+        require(task.requiresImage==(image!=null)&&(!task.edit||task.provider=="openai")&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
+        if(task.edit&&image!=null){
+            val extension=when(image.mime){"image/png"->"png";"image/jpeg"->"jpg";else->"webp"}
+            val form=MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("model",task.model).addFormDataPart("prompt",task.prompt)
+                .addFormDataPart("size",task.size).addFormDataPart("quality",task.quality)
+                .addFormDataPart("n","1").addFormDataPart("output_format","png").addFormDataPart("stream","false")
+                .addFormDataPart("image","input."+extension,image.bytes.toRequestBody(image.mime.toMediaType())).build()
+            return Request.Builder().url("https://api.openai.com/v1/images/edits").header("Authorization","Bearer "+key).header("Accept","application/json").post(form).build()
+        }
+        val body=if(task.video)JSONObject().put("model",task.model).put("input",if(image==null)task.prompt else org.json.JSONArray()
+            .put(JSONObject().put("type","image").put("mime_type",image.mime).put("data",Base64.getEncoder().encodeToString(image.bytes)))
+            .put(JSONObject().put("type","text").put("text",task.prompt)))
             .put("response_format",JSONObject().put("type","video").put("duration",task.seconds.toString()+"s")
                 .put("resolution",task.size).put("aspect_ratio",task.quality))
         else JSONObject().put("model",task.model).put("prompt",task.prompt).put("size",task.size)
@@ -74,9 +116,17 @@ internal object PersonalMediaWire {
         return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
             .header("Accept","application/json").get().build()
     }
-    suspend fun generate(task:PersonalMediaRequest,key:String):ByteArray {
+    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray {
         // POST once. Polling is read-only; never automatically recreate a charged job.
-        var data=send(request(task,key))
+        val initial=request(task,key,image)
+        // Persist uncertainty before the only potentially charged POST, not before preflight.
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        beforePost()
+        var data=send(initial)
+        if(task.video){
+            val operation=data.optString("id")
+            if(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))onReceipt(PersonalVideoReceipt(operation,PersonalVideoReceipt.fingerprint(key)))
+        }
         if(task.video&&data.optString("status") in setOf("pending","in_progress","queued")){
             val id=data.optString("id")
             val statusRequest=poll(id,key)
@@ -90,6 +140,16 @@ internal object PersonalMediaWire {
             }
             throw IOException("Video still pending; provider may continue processing. No generation replayed.")
         }
+        return decode(task,data)
+    }
+    suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt):ByteArray{
+        require(task.video&&task.recoveryId!=null&&PersonalProviderCatalog.validKey(key))
+        require(java.security.MessageDigest.isEqual(receipt.credentialFingerprint.toByteArray(Charsets.US_ASCII),
+            PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original Gemini credential. No request sent."}
+        // Exactly one read-only GET, never POST or automatic retry. Provider may still be processing.
+        val data=send(poll(receipt.operation,key))
+        require(data.optString("id")==receipt.operation){"Media operation identity changed."}
+        require(data.optString("status")=="completed"){"Video completion not confirmed. Check the original task again later."}
         return decode(task,data)
     }
     internal fun decode(task:PersonalMediaRequest,data:JSONObject):ByteArray {

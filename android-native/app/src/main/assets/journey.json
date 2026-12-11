@@ -5,7 +5,7 @@
   },
   {
     "question": "Apa Boleh Aksara Buat?",
-    "answer": "Aksara menyediakan Main Chat, Voice Live, Studio Antara, Camera Vision, Browser, Documents, Skill Plugins, Deep Research dan Agentic AI. Aksara Hub juga menghimpunkan pemain media, editor video, sastera dan permainan.\n\nMain Chat boleh menyerahkan permintaan yang disokong kepada modul native atau agent. Penjanaan video prosedural, coding dan artifak mempunyai laluan pelaksanaan tersendiri; tidak semua model boleh melakukan semua kerja."
+    "answer": "Aksara menyediakan Main Chat, Voice Live, Studio Antara, Camera Vision, Browser, Documents, Skill Plugins, Deep Research dan Agentic AI. Aksara HUB juga menghimpunkan pemain media, editor video, sastera dan permainan.\n\nMain Chat boleh menyerahkan permintaan yang disokong kepada modul native atau agent. Penjanaan video prosedural, coding dan artifak mempunyai laluan pelaksanaan tersendiri; tidak semua model boleh melakukan semua kerja.\n\nAksara Unified Execution Engine sedang dibangunkan menggunakan laluan pelaksanaan sedia ada. Resize imej tempatan melalui Android ialah penambahan pada peringkat kod, belum disahkan pada peranti. Penyatuan penuh Cortex dan pengaktifan Whisper Base Q5 belum disahkan."
   },
   {
     "question": "Apa Matlamat Aksara?",
@@ -25,11 +25,11 @@
   },
   {
     "question": "Apa Itu Aksara Browser?",
-    "answer": "Aksara Browser ialah WebView yang dikongsi oleh Aksara Hub dan Cortex. Hub membuka browser secara langsung; Cortex menggunakan command aksara-browser. Toolbar URL, WebView dan dock navigasi mempunyai ruang berasingan.\n\nIa menyokong navigasi, carian URL dan reload dengan sekatan mixed content dan SSL. Browser bukan Web Reader AI; membuka laman tidak automatik memberi model akses kepada kandungannya."
+    "answer": "Aksara Browser ialah WebView yang dikongsi oleh Aksara HUB dan Cortex. Hub membuka browser secara langsung; Cortex menggunakan command aksara-browser. Toolbar URL, WebView dan dock navigasi mempunyai ruang berasingan.\n\nIa menyokong navigasi, carian URL dan reload dengan sekatan mixed content dan SSL. Browser bukan Web Reader AI; membuka laman tidak automatik memberi model akses kepada kandungannya."
   },
   {
     "question": "Apa Itu Aksara Media Suite?",
-    "answer": "Aksara Hub mempunyai Music Player, Video Player dan Video Editor. Modul ini mengurus playback dan editing berdasarkan format, sumber, codec serta permission yang tersedia. Radio dan katalog media bergantung pada sambungan dan sumber yang disokong.\n\nVideo Editor berbeza daripada penjanaan video AI. Native media runtime juga boleh menghasilkan artifak prosedural menggunakan FFmpeg apabila keperluan dipenuhi."
+    "answer": "Aksara HUB mempunyai Music Player dan Video Editor. Modul ini mengurus playback dan editing berdasarkan format, sumber, codec serta permission yang tersedia. Radio dan katalog media bergantung pada sambungan dan sumber yang disokong.\n\nVideo Editor berbeza daripada penjanaan video AI. Native media runtime juga boleh menghasilkan artifak prosedural menggunakan FFmpeg apabila keperluan dipenuhi."
   },
   {
     "question": "Apa Itu Skill Plugins?",
@@ -49,7 +49,7 @@
   },
   {
     "question": "Apa Itu Adaptive AI Native?",
-    "answer": "Adaptive AI mengurus laluan provider teks built-in yang layak seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live ialah voice, manakala AI Horde ialah image queue berasingan.\n\nBYOK dan Hybrid menambah polisi akses personal pada Brain sama. Ready tidak bermaksud Online; model, kuota, status sambungan dan kemampuan perlu dibuktikan melalui runtime."
+    "answer": "Adaptive AI mengurus laluan provider teks built-in yang layak seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway. Gemini Live ialah voice, manakala AI Horde ialah image queue berasingan.\n\nBYOK dan Hybrid menambah polisi akses personal pada Brain sama. Ready tidak bermaksud Online; model, kuota, status sambungan dan kemampuan perlu dibuktikan melalui runtime.\n\nAksara Fallback ialah nama kumpulan provider percuma. ChatGPT Plus, Aksara Fallback, Aksara AI LLM dan Agentic AI Free dipaparkan dalam Adaptive; Thinking Mode dikongsi dengan BYOK dan Hybrid. Status Active, Ready, Installed dan Evaluating mempunyai makna berbeza. Sambungan OAuth bukan bukti semua tool ChatGPT tersedia dalam Aksara."
   },
   {
     "question": "Apa Jadi Bila Gemini Gagal?",
@@ -149,7 +149,7 @@
   },
   {
     "question": "Apa Itu Adaptive AI?",
-    "answer": "**Adaptive AI** menggabungkan laluan provider teks seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM. AI Horde ialah laluan berasingan khusus untuk queue imej, bukan streaming chat.\n\nEnjin teks berkongsi identiti dan konteks yang dibenarkan melalui Aksara Shared Brain. Model dipilih secara adaptif, bukan semata-mata ikut giliran. Ready bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai."
+    "answer": "**Adaptive AI** menggabungkan laluan provider teks seperti Gemini, Groq, Cloudflare Workers AI, OpenRouter, APIsFreeLLM, Kilo Gateway, SEA-LION dan CrowLLM. AI Horde ialah laluan berasingan khusus untuk queue imej, bukan streaming chat.\n\nEnjin teks berkongsi identiti dan konteks yang dibenarkan melalui Aksara Shared Brain. Model dipilih secara adaptif, bukan semata-mata ikut giliran. Ready bermaksud dikonfigurasi; Online memerlukan bukti sambungan atau inferens yang sesuai.\n\nAksara Fallback ialah nama kumpulan provider percuma. ChatGPT Plus, Aksara Fallback, Aksara AI LLM dan Agentic AI Free dipaparkan dalam Adaptive; Thinking Mode dikongsi dengan BYOK dan Hybrid. Status Active, Ready, Installed dan Evaluating mempunyai makna berbeza. Sambungan OAuth bukan bukti semua tool ChatGPT tersedia dalam Aksara."
   },
   {
     "question": "Apa Beza Aksara Local Dengan Gemini?",

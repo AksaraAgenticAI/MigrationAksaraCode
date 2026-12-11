@@ -1,8 +1,13 @@
 package my.aksara.nativeapp.core.linux
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 internal data class CortexGitHubStatus(
@@ -15,92 +20,94 @@ internal data class CortexGitHubStatus(
 internal object CortexGitHubStatusParser {
     fun parse(output: String, exitCode: Int): CortexGitHubStatus {
         if (exitCode != 0) {
-            val detail = output.lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .joinToString(" · ")
-                .take(240)
-            return CortexGitHubStatus("Disconnected", detail = detail)
+            return CortexGitHubStatus("Disconnected", detail = "GitHub CLI authentication check failed (exit $exitCode)")
         }
-
-        val login = Regex("(?:Logged in to github\\.com account|account) ([^\\s]+)", RegexOption.IGNORE_CASE)
-            .find(output)?.groupValues?.get(1)
-            .orEmpty()
-        val protocol = Regex("Git operations protocol: ([^\\r\\n]+)", RegexOption.IGNORE_CASE)
-            .find(output)?.groupValues?.get(1)
-            ?.trim().orEmpty()
-
-        return if (login.isNotBlank() || output.contains("Logged in", ignoreCase = true)) {
-            CortexGitHubStatus("Connected", login, protocol, output.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty().take(240))
-        } else {
-            CortexGitHubStatus("Disconnected", detail = "GitHub auth did not return a verified account")
+        val accounts=Regex("""(?im)^[ \t]*(?:[✓*][ \t]*)?Logged in to github\.com (?:account|as) ([A-Za-z0-9-]{1,39})(?:[ \t]|$)""").findAll(output).toList()
+        if(accounts.isEmpty())return CortexGitHubStatus("Disconnected",detail="GitHub auth did not return a verified account")
+        val candidates=accounts.mapIndexed{index,match->
+            val block=output.substring(match.range.first,accounts.getOrNull(index+1)?.range?.first?:output.length)
+            val active=Regex("""(?im)^[ \t]*(?:[-*][ \t]*)?Active account:[ \t]*(true|false)[ \t]*$""").find(block)?.groupValues?.get(1)?.lowercase(java.util.Locale.ROOT)
+            val protocol=Regex("""(?im)^[ \t]*(?:[-*][ \t]*)?Git operations protocol:[ \t]*(https|ssh)[ \t]*$""").find(block)?.groupValues?.get(1).orEmpty()
+            Triple(match.groupValues[1],active,protocol)
         }
+        val selected=candidates.filter{it.second=="true"}.singleOrNull()
+            ?:candidates.singleOrNull()?.takeIf{it.second==null}
+            ?:return CortexGitHubStatus("Unverified",detail="GitHub CLI did not identify a unique active account")
+        return CortexGitHubStatus("Connected",selected.first,selected.third,"GitHub CLI reported an authenticated account")
+    }
+
+    fun validPart(value:String):Boolean =
+        Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}").matches(value) && value !in setOf(".", "..")
+
+    fun repository(output:String,exitCode:Int,expected:String):CortexGitHubStatus {
+        if(exitCode!=0)return CortexGitHubStatus("Disconnected",detail="Repository check failed (exit $exitCode)")
+        val result=runCatching{JSONObject(output)}.getOrNull()
+        val name=result?.optString("nameWithOwner").orEmpty()
+        val visibility=result?.optString("visibility").orEmpty()
+        val permission=result?.optString("viewerPermission").orEmpty()
+        if(!name.equals(expected,ignoreCase=true)||visibility !in setOf("PUBLIC","PRIVATE","INTERNAL"))
+            return CortexGitHubStatus("Unverified",detail="Repository response did not match the requested repository")
+        val detail=listOf(name,visibility,permission.takeIf{it in setOf("ADMIN","MAINTAIN","WRITE","TRIAGE","READ")}.orEmpty()).filter{it.isNotBlank()}.joinToString(" · ")
+        return CortexGitHubStatus("Connected",detail=detail)
     }
 }
 
+/** Drain stdout while the process is running; bound captured bytes, not the pipe.
+ * Never persist CLI output or echo it into diagnostics (it can contain credentials). */
 internal class CortexGitHubController(private val context: Context) {
-    suspend fun status(): CortexGitHubStatus = withContext(Dispatchers.IO) {
-        if (!CortexPreviewRuntime.installed(context)) {
-            return@withContext CortexGitHubStatus("Unavailable", detail = "Ubuntu Cortex is not installed")
-        }
-
-        val home = CortexPreviewRuntime.home(context)
-        val workspace = try {
-            CortexAgentRuntime.workspace(context)
-        } catch (_: Exception) {
-            home
-        }
-
-        var process: Process? = null
-        var output = ""
-        var exitCode = -1
-        try {
-            val running = CortexAgentRuntime.builder(context, workspace, listOf("gh", "auth", "status", "--hostname", "github.com"))
-                .redirectErrorStream(true)
-                .start()
-            process = running
-            running.outputStream.close()
-            val completed = running.waitFor(25, TimeUnit.SECONDS)
-            if (!completed) {
-                running.destroyForcibly()
-                return@withContext CortexGitHubStatus("Disconnected", detail = "GitHub auth check timed out")
+    private data class Receipt(val exit:Int,val output:String)
+    private suspend fun execute(args:List<String>,seconds:Long):Receipt?=withContext(Dispatchers.IO){
+        val folder=runCatching{CortexAgentRuntime.workspace(context)}.getOrElse{CortexPreviewRuntime.home(context)}
+        val process=CortexAgentRuntime.builder(context,folder,listOf("gh")+args).redirectErrorStream(true).start()
+        val drain=FutureTask<String>{
+            val captured=ByteArrayOutputStream()
+            process.inputStream.use{stream->
+                val buffer=ByteArray(4096)
+                while(true){
+                    val n=stream.read(buffer)
+                    if(n<0)break
+                    val remaining=16384-captured.size()
+                    if(remaining>0)captured.write(buffer,0,minOf(n,remaining))
+                }
             }
-            exitCode = running.exitValue()
-            output = running.inputStream.use { it.readNBytes(16384).toString(Charsets.UTF_8) }
-        } catch (_: Exception) {
-            return@withContext CortexGitHubStatus("Unavailable", detail = "GitHub CLI is not executable")
-        } finally {
-            process?.takeIf { it.isAlive }?.destroyForcibly()
+            captured.toString(Charsets.UTF_8.name())
         }
-
-        CortexGitHubStatusParser.parse(output, exitCode)
+        val reader=Thread(drain,"cortex-gh-output").apply{isDaemon=true}
+        try{
+            process.outputStream.close()
+            reader.start()
+            if(!runInterruptible{process.waitFor(seconds,TimeUnit.SECONDS)})return@withContext null
+            val output=runInterruptible{drain.get(3,TimeUnit.SECONDS)}
+            Receipt(process.exitValue(),output)
+        }finally{
+            if(process.isAlive)process.destroyForcibly()
+            drain.cancel(true)
+            // Do not block cancellation waiting on a descendant process holding the pipe.
+        }
     }
 
-    suspend fun probeRepository(owner: String, repo: String): CortexGitHubStatus = withContext(Dispatchers.IO) {
-        val ownerValue = owner.trim()
-        val repoValue = repo.trim()
-        if (!Regex("[A-Za-z0-9_.-]{1,100}").matches(ownerValue) ||
-            !Regex("[A-Za-z0-9_.-]{1,100}").matches(repoValue)
-        ) {
-            return@withContext CortexGitHubStatus("Disconnected", detail = "Invalid owner or repository")
-        }
+    suspend fun status(): CortexGitHubStatus {
+        if(!CortexPreviewRuntime.installed(context))return CortexGitHubStatus("Unavailable",detail="Ubuntu Cortex is not installed")
+        return try{
+            val receipt=execute(listOf("auth","status","--hostname","github.com"),25)
+                ?:return CortexGitHubStatus("Unverified",detail="GitHub auth check timed out")
+            CortexGitHubStatusParser.parse(receipt.output,receipt.exit)
+        }catch(e:CancellationException){throw e}
+        catch(_:Exception){CortexGitHubStatus("Unavailable",detail="GitHub CLI check could not complete")}
+    }
 
-        val workspace = CortexAgentRuntime.workspace(context)
-        val result = CortexAgentRuntime.builder(context, workspace, listOf(
-            "gh", "repo", "view", "$ownerValue/$repoValue",
-            "--json", "nameWithOwner,visibility,viewerPermission"
-        )).start()
-        result.outputStream.close()
-        val completed = result.waitFor(30, TimeUnit.SECONDS)
-        if (!completed) {
-            result.destroyForcibly()
-            return@withContext CortexGitHubStatus("Disconnected", detail = "Repository check timed out")
-        }
-        val output = result.inputStream.use { it.readNBytes(16384).toString(Charsets.UTF_8) }
-        if (result.exitValue() != 0) {
-            CortexGitHubStatus("Disconnected", detail = "Repository is not accessible with the current GitHub account")
-        } else {
-            CortexGitHubStatus("Connected", detail = output.take(240))
-        }
+    suspend fun probeRepository(owner:String,repo:String):CortexGitHubStatus {
+        val ownerValue=owner.trim()
+        val repoValue=repo.trim()
+        if(!CortexGitHubStatusParser.validPart(ownerValue)||!CortexGitHubStatusParser.validPart(repoValue))
+            return CortexGitHubStatus("Disconnected",detail="Invalid owner or repository")
+        if(!CortexPreviewRuntime.installed(context))return CortexGitHubStatus("Unavailable",detail="Ubuntu Cortex is not installed")
+        val expected="$ownerValue/$repoValue"
+        return try{
+            val receipt=execute(listOf("repo","view",expected,"--json","nameWithOwner,visibility,viewerPermission"),30)
+                ?:return CortexGitHubStatus("Unverified",detail="Repository check timed out")
+            CortexGitHubStatusParser.repository(receipt.output,receipt.exit,expected)
+        }catch(e:CancellationException){throw e}
+        catch(_:Exception){CortexGitHubStatus("Unavailable",detail="Repository check could not complete")}
     }
 }

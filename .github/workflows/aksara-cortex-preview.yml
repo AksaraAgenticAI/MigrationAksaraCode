@@ -149,7 +149,7 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+          packages: "platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 ndk;29.0.13113456 cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       # Cargo's Android target is not preinstalled on ubuntu-24.04 runners.
       # Install it for the active Rust toolchain before the Gradle Rust plugin invokes Cargo.
@@ -299,6 +299,18 @@ jobs:
           assert hashlib.sha256((src/gh).read_bytes()).hexdigest()==manifest['ghSha256']
           shutil.copyfile(src/gh,out/gh)
           PY
+      - name: Checkout reviewed Whisper JNI source (evaluation only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: 2eeeba56e9edd762b4b38467bab96c2517163158
+          path: .native-src/whisper.cpp
+          persist-credentials: false
+      - name: Verify Whisper source and retain license
+        run: |
+          test "$(git -C .native-src/whisper.cpp rev-parse HEAD)" = "2eeeba56e9edd762b4b38467bab96c2517163158"
+          mkdir -p delivery
+          cp .native-src/whisper.cpp/LICENSE delivery/WHISPER-LICENSE.txt
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
         env:
@@ -330,7 +342,7 @@ jobs:
             # Never inherit stale APK bytes from an older Full build.
             rm -rf app/build/outputs/apk/debug app/build/intermediates/incremental
           fi
-          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true "${edition[@]}" "${mode[@]}" "${tasks[@]}"
+          gradle --no-daemon --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraWhisperSource="$GITHUB_WORKSPACE/.native-src/whisper.cpp" "${edition[@]}" "${mode[@]}" "${tasks[@]}"
           if [[ "$stable" == true ]]; then
             umask 077
             ks="$(mktemp "$RUNNER_TEMP/cortex-key.XXXXXX")"
@@ -390,6 +402,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
           python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json
+          python3 android-native/ci/verify_whisper_apk.py "$apk" > delivery/whisper-apk.json
           inventory_mode=()
           if [[ "$AKSARA_BUILD_FULL" == true ]]; then
             cp "$apk" delivery/Aksara-Full-arm64.apk
@@ -460,7 +473,7 @@ jobs:
           # unused space. Start Basic packaging from an empty output and fresh
           # incremental state, without rebuilding the workstation.
           rm -rf app/build/outputs/apk/debug app/build/intermediates/incremental
-          gradle --no-daemon --no-build-cache --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraCortexBasic=true "${mode[@]}" assembleDebug
+          gradle --no-daemon --no-build-cache --init-script ci/compiler-repository.init.gradle --init-script ci/maven-transport.init.gradle -PenableCortexPreview=true -PaksaraNativeCore=true -PaksaraWhisperSource="$GITHUB_WORKSPACE/.native-src/whisper.cpp" -PaksaraCortexBasic=true "${mode[@]}" assembleDebug
           apk=app/build/outputs/apk/debug/app-debug.apk
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           if [[ "$stable" == true ]]; then
@@ -473,6 +486,7 @@ jobs:
             mv "$signed" "$apk"
           fi
           python3 ci/verify_local_generative_apk.py "$apk" --enabled > ../delivery/basic-local-generative-apk.json
+          python3 ci/verify_whisper_apk.py "$apk" > ../delivery/basic-whisper-apk.json
           cp "$apk" ../delivery/Aksara-Basic-arm64.apk
           full=../delivery/Aksara-Full-arm64.apk
           "$signer" verify --print-certs "$apk" > ../delivery/BASIC-APK-SIGNATURE.txt

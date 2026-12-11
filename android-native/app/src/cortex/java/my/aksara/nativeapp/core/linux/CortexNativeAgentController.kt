@@ -115,13 +115,13 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(slot!=CortexSlot.MAIN&&old.status!=next.status){
             NativeRuntimeBus.publishAgentState(id(slot),next.status,next.durationMs?:0L)
         }
-        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,s.status in setOf("Running","Installing","Cancelling","Outcome Unknown"))
+        fun checkpoint(s:CortexNativeState)=CortexSessionCheckpoint.encode(s,CortexSessionCheckpoint.needsRecovery(s.status))
         val encoded=checkpoint(next)
         if(encoded!=checkpoint(old))checkpoints.edit().putString(slot.name,encoded).apply()
     }
     private fun id(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
     fun request(slot:CortexSlot,operation:String,prompt:String="",fromQueue:Boolean=false):Boolean {
-        if(slot==CortexSlot.MAIN||!historyReady(slot)||isBusy(slot)||(!fromQueue&&queueRunning(slot))||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
+        if(slot==CortexSlot.MAIN||!historyReady(slot)||historyReadable[slot]!=true||isBusy(slot)||(!fromQueue&&queueRunning(slot))||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
         if(operation=="run"&&(prompt.isBlank()||prompt.length>16000))return false
         update(slot){it.copy(pending=CortexNativeRequest(operation,prompt))}
         return true
@@ -135,6 +135,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
     fun resumeSession(slot:CortexSlot,id:String){val s=state(slot);settings(slot,s.workspace,s.mode,s.model,s.provider,id)}
+    /** Only display-cache sessions already bound to this engine and workspace are offered here.
+     * Selecting a session changes the existing route; it does not dispatch, replay or switch providers. */
+    fun workspaceSessions(slot:CortexSlot):List<CortexNativeTurn>{
+        val current=state(slot)
+        return current.turns.asReversed().filter{it.workspace==current.workspace&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(it.session)}
+            .distinctBy{it.session}.take(40)
+    }
+    fun resumeWorkspaceSession(slot:CortexSlot,session:String):Boolean{
+        val current=state(slot)
+        if(workspaceSessions(slot).none{it.session==session})return false
+        return settings(slot,current.workspace,current.mode,current.model,current.provider,session)
+    }
     fun settings(slot:CortexSlot,workspace:String,mode:String,model:String,provider:String,session:String):Boolean {
         if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false
@@ -172,6 +184,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val cancellationOwner=Any()
         val activityLabel=if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
         val job=scope.launch(start=CoroutineStart.LAZY) {
+            var executionDispatched=false
             try {
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
                 val before=if(req.operation=="run")try{CortexArtifacts.snapshot(app,old.workspace)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
@@ -183,6 +196,14 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val resolvedProvider=profile?.info?.provider?:if(slot==CortexSlot.HERMES)"" else old.provider
                 val routeChanged=resolvedModel!=old.model||resolvedProvider!=old.provider||profile?.info?.id.orEmpty()!=old.profileId
                 if(routeChanged&&req.operation!="install")update(slot){it.copy(profileId=profile?.info?.id.orEmpty(),model=resolvedModel,provider=resolvedProvider,session="")}
+                // An asynchronous apply() alone is not a durable pre-dispatch receipt.
+                // If storage fails, do not launch a task that cannot be recovered safely.
+                val dispatchCheckpoint=CortexSessionCheckpoint.encode(state(slot),true)
+                check(withContext(Dispatchers.IO){checkpoints.edit().putString(slot.name,dispatchCheckpoint).commit()}) {
+                    "Native execution checkpoint could not be saved"
+                }
+                ensureActive()
+                executionDispatched=true
                 var textEvents=0;var toolEvents=0
                 val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,resolvedProvider,if(routeChanged)"" else old.session,profile?.credential()?:credentials[slot]){event->
                     if(event.type=="text")textEvents++
@@ -230,8 +251,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
                 val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30||result.exit!=0)
                 val missing=if(req.operation=="run"&&result.exit==0)CortexTaskEvidence.missing(req.prompt,artifacts.filter{it.bytes>0}.map{it.relative})else emptySet()
-                val status=if(missing.isNotEmpty())"Partial / Unverified" else engineStatus
-                val evidenceDiagnostic=if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else result.diagnostic
+                val status=if(req.operation=="run"&&!result.terminal&&!(result.events==0&&result.exit in setOf(69,75,126,127)))"Outcome Unknown" else if(missing.isNotEmpty()||(req.operation=="run"&&result.exit==0&&(partial||result.answer.isBlank()&&artifacts.isEmpty())))"Partial / Unverified" else if(req.operation=="test"&&result.exit==0&&result.answer.isBlank())"Partial / Unverified" else engineStatus
+                val evidenceDiagnostic=if(status=="Outcome Unknown")listOf(result.diagnostic,"Inspect the recorded session and Storage before retrying.").filter{it.isNotBlank()}.joinToString(" · ") else if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else if(status=="Partial / Unverified"&&result.diagnostic.isBlank())"Execution evidence incomplete. Inspect session and Storage before continuing." else result.diagnostic
                 update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),result.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
@@ -246,8 +267,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
             }
             catch(_:Exception){
                 inferenceOnline.remove(slot)
-                update(slot){s->s.copy(status="Failed",diagnostic="Native execution could not start. Inspect View Logs or repair.",activity=(s.activity+"Native execution could not start. Inspect View Logs or repair.").takeLast(100),
-                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,"Failed",s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12) else s.turns)}
+                val failureStatus=if(executionDispatched)"Outcome Unknown" else "Failed"
+                val detail=if(executionDispatched)"Native execution ended without a confirmed outcome. Inspect the session and Storage before retrying." else "Native execution could not start or save its recovery checkpoint. Inspect View Logs or repair."
+                update(slot){s->s.copy(status=failureStatus,diagnostic=detail,activity=(s.activity+detail).takeLast(100),
+                    turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,failureStatus,s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }
             finally{
@@ -299,20 +322,25 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job;changed();job.start()
     }
-    fun inspect(slot:CortexSlot,kind:String) {
-        if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return
+    fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null,onResult:((List<String>)->Unit)?=null):Boolean {
+        if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
+        if(interaction!=null&&!my.aksara.nativeapp.feature.chat.NativeResourceGovernor.allowExtraWork(app))return false
+        if(writeTarget!=null&&activeSlots().isNotEmpty())return false
         val old=state(slot)
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
-                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind)
-                update(slot){it.copy(results=list)}
-            }catch(e:CancellationException){update(slot){it.copy(results=listOf("Cancelled"),status=old.status)};throw e}
-            catch(_:Exception){update(slot){it.copy(results=listOf("Inspector unavailable. Check runtime or use Raw Terminal."))}}
-            finally{jobs.remove(slot);changed()}
+                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)
+                update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList())}
+                interaction?.finish(list)
+                onResult?.invoke(list)
+            }catch(e:CancellationException){val list=listOf("Cancelled");update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList(),status=old.status)};interaction?.finish(list);onResult?.invoke(list);throw e}
+            catch(_:Exception){val list=listOf("Inspector unavailable or outcome unverified. Check runtime before retrying.");update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList(),diagnostic=if(interaction!=null)list.first() else it.diagnostic)};interaction?.finish(list);onResult?.invoke(list)}
+            finally{if(sourceSnapshot!=null)update(slot){it.copy(inspection="",results=emptyList())};jobs.remove(slot);changed()}
         }
         jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start()
+        return true
     }
     fun closeInspection(slot:CortexSlot){if(!isBusy(slot))update(slot){it.copy(inspection="",results=emptyList())}}
     fun queue(slot:CortexSlot)=queues[slot]

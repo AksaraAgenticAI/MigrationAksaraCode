@@ -35,10 +35,11 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
             onMode(thinkingModeIds[index])
         }
     }
-    Column(Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},verticalArrangement=Arrangement.spacedBy(5.dp)){
+    val modeDescription=uiLabel("Thinking Mode","Mod pemikiran")
+    Column(Modifier.fillMaxWidth().semantics{contentDescription=modeDescription},verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             thinkingModeIds.forEachIndexed{index,id->
-                val tint=aksaraMotionColor(if(active==index)uiAccent() else AksaraColors.muted)
+                val tint=aksaraMotionColor(if(active==index)AksaraSemanticColour.status(thinkingModeLabel(id)) else AksaraSemanticColour.secondary)
                 Column(Modifier.weight(1f).aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Box(Modifier.size(42.dp).background(Brush.radialGradient(listOf(tint.copy(alpha=if(active==index).22f else 0f),Color.Transparent)),CircleShape),contentAlignment=Alignment.Center){
                         AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
@@ -53,14 +54,16 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
 
 /** Text-only entry; the provider identity and processing engine are unchanged. */
 @Composable internal fun ComposerThinkingLabel(mode:String,processing:Boolean,onClick:()->Unit){
+    val modeDescription=uiLabel("Thinking Mode","Mod pemikiran")
+    val modeState=thinkingModeLabel(mode)+if(processing)uiLabel(" · Processing"," · Memproses") else uiLabel(" · Ready"," · Sedia")
     Box(Modifier.height(40.dp).widthIn(max=124.dp).aksaraBouncyClick(onClick=onClick).semantics{
-        contentDescription="Thinking Mode";stateDescription=thinkingModeLabel(mode)+if(processing)" · Memproses" else " · Sedia";testTag="thinking-glass-button"
+        contentDescription=modeDescription;stateDescription=modeState;testTag="thinking-glass-button"
     }.padding(horizontal=3.dp),contentAlignment=Alignment.CenterStart){
         AksaraText(thinkingModeLabel(mode),size=11f,weight=600,color=AksaraUnifiedGlass.primary)
     }
 }
 
-/** Two distinct glass panels, sharing the existing provider configuration and modal focus. */
+/** One glass panel, sharing provider configuration and global thinking selection. */
 @Composable internal fun ComposerThinkingPopover(
     state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
     modifier:Modifier=Modifier,closing:Boolean=false,onHybridInfo:(()->Unit)?=null
@@ -70,20 +73,14 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     androidx.activity.compose.BackHandler { if(!closing)back() }
     Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(expandedId.isBlank()){
-            AksaraGlassSurface(Modifier.fillMaxWidth().testTag("thinking-mode-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-                Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    AksaraText("Thinking Mode",Modifier.align(Alignment.CenterHorizontally),size=13f,weight=650)
-                    ThinkingModeSelector(state.mode,!state.busy,onMode)
-                }
-            }
-        }
         AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                if(expandedId.isNotBlank()){
+                if(expandedId.isBlank()){
+                    AksaraText("Adaptive AI",Modifier.align(Alignment.CenterHorizontally),size=15f,weight=650)
+                }else{
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
                 }
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo)
+                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo,onMode=onMode)
             }
         }
     }

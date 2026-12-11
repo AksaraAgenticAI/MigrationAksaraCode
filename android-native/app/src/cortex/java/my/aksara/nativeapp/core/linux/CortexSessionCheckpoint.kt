@@ -4,9 +4,10 @@ import org.json.JSONObject
 
 /** Recovery metadata only. Never persists/replays prompts, transcripts, tools or credentials. */
 internal object CortexSessionCheckpoint {
+    fun needsRecovery(status:String)=status in setOf("Running","Installing","Cancelling","Outcome Unknown","Interrupted")
     fun encode(s:CortexNativeState, active:Boolean):String = JSONObject().apply {
         put("schema",2);put("workspace",s.workspace);put("mode",s.mode);put("model",s.model)
-        put("provider",s.provider);put("session",s.session);put("profileId",s.profileId);put("interrupted",active)
+        put("provider",s.provider);put("session",s.session);put("profileId",s.profileId);put("interrupted",active||s.status=="Interrupted"||s.status=="Outcome Unknown")
     }.toString()
     fun decode(value:String):CortexNativeState? = runCatching {
         val j=JSONObject(value)

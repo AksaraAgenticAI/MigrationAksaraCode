@@ -145,7 +145,7 @@ import my.aksara.nativeapp.feature.tools.*
                         AksaraButton(uiLabel("Enable Microphone","Aktifkan Mikrofon"),{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
                     }
                 } else {
-                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"Play Station";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Thinking Mode";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
+                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"game-hub"->"Play Station";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Adaptive AI";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(kind=="literary-notice") {
                         // Preserve literary layout and dismissal; use the shared visual typography.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -239,7 +239,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                             AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")})
+                                onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")},onMode=onMode)
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
@@ -277,10 +277,9 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "thinking" -> {
                             Spacer(Modifier.height(12.dp))
-                            if(AdaptiveMenuRoutes.title(expandedProviderId)==null) NativeThinkingContent(state,onMode)
                             Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                                 AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                    onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")})
+                                    onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")},onMode=onMode)
                             }
                         }
                         "attachments" -> {
@@ -406,19 +405,19 @@ import my.aksara.nativeapp.feature.tools.*
     var language by remember {mutableStateOf("javascript")}
     DisposableEffect(Unit){onDispose{activeJob?.cancel()}}
     fun run(lang:String,text:String){if(activeJob?.isActive==true)return;output="Menjalankan $lang…";activeJob=scope.launch{try{output=runtime.execute(lang,text)}catch(e:Exception){output=e.message?:"Runtime gagal."}}}
-    Spacer(Modifier.height(14.dp));AksaraText("Code Intelligence",size=13f,weight=600)
+    Spacer(Modifier.height(14.dp));AksaraText(uiLabel("Code Intelligence","Kecerdasan Kod"),size=13f,weight=600)
     Spacer(Modifier.height(8.dp));Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("javascript","sql","shell").forEach {lang-> AksaraButton(lang,{language=lang},Modifier.weight(1f),size=10f,height=32.dp)}}
     Spacer(Modifier.height(12.dp));AksaraGlassSurface(Modifier.fillMaxWidth().height(160.dp)) {
         BasicTextField(code,{code=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
     }
     Spacer(Modifier.height(10.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraButton("▶ Run",{run(language,code)},Modifier.weight(1f))
-        AksaraButton("■ Stop",{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f))
+        AksaraButton(uiLabel("▶ Run","▶ Jalankan"),{run(language,code)},Modifier.weight(1f))
+        AksaraButton(uiLabel("■ Stop","■ Henti"),{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f))
     }
     Spacer(Modifier.height(16.dp));AksaraText("TERMINAL",size=12f,weight=600)
     AksaraText(output,Modifier.fillMaxWidth().height(100.dp).verticalScroll(rememberScrollState()).padding(vertical=10.dp),size=11f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp)) {BasicTextField(command,{command=it},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.mono))}
-    Spacer(Modifier.height(8.dp));AksaraButton("Enter",{run("shell",command)},Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp));AksaraButton(uiLabel("Enter","Masuk"),{run("shell",command)},Modifier.fillMaxWidth())
 }
 @Composable private fun <T> rememberSaveableCompat(calculation:()->T):T = remember(calculation=calculation)
 

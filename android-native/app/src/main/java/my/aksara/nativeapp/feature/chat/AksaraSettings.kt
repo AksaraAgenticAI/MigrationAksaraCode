@@ -54,12 +54,14 @@ internal fun AksaraSettings(
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable { mutableStateOf(false) }
+    var memoryPage by rememberSaveable { mutableStateOf("") }
+    var confirmClearMemory by remember { mutableStateOf(false) }
     var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;privacyPage->privacyPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Memori & Privasi","Voice & Audio","Audio Devices","Voice Models")
@@ -74,7 +76,7 @@ internal fun AksaraSettings(
                         advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
                             "Chat & Lampiran"->uiLabel("Chat & Attachments","Chat & Lampiran")
-                            "Memori & Privasi"->uiLabel("Memory & Privacy","Memori & Privasi")
+                            "Memori & Privasi"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");"lock"->uiLabel("Access Lock","Kunci Akses");else->uiLabel("Memory & Privacy","Memori & Privasi")}
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
                             "Notification"->"Notification"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
@@ -103,16 +105,16 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
-                            AksaraSettingsRow("Notification","notification-settings",{notice="";expanded="Notification"})
+                            AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
                             AksaraSettingsRow(uiLabel("Voice & Audio","Suara & Audio"),"voice",{notice="";expanded="Voice & Audio"})
                             AksaraSettingsRow(uiLabel("Memory & Privacy","Memori & Privasi"),"shield",{notice="";expanded="Memori & Privasi"})
-                            AksaraSettingsRow("Evaluation & Benchmark","benchmark-neural",{notice="";evaluationPage=true})
+                            AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow("Report a Problem","report-issue",{notice="";expanded="Report a Problem"})
+                            AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
@@ -124,12 +126,12 @@ internal fun AksaraSettings(
                                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                         AksaraButton(uiLabel("Export JSON","Eksport JSON"),{android.app.AlertDialog.Builder(context).setMessage("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.").setNegativeButton("Batal",null).setPositiveButton("Eksport"){_,_->onExport()}.show()},Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
-                                        AksaraButton("Import JSON",onImport,Modifier.weight(1f),
+                                        AksaraButton(uiLabel("Import JSON","Import JSON"),onImport,Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
                                     }
 
 
-                                    AksaraButton("Save",{
+                                    AksaraButton(uiLabel("Save","Simpan"),{
                                         scope.launch {
                                             if(onSaveDraft(composerDraft))notice="Draf disulitkan pada peranti."
                                             else notice="Teks kosong, request aktif, atau simpanan tidak berjaya."
@@ -160,39 +162,51 @@ internal fun AksaraSettings(
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
                                 "Voice & Audio" -> {
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Communication device","Peranti komunikasi"))}
-                                    AksaraButton(uiLabel("Audio Devices","Peranti Audio"),{expanded="Audio Devices"},
-                                        Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
-                                    Spacer(Modifier.height(8.dp))
+                                    VoiceModelsContent(state.busy)
+                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Microphone Mode","Mod mikrofon"))}
+                                    AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
+                                        pushToTalk=choice=="Push-to-Talk"
+                                        preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
+                                    }
                                     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Captions","Kapsyen"))}
                                     AksaraGlobalSelector(listOf("On","Off"),if(captions)"On" else "Off"){choice->
                                         captions=choice=="On"
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Microphone mode","Mod mikrofon"))}
-                                    AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
-                                        pushToTalk=choice=="Push-to-Talk"
-                                        preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
-                                    }
-                                    AksaraSettingsRow("Voice Models","voice",{expanded="Voice Models"})
-
+                                    AksaraButton(uiLabel("Audio Devices","Peranti Audio"),{expanded="Audio Devices"},
+                                        Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
                                 }
                                 "Memori & Privasi" -> {
                                     val activity=context as? my.aksara.nativeapp.MainActivity
                                     val canEdit=state.loaded&&!state.busy
-                                    AksaraGlobalSelector(listOf("On","Off"),if(state.memoryEnabled)"On" else "Off",enabled=canEdit){choice->
-                                        onMemory(choice=="On",state.memoryNotes)
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    AksaraMemoryContent(state,onMemory)
-                                    Spacer(Modifier.height(8.dp))
-                                    AksaraButton(uiLabel("Session","Sesi"),onSessions,
-                                        Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=canEdit)
-                                    AksaraButton(uiLabel("Privacy & Data","Privasi & Data"),{privacyPage=true},Modifier.fillMaxWidth(),height=38.dp,size=11f)
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Access lock","Kunci akses"))}
-                                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                        AksaraButton(uiLabel("Lock settings","Tetapan kunci"),{activity?.toggleVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
-                                        AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.weight(1f),height=36.dp,enabled=activity!=null)
+                                    when(memoryPage){
+                                        "summary"->AksaraMemoryContent(state,onMemory)
+                                        "settings"->AksaraGlobalSelector(listOf("On","Off"),if(state.memoryEnabled)"On" else "Off",enabled=canEdit){choice->onMemory(choice=="On",state.memoryNotes)}
+                                        "lock"->{
+                                            AksaraButton(uiLabel("Lock settings","Tetapan kunci"),{activity?.toggleVault()},Modifier.fillMaxWidth(),height=38.dp,enabled=activity!=null)
+                                            AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.fillMaxWidth(),height=38.dp,enabled=activity!=null)
+                                        }
+                                        else->{
+                                            val count=remember(state.memoryNotes){AksaraMemoryProfile.sections(state.memoryNotes).sumOf{it.entries.size}}
+                                            Column(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                                AksaraText(uiLabel("Memory","Memori"),size=16f,weight=600)
+                                                AksaraText(if(!state.loaded)uiLabel("Checking","Menyemak") else if(state.memoryEnabled)uiLabel("Active","Aktif") else uiLabel("Inactive","Tidak aktif"),size=12f,color=AksaraSemanticColour.status(if(!state.loaded)"Checking" else if(state.memoryEnabled)"Active" else "Inactive"))
+                                                AksaraText(count.toString()+uiLabel(" memory entries"," entri memori"),size=11f,color=AksaraSemanticColour.secondary)
+                                            }
+                                            MemoryNavigationRow(uiLabel("Memory Summary","Ringkasan Memori"),{memoryPage="summary"})
+                                            MemoryNavigationRow(uiLabel("Memory Settings","Tetapan Memori"),{memoryPage="settings"})
+                                            MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)
+                                            MemoryNavigationRow(uiLabel("Privacy Settings","Tetapan Privasi"),{privacyPage=true})
+                                            MemoryNavigationRow(uiLabel("Access Lock","Kunci Akses"),{memoryPage="lock"})
+                                            MemoryNavigationRow(uiLabel("Clear Memory","Kosongkan Memori"),{confirmClearMemory=true},enabled=canEdit,destructive=true)
+                                            if(confirmClearMemory){
+                                                AksaraText(uiLabel("Turn memory off and clear saved notes and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
+                                                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                                    AksaraButton(uiLabel("Cancel","Batal"),{confirmClearMemory=false},Modifier.weight(1f),height=36.dp)
+                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onMemory(false,"");confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 "Tentang Aksara" -> {
@@ -240,7 +254,8 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
         Column(Modifier.fillMaxWidth().padding(9.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min=32.dp).aksaraBouncyClick(onClick=toggle).padding(vertical=3.dp),
                 horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
-                AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = "Ikon " + name },AksaraColors.gold)
+                val iconDescription=uiLabel("Icon ","Ikon ")+name
+                AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = iconDescription },AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f)) {
                     AksaraText(name,size=13f,weight=650)
                 }
@@ -349,4 +364,10 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     SettingsLabel("Device")
     SettingsFact("App memory",pssMb.toString()+" MB PSS")
     SettingsFact("Resource governor",if(NativeResourceGovernor.allowExtraWork(context))"Normal" else "Restricted")
+}
+
+@Composable private fun MemoryNavigationRow(label:String,onClick:()->Unit,enabled:Boolean=true,destructive:Boolean=false){
+    Row(Modifier.fillMaxWidth().heightIn(min=42.dp).aksaraBouncyClick(enabled=enabled,onClick=onClick).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+        AksaraText(label,size=13f,color=if(destructive)AksaraSemanticColour.error else if(enabled)AksaraSemanticColour.primary else AksaraSemanticColour.disabled)
+    }
 }

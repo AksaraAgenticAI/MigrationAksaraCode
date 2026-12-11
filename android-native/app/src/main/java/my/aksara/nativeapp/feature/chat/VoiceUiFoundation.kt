@@ -36,7 +36,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 @Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
     Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraButton("Cancel",onCancel,height=36.dp)
+            AksaraButton(uiLabel("Cancel","Batal"),onCancel,height=36.dp)
             AksaraIcon("mic",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
             VoiceInputWaveform(Modifier.weight(1f).height(20.dp),speech.level)
             AksaraButton(if(speech.owner==null)"Retry" else "Done",onDone,height=36.dp,enabled=!speech.stopping)
@@ -55,9 +55,9 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 
 @Composable internal fun VoiceDetailFoundation(notes:Boolean,onClose:()->Unit,speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit){
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
-        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",onClose)
-            Column(Modifier.fillMaxWidth().heightIn(max=400.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Column(Modifier.fillMaxWidth().then(if(notes) Modifier else Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(if(notes) 5.dp else 10.dp)){
             if(notes){
                 VoiceNotesContent(speech,listen,onUseTranscript)
             }else{

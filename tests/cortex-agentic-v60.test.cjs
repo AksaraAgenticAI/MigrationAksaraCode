@@ -27,7 +27,10 @@ test('native install uses existing locking and fixed progress IDs',()=>{
 test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/"run","--format","json","--agent",mode/);
  assert.match(engine,/"--",prompt/);
- assert.match(engine,/"chat","--oneshot","--format","stream-json","--query-file","-"/);
+ const policy=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/EngineeringRoutePolicy.kt','utf8');
+ assert.match(engine,/EngineeringRoutePolicy\.hermesStreamArgs\(workspacePath,session\)/);
+ assert.match(policy,/"chat","--oneshot","--format","stream-json","--query-file","-"/);
+ assert.match(engine,/EngineeringRoutePolicy\.completedHermesResult\(finalCode\)/);
  assert.match(engine,/outputStream.use\{if\(id=="hermes"/);
  assert.match(engine,/terminal&&finalCode==0/);
  assert.match(engine,/step&&finalCode==null/);
@@ -49,7 +52,7 @@ test('execution requires confirmation; native credentials are not regular model 
 test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(engine,/dir.canonicalFile.parentFile==base/);
  assert.match(engine,/Files.isSymbolicLink/);
- assert.match(panel,/Text\("\$completed \/ \$\{stages\.size\} stages"/);
+ assert.match(panel,/Text\("\$completed \/ \$\{stages\.size\} "\s*\+\s*uiLabel\("stages","tahap"\)/);
  assert.match(panel,/LinearProgressIndicator\(progress=\{completed\.toFloat\(\)\/stages\.size\}/);
  assert.match(panel,/completed=stages.count\{s.stages\[it.first\]=="completed"\}/);
  assert.match(controller,/event.type=="stage"\)s.stages\+\(event.label to event.text\)/);
@@ -210,4 +213,39 @@ test('Adaptive Agentic AI reads health from the active Cortex runtime instead of
  const chat=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt','utf8');
  assert.match(chat,/else if\(BuildConfig\.CORTEX_PREVIEW\)[\s\S]*workspaceNavigation\?\.linux\(slot\)/);
  assert.match(chat,/AksaraLinuxRuntime\.requestAgent\(slot\)/);
+});
+
+test('Code and Main Chat use one terminal evidence reader with separate approval policy',()=>{
+ assert.match(engine,/AutonomousOpenCodeProgress\(/);
+ assert.match(engine,/interactive=operation=="run",expectedSession=if\(test\)"" else session/);
+ assert.match(engine,/evidence\.accept\(row,silentProgress\)/);
+ assert.match(engine,/rc==0&&evidence\?\.complete\(\)==true/);
+ assert.match(engine,/evidence\?\.ownsSession\(e\.session\)!=true/);
+});
+
+
+test('Code and Chat share owned process tracking without crossing cancellation scopes',()=>{
+ const ownership=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AutonomousArtifactIndex.kt','utf8');
+ assert.match(engine,/AutonomousProcessSupervisor\.track\(builder\.start\(\),id,owner="code"\)/);
+ assert.match(engine,/AutonomousProcessSupervisor\.releaseWithGrace\(running,10\)/);
+ assert.match(ownership,/processes\.values\.filter\{it\.owner=="chat"\}/);
+ assert.match(engine,/out\.length\(\)>8L\*1024\*1024/);
+});
+
+test('Cortex installation and consent labels follow the active locale without changing evidence',()=>{
+ assert.match(panel,/uiLabel\("Environment Preflight","Semakan Awal Persekitaran"\)/);
+ assert.match(panel,/uiLabel\("The agent uses the original provider and permission policy\./);
+ assert.match(panel,/onLongClickLabel=uiLabel\("Message actions","Tindakan mesej"\)/);
+ assert.match(panel,/Text\(uiStatusLabel\(status\)/);
+ assert.match(panel,/workspace is not an additional sandbox/);
+ assert.match(panel,/No auto-approval or bypass is added/);
+});
+
+test('Code approval viewer consumes only accepted shared evidence and keeps rejected request records private',()=>{
+ assert.match(engine,/val accepted=evidence\?\.takeApproval\(\)/);
+ assert.match(engine,/accepted==null\|\|evidence\?\.failedEvidence\(\)!=false/);
+ assert.match(engine,/e\.approval\?\.session!=accepted\.session/);
+ assert.match(engine,/evidence\?\.invalidate\(\);continue/);
+ assert.match(panel,/contentDescription=settingsDescription/);
+ assert.match(panel,/uiStatusLabel\(turn\.status\)/);
 });

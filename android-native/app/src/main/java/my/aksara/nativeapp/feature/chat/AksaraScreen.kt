@@ -603,17 +603,17 @@ const val WelcomeText = "Good to see you, curious mind."
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraText("MCP Approval", size = 16f, weight = 650)
+                        AksaraText(if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
                         AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
                         AksaraText(proposal.tool, size = 12f)
                         Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                             AksaraText(proposal.arguments, size = 11f, line = 16f)
                         }
-                        AksaraText("Parameter dihantar ke server ini. Hasil tool, termasuk data yang dipulangkan oleh Custom MCP, dikongsi dengan provider AI aktif.", size = 11f, color = AksaraUnifiedGlass.secondary)
+                        AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else uiLabel("Parameters are sent to this server. Tool results, including Custom MCP data, are shared with the active AI provider.","Parameter dihantar ke server ini. Hasil tool, termasuk data Custom MCP, dikongsi dengan provider AI aktif."), size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AksaraButton("Deny", { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
-                            AksaraButton("Approve", { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(if(proposal.engineering)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
                         }
                     }
                 }
@@ -970,7 +970,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
-            "media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "library","novel","literary-notice","media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null
@@ -1013,7 +1013,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     WorkspaceHeaderIcon("menu","Dashboard",{focus.clearFocus();keyboard?.hide();onOpenToday()})
                     WorkspaceHeaderIcon("search","Search",{open("search-hub")})
                     AksaraWorkspaceSwitch(false,Modifier.weight(1f))
-                    WorkspaceHeaderIcon("grid","Aksara Hub",{open("portal")})
+                    WorkspaceHeaderIcon("grid","Aksara HUB",{open("portal")})
                     WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }
                 WorkspaceLiveActivity(false,state,onStop)
@@ -1152,7 +1152,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 if(listeningMode)Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     AksaraIcon("headphones",Modifier.size(16.dp),AksaraSemanticColour.primary)
                     AksaraText("Listening Mode",Modifier.weight(1f),size=11f,color=AksaraSemanticColour.primary)
-                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=30.dp,size=10f)
+                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=40.dp,size=12f)
                 }
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
@@ -1242,7 +1242,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
                     Column(Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal),verticalArrangement=Arrangement.Center){
-                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode={onMode(it);dismissComposerThinking()},modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
+                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
                     }
                 }
             }
@@ -1343,35 +1343,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(ai) {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraBrandAvatar()
-                            AksaraText("Aksara A.I",size=11f,line=15f,weight=650,color=AksaraUnifiedGlass.primary)
-                            if(!initial && message.id!="welcome-expanded") {
-                                val provider=ProviderIdentity.of(message.provider)
-                                val providerColor=when(provider?.id) {
-                                    "gemini"->Color(0xff96baff)
-                                    "groq"->Color(0xfff5b97e)
-                                    "workers_ai"->Color(0xffffb57c)
-                                    "openrouter"->Color(0xffc3acf4)
-                                    "apisfreellm"->Color(0xffd9c28c)
-                                    "kilo"->Color(0xffaebce8)
-                                    else->Color(0xffd5d9e3)
-                                }
-                                AksaraIcon("aksara-provider-arrow",Modifier.size(14.dp).semantics {
-                                    contentDescription="Aksara A.I provider route"
-                                },AksaraUnifiedGlass.secondary)
-                                if(message.toolsUsed.contains("studio.generate") && message.studioImageId!=null) {
-                                    AksaraText("Studio Antara · Cloud",size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
-                                } else if(provider!=null) {
-                                    ProviderBrandIcon(provider.id,Modifier.size(13.dp).semantics {
-                                        contentDescription="Melalui "+provider.name+" AI provider"
-                                    },providerColor)
-                                    AksaraText(provider.name,size=9.5f,line=13f,color=AksaraUnifiedGlass.secondary)
-                                } else AksaraText(uiLabel("Unverified","Belum disahkan"),size=9f,line=13f,color=AksaraUnifiedGlass.secondary)
-                            }
-                        }
-                    } else {
+                    if(!ai) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             LocalAccountAvatar(Modifier.size(13.dp))
                             AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary)

@@ -49,10 +49,10 @@ import java.util.Locale
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 AksaraText("Android Speech",size=14f,weight=600)
-                AksaraText("System Engine",size=11f,color=AksaraSemanticColour.secondary)
+                AksaraText(uiLabel("System Engine","Enjin sistem"),size=11f,color=AksaraSemanticColour.secondary)
             }
-            if(selected)AksaraButton(if(available)"Use" else "Reset",{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
-            else AksaraText(if(available)"Default" else "Unavailable",size=11f,color=AksaraSemanticColour.secondary)
+            if(selected)AksaraButton(if(available)uiLabel("Use","Guna") else uiLabel("Reset","Tetap semula"),{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
+            else AksaraText(uiStatusLabel(if(available)"Default" else "Unavailable"),size=11f,color=AksaraSemanticColour.status(if(available)"Default" else "Unavailable"))
         }
         speechRows.forEach{row->
             val c=row.candidate
@@ -63,13 +63,13 @@ import java.util.Locale
                     AksaraText(c.name,size=14f,weight=600)
                     AksaraText(c.tier,size=11f,color=AksaraSemanticColour.secondary)
                     AksaraText(size,size=11f,color=AksaraSemanticColour.secondary)
-                    if(working&&owner.operation=="Download")progress?.let{(done,total)->AksaraText("Downloading · "+(done*100/total.coerceAtLeast(1))+"%",size=11f)}
+                    if(working&&owner.operation=="Download")progress?.let{(done,total)->AksaraText(uiStatusLabel("Downloading")+" · "+(done*100/total.coerceAtLeast(1))+"%",size=11f,color=AksaraSemanticColour.status("Downloading"))}
                 }
                 if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp),icon="close",height=40.dp)
-                else if(!row.available)AksaraText(row.status,size=11f,color=AksaraSemanticColour.secondary)
-                else if(row.selected)AksaraText("Default",size=11f,color=AksaraSemanticColour.secondary)
+                else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
+                else if(row.selected)AksaraText(uiStatusLabel("Default"),size=11f,color=AksaraSemanticColour.status("Default"))
                 else if(row.installed){
-                    AksaraButton("Use",{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
+                    AksaraButton(uiLabel("Use","Guna"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
                     AksaraButton("",{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.size(40.dp),icon="trash",height=40.dp,enabled=owner.job==null&&!chatBusy)
                 }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp),icon="download",height=40.dp,enabled=owner.job==null&&!chatBusy)
             }
@@ -83,9 +83,10 @@ import java.util.Locale
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     AksaraText(name,size=14f,weight=600)
-                    AksaraText(if(code=="en")"Built-in" else if(code=="ms")"Default · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
+                    AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
-                AksaraText(when{working->if(owner.operation=="Delete")"Removing" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"},size=11f,color=AksaraSemanticColour.secondary)
+                val label=when{working->if(owner.operation=="Delete")"Removing" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
+                AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
                     AksaraButton("",{
                         if(owner.job==null&&!chatBusy){

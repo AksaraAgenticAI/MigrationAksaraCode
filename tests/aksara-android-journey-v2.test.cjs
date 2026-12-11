@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Tentang Ekosistem Aksara"
 ];
 // Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "9a28f510";
-const cortexChapterFingerprint = "93bebe25";
+const chapterFingerprint = "03cf53d3";
+const cortexChapterFingerprint = "0919913e";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -57,6 +57,8 @@ test("Android Journey retains Shared Brain V14 30 chapter titles, revised maturi
   for(const row of rows) assert.ok(typeof row.answer === "string" && row.answer.length > 250, row.question);
   assert.match(rows[0].answer,/Android/);
   assert.match(rows[1].answer,/Camera Vision/);
+  assert.match(rows[1].answer,/belum disahkan pada peranti/);
+  assert.match(rows[12].answer,/Aksara Fallback/);
   assert.match(rows[3].answer,/Android Keystore/);
   assert.match(rows[4].answer,/Tiada fallback berbayar/);
   assert.match(rows[23].answer,/150 entri skill\/playbook/);
@@ -157,7 +159,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(settings,/AksaraSettingsRow\(uiLabel\("Aksara Skills"|AksaraSettingsRow\(uiLabel\("Aksara Memory"|AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
   assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
   assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
-  assert.match(settings,/AksaraButton\(uiLabel\("Session","Sesi"\),onSessions/);
+  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
   const search=readUi(chat+"AksaraSearchHub.kt");
   assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
   assert.match(search,/initialManagement:Boolean=false/);
@@ -277,7 +279,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(screen,/LocalWorkspaceAmbient provides ambientIsland/);
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\)/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note,\s*provider=if\(localOnly\)"aksara_local" else null,model=if\(localOnly\)LocalChatRoute\.MODEL else null\)/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);

@@ -142,6 +142,7 @@ def owned_session(api,root,sid,workspace):
 def run(args):
     job=os.environ.get('AKSARA_NATIVE_JOB_ID','')
     if not JOB.fullmatch(job):raise ValueError('Missing native job ID')
+    finite=os.environ.get('AKSARA_NATIVE_FINITE')=='1'
     workspace=os.path.realpath(os.getcwd())
     password=secrets.token_urlsafe(32)
     env=dict(os.environ,OPENCODE_PASSWORD=password)
@@ -175,7 +176,7 @@ def run(args):
             api.call('POST',base+'/agent',{'agent':args.agent})
             if args.model:api.call('POST',base+'/model',{'model':payload['model']})
         write_job(job,sid)
-        emit('system',subtype='cortex_opencode_session',sessionID=sid)
+        emit('system',subtype='cortex_opencode_session',job_id=job,sessionID=sid)
         events=queue.Queue(256)
         stream_thread=threading.Thread(target=api.stream,args=(events,),daemon=True)
         stream_thread.start()
@@ -200,7 +201,9 @@ def run(args):
                 if data.get('id') not in handled and not any(x.get('id')==data.get('id') for x in requests):
                     requests.append(data)
             if owner==sid:
-                if kind=='session.inbox.delivered' and data.get('inboxID')==mid:delivered=True
+                if kind=='session.inbox.delivered' and data.get('inboxID')==mid and not delivered:
+                    delivered=True
+                    emit('system',subtype='cortex_opencode_admission',job_id=job,sessionID=sid,admission_id=mid)
                 if delivered and kind=='session.text.ended' and isinstance(data.get('text'),str):
                     answer.append(data['text']);emit('text',sessionID=sid,part={'text':data['text']})
                 if delivered and kind=='session.step.started':emit('step_start',sessionID=sid)
@@ -211,8 +214,8 @@ def run(args):
                     emit('tool_use',sessionID=sid,part={'tool':data.get('name','tool'),'state':state})
                 if delivered and kind in ('session.execution.succeeded','session.execution.failed','session.execution.interrupted'):
                     settled=True
-                    success=kind=='session.execution.succeeded'
-                    emit('system',subtype='cortex_opencode_terminal',sessionID=sid,exit_code=0 if success else 1)
+                    success=kind=='session.execution.succeeded' and active is None and not requests
+                    emit('system',subtype='cortex_opencode_terminal',job_id=job,sessionID=sid,admission_id=mid,exit_code=0 if success else 1)
                     return 0 if success and answer else 70
             if not delivered:continue
             # Poll authoritative root requests as a second path for missed ephemeral notifications.
@@ -222,7 +225,9 @@ def run(args):
                     if req.get('id') not in handled and not any(x.get('id')==req.get('id') for x in requests):
                         requests.append(req)
             if active is None and requests:
-                if os.environ.get('AKSARA_NATIVE_TEST')=='1':raise BridgeError('Provider test requested tool permission; no approval granted')
+                if finite or os.environ.get('AKSARA_NATIVE_TEST')=='1':
+                    emit('system',subtype='cortex_opencode_permission_required',job_id=job,sessionID=sid,admission_id=mid)
+                    raise BridgeError('Tool permission requires interactive Code; no approval granted')
                 req=requests.pop(0);fields=approval_fields(req);owner,rid,*_=fields
                 if not owned_session(api,sid,owner,workspace):raise BridgeError('Unowned approval')
                 current=api.call('GET','/api/session/'+owner+'/permission/'+rid)['data']

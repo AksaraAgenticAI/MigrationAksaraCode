@@ -48,8 +48,10 @@ class LocalChatRouteTest {
     }
 
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf("ChatGPT Plus","Alibaba Cloud","Aksara AI LLM","Aksara AI Free","Agentic AI Free"),
+        assertEquals(listOf("ChatGPT Plus","Aksara Fallback","Aksara AI LLM","Agentic AI Free"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
+        assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))
         val detail=AdaptiveMenuRoutes.freeDetail("gemini")
         assertEquals("gemini",AdaptiveMenuRoutes.detailId(detail))
         assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(detail))
@@ -66,6 +68,49 @@ class LocalChatRouteTest {
         assertEquals("openai",AdaptiveMenuRoutes.hybridProvider(hybrid))
         assertEquals(AdaptiveMenuRoutes.HYBRID_PROVIDERS,AdaptiveMenuRoutes.parent(hybrid))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
+    }
+
+    @Test fun nativeResizeIsExplicitBoundedAndPreservesAspect(){
+        assertEquals(1024,NativeImageResize.edge("resize image to 1024 pixels"))
+        assertEquals(512,NativeImageResize.edge("kecilkan gambar ni kepada 512 piksel"))
+        assertNull(NativeImageResize.edge("how to resize image to 1024 pixels"))
+        assertEquals(1024 to 512,NativeImageResize.dimensions(4000,2000,1024))
+        assertEquals(100 to 80,NativeImageResize.dimensions(100,80,1024))
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent resize image: 1024 px").kind)
+    }
+
+    @Test fun nativeRotationPreservesPixelsAndRejectsOversizedInputs(){
+        assertEquals(90,NativeImageResize.rotation("rotate image by 90 degrees"))
+        assertEquals(270,NativeImageResize.rotation("putar gambar ni sebanyak 270 darjah"))
+        assertNull(NativeImageResize.rotation("how to rotate image by 90 degrees"))
+        assertNull(NativeImageResize.rotation("rotate image by 45 degrees"))
+        assertEquals(400 to 800,NativeImageResize.rotatedDimensions(800,400,90))
+        assertEquals(800 to 400,NativeImageResize.rotatedDimensions(800,400,180))
+        assertTrue(runCatching{NativeImageResize.rotatedDimensions(3000,1000,90)}.isFailure)
+        assertTrue(NativeExecutionIntent.matches("/agent rotate image by 90 degrees"))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent rotate image by 90 degrees").agent)
+    }
+
+    @Test fun deterministicNativeOperationsNeverEnterCloudHistory(){
+        assertTrue(NativeExecutionIntent.matches("/agent resize image: 1024 px"))
+        assertTrue(NativeExecutionIntent.matches("export attached text as pdf"))
+        assertEquals(AutonomousCore.Kind.VIDEO,AutonomousCore.parse("/agent mute video").kind)
+        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.parse("extract audio as m4a").kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("buang audio video").agent)
+        assertFalse(NativeExecutionIntent.matches("how to mute video"))
+        assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"AUDIO"}""","generate music")}.isFailure)
+        assertEquals(AutonomousCore.Kind.DOCX,AutonomousCore.parse("/agent export extracted text as docx").kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("export attached text as pdf").agent)
+        assertFalse(NativeExecutionIntent.matches("how to export attached text as pdf"))
+        assertFalse(NativeExecutionIntent.matches("/local export attached text as pdf"))
+        val u=Message("native","user","export attached text as pdf",model=NativeExecutionIntent.MODEL)
+        val a=Message("reply","assistant","private output",provider="aksara_local",model=NativeExecutionIntent.MODEL)
+        val ordinary=Message("ordinary","user","public question")
+        assertTrue(LocalChatRoute.cloudSafeHistory(listOf(u)).isEmpty())
+        assertEquals(listOf(ordinary),LocalChatRoute.cloudSafeHistory(listOf(u,a,ordinary)))
+        assertEquals(listOf(ordinary),NativeEpisodicMemory.cloudHistory(listOf(u,a,ordinary)))
+        assertTrue(LocalChatRoute.privateReplay(u,listOf(u,a)))
+        assertFalse(LocalChatRoute.prompt("follow up",listOf(u,a),"",false).contains("private output"))
     }
 
     @Test fun privateReplaySurvivesProviderChangeAndEditedPrefix(){
@@ -96,5 +141,30 @@ class LocalChatRouteTest {
         assertFalse(prompt.contains("owner note"))
         assertTrue(prompt.endsWith("Kotlin question"))
         assertTrue(LocalChatRoute.prompt("Kotlin question",rows,"owner note",true).contains("owner note"))
+    }
+
+    @Test fun audioTrimIsLocalBoundedAndRejectsInvalidRange(){
+        val command="/agent trim audio from 5 to 10 seconds"
+        assertTrue(NativeExecutionIntent.matches(command))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(command).agent)
+        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.parse(command).kind)
+        assertEquals(5_000_000L,NativeExecutionIntent.audioWindow(command)?.startUs)
+        assertEquals(10_000_000L,NativeExecutionIntent.audioWindow("potong audio dari 5 hingga 10 saat")?.endUs)
+        assertTrue(NativeExecutionIntent.matches("trim audio from 10 to 5 seconds"))
+        assertTrue(runCatching{AutonomousCore.parse("trim audio from 10 to 5 seconds")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parse("trim audio from 0 to 601 seconds")}.isFailure)
+        assertFalse(NativeExecutionIntent.matches("how to trim audio from 5 to 10 seconds"))
+    }
+
+    @Test fun nativeCropIsExplicitAndBounded(){
+        val command="/agent crop image: 10,20,100,200"
+        assertTrue(NativeExecutionIntent.matches(command))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(command).agent)
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse(command).kind)
+        val crop=requireNotNull(NativeImageResize.crop(NativeExecutionIntent.objective(command)))
+        assertEquals(100 to 200,NativeImageResize.cropDimensions(300,400,crop))
+        assertTrue(runCatching{NativeImageResize.cropDimensions(100,400,crop)}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parse("/agent crop image: 0,0,0,20")}.isFailure)
+        assertFalse(NativeExecutionIntent.matches("how to crop image: 10,20,100,200"))
     }
 }

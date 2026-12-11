@@ -218,7 +218,6 @@ internal fun AksaraSearchHub(
                     Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    AksaraText(uiLabel("Selected session","Sesi dipilih"), size = 12f, weight = 650, color = AksaraColors.gold)
                     AksaraGlassSurface(
                         Modifier.fillMaxWidth().aksaraBouncyClick {
                             choosingSession = !choosingSession
@@ -229,20 +228,17 @@ internal fun AksaraSearchHub(
                             Modifier.fillMaxWidth().padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AksaraIcon("chat", Modifier.size(18.dp))
-                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 AksaraText(
-                                    selected?.title?.let(::plainMessagePreview) ?: "Pilih sesi untuk diurus",
+                                    selected?.title?.let(::plainMessagePreview) ?: uiLabel("Choose a session","Pilih sesi"),
                                     size = 12f, weight = 600
                                 )
                                 AksaraText(
-                                    selected?.let { it.messages.size.toString() + " mesej" }
-                                        ?: sessions.size.toString() + " sesi tersedia",
+                                    selected?.let { it.messages.size.toString() + uiLabel(" messages"," mesej") }
+                                        ?: sessions.size.toString() + uiLabel(" sessions available"," sesi tersedia"),
                                     size = 10f, color = AksaraColors.muted
                                 )
                             }
-                            AksaraText(if (choosingSession) "⌃" else "⌄", size = 18f)
                         }
                     }
                     if (choosingSession) {
@@ -275,35 +271,35 @@ internal fun AksaraSearchHub(
                     }
                     Spacer(Modifier.height(3.dp))
                     AksaraButton(
-                        uiLabel("Open selected session","Buka sesi dipilih"), {
+                        uiLabel("Open Session","Buka sesi dipilih"), {
                             selected?.let {
                                 onRestoreSession(it.startId)
                                 onClose()
                             }
                         }, Modifier.fillMaxWidth(),
-                        icon = "chat", height = 43.dp, size = 11f,
+                         height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
                     AksaraButton(
                         "Import JSON", onImportSessions,
-                        Modifier.fillMaxWidth(), icon = "file-text",
+                        Modifier.fillMaxWidth(), 
                         height = 43.dp, size = 11f, enabled = canManage
                     )
                     AksaraButton(
-                        uiLabel("Export JSON · all sessions","Eksport JSON · semua sesi"), onExportSessions,
-                        Modifier.fillMaxWidth(), icon = "file-text",
+                        uiLabel("Export All Sessions","Eksport semua sesi"), onExportSessions,
+                        Modifier.fillMaxWidth(), 
                         height = 43.dp, size = 11f,
                         enabled = canManage && sessions.isNotEmpty()
                     )
                     AksaraButton(
-                        uiLabel("Export JSON · selected session","Eksport JSON · sesi dipilih"), {
+                        uiLabel("Export Session","Eksport sesi"), {
                             selected?.let { onExportSession(it.startId) }
-                        }, Modifier.fillMaxWidth(), icon = "file-text",
+                        }, Modifier.fillMaxWidth(), 
                         height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
                     AksaraButton(
-                        uiLabel("Share selected session","Kongsi sesi dipilih"), {
+                        uiLabel("Share Session","Kongsi sesi dipilih"), {
                             val selectedMessages = selected?.messages.orEmpty()
                             val body = selectedMessages.joinToString("\n\n") { message ->
                                 (if (message.role == "user") "Kau" else "Aksara") + ": " + message.text
@@ -312,7 +308,7 @@ internal fun AksaraSearchHub(
                                 .setType("text/plain")
                                 .putExtra(Intent.EXTRA_TEXT, body)
                             context.startActivity(Intent.createChooser(intent, "Kongsi perbualan Aksara"))
-                        }, Modifier.fillMaxWidth(), icon = "chat",
+                        }, Modifier.fillMaxWidth(), 
                         height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
                     )
@@ -353,13 +349,9 @@ internal fun AksaraSearchHub(
                             }
                         }
                     } else AksaraButton(
-                        uiLabel("Delete selected session","Padam sesi dipilih"), { confirmDelete = true },
+                        uiLabel("Delete Session","Padam sesi dipilih"), { confirmDelete = true },
                         Modifier.fillMaxWidth(), height = 43.dp, size = 11f,
                         enabled = canManage && selected != null
-                    )
-                    AksaraText(
-                        uiLabel("Exports and shared files use plain text. JSON does not include memory notes or API secrets.","Eksport dan perkongsian menggunakan teks biasa. Fail JSON tidak mengandungi nota memori atau rahsia API."),
-                        size = 10f, line = 15f, color = AksaraColors.muted
                     )
                     Spacer(Modifier.height(4.dp))
                     AksaraButton(

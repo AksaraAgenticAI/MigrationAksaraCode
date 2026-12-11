@@ -195,7 +195,7 @@ test("New Chat stays in Search while Session management is reached through Memor
   const s=read(main+"feature/chat/AksaraSearchHub.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
-  assert.match(p,/AksaraButton\(uiLabel\("Session","Sesi"\),onSessions/);
+  assert.match(p,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
   assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
@@ -274,7 +274,11 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
-  assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));
+  assert.match(c,/animateColorAsState\(AksaraSemanticColour\.status\(vm\.status\)/);
+  assert.match(c,/val color=AksaraSemanticColour\.status\(health\)/);
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/object AksaraSemanticColour/);
+  assert.match(design,/"failed","error","offline"/);
 });
 
 test("Maturity provider evidence, runtime journal and pressure-aware optics have explicit boundaries",()=>{
@@ -328,7 +332,8 @@ test("V39 removes second header and moves voice and adaptive entry points withou
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
  assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
   assert.match(s,/"connection"->connectionParent.also/);
-  assert.match(o,/NativeThinkingContent\(state,onMode\)[\s\S]*?AdaptiveAccessContent\(state,onRefresh/);
+  assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
+  assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
   assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
   const account=u.split('AksaraAccountEntry { expanded="account" }')[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
@@ -408,7 +413,9 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
  const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
- assert.match(thinking,/NativeThinkingContent\(state,onMode\)/);
+ assert.doesNotMatch(thinking,/NativeThinkingContent\(state,onMode\)/);
+ assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
+ assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
@@ -452,7 +459,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);
   assert.match(agentic,/evidence=="Degraded" -> "Installed · Degraded"/);
   assert.match(agentic,/evidence=="Installed \(last inference passed\)" -> "Verified"/);
-  assert.match(agentic,/evidence in setOf\("Setup Required","Degraded"\) -> ProviderStatusPalette.ready/);
+  assert.match(agentic,/val statusColor=AksaraSemanticColour.status\(evidence\)/);
   assert.match(agentic,/heightIn\(min=47\.dp\)/);
   assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
