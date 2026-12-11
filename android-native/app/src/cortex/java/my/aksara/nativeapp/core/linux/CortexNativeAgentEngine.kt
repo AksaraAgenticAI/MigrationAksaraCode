@@ -163,6 +163,8 @@ internal object CortexNativeAgentEngine {
         var p:Process?=null
         var count=0;var terminal=false;var finalCode:Int?=null;var sid="";var answer="";var step=false;var diagnostic=""
         var offset=0L
+        val identity=my.aksara.nativeapp.feature.chat.EngineeringReceiptIdentity(jobId,if(test)"" else session)
+        var identityFailed=false
         val journal=CortexDiagnosticJournal(File(context.filesDir,"cortex-diagnostics"),id)
         journal.append("BEGIN $operation")
         suspend fun emit(e:CortexAgentEvent){
@@ -186,6 +188,19 @@ internal object CortexNativeAgentEngine {
                 for(rawLine in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
                     val line=scrub(rawLine)
                     if(line.isBlank())continue
+                    if(!install){
+                        val row=runCatching{JSONObject(line.trim())}.getOrNull()
+                        if(row!=null&&row.optString("type")=="system"){
+                            val subtype=row.optString("subtype")
+                            val owner=row.optString("session_id",row.optString("sessionID"))
+                            when(subtype){
+                                "cortex_session","cortex_opencode_session"->if(!identity.bind(row.optString("job_id"),owner))identityFailed=true
+                                "cortex_admission","cortex_opencode_admission"->if(!identity.admit(row.optString("job_id"),owner,row.optString("admission_id")))identityFailed=true
+                                "cortex_opencode_terminal"->if(!identity.accepts(row.optString("job_id"),owner,row.optString("admission_id")))identityFailed=true
+                            }
+                        }
+                        if(id=="hermes"&&row?.optString("type")=="result"&&!identity.accepts(row.optString("session_id")))identityFailed=true
+                    }
                     val e=parse(id,line.trim())
                     if(e==null){
                         if(!install&&diagnostic.isEmpty())diagnostic=classifyFailure(line)
@@ -260,7 +275,8 @@ internal object CortexNativeAgentEngine {
                 stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
             val rc=running.exitValue()
-            val complete=if(install)rc==0 else successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
+            val complete=if(install)rc==0 else !identityFailed&&identity.accepts(sid)&&successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
+            if(!complete&&identityFailed)diagnostic="Execution Receipt Identity Unverified"
             if(!complete&&diagnostic.isEmpty())diagnostic=classifyFailure(answer)
             if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";install->"Installer Failed (exit $rc) · View Logs";else->"Engine Did Not Complete"}
             journal.append("EXIT $rc; completed=$complete; $diagnostic")
