@@ -9,15 +9,16 @@ internal object ProviderStatusPalette {
     val ready get() = AksaraSemanticColour.information
     val waiting get() = AksaraSemanticColour.warning
     val offline get() = AksaraSemanticColour.error
-    val privateStatus get() = AksaraSemanticColour.error
+    val privateStatus get() = AksaraSemanticColour.status("Private")
     val unknown get() = AksaraSemanticColour.status("Unverified")
 
-    fun color(status: String): Color = when (status.trim().lowercase()) {
+    fun color(status: String): Color = when (status.trim().lowercase(java.util.Locale.ROOT)) {
         "private", "terhad", "privasi" -> privateStatus
         "online", "connected" -> online
         "ready" -> ready
         "rate limited", "cooldown", "timeout" -> waiting
-        "offline", "off", "error", "degraded", "unavailable", "misconfigured", "auth error", "backend unreachable" -> offline
+        "offline", "error", "misconfigured", "auth error", "backend unreachable" -> offline
+        "degraded", "unavailable", "off", "checking", "verified", "installed" -> AksaraSemanticColour.status(status)
         else -> unknown
     }
 
