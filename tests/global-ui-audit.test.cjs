@@ -140,7 +140,13 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(mcp,/\.padding\(AksaraSpacing\.dialogPadding\)/);
   assert.match(mcp,/if\(customOpen\) Modifier\.weight\(1f\) else Modifier/);
   assert.ok(mcp.includes('filterNot { it.id == "public-huggingface" }'));
-  assert.ok(mcp.includes('status != "Connected"'));
+  assert.match(mcp,/if\s*\(customOpen\s*&&\s*status\.isNotBlank\(\)\s*&&\s*status\s*!=\s*"Connected"\)\s*AksaraText\(status/);
+  assert.match(mcp,/if\s*\(!customOpen\s*&&\s*status\.isNotBlank\(\)\)/);
+  assert.match(mcp,/status\s*==\s*"Connected"\s*->\s*WorkspaceNoticeKind\.MCP_CONNECTED/);
+  assert.match(mcp,/WorkspaceNoticeKind\.MCP_AUTH_REQUIRED/);
+  assert.match(mcp,/else\s*->\s*WorkspaceNoticeKind\.MCP_CONNECTION_FAILED/);
+  assert.match(mcp,/NativeRuntimeBus\.publishNotice\(kind\)/);
+  assert.doesNotMatch(mcp,/Toast\.makeText/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
