@@ -36,7 +36,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 @Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
     Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraButton("Cancel",onCancel,height=36.dp)
+            AksaraButton(uiLabel("Cancel","Batal"),onCancel,height=36.dp)
             AksaraIcon("mic",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
             VoiceInputWaveform(Modifier.weight(1f).height(20.dp),speech.level)
             AksaraButton(if(speech.owner==null)"Retry" else "Done",onDone,height=36.dp,enabled=!speech.stopping)
