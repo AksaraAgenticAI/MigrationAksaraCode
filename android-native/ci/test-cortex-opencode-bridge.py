@@ -76,7 +76,13 @@ class Test(unittest.TestCase):
             self.assertIn('python3 -c *',shown['description'])
             self.assertTrue(shown['always_allowed'])
             self.assertTrue(any(e.get('subtype')=='cortex_approval_closed' for _,e in events))
-            self.assertTrue(any(e.get('subtype')=='cortex_opencode_terminal' for _,e in events))
+            admitted=[e for _,e in events if e.get('subtype')=='cortex_opencode_admission']
+            terminal=[e for _,e in events if e.get('subtype')=='cortex_opencode_terminal']
+            self.assertEqual(len(admitted),1)
+            self.assertEqual(len(terminal),1)
+            self.assertEqual(admitted[0]['job_id'],'a'*32)
+            for key in ('job_id','sessionID','admission_id'):
+                self.assertEqual(admitted[0][key],terminal[0][key])
     def test_always_not_offered_cannot_be_sent(self):
         api=API(save=[])
         with self.assertRaises(ValueError):self.scenario(api,'always')
