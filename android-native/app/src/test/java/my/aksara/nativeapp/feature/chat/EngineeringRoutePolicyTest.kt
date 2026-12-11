@@ -17,4 +17,15 @@ class EngineeringRoutePolicyTest {
         assertEquals(h,EngineeringRoutePolicy.select(o,setOf(o,h),pinned=h))
         assertNull(EngineeringRoutePolicy.select(o,emptySet()))
     }
+
+    @Test fun hermesProtocolKeepsPromptOutOfArgvAndRejectsInvalidExit(){
+        val args=EngineeringRoutePolicy.hermesStreamArgs("/home/work space","session-1")
+        assertEquals(listOf("--in","/home/work space","chat","--oneshot","--format","stream-json","--query-file","-","--resume","session-1"),args)
+        assertFalse(EngineeringRoutePolicy.hermesStreamArgs("").contains("--resume"))
+        assertTrue(EngineeringRoutePolicy.completedHermesResult(0))
+        assertFalse(EngineeringRoutePolicy.completedHermesResult("0"))
+        assertFalse(EngineeringRoutePolicy.completedHermesResult(null))
+        assertFalse(EngineeringRoutePolicy.completedHermesResult(1))
+        assertTrue(runCatching{EngineeringRoutePolicy.hermesStreamArgs("","-- bad")}.isFailure)
+    }
 }
