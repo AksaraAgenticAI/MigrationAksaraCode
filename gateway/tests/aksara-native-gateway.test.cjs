@@ -725,3 +725,11 @@ test("optional diagnostic failure preserves a completed response and independent
  if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
  assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);
  });
+
+test("synthetic provider probe preserves only normalized observed usage and rejects misrouted evidence",()=>{
+ const result={provider:"nararouter",model:"mistral-medium-free",reply:"OK",usage:{prompt_tokens:12,completion_tokens:4,total_tokens:19,secret:"do not expose"}};
+ const row=G.healthProbeResult("nararouter",result,1000,1200);
+ assert.deepEqual(JSON.parse(JSON.stringify(row.usage)),{input:12,output:4,total:19});
+ assert.equal(G.healthProbeResult("groq",result,1000,1200).usage,undefined);
+ assert.equal(G.healthProbeResult("nararouter",{...result,reply:""},1000,1200).usage,undefined);
+});

@@ -12,6 +12,12 @@ class ProviderTelemetryRegressionTest{
         assertEquals(45L,u.total)
         assertNull(u.costUsd)
     }
+    @Test fun reportedUsageRoundTripsWithoutInventingOtherFields(){
+        val usage=ProviderUsage(5983,42,6384)
+        assertEquals(usage,ProviderUsage.parse(usage.toJson()))
+        assertEquals(ProviderUsage(null,0,0),ProviderUsage.parse(ProviderUsage(null,0,0).toJson()))
+        assertNull(ProviderUsage.parse(ProviderUsage(null,null,null).toJson()))
+    }
     @Test fun billingFallbackDropsProtectedContextAndNeverReplaysMedia(){
         val input=JSONObject().put("question","Terangkan Kotlin").put("memoryNotes","secret note")
             .put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hello")))

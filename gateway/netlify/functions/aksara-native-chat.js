@@ -349,7 +349,10 @@ function healthProbeResult(id,result,start,now=Date.now(),error=null){
  const reply=typeof result?.reply==="string"?result.reply.trim():"";
  // Router.complete already validates a non-empty chat response for this exact provider.
  // Free-tier models may return a natural-language acknowledgement instead of literal "OK".
- if(reply&&result.provider===id)return {id,status:"online",model:result.model,reason:id==="apisfreellm"?"anonymous_free_inference_verified":"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now};
+ if(reply&&result.provider===id){
+  const usage=require("./lib/aksara-provider-usage").normalize(id,id==="gemini"?result.data?.usageMetadata:result.usage);
+  return {id,status:"online",model:result.model,reason:id==="apisfreellm"?"anonymous_free_inference_verified":"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now,...(usage?{usage}:{})};
+ }
  const failure=result?.attempts?.find(a=>a.provider===id);
  const code=Number(error?.status||failure?.status)||0;
  const failureReason=String(failure?.reason||"").toLowerCase();
@@ -364,7 +367,7 @@ function resolveProviderHealth({id,enabled,old,observed,cooldown,pool=[],probe,n
  const inferenceRecent=observed.at>0&&now-observed.at<90000;
  const realSuccess=old&&now-old.at<90000&&old.at>=observed.at;
  const allSlotsBad=id==="gemini"&&pool.length>0&&pool.every(p=>p.status==="offline"||p.status==="degraded");
- const extra={...(id==="gemini"?{pool}:{}),...(observed.at?{lastInference:{http:observed.status,checkedAt:observed.at,latencyMs:observed.ms}}:{}),...(probe?{connectionProbe:{http:probe.http,reason:probe.reason,checkedAt:probe.checkedAt,latencyMs:probe.latencyMs}}:{})};
+ const extra={...(id==="gemini"?{pool}:{}),...(observed.at?{lastInference:{http:observed.status,checkedAt:observed.at,latencyMs:observed.ms}}:{}),...(probe?{connectionProbe:{http:probe.http,reason:probe.reason,checkedAt:probe.checkedAt,latencyMs:probe.latencyMs,model:probe.model,...(probe.usage?{usage:probe.usage}:{})}}:{})};
  if(!enabled)return {id,status:"off",reason:"not_configured",...extra};
  if(cooldown)return {id,status:"offline",model,reason:observed.status===429?"rate_limit":"cooldown",retryAfterSeconds:cooldown,...(observed.status>=400?{http:observed.status}:{}),...extra};
  if(probe?.http>=400&&(!realSuccess||Number(probe.checkedAt||0)>old.at))return {...probe,...extra};
@@ -428,7 +431,9 @@ async function probeProviders(ai,{force=false}={}){
     const attempt=async timeoutMs=>{
      try{
       const result=await Router.complete({system,history:[],question,maxTokens:512,only:[id],nativeTransport:true,cloudflareAI:ai,deadline:start+budget-500,timeoutMs,signal:control.signal,reasoningLevel:"low",synthetic:true});
-      return healthProbeResult(id,result,start);
+      const verified=healthProbeResult(id,result,start);
+      if(verified.status==="online")Potential.observe(id,"chat",verified.checkedAt);
+      return verified;
      }catch(error){return healthProbeResult(id,null,start,Date.now(),error);}
     };
     return await attempt(budget-1000);

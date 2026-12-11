@@ -22,3 +22,12 @@ PR #172 source checks run 48896844398 succeeded. Forge artifact 16580366817 insp
 ## Required closure
 
 Run full repository Forge reports, review all candidate classes, reconcile historical decisions, verify every removal against reachability and packaging, update relevant docs and knowledge, pass complete CI/Forge and record physical QA separately. The initial implementation is not full audit closure. Provider telemetry, token accounting, provider awareness and capability/privacy routing remain in the next PR; record findings without prematurely implementing that scope.
+
+## Combined owner scope and first highlighted fixes
+
+Owner direction: combine Adaptive Capability & Privacy Routing and whole-repository Reverse Engineering in this PR, prioritizing the physically observed UI and telemetry defects, then capability/privacy routing, then full audit and regression. Previous deferred-scope statement above is superseded. Initial Thinking Mode palette commit is retained.
+
+- Chat: shared message action callback reaches both native Markdown renderers; code-block selection is available in an explicit Select text detail, with links and code copy retained. Plain text and Markdown share the same action owner. Add device tests; verify actual Android gesture dispatch and selection physically.
+- Telemetry: normalized probe usage transported separately from local reply accounting; last observed reply usage persisted through restart, no synthetic probes added to user totals. Preserve unreported fields; expose unexplained token remainder without guessing reasoning. Accept only explicit standard token rate-limit headers. Shared-account credit is not exposed to visitors.
+- Capability: successful exact-provider chat probe records chat evidence only; no promotion of reasoning, function calling, vision or other untested capabilities. Still require cross-instance freshness and model-specific evidence audit.
+- Remaining: full Adaptive routing, context/token efficiency, System Awareness and diagnostics, privacy/cancellation/fallback, quota and credit source policy, plus whole-tree reverse engineering and all regression evidence. Not complete.

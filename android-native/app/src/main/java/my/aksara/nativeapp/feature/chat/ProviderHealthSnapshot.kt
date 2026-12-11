@@ -1,13 +1,14 @@
 package my.aksara.nativeapp.feature.chat
 
 import org.json.JSONObject
+import my.aksara.nativeapp.core.network.ProviderUsage
 
 /** Only actual backend evidence is displayed; configured/listed is never a successful inference. */
 data class ProviderSlotHealth(
     val slot: Int, val status: String, val model: String,
     val http: Int?, val latencyMs: Long?, val checkedAt: Long?, val reason: String
 )
-data class ProviderCheckEvidence(val http:Int?,val latencyMs:Long?,val checkedAt:Long?,val reason:String)
+data class ProviderCheckEvidence(val http:Int?,val latencyMs:Long?,val checkedAt:Long?,val reason:String,val usage:ProviderUsage?=null,val model:String="")
 data class ProviderHealthDetail(
     val id: String, val name: String, val status: String, val model: String,
     val http: Int?, val latencyMs: Long?, val reason: String,
@@ -42,7 +43,7 @@ internal object ProviderHealthParser {
         return value.takeIf { it in 0..max }
     }
     private fun evidence(row:JSONObject?):ProviderCheckEvidence? = row?.let {
-        ProviderCheckEvidence(it.number("http",599)?.toInt()?.takeIf{code->code>=100},it.number("latencyMs",120000),it.number("checkedAt",4_102_444_800_000),it.string("reason",180))
+        ProviderCheckEvidence(it.number("http",599)?.toInt()?.takeIf{code->code>=100},it.number("latencyMs",120000),it.number("checkedAt",4_102_444_800_000),it.string("reason",180),ProviderUsage.parse(it.optJSONObject("usage")),it.string("model"))
     }
     fun parse(response:JSONObject):ProviderHealthSnapshot {
         val array=response.optJSONArray("providers")
