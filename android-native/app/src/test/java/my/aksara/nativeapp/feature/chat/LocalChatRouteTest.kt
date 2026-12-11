@@ -48,8 +48,12 @@ class LocalChatRouteTest {
     }
 
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf("ChatGPT Plus","Aksara Fallback","Aksara AI LLM","Agentic AI Free"),
+        assertEquals(listOf(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.AGENTIC),
+            AdaptiveMenuRoutes.groups)
+        assertEquals(listOf("ChatGPT Plus","Aksara Free Fallback","Aksara On-Device LLM","Agentic Cortex Engine"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
+        assertEquals(listOf("ChatGPT" to "Plus","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Agentic" to "Cortex Engine"),
+            AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
         assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))
         val detail=AdaptiveMenuRoutes.freeDetail("gemini")

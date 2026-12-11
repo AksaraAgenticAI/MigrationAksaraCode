@@ -37,6 +37,7 @@ internal fun AksaraGlassModal(
     onClose: () -> Unit,
     preferredHeight: Dp,
     border: Color = AksaraModalStyle.border,
+    bottomAligned: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val margins = aksaraDeviceMargins()
@@ -59,8 +60,9 @@ internal fun AksaraGlassModal(
         )
         CompositionLocalProvider(LocalBackdrop provides haze, LocalModalDismiss provides dismiss) {
             AksaraGlassSurface(
-                Modifier.align(Alignment.Center)
+                Modifier.align(if(bottomAligned)Alignment.BottomCenter else Alignment.Center)
                     .padding(horizontal = AksaraModalStyle.side)
+                    .padding(bottom=if(bottomAligned)margins.bottom else 0.dp)
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
                     .heightIn(max = usableHeight)

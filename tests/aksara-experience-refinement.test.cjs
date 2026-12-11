@@ -86,18 +86,20 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  const thinking=read(chat+'NativeThinkingContent.kt'),screen=read(chat+'AksaraScreen.kt');
  const popup=thinking.slice(thinking.indexOf('fun ComposerThinkingPopover'));
  assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,1);
- assert.match(popup,/AksaraText\("Adaptive AI",Modifier.align\(Alignment.CenterHorizontally\)/);
+ assert.match(popup,/AksaraDialogHeader\("Adaptive AI",onBack=/);
  const access=read(chat+"PersonalProviderContent.kt");
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
  assert.match(access,/onMode\(id\);onExpandedChange\(""\)/);
  assert.match(popup,/AdaptiveAccessContent\(state,onRefresh,expandedId/);
- assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier.size\(32.dp\),tint\)/);
- assert.doesNotMatch(thinking,/thinkingModeDescription|AksaraGlobalSelector|textOnly/);
+ assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier.size\(24.dp\),tint\)/);
+ assert.match(thinking,/@Composable internal fun thinkingModeDescription/);
+ assert.match(thinking,/thinkingModeIds\.forEachIndexed/);
+ assert.doesNotMatch(thinking,/AksaraGlobalSelector|textOnly/);
  assert.match(screen,/aksaraModalFocusProgress\(composerThinkingOpen\)/);
  assert.match(screen,/AksaraModalFocusLayer\(scene,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
  assert.match(screen,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
  assert.match(screen,/thinkingAnchorBottom=it.positionInRoot\(\).y\+it.size.height/);
- assert.match(screen,/Column\(Modifier\.align\(Alignment\.Center\)\.fillMaxWidth\(\)\.heightIn\(max=\(viewportHeight-margins\.top-margins\.bottom\)/);
+ assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(viewportHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
 test('Approved UI label removals and centered voice headings remain enforced',()=>{

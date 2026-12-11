@@ -30,6 +30,10 @@ internal object LocalVoiceTranslation {
             val required=setOf(source,target)
             // The existing global model owner provisions missing packs before capture.
             check(required.all{it in installed()||it=="en"}){"Download language packs in Voice Models"}
+            // A downloaded pack is inventory evidence, not proof this Translator is ready.
+            // Use the documented client readiness operation before translating.
+            onDownloading()
+            withTimeout(30_000L){client.downloadModelIfNeeded(DownloadConditions.Builder().build()).awaitResult()}
             withTimeout(30_000L){client.translate(text).awaitResult()}.also{check(it.isNotBlank())}
         }finally{client.close()}
     }

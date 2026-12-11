@@ -14,8 +14,8 @@ const chapterQuestions = [
   "Apa gunanya BYOK?",
   "Hybrid AI tu beza macam mana?",
   "ChatGPT Plus dalam Aksara berfungsi macam mana?",
-  "Apa itu Aksara Fallback?",
-  "Apa beza Aksara AI LLM dengan AI online?",
+  "Apa itu Aksara Free Fallback?",
+  "Apa beza Aksara On-Device LLM dengan AI online?",
   "Kenapa model perlu dimuat turun?",
   "Apa beza tiga Thinking Mode?",
   "Adakah kau tahu apa yang kau tak tahu?",
@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Apa guna Deep Research dan dokumen?"
 ];
 // Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
-const chapterFingerprint = "8e82b1fb";
-const cortexChapterFingerprint = "0176385d";
+const chapterFingerprint = "8de09174";
+const cortexChapterFingerprint = "8a7c341c";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -112,9 +112,9 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
   assert.doesNotMatch(overview,/AdaptiveNeuralOverview\(state,/);
   assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
-  assert.match(overview,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
+  assert.match(overview,/providerDisplayOrder\.forEach/);
    assert.doesNotMatch(overview,/providerDisplayOrder\.chunked\(2\)/);
-  assert.match(provider,/val crow=indexOf\("crowllm"\)[\s\S]*?val kilo=indexOf\("kilo"\)[\s\S]*?this\[crow\]=this\[kilo\][\s\S]*?this\[kilo\]=current/);
+  assert.doesNotMatch(overview,/"kilo"|"ai_horde"/);
   const brandIcons=readUi(chat+"ProviderBrandIcon.kt");
   assert.match(provider,/ProviderBrandIcon\(expandedId,Modifier\.size\(ProviderListIconSize\)/);
   assert.match(readUi(chat+"AdaptiveNeuralMotion.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(ProviderListIconSize\)/);
@@ -124,6 +124,15 @@ test("locked minimal UI retains functionality without obsolete overview and sett
     assert.match(faviconBundler,new RegExp('"'+id+'"\\s*:\\s*"https://'));
     assert.match(brandIcons,new RegExp('provider_'+id));
   }
+  // Nara uses an owner-supplied brand reference traced into a bundled vector.
+  const naraVector=readUi("main/res/drawable/provider_nararouter.xml");
+  assert.match(naraVector,/<vector\b/);
+  assert.match(naraVector,/#2F81FE/);
+  assert.match(brandIcons,/painterResource\(R.drawable.provider_nararouter\)/);
+  assert.doesNotMatch(faviconBundler,/"nararouter"\s*:/);
+  const identity=readUi(chat+"ProviderIdentity.kt");
+  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "network"\)/);
+  assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm"\)/);
   assert.match(appGradle,/bundleProviderFavicons/);
   assert.match(appGradle,/res\.srcDir\(providerFaviconsOutput\)/);
   assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);
@@ -189,7 +198,7 @@ test("Shared Brain V14 matches the live Adaptive AI roster and merged P2.5 capab
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
-  ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
+  ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
   assert.ok(brain.includes(fact),fact);
  assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);

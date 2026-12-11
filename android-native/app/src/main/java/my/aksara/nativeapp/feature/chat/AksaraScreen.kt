@@ -742,6 +742,8 @@ const val WelcomeText = "Good to see you, curious mind."
     DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
+    var finalizedDictation by remember { mutableStateOf("") }
+    var confirmDictationOnResult by remember { mutableStateOf(false) }
     var voiceHolding by remember { mutableStateOf(false) }
     var voiceCancelling by remember { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -784,11 +786,15 @@ const val WelcomeText = "Good to see you, curious mind."
         if(holdMaySend&&draft.isBlank()&&editingId==null&&currentSend(text))return
         appendSpeech(text)
     }
-    fun cancelSpeech(){speech.cancel();heldResult=null;holdReleased=false;holdRequested=false;voiceFoundation=null}
+    fun cancelSpeech(){speech.cancel();heldResult=null;holdReleased=false;holdRequested=false;finalizedDictation="";confirmDictationOnResult=false;voiceFoundation=null}
     fun beginDictation(){
         listen.stop();listeningMode=false
         voiceFoundation="microphone"
-        speech.start("dictation"){text->appendSpeech(text);voiceFoundation=null}
+        finalizedDictation="";confirmDictationOnResult=false
+        speech.start("dictation"){text->
+            if(confirmDictationOnResult){appendSpeech(text);voiceFoundation=null;confirmDictationOnResult=false}
+            else finalizedDictation=text
+        }
     }
     val microphonePermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         if(granted&&activeScreen&&voiceFoundation=="microphone")beginDictation()
@@ -1210,7 +1216,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 AksaraGlassSurface(
                     Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
                     radius=composerRadius,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-                    if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={cancelSpeech()},speech=speech,onDone={if(speech.owner=="dictation")speech.finish() else requestDictation()}) else AdaptiveComposerLayout(
+                    if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={cancelSpeech()},speech=speech,finalText=finalizedDictation,onDone={if(speech.owner=="dictation"){confirmDictationOnResult=true;speech.finish()} else if(finalizedDictation.isNotBlank()){appendSpeech(finalizedDictation);finalizedDictation="";voiceFoundation=null}else requestDictation()}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),forceExpanded=composerExpanded,
                         attachment={
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -1220,7 +1226,6 @@ const val WelcomeText = "Good to see you, curious mind."
                                     .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
-                                if(overlay=="attachments") CompositionLocalProvider(LocalBackdrop provides scene) { AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")}) }
                             }
                             if(composerExpanded) Box{
                                 ComposerThinkingLabel(state.mode,ThinkingActivity.awaitingFirstReply(state)){
@@ -1265,16 +1270,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                             else{speech.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()};holdRequested=false;holdReleased=false}
                                         }else{speech.cancel();heldResult=null;holdRequested=false;holdReleased=false}
                                     }){open("voice-menu")}
-                                    if(overlay=="voice-menu") CompositionLocalProvider(LocalBackdrop provides scene) {
-                                        VoicePopover(onDismiss={overlay=null},onSelect={kind->
-                                            when(kind){
-                                                "voice"->open("voice-permission")
-                                                "microphone"->{overlay=null;requestDictation()}
-                                                "listen"->{overlay=null;listeningMode=!listeningMode;lastSpokenMessage=state.messages.lastOrNull()?.id;if(!listeningMode)listen.stop()}
-                                                "notes","translation"->open("voice-foundation-"+kind)
-                                            }
-                                        })
-                                    }
+                                    
                                 }
                                 if(draft.isNotBlank()||hasAttachments) ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
@@ -1289,20 +1285,29 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             }
             AksaraModalFocusLayer(scene,thinkingFocus,Modifier.fillMaxSize())
-            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
+            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
-                    Column(Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal),verticalArrangement=Arrangement.Center){
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
                         ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
                     }
                 }
             }
             AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
-            if(overlay!=null && overlay !in setOf("attachments","voice-menu")) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","literary-notice","quote-library","terminal"))) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","literary-notice","quote-library","terminal"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="plugins") OfficialPluginsDialog(onClose={dismissOverlay()},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
+                else if(overlay=="voice-menu") VoicePopover(onDismiss={overlay=null},onSelect={kind->
+                    when(kind){
+                        "voice"->open("voice-permission")
+                        "microphone"->{overlay=null;requestDictation()}
+                        "listen"->{overlay=null;listeningMode=!listeningMode;lastSpokenMessage=state.messages.lastOrNull()?.id;if(!listeningMode)listen.stop()}
+                        "notes","translation"->open("voice-foundation-"+kind)
+                    }
+                })
+                else if(overlay=="plugins") OfficialPluginsDialog(onClose={dismissOverlay()},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})

@@ -1,14 +1,15 @@
 "use strict";
 // No extra model call: classify a turn locally, retain explicit deep requests.
-const CHAT_PROVIDERS=Object.freeze(["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
+const CHAT_PROVIDERS=Object.freeze(["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
 const SEA_REASONING="aisingapore/Llama-SEA-LION-v3.5-70B-R";
 const SEA_INSTRUCT="aisingapore/Qwen-SEA-LION-v4.5-27B-IT";
 function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_INSTRUCT:SEA_REASONING;}
+const NARA_MODELS=Object.freeze(["mistral-medium-free","glm-5.3-flash-free","muse-ember-1.1-free","subq-savant-1.4"]);
 const NEW_PROVIDERS=Object.freeze([
  {id:"sealion",key:"SEALION_API_KEY",allow:null,url:"https://api.sea-lion.ai/v1/chat/completions",model:seaModel()},
  {id:"crowllm",key:"CROWLLM_API_KEY",allow:null,url:"https://crowllm.com/v1/chat/completions",model:"solar-mini4:free"},
  {id:"apisfreellm",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:null,url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
- {id:"kilo",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:null,url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"kilo-auto/free"}
+ {id:"nararouter",key:"NARA_API_KEY",allow:null,url:"https://router.bynara.id/v1/chat/completions",model:NARA_MODELS[0]}
 ]);
 function effort(q,n={},purpose="chat"){
  if(purpose!=="chat")return n.effort||"low";
@@ -29,7 +30,7 @@ function applyBody(id,body,level){
  return body;
 }
 function prior(id,level,task){
- const table=level==="high"?["gemini","groq","workers_ai","sealion","apisfreellm","kilo","crowllm","openrouter"]:level==="medium"?["gemini","groq","sealion","workers_ai","apisfreellm","kilo","crowllm","openrouter"]:["groq","gemini","workers_ai","apisfreellm","kilo","sealion","crowllm","openrouter"];
+ const table=level==="high"?["gemini","groq","workers_ai","sealion","apisfreellm","nararouter","crowllm","openrouter"]:level==="medium"?["gemini","groq","sealion","workers_ai","apisfreellm","nararouter","crowllm","openrouter"]:["groq","gemini","workers_ai","apisfreellm","nararouter","sealion","crowllm","openrouter"];
  const i=table.indexOf(id);return (i<0?table.length:i)*4;
 }
 // A :free suffix alone is not evidence of a zero price. Fail closed on unknown
@@ -55,4 +56,4 @@ async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
  }catch(_){}
  priceCache.set(model,{at:now,allowed});return allowed;
 }
-module.exports={CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,prior,crowZeroPrice,crowFree};
+module.exports={NARA_MODELS,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,prior,crowZeroPrice,crowFree};

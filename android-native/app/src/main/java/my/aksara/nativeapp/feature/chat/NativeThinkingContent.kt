@@ -20,6 +20,11 @@ import my.aksara.nativeapp.core.design.*
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
 internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"}
 internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"moon";else->"person-outline"}
+@Composable internal fun thinkingModeDescription(mode:String)=when(mode){
+    "cahaya"->uiLabel("Fast and direct responses for everyday tasks.","Jawapan pantas dan terus untuk tugasan harian.")
+    "gelap"->uiLabel("More thorough analysis for complex problems and detailed tasks.","Analisis lebih teliti untuk masalah kompleks dan tugasan terperinci.")
+    else->uiLabel("Automatically adapts reasoning to the complexity of your request.","Menyesuaikan penaakulan secara automatik mengikut kerumitan permintaan.")
+}
 
 
 @Composable internal fun NativeThinkingContent(state:ChatState,onMode:(String)->Unit){
@@ -37,15 +42,18 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     }
     val modeDescription=uiLabel("Thinking Mode","Mod pemikiran")
     Column(Modifier.fillMaxWidth().semantics{contentDescription=modeDescription},verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            thinkingModeIds.forEachIndexed{index,id->
-                val tint=aksaraMotionColor(if(active==index)AksaraSemanticColour.status(thinkingModeLabel(id)) else AksaraSemanticColour.secondary)
-                Column(Modifier.weight(1f).aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Box(Modifier.size(42.dp).background(Brush.radialGradient(listOf(tint.copy(alpha=if(active==index).22f else 0f),Color.Transparent)),CircleShape),contentAlignment=Alignment.Center){
-                        AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
+        thinkingModeIds.forEachIndexed{index,id->
+            val tint=aksaraMotionColor(AksaraSemanticColour.status(thinkingModeLabel(id)))
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                Row(Modifier.fillMaxWidth().background(if(active==index)tint.copy(alpha=.10f) else Color.Transparent)
+                    .aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}
+                    .semantics{selected=active==index}.padding(horizontal=10.dp,vertical=11.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    AksaraIcon(thinkingModeIcon(id),Modifier.size(24.dp),tint)
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                        AksaraText(thinkingModeLabel(id),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass.primary)
+                        AksaraText(thinkingModeDescription(id),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
                     }
-                    Text(thinkingModeLabel(id),style=AksaraTypography.style(12f,16f,650,tint),textAlign=TextAlign.Center)
-
                 }
             }
         }
@@ -76,7 +84,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
         AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(expandedId.isBlank()){
-                    AksaraText("Adaptive AI",Modifier.align(Alignment.CenterHorizontally),size=15f,weight=650)
+                    AksaraDialogHeader("Adaptive AI",onBack={back()})
                 }else{
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
                 }

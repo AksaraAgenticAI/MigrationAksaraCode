@@ -94,13 +94,14 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         }
         focus=request;activeId=id
         NativeRuntimeBus.publish("message.listen","running")
+        if(!localOnly&&locale.language=="ms"&&text.length<=200)prepareTts()
         job=scope.launch {
             try {
                 // Gateway's existing Aoede endpoint has a 200-character limit.
                 // Prefer local speech for long responses to avoid dozens of cloud requests.
                 if(!localOnly&&locale.language=="ms"&&text.length<=200) {
                     try {
-                        val audio=withTimeoutOrNull(3500L){StudioGateway.speech(text,"gemini","ms")}?:error("Speech gateway timed out")
+                        val audio=withTimeoutOrNull(1800L){StudioGateway.speech(text,"gemini","ms")}?:error("Speech gateway timed out")
                         playWav(audio.bytes)
                     }catch(e:CancellationException){throw e}
                     catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;speakLocal(text,locale,localOnly)}

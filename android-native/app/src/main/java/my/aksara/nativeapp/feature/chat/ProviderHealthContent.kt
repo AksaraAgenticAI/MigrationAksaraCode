@@ -40,27 +40,20 @@ import my.aksara.nativeapp.core.design.*
         return detail?.let{ProviderConnectionStatus.state(it.status,it.http?:0,it.reason)}
             ?:state.providers.firstOrNull{it.first==id}?.second?:"Unverified"
     }
-    fun label(id:String)=snapshot?.providers?.firstOrNull{it.id==id}?.name?:when(id){
-        "gemini"->"Google Gemini";"groq"->"Groq";"workers_ai"->"Cloudflare Workers AI";else->ProviderIdentity.of(id)?.name?:id
-    }
+    fun label(id:String)=ProviderIdentity.of(id)?.name?:id
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
-            // Presentation order only: keep backend/provider identity and routing order untouched.
-            // AI Horde and Agentic AI retain independent, full-width rows.
-            val providerDisplayOrder=ProviderConnectionStatus.expected.toMutableList().apply {
-                val crow=indexOf("crowllm")
-                val kilo=indexOf("kilo")
-                if(crow>=0 && kilo>=0) { val current=this[crow]; this[crow]=this[kilo]; this[kilo]=current }
-            }.filterNot{it=="ai_horde"}
-            (providerDisplayOrder + "ai_horde").forEach { id ->
+            // Visual order is independent of adaptive routing.
+            val providerDisplayOrder=ProviderConnectionStatus.expected
+            providerDisplayOrder.forEach { id ->
                 ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})
             }
             if(showAgentic) Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
                     contentDescription="Nous Research Hermes Agent",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
-                AksaraText("Agentic AI",Modifier.weight(1f),size=13f,weight=550)
+                AksaraText("Agentic Cortex Engine",Modifier.weight(1f),size=13f,weight=550)
                 AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor),textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
         }else if(expandedId=="opencode"){

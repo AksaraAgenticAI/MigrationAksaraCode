@@ -22,7 +22,7 @@ const MODELS=new Set(["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-li
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
 const Horde=require("./lib/aksara-horde-queue");
-const PROVIDERS=[...Mesh.CHAT_PROVIDERS,"ai_horde"];
+const PROVIDERS=[...Mesh.CHAT_PROVIDERS];
 const PURPOSES=new Set(["health","summary","reflection","chat","semantic","benchmark"]);
 const TASKS=new Set(["health","summary","reflection","research","creative","technical","critical","general","semantic","benchmark"]);
 const EFFORT=new Set(["low","medium","high"]);
@@ -348,7 +348,7 @@ function healthProbeResult(id,result,start,now=Date.now(),error=null){
  const reply=typeof result?.reply==="string"?result.reply.trim():"";
  // Router.complete already validates a non-empty chat response for this exact provider.
  // Free-tier models may return a natural-language acknowledgement instead of literal "OK".
- if(reply&&result.provider===id)return {id,status:"online",model:result.model,reason:["apisfreellm","kilo"].includes(id)?"anonymous_free_inference_verified":"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now};
+ if(reply&&result.provider===id)return {id,status:"online",model:result.model,reason:id==="apisfreellm"?"anonymous_free_inference_verified":"synthetic_inference_verified",http:200,latencyMs:now-start,checkedAt:now};
  const failure=result?.attempts?.find(a=>a.provider===id);
  const code=Number(error?.status||failure?.status)||0;
  const failureReason=String(failure?.reason||"").toLowerCase();
@@ -379,7 +379,7 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
  const pool=Pool.snapshot(process.env,modelFor("low"));
  const now=Date.now(),routerHealth=Router.availability(ai);
  const providers=PROVIDERS.map(id=>resolveProviderHealth({
-  id,enabled:id==="ai_horde"?Horde.configured():id==="gemini"?pool.length>0:available.includes(id),old:recent.get(id),observed:Runtime.get(id,now),
+  id,enabled:id==="gemini"?pool.length>0:available.includes(id),old:recent.get(id),observed:Runtime.get(id,now),
   cooldown:Math.max(0,Math.ceil((Runtime.get(id,now).until-now)/1000),routerHealth.find(p=>p.provider===id)?.retryAfterSeconds||0),
   pool,probe:probes.find(p=>p.id===id),now,model:id==="gemini"?modelFor("low"):recent.get(id)?.model||configuredProviders.find(p=>p.id===id)?.model
  }));
@@ -411,7 +411,7 @@ async function probeProviders(ai,{force=false}={}){
  if(healthProbeCacheFresh(now,force))return healthProbes.rows;
  if(healthProbes.pending)return healthProbes.pending;
  healthProbes.pending=(async()=>{
-  const ids=["gemini",...Router.configured(ai).map(p=>p.id),...(Horde.configured()?["ai_horde"]:[])].filter(id=>id!=="gemini"||Pool.configured().length>0);
+  const ids=["gemini",...Router.configured(ai).map(p=>p.id)].filter(id=>id!=="gemini"||Pool.configured().length>0);
   const rows=await Promise.all(ids.map(async id=>{
    const start=Date.now();
    if(Runtime.get(id,start).until>start)return null;

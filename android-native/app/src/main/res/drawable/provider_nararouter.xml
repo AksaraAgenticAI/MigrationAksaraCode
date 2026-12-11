@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Traced from owner-supplied NaraRouter reference PNG, 2026-12-12 MYT. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="23dp" android:height="23dp"
+    android:viewportWidth="900" android:viewportHeight="900">
+    <group android:translateX="-318" android:translateY="-319">
+        <path android:fillColor="#BAD5FF" android:pathData="M339,492 Q365,459 394,484 L505,605 L505,1039 L339,1155 Z"/>
+        <path android:fillColor="#BAD5FF" android:pathData="M857,581 L1006,478 L1006,893 L857,733 Z"/>
+        <path android:fillColor="#BAD5FF" android:pathData="M1047,448 L1196,344 L1196,1098 L1047,937 Z"/>
+        <path android:fillColor="#2F81FE" android:pathData="M339,492 L342,477 L447,368 Q481,341 515,369 L1196,1098 L1111,1178 Q1078,1206 1040,1177 L394,484 Q365,463 339,492 Z"/>
+    </group>
+</vector>

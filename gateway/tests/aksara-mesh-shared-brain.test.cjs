@@ -12,7 +12,7 @@ test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("
 test("Shared Brain V14 reflects the merged P2.5 product architecture without overstating providers",()=>{
  assert.equal(B.REVISION,14);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
- assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);
+ assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","Skill Plugins","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","Aksara Intelligence V9","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(B.IDENTITY.includes(value),value);
  assert.match(B.IDENTITY,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
  assert.match(B.IDENTITY,/22 MiB/);
