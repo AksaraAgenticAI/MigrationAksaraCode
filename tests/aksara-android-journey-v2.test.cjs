@@ -124,8 +124,12 @@ test("locked minimal UI retains functionality without obsolete overview and sett
     assert.match(faviconBundler,new RegExp('"'+id+'"\\s*:\\s*"https://'));
     assert.match(brandIcons,new RegExp('provider_'+id));
   }
-  // Nara uses the neutral local glyph until its official vector can be independently sourced.
-  // Do not add a remote or invented brand asset to satisfy this test.
+  // Nara uses an owner-supplied brand reference traced into a bundled vector.
+  const naraVector=readUi("main/res/drawable/provider_nararouter.xml");
+  assert.match(naraVector,/<vector\b/);
+  assert.match(naraVector,/#2F81FE/);
+  assert.match(brandIcons,/painterResource\(R.drawable.provider_nararouter\)/);
+  assert.doesNotMatch(faviconBundler,/"nararouter"\s*:/);
   const identity=readUi(chat+"ProviderIdentity.kt");
   assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "network"\)/);
   assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm"\)/);
