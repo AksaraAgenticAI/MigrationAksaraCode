@@ -214,3 +214,10 @@ test('Adaptive Agentic AI reads health from the active Cortex runtime instead of
  assert.match(chat,/else if\(BuildConfig\.CORTEX_PREVIEW\)[\s\S]*workspaceNavigation\?\.linux\(slot\)/);
  assert.match(chat,/AksaraLinuxRuntime\.requestAgent\(slot\)/);
 });
+
+test('Code accepts terminal evidence only from the bound job and admission',()=>{
+ assert.match(engine,/EngineeringReceiptIdentity\(jobId,if\(test\)"" else session\)/);
+ assert.match(engine,/identity\.admit\(row\.optString\("job_id"\),owner,row\.optString\("admission_id"\)\)/);
+ assert.match(engine,/identity\.accepts\(row\.optString\("job_id"\),owner,row\.optString\("admission_id"\)\)/);
+ assert.match(engine,/!identityFailed&&identity\.accepts\(sid\)&&successfulTurn/);
+});
