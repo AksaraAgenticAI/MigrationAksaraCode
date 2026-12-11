@@ -2,7 +2,7 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 260
+Resolved components: 259
 Distinct embedded license texts: 8
 Upstream terms references without embedded text: 14
 
@@ -49,7 +49,7 @@ USED BY:
 - commons-codec 1.17.1 | pkg:maven/commons-codec/commons-codec@1.17.1?type=jar
 - commons-compress 1.27.1 | pkg:maven/org.apache.commons/commons-compress@1.27.1?type=jar
 - commons-io 2.16.1 | pkg:maven/commons-io/commons-io@2.16.1?type=jar
-- commons-lang3 3.18.0 | pkg:maven/org.apache.commons/commons-lang3@3.18.0?type=jar
+- commons-lang3 3.16.0 | pkg:maven/org.apache.commons/commons-lang3@3.16.0?type=jar
 - compose-bom 2025.06.01 | pkg:maven/androidx.compose/compose-bom@2025.06.01?type=pom
 - concurrent-futures 1.2.0 | pkg:maven/androidx.concurrent/concurrent-futures@1.2.0?type=jar
 - concurrent-futures-ktx 1.2.0 | pkg:maven/androidx.concurrent/concurrent-futures-ktx@1.2.0?type=jar
