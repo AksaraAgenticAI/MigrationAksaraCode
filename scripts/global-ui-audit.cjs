@@ -6,6 +6,7 @@ const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer
 const androidUi=/^android-native\/app\/src\/(?:main|cortex|noCortex)\/java\/.*\.kt$/;
 const rules=[
   ["gold-accent",/\b(?:AksaraColors\.gold|AksaraUnifiedGlass\.accent|Color\(0x(?:FF)?E6C58B\b|Color\.Yellow\b)/i],
+  ["blue-indigo-accent",/\b(?:accent(?:Color)?|iconTint|iconColor|tint)\s*=\s*Color\(0x(?:FF)?(?:2196F3|3F51B5|6366F1|4F46E5|2563EB|3B82F6|1D4ED8|3730A3|4338CA|818CF8)\b/i],
   ["symbol-icon",/\b(?:AksaraIcon|IconButton|AksaraButton|AksaraText|Text)\s*\(\s*"(?:[✓✔✕✖×✦★☆⚙☰➕➖▶◀►❯›→←↑↓]|\\u(?:2713|2714|00[dD]7|2605|2699|25[bB]6|219[0-3]))(?:\s*"|(?=\s))/u],
   ["emoji-icon",/\b(?:AksaraIcon|IconButton|AksaraButton|AksaraText|Text)\s*\(\s*"\p{Extended_Pictographic}(?:\ufe0f)?(?:\s*"|(?=\s))/u],
   ["remote-icon",/\b(?:iconUrl|logoUrl|faviconUrl|iconUri|logoUri)\s*=\s*"https?:\/\//i],
