@@ -11,6 +11,18 @@ internal object EngineeringRoutePolicy {
     /** Upstream OpenCode step completion is evidence only for the current turn. */
     fun completedOpenCodeStep(reason:String):Boolean=reason=="stop"
 
+    /** Same pinned Hermes bridge protocol for finite Main Chat and interactive Code.
+     * The caller owns approvals, credentials, session and process lifecycle. */
+    fun hermesStreamArgs(workspace:String,session:String=""):List<String> {
+        require(session.isEmpty()||Regex("[A-Za-z0-9_.:-]{1,160}").matches(session))
+        return buildList{
+            if(workspace.isNotEmpty())addAll(listOf("--in",workspace))
+            addAll(listOf("chat","--oneshot","--format","stream-json","--query-file","-"))
+            if(session.isNotEmpty())addAll(listOf("--resume",session))
+        }
+    }
+    fun completedHermesResult(exitCode:Any?):Boolean=exitCode is Int&&exitCode==0
+
     fun select(preferred:Engine,eligible:Set<Engine>,pinned:Engine?=null,requirePreferred:Boolean=false):Engine? {
         if(pinned!=null)return pinned.takeIf{it in eligible}
         if(preferred in eligible)return preferred
