@@ -2,7 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 /** Ready means configured/authenticated but not necessarily inference-tested. */
 object ProviderConnectionStatus {
-    val expected = listOf("gemini", "groq", "workers_ai", "openrouter", "sealion", "crowllm", "apisfreellm", "kilo", "ai_horde")
+    val expected = listOf("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm")
     fun state(status: String, http: Int = 0, reason: String = ""): String {
         val value = status.trim().lowercase(java.util.Locale.ROOT)
         if (reason == "cooldown" && http == 0) return "cooldown"

@@ -156,10 +156,13 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  const available=configured(cloudflareAI);
  // Prefer the provider that recently completed a real answer. Preserve default order otherwise.
  const ordered=rankProviders(available,task,prefer,reasoningLevel==="high").filter(p=>
+  (nativeTransport||p.id!=="nararouter")&&
   (!images.length||Potential.imageProvider(p.id))&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
+  const naraModel=provider.id==="nararouter"?Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0):null;
+  if(provider.id==="nararouter"&&!naraModel)continue;
   if(skip.includes(provider.id)||Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id))continue;
   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
   const remaining=Math.min(deadline,firstResponseDeadline)-Date.now();if(remaining<500)break;
@@ -198,8 +201,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    const groqVision=provider.id==="groq"&&images.length>0;
    const crowTool=provider.id==="crowllm"&&!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal});
-   const model=crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":provider.model;
-   const localFunction=!!functionTask&&(["groq","workers_ai","openrouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
+   const model=crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model;
+   const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false;
@@ -212,12 +215,13 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        :m);
    }
    const body={model,messages:providerMessages,temperature:0.35,max_tokens:outputLimit,...(onDelta?{stream:true}:{} )};
+   if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
    if(builtTools.length){
      body.tools=builtTools;
      // Buffered result carries executed_tools metadata; SSE deltas do not.
      delete body.stream;
    }
-   if(localFunction)body.tool_choice=["sealion","crowllm"].includes(provider.id)?"auto":"required";
+   if(localFunction)body.tool_choice=["sealion","crowllm","nararouter"].includes(provider.id)?"auto":"required";
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
    if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
@@ -229,7 +233,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
-    const opts={method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(provider.authMode==="anonymous"?{redirect:"error"}:{})};
+    const opts={method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
     const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
     let response;
     try{response=await fetch(provider.url,opts);}catch(e){
@@ -269,7 +273,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     let full="",finish="",model=body.model,usage=null,started=false,sent=0;
     await readSSE(res.body,chunk=>{
      if(chunk.model)model=chunk.model;
-     if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
+     if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
+    if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
      if(chunk.usage)usage=chunk.usage;
      else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
      if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
@@ -297,6 +302,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
     data=await readBoundedJson(res);
    }
+   if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
    if(!data?.error)singleChoice(data);
    if(localFunction&&!data?.error){
     const message=data?.choices?.[0]?.message;
@@ -306,11 +312,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(!result||control.signal.aborted||deadline-Date.now()<1000)throw Object.assign(new Error("Invalid function call"),{status:502,reason:"invalid_function_call"});
     if(provider.id==="openrouter"){const chosen=String(data.model||"");if(!/^[a-z0-9._/-]+:free$/i.test(chosen))throw Object.assign(new Error("Free tool model could not be pinned"),{status:502,reason:"free_model_unverified"});body.model=chosen;}
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
-    if(["sealion","crowllm"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
+    if(["sealion","crowllm","nararouter"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
     const second=await send();if(!second.ok){try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
     data=await readBoundedJson(second);functionExecuted=true;
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
+   if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
    const finalChoice=singleChoice(data);
    if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});
    const reply=finalChoice.message?.content;
@@ -324,7 +331,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    cooldown.delete(provider.id);CircuitV7.success(provider.id);
    freeQuotaFailures.delete(provider.id);
    preferredProvider=provider.id;
-   if(observeRuntime)Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
+   if(observeRuntime){Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});if(naraModel)Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);}
    if(provider.id==="openrouter")recentOpenRouter={model:data.model||body.model,at:Date.now()};
    if(provider.id==="workers_ai")recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
@@ -349,7 +356,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=Math.max(standardWait,circuit.retryMs);
    if(!synthetic){
-    if(observeRuntime)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime){Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));}
     cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
     if(preferredProvider===provider.id)preferredProvider="";
@@ -364,7 +371,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
 async function crossReview({question,reply,originalProvider,task="general",timeoutMs=3500,signal}){
  if(process.env.AKSARA_CROSS_REVIEW!=="true"||!["technical","explain","critique"].includes(task))return null;
  if(!question||!reply||question.length>2500||reply.length>5000)return null;
- const reviewer=configured().find(p=>p.id!==originalProvider&&p.id!=="workers_ai"&&
+ const reviewer=configured().find(p=>p.id!==originalProvider&&p.id!=="workers_ai"&&p.id!=="nararouter"&&
   (process.env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&Date.now()>=(cooldown.get(p.id)||0));
  if(!reviewer)return null;
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeoutMs);

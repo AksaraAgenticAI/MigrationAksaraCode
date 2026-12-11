@@ -5,7 +5,7 @@ const origin=base;
 const assert=require("node:assert/strict");
 const expectedIdentity=require("../gateway/netlify/functions/aksara-shared-brain").REVISION;
 const contractOnly=process.argv.includes("--contract-only");
-const providers=["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"];
+const providers=["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"];
 const plan=(purpose)=>({purpose,task:purpose==="health"?"health":"general",effort:"low",providers,search:false,url:false,private:false});
 async function post(path,payload){
  const response=await fetch(base+"/.netlify/functions/"+path,{method:"POST",headers:{"Content-Type":"application/json","Origin":origin},body:JSON.stringify(payload),signal:AbortSignal.timeout(34000),redirect:"error"});

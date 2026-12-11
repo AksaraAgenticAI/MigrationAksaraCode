@@ -69,7 +69,7 @@ function snapshot(env=process.env,now=Date.now()){
  const result=rows.map(([group,key,defaultValue,scope,description])=>({group,key,scope,description,...readValue(env,key,defaultValue,new Set(["true","false"]))}));
  for(const [group,key,defaultValue,min,max,scope,description] of budgets)result.push({group,key,scope,description,...boundedNumber(env,key,defaultValue,min,max)});
  for(const [key,description] of models)result.push({group:"Model Configuration",key,scope:"native + web",description,...readValue(env,key,"auto",allowedModels)});
- for(const [provider,key] of [["SEA-LION","SEALION_API_KEY"],["CrowLLM","CROWLLM_API_KEY"],["AI Horde","AIHORDE_API_KEY"]])result.push({group:"Provider & Routing",key:provider,scope:"native",description:"Status konfigurasi sahaja",value:env[key]?"configured":"not configured",source:"presence"});
+ for(const [provider,key] of [["SEA-LION","SEALION_API_KEY"],["CrowLLM","CROWLLM_API_KEY"],["NaraRouter","NARA_API_KEY"],["AI Horde","AIHORDE_API_KEY"]])result.push({group:"Provider & Routing",key:provider,scope:"native",description:"Status konfigurasi sahaja",value:env[key]?"configured":"not configured",source:"presence"});
  // Only known non-sensitive enum values, never custom origin, account identifiers,
  // secret names, unvalidated model names or internal rate-limit thresholds.
  result.push({group:"Runtime & Budget",key:"AKSARA_CLOUD_MIGRATION",scope:"web",description:"Cloudflare migration preview",...readValue(env,"AKSARA_CLOUD_MIGRATION","default",new Set(["preview"]))});

@@ -69,8 +69,8 @@ internal object AdaptiveMenuRoutes {
     }
     val agents=rememberAgentHealth(true,poll=false).toList()
     val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
-    val verifiedFree=state.providerHealth?.connectedCount
-    val readyFree=state.providerHealth?.readyCount
+    val verifiedFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="online"}
+    val readyFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="ready"}
     val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Default";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
     val agentStatus=when{installed>0->"Installed · $installed/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){

@@ -32,8 +32,8 @@ data class ProviderHealthSnapshot(
 }
 
 internal object ProviderHealthParser {
-    private val names = mapOf("gemini" to "Google Gemini", "groq" to "Groq",
-        "workers_ai" to "Cloudflare Workers AI", "openrouter" to "OpenRouter", "sealion" to "SEA-LION", "crowllm" to "CrowLLM", "apisfreellm" to "APIsFreeLLM", "kilo" to "Kilo Gateway", "ai_horde" to "AI Horde")
+    private val names = mapOf("gemini" to "Gemini", "groq" to "Groq",
+        "workers_ai" to "CloudFlare", "openrouter" to "OpenRouter", "sealion" to "SeaLion", "crowllm" to "Crow-LLM", "apisfreellm" to "ApisFree-LLM", "nararouter" to "NaraRouter")
     private fun JSONObject?.string(name:String,limit:Int=140):String =
         this?.optString(name).orEmpty().takeIf { it != "null" }?.take(limit).orEmpty()
     private fun JSONObject?.number(name:String,max:Long):Long? {
@@ -111,7 +111,7 @@ internal object ProviderHealthParser {
                 val key=item.string("key",80)
                 val value=item.string("value",80)
                 val source=item.string("source",16)
-                val providerPresence=key in setOf("SEA-LION","CrowLLM","AI Horde")&&source=="presence"&&value in setOf("configured","not configured")
+                val providerPresence=key in setOf("SEA-LION","CrowLLM","AI Horde","NaraRouter")&&source=="presence"&&value in setOf("configured","not configured")
                 if(!providerPresence&&(!key.matches(Regex("[A-Z][A-Z0-9_]{2,79}"))||(key!="ENABLE_URL_CONTEXT"&&Regex("KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|SALT|URL|OWNER_ID|ACCOUNT_ID").containsMatchIn(key))||(value !in safeValues&&!(key in setOf("AKSARA_TAVILY_MONTHLY_CREDITS","AKSARA_CHAT_DAILY_REQUESTS","AKSARA_TELEGRAM_PUBLIC_DAILY","AKSARA_TELEGRAM_PUBLIC_USER_DAILY")&&value.matches(Regex("[0-9]{1,6}"))&&value.toIntOrNull()?.let{it in 0..100000}==true))||source !in setOf("explicit","default","invalid")))return@row null
                 NetlifyEnvironmentEntry(item.string("group",60),key,item.string("scope",40),item.string("description",160),value,source)
             }.distinctBy{it.key}
