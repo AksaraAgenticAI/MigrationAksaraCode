@@ -38,7 +38,7 @@ internal object AutonomousTaskQueue {
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
     fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
-        entry.state in setOf("queued","failed")->entry.state
+        entry.state in setOf("queued","failed","unknown")->entry.state
         entry.state in setOf("complete","partial")&&!artifactExists->"interrupted"
         entry.state=="partial"||artifactPartial->"partial"
         entry.state=="complete"->"complete"
@@ -65,7 +65,7 @@ internal object AutonomousTaskQueue {
         val a=j.getJSONArray("entries");require(a.length() in 1..64)
         val entries=List(a.length()){i->val e=a.getJSONObject(i);Entry(e.getString("id"),e.getString("command"),e.getInt("priority"),e.getString("state"),e.optLong("elapsed"),e.optString("error"))}
         require(entries.map{it.id}.distinct().size==entries.size&&entries.all{
-            valid(it.id)&&it.priority in 0..2&&it.state in setOf("queued","running","recoverable","interrupted","complete","partial","failed")&&it.elapsed>=0
+            valid(it.id)&&it.priority in 0..2&&it.state in setOf("queued","running","recoverable","interrupted","complete","partial","failed","unknown")&&it.elapsed>=0
         })
         val state=j.getString("state")
         require(state in setOf("queued","running","paused","complete","partial","failed"))
@@ -162,6 +162,13 @@ internal object AutonomousTaskQueue {
                     val startedEntry=q.entries.firstOrNull{it.id==e.id}?.state=="running"
                     change(e.copy(state=if(startedEntry)"interrupted" else "failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="timeout"));emit(key,"unavailable")
                 }catch(e2:CancellationException){throw e2}
+                catch(e2:AgentOutcomeUnverified){
+                    change(e.copy(state="unknown",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="Outcome Unknown"))
+                    emit(key,"partial")
+                    update("paused")
+                    withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
+                    throw e2
+                }
                 catch(e2:Exception){change(e.copy(state="failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error=e2.javaClass.simpleName));emit(key,"unavailable")}
             }
             val report="Queue "+q.id+" · "+q.state+"\n\n"+q.entries.joinToString("\n"){e->e.id+" · "+e.state+" · "+e.elapsed+" ms"+if(e.error.isBlank())"" else " · "+e.error}+"\n\nGunakan /agent queue status dan /agent artifact: ID untuk hasil individu."
@@ -171,6 +178,7 @@ internal object AutonomousTaskQueue {
             withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
             throw e
         }
+        catch(e:AgentOutcomeUnverified){throw e}
         catch(e:Exception){update("failed");throw e}
         finally{if(q.state in setOf("complete","partial"))pause(c,id,false)}
     }
