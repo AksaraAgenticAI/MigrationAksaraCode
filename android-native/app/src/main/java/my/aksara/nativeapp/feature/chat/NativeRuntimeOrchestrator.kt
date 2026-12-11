@@ -49,7 +49,7 @@ internal object NativeRuntimeBus {
         publish("cortex.agent."+agent,normalized,elapsedMs,count=normalized in setOf("ok","partial","failed","cancelled","unknown"))
     }
     fun publishHeadlessState(agent:String,status:String,elapsedMs:Long=0){
-        if(agent !in setOf("opencode","hermes","python")||status !in setOf("running","ok","failed","cancelled","partial"))return
+        if(agent !in setOf("opencode","hermes","python")||status !in setOf("running","ok","failed","cancelled","partial","unknown"))return
         publish("execution.headless."+agent,status,elapsedMs,count=status!="running")
     }
     fun agentReport():String = listOf("opencode","hermes","python").joinToString("\n"){id->
