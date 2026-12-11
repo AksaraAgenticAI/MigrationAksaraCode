@@ -40,6 +40,7 @@ internal object AdaptiveMenuRoutes {
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     val groups=listOf(CHATGPT,FREE,LOCAL,AGENTIC)
+    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Plus";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
@@ -47,10 +48,10 @@ internal object AdaptiveMenuRoutes {
     fun title(id:String):String?=when(id){
         CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
-        LOCAL->"Aksara AI LLM"
+        LOCAL->"Aksara On-Device LLM"
         THINKING->"Thinking Mode"
-        FREE->"Aksara Fallback"
-        AGENTIC->"Agentic AI Free"
+        FREE->"Aksara Free Fallback"
+        AGENTIC->"Agentic Cortex Engine"
         else->if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
     }
 }
@@ -84,7 +85,13 @@ internal object AdaptiveMenuRoutes {
                         contentDescription=null,modifier=Modifier.size(ProviderListIconSize),tint=AksaraUnifiedGlass.primary)
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
-                AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
+                val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
+                Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
+                    AksaraGlassSurface(Modifier.widthIn(max=122.dp),radius=7.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
+                        AksaraText(qualifier,Modifier.padding(horizontal=5.dp,vertical=2.dp),size=9.5f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,softWrap=false)
+                    }
+                }
                 val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
                 val statusColour=AksaraSemanticColour.status(providerStatus)
                 AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)

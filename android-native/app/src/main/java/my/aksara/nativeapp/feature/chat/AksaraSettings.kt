@@ -163,6 +163,12 @@ internal fun AksaraSettings(
                                 }
                                 "Voice & Audio" -> {
                                     VoiceModelsContent(state.busy)
+                                     var fallbackAllowed by remember{mutableStateOf(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context))}
+                                     if(fallbackAllowed){
+                                         AksaraButton(uiLabel("Revoke system speech fallback","Tarik balik sandaran pengecaman sistem"),{
+                                             my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.set(context,false);fallbackAllowed=false
+                                         },Modifier.fillMaxWidth(),height=36.dp)
+                                     }
                                     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Microphone Mode","Mod mikrofon"))}
                                     AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
                                         pushToTalk=choice=="Push-to-Talk"

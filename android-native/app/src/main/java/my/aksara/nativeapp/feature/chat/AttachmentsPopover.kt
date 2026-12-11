@@ -36,7 +36,7 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 
 @Composable
 internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit) {
-    AksaraAnchoredMenu(attachmentMenuItems,onDismiss) { item ->
+    AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
             "Plugins" -> onPlugins()
             "McpPlugins" -> onMcpPlugins()
@@ -55,41 +55,32 @@ internal val voiceMenuItems=listOf(
 )
 
 @Composable internal fun VoicePopover(onDismiss:()->Unit,onSelect:(String)->Unit) {
-    AksaraAnchoredMenu(voiceMenuItems,onDismiss,alignEnd=true) { onSelect(it.category) }
+    AksaraInteractionSheet("Voice & Audio",voiceMenuItems,2,onDismiss) { onSelect(it.category) }
 }
 
-@Composable private fun AksaraAnchoredMenu(items:List<AttachmentMenuItem>,onDismiss:()->Unit,alignEnd:Boolean=false,
-    enabled:(AttachmentMenuItem)->Boolean={true},onSelect:(AttachmentMenuItem)->Unit) {
-    var closing by remember { mutableStateOf(false) }
-    val motion=aksaraMotionAllowed()
-    val latestDismiss by rememberUpdatedState(onDismiss)
-    fun dismiss() { if(motion) closing=true else onDismiss() }
-    LaunchedEffect(closing) {
-        if(closing) { kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong()); latestDismiss() }
-    }
-    val density=androidx.compose.ui.platform.LocalDensity.current
-    val gap=with(density){8.dp.roundToPx()}
-    val position=remember(gap,alignEnd){object:PopupPositionProvider {
-        override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset {
-            val pos=attachmentPopupPosition(anchorBounds,windowSize,popupContentSize,gap)
-            return if(alignEnd) pos.copy(x=(anchorBounds.right-popupContentSize.width).coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0))) else pos
-        }
-    }}
-    Popup(popupPositionProvider=position,onDismissRequest={dismiss()},
-        properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
-        AksaraGlassSurface(Modifier.width(220.dp).aksaraAttachmentEntrance(closing,if(alignEnd)1f else 0f),radius=28.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                items.forEach { item ->
-                    val available=enabled(item)
-                    Row(Modifier.fillMaxWidth().height(45.dp)
-                        .semantics { role=Role.Button }
-                        .aksaraBouncyClick(enabled=!closing&&available) { onSelect(item) },
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent) {
-                            AksaraIcon(item.icon,Modifier.align(Alignment.Center).size(20.dp),if(available)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+/** Shared modal shell; no drag handle or second blur owner. */
+@Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,primaryCount:Int,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
+    AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
+        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraDialogHeader(title,onBack=onDismiss)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                items.take(primaryCount).forEach{item->
+                    AksaraGlassSurface(Modifier.weight(1f),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                        Column(Modifier.fillMaxWidth().heightIn(min=82.dp).semantics{role=Role.Button}
+                            .aksaraBouncyClick{onSelect(item)}.padding(horizontal=3.dp,vertical=10.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+                            AksaraIcon(item.icon,Modifier.size(26.dp),AksaraUnifiedGlass.primary)
+                            AksaraText(item.label,size=11f,line=15f,weight=550,textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=2)
                         }
-                        AksaraText(item.label,size=14f,line=18f,weight=500,color=if(available)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
                     }
+                }
+            }
+            items.drop(primaryCount).forEach{item->
+                Row(Modifier.fillMaxWidth().heightIn(min=44.dp).semantics{role=Role.Button}
+                    .aksaraBouncyClick{onSelect(item)}.padding(horizontal=5.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
+                    AksaraIcon(item.icon,Modifier.size(23.dp),AksaraUnifiedGlass.primary)
+                    AksaraText(item.label,size=14f,weight=550)
                 }
             }
         }

@@ -86,7 +86,7 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  const thinking=read(chat+'NativeThinkingContent.kt'),screen=read(chat+'AksaraScreen.kt');
  const popup=thinking.slice(thinking.indexOf('fun ComposerThinkingPopover'));
  assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,1);
- assert.match(popup,/AksaraText\("Adaptive AI",Modifier.align\(Alignment.CenterHorizontally\)/);
+ assert.match(popup,/AksaraDialogHeader\("Adaptive AI",onBack=/);
  const access=read(chat+"PersonalProviderContent.kt");
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
  assert.match(access,/onMode\(id\);onExpandedChange\(""\)/);

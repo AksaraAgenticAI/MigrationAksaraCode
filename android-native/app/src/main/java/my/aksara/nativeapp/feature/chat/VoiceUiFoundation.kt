@@ -44,7 +44,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 }
 
 /** The composer receives only a finalized transcript; no direct submission on Done. */
-@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
+@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,finalText:String="",onDone:()->Unit){
     val samples=remember{mutableStateListOf<Float>()}
     LaunchedEffect(speech.owner){
         samples.clear()
@@ -58,9 +58,10 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
         Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AudioControl("close",uiLabel("Cancel","Batal"),onCancel)
             VoiceInputWaveform(Modifier.weight(1f).height(28.dp),speech.level,if(speech.owner!=null)samples.toList() else emptyList())
-            AudioControl(if(speech.owner==null)"refresh" else "audio-confirm",if(speech.owner==null)uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
+            AudioControl(if(speech.owner==null&&finalText.isBlank())"refresh" else "audio-confirm",if(speech.owner==null&&finalText.isBlank())uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
         }
-        if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,maxLines=2)
+        val transcript=finalText.ifBlank{speech.partial}
+        if(transcript.isNotBlank())AksaraText(transcript,size=12f,maxLines=4)
         if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         speech.error?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
         SpeechRecoveryControl(speech,"dictation")
@@ -72,8 +73,8 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     var consent by remember(speech.recoveryPurpose){mutableStateOf(false)}
     if(!consent)AksaraButton(uiLabel("Use system recognition","Guna pengecaman sistem"),{consent=true},Modifier.fillMaxWidth(),height=36.dp)
     else {
-        AksaraText(uiLabel("Your Android speech service may send audio online. Allow this recognition request only?",
-            "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan permintaan ini sahaja?"),size=11f)
+        AksaraText(uiLabel("Your Android speech service may send audio online. Allow automatic system fallback for future microphone, notes and translation requests? You can revoke this in Voice & Audio.",
+            "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan sandaran automatik untuk mikrofon, nota dan terjemahan? Kebenaran boleh ditarik balik dalam Suara & Audio."),size=11f)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Cancel","Batal"),{consent=false},Modifier.weight(1f),height=36.dp)
             AksaraButton(uiLabel("Allow","Benarkan"),{consent=false;speech.retryWithSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)
