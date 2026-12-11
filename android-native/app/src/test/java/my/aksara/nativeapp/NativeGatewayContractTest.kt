@@ -73,7 +73,7 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
         val providers=plan.getJSONArray("providers")
-        assertEquals(listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"),(0 until providers.length()).map{providers.getString(it)})
+        assertEquals(listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"),(0 until providers.length()).map{providers.getString(it)})
         assertTrue(plan.getBoolean("private"))
         assertFalse(plan.getBoolean("search"))
         assertTrue(plan.getBoolean("contextFallback"))

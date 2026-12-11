@@ -31,7 +31,7 @@ test("Attachment and modal surfaces share optical material and borderless policy
   const d=read(main+"core/design/AksaraDesign.kt");
   assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating ->/);
   assert.match(d,/else if\(optical && accent == null\) null/);
-  assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/role=LiquidGlassRole\.Floating,border=Color\.Transparent/);
+  assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/AksaraGlassModal\([^\n]*border=Color\.Transparent,bottomAligned=true/);
   const modal=read(main+"feature/chat/AksaraGlassModal.kt");
   assert.match(modal,/role = LiquidGlassRole\.Modal/);
   assert.match(modal,/val border get\(\)=Color\.Transparent/);

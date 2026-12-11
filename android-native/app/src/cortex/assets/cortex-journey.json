@@ -13,7 +13,7 @@
   },
   {
     "question": "Macam mana Adaptive AI memilih model?",
-    "answer": "Adaptive AI menilai jenis permintaan, kemampuan model dan keadaan provider untuk memilih laluan inferens yang layak. Ada permintaan yang ringan, ada yang memerlukan reasoning, alat atau pemahaman gambar.\n\nJika laluan utama gagal, Aksara Fallback boleh mempertimbangkan provider percuma yang layak. Ketersediaan, kuota dan kesihatan sebenar tetap menentukan pilihan; aku tidak boleh mendakwa setiap provider sentiasa berfungsi."
+    "answer": "Adaptive AI menilai jenis permintaan, kemampuan model dan keadaan provider untuk memilih laluan inferens yang layak. Ada permintaan yang ringan, ada yang memerlukan reasoning, alat atau pemahaman gambar.\n\nJika laluan utama gagal, Aksara Free Fallback boleh mempertimbangkan provider percuma yang layak. Ketersediaan, kuota dan kesihatan sebenar tetap menentukan pilihan; aku tidak boleh mendakwa setiap provider sentiasa berfungsi."
   },
   {
     "question": "Apa gunanya BYOK?",
@@ -28,12 +28,12 @@
     "answer": "Sambungan ChatGPT Plus ialah pilihan autentikasi yang berasingan daripada API key. Ia bergantung pada sesi akaun yang sah, mekanisme sambungan yang disokong dan ketersediaan model yang dilaporkan oleh runtime.\n\nAku tak boleh menjamin semua hak langganan atau semua model ChatGPT tersedia di aplikasi ini. Sambungan aktif perlu dibezakan daripada permintaan inferens yang berjaya, dan kegagalan tidak boleh disembunyikan dengan status palsu."
   },
   {
-    "question": "Apa itu Aksara Fallback?",
-    "answer": "Aksara Fallback ialah kumpulan laluan inferens percuma yang boleh dipertimbangkan apabila laluan yang layak diperlukan. Antaranya Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM dan Kilo Gateway.\n\nSetiap laluan berbeza dari segi kemampuan, kuota, model dan kestabilan. Gemini Live dan AI Horde mempunyai tujuan berasingan daripada chat teks. Senarai provider bukan jaminan semuanya Online pada bila-bila masa."
+    "question": "Apa itu Aksara Free Fallback?",
+    "answer": "Aksara Free Fallback ialah kumpulan laluan inferens percuma yang boleh dipertimbangkan apabila laluan yang layak diperlukan. Antaranya NaraRouter, OpenRouter, Groq, Gemini, SeaLion (SEA-LION), CloudFlare, Crow-LLM (CrowLLM) dan ApisFree-LLM (APIsFreeLLM). NaraRouter memerlukan pengesahan akses percuma dan kuota sebenar; Kilo Gateway kekal dalam Hermes, bukan Main Chat.\n\nSetiap laluan berbeza dari segi kemampuan, kuota, model dan kestabilan. Gemini Live dan AI Horde mempunyai tujuan berasingan daripada chat teks. Senarai provider bukan jaminan semuanya Online pada bila-bila masa."
   },
   {
-    "question": "Apa beza Aksara AI LLM dengan AI online?",
-    "answer": "Aksara AI LLM menggunakan model GGUF yang disokong untuk inferens pada peranti. Berat model dimuat turun dengan tindakan pengguna dan disahkan sebelum digunakan; ia bukan sebahagian daripada saiz pemasangan asal.\n\nModel tempatan bergantung pada RAM, CPU, keserasian runtime dan ruang storan. Model online pula memerlukan sambungan dan kelayakan provider. Model tempatan tidak semestinya menyamai reasoning atau multimodal model yang lebih besar."
+    "question": "Apa beza Aksara On-Device LLM dengan AI online?",
+    "answer": "Aksara On-Device LLM menggunakan model GGUF yang disokong untuk inferens pada peranti. Berat model dimuat turun dengan tindakan pengguna dan disahkan sebelum digunakan; ia bukan sebahagian daripada saiz pemasangan asal.\n\nModel tempatan bergantung pada RAM, CPU, keserasian runtime dan ruang storan. Model online pula memerlukan sambungan dan kelayakan provider. Model tempatan tidak semestinya menyamai reasoning atau multimodal model yang lebih besar."
   },
   {
     "question": "Kenapa model perlu dimuat turun?",

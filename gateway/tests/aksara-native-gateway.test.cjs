@@ -29,7 +29,7 @@ test("gateway health does not use Web handler",async()=>{
  assert.equal(data.nativeProtocol,1);
  assert.equal(data.nativeCore,true);
  assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");
- assert.equal(data.providers.length,9);for(const id of ["apisfreellm","kilo"])assert.ok(data.providers.some(p=>p.id===id));
+ assert.equal(data.providers.length,8);for(const id of ["apisfreellm","nararouter"])assert.ok(data.providers.some(p=>p.id===id));
  assert.equal(data.providerHealthRevision,3);
  assert.equal(data.postForgeRepairRevision,1);
  assert.ok(Array.isArray(data.freeModels.models));
@@ -57,15 +57,15 @@ test("benchmark and semantic purposes cannot access arbitrary provider routing",
  assert.equal(x.purpose,"benchmark");
  assert.equal(x.benchmarkProvider,"gemini");
  assert.equal(G.validate(req({nativeBenchmark:true,nativePlan:plan,benchmarkProvider:"groq",question:""})).benchmarkProvider,"groq");
- for(const id of ["ai_horde","unknown",null,{}])assert.throws(()=>G.validate(req({nativeBenchmark:true,nativePlan:plan,benchmarkProvider:id,question:""})),/tidak disokong/);
+ for(const id of ["ai_horde","kilo","unknown",null,{}])assert.throws(()=>G.validate(req({nativeBenchmark:true,nativePlan:plan,benchmarkProvider:id,question:""})),/tidak disokong/);
 });
 test("benchmark routes only synthetic cases to the selected provider and rejects mismatched receipts",async()=>{
  const signal=new AbortController().signal, deadline=Date.now()+24000;
  const calls=[];const answer=q=>q.includes("37 darab")?"888":'{"ok":true,"count":3}';
  const geminiCall=async(r,system,q)=>{calls.push("gemini");assert.deepEqual(r.history,[]);assert.deepEqual(r.media,[]);return {provider:"gemini",model:"g",reply:answer(q)}};
  const routerCall=async(r)=>{calls.push(r.only[0]);assert.deepEqual(r.history,[]);assert.equal(r.synthetic,true);assert.equal(r.only.length,1);return {provider:r.only[0],model:"r",reply:answer(r.question)}};
- for(const id of ["gemini","groq","kilo"]){const out=await G.modelBenchmark({benchmarkProvider:id,history:[{content:"private"}]},signal,deadline,null,{geminiCall,routerCall});assert.equal(out.provider,id);assert.equal(out.passed,2);assert.equal(out.completed,true);}
- assert.deepEqual(calls,["gemini","gemini","groq","groq","kilo","kilo"]);
+ for(const id of ["gemini","groq","nararouter"]){const out=await G.modelBenchmark({benchmarkProvider:id,history:[{content:"private"}]},signal,deadline,null,{geminiCall,routerCall});assert.equal(out.provider,id);assert.equal(out.passed,2);assert.equal(out.completed,true);}
+ assert.deepEqual(calls,["gemini","gemini","groq","groq","nararouter","nararouter"]);
  const mismatch=await G.modelBenchmark({benchmarkProvider:"groq"},signal,deadline,null,{geminiCall,routerCall:async()=>({provider:"gemini",model:"g",reply:"888"})});assert.equal(mismatch.completed,false);assert.equal(mismatch.model,"");assert.equal(mismatch.checks.length,0);
  let count=0;const mixed=await G.modelBenchmark({benchmarkProvider:"groq"},signal,deadline,null,{geminiCall,routerCall:async(r)=>({provider:"groq",model:String(++count),reply:answer(r.question)})});assert.equal(mixed.completed,false);assert.equal(mixed.checks.length,1);
  await assert.rejects(G.modelBenchmark({benchmarkProvider:"ai_horde"},signal,deadline,null,{geminiCall,routerCall}),/tidak disokong/);
@@ -350,22 +350,22 @@ test("Gemini quota diagnostics respect RetryInfo without exposing project or quo
  assert.doesNotMatch(JSON.stringify(data),/private-project|GenerateRequests/);
 });
 
-test("APIsFreeLLM and Kilo health accept provider-matched non-empty HTTP 200 inference",()=>{
- for(const id of ["apisfreellm","kilo"]){
+test("APIsFreeLLM health accepts provider-matched non-empty HTTP 200 inference",()=>{
+ for(const id of ["apisfreellm"]){
   const result=G.healthProbeResult(id,{provider:id,model:id+"-free",reply:"The service is responding normally."},1000,1450);
   assert.equal(result.status,"online",id);assert.equal(result.http,200,id);assert.equal(result.reason,"anonymous_free_inference_verified",id);
  }
- const mismatch=G.healthProbeResult("kilo",{provider:"apisfreellm",model:"free",reply:"OK"},1000,1100);
+ const mismatch=G.healthProbeResult("nararouter",{provider:"apisfreellm",model:"free",reply:"OK"},1000,1100);
  assert.equal(mismatch.status,"unverified");assert.equal(mismatch.http,undefined);
- const empty=G.healthProbeResult("kilo",{provider:"kilo",reply:"   "},1000,1100);
+ const empty=G.healthProbeResult("nararouter",{provider:"nararouter",reply:"   "},1000,1100);
  assert.equal(empty.status,"unverified");
 });
 test("health probe classifies missing HTTP without fabricating provider rejection",()=>{
- const timeout=G.healthProbeResult("kilo",{attempts:[{provider:"kilo",status:"unavailable",reason:"timeout"}]},1000,16000);
+ const timeout=G.healthProbeResult("nararouter",{attempts:[{provider:"nararouter",status:"unavailable",reason:"timeout"}]},1000,16000);
  assert.equal(timeout.status,"timeout");assert.equal(timeout.reason,"probe_timeout");assert.equal(timeout.http,undefined);
  const skipped=G.healthProbeResult("openrouter",{attempts:[]},1000,1001);
  assert.equal(skipped.status,"unverified");assert.equal(skipped.http,undefined);
- const upstream=G.healthProbeResult("kilo",{error:"all_providers_unavailable",attempts:[{provider:"kilo",status:"unavailable",reason:"upstream"}]},1000,1200);
+ const upstream=G.healthProbeResult("nararouter",{error:"all_providers_unavailable",attempts:[{provider:"nararouter",status:"unavailable",reason:"upstream"}]},1000,1200);
  assert.equal(upstream.status,"unverified");assert.equal(upstream.reason,"probe_upstream_unavailable");
  const empty=G.healthProbeResult("apisfreellm",{error:"all_providers_unavailable",attempts:[{provider:"apisfreellm",status:"unavailable",reason:"empty_output"}]},1000,1200);
  assert.equal(empty.status,"unverified");assert.equal(empty.reason,"probe_empty_output");
@@ -380,7 +380,7 @@ test("metadata success cannot hide real inference quota or displace a real reply
  const success=G.resolveProviderHealth({...state,observed:{at:1100,status:200,ms:55},cooldown:0,old:{at:1100,model:"test"},probe:{...probe,status:"timeout",http:undefined}});
  assert.equal(success.status,"online");assert.equal(success.http,200);
 });
-test("APIsFreeLLM and Kilo use explicit anonymous-free routing without Authorization",async()=>{
+test("APIsFreeLLM uses explicit anonymous-free routing without Authorization",async()=>{
  const Router=require("../netlify/functions/aksara-native-provider-router");
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  const names=["AKSARA_FREE_FALLBACKS"];
@@ -388,8 +388,7 @@ test("APIsFreeLLM and Kilo use explicit anonymous-free routing without Authoriza
  try{
   process.env.AKSARA_FREE_FALLBACKS="true";
   for(const [id,url,model] of [
-   ["apisfreellm","https://api.apisfreellm.com/v1/chat/completions","free-ai"],
-   ["kilo","https://ai-gateway.kilo.ai/api/v1/chat/completions","kilo-auto/free"]
+   ["apisfreellm","https://api.apisfreellm.com/v1/chat/completions","free-ai"]
   ]){
    const provider=Mesh.NEW_PROVIDERS.find(p=>p.id===id);
    assert.equal(provider.authMode,"anonymous");assert.equal(provider.accessMode,"anonymous_free");
@@ -406,7 +405,7 @@ test("APIsFreeLLM and Kilo use explicit anonymous-free routing without Authoriza
 });
 
 test("safe context fallback retains ordinary history but never sends protected memory",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","kilo"],private:true,contextFallback:false,safeContextFallback:true};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","nararouter"],private:true,contextFallback:false,safeContextFallback:true};
  const history=[{role:"user",content:"hello"},{role:"assistant",content:"Hai"}];
  const input={question:"kontena",history,nativePlan:plan,contextFallback:true,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]};
  const r=G.validate(req(input));
@@ -426,7 +425,7 @@ test("safe context fallback retains ordinary history but never sends protected m
 });
 
  test("updated client sends memory, summary and thought context intact on consented text fallback",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","kilo"],private:true,contextFallback:true,safeContextFallback:false};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","nararouter"],private:true,contextFallback:true,safeContextFallback:false};
  const history=[{role:"user",content:"projek Kotlin"},{role:"assistant",content:"Coroutines"}];
  const r=G.validate(req({question:"sambung tadi",nativePlan:plan,contextFallback:true,history,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]}));
  assert.equal(r.providers.length,5);assert.equal(r.safeContextFallback,false);assert.deepEqual(r.history,history);
@@ -583,7 +582,7 @@ test("all native provider prompts distinguish app tools from text inference",()=
 test("anonymous provider health probes use bounded default budgets",()=>{
  const G=require("../netlify/functions/aksara-native-chat");
  assert.equal(G.healthProbeBudget("apisfreellm"),11000);
- assert.equal(G.healthProbeBudget("kilo"),11000);
+ assert.equal(G.healthProbeBudget("nararouter"),11000);
  assert.equal(G.healthProbeBudget("groq"),11000);
  assert.equal(G.healthProbeCacheTtl(),90000);
  assert.equal(G.healthProbeCacheFresh(Date.now(),true),false,"manual probes must bypass the 90-second cache");
@@ -622,12 +621,12 @@ test("Gemini HTTP 400 preserves safe credential rejection and never retries auth
  }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;require("../netlify/functions/lib/gemini-native-pool").success(1,{});}
 });
 
-test("keyless free provider health uses its own verification reason and rejects misroutes",()=>{
- const online=G.healthProbeResult("kilo",{provider:"kilo",model:"kilo-auto/free",reply:"Natural language response."},1000,1200);
- assert.equal(online.status,"online");assert.equal(online.reason,"anonymous_free_inference_verified");
+test("keyless and keyed free provider health use their own verification reasons and rejects misroutes",()=>{
+ const online=G.healthProbeResult("nararouter",{provider:"nararouter",model:"mistral-medium-free",reply:"Natural language response."},1000,1200);
+ assert.equal(online.status,"online");assert.equal(online.reason,"synthetic_inference_verified");
  const api=G.healthProbeResult("apisfreellm",{provider:"apisfreellm",model:"free-ai",reply:"Ready."},1000,1200);
  assert.equal(api.status,"online");assert.equal(api.reason,"anonymous_free_inference_verified");
- const mismatch=G.healthProbeResult("kilo",{provider:"apisfreellm",model:"free-ai",reply:"Ready."},1000,1200);
+ const mismatch=G.healthProbeResult("nararouter",{provider:"apisfreellm",model:"free-ai",reply:"Ready."},1000,1200);
  assert.equal(mismatch.status,"unverified");
  const limited=G.healthProbeResult("apisfreellm",{attempts:[{provider:"apisfreellm",status:429,retryAfterSeconds:60}]},1000,1200);
  assert.equal(limited.status,"offline");assert.equal(limited.reason,"probe_rate_limit");assert.equal(limited.http,429);assert.equal(limited.retryAfterSeconds,60);

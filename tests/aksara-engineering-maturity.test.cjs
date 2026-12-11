@@ -426,7 +426,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
- assert.match(p,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
+ assert.match(p,/providerDisplayOrder\.forEach/);
  const action=s.slice(s.indexOf('val actions=if(showActions) buildList'),s.indexOf('if(ai&&onRetry!=null)')+30);
  assert.ok(action.includes('MessageContextAction')&&action.includes('onListen')&&action.includes('onCopy'));
  assert.doesNotMatch(action,/MessageContextAction\("Branch"/);

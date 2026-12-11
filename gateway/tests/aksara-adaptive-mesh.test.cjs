@@ -1,6 +1,6 @@
 const test=require("node:test");const assert=require("node:assert/strict");const M=require("../netlify/functions/aksara-adaptive-mesh");const R=require("../netlify/functions/aksara-native-runtime-v5");const H=require("../netlify/functions/lib/aksara-horde-queue");
 test("adaptive effort no longer forces high",()=>{assert.equal(M.effort("apa khabar",{task:"general",effort:"high"}),"low");assert.equal(M.effort("kenapa masa relatif",{task:"general"}),"medium");assert.equal(M.effort("audit kernel",{task:"technical"}),"high");assert.equal(M.budget("low"),1600);});
-test("provider reasoning controls and approved provider inventory",()=>{assert.deepEqual(M.applyBody("sealion",{},"high"),{chat_template_kwargs:{thinking_mode:"on"}});assert.match(M.NEW_PROVIDERS.find(p=>p.id==="crowllm").model,/:free$/);assert.deepEqual(M.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo"]);assert.ok(!M.CHAT_PROVIDERS.includes("ai_horde"));for(const id of ["nvidia","zai","typhoon"])assert.ok(!M.CHAT_PROVIDERS.includes(id));});
+test("provider reasoning controls and approved provider inventory",()=>{assert.deepEqual(M.applyBody("sealion",{},"high"),{chat_template_kwargs:{thinking_mode:"on"}});assert.match(M.NEW_PROVIDERS.find(p=>p.id==="crowllm").model,/:free$/);assert.deepEqual(M.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);assert.ok(!M.CHAT_PROVIDERS.includes("ai_horde"));for(const id of ["nvidia","zai","typhoon"])assert.ok(!M.CHAT_PROVIDERS.includes(id));});
 test("runtime routes fast and skips cooldown",()=>{const r=R.createRuntime();assert.equal(r.order(["gemini","groq"],"low",1000)[0],"groq");r.observe("groq",false,0,429,1000,60);assert.deepEqual(r.order(["gemini","groq"],"low",2000),["gemini"]);});
 test("Horde key check only returns status, never account data",async()=>{const r=await H.probe({env:{AIHORDE_API_KEY:"secret"},fetchFn:async()=>Response.json({username:"private"})});assert.equal(r.http,200);assert.equal(r.username,undefined);});
 
@@ -17,12 +17,11 @@ test("CrowLLM pricing cache isolates tool model from ordinary free chat",async()
 test("Studio TTS rejects wrong language and produces real WAV from PCM",async()=>{const S=require("../netlify/functions/lib/studio-speech");assert.throws(()=>S.validate({provider:"groq",language:"ms",text:"uji"},{}));const env={GEMINI_API_KEY:"test"};const spec=S.validate({provider:"gemini",language:"ms",text:"uji"},env);const result=await S.generate(spec,{env,fetchImpl:async(url,opts)=>{assert.ok(url.includes("gemini-3.8-flash-tts"));assert.deepEqual(JSON.parse(opts.body).generationConfig.responseModalities,["AUDIO"]);return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{inlineData:{mimeType:"audio/L16;codec=pcm;rate=24000",data:Buffer.from([0,0,1,0]).toString("base64")}}]}}]});}});const bytes=Buffer.from(result.audio,"base64");assert.equal(bytes.toString("ascii",0,4),"RIFF");assert.equal(bytes.readUInt32LE(24),24000);assert.equal(bytes.length,48);});
 test("Horde image editing accepts only bounded WebP and explicit mask",async()=>{const raw=Buffer.alloc(120);raw.write("RIFF",0);raw.write("WEBP",8);raw.write("VP8X",12);raw.writeUIntLE(511,24,3);raw.writeUIntLE(511,27,3);const image=raw.toString("base64");assert.throws(()=>H.editPayload({mode:"inpainting",image}));assert.throws(()=>H.editPayload({mode:"img2img",image:"https://example.com/private"}));const job=await H.submitImage("test",{env:{AIHORDE_API_KEY:"test"},edit:{mode:"inpainting",image,mask:image},fetchFn:async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.source_processing,"inpainting");assert.equal(body.source_mask,image);assert.equal(body.shared,false);return Response.json({id:"00000000-0000-0000-0000-000000000000"});}});assert.ok(job.id);});
 
-test("APIsFreeLLM and Kilo are anonymous OpenAI-compatible chat and SSE routes",async()=>{
+test("APIsFreeLLM is an anonymous OpenAI-compatible chat and SSE routes",async()=>{
  const R=require("../netlify/functions/aksara-native-provider-router");
  const oldFallback=process.env.AKSARA_FREE_FALLBACKS,originalFetch=global.fetch;
  const specs=[
-  {id:"apisfreellm",url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
-  {id:"kilo",url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"kilo-auto/free"}
+  {id:"apisfreellm",url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"}
  ];
  try{
   process.env.AKSARA_FREE_FALLBACKS="true";
