@@ -271,12 +271,30 @@ internal object AutonomousCore {
             emit("autonomous.plan","returned")
             planned.personalMedia?.let{media->
                 AutonomousJournal.write(context,id,"running",null)
+                val dispatched=java.util.concurrent.atomic.AtomicBoolean(false)
                 try{
-                    val file=PersonalMediaArtifact.create(context,api,id,media,emit)
+                    val file=PersonalMediaArtifact.create(context,api,id,media,emit){
+                        // An unverified paid operation must never become a replayable checkpoint.
+                        AutonomousJournal.write(context,id,"unknown",null)
+                        dispatched.set(true)
+                    }
                     AutonomousJournal.write(context,id,"complete",null)
                     return@coroutineScope file
-                }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
-                catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
+                }catch(e:CancellationException){
+                    if(dispatched.get()){
+                        AutonomousJournal.write(context,id,"unknown",null)
+                        emit("autonomous.premium.outcome","partial")
+                    }else AutonomousJournal.write(context,id,"cancelled",null)
+                    throw e
+                }catch(e:Exception){
+                    if(dispatched.get()){
+                        AutonomousJournal.write(context,id,"unknown",null)
+                        emit("autonomous.premium.outcome","partial")
+                        throw AgentOutcomeUnverified("Paid media outcome unknown. The provider may have charged or continued work. Check the provider before making another request.")
+                    }
+                    AutonomousJournal.write(context,id,"failed",null)
+                    throw e
+                }
             }
             val resumeId=planned.objective.takeIf{planned.agent==Agent.LOCAL&&it.startsWith("resume:")}?.removePrefix("resume:")?.trim()
             val staged=resumeId?.let{withContext(Dispatchers.IO){AutonomousJournal.staged(context,it)}}

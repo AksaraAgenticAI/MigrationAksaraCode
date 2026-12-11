@@ -17,13 +17,13 @@ import java.util.UUID
 
 /** Only the existing Autonomous executor can publish a completed media artifact. */
 internal object PersonalMediaArtifact {
-    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit):File=withContext(Dispatchers.IO){
+    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={}):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id)
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not permit media generation."}
         val tool=if(task.video)"autonomous.premium.video" else "autonomous.premium.image"
         emit(tool,"running")
         val started=android.os.SystemClock.elapsedRealtime()
-        val bytes=api.generatePersonalMedia(task)
+        val bytes=api.generatePersonalMedia(task,beforePost)
         try{
             currentCoroutineContext().ensureActive()
             val file=if(task.video)saveVideo(context,id,bytes) else {

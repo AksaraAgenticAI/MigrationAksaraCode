@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.core.network
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -74,9 +75,13 @@ internal object PersonalMediaWire {
         return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
             .header("Accept","application/json").get().build()
     }
-    suspend fun generate(task:PersonalMediaRequest,key:String):ByteArray {
+    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={}):ByteArray {
         // POST once. Polling is read-only; never automatically recreate a charged job.
-        var data=send(request(task,key))
+        val initial=request(task,key)
+        // Persist uncertainty before the only potentially charged POST, not before preflight.
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        beforePost()
+        var data=send(initial)
         if(task.video&&data.optString("status") in setOf("pending","in_progress","queued")){
             val id=data.optString("id")
             val statusRequest=poll(id,key)

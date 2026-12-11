@@ -151,9 +151,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
-    internal suspend fun generatePersonalMedia(task:PersonalMediaRequest):ByteArray{
+    internal suspend fun generatePersonalMedia(task:PersonalMediaRequest,beforePost:()->Unit={}):ByteArray{
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
-        return NativeInferenceScheduler.run{personal.generateMedia(task)}
+        return NativeInferenceScheduler.run{personal.generateMedia(task,beforePost)}
     }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM)) nativeOrigin else origin
     private fun request(path: String, payload: JSONObject):Request {

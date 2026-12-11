@@ -386,3 +386,21 @@ test('Debugger source MI requires matching breakpoint, locals and source step',t
    const moved=run({RELOCATE:'1'});assert.equal(moved.status,0,moved.stderr);assert.match(moved.stdout,/Breakpoint relocated/);assert.doesNotMatch(moved.stdout,/locals and step verified/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('Paid cloud media records uncertainty before its sole POST and does not replay',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const wire=read(root+'core/network/PersonalMediaWire.kt');
+ const session=read(root+'core/network/PersonalInferenceSession.kt');
+ const api=read(root+'core/network/ChatApi.kt');
+ const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
+ const core=read(root+'feature/chat/AutonomousCore.kt');
+ assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
+ assert.ok(wire.includes('val initial=request(task,key)'));
+ assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost)'));
+ assert.ok(api.includes('personal.generateMedia(task,beforePost)'));
+ assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost)'));
+ const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
+ assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
+ assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
+ assert.ok(paid.includes('throw AgentOutcomeUnverified("Paid media outcome unknown.'));
+});
