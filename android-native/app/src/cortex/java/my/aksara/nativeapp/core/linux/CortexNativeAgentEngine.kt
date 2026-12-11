@@ -210,13 +210,17 @@ internal object CortexNativeAgentEngine {
                     if(install&&e.type!="stage"||!install&&e.type=="stage")continue
                     if(e.type=="approval"&&(test||e.approval?.job!=jobId||e.approval?.agent!=id||line!=rawLine))continue
                     if(e.type=="approval_closed"&&(test||e.label!=jobId))continue
+                    if(!install&&e.type in setOf("text","result","opencode_terminal","tool","tool_result","step_finish")&&e.session.isNotEmpty()&&!identity.ownsSession(e.session)){
+                        identityFailed=true
+                        continue
+                    }
                     count++
                     if(e.session.isNotEmpty())sid=e.session
                     if(e.type in setOf("result","error")&&e.detail.isNotEmpty())diagnostic=e.detail
                     when(e.type) {
                         "text"->answer=(answer+e.text).take(100000)
                         "result"->{terminal=true;if(finalCode==null||finalCode==0)finalCode=e.code;answer=e.text}
-                        "opencode_terminal"->{terminal=true;finalCode=e.code}
+                        "opencode_terminal"->{terminal=true;if(finalCode==null||finalCode==0)finalCode=e.code}
                         "error"->finalCode=1
                         "step_finish"->{step=completedOpenCodeStep(e.label);if(e.label in setOf("error","length","content-filter"))finalCode=1}
                     }
@@ -275,7 +279,7 @@ internal object CortexNativeAgentEngine {
                 stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
             val rc=running.exitValue()
-            val complete=if(install)rc==0 else !identityFailed&&identity.accepts(sid)&&successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
+            val complete=if(install)rc==0 else !identityFailed&&identity.accepts(sid)&&terminal&&successfulTurn(id,rc,terminal,finalCode,step,answer)&&(!test||verifiedReply(answer))
             if(!complete&&identityFailed)diagnostic="Execution Receipt Identity Unverified"
             if(!complete&&diagnostic.isEmpty())diagnostic=classifyFailure(answer)
             if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";install->"Installer Failed (exit $rc) · View Logs";else->"Engine Did Not Complete"}
