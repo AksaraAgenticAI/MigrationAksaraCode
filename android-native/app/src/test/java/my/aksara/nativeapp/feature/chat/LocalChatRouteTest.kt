@@ -142,4 +142,17 @@ class LocalChatRouteTest {
         assertTrue(prompt.endsWith("Kotlin question"))
         assertTrue(LocalChatRoute.prompt("Kotlin question",rows,"owner note",true).contains("owner note"))
     }
+
+    @Test fun audioTrimIsLocalBoundedAndRejectsInvalidRange(){
+        val command="/agent trim audio from 5 to 10 seconds"
+        assertTrue(NativeExecutionIntent.matches(command))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(command).agent)
+        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.parse(command).kind)
+        assertEquals(5_000_000L,NativeExecutionIntent.audioWindow(command)?.startUs)
+        assertEquals(10_000_000L,NativeExecutionIntent.audioWindow("potong audio dari 5 hingga 10 saat")?.endUs)
+        assertTrue(NativeExecutionIntent.matches("trim audio from 10 to 5 seconds"))
+        assertTrue(runCatching{AutonomousCore.parse("trim audio from 10 to 5 seconds")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parse("trim audio from 0 to 601 seconds")}.isFailure)
+        assertFalse(NativeExecutionIntent.matches("how to trim audio from 5 to 10 seconds"))
+    }
 }
