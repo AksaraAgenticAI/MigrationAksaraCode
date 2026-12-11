@@ -102,6 +102,24 @@ internal object LocalModelOperationOwner {
     var error by mutableStateOf("");private set
     var job by mutableStateOf<Job?>(null);private set
     val progress=MutableStateFlow<Pair<Long,Long>?>(null)
+    var networkWaiting by mutableStateOf(false);private set
+    private fun networkAllowed(app:Application):Boolean=runCatching{
+        val cm=app.getSystemService(android.net.ConnectivityManager::class.java)?:return@runCatching false
+        val capabilities=cm.getNetworkCapabilities(cm.activeNetwork)?:return@runCatching false
+        capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)&&!(cm.isActiveNetworkMetered&&cm.restrictBackgroundStatus==android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
+    }.getOrDefault(false)
+    private fun publishNetwork(app:Application){
+        networkWaiting=!networkAllowed(app)
+        NativeRuntimeBus.publish("model.operation",if(networkWaiting)"waiting-network" else "downloading")
+    }
+    suspend fun provision(app:Application,id:String,block:suspend ()->String?){
+        val owned=job==null
+        if(owned)start(app,id,"Download",block)
+        val next=job?:error("Model operation unavailable")
+        check(workingId==id){"Another model operation is active"}
+        try{next.join();check(!next.isCancelled){"Model request cancelled"};check(error.isBlank()){error}}
+        finally{if(owned&&!currentCoroutineContext().isActive)next.cancel()}
+    }
     suspend fun refresh(app:Application){
         if(job!=null)return
         try{rows=LocalChatRuntime.models(app)}
@@ -110,11 +128,24 @@ internal object LocalModelOperationOwner {
     }
     fun start(app:Application,id:String,action:String,block:suspend ()->String?){
         if(job!=null)return
-        workingId=id;operation=action;error="";progress.value=null
+        workingId=id;operation=action;error="";progress.value=null;networkWaiting=false
         val next=scope.launch(start=CoroutineStart.LAZY){
-            try{error=block().orEmpty()}
+            try{
+                if(action=="Download"){
+                    publishNetwork(app)
+                    while(networkWaiting){delay(750L);publishNetwork(app)}
+                    val monitor=launch{while(isActive){delay(750L);publishNetwork(app)}}
+                    try{
+                        error=block().orEmpty()
+                        if(error.equals("INTERRUPTED",true)&&!networkAllowed(app)){
+                            while(!networkAllowed(app)){delay(750L);publishNetwork(app)}
+                            publishNetwork(app);error=block().orEmpty()
+                        }
+                    }finally{monitor.cancel()}
+                }else error=block().orEmpty()
+            }
             catch(e:CancellationException){throw e}
-            catch(_:Exception){error="Model operation failed"}
+            catch(e:Exception){error=e.message?.take(120)?: "Model operation failed"}
         }
         job=next
         NativeRuntimeBus.cancellations.register("Model",next){next.cancel()}
@@ -126,7 +157,7 @@ internal object LocalModelOperationOwner {
                     NativeRuntimeBus.cancellations.unregister("Model",next)
                     NativeRuntimeBus.publish("model.operation","idle")
                     NativeRuntimeBus.publish("model.progress","idle")
-                    workingId="";operation="";progress.value=null;job=null
+                    workingId="";operation="";progress.value=null;networkWaiting=false;job=null
                     refresh(app)
                 }
             }

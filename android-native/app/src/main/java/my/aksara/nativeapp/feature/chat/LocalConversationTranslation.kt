@@ -75,7 +75,24 @@ import java.util.Locale
         if(speech.owner!=null||task?.isActive==true||listen.activeId!=null)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
         error=null;status=""
-        if(!speech.start("translation",voiceLocale(if(fromRight)rightCode else leftCode).toLanguageTag()){text->translate(text,fromRight)})automatic=false
+        val source=if(fromRight)rightCode else leftCode
+        val required=setOf(leftCode,rightCode)-"en"
+        val app=context.applicationContext as android.app.Application
+        val generation=++epoch
+        task=scope.launch{
+            try{
+                val missing=required-LocalVoiceTranslation.installed()
+                for(code in missing){
+                    status="Preparing language model"
+                    LocalModelOperationOwner.provision(app,"translation:$code"){LocalVoiceTranslation.download(code);null}
+                }
+                if(epoch!=generation||!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@launch
+                status=""
+                if(!speech.start("translation",voiceLocale(source).toLanguageTag()){text->translate(text,fromRight)})automatic=false
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){if(epoch==generation){automatic=false;status="";error=e.message?.take(120)?:"Language model unavailable"}}
+            finally{if(epoch==generation)task=null}
+        }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         val direction=pendingDirection;pendingDirection=null

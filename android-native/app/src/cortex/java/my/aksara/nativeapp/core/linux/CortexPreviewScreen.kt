@@ -1354,22 +1354,22 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 @Composable
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
-        "Settings","System Monitor" -> androidx.compose.ui.unit.Dp.Unspecified
+        "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
         "Cortex HUB" -> 260.dp
-        "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
+        "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
-        val compact=title in setOf("Settings","System Monitor")
+        val compact=title in setOf("Settings","System Monitor","About Cortex")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
-                "System Monitor","Settings" -> Modifier.fillMaxWidth()
+                "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()
                 "Cortex HUB" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
@@ -1675,7 +1675,8 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         HorizontalDivider(color=glassEdge)
         val context=LocalContext.current
         val basic=remember(context){CortexPreviewRuntime.isBasic(context)}
-        val notice=remember(context){CortexPreviewRuntime.installationNotice(context)}
+        val english=uiLabel("en","ms")=="en"
+        val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
         CortexStatusLine("Base RootFS",if(basic) "Download" else "Bundled")
         if(installing) {
             val steps=listOf("Ubuntu RootFS","Filesystem Configuration","Runtime Integrity Verification")

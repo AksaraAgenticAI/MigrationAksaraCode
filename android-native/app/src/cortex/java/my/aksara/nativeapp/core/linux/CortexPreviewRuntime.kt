@@ -103,10 +103,15 @@ internal object CortexPreviewRuntime {
         return LinuxPayloadDownload.Manifest(url, manifest.getString("payloadSha256"), manifest.getLong("payloadBytes"))
     }
 
-    fun installationNotice(context: Context): String {
+    fun installationNotice(context: Context, english:Boolean=true): String {
         val payload = runCatching { workstationManifest(context).getLong("payloadBytes") }.getOrDefault(0L)
         val size = if (payload > 0) String.format(java.util.Locale.US, "%.2f GiB", payload / 1073741824.0) else ""
         val space = if (payload > 0) String.format(java.util.Locale.US, "%.2f GiB", requiredStorage(payload, isBasic(context)) / 1073741824.0) else ""
+        if(english){
+            val suffix=if(space.isNotEmpty()) " Recommended free storage: $space." else ""
+            return if(isBasic(context)) "Ubuntu Workstation, OpenCode and Hermes will be downloaded"+(if(size.isNotEmpty()) " ($size)" else "")+". Internet connection required."+suffix
+            else "Ubuntu Workstation, OpenCode and Hermes are bundled. Installation does not require Internet."+suffix
+        }
         val suffix = if (space.isNotEmpty()) " Ruang kosong disyorkan: " + space + "." else ""
         return if (isBasic(context)) "Ubuntu Workstation, OpenCode dan Hermes akan dimuat turun" +
             (if (size.isNotEmpty()) " (" + size + ")" else "") + ". Internet diperlukan." + suffix

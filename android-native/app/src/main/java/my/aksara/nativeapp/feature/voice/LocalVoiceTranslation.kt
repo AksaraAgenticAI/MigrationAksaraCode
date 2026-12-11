@@ -28,7 +28,7 @@ internal object LocalVoiceTranslation {
         val client=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
         try{
             val required=setOf(source,target)
-            for(code in required - "en"){if(code !in installed()){onDownloading();downloadLocked(code)}}
+            // The existing global model owner provisions missing packs before capture.
             check(required.all{it in installed()||it=="en"}){"Download language packs in Voice Models"}
             withTimeout(30_000L){client.translate(text).awaitResult()}.also{check(it.isNotBlank())}
         }finally{client.close()}

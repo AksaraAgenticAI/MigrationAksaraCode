@@ -25,6 +25,7 @@ import java.util.Locale
     var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
     val progress by owner.progress.collectAsState()
     val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
+    var attemptedDefault by remember{mutableStateOf(false)}
     LaunchedEffect(tab,owner.job){
         if(tab=="Speech"&&owner.job==null){
             try{speechRows=OfflineSpeechModels.rows(app);problem=""}
@@ -35,8 +36,8 @@ import java.util.Locale
             try{
                 installed=LocalVoiceTranslation.installed()
                 statusKnown=true;problem=""
-                if("ms" !in installed && !app.getSharedPreferences("aksara_voice_models",0).getBoolean("default_requested",false)&&!chatBusy){
-                    app.getSharedPreferences("aksara_voice_models",0).edit().putBoolean("default_requested",true).apply()
+                if("ms" !in installed && !attemptedDefault&&!chatBusy){
+                    attemptedDefault=true
                     owner.start(app,"translation:ms","Download"){LocalVoiceTranslation.download("ms");null}
                 }
             }catch(e:CancellationException){throw e}

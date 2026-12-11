@@ -161,9 +161,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     cameraActivity(runtime.latest["camera.operation"]?.status)?.let{add(it)}
     if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",runtime.latest["linux.install.progress"]?.status)))
     if(runtime.latest["linux.storage"]?.status=="running")add(WorkspaceActivity("Linux Storage","Processing Linux Storage"))
-    runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","activating","deactivating","removing")}?.let{operation->
+    runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","waiting-network","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
-        val status=if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
+        val status=if(operation=="waiting-network")"Waiting for Network" else if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
         add(WorkspaceActivity("Model",status))
     }
     when(runtime.latest["voice.live"]?.status){

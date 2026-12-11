@@ -115,7 +115,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     val back:()->Unit={if(notes&&showHistory){listen.stop();showHistory=false}else onClose()}
     AksaraGlassModal(onClose=back,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",back)
+            AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",back,closeModal=!showHistory)
             Column(Modifier.fillMaxWidth().then(if(notes) Modifier else Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(if(notes) 5.dp else 10.dp)){
             if(notes){
                 VoiceNotesContent(speech,listen,onUseTranscript,showHistory){showHistory=it}

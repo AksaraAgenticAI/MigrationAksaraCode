@@ -812,7 +812,7 @@ const val WelcomeText = "Good to see you, curious mind."
     LaunchedEffect(speech.error){if(speech.error!=null&&holdReleased){holdReleased=false;holdRequested=false;heldResult=null}}
     RegisterWorkspaceCancellation("Microphone",speech.owner!=null,::cancelSpeech)
     RegisterWorkspaceCancellation("Reading Mode",listeningMode){listeningMode=false;listen.stop()}
-    LaunchedEffect(listeningMode){NativeRuntimeBus.publish("reading.mode",if(listeningMode)"active" else "idle")}
+    LaunchedEffect(listeningMode){listen.setReadingMode(listeningMode);NativeRuntimeBus.publish("reading.mode",if(listeningMode)"active" else "idle")}
     LaunchedEffect(speech.owner){NativeRuntimeBus.publish("microphone.capture",if(speech.owner!=null)"running" else "idle")}
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("reading.mode","idle");NativeRuntimeBus.publish("microphone.capture","idle")}}
     DisposableEffect(speech){onDispose{speech.cancel()}}
@@ -822,10 +822,10 @@ const val WelcomeText = "Good to see you, curious mind."
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(listen,listenLifecycle){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){listen.stop();cancelSpeech();listeningMode=false}
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){listen.setReadingMode(false);listen.stop();cancelSpeech();listeningMode=false}
         }
         listenLifecycle.addObserver(observer)
-        onDispose{listenLifecycle.removeObserver(observer);listen.stop()}
+        onDispose{listenLifecycle.removeObserver(observer);listen.setReadingMode(false);listen.stop()}
     }
 
     val margins = aksaraDeviceMargins()

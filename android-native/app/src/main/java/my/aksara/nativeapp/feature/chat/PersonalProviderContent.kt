@@ -212,7 +212,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
-                if(hybridSelection==null)AksaraButton(uiLabel("Back","Kembali"),{reset()},height=30.dp,enabled=!busy)
+                if(hybridSelection==null)AksaraButton("",{reset()},Modifier.semantics{contentDescription="Back"},icon="arrow-left",height=30.dp,enabled=!busy)
             }
             PersonalProviderField("API Key",secret,{
                 secret=it;models=emptyList();checkedKey=false;model="";status="";confirm=false
