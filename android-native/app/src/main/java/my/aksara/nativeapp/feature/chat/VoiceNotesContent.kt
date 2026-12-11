@@ -101,21 +101,21 @@ import java.util.Date
         while(true){elapsed=recorder.elapsedMs;level=recorder.level;if(recorder.phase!="recording")break;delay(100L)}
     }
     if(pendingAudio!=null){
-        AksaraText("Send this audio file to the Aksara gateway and Groq for transcription? The file leaves your device. No chat history or memory is included.",size=13f)
+        AksaraText(uiLabel("Send this audio file to the Aksara gateway and Groq for transcription? The file leaves your device. No chat history or memory is included.","Hantar fail audio ini kepada gateway Aksara dan Groq untuk transkripsi? Fail akan meninggalkan peranti. Sejarah chat dan memori tidak disertakan."),size=13f)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraButton("Cancel",{pendingAudio=null},Modifier.weight(1f),height=40.dp)
-            AksaraButton("Allow & Transcribe",::confirmTranscription,Modifier.weight(1f),height=40.dp)
+            AksaraButton(uiLabel("Cancel","Batal"),{pendingAudio=null},Modifier.weight(1f),height=40.dp)
+            AksaraButton(uiLabel("Allow & Transcribe","Benarkan & transkripsi"),::confirmTranscription,Modifier.weight(1f),height=40.dp)
         }
         return
     }
     if(transcriptionJob!=null){
-        AksaraText(status?:"Transcribing",size=13f)
-        AksaraButton("Cancel",{transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
+        AksaraText(uiStatusLabel(status?:"Transcribing"),size=13f,color=AksaraSemanticColour.status(status?:"Transcribing"))
+        AksaraButton(uiLabel("Cancel","Batal"),{transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
         return
     }
     if(showHistory){
-        AksaraButton("Back to Note",{listen.stop();showHistory=false},height=36.dp)
-        if(history.isEmpty())AksaraText("No saved notes",size=12f,color=AksaraSemanticColour.secondary)
+        AksaraButton(uiLabel("Back to Note","Kembali ke nota"),{listen.stop();showHistory=false},height=36.dp)
+        if(history.isEmpty())AksaraText(uiLabel("No saved notes","Tiada nota disimpan"),size=12f,color=AksaraSemanticColour.secondary)
         history.forEach{note->
             Column(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 AksaraText(DateFormat.getDateTimeInstance().format(Date(note.createdAt)),size=12f,weight=550)
@@ -123,11 +123,11 @@ import java.util.Date
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)"Stop" else "Play",{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
-                    if(note.hasAudio)AksaraButton("Transcribe",{store.audio(note)?.let(::transcribeFile)},height=36.dp)
+                    if(note.hasAudio)AksaraButton(uiLabel("Transcribe","Transkripsi"),{store.audio(note)?.let(::transcribeFile)},height=36.dp)
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(note.transcript.isNotBlank())AksaraButton("Use",{listen.stop();transcript=note.transcript;showHistory=false},height=36.dp)
-                    AksaraButton("Delete",{listen.stop();scope.launch{withContext(Dispatchers.IO){store.delete(note)};refresh()}},height=36.dp)
+                    if(note.transcript.isNotBlank())AksaraButton(uiLabel("Use","Guna"),{listen.stop();transcript=note.transcript;showHistory=false},height=36.dp)
+                    AksaraButton(uiLabel("Delete","Padam"),{listen.stop();scope.launch{withContext(Dispatchers.IO){store.delete(note)};refresh()}},height=36.dp)
                     }
                 }
             }
@@ -137,22 +137,22 @@ import java.util.Date
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){ AksaraText(String.format(java.util.Locale.US,"%02d:%02d",elapsed/60000,(elapsed/1000)%60),size=30f,weight=600,tabularNums=true) }
     VoiceInputWaveform(Modifier.fillMaxWidth().height(24.dp),if(speech.owner=="notes")speech.level else level)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton("Record",{request("record")},Modifier.weight(1f),height=40.dp,enabled=idle&&recorder.file==null)
+        AksaraButton(uiLabel("Record","Rakam"),{request("record")},Modifier.weight(1f),height=40.dp,enabled=idle&&recorder.file==null)
         AksaraButton(if(recorder.phase=="paused")"Resume" else "Pause",recorder::pauseOrResume,Modifier.weight(1f),height=40.dp,enabled=recorder.phase!="idle")
-        AksaraButton("Stop",{if(recorder.phase!="idle")recorder.finish()else speech.finish()},Modifier.weight(1f),height=40.dp,enabled=recorder.phase!="idle"||speech.owner=="notes"&&!speech.stopping)
+        AksaraButton(uiLabel("Stop","Henti"),{if(recorder.phase!="idle")recorder.finish()else speech.finish()},Modifier.weight(1f),height=40.dp,enabled=recorder.phase!="idle"||speech.owner=="notes"&&!speech.stopping)
     }
     if(recorder.file!=null&&recorder.phase=="idle"){
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(if(listen.activeId=="note-draft")"Stop" else "Play",{recorder.file?.let{listen.toggleFile("note-draft",it)}},height=36.dp,enabled=speech.owner==null&&!saving)
-            AksaraButton("Discard audio",{listen.stop();recorder.cancel()},height=36.dp,enabled=!saving)
+            AksaraButton(uiLabel("Discard audio","Buang audio"),{listen.stop();recorder.cancel()},height=36.dp,enabled=!saving)
         }
     }
-    if(recorder.file!=null&&recorder.phase=="idle")AksaraButton("Transcribe audio",{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+    if(recorder.file!=null&&recorder.phase=="idle")AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=!saving)
-    AksaraButton("Dictate transcript",{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+    AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
     (status?:recorder.error?:speech.error?:listen.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.secondary)}
-    AksaraButton("Save",{
+    AksaraButton(uiLabel("Save","Simpan"),{
         val audio=recorder.file
         val text=transcript
         listen.stop();saving=true
@@ -165,10 +165,10 @@ import java.util.Date
             finally{saving=false}
         }
     },Modifier.fillMaxWidth(),height=40.dp,enabled=idle&&(transcript.isNotBlank()||recorder.file!=null))
-    AksaraButton("Send to Chat",{onUseTranscript(transcript)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle&&transcript.isNotBlank())
+    AksaraButton(uiLabel("Send to Chat","Hantar ke Chat"),{onUseTranscript(transcript)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle&&transcript.isNotBlank())
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        AksaraButton("Summary",{onUseTranscript("Ringkaskan nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
-        AksaraButton("Key Points",{onUseTranscript("Senaraikan isi penting nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
-        AksaraButton("History",{listen.stop();refresh();showHistory=true},Modifier.weight(1f),height=36.dp,enabled=idle)
+        AksaraButton(uiLabel("Summary","Ringkasan"),{onUseTranscript("Ringkaskan nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
+        AksaraButton(uiLabel("Key Points","Isi penting"),{onUseTranscript("Senaraikan isi penting nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
+        AksaraButton(uiLabel("History","Sejarah"),{listen.stop();refresh();showHistory=true},Modifier.weight(1f),height=36.dp,enabled=idle)
     }
 }
