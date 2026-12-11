@@ -23,7 +23,7 @@ check("spring animations retained", "aksaraBouncyClick" in read("app/src/main/ja
 check("Liquid Glass intact", "AksaraGlassSurface" in chat and "AksaraGlassSurface" in today)
 check("voice preserved", (root / "app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt").exists())
 check("navigation preserved", (root / "app/src/main/java/my/aksara/nativeapp/feature/today/TodayMap.kt").exists())
-check("Studio and games preserved", (root / "app/src/main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt").exists() and (root / "app/src/main/java/my/aksara/nativeapp/GameActivity.kt").exists())
+check("Studio preserved", (root / "app/src/main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt").exists())
 check("on-device benchmarks opt-in", "aksaraPerformanceBenchmarks" in read("settings.gradle.kts"))
 check("R8 benchmark build", 'create("benchmark")' in gradle and "isShrinkResources" in gradle)
 check("ART profile installer", "androidx.profileinstaller:profileinstaller" in gradle)

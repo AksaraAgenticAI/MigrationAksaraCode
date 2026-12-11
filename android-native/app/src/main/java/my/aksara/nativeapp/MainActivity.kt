@@ -146,27 +146,48 @@ class MainActivity : ComponentActivity() {
     private var backgroundAt=0L
     private var authentication:android.os.CancellationSignal?=null
     private fun vaultPrefs()=getSharedPreferences("aksara_vault_gate",MODE_PRIVATE)
+    private val captureOwners=mutableSetOf<Any>()
+    internal val vaultEnabledState:kotlinx.coroutines.flow.StateFlow<Boolean> get()=vaultEnabled
+    internal val vaultNoticeState:kotlinx.coroutines.flow.StateFlow<String> get()=vaultStatus
+    private val vaultAuthentication=MutableStateFlow(false)
+    internal val vaultAuthenticationState:kotlinx.coroutines.flow.StateFlow<Boolean> get()=vaultAuthentication
+    private fun refreshCapturePolicy(){
+        val protected=VaultCapturePolicy.blocks(vaultLocked.value,vaultAuthentication.value,captureOwners.isNotEmpty(),vaultEnabled.value&&backgroundAt>0L)
+        if(protected)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if(android.os.Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(!vaultEnabled.value&&!protected)
+    }
+    internal fun protectSensitiveCapture(owner:Any,protected:Boolean){
+        if(protected)captureOwners.add(owner) else captureOwners.remove(owner)
+        refreshCapturePolicy()
+    }
+    private fun setVaultLocked(locked:Boolean){
+        // Secure the window before exposing a lock transition.
+        if(locked)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        vaultLocked.value=locked
+        refreshCapturePolicy()
+    }
     private fun applyVault(enabled:Boolean, persist:Boolean=true){
         if(persist) vaultPrefs().edit().putBoolean("enabled",enabled).apply()
         vaultEnabled.value=enabled
-        if(enabled)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        refreshCapturePolicy()
     }
     internal fun vaultActive()=vaultEnabled.value
-    internal fun toggleVault(){
-        val next=!vaultEnabled.value
+    internal fun setVaultEnabled(next:Boolean){
+        if(next==vaultEnabled.value||vaultAuthentication.value||vaultLocked.value)return
         authenticateVault {
             applyVault(next)
-            vaultLocked.value=false
-            vaultStatus.value=if(next)"Kunci akses aktif." else "Kunci akses dimatikan."
+            setVaultLocked(false)
+            vaultStatus.value=""
         }
     }
+    internal fun toggleVault()=setVaultEnabled(!vaultEnabled.value)
     internal fun lockVault(){if(vaultEnabled.value){
         chatReady=false
         storagePrompt.value=false
         permissionRecovery?.dismiss()
         window.decorView.removeCallbacks(permissionStep)
-        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;vaultLocked.value=true;vaultStatus.value=""
+        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;setVaultLocked(true);vaultStatus.value=""
     }}
     private fun authenticateVault(success:()->Unit){
         if(authentication!=null)return
@@ -180,19 +201,22 @@ class MainActivity : ComponentActivity() {
         }
         val signal=android.os.CancellationSignal()
         authentication=signal
+        vaultAuthentication.value=true;refreshCapturePolicy()
         try{
             android.hardware.biometrics.BiometricPrompt.Builder(this)
                 .setTitle("Aksara · Sahkan identiti").setSubtitle("Biometrik atau kunci skrin")
                 .setAllowedAuthenticators(methods).build().authenticate(signal,mainExecutor,
                     object:android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
                         override fun onAuthenticationSucceeded(result:android.hardware.biometrics.BiometricPrompt.AuthenticationResult){
-                            authentication=null;vaultStatus.value="";success()
+                            if(authentication!==signal)return
+                            authentication=null;vaultAuthentication.value=false;vaultStatus.value="";success();refreshCapturePolicy()
                         }
                         override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
-                            authentication=null;vaultStatus.value=errString.toString().take(120)
+                            if(authentication!==signal)return
+                            authentication=null;vaultAuthentication.value=false;vaultStatus.value=errString.toString().take(120);refreshCapturePolicy()
                         }
                     })
-        }catch(e:Exception){authentication=null;vaultStatus.value="Pengesahan tidak tersedia."}
+        }catch(e:Exception){authentication=null;vaultAuthentication.value=false;vaultStatus.value="Pengesahan tidak tersedia.";refreshCapturePolicy()}
     }
     private var perfStats: JankStats? = null
     // One-shot platform splash pulse; never hold the first application frame.
@@ -238,8 +262,8 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val enabled=vaultPrefs().getBoolean("enabled",false)
+        setVaultLocked(enabled)
         applyVault(enabled,persist=false)
-        vaultLocked.value=enabled
         if(savedInstanceState==null) launchRequest.value=runCatching{NativeEntry.parse(intent)}.getOrNull()
         // Shortcut registration uses Binder and is independent of vault/first-frame readiness.
         lifecycleScope.launch(Dispatchers.IO) {
@@ -251,7 +275,7 @@ class MainActivity : ComponentActivity() {
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
             val showStorage by storagePrompt.collectAsStateWithLifecycle()
-            if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{vaultLocked.value=false;refreshEntryPermissions()}}
+            if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{setVaultLocked(false);refreshEntryPermissions()}}
             else {
                 AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,
                     onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null },
@@ -296,6 +320,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("aksara_permission_attempted",ArrayList(permissionAttempted));outState.putStringArrayList("aksara_permission_current",ArrayList(currentPermissionGroup));super.onSaveInstanceState(outState)}
     override fun onStop() {
         backgroundAt=android.os.SystemClock.elapsedRealtime()
+        refreshCapturePolicy()
         perfStats?.isTrackingEnabled = false
         super.onStop()
     }
@@ -306,6 +331,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if(vaultEnabled.value && backgroundAt>0L && android.os.SystemClock.elapsedRealtime()-backgroundAt>=60_000L)lockVault()
         backgroundAt=0L
+        refreshCapturePolicy()
         perfStats?.isTrackingEnabled = true
     }
 }

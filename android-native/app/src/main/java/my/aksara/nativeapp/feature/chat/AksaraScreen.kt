@@ -970,7 +970,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
-            "library","novel","literary-notice","media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null
@@ -1149,11 +1149,6 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
-                if(listeningMode)Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraIcon("headphones",Modifier.size(16.dp),AksaraSemanticColour.primary)
-                    AksaraText("Listening Mode",Modifier.weight(1f),size=11f,color=AksaraSemanticColour.primary)
-                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=40.dp,size=12f)
-                }
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
@@ -1195,6 +1190,13 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).aksaraBouncyClick(enabled=speech.owner==null&&!voiceHolding){
+                                    listeningMode=!listeningMode
+                                    lastSpokenMessage=state.messages.lastOrNull()?.id
+                                    if(!listeningMode)listen.stop()
+                                }.semantics{contentDescription="Listening Mode";selected=listeningMode},contentAlignment=Alignment.Center){
+                                    AksaraIcon("headphones",Modifier.size(21.dp),if(listeningMode)AksaraSemanticColour.success else AksaraUnifiedGlass.secondary)
+                                }
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling
@@ -1331,8 +1333,11 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
+        val accountName=LocalAksaraAccount.current?.name?:"Guest"
+        val identityMinimum=if(ai)220.dp else adaptiveMessageWidth(accountName,contentWidth,45.dp,
+            style.copy(fontSize=11.sp,lineHeight=15.sp,fontWeight=FontWeight(550)),minimum=112.dp)
         val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
-            wide=studio||video,minimum=if(ai)220.dp else 112.dp)
+            wide=studio||video,minimum=identityMinimum)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
@@ -1346,10 +1351,14 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                     if(!ai) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             LocalAccountAvatar(Modifier.size(13.dp))
-                            AksaraText(LocalAksaraAccount.current?.name?:"Guest",size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary)
+                            AksaraText(accountName,size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
-                    if(message.text.isEmpty() && !studio && !video) {
+                    val quoteFooter=displayText.substringAfterLast("\n\n","").takeIf{message.model=="local-philosophy-quote"&&it.contains(" • [Source](")&&it.endsWith(")")}
+                    if(quoteFooter!=null){
+                        AksaraText(displayText.substringBeforeLast("\n\n"),Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
+                        NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true)
+                    } else if(message.text.isEmpty() && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
                     } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) {
                         AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
@@ -1375,8 +1384,8 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             contentScale=ContentScale.FillBounds)
     }
 }
-@Composable private fun NativeMarkdown(value:String,modifier:Modifier) {
-    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary);return}
+@Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false) {
+    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
@@ -1390,6 +1399,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     }},update={ view ->
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
+        view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if (view.tag != value) {
             renderer.setMarkdown(view,value)
             view.tag=value

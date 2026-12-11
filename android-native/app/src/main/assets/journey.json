@@ -5,7 +5,7 @@
   },
   {
     "question": "Apa Boleh Aksara Buat?",
-    "answer": "Aksara menyediakan Main Chat, Voice Live, Studio Antara, Camera Vision, Browser, Documents, Skill Plugins, Deep Research dan Agentic AI. Aksara HUB juga menghimpunkan pemain media, editor video, sastera dan permainan.\n\nMain Chat boleh menyerahkan permintaan yang disokong kepada modul native atau agent. Penjanaan video prosedural, coding dan artifak mempunyai laluan pelaksanaan tersendiri; tidak semua model boleh melakukan semua kerja.\n\nAksara Unified Execution Engine sedang dibangunkan menggunakan laluan pelaksanaan sedia ada. Resize imej tempatan melalui Android ialah penambahan pada peringkat kod, belum disahkan pada peranti. Penyatuan penuh Cortex dan pengaktifan Whisper Base Q5 belum disahkan."
+    "answer": "Aksara menyediakan Main Chat, Voice Live, Studio Antara, Camera Vision, Browser, Documents, Skill Plugins, Deep Research dan Agentic AI. Aksara HUB juga menghimpunkan pemain media, editor video dan sastera.\n\nMain Chat boleh menyerahkan permintaan yang disokong kepada modul native atau agent. Penjanaan video prosedural, coding dan artifak mempunyai laluan pelaksanaan tersendiri; tidak semua model boleh melakukan semua kerja.\n\nAksara Unified Execution Engine sedang dibangunkan menggunakan laluan pelaksanaan sedia ada. Resize imej tempatan melalui Android ialah penambahan pada peringkat kod, belum disahkan pada peranti. Penyatuan penuh Cortex dan pengaktifan Whisper Base Q5 belum disahkan."
   },
   {
     "question": "Apa Matlamat Aksara?",
@@ -128,8 +128,8 @@
     "answer": "**Aksara Today** ialah dashboard Android untuk jam, kalendar, cuaca, lokasi, waktu solat, pasaran dan aktiviti pembangunan. Tujuannya ialah memberikan gambaran ringkas tanpa kau perlu buka banyak menu.\n\nSebahagian data datang daripada peranti, manakala data lain bergantung pada API, sambungan dan permission. Aku tak boleh mengesahkan harga, cuaca atau commit terkini daripada registry offline sahaja. Status tu perlu diambil daripada sumber runtime."
   },
   {
-    "question": "Apa Itu Ratu Gelap?",
-    "answer": "**Ratu Gelap** ialah modul catur dalam Aksara Android dengan tema dan UI sendiri. Ia berbeza daripada chat dan agent Linux; permainan mempunyai state serta engine yang mengendalikan langkah catur.\n\nKewujudan modul dalam APK bukan jaminan setiap build berjalan sempurna. Kalau ada isu semasa permainan, semakan perlu dibuat pada build, engine dan runtime sebenar."
+    "question": "Apa Itu Access Lock?",
+    "answer": "Access Lock ialah kawalan akses aplikasi Aksara menggunakan biometrik kuat atau kelayakan skrin Android. Ia tidak menukar model AI, sejarah chat atau storan pengguna. Selepas pengesahan berjaya, aplikasi biasa boleh dirakam; paparan dikunci dan pengesahan kekal dilindungi. Perlindungan paparan sensitif dikawal berasingan; keputusan ujian pada peranti masih diperlukan."
   },
   {
     "question": "Apa Itu Carian dan Sejarah?",

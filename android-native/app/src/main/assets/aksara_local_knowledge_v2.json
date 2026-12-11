@@ -108,19 +108,6 @@
       ]
     },
     {
-      "id": "chess",
-      "title": "Ratu Gelap Chess",
-      "aliases": [
-        "catur",
-        "chess",
-        "ratu gelap"
-      ],
-      "facts": [
-        "Ratu Gelap ialah modul catur dalam Aksara Android dengan UI dan tema sendiri.",
-        "Kewujudan modul tak menjamin semua build berjalan lancar; status engine dan permainan kena diperiksa melalui runtime."
-      ]
-    },
-    {
       "id": "design",
       "title": "Liquid Glass",
       "aliases": [

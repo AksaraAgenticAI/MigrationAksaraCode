@@ -76,7 +76,9 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
   assert.match(s,/val upcoming=name==countdown\?\.first/);
   assert.match(s,/detectVerticalDragGestures/);
-  assert.match(s,/coins.take\(3\)/);
+  assert.match(s,/val coins=dashboard\.crypto\?\.value\.orEmpty\(\)\.associateBy\{it\.symbol\}/);
+  assert.match(s,/listOf\("BTC","ETH","SOL"\)\.forEach \{ symbol ->\s*val coin=coins\[symbol\]/);
+  assert.match(s,/AksaraText\(symbol,[\s\S]*?coin\?\.usd\?\.let\(::money\)\?:"—"[\s\S]*?if\(coin!=null\)CryptoChangeText\(coin\.change24h,[\s\S]*?else AksaraText\("—"/);
   assert.match(s,/TodayFreshness.STALE/);
   assert.match(d,/PrayerDetail\(prayer,monthly,clock.toLocalTime\(\),onPrayerZoneSelected\)/);
   assert.match(d,/nextPrayer\(data,now\)/);
@@ -487,7 +489,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
 
 // The app exposes the speech contract; the native Whisper library remains opt-in.
 test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
-  const modules=["runtime","voice","knowledge-graph","avatar","chess"];
+  const modules=["runtime","voice","knowledge-graph","avatar"];
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
   assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);

@@ -6,7 +6,7 @@ import org.junit.Test
 class LocalKnowledgeEngineTest {
     private val corpus = """{"schema_version":1,"entries":[
       {"id":"voice","title":"Gemini Live Voice","aliases":["voice chat","bahasa santai"],"facts":["Voice uses Gemini."]},
-      {"id":"chess","title":"Ratu Gelap Chess","aliases":["catur","ratu gelap"],"facts":["Chess is available."]}
+      {"id":"browser","title":"Aksara Browser","aliases":["browser","web browser"],"facts":["Browser uses the shared web surface."]}
     ]}"""
     @Test fun retrievesGroundedFact() {
         val hit = LocalKnowledgeEngine.retrieve("gemini live voice", corpus)

@@ -173,8 +173,8 @@ internal fun AksaraSettings(
                                         captions=choice=="On"
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
-                                    AksaraButton(uiLabel("Audio Devices","Peranti Audio"),{expanded="Audio Devices"},
-                                        Modifier.fillMaxWidth(),height=37.dp,size=10.5f)
+                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Audio Devices","Peranti Audio"))}
+                                    my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
                                 "Memori & Privasi" -> {
                                     val activity=context as? my.aksara.nativeapp.MainActivity
@@ -183,16 +183,18 @@ internal fun AksaraSettings(
                                         "summary"->AksaraMemoryContent(state,onMemory)
                                         "settings"->AksaraGlobalSelector(listOf("On","Off"),if(state.memoryEnabled)"On" else "Off",enabled=canEdit){choice->onMemory(choice=="On",state.memoryNotes)}
                                         "lock"->{
-                                            AksaraButton(uiLabel("Lock settings","Tetapan kunci"),{activity?.toggleVault()},Modifier.fillMaxWidth(),height=38.dp,enabled=activity!=null)
-                                            AksaraButton(uiLabel("Lock now","Kunci sekarang"),{activity?.lockVault()},Modifier.fillMaxWidth(),height=38.dp,enabled=activity!=null)
+                                            if(activity!=null){
+                                                val enabled by activity.vaultEnabledState.collectAsState()
+                                                val authenticating by activity.vaultAuthenticationState.collectAsState()
+                                                val lockNotice by activity.vaultNoticeState.collectAsState()
+                                                AksaraGlobalSelector(listOf("Enable","Disable"),if(enabled)"Enable" else "Disable",enabled=!authenticating){choice->
+                                                    activity.setVaultEnabled(choice=="Enable")
+                                                }
+                                                if(enabled)AksaraButton(uiLabel("Lock Now","Kunci sekarang"),activity::lockVault,Modifier.fillMaxWidth(),height=AksaraGlassTokens.controlHeight,enabled=!authenticating)
+                                                if(lockNotice.isNotBlank())AksaraText(lockNotice,size=11f,color=AksaraSemanticColour.error)
+                                            }else AksaraText(uiLabel("Access lock unavailable","Kunci akses tidak tersedia"),size=12f,color=AksaraSemanticColour.secondary)
                                         }
                                         else->{
-                                            val count=remember(state.memoryNotes){AksaraMemoryProfile.sections(state.memoryNotes).sumOf{it.entries.size}}
-                                            Column(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                                                AksaraText(uiLabel("Memory","Memori"),size=16f,weight=600)
-                                                AksaraText(if(!state.loaded)uiLabel("Checking","Menyemak") else if(state.memoryEnabled)uiLabel("Active","Aktif") else uiLabel("Inactive","Tidak aktif"),size=12f,color=AksaraSemanticColour.status(if(!state.loaded)"Checking" else if(state.memoryEnabled)"Active" else "Inactive"))
-                                                AksaraText(count.toString()+uiLabel(" memory entries"," entri memori"),size=11f,color=AksaraSemanticColour.secondary)
-                                            }
                                             MemoryNavigationRow(uiLabel("Memory Summary","Ringkasan Memori"),{memoryPage="summary"})
                                             MemoryNavigationRow(uiLabel("Memory Settings","Tetapan Memori"),{memoryPage="settings"})
                                             MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)

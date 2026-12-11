@@ -350,6 +350,7 @@ internal suspend fun todayLocation(context:Context):Location? {
 }
 
 internal class TodayRepository(context:Context) {
+    private val marketQuotes=TodayMarketQuotes(context)
     private val prefs=context.applicationContext.getSharedPreferences("aksara_today_v1",Context.MODE_PRIVATE)
     private companion object {
         val client=OkHttpClient.Builder().connectTimeout(8,TimeUnit.SECONDS)
@@ -486,10 +487,22 @@ internal class TodayRepository(context:Context) {
             // Independent quotes run in parallel; awaitAll preserves BTC/ETH/SOL order.
             coroutineScope {
                 listOf("btc-bitcoin","eth-ethereum","sol-solana").map { id ->
-                    async { runCatching {
-                        JSONObject(request("https://api.coinpaprika.com/v1/tickers/"+id))
-                    }.getOrNull() }
+                    async {
+                        try { JSONObject(request("https://api.coinpaprika.com/v1/tickers/"+id)).also{TodayParsers.coins(JSONArray().put(it).toString())} }
+                        catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+                        catch(_:Exception){null}
+                    }
                 }.awaitAll().filterNotNull().forEach { quote -> result.put(quote) }
+            }
+            val present=(0 until result.length()).map{result.getJSONObject(it).optString("symbol")}.toSet()
+            val missing=listOf("BTC","ETH","SOL").filterNot{it in present}
+            if(missing.isNotEmpty()){
+                val fallback=marketQuotes.quotes(force=force)
+                if(!fallback.cached)missing.forEach{symbol->
+                    val quote=fallback.quotes[symbol]?:return@forEach
+                    val change=quote.change24h?:return@forEach
+                    result.put(JSONObject().put("symbol",symbol).put("last_updated",quote.updatedAt?.let{java.time.Instant.ofEpochSecond(it).toString()}.orEmpty()).put("quotes",JSONObject().put("USD",JSONObject().put("price",quote.usd).put("percent_change_24h",change))))
+                }
             }
             result.toString()
         }

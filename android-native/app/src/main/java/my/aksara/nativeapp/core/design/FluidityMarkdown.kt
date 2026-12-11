@@ -44,7 +44,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7),terminalOutput:Boolean=false) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7),terminalOutput:Boolean=false,alignEnd:Boolean=false) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
@@ -55,7 +55,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
-            if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput)
+            if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd)
             else {
                 val clipboard=LocalClipboardManager.current
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xD0141C24)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -77,7 +77,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
-@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean) {
+@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean) {
     val context=LocalContext.current
     val renderer=remember(context){Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context)).build()}
     val latest=rememberUpdatedState(value)
@@ -88,6 +88,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         }
     }
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
+        gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else my.aksara.nativeapp.R.font.inter_variable)
         if(!terminalOutput)fontVariationSettings="'opsz' 14, 'wght' 400"
         includeFontPadding=false
@@ -96,9 +97,12 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         setLinkTextColor(color.toArgb())
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={view->
+        view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
+        val shadow=AksaraTypography.adaptiveShadow(color,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault&&!terminalOutput)
+        if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
         val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
         if(view.lineHeight!=height)view.setLineHeight(height)
         val content=parsed

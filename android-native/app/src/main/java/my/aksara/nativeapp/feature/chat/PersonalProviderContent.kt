@@ -135,9 +135,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 hybridSelection=if(tab=="Hybrid")expandedId.takeIf(AdaptiveMenuRoutes::isHybridDetail)?.let(AdaptiveMenuRoutes::hybridProvider).orEmpty() else null,
                 onHybridSelection={id->onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.HYBRID_PROVIDERS else AdaptiveMenuRoutes.hybridDetail(id))})}
         }
-        if(expandedId.isBlank()&&onMode!=null){
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-                if(tab=="Adaptive")Spacer(Modifier.width(ProviderListIconSize+10.dp))
+        if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                AksaraIcon("gauge",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                 AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),Modifier.weight(1f),size=13f,weight=550)
                 AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,color=AksaraSemanticColour.status(thinkingModeLabel(state.mode)))
             }
@@ -322,6 +322,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     }
 }
 @Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){
+    ProtectSensitiveCapture(password&&value.isNotBlank())
     AksaraText(label,size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=10.dp){
         BasicTextField(value=value,onValueChange={onValue(it.take(if(password)4096 else 200))},

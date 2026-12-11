@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
-  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' }}
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' || github.head_ref == 'fix/aksara-ui-experience-refinement' }}
 jobs:
   source-check:
     runs-on: ubuntu-latest
@@ -121,7 +121,7 @@ jobs:
       - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
-      - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs android-native/game-tests/*.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-hub-media-modules.test.cjs tests/aksara-hub-media-streaming.test.cjs tests/aksara-experience-refinement.test.cjs
+      - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-hub-media-modules.test.cjs tests/aksara-hub-media-streaming.test.cjs tests/aksara-experience-refinement.test.cjs tests/aksara-ui-experience-refinement.test.cjs tests/aksara-ui-experience-additions.test.cjs tests/aksara-retired-gaming.test.cjs
 
       - run: node --test tests/aksara-master-v20.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-v101-v170-foundation.test.cjs
       - run: node --test tests/cortex-full-workstation.test.cjs
@@ -192,7 +192,7 @@ jobs:
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
             args+=(-Pkotlin.incremental=false)
           fi
-          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :engine:chess:test :app:assembleDebug "${extra_tasks[@]}"
+          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
       - name: Validate actual Android compiler IR evidence
         if: steps.forge-ir.outputs.enabled == 'true'
         run: |

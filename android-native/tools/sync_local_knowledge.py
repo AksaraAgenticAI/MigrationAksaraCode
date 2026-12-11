@@ -22,7 +22,6 @@ MODULES = {
     "today": "feature/today",
     "privacy": "feature/chat/AksaraPrivacyDataControl.kt",
     "history": "feature/chat/UnifiedHistory.kt",
-    "chess": "feature/chess",
     "liquid_glass": "core/design/AksaraDesign.kt",
     "deep_research": "feature/chat/AksaraDeepResearch.kt",
     "explorer": "feature/chat/AksaraNativeCapabilities.kt",

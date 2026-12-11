@@ -93,8 +93,18 @@ object AksaraTypography {
     private fun variable(id:Int,weight:Int)=Font(id,weight=FontWeight(weight),variationSettings=if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
     val body = FontFamily(listOf(400,450,500,600,650,700).map{variable(R.font.dm_sans,it)})
     val heading = FontFamily(listOf(400,500,600,650,700).map{variable(R.font.space_grotesk,it)})
+    /** Theme- and sampled wallpaper-aware shadow; monochrome surfaces already have stable contrast. */
+    internal fun adaptiveShadow(ink:Color,density:Float=AksaraThemeState.textDensity,wallpaper:Boolean=AksaraThemeState.isDefault,readable:Boolean=false):Shadow? {
+        if(!wallpaper&&!readable)return null
+        if(ink==Color.Unspecified||ink.alpha<=.01f)return null
+        val lightInk=ink.luminance()>=.32f
+        val risk=if(lightInk)AksaraThemeState.wallpaperLuminance else 1f-AksaraThemeState.wallpaperLuminance
+        val strength=if(readable).35f else .20f+.15f*risk.coerceIn(0f,1f)
+        return Shadow(color=(if(lightInk)Color.Black else Color.White).copy(alpha=strength),
+            offset=Offset(0f,density),blurRadius=(if(readable)2f else 1.5f)*density)
+    }
     fun style(size: Float = 14f, line: Float = size * 1.6f, weight: Int = 400, color: Color = AksaraColors.text) = TextStyle(
-        color = color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), textMotion=TextMotion.Animated,
+        color = color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), textMotion=TextMotion.Animated,shadow=adaptiveShadow(color),
         platformStyle = PlatformTextStyle(includeFontPadding = false),lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.None))
 }
 /** Semantic ink is independent of decorative accent and resolves against the active theme. */
@@ -165,9 +175,8 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         else -> color
     }
     val resolved=uiTextColor(ink)
-    val contrastShadow=if(readable||(!locked&&AksaraThemeState.isDefault)) androidx.compose.ui.graphics.Shadow(
-        color=if(resolved.luminance()<.32f) Color.White.copy(alpha=.70f) else Color.Black.copy(alpha=.72f),
-        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=if(readable)2.5f else 1.5f) else null
+    val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
+        wallpaper=!locked&&AksaraThemeState.isDefault,readable=readable)
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
@@ -312,6 +321,9 @@ private val iconPaths = mapOf(
     "arrow-right" to listOf("M5 12h14m-7-7 7 7-7 7"),
     "aksara-provider-arrow" to listOf("M3.5 12h16m-6-6 6 6-6 6"),
     "stop" to listOf("M6 6h12v12H6Z"),
+    "audio-play" to listOf("M8 5l12 7-12 7Z"),
+    "audio-pause" to listOf("M9 5v14M15 5v14"),
+    "audio-confirm" to listOf("M5 12l4 4 10-10"),
     "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
     "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
     "globe" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20Z","M2 12h20","M12 2c-3 3-3 17 0 20","M12 2c3 3 3 17 0 20"),
@@ -337,8 +349,6 @@ private val iconPaths = mapOf(
 
     "novel" to listOf("M3 5c3-1.6 6-1.6 9 .1 3-1.7 6-1.7 9-.1v14c-3-1.6-6-1.6-9 .1-3-1.7-6-1.7-9-.1Z", "M12 5v14", "M6 9h3m6 0h3M6 13h3m6 0h3"),
     // Same 24dp single-stroke language as Home, Studio and Library. No separate icon tiles.
-    "chess-knight" to listOf("M6 21h13", "M7.5 18.5h10l-.8-4.1 2.1-2.4-1.5-3.6-4-4.2-1.4 3.1-4.2 2.6-1.6 5 2.4 1.4Z", "M10.8 10.6h.2"),
-    "crossed-swords" to listOf("M4 4l3.5 1 10.5 10.5M20 20l-5-5", "M20 4l-3.5 1L6 15.5M4 20l5-5", "M3.5 17.5l3 3M17.5 17.5l3 3"),
     "chat" to listOf("M4 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z", "M6 9h9M6 13h6"),
     "research" to listOf("M5 3h10l4 4v4M15 3v4h4M5 3v18h10", "M14.5 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0Z", "m21 20 2 2"),
     "activity" to listOf("M2 12h4l3-7 5 14 3-7h5"),

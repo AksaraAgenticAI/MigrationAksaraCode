@@ -287,21 +287,25 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         }
     }
     // Clock ticks should not recreate expensive date/time format patterns.
-    val dateFormatter=remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy",malay) }
+    val calendarLocale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else malay
+    val dateFormatter=remember(calendarLocale) { DateTimeFormatter.ofPattern("EEE, d MMM yyyy",calendarLocale) }
     val timeFormatter=remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val dateLabel=remember(clock.toLocalDate()) { clock.format(dateFormatter) }
+    val dateLabel=remember(clock.toLocalDate(),calendarLocale) { clock.format(dateFormatter) }
     val calendarDay=clock.toLocalDate()
-    val malaysiaEvent by produceState<String>("Memuat kalendar Malaysia…",feedActive,calendarDay,epoch){
+    val holidaysRepo=remember(context){TodayHolidayRepository(context)}
+    val holidayLocation=dashboard.latestLocation.takeIf{permissionLocation}
+    val holidayLocationUnavailable=uiLabel("Holiday location unavailable","Lokasi cuti belum tersedia")
+    val holidayDataUnavailable=uiLabel("Holiday data unavailable","Data cuti belum tersedia")
+    val malaysiaEvent by produceState<String>("",feedActive,calendarDay,epoch,calendarLocale,holidayLocation?.latitude,holidayLocation?.longitude){
+        value=""
         if(!feedActive)return@produceState
-        val local=withContext(Dispatchers.IO) { MalaysiaCalendarEvents.deviceEvents(context,calendarDay) }
-        val localNext=MalaysiaCalendarEvents.next(local,calendarDay)
-        val feed=if(localNext==null)detailRepo.malaysiaCalendar(force=epoch>0)else null
-        val event=localNext?:MalaysiaCalendarEvents.next(feed?.value.orEmpty(),calendarDay)
-        value=when{
-            event!=null->(if(event.date==calendarDay)"Hari ini: " else event.date.format(DateTimeFormatter.ofPattern("d MMM",malay))+" · ")+event.title.take(56)+(if(feed?.freshness==TodayFreshness.STALE)" · cache" else "")
-            feed?.value==null->"Kalendar Malaysia belum tersedia"
-            else->"Tiada acara akan datang dalam sumber"
-        }
+        val state=holidaysRepo.stateOf(context,holidayLocation)
+        if(state==null){value=holidayLocationUnavailable;return@produceState}
+        val current=holidaysRepo.fetch(calendarDay.year,state)
+        var event=nextStateHoliday(current.entries,calendarDay)
+        if(event==null && current.entries.isNotEmpty())event=nextStateHoliday(holidaysRepo.fetch(calendarDay.year+1,state).entries,calendarDay)
+        value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+it.name}
+            ?:holidayDataUnavailable
     }
     val prayerNow=clock.toLocalTime()
     val countdown=nextPrayer(dashboard.prayer?.value,prayerNow)
@@ -374,7 +378,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             }
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(malaysiaEvent.take(38),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -436,20 +440,21 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         verticalArrangement=Arrangement.SpaceEvenly) {
                         AksaraText(uiLabel("Crypto Market · USD","Pasaran Kripto · USD"),size=12.5f,line=16f,
                             weight=600,color=AksaraUnifiedGlass.primary)
-                        val coins=dashboard.crypto?.value.orEmpty()
-                        if(coins.isEmpty())TodayPending(uiLabel("Prices unavailable.","Harga belum tersedia."))
-                        else coins.take(3).forEach { coin ->
+                        val coins=dashboard.crypto?.value.orEmpty().associateBy{it.symbol}
+                        listOf("BTC","ETH","SOL").forEach { symbol ->
+                            val coin=coins[symbol]
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                 Row(Modifier.weight(1f),
                                     verticalAlignment=Alignment.CenterVertically,
                                     horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    AksaraText(todayCoinGlyph(coin.symbol),size=13f,
+                                    AksaraText(todayCoinGlyph(symbol),size=13f,
                                         line=16f,weight=700,color=todayGold)
-                                    AksaraText(coin.symbol,size=10.5f,line=14f,weight=600)
+                                    AksaraText(symbol,size=10.5f,line=14f,weight=600)
                                 }
-                                AksaraText(money(coin.usd),size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
+                                AksaraText(coin?.usd?.let(::money)?:"—",size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
                                 Spacer(Modifier.width(8.dp))
-                                CryptoChangeText(coin.change24h,Modifier.widthIn(min=40.dp),size=10.4f)
+                                if(coin!=null)CryptoChangeText(coin.change24h,Modifier.widthIn(min=40.dp),size=10.4f)
+                                else AksaraText("—",Modifier.widthIn(min=40.dp).semantics{contentDescription="Price change unavailable"},size=10.4f,color=todayMuted,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             }
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,

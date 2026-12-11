@@ -8,15 +8,13 @@ import org.junit.Test
 
 class P3P4SettingsUiTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Test fun compactHubUsesSharedModalAndOnlyFourDestinations(){
+    @Test fun compactHubUsesSharedModalAndFiveDestinations(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        listOf("Laman Utama","Sastera","Image Generation","Play Station").forEach {
+        listOf("Browser","Sastera","Image Generation","Music Player","Video Editor").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
-        compose.onNodeWithText("Play Station").performClick()
-        compose.onNodeWithText("Chess").assertExists()
     }
 
     @Test fun evaluationBenchmarkIsAvailableBelowMemoryPrivacy() {

@@ -338,6 +338,7 @@ private fun McpInput(
     secret: Boolean = false,
     multiline: Boolean = false
 ) {
+    ProtectSensitiveCapture(secret&&value.isNotBlank())
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AksaraText(label, size = 9.5f, color = AksaraColors.muted)
         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min = if (multiline) 64.dp else 38.dp, max = if (multiline) 112.dp else 54.dp), radius = 10.dp) {

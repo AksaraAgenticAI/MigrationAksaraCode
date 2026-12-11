@@ -16,6 +16,8 @@ import java.io.File
 
 /** Global monochrome appearance tokens shared by every Aksara workspace. */
 internal object AksaraThemeState {
+    var wallpaperLuminance by mutableStateOf(.5f)
+    var textDensity by mutableStateOf(1f)
     var theme by mutableStateOf("default")
         private set
     val isLight:Boolean get()=theme=="light"
@@ -44,7 +46,13 @@ internal data class AksaraWallpaperPhoto(val bitmap:ImageBitmap?=null,val failed
 internal val LocalAksaraWallpaperPhoto=compositionLocalOf { AksaraWallpaperPhoto() }
 @Composable internal fun rememberAksaraWallpaperPhoto(controller:AksaraAppearanceController):AksaraWallpaperPhoto {
     val revision=controller.state.revision
-    val custom=controller.state.wallpaper=="custom"
+    val wallpaper=controller.state.wallpaper
+    val density=androidx.compose.ui.platform.LocalDensity.current.density
+    SideEffect { AksaraThemeState.textDensity=density }
+    LaunchedEffect(controller,wallpaper,revision) {
+        AksaraThemeState.wallpaperLuminance=withContext(Dispatchers.IO){controller.sampleWallpaperLuminance(wallpaper)}
+    }
+    val custom=wallpaper=="custom"
     val cached by produceState(AksaraWallpaperPhoto(),controller,revision,custom) {
         if(!custom){value=AksaraWallpaperPhoto(revision=revision);return@produceState}
         val decoded=withContext(Dispatchers.IO) {
@@ -86,6 +94,38 @@ internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
     private val prefs=app.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE)
     val photo=File(app.filesDir,"aksara_wallpaper.jpg")
+    /** Sample a small grid once per wallpaper revision, never during a frame draw. */
+    fun sampleWallpaperLuminance(id:String):Float=runCatching {
+        val resource=when(id){
+            "moonlight_farewell"->my.aksara.nativeapp.R.drawable.moonlight_farewell
+            "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
+            "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
+            "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
+            "the_opened_heavens"->my.aksara.nativeapp.R.drawable.the_opened_heavens
+            "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
+            "where_shadow_meets_light"->my.aksara.nativeapp.R.drawable.where_shadow_meets_light
+            else->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
+        }
+        fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
+            else BitmapFactory.decodeResource(app.resources,resource,options)
+        val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true;inScaled=false}
+        decode(bounds)
+        require(bounds.outWidth>0&&bounds.outHeight>0)
+        var sample=1
+        while(maxOf(bounds.outWidth,bounds.outHeight)/sample>128)sample*=2
+        val image=decode(BitmapFactory.Options().apply{inSampleSize=sample;inScaled=false;inPreferredConfig=Bitmap.Config.ARGB_8888})
+            ?:return@runCatching .5f
+        try {
+            val values=ArrayList<Float>(64)
+            for(y in 0 until 8)for(x in 0 until 8){
+                val px=((x+.5f)*image.width/8).toInt().coerceIn(0,image.width-1)
+                val py=((y+.5f)*image.height/8).toInt().coerceIn(0,image.height-1)
+                values.add(Color(image.getPixel(px,py)).luminance())
+            }
+            values.sort()
+            values[51]
+        }finally{image.recycle()}
+    }.getOrDefault(.5f)
     private fun persistedColor(key:String):String = if(prefs.getBoolean("color_tokens_v2",false)) {
         prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "F4F7FB"
     } else migratedAppearanceHex(prefs.getString(key,null))
