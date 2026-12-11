@@ -219,5 +219,6 @@ test('Code accepts terminal evidence only from the bound job and admission',()=>
  assert.match(engine,/EngineeringReceiptIdentity\(jobId,if\(test\)"" else session\)/);
  assert.match(engine,/identity\.admit\(row\.optString\("job_id"\),owner,row\.optString\("admission_id"\)\)/);
  assert.match(engine,/identity\.accepts\(row\.optString\("job_id"\),owner,row\.optString\("admission_id"\)\)/);
- assert.match(engine,/!identityFailed&&identity\.accepts\(sid\)&&successfulTurn/);
+ assert.match(engine,/!identityFailed&&identity\.accepts\(sid\)&&terminal&&successfulTurn/);
+ assert.match(engine,/!identity\.ownsSession\(e\.session\)/);
 });
