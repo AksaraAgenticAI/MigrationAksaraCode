@@ -108,19 +108,25 @@ object AksaraSemanticColour {
     val warning get()=if(lightInk)Color(0xFFFFC5A8) else Color(0xFF9A461C)
     val information get()=if(lightInk)Color(0xFFB7D88D) else Color(0xFF456C28)
     private fun ink(light:Long,dark:Long)=if(lightInk)Color(light) else Color(dark)
+    // Keep evidence, availability, progress and selection distinct. Raw IDs stay English.
     fun status(label:String):Color {
         val s=label.trim().lowercase(java.util.Locale.ROOT)
         return when {
-            s in setOf("active","online","connected","verified","completed","completed before stop") || s.endsWith(" online")->success
+            s in setOf("active","online","connected") || s.endsWith(" online")->success
+            s in setOf("verified","completed","completed before stop","saved","transcribed offline","transcribed by groq")->ink(0xFF72D6CB,0xFF176B63)
             s in setOf("ready","standby") || s.endsWith(" ready")->information
-            s=="installed" || s.startsWith("installed ·") || s=="deep reasoning"->ink(0xFF72D6CB,0xFF176B63)
+            s=="installed" || s.startsWith("installed ·")->ink(0xFFA8DCC5,0xFF356E55)
             s=="default"->ink(0xFFE0E0E0,0xFF505050)
-            s in setOf("not installed","setup required","setup","partial / unverified","resource restricted","agent busy")->warning
+            s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout")->warning
+            s in setOf("partial","partial / unverified","degraded")->ink(0xFFF1B899,0xFF86432D)
             s in setOf("evaluating","outcome unknown","interrupted")->ink(0xFFE8A9E9,0xFF85327D)
             s=="downloading" || s.startsWith("downloading ·") || s=="quick thinking"->ink(0xFFF1A9BB,0xFF953950)
-            s in setOf("verifying","autonomous","running","installing","checking","cancelling")->ink(0xFFD8BDEB,0xFF684181)
-            s in setOf("failed","error","offline","private","auth error","degraded","failed before stop","runtime / dependency failure")->error
-            s=="unsupported" || s=="unavailable" || s=="unverified"->ink(0xFFB7B7B7,0xFF666666)
+            s in setOf("verifying","autonomous","running","installing","checking","cancelling","removing","transcribing","transcribing offline","transcribing with groq")||s.startsWith("transcribing offline ·")->ink(0xFFD8BDEB,0xFF684181)
+            s=="deep reasoning"->ink(0xFF80CFC0,0xFF155D55)
+            s in setOf("failed","error","offline","auth error","failed before stop","runtime / dependency failure","misconfigured","backend unreachable")->error
+            s in setOf("private","terhad","privasi")->ink(0xFFE9C1DC,0xFF754366)
+            s in setOf("configured","available / not enabled")->ink(0xFFCDD6A5,0xFF596329)
+            s in setOf("unsupported","unavailable","unverified","unknown","not run","skipped","pending","incoming","cancelled","inactive","off")->ink(0xFFB7B7B7,0xFF666666)
             else->secondary
         }
     }
