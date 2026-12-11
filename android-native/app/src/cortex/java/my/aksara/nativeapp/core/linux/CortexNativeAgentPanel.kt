@@ -70,7 +70,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 Text(name,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.heading)
             }
             AksaraGlassSurface(
-                modifier=Modifier.width(bubbleWidth).then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick={onMenu(value)},onClick={}) else Modifier),
+                modifier=Modifier.width(bubbleWidth).then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel=uiLabel("Message actions","Tindakan mesej"),onLongClick={onMenu(value)},onClick={}) else Modifier),
                 radius=22.dp,
                 shape=bubbleShape,
                 role=LiquidGlassRole.Bubble,
@@ -83,7 +83,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 }
             }
             if(status!=null&&status !in setOf("Completed","Verified"))
-                Text(status,color=uiTextColor(agentMuted),fontSize=10.sp)
+                Text(uiStatusLabel(status),color=uiTextColor(agentMuted),fontSize=10.sp)
         }
     }
 }
@@ -200,8 +200,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text(uiLabel("Close","Tutup"),color=uiAccent())}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts()}){Text(uiLabel("Storage","Storan"),color=uiAccent())}})
     }
     previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null;previewPosition=null},onExport={previewArtifact=null;previewPosition=null;onArtifacts()},initialPosition=previewPosition,onRelated={entry,position->previewPosition=position;previewArtifact=entry.relative})}
-    val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to "Environment Preflight","download" to "Download & SHA256 Verification","extract" to "Binary Extraction","launcher" to "Native Launcher Verification","receipt" to "Installation Receipt")
-        else listOf("preflight" to "Environment Preflight","source" to "Pinned Repository","environment" to "UV & Python Environment","compatibility" to "Native Child Execution","dependencies" to "Python Dependencies","products" to "Native Core & Maintenance","launcher" to "Launcher Verification","receipt" to "Installation Receipt")
+    val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"download" to uiLabel("Download & SHA256 Verification","Muat Turun & Pengesahan SHA256"),"extract" to uiLabel("Binary Extraction","Pengekstrakan Binari"),"launcher" to uiLabel("Native Launcher Verification","Pengesahan Pelancar Native"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
+        else listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"source" to uiLabel("Pinned Repository","Repositori Ditetapkan"),"environment" to uiLabel("UV & Python Environment","Persekitaran UV & Python"),"compatibility" to uiLabel("Native Child Execution","Pelaksanaan Proses Anak Native"),"dependencies" to uiLabel("Python Dependencies","Kebergantungan Python"),"products" to uiLabel("Native Core & Maintenance","Teras Native & Penyelenggaraan"),"launcher" to uiLabel("Launcher Verification","Pengesahan Pelancar"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
     val completed=stages.count{s.stages[it.first]=="completed"}
     val scroll=rememberScrollState()
     val scrollScope=rememberCoroutineScope()
@@ -249,9 +249,9 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             HorizontalDivider(color=agentEdge)
             Text(when(request.operation){"install"->uiLabel("Install / Repair Agent","Pasang / Baiki Agent");"test"->uiLabel("Verify Provider Inference","Sahkan Inferens Provider");else->uiLabel("Approve Agent Execution","Luluskan Pelaksanaan Agent")},color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=15.sp)
             Text(when(request.operation){
-                "install"->"Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan."
-                "test"->"Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan."
-                else->"Agent menggunakan provider dan permission polisi asal. Ia boleh menjalankan tools atau mengubah fail; workspace bukan sandbox tambahan. Caj provider mungkin berlaku. Tiada auto-approval atau bypass ditambah."
+                "install"->uiLabel("Install or repair the official agent and required Ubuntu dependencies. Internet and storage are required; existing profiles are preserved.","Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan.")
+                "test"->uiLabel("One real inference through the same bridge as chat, using the selected model/provider. Provider quota or charges may apply.","Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan.")
+                else->uiLabel("The agent uses the original provider and permission policy. It can run tools or modify files; the workspace is not an additional sandbox. Provider charges may apply. No auto-approval or bypass is added.","Agent menggunakan provider dan permission polisi asal. Ia boleh menjalankan tools atau mengubah fail; workspace bukan sandbox tambahan. Caj provider mungkin berlaku. Tiada auto-approval atau bypass ditambah.")
             },color=uiTextColor(agentText),fontSize=12.sp)
             if(request.prompt.isNotEmpty())Text(request.prompt.take(1800),color=uiTextColor(agentText),fontSize=12.sp)
             if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)

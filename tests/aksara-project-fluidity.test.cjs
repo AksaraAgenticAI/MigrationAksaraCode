@@ -68,7 +68,7 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
  const a=read(cortex+"CortexNativeAgentPanel.kt");
  assert.match(a,/Python · reported/);
  assert.match(a,/stage timings are not reported separately/);
- assert.match(a,/reportedPython \?: "Not reported"/);
+ assert.match(a,/reportedPython \?: uiLabel\("Not reported","Tidak dilaporkan"\)/);
 });
 
 test("Ocean optical material controls glare without altering wallpaper",()=>{

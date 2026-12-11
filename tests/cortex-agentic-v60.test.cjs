@@ -52,7 +52,7 @@ test('execution requires confirmation; native credentials are not regular model 
 test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(engine,/dir.canonicalFile.parentFile==base/);
  assert.match(engine,/Files.isSymbolicLink/);
- assert.match(panel,/Text\("\$completed \/ \$\{stages\.size\} stages"/);
+ assert.match(panel,/Text\("\$completed \/ \$\{stages\.size\} "\s*\+\s*uiLabel\("stages","tahap"\)/);
  assert.match(panel,/LinearProgressIndicator\(progress=\{completed\.toFloat\(\)\/stages\.size\}/);
  assert.match(panel,/completed=stages.count\{s.stages\[it.first\]=="completed"\}/);
  assert.match(controller,/event.type=="stage"\)s.stages\+\(event.label to event.text\)/);
@@ -230,4 +230,13 @@ test('Code and Chat share owned process tracking without crossing cancellation s
  assert.match(engine,/AutonomousProcessSupervisor\.releaseWithGrace\(running,10\)/);
  assert.match(ownership,/processes\.values\.filter\{it\.owner=="chat"\}/);
  assert.match(engine,/out\.length\(\)>8L\*1024\*1024/);
+});
+
+test('Cortex installation and consent labels follow the active locale without changing evidence',()=>{
+ assert.match(panel,/uiLabel\("Environment Preflight","Semakan Awal Persekitaran"\)/);
+ assert.match(panel,/uiLabel\("The agent uses the original provider and permission policy\./);
+ assert.match(panel,/onLongClickLabel=uiLabel\("Message actions","Tindakan mesej"\)/);
+ assert.match(panel,/Text\(uiStatusLabel\(status\)/);
+ assert.match(panel,/workspace is not an additional sandbox/);
+ assert.match(panel,/No auto-approval or bypass is added/);
 });
