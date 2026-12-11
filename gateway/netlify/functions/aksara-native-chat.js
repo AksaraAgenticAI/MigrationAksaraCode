@@ -74,7 +74,7 @@ function validate(p){
  // Full text context requires explicit consent from the updated client. Older clients retain reduced-context behavior. Private context stays excluded from public tools and cross-review.
  const contextFallback=p.contextFallback===true&&n.contextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
  const safeContextFallback=p.contextFallback===true&&n.safeContextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&privateContext&&!contextFallback&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
- const imageFallback=!skillContext&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:PRIVATE.test(q),format:n.format,consent:p.imageFallbackConsent===true});
+ const imageFallback=!skillContext&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:PRIVATE.test(q),format:visionSearch?"default":n.format,consent:p.imageFallbackConsent===true});
  const documentFallback=p.documentFallbackConsent===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&!episode&&!skillContext&&!media.length&&!files.length&&!!doc&&typeof p.documentText==="string"&&p.documentText.length<=40000&&!PRIVATE.test(doc);
  const providers=imageFallback?["gemini",...requested.filter(id=>Potential.imageProvider(id))].filter((id,i,a)=>a.indexOf(id)===i):privateContext&&!contextFallback&&!safeContextFallback&&!documentFallback?["gemini"]:requested;
  if(!providers.length)throw fail(400,"Tiada provider native dipilih.");
@@ -460,7 +460,7 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
 const nativeHandoff=new Set(["studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research"]);
 function handoff(decision){return {reply:"Laluan modul native dikenal pasti; pelaksanaan belum disahkan.",provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision};}
 
-async function cameraVisionSearch(r,signal,deadline,searchEnabled=true){
+async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
  const system=[
   "You are the visual analysis stage of Aksara Camera Vision.",
   "Inspect the user-provided image and identify only the main publicly searchable object, product, landmark, artwork, plant, animal, document subject or other non-sensitive subject.",
@@ -473,9 +473,21 @@ async function cameraVisionSearch(r,signal,deadline,searchEnabled=true){
  const visionRequest={...r,history:[],files:[],doc:"",documentName:"",notes:"",summary:"",episode:"",ideas:[],
   purpose:"chat",task:"technical",effort:"medium",format:"json",outputBudget:500,imageFallback:false,
   search:false,url:null,publicQuery:null,webQuery:"",privateContext:true};
- const analysis=await gemini(visionRequest,system,prompt,[],{signal,deadline,firstBudget:9000});
- let parsed;
- try{parsed=JSON.parse(analysis.reply);}catch(_){throw fail(502,"Analisis visual tidak memulangkan format yang sah.");}
+ const configured=r.imageFallback?r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:Potential.imageProvider(id)&&Router.configured(ai).some(p=>p.id===id)):["gemini"];
+ const order=r.imageFallback?Runtime.order(configured,"medium",Date.now(),r.preferred,"technical"):configured;
+ let analysis=null,parsed=null;
+ for(const [index,id] of order.entries()){
+  if(signal?.aborted)throw new DOMException("Stopped","AbortError");
+  const remaining=deadline-Date.now();if(remaining<800)break;
+  try{
+   const result=id==="gemini"?await gemini(visionRequest,system,prompt,[],{signal,deadline,firstBudget:Math.min(9000,providerWindow(remaining,order.length-index-1))}):await Router.complete({system,question:prompt,history:[],mediaImages:r.media,only:[id],cloudflareAI:ai,nativeTransport:true,format:"json",maxTokens:500,reasoningLevel:"medium",task:"technical",deadline,timeoutMs:Math.min(9000,providerWindow(remaining,order.length-index-1)),signal});
+   if(!result?.reply)continue;
+   const value=JSON.parse(result.reply);
+   if(typeof value?.visualSummary!=="string"||typeof value?.searchQuery!=="string")continue;
+   analysis=result;parsed=value;break;
+  }catch(e){if(signal?.aborted||e?.name==="AbortError")throw e;}
+ }
+ if(!analysis||!parsed)throw fail(502,"No eligible vision route returned a valid observation.");
  const visualSummary=boundedText(parsed.visualSummary,900);
  const searchQuery=boundedText(parsed.searchQuery,160).trim();
  if(!Potential.safePublicQuery(searchQuery)){
@@ -545,7 +557,7 @@ async function handler(event){
  if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,"Semantik dimatikan oleh pemilik.");return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:"Semantik native tidak tersedia."});}finally{control.close();}}
  if(r.visionSearch){
   try{
-   const result=await cameraVisionSearch(r,control.signal,deadline,flags.researchEnabled&&flags.toolExecutionEnabled);
+   const result=await cameraVisionSearch(r,control.signal,deadline,flags.researchEnabled&&flags.toolExecutionEnabled,ai);
    return response(200,{...result,evidenceProfile:Evidence.summarize(result)});
   }catch(e){return response(e.status||502,{error:e.status?e.message:"Camera Vision Search tidak berjaya. Imej tidak dihantar kepada enjin carian."});}
   finally{control.close();}

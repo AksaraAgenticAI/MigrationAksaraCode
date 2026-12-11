@@ -35,3 +35,11 @@ test("speech disconnect recovery is bounded and never silently opts into system 
  assert.match(v,/timeout\?\.let\(handler::removeCallbacks\)/);
  assert.match(v,/allowSystemRecognition=true,onResult=request.callback/);
 });
+
+test("voice and session overlays retain actual parent; routine notices reuse island",()=>{
+ const s=read("feature/chat/AksaraScreen.kt");
+ assert.match(s,/if\(value in voiceRoutes&&overlay !in voiceRoutes\)voiceParent=overlay/);
+ assert.match(s,/->voiceParent\.also\{voiceParent=null\}/);
+ assert.match(s,/->sessionsParent\.also\{sessionsParent=null\}/);
+ assert.doesNotMatch(s,/android\.widget\.Toast\.makeText/);
+});

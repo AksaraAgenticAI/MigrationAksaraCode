@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import my.aksara.nativeapp.core.design.uiLabel
 
 /** No raw prompt or credential data in ephemeral presentation state. */
-internal enum class WorkspaceNoticeKind { SESSION_RESTORED, RESPONSE_RECOVERED, RESPONSE_STOPPED, RESPONSE_INTERRUPTED, MESSAGE_REMOVED, UNDO_UNAVAILABLE }
+internal enum class WorkspaceNoticeKind { SESSION_RESTORED, RESPONSE_RECOVERED, RESPONSE_STOPPED, RESPONSE_INTERRUPTED, MESSAGE_REMOVED, UNDO_UNAVAILABLE, ARCHIVE_EXPORTED, ARCHIVE_IMPORTED, AUDIO_UNAVAILABLE, ATTACHMENTS_PENDING, DRAFT_SAVE_FAILED, SESSION_BUSY }
 internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:Long){
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
 }
@@ -15,6 +15,12 @@ internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:L
     WorkspaceNoticeKind.RESPONSE_INTERRUPTED->uiLabel("Response interrupted","Respons terganggu")
     WorkspaceNoticeKind.MESSAGE_REMOVED->uiLabel("Message removed locally","Mesej dipadam setempat")
     WorkspaceNoticeKind.UNDO_UNAVAILABLE->uiLabel("Undo unavailable","Buat asal tidak tersedia")
+    WorkspaceNoticeKind.ARCHIVE_EXPORTED->uiLabel("Archive exported","Arkib dieksport")
+    WorkspaceNoticeKind.ARCHIVE_IMPORTED->uiLabel("Sessions imported","Sesi diimport")
+    WorkspaceNoticeKind.AUDIO_UNAVAILABLE->uiLabel("Audio unavailable","Audio tidak tersedia")
+    WorkspaceNoticeKind.ATTACHMENTS_PENDING->uiLabel("Finish or remove pending attachments","Selesaikan atau buang lampiran tertunda")
+    WorkspaceNoticeKind.DRAFT_SAVE_FAILED->uiLabel("Draft not saved; session kept","Draf tidak disimpan; sesi dikekalkan")
+    WorkspaceNoticeKind.SESSION_BUSY->uiLabel("Session is busy","Sesi sedang sibuk")
 }
 
 /** The offer expires independently of rendering. The VM must separately match its active request ID. */

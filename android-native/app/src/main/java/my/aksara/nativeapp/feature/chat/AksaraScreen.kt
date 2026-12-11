@@ -196,7 +196,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         it.write(plain.toByteArray(Charsets.UTF_8))
                     } ?: error("Fail eksport tidak boleh dibuka.")
                 }
-                android.widget.Toast.makeText(context,"Arkib JSON dieksport. Simpan fail ini secara peribadi.",android.widget.Toast.LENGTH_LONG).show()
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_EXPORTED)
             } catch(e:Exception) { attachmentError="Eksport gagal: "+(e.message?:"cuba lagi") }
         }
     }
@@ -220,7 +220,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     } ?: error("Fail import tidak boleh dibuka.")
                 }
                 val count=vm.importSessions(data)
-                android.widget.Toast.makeText(context,"$count sesi berjaya diimport. Buka Arkib Sesi.",android.widget.Toast.LENGTH_LONG).show()
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_IMPORTED)
             } catch(e:Exception) { attachmentError="Import gagal: "+(e.message?:"format tidak sah") }
         }
     }
@@ -730,6 +730,8 @@ const val WelcomeText = "Good to see you, curious mind."
     var messageActions by remember { mutableStateOf<List<MessageContextAction>>(emptyList()) }
     var messageActionId by remember { mutableStateOf<String?>(null) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
+    var voiceParent by remember { mutableStateOf<String?>(null) }
+    var sessionsParent by remember { mutableStateOf<String?>(null) }
     var literarySearchId by rememberSaveable { mutableIntStateOf(-1) }
     var composerThinkingOpen by remember { mutableStateOf(false) }
     var composerThinkingClosing by remember { mutableStateOf(false) }
@@ -843,7 +845,7 @@ const val WelcomeText = "Good to see you, curious mind."
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("reading.mode","idle");NativeRuntimeBus.publish("microphone.capture","idle")}}
     DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
-    LaunchedEffect(listen.error){listen.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()}}
+    LaunchedEffect(listen.error){if(listen.error!=null)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.AUDIO_UNAVAILABLE)}
     LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(listen,listenLifecycle){
@@ -1009,6 +1011,9 @@ const val WelcomeText = "Good to see you, curious mind."
         }
         if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();listen.stop();listeningMode=false}
         if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
+        val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")
+        if(value in voiceRoutes&&overlay !in voiceRoutes)voiceParent=overlay
+        if(value=="memory-session-manager")sessionsParent=overlay
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
         overlay = value
@@ -1036,6 +1041,8 @@ const val WelcomeText = "Good to see you, curious mind."
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
+            "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
+            "memory-session-manager"->sessionsParent.also{sessionsParent=null}
             else->null
         }
     }
@@ -1258,7 +1265,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                             val text=heldResult
                                             if(text!=null){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}
                                             else if(speech.owner=="hold")speech.finish()
-                                            else{speech.error?.let{android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show()};holdRequested=false;holdReleased=false}
+                                            else{speech.error?.let{NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.AUDIO_UNAVAILABLE)};holdRequested=false;holdReleased=false}
                                         }else{speech.cancel();heldResult=null;holdRequested=false;holdReleased=false}
                                     }){open("voice-menu")}
                                     
@@ -1327,12 +1334,12 @@ const val WelcomeText = "Good to see you, curious mind."
                             jumpScope.launch {
                                 try {
                                     if(attachmentLoading || attachmentName!=null || pluginLoading) {
-                                        android.widget.Toast.makeText(context,"Finish or remove pending attachments first.",android.widget.Toast.LENGTH_SHORT).show()
+                                        NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ATTACHMENTS_PENDING)
                                     } else if(draft.isNotBlank()&&!onSaveDraft(draft)) {
-                                        android.widget.Toast.makeText(context,"Draft could not be saved. Current session kept.",android.widget.Toast.LENGTH_SHORT).show()
+                                        NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.DRAFT_SAVE_FAILED)
                                     } else if(onNewSession()) {
                                         draft="";editingId=null;pendingTutorialDraft=null;pendingJumpId=null;highlightedMessageId=null;selectedResponseId=null;autoFollow=true;overlay=null
-                                    } else android.widget.Toast.makeText(context,"Session is busy. Try again.",android.widget.Toast.LENGTH_SHORT).show()
+                                    } else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.SESSION_BUSY)
                                 } finally {startingNewSession=false}
                             }
                         }

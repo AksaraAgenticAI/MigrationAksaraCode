@@ -1153,7 +1153,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
                         { observation ->
-                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.isEmpty()&&
+                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it=="consented_image_fallback"}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
                                 ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen)else null
                             if(handoff==null)observation else try{

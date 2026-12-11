@@ -716,3 +716,12 @@ test("optional diagnostic failure preserves a completed response and independent
  const allowed=G.validate(req({media,nativePlan,imageFallbackConsent:true}));
  if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false"){assert.equal(allowed.imageFallback,true);assert.deepEqual(allowed.providers,["gemini","openrouter"]);}
  });
+
+ test("camera vision search inherits authorized vision admission, not ordinary JSON exemption",()=>{
+ const nativePlan={purpose:"chat",task:"technical",effort:"medium",providers:["gemini","openrouter"],visionSearch:true,format:"json"};
+ const media=[{mimeType:"image/png",data:"AAAA"}];
+ const input={question:"CAMERA_VISION_SEARCH: Identify the public object",media,nativePlan,cameraVisionSearch:true};
+ assert.equal(G.validate(req(input)).imageFallback,false);
+ if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
+ assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);
+ });
