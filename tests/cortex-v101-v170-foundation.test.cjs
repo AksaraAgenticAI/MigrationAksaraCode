@@ -332,7 +332,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(artifact.includes('TextRange(offset)'));
  assert.ok(!artifact.includes('0xFFDFC18B'));
  assert.ok(!artifact.includes('AksaraUnifiedGlass.accent'));
- assert.ok(artifact.includes('The original file is unchanged'));
+ assert.ok(artifact.includes('Save Copy creates a separate revision. Save Original requires confirmation and unchanged source.'));
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
@@ -584,12 +584,31 @@ test('Explicit personal image edit uses one validated local attachment and the e
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
  const input=read(root+'feature/chat/AutonomousInlineInput.kt');
  assert.ok(wire.includes('https://api.openai.com/v1/images/edits'));
- assert.ok(wire.includes('require(task.edit==(image!=null)'));
+ assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
  assert.ok(wire.includes('.addFormDataPart("image","input."+extension'));
  assert.ok(wire.includes('image.bytes.toRequestBody'));
- assert.ok(runner.includes('val paidEdit=requested.personalMedia?.edit==true'));
+ assert.ok(runner.includes('val paidEdit=requested.personalMedia?.requiresImage==true'));
  assert.ok(input.includes('require(rows.length()==1)'));
  assert.ok(artifact.includes('personalEditImage()'));
  assert.ok(artifact.includes('finally{image?.bytes?.fill(0)}'));
+ assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
+});
+
+test('Both engineering backends can resume only a locally recorded workspace session without dispatch',()=>{
+ assert.ok(controller.includes('fun workspaceSessions(slot:CortexSlot)'));
+ assert.ok(controller.includes('it.workspace==current.workspace'));
+ assert.ok(controller.includes('workspaceSessions(slot).none{it.session==session}'));
+ assert.ok(controller.includes('settings(slot,current.workspace,current.mode,current.model,current.provider,session)'));
+ assert.ok(panel.includes('controller.resumeWorkspaceSession(slot,turn.session)'));
+ assert.ok(panel.includes('controller.inspect(slot,"tools")'));
+});
+test('Gemini reference image generation shares paid single-post and image input contracts',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const wire=read(root+'core/network/PersonalMediaWire.kt'),core=read(root+'feature/chat/AutonomousCore.kt');
+ assert.ok(core.includes('premiumanimate'));
+ assert.ok(wire.includes('referenceVideo=mode=="premiumanimate"'));
+ assert.ok(wire.includes('Base64.getEncoder().encodeToString(image.bytes)'));
+ assert.ok(wire.includes('val requiresImage get()=edit||referenceVideo'));
+ assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });

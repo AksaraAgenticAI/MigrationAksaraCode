@@ -135,6 +135,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun selectWorkspace(slot:CortexSlot,name:String){val s=state(slot);settings(slot,name,s.mode,s.model,s.provider,"")}
     fun resumeSession(slot:CortexSlot,id:String){val s=state(slot);settings(slot,s.workspace,s.mode,s.model,s.provider,id)}
+    /** Only display-cache sessions already bound to this engine and workspace are offered here.
+     * Selecting a session changes the existing route; it does not dispatch, replay or switch providers. */
+    fun workspaceSessions(slot:CortexSlot):List<CortexNativeTurn>{
+        val current=state(slot)
+        return current.turns.asReversed().filter{it.workspace==current.workspace&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(it.session)}
+            .distinctBy{it.session}.take(40)
+    }
+    fun resumeWorkspaceSession(slot:CortexSlot,session:String):Boolean{
+        val current=state(slot)
+        if(workspaceSessions(slot).none{it.session==session})return false
+        return settings(slot,current.workspace,current.mode,current.model,current.provider,session)
+    }
     fun settings(slot:CortexSlot,workspace:String,mode:String,model:String,provider:String,session:String):Boolean {
         if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(!Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))return false

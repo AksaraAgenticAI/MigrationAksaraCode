@@ -148,6 +148,7 @@ internal object AutonomousWorkspace {
             append(if(cortex)"Cortex Ubuntu: " else "Kali: ").append(if(installed)"installed" else "not installed").append("\n")
             append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
             append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
+            append("Explicit paid media, matching BYOK/Hybrid credential required; no automatic fallback or replay: /agent run premiumimage: MODEL SIZE QUALITY: prompt; /agent run premiumedit: MODEL SIZE QUALITY: prompt (one image); /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt; /agent run premiumanimate: same video parameters (one image); /agent run recovervideo: LOCAL_TASK_UUID (read-only recovery when a receipt exists). Reference attachment is sent only to the selected provider. Provider entitlement and real response remain unverified.\n")
             append("Commands: /agent status · /agent skills · /agent run project: task · /agent run team: task · /agent projects · /agent projectresume: ID")
         }
     }

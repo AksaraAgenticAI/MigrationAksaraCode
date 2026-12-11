@@ -55,8 +55,8 @@ internal object ChatAutonomousTurnRunner {
                 val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&!hasInlineMediaOrUploads
                 val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
                 val deterministic=requested.personalMedia==null&&requested.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(requested.objective)
-                val paidEdit=requested.personalMedia?.edit==true
-                if(paidEdit)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local image for the explicitly authorized paid edit."}
+                val paidEdit=requested.personalMedia?.requiresImage==true
+                if(paidEdit)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local image for the explicitly authorized paid media operation."}
                 if(requested.personalMedia!=null&&!paidEdit)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
                 val binaryProject=localInput!=null&&(paidEdit||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
                 if(deterministic)require(binaryProject){"Attach local input; cloud file receipts are not supported for native execution."}

@@ -24,7 +24,7 @@ internal object PersonalMediaArtifact {
         val tool=if(task.video)"autonomous.premium.video" else if(task.edit)"autonomous.premium.image_edit" else "autonomous.premium.image"
         emit(tool,"running")
         val started=android.os.SystemClock.elapsedRealtime()
-        val image=if(task.edit)requireNotNull(inlineInput){"Attach one image."}.personalEditImage() else null
+        val image=if(task.requiresImage)requireNotNull(inlineInput){"Attach one image."}.personalEditImage() else null
         val bytes=try{if(recovery!=null)api.recoverPersonalMedia(task,recovery) else api.generatePersonalMedia(task,beforePost,onReceipt,image)}finally{image?.bytes?.fill(0)}
         try{
             currentCoroutineContext().ensureActive()

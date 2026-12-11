@@ -105,7 +105,7 @@ import kotlinx.coroutines.*
 import java.io.File
 
 private val red get() = AksaraThemeState.foreground
-private val gold get() = AksaraUnifiedGlass.accent
+private val gold get() = AksaraUnifiedGlass.primary
 private val pale get() = AksaraUnifiedGlass.primary
 private val muted get() = AksaraUnifiedGlass.secondary
 private val green get() = AksaraUnifiedGlass.ready
@@ -738,9 +738,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot)
                 Spacer(Modifier.weight(1f))
                 if(!mainSelected && vm.raw(selectedSlot)) {
-                    Text("Native UI",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
-                    if(vm.rawActive(selectedSlot)) Text("Stop",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
-                    else Text("Relaunch",color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                    Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
+                    if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
+                    else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
                 }
                 if(mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
             }
@@ -764,7 +764,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     } else {
                         Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(pale),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
-                        if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text("Try Again",color=uiAccent()) }
+                        if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text(uiLabel("Try Again","Cuba Lagi"),color=uiAccent()) }
                     }
                 }
             }
@@ -832,7 +832,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Text(message.slot.label,color=uiTextColor(pale))
             message.status?.let{Text(it,color=uiTextColor(pale))}
             message.expectedTurn?.completedAtMs?.let{Text(java.time.Instant.ofEpochMilli(it).toString(),color=uiTextColor(pale))}
-            Text("Delete local copy affects only the encrypted display cache, not the engine session.",color=uiTextColor(pale),fontSize=11.sp)
+            Text(uiLabel("Delete local copy affects only the encrypted display cache, not the engine session.","Padam salinan tempatan hanya menjejaskan cache paparan disulitkan, bukan sesi engine."),color=uiTextColor(pale),fontSize=11.sp)
         }
     }
     else if(dialog.isNotEmpty() && browserRequest==null) CortexModal(
@@ -901,12 +901,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                                     modifier=Modifier.size(42.dp)
                                 )
                             }
-                            AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.gold)
+                            AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
                             AksaraText("RUNTIME ENVIRONMENT",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
                             AksaraText("The Core Behind Execution.",size=14f,weight=650)
                             AksaraText("A runtime environment supporting Aksara's system operations and integrated components.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
                             Spacer(Modifier.height(2.dp))
-                            AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraColors.gold)
+                            AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)
                         }
                     }
                 }
@@ -914,21 +914,21 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Text("Select an item to paste into " + selectedSlot.label,
                             color=uiTextColor(muted),fontSize=10.sp,modifier=Modifier.weight(1f))
-                        if(clipboardItems.isNotEmpty()) TextButton(onClick={confirmClearClipboard=true}) { Text("Clear",color=uiAccent()) }
+                        if(clipboardItems.isNotEmpty()) TextButton(onClick={confirmClearClipboard=true}) { Text(uiLabel("Clear","Kosongkan"),color=uiAccent()) }
                     }
                     if(confirmClearClipboard) {
-                        Text("Clear all clipboard items?",color=uiTextColor(pale),fontSize=12.sp)
+                        Text(uiLabel("Clear all clipboard items?","Kosongkan semua item papan klip?"),color=uiTextColor(pale),fontSize=12.sp)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-                            TextButton(onClick={confirmClearClipboard=false}) { Text("Cancel",color=uiTextColor(muted)) }
+                            TextButton(onClick={confirmClearClipboard=false}) { Text(uiLabel("Cancel","Batal"),color=uiTextColor(muted)) }
                             TextButton(onClick={
                                 CortexClipboardHistory.clear()
                                 inputPreferences.edit().remove("clipboard_history").apply()
                                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", ""))
                                 clipboardItems=emptyList()
                                 confirmClearClipboard=false
-                            }) { Text("Confirm Clear",color=uiAccent()) }
+                            }) { Text(uiLabel("Confirm Clear","Sahkan Kosongkan"),color=uiAccent()) }
                         }
-                    } else if(clipboardItems.isEmpty()) Text("Clipboard empty",color=uiTextColor(muted),fontSize=12.sp)
+                    } else if(clipboardItems.isEmpty()) Text(uiLabel("Clipboard empty","Papan klip kosong"),color=uiTextColor(muted),fontSize=12.sp)
                     else {
                         Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             clipboardItems.forEachIndexed { index,item ->
@@ -936,7 +936,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                                     Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                         Text("Clipboard " + (index+1),color=uiAccent(),fontSize=9.sp)
                                         Text(item,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                                        Text("Tap to paste · not sent",color=uiTextColor(muted),fontSize=9.sp)
+                                        Text(uiLabel("Tap to paste · not sent","Tekan untuk tampal · belum dihantar"),color=uiTextColor(muted),fontSize=9.sp)
                                     }
                                 }
                             }
@@ -973,11 +973,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                     Text(outputSlot.label,color=uiAccent(),fontSize=12.sp)
                     val output=savedOutput
-                    if(transcriptBusy)Text("Loading…",color=uiTextColor(muted),fontSize=11.sp)
+                    if(transcriptBusy)Text(uiLabel("Loading…","Memuatkan…"),color=uiTextColor(muted),fontSize=11.sp)
                     else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=uiTextColor(muted),fontSize=11.sp)
                     else {
                         Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(muted),fontSize=10.sp)
-                        if(output.truncated)Text("Latest 65,536 characters",color=uiTextColor(muted),fontSize=10.sp)
+                        if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(muted),fontSize=10.sp)
                         androidx.compose.foundation.text.selection.SelectionContainer {
                             Text(output.text,color=uiTextColor(pale),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)),fontSize=11.sp)
                         }
@@ -1082,7 +1082,7 @@ private fun CortexStorageBrowser(
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
             error!=null -> Text(error.orEmpty(),color=uiTextColor(pale),fontSize=13.sp)
-            listing?.entries.isNullOrEmpty() -> Text("Folder kosong.",color=uiTextColor(pale),fontSize=13.sp)
+            listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(pale),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
@@ -1098,15 +1098,15 @@ private fun CortexStorageBrowser(
                         }
                     }
                 }
-                if(listing?.truncated==true) Text("500 entri pertama. Buka subfolder untuk melihat fail lain.",color=uiAccent(),fontSize=11.sp)
+                if(listing?.truncated==true) Text(uiLabel("First 500 entries. Open subfolders to see other files.","500 entri pertama. Buka subfolder untuk melihat fail lain."),color=uiAccent(),fontSize=11.sp)
             }
         }
         val file = selected
         if(file!=null && !loading) {
             Text("Selected: " + file.name,color=uiTextColor(pale),fontSize=12.sp,maxLines=2)
-            if(file.bytes > 256L*1024*1024) Text("Had eksport 256 MiB.",color=uiAccent(),fontSize=12.sp)
-            TextButton(onClick={previewPosition=null;preview=file}){Text("Open / Preview",color=uiAccent())}
-            if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text("Attach to Chat",color=uiAccent())}
+            if(file.bytes > 256L*1024*1024) Text(uiLabel("Export limit 256 MiB.","Had eksport 256 MiB."),color=uiAccent(),fontSize=12.sp)
+            TextButton(onClick={previewPosition=null;preview=file}){Text(uiLabel("Open / Preview","Buka / Pratonton"),color=uiAccent())}
+            if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiAccent())}
         }
     }
 }
@@ -1177,7 +1177,7 @@ private fun CortexEngineSelector(
                     verticalArrangement=Arrangement.spacedBy(3.dp)
                 ) {
                     Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text("Automatic",color=uiTextColor(pale),fontSize=12.sp,fontWeight=if(automatic)FontWeight.SemiBold else FontWeight.Medium)
+                        Text(uiLabel("Automatic","Automatik"),color=uiTextColor(pale),fontSize=12.sp,fontWeight=if(automatic)FontWeight.SemiBold else FontWeight.Medium)
                     }
                     CortexSlot.entries.forEach { slot ->
                         val selected=!automatic&&slot==selectedSlot
@@ -1477,7 +1477,7 @@ private fun CortexTutorialLibrary() {
                         }
                     }
                 }
-                if(matches.isEmpty()) item { Text("No matching tutorials.",color=uiTextColor(pale),fontSize=11.sp,modifier=Modifier.padding(12.dp)) }
+                if(matches.isEmpty()) item { Text(uiLabel("No matching tutorials.","Tiada tutorial sepadan."),color=uiTextColor(pale),fontSize=11.sp,modifier=Modifier.padding(12.dp)) }
             }
         }
     } else {
@@ -1570,7 +1570,7 @@ internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
 private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,overlayReady:Boolean?,metrics:CortexMetrics?) {
     val context=LocalContext.current
     val m=metrics
-    if(m==null) Text("Menunggu bacaan runtime…",color=uiTextColor(muted),fontSize=12.sp)
+    if(m==null) Text(uiLabel("Waiting for runtime readings…","Menunggu bacaan runtime…"),color=uiTextColor(muted),fontSize=12.sp)
     else {
         CortexMeter("Aksara App CPU",m.cpu)
         CortexMeter("Device RAM",m.memory)
@@ -1729,10 +1729,10 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }
     }
-    if(runtime!="Ready") {Text("Initialize Ubuntu sebelum mengurus packages.",color=uiTextColor(muted),fontSize=12.sp);return}
+    if(runtime!="Ready") {Text(uiLabel("Initialize Ubuntu before managing packages.","Initialize Ubuntu sebelum mengurus packages."),color=uiTextColor(muted),fontSize=12.sp);return}
     val inventory=versions
-    Text("Developer Environment",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(issue) Text("Inventory tidak tersedia. Buka semula dialog untuk cuba lagi.",color=uiAccent(),fontSize=11.sp)
+    Text(uiLabel("Developer Environment","Persekitaran Pembangun"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
+    if(issue) Text(uiLabel("Inventory unavailable. Reopen the dialog to retry.","Inventory tidak tersedia. Buka semula dialog untuk cuba lagi."),color=uiAccent(),fontSize=11.sp)
     if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
     if(selected==null) {
         for(group in cortexPackageGroups) {
@@ -1750,7 +1750,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         if(inventory==null || cortexPackageGroups.any{g->g.packages.any{inventory?.containsKey(it)!=true}}) CortexModalAction("Install All Developer Tools","package"){command(CortexPreviewRuntime.packageCommand)}
     } else {
         val group=selected!!
-        TextButton(onClick={selected=null}){Text("Back to Packages",color=uiAccent())}
+        TextButton(onClick={selected=null}){Text(uiLabel("Back to Packages","Kembali ke Pakej"),color=uiAccent())}
         Text(group.name,color=uiAccent(),fontSize=14.sp,fontFamily=FluidityTypography.heading)
         CortexSearchField(query,{query=it})
         group.packages.filter{it.contains(query,true)}.forEach{pkg->
@@ -1783,8 +1783,8 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
             catch(e:CancellationException){throw e}catch(_:Exception){account="Verification Failed"}finally{busy=false}
         }
     }
-    Text("Connection Status",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text("Initialize Ubuntu dahulu.",color=uiTextColor(muted),fontSize=12.sp);return}
+    Text(uiLabel("Connection Status","Status Sambungan"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
+    if(runtime!="Ready"){Text(uiLabel("Initialize Ubuntu first.","Initialize Ubuntu dahulu."),color=uiTextColor(muted),fontSize=12.sp);return}
     for((key,label) in listOf("git" to "Git Runtime","gh" to "GitHub CLI","auth" to "Authentication","helper" to "Credential Helper","ssh" to "SSH Client")) {
         val value=local[key] ?: "Checking"
         CortexStatusLine(label,value,if(value in setOf("Configured","Detected")) green else muted)
@@ -1823,8 +1823,8 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
             }catch(e:CancellationException){throw e}catch(_:Exception){exit=70}finally{running=false}
         }
     }
-    Text("Runtime Health Diagnostics",color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text("Runtime belum Ready.",color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","refresh",recheck);return}
+    Text(uiLabel("Runtime Health Diagnostics","Diagnostik Kesihatan Runtime"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
+    if(runtime!="Ready"){Text(uiLabel("Runtime is not ready.","Runtime belum Ready."),color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","refresh",recheck);return}
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
     if(checks.isEmpty()) {
@@ -1861,7 +1861,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         }
     }
     if(exit!=null) CortexStatusLine("Diagnostic Result",if(exit==0) "Completed" else "Exit $exit",if(exit==0)green else gold)
-    if(running) TextButton(onClick={request=0;running=false;exit=null}){Text("Cancel Diagnostics",color=uiAccent())}
+    if(running) TextButton(onClick={request=0;running=false;exit=null}){Text(uiLabel("Cancel Diagnostics","Batal Diagnostik"),color=uiAccent())}
     else {
         CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}
         CortexModalAction("Network Diagnostics","network"){quick=false;network=true;request++}
@@ -1941,11 +1941,11 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
             if(error.isNotBlank())Text(error,color=uiTextColor(pale),fontSize=12.sp)
             if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick={artifactView=false}) { Text("Linux Files",color=if(!artifactView)uiAccent() else muted) }
-                TextButton(onClick={artifactView=true}) { Text("Chat Artifacts",color=if(artifactView)uiAccent() else muted) }
+                TextButton(onClick={artifactView=false}) { Text(uiLabel("Linux Files","Fail Linux"),color=if(!artifactView)uiAccent() else muted) }
+                TextButton(onClick={artifactView=true}) { Text(uiLabel("Chat Artifacts","Artifak Chat"),color=if(artifactView)uiAccent() else muted) }
             }
             if(artifactView) {
-                if(artifacts.isEmpty())Text("No artifacts",color=uiTextColor(muted),fontSize=12.sp)
+                if(artifacts.isEmpty())Text(uiLabel("No artifacts","Tiada artifak"),color=uiTextColor(muted),fontSize=12.sp)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     items(artifacts,key={it.first}){(id,artifact)->
                         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
@@ -1963,7 +1963,7 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
                                             }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to attach"}
                                             finally{staging=false}
                                         }
-                                    }){Text("Attach to Chat",color=uiAccent())}
+                                    }){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiAccent())}
                                     TextButton(enabled=!staging&&artifact.file.length()<=256L*1024*1024,onClick={
                                         scope.launch {
                                             staging=true

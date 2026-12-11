@@ -14,9 +14,10 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false
 ){
     val video get()=provider=="gemini"
+    val requiresImage get()=edit||referenceVideo
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun parse(mode:String,objective:String):PersonalMediaRequest {
@@ -25,7 +26,7 @@ internal data class PersonalMediaRequest(
                 require(runCatching{java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)){"Specify the original local task UUID."}
                 return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=id)
             }
-            val separator=if(mode=="premiumvideo"){
+            val separator=if(mode in setOf("premiumvideo","premiumanimate")){
                 val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
                 match.range.last
@@ -42,13 +43,13 @@ internal data class PersonalMediaRequest(
                     }
                     PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2],edit=mode=="premiumedit")
                 }
-                "premiumvideo"->{
+                "premiumvideo","premiumanimate"->{
                     val duration=spec.getOrNull(1)?.toIntOrNull()
                     require(spec.size==4&&spec[0]=="gemini-omni-1.2-flash"&&duration!=null&&duration in 3..15&&
                         spec[2] in setOf("360p","720p","1080p")&&spec[3] in setOf("16:9","9:16")){
                         "Use /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt"
                     }
-                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2],spec[3],requireNotNull(duration))
+                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2],spec[3],requireNotNull(duration),referenceVideo=mode=="premiumanimate")
                 }
                 else->error("Unknown premium media operation")
             }
@@ -88,8 +89,8 @@ internal object PersonalMediaWire {
     fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null):Request {
         require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
-        require(task.edit==(image!=null)&&(!task.edit||task.provider=="openai")){"One explicit image attachment is required for an edit."}
-        if(image!=null){
+        require(task.requiresImage==(image!=null)&&(!task.edit||task.provider=="openai")&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
+        if(task.edit&&image!=null){
             val extension=when(image.mime){"image/png"->"png";"image/jpeg"->"jpg";else->"webp"}
             val form=MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("model",task.model).addFormDataPart("prompt",task.prompt)
@@ -98,7 +99,9 @@ internal object PersonalMediaWire {
                 .addFormDataPart("image","input."+extension,image.bytes.toRequestBody(image.mime.toMediaType())).build()
             return Request.Builder().url("https://api.openai.com/v1/images/edits").header("Authorization","Bearer "+key).header("Accept","application/json").post(form).build()
         }
-        val body=if(task.video)JSONObject().put("model",task.model).put("input",task.prompt)
+        val body=if(task.video)JSONObject().put("model",task.model).put("input",if(image==null)task.prompt else org.json.JSONArray()
+            .put(JSONObject().put("type","image").put("mime_type",image.mime).put("data",Base64.getEncoder().encodeToString(image.bytes)))
+            .put(JSONObject().put("type","text").put("text",task.prompt)))
             .put("response_format",JSONObject().put("type","video").put("duration",task.seconds.toString()+"s")
                 .put("resolution",task.size).put("aspect_ratio",task.quality))
         else JSONObject().put("model",task.model).put("prompt",task.prompt).put("size",task.size)

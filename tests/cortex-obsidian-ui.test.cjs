@@ -169,7 +169,7 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
 test('Smart Clipboard selects individual entries, pastes without sending and can clear',()=>{
  assert.match(s,/clipboardItems=vm\.clipboard\(\)\.map/);
  assert.match(s,/setInput\(item\);closeDialog\(\)/);
- assert.match(s,/Text\("Clear",color=uiAccent\(\)\)/);
+ assert.match(s,/Text\(uiLabel\("Clear","Kosongkan"\),color=uiAccent\(\)\)/);
  assert.match(s,/remove\("clipboard_history"\)/);
  assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\("", ""\)\)/);
  assert.match(s,/Tap to paste · not sent/);

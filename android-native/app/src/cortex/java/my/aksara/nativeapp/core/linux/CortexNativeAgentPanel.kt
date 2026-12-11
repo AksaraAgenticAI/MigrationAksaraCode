@@ -363,7 +363,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(showLogs){Text(uiLabel("Private diagnostic output; common credential patterns are masked, but review before sharing.","Output diagnostik peribadi; corak kelayakan biasa disamarkan, tetapi semak sebelum berkongsi."),color=uiTextColor(agentMuted),fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=uiTextColor(agentMuted),fontSize=10.sp)}}
         }
         val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}?.substringAfter(" model=","").orEmpty() else s.model
-        if(lastModel.isNotBlank())AgentLine("Model",lastModel)
+        if(lastModel.isNotBlank())AgentLine(uiLabel("Model","Model"),lastModel)
         if(slot==CortexSlot.HERMES){
             AgentLine(uiLabel("Last operation","Operasi terakhir"),s.durationMs?.let(::cortexElapsedLabel) ?: "Not reported")
             val reportedPython=remember(s.toolEvidence){s.toolEvidence.asReversed().firstNotNullOfOrNull{Regex("""\bPython\s+(\d+\.\d+(?:\.\d+)?)\b""").find(it)?.groupValues?.get(1)}}
@@ -397,7 +397,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                     }
                 }
             }
-            AgentLine("Model",model.ifBlank{"Engine Default"})
+            AgentLine(uiLabel("Model","Model"),model.ifBlank{"Engine Default"})
             TextButton(onClick={editModel=!editModel}){Text(if(editModel)uiLabel("Hide Model Override","Sembunyi Model Override") else uiLabel("Change Model (Optional)","Tukar Model (Pilihan)"),color=uiAccent(),fontSize=11.sp)}
             if(editModel){
                 AgentField(uiLabel("Model ID","ID Model"),model){model=it}
@@ -421,7 +421,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             var error by remember{mutableStateOf(false)}
             AgentField(uiLabel("Workspace Name","Nama Ruang Kerja"),workspace){workspace=it}
             if(slot==CortexSlot.OPENCODE)my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("Plan","Build"),if(mode=="plan")"Plan" else "Build"){mode=if(it=="Plan")"plan" else "build"}
-            if(slot==CortexSlot.OPENCODE)AgentField("Model Override (Not API Key)",model){model=it}
+            if(slot==CortexSlot.OPENCODE)AgentField(uiLabel("Model Override (Not API Key)","Model Gantian (Bukan Kunci API)"),model){model=it}
             AgentField(uiLabel("Resume Session ID","ID Sambung Sesi"),session){session=it}
             Text(uiLabel("Clear the session for a new one. Changing workspace starts a new session.","Kosongkan session untuk sesi baharu. Tukar workspace memulakan sesi baharu."),color=uiTextColor(agentMuted),fontSize=10.sp)
             AgentButton(uiLabel("Apply Settings","Guna Tetapan")){if(controller.settings(slot,workspace,mode,model,provider,session))settings=false else error=true}
@@ -429,11 +429,23 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={settings=false}){Text(uiLabel("Cancel","Batal"),color=uiAccent())}
         }else{
             if(slot==CortexSlot.OPENCODE){
-                AgentLine("Provider",s.provider.ifEmpty{s.model.substringBefore("/").ifBlank{"Engine Default"}})
+                AgentLine(uiLabel("Provider","Provider"),s.provider.ifEmpty{s.model.substringBefore("/").ifBlank{"Engine Default"}})
                 AgentButton(uiLabel("Configure Provider","Konfigurasi Provider")){providerSetup=true}
-            }else AgentLine("Provider","Adaptive Router")
+            }else AgentLine(uiLabel("Provider","Provider"),"Adaptive Router")
             AgentButton(uiLabel("Verify Selected Provider Inference","Sahkan Inferens Provider Dipilih")){vm.requestNative(slot,"test")}
             AgentButton(uiLabel("New Session","Sesi Baharu")){controller.resumeSession(slot,"")}
+            var showWorkspaceSessions by remember(slot,s.workspace){mutableStateOf(false)}
+            AgentButton(if(showWorkspaceSessions)uiLabel("Hide Workspace Sessions","Sembunyi Sesi Workspace") else uiLabel("Workspace Sessions","Sesi Workspace")){showWorkspaceSessions=!showWorkspaceSessions}
+            if(showWorkspaceSessions){
+                val sessions=controller.workspaceSessions(slot)
+                if(sessions.isEmpty())Text(uiLabel("No locally recorded sessions for this workspace.","Tiada sesi tempatan direkodkan untuk workspace ini."),color=uiTextColor(agentMuted),fontSize=11.sp)
+                sessions.forEach{turn->
+                    AgentLine(turn.session,uiStatusLabel(turn.status),AksaraSemanticColour.status(turn.status))
+                    Text(turn.prompt.take(100),color=uiTextColor(agentMuted),fontSize=11.sp)
+                    AgentButton(uiLabel("Select Session","Pilih Sesi"),turn.session!=s.session){if(controller.resumeWorkspaceSession(slot,turn.session))showWorkspaceSessions=false}
+                }
+                Text(uiLabel("Local history only. Resume continues with the original engine; no task is automatically rerun.","Sejarah tempatan sahaja. Sambung menggunakan engine asal; tiada tugas dijalankan semula secara automatik."),color=uiTextColor(agentMuted),fontSize=10.sp)
+            }
             AgentButton(if(showQueue)uiLabel("Hide Task Queue","Sembunyi Giliran Tugasan") else uiLabel("Task Queue","Giliran Tugasan")+(queue?.let{" · "+it.tasks.count{t->t.state=="Queued"}}?:"")){showQueue=!showQueue}
             if(showQueue){
                 CortexQueuePanel(queue,controller.queueAvailable(slot),queue?.matches(s)?:true,
@@ -456,10 +468,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton(uiLabel("Files Changed","Fail Berubah")){controller.inspect(slot,"changes")}
             AgentButton("Git Diff"){controller.inspect(slot,"diff")}
             AgentButton(uiLabel("Workspace Skills","Skill Ruang Kerja")){controller.inspect(slot,"workspace-skills")}
+            AgentButton(uiLabel("Tool Configuration Summary","Ringkasan Konfigurasi Tool")){controller.inspect(slot,"tools")}
+            AgentButton(uiLabel("CLI Compatibility","Keserasian CLI")){controller.inspect(slot,"compatibility")}
             if(slot==CortexSlot.HERMES){
                 AgentButton(uiLabel("Memory Explorer","Peneroka Memori")){controller.inspect(slot,"memory")}
                 AgentButton(uiLabel("Local Skills","Skill Tempatan")){controller.inspect(slot,"skills")}
-                AgentButton(uiLabel("Tool Configuration Summary","Ringkasan Konfigurasi Tool")){controller.inspect(slot,"tools")}
                 AgentButton(uiLabel("Hermes Execution Policy","Polisi Pelaksanaan Hermes")){vm.showRaw(slot,"execution-policy")}
             }
             AgentButton(uiLabel("Engineering Runtime","Runtime kejuruteraan")){controller.inspect(slot,"engineering")}
