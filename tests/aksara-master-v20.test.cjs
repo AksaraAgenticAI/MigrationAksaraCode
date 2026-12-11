@@ -11,12 +11,31 @@ test("Cortex header is static and Runtime entry remains",()=>{
  assert.ok(c.includes('AksaraWorkspaceSwitch(true,Modifier.weight(1f))'));
  assert.ok(c.includes('dialog="Runtime"')||c.includes('dialog = "Runtime"'));
 });
-test("Cortex installer has exact locked copy and no redundant subtitle",()=>{
- const c=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt").split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
- const expected=["Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution"];
- assert.ok(c.includes(expected.map(x=>'"'+x+'"').join(",")));
- assert.ok(c.includes('Text("Taip SETUJU untuk mula.",color=uiAccent(),fontSize=12.sp'));
- assert.ok(c.includes('Text("Awaiting Consent",color=gold,fontSize=12.sp'));
+test("Cortex installer preserves ordered bilingual copy, consent and compact layout",()=>{
+ const screen=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ const c=screen.split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
+ const expected=[
+  ["No PRoot","Tanpa PRoot"],["No Root Access","Tanpa Root Access"],
+  ["ARM64 Architecture","Seni Bina ARM64"],["Glibc Environment","Persekitaran Glibc"],
+  ["Android Integration","Integrasi Android"],["Developer Toolchain","Peralatan Pembangunan"],
+  ["OpenCode Coding Agent","Agent Coding OpenCode"],["Hermes Autonomous Agent","Agent Autonomi Hermes"],
+  ["Persistent Storage","Storan Kekal"],["Background Execution","Pelaksanaan Latar"]
+ ];
+ const list=c.split("for (label in listOf(")[1].split('Text("• $label"')[0];
+ const actual=[...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1));
+ assert.deepEqual(actual,expected);
+ assert.ok(c.includes('Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp'));
+ assert.ok(c.includes('Text(uiStatusLabel("Awaiting Consent"),color=gold,fontSize=12.sp'));
+ assert.ok(c.includes('val english=uiLabel("en","ms")=="en"'));
+ assert.ok(c.includes("CortexPreviewRuntime.installationNotice(context,english)"));
+ assert.ok(screen.includes('text.trim().equals("setuju", true)||text.trim().equals("agree", true)'));
+ const runtime=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
+ assert.ok(runtime.includes("Internet connection required."));
+ assert.ok(runtime.includes("Internet diperlukan."));
+ assert.ok(runtime.includes("Recommended free storage:"));
+ assert.ok(runtime.includes("Ruang kosong disyorkan:"));
+ const appearance=read("main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");
+ assert.ok(appearance.includes('"awaiting consent"->"Menunggu persetujuan"'));
  for(const s of ["CortexOrbit(","Initialization Status","Native Execution · Developer Environment","Developer package dan agent","Linux berkongsi sandbox"])assert.ok(!c.includes(s),s);
 });
 test("Main Chat has manual skill selection and composer placeholder",()=>{
