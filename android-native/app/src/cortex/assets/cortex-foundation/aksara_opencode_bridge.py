@@ -175,7 +175,7 @@ def run(args):
             api.call('POST',base+'/agent',{'agent':args.agent})
             if args.model:api.call('POST',base+'/model',{'model':payload['model']})
         write_job(job,sid)
-        emit('system',subtype='cortex_opencode_session',sessionID=sid)
+        emit('system',subtype='cortex_opencode_session',job_id=job,sessionID=sid)
         events=queue.Queue(256)
         stream_thread=threading.Thread(target=api.stream,args=(events,),daemon=True)
         stream_thread.start()
@@ -200,7 +200,9 @@ def run(args):
                 if data.get('id') not in handled and not any(x.get('id')==data.get('id') for x in requests):
                     requests.append(data)
             if owner==sid:
-                if kind=='session.inbox.delivered' and data.get('inboxID')==mid:delivered=True
+                if kind=='session.inbox.delivered' and data.get('inboxID')==mid and not delivered:
+                    delivered=True
+                    emit('system',subtype='cortex_opencode_admission',job_id=job,sessionID=sid,admission_id=mid)
                 if delivered and kind=='session.text.ended' and isinstance(data.get('text'),str):
                     answer.append(data['text']);emit('text',sessionID=sid,part={'text':data['text']})
                 if delivered and kind=='session.step.started':emit('step_start',sessionID=sid)
@@ -212,7 +214,7 @@ def run(args):
                 if delivered and kind in ('session.execution.succeeded','session.execution.failed','session.execution.interrupted'):
                     settled=True
                     success=kind=='session.execution.succeeded'
-                    emit('system',subtype='cortex_opencode_terminal',sessionID=sid,exit_code=0 if success else 1)
+                    emit('system',subtype='cortex_opencode_terminal',job_id=job,sessionID=sid,admission_id=mid,exit_code=0 if success else 1)
                     return 0 if success and answer else 70
             if not delivered:continue
             # Poll authoritative root requests as a second path for missed ephemeral notifications.
