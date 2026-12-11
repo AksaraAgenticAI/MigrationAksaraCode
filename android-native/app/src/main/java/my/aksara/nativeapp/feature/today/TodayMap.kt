@@ -142,8 +142,8 @@ internal object TodayMapConfig {
     if(location==null) {
         Column(modifier,verticalArrangement=Arrangement.spacedBy(12.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraText("Lokasi belum dibenarkan atau tidak tersedia.",size=12f)
-            AksaraText("Kembali ke dashboard dan aktifkan lokasi terlebih dahulu.",
+            AksaraText(uiLabel("Location permission is missing or location is unavailable.","Lokasi belum dibenarkan atau tidak tersedia."),size=12f)
+            AksaraText(uiLabel("Return to Dashboard and enable location first.","Kembali ke dashboard dan aktifkan lokasi terlebih dahulu."),
                 size=10.5f,color=AksaraColors.muted)
         }
         return
@@ -268,7 +268,7 @@ internal object TodayMapConfig {
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(17.dp))) {
             AndroidView(factory={ mapView },modifier=Modifier.fillMaxSize())
             if(!mapReady) Box(Modifier.align(Alignment.Center)) {
-                AksaraText("Memuat peta OpenFreeMap…",size=11f,color=AksaraColors.gold)
+                AksaraText(uiLabel("Loading OpenFreeMap…","Memuat peta OpenFreeMap…"),size=11f,color=AksaraColors.gold)
             }
             Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
                 .background(Color(0xC1324149)).padding(7.dp)) {
@@ -278,11 +278,11 @@ internal object TodayMapConfig {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp) {
             Column(Modifier.fillMaxWidth().padding(11.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                AksaraText(city ?: "Lokasi peranti",size=12f,weight=650,color=AksaraColors.gold)
+                AksaraText(city ?: uiLabel("Device location","Lokasi peranti"),size=12f,weight=650,color=AksaraColors.gold)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     AksaraGlobalSearchField(searchTerm,{searchTerm=it},modifier=Modifier.weight(1f),contentDescription="Search places or addresses",maxLength=90)
-                    AksaraButton(if(searchBusy)"…" else "Cari",{
+                    AksaraButton(if(searchBusy)"…" else uiLabel("Search","Cari"),{
                         val query=searchTerm.trim()
                         if(query.length>=3 && !searchBusy) {
                             searchBusy=true
@@ -309,15 +309,15 @@ internal object TodayMapConfig {
                         enabled=searchTerm.trim().length>=3 && !searchBusy)
                 }
                 AksaraText(destination?.let{
-                    "Destinasi dipilih: "+String.format(Locale.US,"%.5f, %.5f",it.latitude,it.longitude)
-                } ?: "Tekan peta untuk pilih destinasi.",size=10.5f,color=AksaraColors.muted)
-                val routeModes=listOf("auto" to "Kereta","pedestrian" to "Jalan kaki","bicycle" to "Basikal")
+                    uiLabel("Selected destination: ","Destinasi dipilih: ")+String.format(Locale.US,"%.5f, %.5f",it.latitude,it.longitude)
+                } ?: uiLabel("Tap the map to select a destination.","Tekan peta untuk pilih destinasi."),size=10.5f,color=AksaraColors.muted)
+                val routeModes=listOf("auto" to uiLabel("Car","Kereta"),"pedestrian" to uiLabel("Walking","Jalan kaki"),"bicycle" to uiLabel("Cycling","Basikal"))
                 my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(routeModes.map{it.second},routeModes.firstOrNull{it.first==routeMode}?.second.orEmpty()){choice->
                     routeMode=routeModes.first{it.second==choice}.first
                     route=null
                 }
                 if(route==null && savedRouteAvailable) {
-                    AksaraButton("Buka laluan tersimpan (offline)",{
+                    AksaraButton(uiLabel("Open saved route (offline)","Buka laluan tersimpan (offline)"),{
                         val saved=TodaySavedRoute.load(context)
                         if(saved!=null) {
                             route=saved
@@ -328,7 +328,7 @@ internal object TodayMapConfig {
                         } else error="Laluan tersimpan tidak tersedia."
                     },Modifier.fillMaxWidth(),height=35.dp,size=10f)
                 }
-                AksaraButton(if(routeLoading)"Mengira laluan…" else "Kira laluan",{
+                AksaraButton(if(routeLoading)uiLabel("Calculating route…","Mengira laluan…") else uiLabel("Calculate route","Kira laluan"),{
                     val point=destination
                     if(point!=null && !routeLoading) {
                         routeLoading=true
@@ -347,7 +347,7 @@ internal object TodayMapConfig {
                 },Modifier.fillMaxWidth(),height=39.dp,size=11f,
                     enabled=destination!=null && !routeLoading)
                 if(route!=null) {
-                    AksaraButton("Simpan peta kecil untuk offline",{
+                    AksaraButton(uiLabel("Save small map for offline use","Simpan peta kecil untuk offline"),{
                         val current=route
                         if(current!=null) {
                             TodayOfflineMaps.downloadSmallArea(context,current) { offlineStatus=it }
@@ -357,20 +357,19 @@ internal object TodayMapConfig {
                         color=AksaraColors.muted)
                 }
                 if(route!=null && routeMode=="auto") {
-                    AksaraText("Trafik langsung • TomTom (pilihan, kunci sendiri)",
+                    AksaraText(uiLabel("Live traffic · TomTom (optional, own key)","Trafik langsung • TomTom (pilihan, kunci sendiri)"),
                         size=11f,weight=650,color=AksaraColors.gold)
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(39.dp),radius=12.dp) {
                         BasicTextField(trafficKey,{trafficKey=it.take(128)},
                             Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=9.dp),
                             singleLine=true,visualTransformation=PasswordVisualTransformation(),textStyle=AksaraTypography.style(11f,16f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                             cursorBrush=SolidColor(AksaraColors.gold),
-                            decorationBox={inner->Box {
-                                if(trafficKey.isBlank())AksaraText("Masukkan TomTom API key (tidak disimpan)",
-                                    size=10.5f,color=AksaraColors.muted)
+                            decorationBox={inner->Box(contentAlignment=Alignment.CenterStart) {
+                                if(trafficKey.isBlank())AksaraText(uiLabel("Enter your TomTom API key (not saved)","Masukkan TomTom API key (tidak disimpan)"),Modifier.fillMaxWidth(),size=10.5f,color=AksaraColors.muted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 inner()
                             }})
                     }
-                    AksaraButton(if(trafficLoading)"Menyemak…" else "Semak kelajuan trafik langsung",{
+                    AksaraButton(if(trafficLoading)uiLabel("Checking…","Menyemak…") else uiLabel("Check live traffic speed","Semak kelajuan trafik langsung"),{
                         val current=route
                         if(current!=null && !trafficLoading && trafficKey.isNotBlank()) {
                             trafficLoading=true
@@ -387,19 +386,17 @@ internal object TodayMapConfig {
                         enabled=trafficKey.isNotBlank() && !trafficLoading)
                     val flow=trafficFlow
                     if(flow!=null) {
-                        AksaraText("Segmen berhampiran laluan: "+
-                            flow.currentKmh+" km/j (lancar "+flow.freeFlowKmh+" km/j)"+
-                            (if(flow.roadClosed)" • JALAN DITUTUP" else ""),
-                            size=10.5f,color=if(flow.roadClosed)Color(0xFFF1A5A1)
+                        AksaraText(uiLabel("Segment near route: ","Segmen berhampiran laluan: ")+
+                            flow.currentKmh+uiLabel(" km/h (free flow "," km/j (lancar ")+flow.freeFlowKmh+uiLabel(" km/h)"," km/j)")+
+                            (if(flow.roadClosed)uiLabel(" · ROAD CLOSED"," • JALAN DITUTUP") else ""),
+                            size=10.5f,color=if(flow.roadClosed)AksaraSemanticColour.error
                             else AksaraColors.gold)
-                        AksaraText("Sampel satu segmen TomTom, bukan ETA trafik seluruh laluan. "+
-                            "Key kekal dalam sesi ini sahaja; tiada bil diaktifkan oleh Aksara.",
+                        AksaraText(uiLabel("A single TomTom segment sample, not traffic ETA for the entire route. The key stays in this session; Aksara does not enable billing.","Sampel satu segmen TomTom, bukan ETA trafik seluruh laluan. Key kekal dalam sesi ini sahaja; tiada bil diaktifkan oleh Aksara."),
                             size=9.5f,color=AksaraColors.muted)
-                    } else AksaraText("Belum dikonfigurasikan. Tanpa kunci TomTom, hanya ETA "+
-                        "Valhalla biasa digunakan.",size=9.5f,color=AksaraColors.muted)
+                    } else AksaraText(uiLabel("Not configured. Without a TomTom key, only standard Valhalla ETA is used.","Belum dikonfigurasikan. Tanpa kunci TomTom, hanya ETA Valhalla biasa digunakan."),size=9.5f,color=AksaraColors.muted)
                 }
                 if(route!=null) {
-                    AksaraButton(if(navigationActive)"Hentikan panduan" else "Mulakan panduan • skrin terkunci",{
+                    AksaraButton(if(navigationActive)uiLabel("Stop guidance","Hentikan panduan") else uiLabel("Start guidance · locked screen","Mulakan panduan • skrin terkunci"),{
                         if(navigationActive) {
                             TodayNavigationService.stop(context)
                         } else {
@@ -417,36 +414,36 @@ internal object TodayMapConfig {
                     },Modifier.fillMaxWidth(),height=38.dp,size=11f)
                     if(navigationActive) {
                         val progress=navProgress
-                        AksaraText("GPS langsung • "+(if(session.voiceAvailable)
-                            "Suara Melayu aktif" else "Suara Melayu tidak tersedia pada peranti"),
+                        AksaraText(uiLabel("Live GPS · ","GPS langsung • ")+(if(session.voiceAvailable)
+                            uiLabel("Malay voice active","Suara Melayu aktif") else uiLabel("Malay voice unavailable on device","Suara Melayu tidak tersedia pada peranti")),
                             size=10f,color=AksaraColors.gold)
                         if(progress!=null) {
-                            AksaraText(String.format(Locale.US,"Baki %.1f km • Jarak ke arahan %.0f m",
+                            AksaraText(String.format(Locale.US,uiLabel("%.1f km remaining · %.0f m to instruction","Baki %.1f km • Jarak ke arahan %.0f m"),
                                 progress.remainingMetres/1000.0,
                                 progress.distanceToStepMetres.coerceAtMost(99_999.0)),
                                 size=10f,color=AksaraColors.muted)
                             AksaraText(progress.nextStep?.let{
-                                TodayNavigationMath.malayVoice(it.type)} ?: "Ikut peta.",
+                                TodayNavigationMath.malayVoice(it.type)} ?: uiLabel("Follow the map.","Ikut peta."),
                                 size=11f,weight=650)
                         }
                     }
                 }
                 if(route!=null) {
                     val result=route!!
-                    AksaraText(String.format(Locale.US,"%.1f km • %d minit",
+                    AksaraText(String.format(Locale.US,uiLabel("%.1f km · %d min","%.1f km • %d minit"),
                         result.kilometres,(result.seconds+59)/60),size=12f,
                         weight=700,color=AksaraColors.gold)
-                    AksaraText("ETA Valhalla tidak mengambil kira trafik. Bacaan TomTom di atas ialah segmen berasingan.",
+                    AksaraText(uiLabel("Valhalla ETA excludes traffic. The TomTom reading above is a separate segment.","ETA Valhalla tidak mengambil kira trafik. Bacaan TomTom di atas ialah segmen berasingan."),
                         size=9.5f,color=AksaraColors.muted)
                     result.steps.take(3).forEach { step ->
                         AksaraText("• "+step.instruction,size=10f,color=AksaraColors.muted)
                     }
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    AksaraButton("Lokasi saya",{
+                    AksaraButton(uiLabel("My location","Lokasi saya"),{
                         focus=LatLng(location.latitude,location.longitude)
                     },Modifier.weight(1f),height=38.dp,size=10.5f)
-                    AksaraButton("Navigasi luar",{
+                    AksaraButton(uiLabel("External navigation","Navigasi luar"),{
                         val point=destination ?: return@AksaraButton
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW,
@@ -455,9 +452,9 @@ internal object TodayMapConfig {
                     },Modifier.weight(1f),height=38.dp,size=10.5f,
                         enabled=destination!=null)
                 }
-                AksaraText("Skrin terkunci: GPS dan suara diteruskan dengan notifikasi aktif. Laluan tersimpan boleh diikuti offline, tetapi laluan baharu dan trafik memerlukan internet.",
+                AksaraText(uiLabel("Locked screen: GPS and voice continue with an active notification. Saved routes work offline, but new routes and traffic require internet.","Skrin terkunci: GPS dan suara diteruskan dengan notifikasi aktif. Laluan tersimpan boleh diikuti offline, tetapi laluan baharu dan trafik memerlukan internet."),
                     size=9.5f,line=14f,color=AksaraColors.muted)
-                if(error!=null)AksaraText(error!!,size=10.5f,color=Color(0xFFF1A5A1))
+                if(error!=null)AksaraText(error!!,size=10.5f,color=AksaraSemanticColour.error)
             }
         }
     }

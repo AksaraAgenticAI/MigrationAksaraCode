@@ -149,7 +149,7 @@ internal fun StudioChatImage(id:String) {
             scope.launch{full=store.list().firstOrNull{it.id==id}?.let{store.bitmap(it)}}
         },contentScale=ContentScale.Fit)
         AksaraText("Sentuh untuk lihat penuh",Modifier.padding(horizontal=12.dp,vertical=5.dp),size=10f,color=AksaraColors.muted)
-    }else AksaraText("Pratonton belum tersedia atau imej telah dipadam.",Modifier.padding(12.dp),size=10f,color=AksaraColors.muted)
+    }else AksaraText(uiLabel("Preview unavailable or image deleted.","Pratonton belum tersedia atau imej telah dipadam."),Modifier.padding(12.dp),size=10f,color=AksaraColors.muted)
     full?.let{StudioViewer(it){full=null}}
 }
 
@@ -341,10 +341,10 @@ fun StudioContent() {
                 if(hordeMode!="txt2img"){
                     AksaraText(uiLabel("Images are sent to AI Horde volunteers. Do not use sensitive images. Size 512×512.","Imej dihantar kepada sukarelawan AI Horde. Jangan guna imej sensitif. Saiz 512×512."),size=10f,color=AksaraColors.muted)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                        AksaraButton(if(hordeSource==null)"Pilih imej" else "Tukar imej",{sourcePicker.launch("image/*")},Modifier.weight(1f),size=10f,height=34.dp,enabled=!busy&&picking==0)
-                        if(hordeMode=="inpainting")AksaraButton(if(hordeMask==null)"Pilih mask" else "Tukar mask",{maskPicker.launch("image/*")},Modifier.weight(1f),size=10f,height=34.dp,enabled=!busy&&picking==0)
+                        AksaraButton(if(hordeSource==null)uiLabel("Select image","Pilih imej") else uiLabel("Change image","Tukar imej"),{sourcePicker.launch("image/*")},Modifier.weight(1f),size=10f,height=34.dp,enabled=!busy&&picking==0)
+                        if(hordeMode=="inpainting")AksaraButton(if(hordeMask==null)uiLabel("Select mask","Pilih mask") else uiLabel("Change mask","Tukar mask"),{maskPicker.launch("image/*")},Modifier.weight(1f),size=10f,height=34.dp,enabled=!busy&&picking==0)
                     }
-                    if(hordeMode=="inpainting")AksaraText("Mask putih: kawasan diubah. Hitam: kawasan dikekalkan.",size=10f,color=AksaraColors.muted)
+                    if(hordeMode=="inpainting")AksaraText(uiLabel("White mask: area to modify. Black: area to preserve.","Mask putih: kawasan diubah. Hitam: kawasan dikekalkan."),size=10f,color=AksaraColors.muted)
                     AksaraButton(uiLabel("Clear images","Kosongkan imej"),{hordeSource=null;hordeMask=null},Modifier.fillMaxWidth(),size=10f,height=30.dp,enabled=!busy&&picking==0)
                 }
             }
@@ -388,26 +388,26 @@ fun StudioContent() {
         }
         else->{
             StudioSectionHeader("Settings")
-            listOf(Triple("klein","FLUX.2 Klein","Nisbah fleksibel · seed"),Triple("schnell","FLUX.1 Schnell","Pantas · 1:1"),Triple("ovh","OVH Beta","Eksperimen · 1:1"),Triple("horde","AI Horde","Queue sukarelawan · 512×512")).forEach{(id,label,note)->
+            listOf(Triple("klein","FLUX.2 Klein",uiLabel("Flexible ratios · seed","Nisbah fleksibel · seed")),Triple("schnell","FLUX.1 Schnell",uiLabel("Fast · 1:1","Pantas · 1:1")),Triple("ovh","OVH Beta",uiLabel("Experimental · 1:1","Eksperimen · 1:1")),Triple("horde","AI Horde",uiLabel("Volunteer queue · 512×512","Queue sukarelawan · 512×512"))).forEach{(id,label,note)->
                 AksaraGlassSurface(Modifier.fillMaxWidth().aksaraGlobalSelectionRow(model==id){selectModel(id)},radius=13.dp,border=Color.Transparent){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){AksaraText(label,size=13f,weight=650);AksaraText(note,size=10f,color=AksaraColors.muted)}}};Spacer(Modifier.height(6.dp))
             }
-            StudioSectionHeader("Nisbah")
+            StudioSectionHeader(uiLabel("Aspect ratio","Nisbah"))
             my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("1:1","4:5","9:16","16:9","3:2"),ratio,optionEnabled={model=="klein"||it=="1:1"}){r->ratio=r;prefs.edit().putString("ratio",r).apply()}
             Spacer(Modifier.height(10.dp))
-            StudioSectionHeader("Kualiti")
-            val qualityOptions=listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail")
+            StudioSectionHeader(uiLabel("Quality","Kualiti"))
+            val qualityOptions=listOf("fast" to uiLabel("Fast","Pantas"),"balanced" to uiLabel("Balanced","Seimbang"),"detail" to "Detail")
             my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(qualityOptions.map{it.second},qualityOptions.firstOrNull{it.first==quality}?.second.orEmpty(),enabled=model!="horde"){choice->quality=qualityOptions.first{it.second==choice}.first;prefs.edit().putString("quality",quality).apply()}
             if(model=="klein"){
                 Spacer(Modifier.height(10.dp))
                 StudioSectionHeader("Seed")
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.weight(1f)){StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},"Seed automatik",40.dp)}
-                    AksaraButton("Rawakkan Seed",{seedDraft=newStudioSeed().toString()},Modifier.widthIn(min=112.dp),height=40.dp,size=9.5f)
+                    Box(Modifier.weight(1f)){StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},uiLabel("Automatic seed","Seed automatik"),40.dp)}
+                    AksaraButton(uiLabel("Randomize seed","Rawakkan Seed"),{seedDraft=newStudioSeed().toString()},Modifier.widthIn(min=112.dp),height=40.dp,size=9.5f)
                 }
             }
             Spacer(Modifier.height(10.dp))
 
-            AksaraButton("Kosongkan sejarah",{studioDialog="clear"},Modifier.fillMaxWidth(),height=38.dp,enabled=records.isNotEmpty())
+            AksaraButton(uiLabel("Clear history","Kosongkan sejarah"),{studioDialog="clear"},Modifier.fillMaxWidth(),height=38.dp,enabled=records.isNotEmpty())
         }
     }
     when(studioDialog) {

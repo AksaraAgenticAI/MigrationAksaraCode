@@ -171,12 +171,12 @@ internal object StudioGateway {
     DisposableEffect(Unit){onDispose{job?.cancel()}}
     Spacer(Modifier.height(15.dp))
     AksaraText("Studio Antara · Cloud",size=14f,weight=650)
-    AksaraText("FLUX melalui pelayan Studio yang sama dengan web. Kuota dan ketersediaan penyedia masih terpakai.",size=11f,color=AksaraColors.muted)
+    AksaraText(uiLabel("FLUX uses the same Studio server as the web. Provider quota and availability still apply.","FLUX melalui pelayan Studio yang sama dengan web. Kuota dan ketersediaan penyedia masih terpakai."),size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
     AksaraGlassSurface(Modifier.fillMaxWidth().height(116.dp),radius=16.dp) {
         BasicTextField(prompt,{if(it.length<=1200)prompt=it},Modifier.fillMaxSize().padding(12.dp),
             textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.gold),
-            decorationBox={inner->Box {if(prompt.isBlank())AksaraText("Apa yang kau nak lihat?",size=13f,color=AksaraColors.muted);inner()}})
+            decorationBox={inner->Box {if(prompt.isBlank())AksaraText(uiLabel("What do you want to see?","Apa yang kau nak lihat?"),size=13f,color=AksaraColors.muted);inner()}})
     }
     Spacer(Modifier.height(8.dp))
     AksaraText("Model",size=11f,color=AksaraColors.muted)
@@ -185,19 +185,19 @@ internal object StudioGateway {
         model=modelOptions.first{it.second==choice}.first;if(model!="klein")ratio="1:1"
     }
     Spacer(Modifier.height(8.dp))
-    AksaraText("Nisbah",size=11f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Aspect ratio","Nisbah"),size=11f,color=AksaraColors.muted)
     my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("1:1","4:5","9:16","16:9","3:2"),ratio,optionEnabled={model=="klein"||it=="1:1"}){ratio=it}
     Spacer(Modifier.height(8.dp))
-    AksaraText("Preset visual",size=11f,color=AksaraColors.muted)
-    val styleOptions=listOf("none" to "Ikut prompt","antara" to "Cahaya/Gelap","sastera" to "Sastera","langit" to "Langit",
-        "falsafah" to "Falsafah","cinta" to "Cinta","futuristik" to "Futuristik","realistic" to "Realistik",
-        "illustration" to "Ilustrasi","minimal" to "Minimal","fantasy" to "Fantasi")
+    AksaraText(uiLabel("Visual preset","Preset visual"),size=11f,color=AksaraColors.muted)
+    val styleOptions=listOf("none" to uiLabel("Follow prompt","Ikut prompt"),"antara" to "Cahaya/Gelap","sastera" to "Sastera","langit" to uiLabel("Sky","Langit"),
+        "falsafah" to uiLabel("Philosophy","Falsafah"),"cinta" to uiLabel("Love","Cinta"),"futuristik" to uiLabel("Futuristic","Futuristik"),"realistic" to uiLabel("Realistic","Realistik"),
+        "illustration" to uiLabel("Illustration","Ilustrasi"),"minimal" to "Minimal","fantasy" to uiLabel("Fantasy","Fantasi"))
     my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(styleOptions.map{it.second},styleOptions.firstOrNull{it.first==style}?.second.orEmpty(),horizontalScroll=true){choice->style=styleOptions.first{it.second==choice}.first}
     Spacer(Modifier.height(8.dp))
-    val qualityOptions=listOf("fast" to "Pantas","balanced" to "Seimbang","detail" to "Detail")
+    val qualityOptions=listOf("fast" to uiLabel("Fast","Pantas"),"balanced" to uiLabel("Balanced","Seimbang"),"detail" to "Detail")
     my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(qualityOptions.map{it.second},qualityOptions.firstOrNull{it.first==quality}?.second.orEmpty()){choice->quality=qualityOptions.first{it.second==choice}.first}
     Spacer(Modifier.height(12.dp))
-    AksaraButton(if(job?.isActive==true)"Menghasilkan…" else "Generate Image",{
+    AksaraButton(if(job?.isActive==true)uiLabel("Generating…","Menghasilkan…") else "Generate Image",{
         if(job?.isActive!=true){
             job=scope.launch {
                 message="Menghubungi Studio…"
@@ -208,16 +208,16 @@ internal object StudioGateway {
         }
     },Modifier.fillMaxWidth(),enabled=job?.isActive!=true&&prompt.trim().length>=4)
     Spacer(Modifier.height(8.dp))
-    if(job?.isActive==true) AksaraButton("Henti",{
+    if(job?.isActive==true) AksaraButton(uiLabel("Stop","Henti"),{
         job?.cancel();message="Dihentikan. Kuota pelayan yang telah digunakan mungkin tidak dipulangkan."
     },Modifier.fillMaxWidth(),height=36.dp)
     AksaraText(message,size=11f,line=17f,color=AksaraColors.muted)
     result?.let{image->
         Spacer(Modifier.height(10.dp))
-        Image(bitmap=image.bitmap.asImageBitmap(),contentDescription="Hasil sebenar Studio Antara",modifier=Modifier.fillMaxWidth().height(260.dp)
+        Image(bitmap=image.bitmap.asImageBitmap(),contentDescription=uiLabel("Studio Antara generated image","Hasil sebenar Studio Antara"),modifier=Modifier.fillMaxWidth().height(260.dp)
             .border(1.dp,AksaraColors.border,RoundedCornerShape(16.dp)),contentScale=ContentScale.Fit)
         AksaraText(image.model+" · "+image.width+"×"+image.height+" · "+image.elapsed+" ms",size=10f,color=AksaraColors.muted)
-        AksaraButton("Simpan ke galeri",{
+        AksaraButton(uiLabel("Save to gallery","Simpan ke galeri"),{
             scope.launch{
                 try{message="Disimpan: "+StudioGateway.save(context,image.bitmap)}
                 catch(e:Exception){message=e.message?:"Gagal menyimpan imej."}
