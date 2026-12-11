@@ -443,7 +443,7 @@ LICENSE: MIT
 USED BY:
 - checker-compat-qual 2.5.3 | pkg:maven/org.checkerframework/checker-compat-qual@2.5.3?type=jar
 - checker-qual 3.43.0 | pkg:maven/org.checkerframework/checker-qual@3.43.0?type=jar
-- onnxruntime-android 1.31.1 | pkg:maven/com.microsoft.onnxruntime/onnxruntime-android@1.31.1?type=aar
+- onnxruntime-android 1.32.0 | pkg:maven/com.microsoft.onnxruntime/onnxruntime-android@1.32.0?type=aar
 
 FULL LICENSE TEXT:
 MIT License
