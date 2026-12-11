@@ -12,7 +12,15 @@ internal object NativeExecutionIntent {
         "txt"->AutonomousCore.Kind.TEXT
         else->null
     }
-    fun mediaKind(text:String):AutonomousCore.Kind?=when(objective(text).trimEnd('.','!').lowercase(java.util.Locale.ROOT)){
+    private val trimAudio=Regex("""^(?:trim audio from|potong audio dari)\s+([0-9]{1,3})\s+(?:to|hingga)\s+([0-9]{1,3})\s*(?:seconds?|saat|s)[.!]?$""",RegexOption.IGNORE_CASE)
+    data class AudioWindow(val startSeconds:Int,val endSeconds:Int){
+        init{require(startSeconds in 0..599&&endSeconds in 1..600&&endSeconds>startSeconds){"Audio trim requires 0 <= start < end <= 600 seconds."}}
+        val startUs get()=startSeconds*1_000_000L
+        val endUs get()=endSeconds*1_000_000L
+    }
+    private fun trimMatch(text:String)=trimAudio.matchEntire(objective(text))
+    fun audioWindow(text:String):AudioWindow?=trimMatch(text)?.let{AudioWindow(it.groupValues[1].toInt(),it.groupValues[2].toInt())}
+    fun mediaKind(text:String):AutonomousCore.Kind?=if(trimMatch(text)!=null)AutonomousCore.Kind.AUDIO else when(objective(text).trimEnd('.','!').lowercase(java.util.Locale.ROOT)){
         "mute video","mute attached video","buang audio video"->AutonomousCore.Kind.VIDEO
         "extract audio as m4a","extract audio from attached video","ekstrak audio sebagai m4a"->AutonomousCore.Kind.AUDIO
         else->null
