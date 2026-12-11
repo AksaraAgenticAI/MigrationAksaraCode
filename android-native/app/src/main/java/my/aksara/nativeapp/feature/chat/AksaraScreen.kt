@@ -255,19 +255,19 @@ const val WelcomeText = "Good to see you, curious mind."
                         val large=AttachmentReader.needsLargeUpload(details)
                         require(!large || remoteApproved) { "Fail memerlukan kelulusan upload." }
                         val file=if(large){
-                            uploadStatus="Menyediakan upload: ${details.name}"
+                            uploadStatus="Preparing upload"
                             uploader.upload(context,uri,details){ percent ->
-                                scope.launch { uploadStatus="Muat naik ${details.name}: ${percent}%" }
-                            }.also { uploadStatus="Gemini siap memproses: ${details.name}" }
+                                scope.launch { uploadStatus="Uploading attachment · ${percent}%" }
+                            }.also { uploadStatus="Processing uploaded file" }
                         } else if(details.mimeType=="application/pdf") {
                             Attachment(details.name,sizeBytes=details.sizeBytes.coerceAtLeast(0))
                         } else {
-                            uploadStatus="Membaca: ${details.name}"
+                            uploadStatus="Reading attachment"
                             AttachmentReader.read(context,uri)
                         }
                         fresh+=my.aksara.nativeapp.core.platform.AttachmentPreviewReader.enrich(context,uri,details.mimeType,file)
                         if(details.mimeType=="application/pdf") {
-                            uploadStatus="Memproses PDF secara setempat: ${details.name}"
+                            uploadStatus="Processing PDF locally"
                             val localDocument=AttachmentReader.readPdfLocally(context,uri)
                             fresh[fresh.lastIndex]=fresh.last().copy(text=localDocument,media=null)
                         }
@@ -1244,7 +1244,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
-                                    if(voiceHolding) AksaraText(if(voiceCancelling)"Cancel" else speech.partial.ifBlank{speech.error?:"Slide to Cancel"},size=11f,color=AksaraUnifiedGlass.secondary)
+                                    if(voiceHolding) AksaraText(if(voiceCancelling)uiLabel("Cancel","Batal") else speech.partial.ifBlank{speech.error?.let{uiStatusLabel(it)}?:uiLabel("Slide to cancel","Leret untuk batal")},size=11f,color=AksaraUnifiedGlass.secondary)
                                 }})
                         },
                         actions={

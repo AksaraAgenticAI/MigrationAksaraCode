@@ -235,12 +235,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else if(display.label in setOf("Ambient","Recovery"))Modifier.widthIn(max=360.dp) else Modifier.widthIn(max=300.dp))
-            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f,fill=false).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraIcon(if(display.label=="Reading Mode")"headphones" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
+                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else uiStatusLabel(display.status),Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                     if(display.label=="Chat"&&undo!=null&&undoAction!=null&&allowInteraction){
@@ -255,6 +255,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         else if(cancellations.available(display.label))WorkspaceStopControl{cancellations.stop(display.label)}
                     }
                 }
+                if(notice!=null&&display.label!="Notice"){
+                    AksaraText(workspaceNoticeLabel(notice),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary)
+                }
                 if(display.label=="Recovery"&&recoveryDetails&&recovery!=null){
                     AksaraText(recovery.error.orEmpty(),Modifier.fillMaxWidth(),size=12f,maxLines=6,color=AksaraUnifiedGlass.secondary)
                     if(interactive&&openIsland!=null)AksaraButton(uiLabel("Live Execution","Pelaksanaan Langsung"),openIsland,Modifier.fillMaxWidth(),height=36.dp)
@@ -267,7 +270,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                             AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
-                            AksaraText(operation.status,Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                            AksaraText(uiStatusLabel(operation.status),Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations.available(operation.label))WorkspaceStopControl{cancellations.stop(operation.label)}
                         }
                     }
@@ -283,7 +286,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val cancellations=LocalWorkspaceCancellation.current
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            AksaraDialogHeader("Live Execution",onClose)
+            AksaraDialogHeader(uiLabel("Live Execution","Pelaksanaan langsung"),onClose)
             if(chat.busy) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){WorkspaceStopControl(onStop)}
             Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(chat.busy) LiveExecutionCard(chat)
@@ -291,7 +294,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                         AksaraText(operation.label,Modifier.weight(1f),size=13f,weight=550)
-                        AksaraText(operation.status,size=11f,color=AksaraUnifiedGlass.secondary)
+                        AksaraText(uiStatusLabel(operation.status),size=11f,color=AksaraUnifiedGlass.secondary)
                         if(cancellations?.available(operation.label)==true) WorkspaceStopControl{cancellations.stop(operation.label)}
                     }
                 }
@@ -302,7 +305,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 
 /** Compact glass control with red stop affordance; use only when the real operation can stop. */
 @Composable private fun WorkspaceStopControl(onStop:()->Unit){
-    Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onStop).semantics{contentDescription="Hentikan respons"},contentAlignment=Alignment.Center){
+    val stopLabel=uiLabel("Stop operation","Hentikan operasi")
+    Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onStop).semantics{contentDescription=stopLabel},contentAlignment=Alignment.Center){
         AksaraGlassSurface(Modifier.size(28.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Box(Modifier.align(Alignment.Center).size(10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(Color(0xFFEF4444)))
         }

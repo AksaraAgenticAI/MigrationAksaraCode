@@ -126,14 +126,14 @@ internal object TutorialAvailability {
             }else if(lesson==null&&category!=null){
                 AksaraText(category.title,size=16f,weight=700,color=AksaraColors.gold)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    items(category.lessons,key={it.id}){item->TutorialRow(item.title,TutorialAvailability.label(item,signals),category.id){lessonId=item.id}}
+                    items(category.lessons,key={it.id}){item->TutorialRow(item.title,tutorialAvailabilityDisplay(TutorialAvailability.label(item,signals)),category.id){lessonId=item.id}}
                 }
             }else if(lesson!=null){
                 key(lesson.id){
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         AksaraText(lesson.title,size=19f,line=24f,weight=700,color=AksaraColors.gold)
                         AksaraText(lesson.engine,size=11f,color=AksaraColors.muted)
-                        AksaraText(TutorialAvailability.label(lesson,signals),size=11f,color=AksaraColors.gold)
+                        AksaraText(tutorialAvailabilityDisplay(TutorialAvailability.label(lesson,signals)),size=11f,color=AksaraColors.gold)
                         TutorialParagraph(uiLabel("01 · What does it do?","01 · Apa fungsinya?"),lesson.purpose)
                         AksaraText(uiLabel("02 · Requirements & Setup","02 · Keperluan & Setup"),size=13f,weight=650,color=AksaraColors.gold)
                         if(lesson.requirements.isEmpty()){
@@ -184,4 +184,12 @@ internal object TutorialAvailability {
 @Composable private fun TutorialParagraph(title:String,body:String){
     AksaraText(title,size=13f,weight=650,color=AksaraColors.gold)
     AksaraText(body,size=12f,line=18f,color=AksaraColors.muted)
+}
+
+@Composable private fun tutorialAvailabilityDisplay(raw:String):String=when(raw){
+    "Panduan tersedia"->uiLabel("Guide available",raw)
+    "Perlu setup / kebenaran"->uiLabel("Setup / permission required",raw)
+    "Perlu semakan runtime"->uiLabel("Runtime check required",raw)
+    "Keperluan asas dikesan"->uiLabel("Basic requirements detected",raw)
+    else->raw
 }
