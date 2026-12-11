@@ -234,12 +234,26 @@ internal object CortexNativeAgentEngine {
                 for(rawLine in String(bytes,0,end,Charsets.UTF_8).lineSequence()) {
                     val line=scrub(rawLine)
                     if(line.isBlank())continue
+                    val row=if(evidence!=null)runCatching{JSONObject(line.trim())}.getOrNull() else null
                     if(evidence!=null){
-                        val row=runCatching{JSONObject(line.trim())}.getOrNull()
                         if(row!=null)evidence.accept(row,silentProgress)
                         else if(line.trimStart().startsWith("{"))evidence.invalidate()
                     }
+                    val approvalRecord=row?.optString("subtype") in setOf("cortex_approval","cortex_approval_closed")
                     val e=parse(id,line.trim())
+                    // Only a request admitted by the shared reader can reach the Code viewer.
+                    if(approvalRecord){
+                        if(e?.type=="approval"){
+                            val accepted=evidence?.takeApproval()
+                            if(test||accepted==null||evidence?.failedEvidence()!=false||line!=rawLine||
+                                e.approval?.job!=accepted.job||e.approval?.nonce!=accepted.nonce||
+                                e.approval?.session!=accepted.session||e.approval?.agent!=accepted.agent){
+                                evidence?.invalidate();continue
+                            }
+                        }else if(e?.type!="approval_closed"||test||evidence?.failedEvidence()!=false){
+                            evidence?.invalidate();continue
+                        }
+                    }
                     if(e==null){
                         if(!install&&diagnostic.isEmpty())diagnostic=classifyFailure(line)
                         if(!line.startsWith("@AKSARA_STAGE")){if(logBatch.size==120)logBatch.removeFirst();logBatch.addLast(redactLog(line))}

@@ -18,6 +18,7 @@ internal data class EngineeringApproval(val job:String,val nonce:String,val sess
             val command=event.opt("command") as? String?:return null
             val description=event.opt("description") as? String?:return null
             val sessionField=if(agent=="hermes")"session_id" else "sessionID"
+            if(event.has("always_allowed")&&event.opt("always_allowed") !is Boolean)return null
             if(agent !in setOf("hermes","opencode")||event.opt(sessionField)!=session||
                 !Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||
                 !Regex("[A-Za-z0-9_.:-]{1,160}").matches(session)||!Regex("[A-Za-z0-9_.:-]{1,160}").matches(prompt)||

@@ -220,10 +220,11 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
             val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: uiLabel("Adaptive Router","Router Adaptif")
-                else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
+                else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{uiLabel("Engine Default","Lalai Engine")}}
             Text(providerLabel,color=uiAccent(),fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
             if(health!="Online") Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
-            if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
+            val settingsDescription=if(showSettings)uiLabel("Close settings","Tutup tetapan") else uiLabel("Settings","Tetapan")
+            if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=settingsDescription}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
         }
         if(busy){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -326,7 +327,18 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         }
         if(s.inspection.isNotEmpty()){
-            Text(s.inspection.replaceFirstChar{it.uppercase()},color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
+            Text(when(s.inspection){
+                "workspaces"->uiLabel("Workspaces","Ruang kerja")
+                "history"->uiLabel("History","Sejarah")
+                "models"->uiLabel("Models","Model")
+                "changes"->uiLabel("Files Changed","Fail Berubah")
+                "workspace-diagnostics"->uiLabel("Workspace Diagnostics","Diagnostik workspace")
+                "workspace-symbols"->uiLabel("Workspace Symbols","Simbol workspace")
+                "debugger-target"->uiLabel("Debugger Target Test","Ujian target debugger")
+                "skill-audit"->uiLabel("Local Skill Audit","Audit Skill Tempatan")
+                "artifacts"->uiLabel("Workspace Artifacts","Artifak Ruang Kerja")
+                else->s.inspection.replaceFirstChar{it.uppercase()}
+            },color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
             if(s.inspection=="workspaces"&&!busy){s.results.forEach{name->AgentButton(uiLabel("Use","Guna")+" "+name){controller.selectWorkspace(slot,name)}}}
             else if(s.inspection=="history"&&slot==CortexSlot.OPENCODE&&!busy){
                 s.results.forEach{row->val id=row.substringBefore(" · ");if(id.startsWith("ses_")&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(id))AgentButton(uiLabel("Resume","Sambung")+" "+row){controller.resumeSession(slot,id)}else Text(row,color=uiTextColor(agentText),fontSize=11.sp)}
@@ -486,7 +498,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(s.turns.isNotEmpty()){
                 TextButton(onClick={showHistory=!showHistory}){Text(if(showHistory)uiLabel("Hide Local Turns","Sembunyi Giliran Tempatan") else uiLabel("Local Turns","Giliran Tempatan")+" (${s.turns.size})",color=uiAccent())}
                 if(showHistory)s.turns.asReversed().forEach{turn->
-                    Text(listOfNotNull(turn.workspace,turn.status,turn.durationMs?.let(::cortexElapsedLabel),turn.exitCode?.let{"Exit "+it}).joinToString(" · "),color=uiAccent(),fontSize=11.sp)
+                    Text(listOfNotNull(turn.workspace,uiStatusLabel(turn.status),turn.durationMs?.let(::cortexElapsedLabel),turn.exitCode?.let{uiLabel("Exit","Keluar")+" "+it}).joinToString(" · "),color=uiAccent(),fontSize=11.sp)
                     Text(turn.prompt.take(500),color=uiTextColor(agentMuted),fontSize=11.sp)
                     AgentMarkdown(turn.answer.take(2000))
                 }
@@ -519,7 +531,7 @@ private fun CortexQueuePanel(queue:CortexNativeQueue?,available:Boolean,routeMat
         Text(uiLabel("Run in sequence in the current workspace and provider. API charges may apply.","Jalankan mengikut giliran dalam workspace dan provider semasa. Caj API mungkin berlaku."),color=uiTextColor(agentMuted),fontSize=11.sp)
         AgentButton(uiLabel("Start Queue","Mula Giliran"),input.isNotBlank()){if(onStart(input)){input="";error=false}else error=true}
     }else{
-        Text(queue.workspace+" · "+queue.model.ifBlank{"Engine Default"},color=uiAccent(),fontSize=11.sp)
+        Text(queue.workspace+" · "+queue.model.ifBlank{uiLabel("Engine Default","Lalai Engine")},color=uiAccent(),fontSize=11.sp)
         queue.tasks.forEachIndexed{i,t->AgentLine((i+1).toString()+". "+t.prompt.take(70),uiStatusLabel(t.state),AksaraSemanticColour.status(t.state))}
         if(!routeMatches)Text(uiLabel("Restore the original workspace, mode and model before resuming.","Pilih semula workspace, mode dan model asal sebelum menyambung."),color=agentRed,fontSize=11.sp)
         if(queue.tasks.any{it.state in setOf("Interrupted","Stopped")})Text(uiLabel("Started tasks are not replayed. Review their results first.","Tugasan yang telah bermula tidak diulang. Semak hasilnya dahulu."),color=uiTextColor(agentMuted),fontSize=11.sp)

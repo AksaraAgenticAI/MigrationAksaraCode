@@ -126,7 +126,7 @@ internal fun AksaraSettings(
                                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                         AksaraButton(uiLabel("Export JSON","Eksport JSON"),{android.app.AlertDialog.Builder(context).setMessage("JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.").setNegativeButton("Batal",null).setPositiveButton("Eksport"){_,_->onExport()}.show()},Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
-                                        AksaraButton("Import JSON",onImport,Modifier.weight(1f),
+                                        AksaraButton(uiLabel("Import JSON","Import JSON"),onImport,Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
                                     }
 
@@ -254,7 +254,8 @@ internal fun SettingsGroup(name:String,description:String,icon:String,open:Boole
         Column(Modifier.fillMaxWidth().padding(9.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min=32.dp).aksaraBouncyClick(onClick=toggle).padding(vertical=3.dp),
                 horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
-                AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = "Ikon " + name },AksaraColors.gold)
+                val iconDescription=uiLabel("Icon ","Ikon ")+name
+                AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = iconDescription },AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f)) {
                     AksaraText(name,size=13f,weight=650)
                 }

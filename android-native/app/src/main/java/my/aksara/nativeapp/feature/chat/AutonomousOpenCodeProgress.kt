@@ -16,7 +16,7 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
     private var hermesResultSeen=false
     private var approvalNonce=""
     private var pendingApproval:EngineeringApproval?=null
-    internal fun takeApproval():EngineeringApproval?=pendingApproval.also{pendingApproval=null}
+    internal fun takeApproval():EngineeringApproval?=pendingApproval.takeUnless{fatal}.also{pendingApproval=null}
     internal fun ownsSession(session:String)=identity?.ownsSession(session)==true
     internal fun failedEvidence():Boolean=fatal
     internal fun invalidate(){fatal=true}
@@ -52,8 +52,8 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
         }
     }
     private fun approval(j:JSONObject,session:String,job:String,closing:Boolean){
-        val nonce=j.optString("nonce")
-        if(!interactive||terminal||identity?.accepts(session)!=true||j.optString("job_id")!=job||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;return}
+        val nonce=j.opt("nonce") as? String
+        if(fatal||!interactive||terminal||identity?.accepts(session)!=true||j.opt("job_id")!=job||nonce==null||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;pendingApproval=null;return}
         if(closing){
             if(approvalNonce!=nonce)fatal=true else {approvalNonce="";pendingApproval=null}
         }else if(approvalNonce.isNotEmpty())fatal=true else{
@@ -79,8 +79,13 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
                 "cortex_approval","cortex_approval_closed"->approval(j,session,job,j.optString("subtype")=="cortex_approval_closed")
             }
             "text"->{if(terminal||session!=hermesSession||hermesSession.isEmpty())fatal=true else emit("autonomous.agent.response","running")}
-            "tool_use"->emit("autonomous.agent.tool","running")
-            "tool_result"->emit("autonomous.agent.tool",if(j.optBoolean("is_error"))"unavailable" else "returned")
+            "tool_use","tool_result"->{
+                // Older upstream tool records may omit a session. A supplied session must match.
+                if(terminal||identity?.accepts(hermesSession)!=true||(j.has("session_id")&&j.opt("session_id")!=hermesSession)){
+                    fatal=true;return
+                }
+                emit("autonomous.agent.tool",if(j.optString("type")=="tool_use")"running" else if(j.optBoolean("is_error"))"unavailable" else "returned")
+            }
             "result"->{
                 val text=j.opt("text") as? String
                 if(hermesResultSeen||identity?.accepts(session)!=true||

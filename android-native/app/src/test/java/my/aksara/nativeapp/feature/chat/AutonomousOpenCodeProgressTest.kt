@@ -130,6 +130,39 @@ class AutonomousOpenCodeProgressTest {
         }
     }
 
+    @Test fun sharedApprovalViewerCannotConsumeRejectedOrDuplicateRequests(){
+        val job="a".repeat(32)
+        val nonce="b".repeat(32)
+        for(mode in 0..5){
+            val progress=AutonomousOpenCodeProgress(hermesJob=job,interactive=true,expectedSession="session-1")
+            if(mode!=1)bind(progress)
+            val request=JSONObject().put("type","system").put("subtype","cortex_approval")
+                .put("job_id",if(mode==2)"c".repeat(32) else job).put("session_id",if(mode==3)"foreign" else "session-1")
+                .put("nonce",nonce).put("prompt_id","prompt-1").put("command","echo test").put("description","Test command")
+                .put("always_allowed",if(mode==4)"true" else false)
+            event(progress,request.toString())
+            if(mode==5)event(progress,request.toString())
+            assertEquals(mode==0,progress.takeApproval()!=null)
+            assertNull(progress.takeApproval())
+            assertEquals(mode!=0,progress.failedEvidence())
+        }
+    }
+
+    @Test fun hermesRejectsForeignOrPostTerminalToolEvents(){
+        for(mode in 0..3){
+            val progress=hermes()
+            bind(progress)
+            val tool=JSONObject().put("type","tool_use")
+            if(mode==1)tool.put("session_id","foreign")
+            if(mode==2)tool.put("session_id",42)
+            val result="""{"type":"result","session_id":"session-1","exit_code":0,"text":"done"}"""
+            if(mode==3)event(progress,result)
+            event(progress,tool.toString())
+            if(mode!=3)event(progress,result)
+            assertEquals(mode==0,progress.complete())
+        }
+    }
+
     @Test fun malformedStructuredTailInvalidatesOtherwiseSuccessfulReceipt(){
         val p=AutonomousOpenCodeProgress()
         val file=File.createTempFile("agent-events",".jsonl")

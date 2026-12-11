@@ -123,7 +123,7 @@ import my.aksara.nativeapp.core.design.*
                         AksaraText(uiLabel("Check again in $it s","Semak semula dalam $it s"),size=9f,line=12f,color=AksaraColors.muted)
                     }
                     if(expandedId=="gemini"&&detail!=null&&detail.slots.isNotEmpty()){
-                        AksaraText("Slot Gemini · "+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=9f,line=13f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Gemini slots · ","Slot Gemini · ")+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=9f,line=13f,color=AksaraColors.muted)
                     }
                     if(expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=9f,line=13f,color=AksaraColors.muted)
                     snapshot?.potential?.firstOrNull{it.id==expandedId}?.let{group->

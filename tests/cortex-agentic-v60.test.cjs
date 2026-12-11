@@ -240,3 +240,12 @@ test('Cortex installation and consent labels follow the active locale without ch
  assert.match(panel,/workspace is not an additional sandbox/);
  assert.match(panel,/No auto-approval or bypass is added/);
 });
+
+test('Code approval viewer consumes only accepted shared evidence and keeps rejected request records private',()=>{
+ assert.match(engine,/val accepted=evidence\?\.takeApproval\(\)/);
+ assert.match(engine,/accepted==null\|\|evidence\?\.failedEvidence\(\)!=false/);
+ assert.match(engine,/e\.approval\?\.session!=accepted\.session/);
+ assert.match(engine,/evidence\?\.invalidate\(\);continue/);
+ assert.match(panel,/contentDescription=settingsDescription/);
+ assert.match(panel,/uiStatusLabel\(turn\.status\)/);
+});
