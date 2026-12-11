@@ -130,7 +130,7 @@ object AksaraSemanticColour {
             s in setOf("ready","standby") || s.endsWith(" ready")->information
             s=="installed" || s.startsWith("installed ·")->ink(0xFFA8DCC5,0xFF356E55)
             s=="default"->ink(0xFFE0E0E0,0xFF505050)
-            s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout")->warning
+            s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout","waiting for network")->warning
             s in setOf("partial","partial / unverified","degraded")->ink(0xFFF1B899,0xFF86432D)
             s=="evaluating"->ink(0xFFE8A9E9,0xFF85327D)
             s=="outcome unknown"->ink(0xFFD5B6CE,0xFF6D3B60)

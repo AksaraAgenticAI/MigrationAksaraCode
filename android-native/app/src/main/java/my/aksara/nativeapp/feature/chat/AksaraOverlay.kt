@@ -146,7 +146,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Column(Modifier.weight(1f)) {
                                 AksaraText(title,Modifier.aksaraMotionChange(kind),size=16f,line=20.8f,weight=if(LocalFluidityEnabled.current)600 else 700,tracking=if(LocalFluidityEnabled.current)0f else .4f,family=if(LocalFluidityEnabled.current)FluidityTypography.dialog else AksaraTypography.body)
                             }
-                            AksaraButton("×",requestClose,Modifier.width(36.dp),size=22f,height=37.dp,radius=10.dp)
+                            AudioControl("arrow-left",uiLabel("Back","Kembali"),requestClose,diameter=37.dp)
                         }
                     } else {
                         val localizedTitle=when(kind){
@@ -254,8 +254,7 @@ import my.aksara.nativeapp.feature.tools.*
                             AksaraText("PERMANENT READ-ONLY · ACCESS DENIED",size=10.5f,line=16f,weight=700,color=AksaraUnifiedGlass.secondary,tracking=.3f)
                             Spacer(Modifier.height(14.dp))
                             AksaraButton("Saya Faham · Masuk Perpustakaan",{onNavigate("library")},Modifier.fillMaxWidth(),height=48.dp)
-                            Spacer(Modifier.height(8.dp))
-                            AksaraButton("Kembali",onClose,Modifier.fillMaxWidth(),height=42.dp)
+
                         }
                         "library" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { LibraryContent(onNavigate,initialPoemId=literarySearchId) }
                         "novel" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { NovelContent() }

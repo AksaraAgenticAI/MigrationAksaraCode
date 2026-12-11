@@ -61,8 +61,8 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             AudioControl(if(speech.owner==null)"refresh" else "audio-confirm",if(speech.owner==null)uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
         }
         if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,maxLines=2)
-        if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),size=11f,color=AksaraSemanticColour.secondary)
-        speech.error?.let{AksaraText(it,Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+        if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
+        speech.error?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
         SpeechRecoveryControl(speech,"dictation")
     }
 }
@@ -115,7 +115,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     val back:()->Unit={if(notes&&showHistory){listen.stop();showHistory=false}else onClose()}
     AksaraGlassModal(onClose=back,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraDialogHeader(if(notes)"Voice Notes" else "Live Translation",back,closeModal=!showHistory)
+            AksaraDialogHeader(if(notes)uiLabel("Voice Notes","Nota Suara") else uiLabel("Live Translation","Terjemahan Langsung"),back,closeModal=!showHistory)
             Column(Modifier.fillMaxWidth().then(if(notes) Modifier else Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(if(notes) 5.dp else 10.dp)){
             if(notes){
                 VoiceNotesContent(speech,listen,onUseTranscript,showHistory){showHistory=it}

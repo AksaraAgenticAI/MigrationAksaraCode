@@ -140,7 +140,7 @@ import java.util.Date
                 if(note.transcript.isNotBlank())AksaraText(note.transcript,size=12f,maxLines=4)
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)"Stop" else "Play",{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
+                    if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)uiLabel("Stop","Henti") else uiLabel("Play","Mainkan"),{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
                     if(note.hasAudio)AksaraButton(uiLabel("Transcribe","Transkripsi"),{store.audio(note)?.let(::transcribeFile)},height=36.dp)
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -192,7 +192,7 @@ import java.util.Date
     AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
     val failure=recorder.error?:speech.error?:listen.error
-    (failure?:status)?.let{AksaraText(it,Modifier.fillMaxWidth(),size=11f,color=if(failure!=null||it.contains("unavailable",true)||it.contains("failed",true)||it.contains("denied",true)||it.contains("timed out",true)||it.startsWith("Could not"))AksaraSemanticColour.error else AksaraSemanticColour.status(it),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+    (failure?:status)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=if(failure!=null||it.contains("unavailable",true)||it.contains("failed",true)||it.contains("denied",true)||it.contains("timed out",true)||it.startsWith("Could not"))AksaraSemanticColour.error else AksaraSemanticColour.status(it),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"notes")
     AksaraButton(uiLabel("Save","Simpan"),{
         val audio=recorder.file

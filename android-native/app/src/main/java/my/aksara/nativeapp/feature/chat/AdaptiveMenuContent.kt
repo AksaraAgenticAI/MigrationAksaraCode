@@ -139,7 +139,8 @@ internal object LocalModelOperationOwner {
                 if(action=="Download"){
                     publishNetwork(app)
                     while(networkWaiting){delay(750L);publishNetwork(app)}
-                    val monitor=launch{while(isActive){delay(750L);publishNetwork(app)}}
+                    var observedNetworkLoss=false
+                    val monitor=launch{while(isActive){delay(750L);publishNetwork(app);if(networkWaiting)observedNetworkLoss=true}}
                     try{
                         suspend fun attempt():String=try{block().orEmpty()}
                             catch(_:TimeoutCancellationException){"Model download timed out"}
@@ -147,7 +148,7 @@ internal object LocalModelOperationOwner {
                             catch(e:Exception){e.message?.take(120)?:"Model download failed"}
                         error=attempt()
                         // Retry an interrupted immutable transfer or an idempotent ML Kit pack only after network loss.
-                        if(error.isNotBlank()&&!networkAllowed(app)&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))){
+                        if(error.isNotBlank()&&(observedNetworkLoss||!networkAllowed(app))&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))){
                             while(!networkAllowed(app)){delay(750L);publishNetwork(app)}
                             publishNetwork(app);error=attempt()
                         }
@@ -220,7 +221,7 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiLabel("Waiting for Network","Menunggu rangkaian") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
+                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
                     working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
                     row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
                     row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))

@@ -121,11 +121,12 @@ import java.util.Locale
             else if(automatic&&direction!=null){val generation=epoch;delay(450L);if(automatic&&epoch==generation)start(direction)}
         }
     }
+    val swapDescription=uiLabel("Swap languages","Tukar bahasa")
     val left=LocalVoiceTranslation.languages.getValue(leftCode)
     val right=LocalVoiceTranslation.languages.getValue(rightCode)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton(left,{picker=if(picker==1)0 else 1},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
-        AksaraButton("",{val old=leftCode;leftCode=rightCode;rightCode=old;picker=0},Modifier.width(44.dp).semantics{contentDescription="Swap languages"},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
+        AksaraButton("",{val old=leftCode;leftCode=rightCode;rightCode=old;picker=0},Modifier.width(44.dp).semantics{contentDescription=swapDescription},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
         AksaraButton(right,{picker=if(picker==2)0 else 2},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
     }
     if(picker!=0)AksaraGlobalSelector(languageChoices.filter{it!=(if(picker==1)rightCode else leftCode)}.map{LocalVoiceTranslation.languages.getValue(it)},if(picker==1)left else right){choice->
@@ -134,33 +135,33 @@ import java.util.Locale
     }
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraText("Original",size=12f,weight=550,color=AksaraSemanticColour.secondary)
+            AksaraText(uiLabel("Original","Asal"),size=12f,weight=550,color=AksaraSemanticColour.secondary)
             AksaraText(if(speech.owner=="translation")speech.partial else original,size=14f)
         }
     }
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraText("Translation",size=12f,weight=550,color=AksaraSemanticColour.secondary)
+            AksaraText(uiLabel("Translation","Terjemahan"),size=12f,weight=550,color=AksaraSemanticColour.secondary)
             AksaraText(translation,size=16f,weight=550)
             if(translation.isNotBlank()){
-                AksaraText("Powered by Google Translate",size=10f,color=AksaraSemanticColour.secondary)
+                AksaraText(uiLabel("Powered by Google Translate","Dikuasakan oleh Google Translate"),size=10f,color=AksaraSemanticColour.secondary)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton("Read Aloud",{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},Modifier.weight(1f),height=36.dp,enabled=speech.owner==null&&task?.isActive!=true&&!automatic)
-                    AksaraButton("Copy",{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Translation",translation))},height=36.dp)
+                    AksaraButton(uiLabel("Read Aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},Modifier.weight(1f),height=36.dp,enabled=speech.owner==null&&task?.isActive!=true&&!automatic)
+                    AksaraButton(uiLabel("Copy","Salin"),{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Translation",translation))},height=36.dp)
                 }
             }
         }
     }
-    if(status.isNotBlank())AksaraText(status,Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.information,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-    (error?:speech.error)?.let{AksaraText(it,Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+    if(status.isNotBlank())AksaraText(uiStatusLabel(status),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.information,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+    (error?:speech.error)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"translation")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton(left,{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
         AksaraButton(right,{request(true)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
     }
-    if(speech.owner=="translation")AksaraButton("Done",speech::finish,Modifier.fillMaxWidth(),height=36.dp,enabled=!speech.stopping)
-    if(busy||automatic)AksaraButton("Stop",::stop,Modifier.fillMaxWidth(),height=36.dp)
-    else AksaraButton("Auto Conversation",{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)
+    if(speech.owner=="translation")AksaraButton(uiLabel("Done","Selesai"),speech::finish,Modifier.fillMaxWidth(),height=36.dp,enabled=!speech.stopping)
+    if(busy||automatic)AksaraButton(uiLabel("Stop","Henti"),::stop,Modifier.fillMaxWidth(),height=36.dp)
+    else AksaraButton(uiLabel("Auto Conversation","Perbualan Automatik"),{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)
 }
 
 private fun voiceLocale(code:String)=Locale.forLanguageTag(when(code){"ms"->"ms-MY";"en"->"en-US";"zh"->"zh-CN";"ta"->"ta-IN";else->code})

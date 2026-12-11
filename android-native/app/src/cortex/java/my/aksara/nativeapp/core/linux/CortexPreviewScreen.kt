@@ -1669,7 +1669,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(uiLabel("Aksara Cortex prepares an Ubuntu 26.04 ARM64 environment directly on Android using the Native ELF Loader.","Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader."),color=uiTextColor(pale),fontSize=13.sp)
-        for (label in listOf(uiLabel("No PRoot","Tanpa PRoot"),uiLabel("No Root Access","Tanpa Root Access"),"ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
+        for (label in listOf(uiLabel("No PRoot","Tanpa PRoot"),uiLabel("No Root Access","Tanpa Root Access"),uiLabel("ARM64 Architecture","Seni Bina ARM64"),uiLabel("Glibc Environment","Persekitaran Glibc"),uiLabel("Android Integration","Integrasi Android"),uiLabel("Developer Toolchain","Peralatan Pembangunan"),uiLabel("OpenCode Coding Agent","Agent Coding OpenCode"),uiLabel("Hermes Autonomous Agent","Agent Autonomi Hermes"),uiLabel("Persistent Storage","Storan Kekal"),uiLabel("Background Execution","Pelaksanaan Latar")) ) {
             Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
         }
         HorizontalDivider(color=glassEdge)
@@ -1677,22 +1677,22 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         val basic=remember(context){CortexPreviewRuntime.isBasic(context)}
         val english=uiLabel("en","ms")=="en"
         val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
-        CortexStatusLine("Base RootFS",if(basic) "Download" else "Bundled")
+        CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan"))
         if(installing) {
-            val steps=listOf("Ubuntu RootFS","Filesystem Configuration","Runtime Integrity Verification")
+            val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
             steps.forEachIndexed { i,label ->
                 val n=i+1
-                CortexStatusLine(label,when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"},if(stage>n) green else gold)
+                CortexStatusLine(label,uiStatusLabel(when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"}),if(stage>n) green else gold)
             }
             if(stage==1) {
                 LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent())
-                CortexStatusLine(if(basic) "Download / RootFS Extraction" else "RootFS Extraction","$progress%")
+                CortexStatusLine(if(basic) uiLabel("Download / RootFS Extraction","Muat turun / Ekstrak RootFS") else uiLabel("RootFS Extraction","Ekstrak RootFS"),"$progress%")
             } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
         } else {
             Text(notice,color=uiTextColor(pale),fontSize=12.sp)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
-                Text("Awaiting Consent",color=gold,fontSize=12.sp,maxLines=1)
+                Text(uiStatusLabel("Awaiting Consent"),color=gold,fontSize=12.sp,maxLines=1)
             }
         }
     }

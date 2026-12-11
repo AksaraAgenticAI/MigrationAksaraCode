@@ -66,7 +66,7 @@ import java.util.Locale
                     AksaraText(size,size=11f,color=AksaraSemanticColour.secondary)
                     if(working&&owner.operation=="Download"){
                         val amount=progress
-                        val label=if(owner.networkWaiting)uiLabel("Waiting for Network","Menunggu rangkaian") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
+                        val label=if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
                         AksaraText(label,size=11f,color=AksaraSemanticColour.status("Downloading"))
                     }
                 }
@@ -91,7 +91,7 @@ import java.util.Locale
                     AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
-                AksaraText(if(label=="Waiting for Network")uiLabel("Waiting for Network","Menunggu rangkaian") else uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
+                AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
                     AksaraButton("",{
                         if(owner.job==null&&!chatBusy){
