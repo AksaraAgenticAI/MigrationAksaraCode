@@ -39,7 +39,7 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
     Column(Modifier.fillMaxWidth().semantics{contentDescription=modeDescription},verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             thinkingModeIds.forEachIndexed{index,id->
-                val tint=aksaraMotionColor(if(active==index)uiAccent() else AksaraColors.muted)
+                val tint=aksaraMotionColor(if(active==index)AksaraSemanticColour.status(thinkingModeLabel(id)) else AksaraSemanticColour.secondary)
                 Column(Modifier.weight(1f).aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Box(Modifier.size(42.dp).background(Brush.radialGradient(listOf(tint.copy(alpha=if(active==index).22f else 0f),Color.Transparent)),CircleShape),contentAlignment=Alignment.Center){
                         AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)
