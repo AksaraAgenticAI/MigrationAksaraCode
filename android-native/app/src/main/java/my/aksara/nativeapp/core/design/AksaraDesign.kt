@@ -137,9 +137,9 @@ object AksaraSemanticColour {
             s in setOf("interrupted","install interrupted")->ink(0xFFE7B4A5,0xFF8B4737)
             s=="downloading" || s.startsWith("downloading ·")->ink(0xFFF1A9BB,0xFF953950)
             s=="quick thinking"->ink(0xFFF4C5D1,0xFF90475A)
-            s=="autonomous"->ink(0xFFD6B2DB,0xFF7C4282)
+            s=="autonomous"->ink(0xFF80CFC0,0xFF155D55)
             s in setOf("verifying","running","installing","checking","checking…","cancelling","removing","transcribing","transcribing offline","transcribing with groq")||s.startsWith("transcribing offline ·")->ink(0xFFD8BDEB,0xFF684181)
-            s=="deep reasoning"->ink(0xFF80CFC0,0xFF155D55)
+            s=="deep reasoning"->ink(0xFFD6B2DB,0xFF7C4282)
             s in setOf("failed","error","offline","auth error","failed before stop","runtime / dependency failure","misconfigured","backend unreachable")->error
             s in setOf("private","terhad","privasi")->ink(0xFFE9C1DC,0xFF754366)
             s in setOf("configured","available / not enabled")->ink(0xFFCDD6A5,0xFF596329)

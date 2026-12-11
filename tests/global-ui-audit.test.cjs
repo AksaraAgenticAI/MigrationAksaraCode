@@ -234,3 +234,10 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
   assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
 });
+
+test("Thinking Mode uses the owner-approved global palette in both ink variants",()=>{
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/s=="quick thinking"->ink\(0xFFF4C5D1,0xFF90475A\)/);
+  assert.match(design,/s=="autonomous"->ink\(0xFF80CFC0,0xFF155D55\)/);
+  assert.match(design,/s=="deep reasoning"->ink\(0xFFD6B2DB,0xFF7C4282\)/);
+});

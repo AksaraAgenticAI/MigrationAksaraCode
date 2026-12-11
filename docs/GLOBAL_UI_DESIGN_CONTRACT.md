@@ -42,3 +42,5 @@ Status labels at migrated provider, model, voice and Cortex boundaries use `uiSt
 ## Global optical typography
 
 Reuse the shared weight/spacing policy for application chrome and prose, including native Markdown. Preserve existing fonts, layout, literary locks and terminal monospace. Minimal high-risk wallpaper shadow only; no flat-theme shadow. ChatGPT is a readability reference only; Dashboard is a diagnostic example. Preserve external web content and intentional camera/media contrast. Exact-head visual and device review is required.
+
+Thinking Mode semantic identity: Quick Thinking retains pink, Autonomous uses teal, Deep Reasoning uses lavender; both ink variants come from the shared status palette. No per-dialog override.

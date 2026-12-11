@@ -122,10 +122,14 @@ jobs:
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-hub-media-modules.test.cjs tests/aksara-hub-media-streaming.test.cjs tests/aksara-experience-refinement.test.cjs tests/aksara-ui-experience-refinement.test.cjs tests/aksara-ui-experience-additions.test.cjs tests/aksara-retired-gaming.test.cjs
+        if: ${{ !cancelled() }}
 
       - run: node --test tests/aksara-master-v20.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-v101-v170-foundation.test.cjs
+        if: ${{ !cancelled() }}
       - run: node --test tests/cortex-full-workstation.test.cjs
+        if: ${{ !cancelled() }}
       - run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
+        if: ${{ !cancelled() }}
       - run: python3 android-native/tools/test_bundle_official_skills.py
 
       - name: Standalone gateway regression

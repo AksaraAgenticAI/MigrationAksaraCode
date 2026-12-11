@@ -110,3 +110,7 @@ Documentation baseline: merged main-branch source reviewed on 7 December 2026. P
 ### Voice and experience reliability
 
 Default Journey uses 30 linked technical introductions and 10 additional local questions, with the original philosophy and free-verse collections unchanged. The shared voice paths preserve Gemini Live; recognition support, model provisioning, network-aware model operations, playback preparation and optical rendering are tracked separately from device verification. Native speech candidates remain evaluation-only. See [the reliability acceptance record](docs/android-rebuild/aksara-unified-voice-reliability-dec11.md).
+
+### Regression and legacy review
+
+Use the existing [Forge reverse engineering audit](docs/android-rebuild/reverse-engineering-regression-audit.md) to inspect source-to-test candidates, legacy UI tokens, obsolete contracts and reachability evidence. Reports are advisory; all required CI and physical QA remain mandatory.
