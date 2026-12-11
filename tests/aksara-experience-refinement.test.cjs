@@ -146,7 +146,9 @@ test('Device feedback: Message title, stable IME handoff and content-fitting Gue
  assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
  assert.match(screen,/composerThinkingPending&&!imeOpen/);
  assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
- assert.match(screen,/minimum=if\(ai\)220.dp else 112.dp/);
+ assert.match(screen,/identityMinimum=if\(ai\)220\.dp else adaptiveMessageWidth\(accountName,contentWidth,45\.dp/);
+ assert.match(screen,/minimum=identityMinimum/);
+ assert.match(screen,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
 });
 
 test('Quote attribution contains author and clickable source but not the work title',()=>{

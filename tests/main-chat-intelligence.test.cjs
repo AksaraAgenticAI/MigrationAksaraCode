@@ -129,7 +129,8 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/String\.format\(Locale\.US,"%.1f°C",value\.celsius\),size=if\(compact\)25f else 33f/);
  assert.match(today,/AksaraText\(dateLabel,Modifier\.weight\(1f\)/);
  assert.match(today,/AksaraText\(\(dashboard\.city\?:"Lokasi semasa"\)\.take\(22\),Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(malaysiaEvent\.take\(38\),Modifier\.weight\(1f\)/);
+ assert.match(today,/AksaraText\(malaysiaEvent,Modifier\.weight\(1f\)[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
+ assert.match(today,/nextStateHoliday\(current\.entries,calendarDay\)/);
  assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);
  assert.doesNotMatch(today,/Android ·|commit\.sha|localIsoTime\(commit\.date\)|apkIdentity/);
  assert.doesNotMatch(today,/AksaraIcon\("activity"/);
@@ -149,7 +150,9 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(providers,/filterNot\{it=="ai_horde"\}/);
  assert.match(providers,/reasonText!=summary/);
  const chatBubble=read("feature/chat/AksaraScreen.kt");
- assert.match(chatBubble,/minimum=if\(ai\)220\.dp else 112\.dp/);
+ assert.match(chatBubble,/identityMinimum=if\(ai\)220\.dp else adaptiveMessageWidth\(accountName,contentWidth,45\.dp/);
+ assert.match(chatBubble,/minimum=identityMinimum/);
+ assert.match(chatBubble,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);
  assert.match(providers,/\(providerDisplayOrder \+ "ai_horde"\)\.forEach/);
  assert.match(providers,/AksaraText\("Agentic AI"/);
