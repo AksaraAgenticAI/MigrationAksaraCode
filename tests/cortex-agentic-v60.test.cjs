@@ -27,7 +27,10 @@ test('native install uses existing locking and fixed progress IDs',()=>{
 test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/"run","--format","json","--agent",mode/);
  assert.match(engine,/"--",prompt/);
- assert.match(engine,/"chat","--oneshot","--format","stream-json","--query-file","-"/);
+ const policy=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/EngineeringRoutePolicy.kt','utf8');
+ assert.match(engine,/EngineeringRoutePolicy\.hermesStreamArgs\(workspacePath,session\)/);
+ assert.match(policy,/"chat","--oneshot","--format","stream-json","--query-file","-"/);
+ assert.match(engine,/EngineeringRoutePolicy\.completedHermesResult\(finalCode\)/);
  assert.match(engine,/outputStream.use\{if\(id=="hermes"/);
  assert.match(engine,/terminal&&finalCode==0/);
  assert.match(engine,/step&&finalCode==null/);
